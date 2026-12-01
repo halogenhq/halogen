@@ -18,6 +18,8 @@ pub struct User {
     pub updated_at: Timestamp,
 }
 
+halogen::columns!(User);
+
 pub struct UserPolicy;
 
 #[policy]
