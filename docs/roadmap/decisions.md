@@ -100,3 +100,46 @@ Each entry gives the context, the options, the choice and the reason. Supersede 
 
 - **Status:** decided 2026-12-02
 - **Choice:** target **2027-01-12**, with 2027-01-05 as a stretch date. Scope is fixed to M1 (lean); cut from the bottom rather than slip.
+
+## D6: Naming conventions
+
+- **Status:** decided 2026-12-02
+- **Rule:** Halogen is a Laravel for Rust package. When conventions disagree, follow this order:
+  1. Rust API Guidelines, for Rust code.
+  2. Laravel for Rust docs and skeleton.
+  3. The official Laravel React starter kit and shadcn, for frontend files.
+  4. Filament, for admin-panel concepts and schema keys.
+- **Evidence:**
+  - laravel-rust 0.1.2 docs render `Posts/Show`, `Users/Index`, `Dashboard` and `auth/Login`, and the skeleton has `pages/Welcome.tsx` and `pages/Error.tsx`.
+  - The Laravel React starter kit has `components/app-sidebar.tsx`, `layouts/app-layout.tsx`, `hooks/use-flash-toast.ts` (flash key `toast`, shaped `{ type, message }`) and `types/global.d.ts`.
+  - shadcn uses kebab-case files with named exports.
+
+| Area | Convention | Example |
+|---|---|---|
+| Crates, packages | kebab-case, prefixed with `halogen` | `halogen-schema`, `halogen-demo`, `@halogenhq/react` |
+| Rust modules and files | snake_case | `redirect_if_authenticated.rs`, `field_options.rs` |
+| Rust types and traits | UpperCamelCase, Filament nouns | `Panel`, `Resource`, `TextInput`, `TableQuery`, `BoxAbility` |
+| Rust functions and methods | snake_case verbs. Predicates start with `is_`, `has_`, `can_` or `should_`. Builder modifiers are named after Filament methods in snake_case. Opt-outs start with `without_`. No `get_` prefix. | `make`, `max_length`, `hidden_on`, `can_view_any`, `without_login` |
+| Rust constants and statics | SCREAMING_SNAKE_CASE | `LOGIN_LIMIT`, `VERSION` |
+| Handler actions | Laravel resource verbs | `index`, `show`, `create`, `store`, `edit`, `update`, `destroy`; auth: `show_login`, `login`, `logout` |
+| Middleware | Framework names | `HandleInertiaRequests`, `Authenticate`, `RedirectIfAuthenticated` |
+| Console commands | `make:*` generators, `halogen:*` package tasks | `make:admin-resource`, `halogen:install` |
+| Views, assets, session | lowercase namespace | `halogen::app`, `/vendor/halogen/*`, `url.intended` |
+| URLs | Laravel resource routes, kebab-case segments, plural resource slugs | `/admin/users/create`, `/admin/users/{key}/edit`, `/admin/posts/bulk-deletions` |
+| Query string | snake_case (Laravel and JSON:API style) | `search`, `sort=-name`, `filter[verified]=1`, `page`, `per_page` |
+| Halogen JSON (schema and props) | camelCase, using Filament's property names | `modelLabel`, `pluralModelLabel`, `navigationIcon`, `recordTitleAttribute`, `recordRouteKeyName`, `canCreate`, `hiddenOn` |
+| Record attributes | The column names as stored (snake_case) | `created_at`, `email_verified_at` |
+| Framework-owned JSON | Unchanged from laravel-rust | Paginator: `current_page`, `per_page`, `last_page`, `data`, `links` |
+| Inertia components | PascalCase segments under `Halogen/` | `Halogen/Resources/Index`, `Halogen/Auth/Login`, `Halogen/Error` |
+| React pages | PascalCase files matching the component | `pages/Resources/Index.tsx`, `pages/Auth/Login.tsx` |
+| React components, layouts, hooks, lib | kebab-case files. Exports are PascalCase components or camelCase hooks. Named exports, except pages and layouts, which default-export. | `app-sidebar.tsx` → `AppSidebar`, `use-flash-toast.ts` → `useFlashToast` |
+| TS types | PascalCase types in `types/*.ts`. `InertiaConfig` augmentation in `types/global.d.ts`. Generated file `types/schema.gen.ts`. | `SharedData`, `FlashToast`, `BreadcrumbItem` |
+| CSS | `css/app.css`, with shadcn tokens as CSS variables | `--primary` |
+| Env vars | SCREAMING_SNAKE_CASE, prefixed with `HALOGEN_` | `HALOGEN_DATABASE_URL` |
+| Databases | snake_case | `halogen_demo` |
+| Markdown files | lowercase kebab-case, except the conventional uppercase files (`README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE`, `SKILL`). IDs stay uppercase in prose. | `docs/roadmap/phases/p1-schema-builders.md`, `docs/spike/s4-typed-writes.md` |
+| Roadmap IDs | Uppercase letter plus number | `P1`, `T1.2`, `D6`, `U2`, `S4` |
+| Git branches | lowercase kebab-case | `phase/p1`, `phase/p1-t1.2`, `spike/week0` |
+| Commits | Imperative subject line, about 72 characters at most | `Add the Select field` |
+
+- **Known exception:** the laravel-rust docs write `auth/Login` with a lowercase `auth` directory. Halogen keeps PascalCase for every segment (`Halogen/Auth/Login`), following the skeleton skill's stated rule (`Posts/Index` → `pages/Posts/Index.tsx`).
