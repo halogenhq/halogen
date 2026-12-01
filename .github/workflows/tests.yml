@@ -18,6 +18,21 @@ jobs:
       fail-fast: false
       matrix:
         laravel: [minimum, latest, main]
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen_demo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_demo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
@@ -34,7 +49,11 @@ jobs:
           cargo update -p laravel-rust
       - run: cargo fmt --all --check
         if: matrix.laravel == 'latest'
+      - name: Check that halogen builds without a database driver
+        run: cargo check -p halogen
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo test --workspace --exclude demo
+      - name: Run the demo host's feature tests against Postgres
+        run: cargo test -p demo
       - run: cargo package -p halogen --locked
         if: matrix.laravel == 'latest'
