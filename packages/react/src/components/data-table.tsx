@@ -4,6 +4,7 @@ import {
     createColumnHelper,
     functionalUpdate,
     rowPaginationFeature,
+    rowSelectionFeature,
     rowSortingFeature,
     tableFeatures,
     useTable,
@@ -34,6 +35,12 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+    DataTableBulkBar,
+    SelectPageCheckbox,
+    SelectRowCheckbox,
+    useBulkSelection,
+} from '@/components/data-table-bulk-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -49,7 +56,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Column, Filter, Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
 
-const features = tableFeatures({ rowSortingFeature, rowPaginationFeature, columnVisibilityFeature });
+const features = tableFeatures({
+    rowSortingFeature,
+    rowPaginationFeature,
+    rowSelectionFeature,
+    columnVisibilityFeature,
+});
 const helper = createColumnHelper<typeof features, ResourceRecord>();
 
 type Props = { resource: Resource; records: Paginator<ResourceRecord>; query: TableQuery };
@@ -61,6 +73,7 @@ export function DataTable({ resource, records, query }: Props) {
     const [search, setSearch] = useState(query.search ?? '');
     const [deleting, setDeleting] = useState<ResourceRecord | null>(null);
     const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
+    const selection = useBulkSelection(query);
 
     const visit = (changes: Params) => {
         const params: Params = {
@@ -86,6 +99,12 @@ export function DataTable({ resource, records, query }: Props) {
     const columns = useMemo(
         () =>
             helper.columns([
+                helper.display({
+                    id: 'select',
+                    enableHiding: false,
+                    header: ({ table }) => <SelectPageCheckbox table={table} />,
+                    cell: ({ row }) => <SelectRowCheckbox row={row} />,
+                }),
                 ...resource.table.columns.map((column) =>
                     helper.accessor((row) => row[column.name], {
                         id: column.name,
@@ -141,7 +160,7 @@ export function DataTable({ resource, records, query }: Props) {
         manualPagination: true,
         enableMultiSort: false,
         rowCount: records.total,
-        state: { sorting, pagination, columnVisibility },
+        state: { sorting, pagination, columnVisibility, rowSelection: selection.rowSelection },
         onSortingChange: (updater) => {
             const [next] = functionalUpdate(updater, sorting);
             visit({ sort: next ? `${next.desc ? '-' : ''}${next.id}` : undefined, page: undefined });
@@ -151,6 +170,7 @@ export function DataTable({ resource, records, query }: Props) {
             visit({ page: next.pageIndex + 1, per_page: next.pageSize });
         },
         onColumnVisibilityChange: setColumnVisibility,
+        onRowSelectionChange: selection.onRowSelectionChange,
     });
 
     const title = (record: ResourceRecord) =>
@@ -215,6 +235,15 @@ export function DataTable({ resource, records, query }: Props) {
                 </DropdownMenu>
             </div>
 
+            <DataTableBulkBar
+                table={table}
+                selection={selection}
+                resource={resource}
+                records={records}
+                query={query}
+                base={base}
+            />
+
             <div className="overflow-hidden rounded-lg border">
                 <Table>
                     <TableHeader className="sticky top-0 z-10 bg-muted">
@@ -247,7 +276,13 @@ export function DataTable({ resource, records, query }: Props) {
                                     {row.getVisibleCells().map((cell) => (
                                         <TableCell
                                             key={cell.id}
-                                            className={cell.column.id === 'actions' ? 'w-12 text-right' : undefined}
+                                            className={
+                                                cell.column.id === 'actions'
+                                                    ? 'w-12 text-right'
+                                                    : cell.column.id === 'select'
+                                                      ? 'w-10'
+                                                      : undefined
+                                            }
                                         >
                                             <table.FlexRender cell={cell} />
                                         </TableCell>
