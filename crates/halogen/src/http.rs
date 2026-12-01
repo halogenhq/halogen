@@ -1,26 +1,29 @@
 use std::sync::Arc;
 
 use laravel::auth::{Auth, Authenticatable, Authenticated};
+use laravel::container::Inject;
 use laravel::cookie::EncryptCookies;
 use laravel::hash::Password;
+use laravel::head::{Head, Robots};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::http::{IntoResponse, Json, Middleware, MiddlewareGroup, Next, Redirect, Request, Response};
 use laravel::inertia::{self, Page, Props, RootPage, props};
 use laravel::routing::{Params, Router};
 use laravel::session::StartSession;
 use laravel::view::Html;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::resource::{Ability, DynResource, QuerySpec};
 
 pub(crate) struct State<U> {
     pub path: &'static str,
+    pub brand: &'static str,
     pub resources: Vec<Arc<dyn DynResource<U>>>,
 }
 
 impl<U: 'static> State<U> {
-    fn resource(&self, slug: &str) -> laravel::Result<&Arc<dyn DynResource<U>>> {
-        self.resources.iter().find(|r| r.slug() == slug).ok_or_else(|| laravel::abort(404))
+    fn resource(&self, slug: &str) -> laravel::Result<&dyn DynResource<U>> {
+        self.resources.iter().find(|r| r.slug() == slug).map(|r| &**r).ok_or_else(|| laravel::abort(404))
     }
 
     fn url(&self, path: &str) -> String {
@@ -28,54 +31,41 @@ impl<U: 'static> State<U> {
     }
 }
 
-pub(crate) fn routes<U: Authenticatable + Send + Sync + 'static>(route: &mut Router, state: Arc<State<U>>) {
+pub(crate) trait User: Authenticatable + Send + Sync + 'static {}
+impl<U: Authenticatable + Send + Sync + 'static> User for U {}
+
+pub(crate) fn routes<U: User>(route: &mut Router, state: Arc<State<U>>) {
     let stack = MiddlewareGroup::new()
         .with(EncryptCookies::default())
         .with(StartSession)
         .with(PreventRequestForgery::new())
         .with(inertia::middleware(HalogenInertia(state.clone())));
+    let head = Head::new()
+        .exact_title(state.brand)
+        .title_template(format!("%s · {}", state.brand))
+        .robots([Robots::NoIndex, Robots::NoFollow]);
 
-    route.prefix(state.path).middleware(stack).group(move |route| {
+    route.prefix(state.path).middleware(stack).with_head(head).group(move |route| {
         route.get("/login", login_page);
-        let s = state.clone();
-        route.post("/login", move |auth: Auth<U>, Json(form): Json<Login>| login(s.clone(), auth, form));
+        route.post("/login", login::<U>);
 
-        route.middleware(Authenticate(state.clone())).group(move |route| {
-            let s = state.clone();
-            route.post("/logout", move |auth: Auth<U>| logout(s.clone(), auth));
+        route.middleware(Authenticate(state.clone())).group(|route| {
+            route.post("/logout", logout::<U>);
             route.get("/", dashboard);
-
-            let s = state.clone();
-            route.get("/{resource}", move |Authenticated(user): Authenticated<U>, Params(slug): Params<String>, request: Request| {
-                index(s.clone(), user, slug, QuerySpec::from_query(request.uri().query().unwrap_or("")))
-            });
-            let s = state.clone();
-            route.get("/{resource}/create", move |Authenticated(user): Authenticated<U>, Params(slug): Params<String>| {
-                create(s.clone(), user, slug)
-            });
-            let s = state.clone();
-            route.post("/{resource}", move |Authenticated(user): Authenticated<U>, Params(slug): Params<String>, Json(input): Json<Map<String, Value>>| {
-                save(s.clone(), user, slug, None, input)
-            });
-            let s = state.clone();
-            route.get("/{resource}/{key}/edit", move |Authenticated(user): Authenticated<U>, Params(params): Params<(String, String)>| {
-                edit(s.clone(), user, params)
-            });
-            let s = state.clone();
-            route.patch("/{resource}/{key}", move |Authenticated(user): Authenticated<U>, Params((slug, key)): Params<(String, String)>, Json(input): Json<Map<String, Value>>| {
-                save(s.clone(), user, slug, Some(key), input)
-            });
-            let s = state.clone();
-            route.delete("/{resource}/{key}", move |Authenticated(user): Authenticated<U>, Params(params): Params<(String, String)>| {
-                destroy(s.clone(), user, params)
-            });
+            route.get("/{resource}", index::<U>);
+            route.get("/{resource}/create", create::<U>);
+            route.post("/{resource}", store::<U>);
+            route.get("/{resource}/{key}/edit", edit::<U>);
+            route.patch("/{resource}/{key}", update::<U>);
+            route.delete("/{resource}/{key}", destroy::<U>);
+            route.fallback(async || laravel::abort(404));
         });
     });
 }
 
 struct HalogenInertia<U>(Arc<State<U>>);
 
-impl<U: Authenticatable + Send + Sync + 'static> inertia::Middleware for HalogenInertia<U> {
+impl<U: User> inertia::Middleware for HalogenInertia<U> {
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
         page.view("halogen::app").render()
     }
@@ -93,7 +83,11 @@ impl<U: Authenticatable + Send + Sync + 'static> inertia::Middleware for Halogen
                 }
             }
         }
-        Ok(props! { halogen => serde_json::json!({ "path": self.0.path, "navigation": navigation }) })
+        Ok(props! { halogen => json!({ "path": self.0.path, "brand": self.0.brand, "navigation": navigation }) })
+    }
+
+    fn error_page(&self) -> Option<&str> {
+        Some("Halogen/Error")
     }
 }
 
@@ -111,6 +105,8 @@ impl<U: Send + Sync + 'static> Middleware for Authenticate<U> {
     }
 }
 
+type Panel<U> = Inject<State<U>>;
+
 #[laravel::input]
 #[validate(anyone)]
 struct Login {
@@ -124,22 +120,28 @@ async fn login_page() -> Page {
     inertia::render("Halogen/Login", props! {}).without_ssr()
 }
 
-async fn login<U: Authenticatable>(state: Arc<State<U>>, auth: Auth<U>, form: Login) -> laravel::Result<Redirect> {
+async fn login<U: User>(panel: Panel<U>, auth: Auth<U>, Json(form): Json<Login>) -> laravel::Result<Redirect> {
     auth.attempt(&form.email, &form.password).remember(form.remember).await?;
-    Ok(Redirect::to(state.url("")))
+    Ok(Redirect::to(panel.url("")))
 }
 
-async fn logout<U: Authenticatable>(state: Arc<State<U>>, auth: Auth<U>) -> laravel::Result<Redirect> {
+async fn logout<U: User>(panel: Panel<U>, auth: Auth<U>) -> laravel::Result<Redirect> {
     auth.logout().await?;
-    Ok(Redirect::to(state.url("/login")))
+    Ok(Redirect::to(panel.url("/login")))
 }
 
 async fn dashboard() -> Page {
     inertia::render("Halogen/Dashboard", props! {}).without_ssr()
 }
 
-async fn index<U: 'static>(state: Arc<State<U>>, user: U, slug: String, query: QuerySpec) -> laravel::Result<Page> {
-    let resource = state.resource(&slug)?;
+async fn index<U: User>(
+    panel: Panel<U>,
+    Authenticated(user): Authenticated<U>,
+    Params(slug): Params<String>,
+    request: Request,
+) -> laravel::Result<Page> {
+    let resource = panel.resource(&slug)?;
+    let query = QuerySpec::from_query(request.uri().query().unwrap_or(""));
     let records = resource.list(&user, query.clone()).await?;
     let can_create = resource.can(&user, Ability::Create).await?;
     Ok(inertia::render(
@@ -149,32 +151,68 @@ async fn index<U: 'static>(state: Arc<State<U>>, user: U, slug: String, query: Q
     .without_ssr())
 }
 
-async fn create<U: 'static>(state: Arc<State<U>>, user: U, slug: String) -> laravel::Result<Page> {
-    let resource = state.resource(&slug)?;
+async fn create<U: User>(
+    panel: Panel<U>,
+    Authenticated(user): Authenticated<U>,
+    Params(slug): Params<String>,
+) -> laravel::Result<Page> {
+    let resource = panel.resource(&slug)?;
     if !resource.can(&user, Ability::Create).await? {
         return Err(laravel::abort(403));
     }
     Ok(inertia::render("Halogen/Resources/Form", props! { resource => resource.schema(), record => Value::Null }).without_ssr())
 }
 
-async fn edit<U: 'static>(state: Arc<State<U>>, user: U, (slug, key): (String, String)) -> laravel::Result<Page> {
-    let resource = state.resource(&slug)?;
+async fn edit<U: User>(
+    panel: Panel<U>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, key)): Params<(String, String)>,
+) -> laravel::Result<Page> {
+    let resource = panel.resource(&slug)?;
     let record = resource.find(&user, &key).await?;
     Ok(inertia::render("Halogen/Resources/Form", props! { resource => resource.schema(), record => record }).without_ssr())
 }
 
-async fn save<U: 'static>(
-    state: Arc<State<U>>,
-    user: U,
-    slug: String,
-    key: Option<String>,
-    input: Map<String, Value>,
+async fn store<U: User>(
+    panel: Panel<U>,
+    Authenticated(user): Authenticated<U>,
+    Params(slug): Params<String>,
+    Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Redirect> {
-    state.resource(&slug)?.save(&user, key.as_deref(), input).await?;
-    Ok(Redirect::to(state.url(&format!("/{slug}"))))
+    let done = panel.resource(&slug)?.save(&user, None, input).await.map(drop);
+    after(&panel, &slug, done, "Created.")
 }
 
-async fn destroy<U: 'static>(state: Arc<State<U>>, user: U, (slug, key): (String, String)) -> laravel::Result<Redirect> {
-    state.resource(&slug)?.delete(&user, &key).await?;
-    Ok(Redirect::to(state.url(&format!("/{slug}"))))
+async fn update<U: User>(
+    panel: Panel<U>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, key)): Params<(String, String)>,
+    Json(input): Json<Map<String, Value>>,
+) -> laravel::Result<Redirect> {
+    let done = panel.resource(&slug)?.save(&user, Some(&key), input).await.map(drop);
+    after(&panel, &slug, done, "Saved.")
+}
+
+async fn destroy<U: User>(
+    panel: Panel<U>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, key)): Params<(String, String)>,
+) -> laravel::Result<Redirect> {
+    let done = panel.resource(&slug)?.delete(&user, &key).await;
+    after(&panel, &slug, done, "Deleted.")
+}
+
+/// A denied write shows a toast on the previous page rather than replacing it with an error page.
+fn after<U: 'static>(panel: &State<U>, slug: &str, done: laravel::Result<()>, success: &str) -> laravel::Result<Redirect> {
+    match done {
+        Ok(()) => {
+            inertia::flash("toast", json!({ "type": "success", "message": success }))?;
+            Ok(Redirect::to(panel.url(&format!("/{slug}"))))
+        }
+        Err(error) if error.status() == 403 => {
+            inertia::flash("toast", json!({ "type": "danger", "message": error.to_string() }))?;
+            Ok(Redirect::back())
+        }
+        Err(error) => Err(error),
+    }
 }

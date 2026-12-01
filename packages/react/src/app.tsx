@@ -10,6 +10,6 @@ void createInertiaApp({
         if (!page) throw new Error(`Halogen page not found: ${name}`);
         return page.default;
     },
-    title: (title) => (title ? `${title} · Admin` : 'Admin'),
+    title: (title) => title,
     progress: { color: '#4f46e5' },
 });

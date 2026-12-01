@@ -18,17 +18,23 @@ const ASSETS: Embedded = laravel::embed!("dist");
 /// An admin panel mounted at `path`, authenticating users of type `U` through the host's session guard.
 pub struct Panel<U> {
     path: &'static str,
+    brand: &'static str,
     resources: Vec<Arc<dyn DynResource<U>>>,
     user: PhantomData<fn() -> U>,
 }
 
 impl<U: Authenticatable + Send + Sync + 'static> Panel<U> {
     pub fn new() -> Self {
-        Self { path: "/admin", resources: Vec::new(), user: PhantomData }
+        Self { path: "/admin", brand: "Admin", resources: Vec::new(), user: PhantomData }
     }
 
     pub fn path(mut self, path: &'static str) -> Self {
         self.path = path;
+        self
+    }
+
+    pub fn brand(mut self, brand: &'static str) -> Self {
+        self.brand = brand;
         self
     }
 
@@ -49,7 +55,8 @@ impl<U: Authenticatable + Send + Sync + 'static> ServiceProvider for Panel<U> {
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.routing().assets("halogen", ASSETS);
 
-        let panel = Arc::new(http::State { path: self.path, resources: self.resources.clone() });
+        let panel = Arc::new(http::State { path: self.path, brand: self.brand, resources: self.resources.clone() });
+        app.instance_as(panel.clone());
         app.routing().routes(move |route| http::routes(route, panel));
     }
 }
