@@ -33,12 +33,25 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes. CI f
 
 ## Framework rules
 
-- Never guess Laravel for Rust APIs from Laravel PHP. The docs are at `https://raw.githubusercontent.com/laravel/rust-framework/0.x/docs/<page>.md` (`documentation.md` is the TOC). Source and rustdoc are under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-0.1.*/`.
+- Never guess Laravel for Rust APIs from Laravel PHP. Get the docs for the resolved version with `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh` (`documentation.md` is the TOC). Source and rustdoc are under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-0.1.*/`.
 - Never use `#[doc(hidden)]` or `__`-prefixed framework items.
 - `laravel-rust` is a caret dependency (`0.1.2`). CI tests the minimum version, the latest release and the `0.x` branch.
 - Panel routes go through `routing().routes()` with Halogen's own middleware stack, never `web()`. Nesting two Inertia middlewares causes 409 loops.
 - The `halogen` crate must build without a database driver feature. Database code belongs in macro-generated code in the host crate.
 - Verified constraints are in `docs/spike/week0/`.
+
+## Skills
+
+Load the relevant skill from `.agents/skills/` before working in its area. Claude Code discovers them through `.claude/skills`, which is a symlink to that directory.
+
+| Skill | Use for |
+|---|---|
+| `writing-laravel-rust-packages` | Package code in `crates/halogen`: provider, routes, middleware, Inertia, assets, auth, gotchas |
+| `halogen-components` | Adding or changing fields, columns, filters, actions and resources end to end |
+| `halogen-frontend` | `packages/react`: Inertia v3, shadcn on Base UI, TanStack Table v9, building `dist` |
+| `testing-halogen` | Unit, trybuild, demo feature tests, E2E, and safety around the maintainer's dev app |
+| `writing-laravel-rust-apps` | Laravel for Rust docs lookup (`scripts/docs-path.sh` downloads the docs for the resolved version) and application patterns, for `examples/demo` |
+| `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend`, `queues-and-workflows`, `testing-laravel-rust-apps` | Framework topics, vendored from the Laravel for Rust skeleton (MIT). Only a header note and the docs location were changed. |
 
 ## Naming conventions (decided; do not invent alternatives)
 

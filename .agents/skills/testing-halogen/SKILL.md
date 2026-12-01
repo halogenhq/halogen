@@ -1,0 +1,39 @@
+---
+name: testing-halogen
+description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests, feature tests in the examples/demo host app against Postgres, and headless-browser E2E on a private port — plus the safety rules around the maintainer's own dev app and database. Use before committing any lane or phase, and when a test fails mysteriously.
+---
+
+# Testing Halogen
+
+> Vendored skill `testing-laravel-rust-apps` covers the framework's test API (`#[laravel::test]`, `acting_as`, `assert_inertia`, factories, fakes).
+
+## Levels
+
+| Level | Where | Command |
+|---|---|---|
+| Unit | `crates/*/src/**` `#[cfg(test)]` | `cargo test --workspace` |
+| Compile-fail | `crates/halogen/tests/ui/*.rs` (`trybuild`) | `cargo test -p halogen --test ui` |
+| Feature | `examples/demo/tests/*.rs` | `DATABASE_URL=postgres://ngoquocdat@127.0.0.1/halogen_demo cargo test -p demo` |
+| Frontend | `packages/react` | `npm --prefix packages/react run types:check` (plus Vitest for pure logic such as `lib/expr.ts`) |
+| E2E | demo server plus headless Chromium | see below |
+
+`refresh_database` gives each test its own database (`<name>_1`, `<name>_2`, …), so feature tests are safe to run in parallel and never touch the dev database.
+
+## Feature-test gotchas
+
+- `assert_inertia().component("Halogen/…")` fails: it looks for the page file in the host's `resources/js/pages`. Compare `assert_inertia().page().component` instead, or use the P10 helpers once they exist.
+- An Inertia form submission in a test needs `.header("x-inertia", "true")`, `.header("accept", "text/html, application/xhtml+xml")` and `.from("/admin/…")`. Without these the framework answers with 422 JSON instead of redirecting back with the error bag.
+- Factory emails are random and can match search terms. Set explicit emails when testing search.
+- The session driver is in-memory in tests. To carry a session across requests, use `.with_cookies_from(&response)`.
+
+## E2E (headless Chromium)
+
+1. Build the demo and start it on a **free port >= 8001**, with Node removed from `PATH` to prove the host needs none: `env -i HOME=$HOME PATH=/usr/bin:/bin ./target/debug/demo serve --port 8001`.
+2. Use the Playwright Chromium in `~/Library/Caches/ms-playwright/chromium-*/`. Install `playwright-core` into a scratch directory, not into the repo. Write the script outside the repo too.
+3. Cover: login, validation errors, the CRUD flow, toasts, policy denial, dark mode, logout. Assert there are no console errors other than intentional 404s, and no requests to Vite ports.
+4. Stop only the server you started.
+
+## Safety (the maintainer works in parallel)
+
+- Never kill a process you did not start. `~/Workspaces/laravel-rust` may be running `npm run dev` on port 8000 (`concurrently --kill-others`, so killing one process kills them all).
+- Never write to the `laravel` database or any database you did not create. Use `halogen_demo` (or `HALOGEN_DATABASE_URL`).
