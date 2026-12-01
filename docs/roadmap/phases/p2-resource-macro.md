@@ -1,7 +1,7 @@
 # P2: `#[halogen::resource]` and builder validation
 
 - **Milestone:** M1
-- **Status:** todo
+- **Status:** review
 - **Depends on:** P1, and the S4 decision
 - **Effort:** 6–9 d
 - **Branch:** `phase/P2`
@@ -29,7 +29,7 @@ impl PostResource {
 
 ## Wave 1
 
-### T2.1 The macro (lane A): todo
+### T2.1 The macro (lane A): done
 
 - **Owns:** `crates/halogen-macros/**`, `crates/halogen/src/resource.rs`, `crates/halogen/src/form/input.rs` (`FormValue`, `FormInput`), `crates/halogen/src/lib.rs` (re-export `halogen::resource`)
 - **Do:** generate `impl Resource<U> for PostResource`, with `U` from D3, covering:
@@ -52,7 +52,7 @@ impl PostResource {
   - The admin tests cover both resources.
 - **Verify:** the P1 checks, plus `cargo test -p halogen-macros`.
 
-### T2.2 Validation declared on builders (lane B): todo
+### T2.2 Validation declared on builders (lane B): done
 
 - **Owns:** `crates/halogen/src/form/rules.rs`, plus the rule modifiers in the field modules (`required`, `max_length`, `min_length`, `email`, `unique`, `regex`, `numeric` and friends)
 - **Do:**
