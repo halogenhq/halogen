@@ -73,6 +73,7 @@ Each entry gives the context, the options, the choice and the reason. Supersede 
   - It produced correct strict types for every planned shape, including `serde_json::Value` in the open component (D2), without turning off a safety check for the whole schema.
   - Its `cargo test` export fits the existing Rust test workflow.
   - specta 2's output is slightly nicer, being a single file that references `FieldBase`. That does not outweigh a release-candidate dependency chain and a global lossy remap.
+- **The D2 union is hand-written, not generated.** The spike exported `BuiltinComponent` and the open `Component` as separate types, and neither tool emits "built-ins plus a fallback" as one type. Writing `type AnyComponent = BuiltinComponent | UnknownComponent`, where `UnknownComponent = { component: string } & { [key in string]: JsonValue }`, breaks narrowing: after `c.component === "TextInput"` the fallback member stays in the union, so `c.isRequired` is `JsonValue` (`tsc --strict` 5.9.3: ``Type 'JsonValue' is not assignable to type 'boolean'``). So `@halogenhq/react` hand-writes `AnyComponent` and an `isBuiltin(c): c is BuiltinComponent` guard that checks `c.component` against the set of built-in names. Renderers call the guard first and then `switch` on `component`, which narrows exhaustively with a `never` check. Both shapes were checked with `tsc --strict`. P1 owns the hand-written file next to the generated types.
 
 ## D2: Component model
 
