@@ -1026,6 +1026,7 @@ name = "halogen"
 version = "0.0.1"
 dependencies = [
  "form_urlencoded",
+ "halogen-macros",
  "halogen-schema",
  "laravel-rust",
  "serde",
@@ -1048,6 +1049,14 @@ dependencies = [
 [[package]]
 name = "halogen-macros"
 version = "0.0.1"
+dependencies = [
+ "halogen",
+ "laravel-rust",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+ "trybuild",
+]
 
 [[package]]
 name = "halogen-schema"

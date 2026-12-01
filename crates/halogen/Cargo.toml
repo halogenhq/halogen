@@ -11,6 +11,7 @@ categories.workspace = true
 include = ["/src", "/resources", "/dist", "/README.md", "/LICENSE.md"]
 
 [dependencies]
+halogen-macros = { path = "../halogen-macros", version = "0.0.1" }
 halogen-schema = { path = "../halogen-schema", version = "0.0.1" }
 laravel-rust.workspace = true
 serde.workspace = true
