@@ -17,7 +17,8 @@ export default defineConfig({
             input: 'src/app.tsx',
             output: {
                 entryFileNames: 'app.js',
-                assetFileNames: (asset) => (asset.names?.[0]?.endsWith('.css') ? 'app.css' : 'assets/[name]-[hash][extname]'),
+                assetFileNames: (asset) =>
+                    asset.names?.[0]?.endsWith('.css') ? 'app.css' : 'assets/[name]-[hash][extname]',
                 codeSplitting: false,
             },
         },

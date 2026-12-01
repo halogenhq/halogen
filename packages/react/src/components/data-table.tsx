@@ -11,7 +11,16 @@ import {
     type PaginationState,
     type SortingState,
 } from '@tanstack/react-table';
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, Columns3Icon, MoreHorizontalIcon, PencilIcon, SearchIcon, Trash2Icon } from 'lucide-react';
+import {
+    ArrowDownIcon,
+    ArrowUpDownIcon,
+    ArrowUpIcon,
+    Columns3Icon,
+    MoreHorizontalIcon,
+    PencilIcon,
+    SearchIcon,
+    Trash2Icon,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
     AlertDialog,
@@ -59,7 +68,9 @@ export function DataTable({ resource, records, query }: Props) {
             ...Object.fromEntries(Object.entries(query.filters).map(([name, value]) => [`filter[${name}]`, value])),
             ...changes,
         };
-        const data = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== ''));
+        const data = Object.fromEntries(
+            Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
+        );
         router.get(base, data, { preserveState: true, preserveScroll: true, replace: true });
     };
 
@@ -86,11 +97,15 @@ export function DataTable({ resource, records, query }: Props) {
                     enableHiding: false,
                     cell: ({ row }) => (
                         <DropdownMenu>
-                            <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Open actions" />}>
+                            <DropdownMenuTrigger
+                                render={<Button variant="ghost" size="icon-sm" aria-label="Open actions" />}
+                            >
                                 <MoreHorizontalIcon />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem render={<Link href={`${base}/${String(row.original[resource.recordKey])}/edit`} />}>
+                                <DropdownMenuItem
+                                    render={<Link href={`${base}/${String(row.original[resource.recordKey])}/edit`} />}
+                                >
                                     <PencilIcon />
                                     Edit
                                 </DropdownMenuItem>
@@ -138,7 +153,13 @@ export function DataTable({ resource, records, query }: Props) {
             <div className="flex flex-wrap items-center gap-2">
                 <div className="relative w-full max-w-sm">
                     <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" aria-label="Search" className="pl-8" />
+                    <Input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search"
+                        aria-label="Search"
+                        className="pl-8"
+                    />
                 </div>
                 {resource.filters.map((filter) => (
                     <Select
@@ -149,7 +170,9 @@ export function DataTable({ resource, records, query }: Props) {
                             { value: '0', label: `${filter.label}: no` },
                         ]}
                         value={query.filters[filter.name] ?? ''}
-                        onValueChange={(value) => visit({ [`filter[${filter.name}]`]: (value as string) || undefined, page: undefined })}
+                        onValueChange={(value) =>
+                            visit({ [`filter[${filter.name}]`]: (value as string) || undefined, page: undefined })
+                        }
                     >
                         <SelectTrigger aria-label={filter.label} className="w-48">
                             <SelectValue />
@@ -171,7 +194,11 @@ export function DataTable({ resource, records, query }: Props) {
                             .getAllLeafColumns()
                             .filter((column) => column.getCanHide())
                             .map((column) => (
-                                <DropdownMenuCheckboxItem key={column.id} checked={column.getIsVisible()} onCheckedChange={(value) => column.toggleVisibility(!!value)}>
+                                <DropdownMenuCheckboxItem
+                                    key={column.id}
+                                    checked={column.getIsVisible()}
+                                    onCheckedChange={(value) => column.toggleVisibility(!!value)}
+                                >
                                     {String(column.columnDef.header)}
                                 </DropdownMenuCheckboxItem>
                             ))}
@@ -187,7 +214,12 @@ export function DataTable({ resource, records, query }: Props) {
                                 {group.headers.map((header) => (
                                     <TableHead key={header.id}>
                                         {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                                            <Button variant="ghost" size="sm" className="-ml-2" onClick={header.column.getToggleSortingHandler()}>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="-ml-2"
+                                                onClick={header.column.getToggleSortingHandler()}
+                                            >
                                                 <table.FlexRender header={header} />
                                                 <SortIcon direction={header.column.getIsSorted()} />
                                             </Button>
@@ -204,7 +236,10 @@ export function DataTable({ resource, records, query }: Props) {
                             table.getRowModel().rows.map((row) => (
                                 <TableRow key={row.id}>
                                     {row.getVisibleCells().map((cell) => (
-                                        <TableCell key={cell.id} className={cell.column.id === 'actions' ? 'w-12 text-right' : undefined}>
+                                        <TableCell
+                                            key={cell.id}
+                                            className={cell.column.id === 'actions' ? 'w-12 text-right' : undefined}
+                                        >
                                             <table.FlexRender cell={cell} />
                                         </TableCell>
                                     ))}
@@ -212,7 +247,10 @@ export function DataTable({ resource, records, query }: Props) {
                             ))
                         ) : (
                             <TableRow>
-                                <TableCell colSpan={table.getVisibleLeafColumns().length} className="h-24 text-center text-muted-foreground">
+                                <TableCell
+                                    colSpan={table.getVisibleLeafColumns().length}
+                                    className="h-24 text-center text-muted-foreground"
+                                >
                                     No {resource.pluralModelLabel} found.
                                 </TableCell>
                             </TableRow>
@@ -223,16 +261,28 @@ export function DataTable({ resource, records, query }: Props) {
 
             <div className="flex items-center justify-between text-sm text-muted-foreground">
                 <span>
-                    {records.total ? `Showing ${records.from} to ${records.to} of ${records.total} results` : 'No results'}
+                    {records.total
+                        ? `Showing ${records.from} to ${records.to} of ${records.total} results`
+                        : 'No results'}
                 </span>
                 <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!table.getCanPreviousPage()}
+                        onClick={() => table.previousPage()}
+                    >
                         Previous
                     </Button>
                     <span>
                         Page {records.current_page} of {Math.max(records.last_page, 1)}
                     </span>
-                    <Button variant="outline" size="sm" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!table.getCanNextPage()}
+                        onClick={() => table.nextPage()}
+                    >
                         Next
                     </Button>
                 </div>
@@ -242,14 +292,19 @@ export function DataTable({ resource, records, query }: Props) {
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete {deleting ? title(deleting) : resource.modelLabel}?</AlertDialogTitle>
-                        <AlertDialogDescription>This {resource.modelLabel} will be permanently deleted.</AlertDialogDescription>
+                        <AlertDialogDescription>
+                            This {resource.modelLabel} will be permanently deleted.
+                        </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                             variant="destructive"
                             onClick={() => {
-                                if (deleting) router.delete(`${base}/${String(deleting[resource.recordKey])}`, { preserveScroll: true });
+                                if (deleting)
+                                    router.delete(`${base}/${String(deleting[resource.recordKey])}`, {
+                                        preserveScroll: true,
+                                    });
                                 setDeleting(null);
                             }}
                         >

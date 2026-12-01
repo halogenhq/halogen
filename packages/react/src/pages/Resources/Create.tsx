@@ -8,7 +8,13 @@ export default function Create({ resource }: { resource: Resource }) {
     const title = `Create ${resource.modelLabel}`;
 
     return (
-        <AppLayout title={title} breadcrumbs={[{ title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` }, { title: 'Create' }]}>
+        <AppLayout
+            title={title}
+            breadcrumbs={[
+                { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
+                { title: 'Create' },
+            ]}
+        >
             <ResourceForm resource={resource} />
         </AppLayout>
     );

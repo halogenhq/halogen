@@ -10,7 +10,11 @@ export default function Edit({ resource, record }: { resource: Resource; record:
     return (
         <AppLayout
             title={`Edit ${name}`}
-            breadcrumbs={[{ title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` }, { title: name }, { title: 'Edit' }]}
+            breadcrumbs={[
+                { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
+                { title: name },
+                { title: 'Edit' },
+            ]}
         >
             <ResourceForm resource={resource} record={record} />
         </AppLayout>

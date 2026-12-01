@@ -15,7 +15,9 @@ export function AppSidebarHeader({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[
                     <Fragment key={index}>
                         {index > 0 && <span>/</span>}
                         {item.href ? (
-                            <Link href={item.href} className="hover:text-foreground">{item.title}</Link>
+                            <Link href={item.href} className="hover:text-foreground">
+                                {item.title}
+                            </Link>
                         ) : (
                             <span className="text-foreground">{item.title}</span>
                         )}

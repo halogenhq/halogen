@@ -25,7 +25,9 @@ export function ResourceForm({ resource, record }: Props) {
                                 name={field.name}
                                 type={field.type}
                                 required={field.required}
-                                defaultValue={field.type === 'password' ? undefined : String(record?.[field.name] ?? '')}
+                                defaultValue={
+                                    field.type === 'password' ? undefined : String(record?.[field.name] ?? '')
+                                }
                                 autoComplete={field.type === 'password' ? 'new-password' : undefined}
                                 aria-invalid={!!errors[field.name]}
                             />
