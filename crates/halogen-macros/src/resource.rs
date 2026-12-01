@@ -102,7 +102,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
         impl #resource {
             /// Builds the form and table. Panics when a form field's column isn't written as
-            /// `Model::field`, because the resource couldn't save it.
+            /// `Model::field`, because the resource couldn't save it, and when a create could leave
+            /// a column without a value (see `Form::check`).
             pub fn new() -> Self {
                 let form = Self::form(::halogen::form::Form::new());
                 let columns: &[&str] = &[#(::laravel::model::Column::name(&#model::#columns)),*];
@@ -115,6 +116,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         ::core::stringify!(#model_name),
                         field.name(),
                     );
+                }
+                if let ::core::result::Result::Err(error) = form.check() {
+                    ::core::panic!("{}: {error}", ::core::stringify!(#resource));
                 }
                 Self {
                     form,
@@ -188,7 +192,17 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     .filter(|column| column.required)
                     .map(|column| column.name)
                     .collect();
-                ::halogen::form::FormInput::validate(form, operation, input, #rules, &required).await
+                let meta = <ResourceModel as ::laravel::model::Model>::META;
+                let ignore = record.map(|record| meta.key.get(record).clone());
+                let unique = |column: &'static str| {
+                    <::laravel::validation::Rule as ::laravel::validation::DatabaseRules>::unique_in::<String>(
+                        meta.table,
+                        column,
+                    )
+                    .ignore(ignore.clone())
+                    .ignore_column(meta.key.name())
+                };
+                ::halogen::form::FormInput::validate(form, operation, input, #rules, &required, unique).await
             }
 
             fn column(name: &str) -> ::laravel::db::Expr {

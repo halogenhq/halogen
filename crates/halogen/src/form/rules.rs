@@ -181,10 +181,20 @@ impl<M: 'static> Form<M> {
     /// `|column| Rule::unique_in::<String>("posts", column).ignore(post.id)`: only the resource can,
     /// because `halogen` builds without a database. On edit it must ignore the record being edited,
     /// so that the record can keep its own value.
-    pub fn rules<R: Into<Rule>>(&self, operation: Operation, mut unique: impl FnMut(&'static str) -> R) -> Rules {
+    pub fn rules<R: Into<Rule>>(&self, operation: Operation, unique: impl FnMut(&'static str) -> R) -> Rules {
+        self.extend_rules(Rules::new(), operation, unique)
+    }
+
+    /// `rules`, followed by the form's rules for `operation`, as [`rules`](Self::rules).
+    pub(crate) fn extend_rules<R: Into<Rule>>(
+        &self,
+        rules: Rules,
+        operation: Operation,
+        mut unique: impl FnMut(&'static str) -> R,
+    ) -> Rules {
         self.fields()
             .filter(|field| !field.is_hidden_on(operation))
-            .fold(Rules::new(), |rules, field| {
+            .fold(rules, |rules, field| {
                 let name = field.name();
                 let rules = rules
                     .field(name, field.rules_on(operation))
@@ -212,6 +222,14 @@ impl<M: 'static> Form<M> {
         input: Map<String, Value>,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
+        let input = self.prepare(operation, input);
+        self.rules(operation, unique).validate(&input).await?;
+        Ok(input)
+    }
+
+    /// The input that [`validate`](Self::validate) checks: what `operation` writes, with the
+    /// defaults of the fields a create leaves out.
+    pub(crate) fn prepare(&self, operation: Operation, input: Map<String, Value>) -> Map<String, Value> {
         let mut input = self.dehydrate(operation, input);
         if operation == Operation::Create {
             for field in self.fields().filter(|field| !field.is_hidden_on(operation)) {
@@ -220,8 +238,7 @@ impl<M: 'static> Form<M> {
                 }
             }
         }
-        self.rules(operation, unique).validate(&input).await?;
-        Ok(input)
+        input
     }
 
     /// Checks that a create can't leave out a column that has to have a value: one that isn't an

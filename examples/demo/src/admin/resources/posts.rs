@@ -1,6 +1,5 @@
 use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
 use halogen::table::{BooleanColumn, DateColumn, Table, TernaryFilter, TextColumn};
-use laravel::validation::Rule;
 
 use crate::models::{Post, PostPolicy, User};
 
@@ -11,7 +10,7 @@ impl PostResource {
             Select::relationship(Post::user_id, User::name)
                 .label("Author")
                 .required(),
-            TextInput::make(Post::title).required().rule(Rule::max_length(255)),
+            TextInput::make(Post::title).required().max_length(255),
             Textarea::make(Post::body).column_span_full(),
             Toggle::make(Post::published),
             DateTimePicker::make(Post::published_at),

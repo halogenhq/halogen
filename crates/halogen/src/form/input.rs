@@ -112,30 +112,28 @@ impl FormInput {
 
     /// Validates `input` and keeps what `operation` writes.
     ///
-    /// The rules are `rules`, then those of each field the operation shows. On create, a field
-    /// whose column is in `required_on_create` is also required, because the insert would fail
-    /// without it.
-    pub async fn validate<M: 'static>(
+    /// The input is the one [`Form::validate`] checks, and the rules are `rules`, then the form's
+    /// own (see [`Form::rules`], which `unique` is for). On create, a field whose column is in
+    /// `required_on_create` is also required, because the insert would fail without it.
+    pub async fn validate<M: 'static, R: Into<Rule>>(
         form: &Form<M>,
         operation: Operation,
         input: Map<String, Value>,
         rules: Rules,
         required_on_create: &[&str],
+        unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Self> {
-        let input = form.dehydrate(operation, input);
+        let input = form.prepare(operation, input);
         let rules = form
             .fields()
-            .filter(|field| !field.is_hidden_on(operation))
-            .fold(rules, |rules, field| {
-                let required = operation == Operation::Create
-                    && !field.is_required()
-                    && required_on_create.contains(&field.name());
-                rules.field(
-                    field.name(),
-                    required.then(Rule::required).into_iter().chain(field.rules()),
-                )
-            });
-        rules.validate(&input).await?;
+            .filter(|field| {
+                operation == Operation::Create
+                    && !field.is_hidden_on(operation)
+                    && !field.is_required_on(operation)
+                    && required_on_create.contains(&field.name())
+            })
+            .fold(rules, |rules, field| rules.field(field.name(), [Rule::required()]));
+        form.extend_rules(rules, operation, unique).validate(&input).await?;
         Ok(Self::new(input, &form.writable(operation)))
     }
 
