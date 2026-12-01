@@ -1,0 +1,47 @@
+error[E0277]: a boolean component can't show a column of type `String`
+ --> tests/ui/toggle_on_a_text_column.rs:9:54
+  |
+9 |     let _ = Form::<Post>::new().schema([Toggle::make(Post::title)]);
+  |                                         ------------ ^^^^^^^^^^^ this column isn't `bool`
+  |                                         |
+  |                                         required by a bound introduced by this call
+  |
+  = help: the trait `Boolean` is not implemented for `String`
+  = note: `Toggle` and `BooleanColumn` take a `bool` column
+help: the trait `Boolean` is implemented for `bool`
+ --> src/model_column.rs
+  |
+  | impl Boolean for bool {}
+  | ^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::form::Toggle::<M>::make`
+ --> src/form/fields/toggle.rs
+  |
+  | impl<M> Toggle<M> {
+  |     pub fn make<C>(column: C) -> Self
+...
+  |         C::Value: Boolean,
+  |                   ^^^^^^^ required by this bound in `Toggle::<M>::make`
+
+error[E0277]: a boolean component can't show a column of type `Option<bool>`
+  --> tests/ui/toggle_on_a_text_column.rs:10:63
+   |
+10 |     let _ = Table::<Post>::new().columns([BooleanColumn::make(Post::published)]);
+   |                                           ------------------- ^^^^^^^^^^^^^^^ this column isn't `bool`
+   |                                           |
+   |                                           required by a bound introduced by this call
+   |
+   = help: the trait `Boolean` is not implemented for `Option<bool>`
+   = note: `Toggle` and `BooleanColumn` take a `bool` column
+help: the trait `Boolean` is implemented for `bool`
+  --> src/model_column.rs
+   |
+   | impl Boolean for bool {}
+   | ^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `BooleanColumn::<M>::make`
+  --> src/table/columns/boolean_column.rs
+   |
+   | impl<M> BooleanColumn<M> {
+   |     pub fn make<C>(column: C) -> Self
+...
+   |         C::Value: Boolean,
+   |                   ^^^^^^^ required by this bound in `BooleanColumn::<M>::make`

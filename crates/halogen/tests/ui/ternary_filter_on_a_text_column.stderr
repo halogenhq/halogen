@@ -1,0 +1,26 @@
+error[E0277]: a ternary filter can't split a column of type `String`
+ --> tests/ui/ternary_filter_on_a_text_column.rs:8:63
+  |
+8 |     let _ = Table::<Post>::new().filters([TernaryFilter::make(Post::title)]);
+  |                                           ------------------- ^^^^^^^^^^^ this column is neither `bool` nor an `Option`
+  |                                           |
+  |                                           required by a bound introduced by this call
+  |
+  = help: the trait `Ternary` is not implemented for `String`
+  = note: `TernaryFilter` takes a `bool` column, or an `Option<_>` column to filter on null
+help: the following other types implement trait `Ternary`
+ --> src/model_column.rs
+  |
+  | impl Ternary for bool {
+  | ^^^^^^^^^^^^^^^^^^^^^ `bool`
+...
+  | impl<T: 'static> Ternary for Option<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+note: required by a bound in `TernaryFilter::<M>::make`
+ --> src/table/filters/ternary_filter.rs
+  |
+  | impl<M> TernaryFilter<M> {
+  |     pub fn make<C>(column: C) -> Self
+...
+  |         C::Value: Ternary,
+  |                   ^^^^^^^ required by this bound in `TernaryFilter::<M>::make`

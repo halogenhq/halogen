@@ -2,8 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Fragment } from 'react';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-
-export type BreadcrumbItem = { title: string; href?: string };
+import type { BreadcrumbItem } from '@/types';
 
 export function AppSidebarHeader({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[] }) {
     return (
@@ -15,7 +14,9 @@ export function AppSidebarHeader({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[
                     <Fragment key={index}>
                         {index > 0 && <span>/</span>}
                         {item.href ? (
-                            <Link href={item.href} className="hover:text-foreground">{item.title}</Link>
+                            <Link href={item.href} className="hover:text-foreground">
+                                {item.title}
+                            </Link>
                         ) : (
                             <span className="text-foreground">{item.title}</span>
                         )}

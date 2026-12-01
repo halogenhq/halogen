@@ -10,8 +10,8 @@ A component exists in four places. Every one must change together.
 | Layer | Location | Notes |
 |---|---|---|
 | Rust builder | `crates/halogen/src/form/fields/<name>.rs`, `table/columns/<name>.rs`, `table/filters/<name>.rs` | Filament-style API with Rust casing: `TextInput::make(Post::title).required().max_length(255)` |
-| Schema | `crates/halogen-schema` types; the builder returns a `Component`, `Column` or `Filter` | camelCase keys with Filament's names (`AGENTS.md`). Adding an optional key is fine. Renaming or removing one is a breaking change to schema `v`. |
-| React | `packages/react/src/components/{fields,columns,filters}/<kebab-name>.tsx` | Discovered by `import.meta.glob`, so there is no registry file to edit |
+| Schema | `crates/halogen-schema` types. A field builds its typed built-in (`schema::TextInput`, a `BuiltinComponent` variant) and converts it into the open `Component`; columns and filters return a `Column` or `Filter` | camelCase keys with Filament's names (`AGENTS.md`). Adding an optional key is fine. Renaming or removing one is a breaking change to schema `v`. |
+| React | `packages/react/src/components/{fields,columns,filters}/<kebab-name>.tsx` | Named exports only. A field exports `<Name>Field` and `transform`. `form-renderer.tsx` narrows with `isBuiltin` and switches on `component`, so `tsc` flags a new built-in until it has a case there |
 | Demo and tests | `examples/demo/src/admin/resources/*.rs`, `examples/demo/tests/*.rs`, `crates/halogen/tests/ui/*.rs` (trybuild) | Lines in the shared demo and test files are append-only |
 
 ## Rust builder rules

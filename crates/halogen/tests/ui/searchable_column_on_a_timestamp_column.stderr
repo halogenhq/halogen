@@ -1,0 +1,11 @@
+error[E0599]: no method named `searchable` found for struct `DateColumn<M>` in the current scope
+ --> tests/ui/searchable_column_on_a_timestamp_column.rs:9:78
+  |
+9 |     let _ = Table::<Post>::new().columns([DateColumn::make(Post::created_at).searchable()]);
+  |                                                                              ^^^^^^^^^^
+  |
+help: there is a method `sortable` with a similar name
+  |
+9 -     let _ = Table::<Post>::new().columns([DateColumn::make(Post::created_at).searchable()]);
+9 +     let _ = Table::<Post>::new().columns([DateColumn::make(Post::created_at).sortable()]);
+  |

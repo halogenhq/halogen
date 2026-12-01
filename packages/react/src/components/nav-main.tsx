@@ -1,8 +1,19 @@
 import { Link, usePage } from '@inertiajs/react';
 import { FileTextIcon, LayoutGridIcon, type LucideIcon, ShieldIcon, TagIcon, UsersIcon } from 'lucide-react';
-import { SidebarGroup, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import {
+    SidebarGroup,
+    SidebarGroupLabel,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+} from '@/components/ui/sidebar';
 
-const icons: Record<string, LucideIcon> = { users: UsersIcon, 'file-text': FileTextIcon, shield: ShieldIcon, tag: TagIcon };
+const icons: Record<string, LucideIcon> = {
+    users: UsersIcon,
+    'file-text': FileTextIcon,
+    shield: ShieldIcon,
+    tag: TagIcon,
+};
 
 export function NavMain() {
     const { url, props } = usePage();
@@ -23,7 +34,11 @@ export function NavMain() {
             <SidebarMenu>
                 {items.map((item) => (
                     <SidebarMenuItem key={item.href}>
-                        <SidebarMenuButton isActive={item.active} tooltip={item.label} render={<Link href={item.href} prefetch />}>
+                        <SidebarMenuButton
+                            isActive={item.active}
+                            tooltip={item.label}
+                            render={<Link href={item.href} prefetch />}
+                        >
                             <item.icon />
                             <span>{item.label}</span>
                         </SidebarMenuButton>

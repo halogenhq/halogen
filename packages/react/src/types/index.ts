@@ -1,36 +1,16 @@
-export type Column = {
-    name: string;
-    label: string;
-    sortable: boolean;
-    searchable: boolean;
-    toggleable: boolean;
-    type?: 'text' | 'datetime';
-};
+import type { Panel } from './schema.gen';
 
-export type Field = {
-    name: string;
-    label: string;
-    type: 'text' | 'email' | 'password';
-    required: boolean;
-    hiddenOn?: 'create' | 'edit';
-};
-
-export type Filter = { name: string; label: string; type: 'ternary' };
-
-export type Resource = {
-    slug: string;
-    modelLabel: string;
-    pluralModelLabel: string;
-    navigationLabel: string;
-    navigationIcon?: string;
-    recordKey: string;
-    recordTitleAttribute?: string;
-    columns: Column[];
-    fields: Field[];
-    filters: Filter[];
-};
+export * from './components';
+export * from './schema.gen';
 
 export type ResourceRecord = Record<string, unknown>;
+
+/** The props of a field in `components/fields`: its built-in's props, the record's value and the field's error. */
+export type FieldProps<C> = {
+    component: C;
+    value: unknown;
+    error?: string;
+};
 
 export type Paginator<T> = {
     data: T[];
@@ -54,8 +34,10 @@ export type TableQuery = {
 export type User = { id: number | string; name?: string; email?: string };
 
 export type SharedData = {
-    panel: { path: string; brand: string; loginField: string; navigation: Resource[] };
+    panel: Panel;
     auth: { user: User | null };
 };
 
-export type Toast = { type: 'success' | 'error'; message: string };
+export type FlashToast = { type: 'success' | 'error'; message: string };
+
+export type BreadcrumbItem = { title: string; href?: string };

@@ -1,15 +1,14 @@
 import { Head, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
-import { AppSidebarHeader, type BreadcrumbItem } from '@/components/app-sidebar-header';
+import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
-import { useFlashToast } from '@/hooks/use-flash-toast';
+import type { BreadcrumbItem } from '@/types';
 
 type Props = { title: string; breadcrumbs?: BreadcrumbItem[]; actions?: ReactNode; children: ReactNode };
 
 export default function AppLayout({ title, breadcrumbs = [], actions, children }: Props) {
     const { panel } = usePage().props;
-    useFlashToast();
 
     return (
         <SidebarProvider>

@@ -28,9 +28,9 @@ Everything the generated code names is public. That includes `Model::create()`, 
 
 | # | Option | Verdict | Evidence |
 |---|---|---|---|
-| 1 | The macro generates a `#[laravel::input(fills = Model)]` struct from the `form()` fields | **Refuted** | A struct field needs a written type, and Rust can't name the type of the constant `Post::title`: there is no `typeof`, and `_` isn't allowed in item signatures. Making the struct generic so that inference fills in the types fails: `#[derive(Fill)] struct PostForm<A, B>` → ``error: `Fill` requires a struct without generic parameters`` (model-macros `fill.rs:7`, reproduced during the spike; not kept in `docs/spike/S4` because it doesn't compile). A helper trait on `Column<M, T>` gives an associated type, but only once you already have the column's type, so it doesn't help a struct definition. The only way out is for users to repeat each type (`TextInput::<String>::make`), which defeats the point. |
+| 1 | The macro generates a `#[laravel::input(fills = Model)]` struct from the `form()` fields | **Refuted** | A struct field needs a written type, and Rust can't name the type of the constant `Post::title`: there is no `typeof`, and `_` isn't allowed in item signatures. Making the struct generic so that inference fills in the types fails: `#[derive(Fill)] struct PostForm<A, B>` → ``error: `Fill` requires a struct without generic parameters`` (model-macros `fill.rs:7`, reproduced during the spike; not kept in `docs/spike/s4` because it doesn't compile). A helper trait on `Column<M, T>` gives an associated type, but only once you already have the column's type, so it doesn't help a struct definition. The only way out is for users to repeat each type (`TextInput::<String>::make`), which defeats the point. |
 | 2 | Typed public assignments | **Partly. Instance writes work, query writes don't** | `Post::create()` → `PostCreate` and `post.update()` → `PostUpdate<'_>` have a public setter per column (model-macros `model.rs:329-343`, `1139-1290`). They run hooks and events (tests 1 and 2). `Post::query().update()` → `PostMassUpdate` also has typed setters but runs **no** hooks and **no** events (test 7). No generic `set(Column, value)` is public: `CreateBuilder::set` exists but `CreateBuilder` is `#[doc(hidden)]`. |
-| 3 | Closures that capture `Column<M, T>`, decode JSON into `T`, and write through a public typed API | **Proven, combined with 2** | The capture is the generic `take(&mut form, Post::title)`: `T` comes from the column, and `FormValue` decodes. The write is option 2's setter. The macro can emit this inline, as in `docs/spike/S4/host/src/admin.rs`, or as one closure per field keyed by column name. The two are the same thing at compile time. |
+| 3 | Closures that capture `Column<M, T>`, decode JSON into `T`, and write through a public typed API | **Proven, combined with 2** | The capture is the generic `take(&mut form, Post::title)`: `T` comes from the column, and `FormValue` decodes. The write is option 2's setter. The macro can emit this inline, as in `docs/spike/s4/host/src/admin.rs`, or as one closure per field keyed by column name. The two are the same thing at compile time. |
 | 4 | Upstream U1: public `create().set(Column, value)` | **Not required** | Option 2's setters already take the column's value type, and the macro always knows the field name. U1 wouldn't even let the `halogen` crate write models itself, because `halogen` can't name `Column` or `FillValue` (next section). The PR text is drafted below in case it becomes useful anyway. |
 
 ## Where the code lives
@@ -45,11 +45,11 @@ Everything the generated code names is public. That includes `Model::create()`, 
 
 To keep two resources in one module from clashing over `take`, the macro can put its helpers inside the generated `impl` or inside a `const _: () = { .. };` block.
 
-**Note for P1, which binds builders to `Column<M, T>`.** `TextInput::make(Post::title)` lives in `halogen`, so its signature can't mention `Column` either. A bridge trait does compile: `halogen` defines `trait ModelColumn<M> { type Value; fn name(&self) -> &'static str; }`, and the host implements `impl<T: 'static> ModelColumn<Post> for Column<Post, T>`. The orphan rule allows that impl because `Post` is local to the host. `TextInput::make<M, C: ModelColumn<M, Value = String>>(column: C)` then rejects `Post::published` with ``type mismatch resolving `<Column<Post, bool> as ModelColumn<Post>>::Value == String` ``, as shown during the spike. `docs/spike/S4/host/src/admin.rs` keeps the half that compiles (`title_input`). The impl can exist only once per model, so `#[halogen::resource]` can't emit it when two resources share a model. Something like a `halogen::model!(Post)` line or a derive would have to. That is P1's call. The write path above doesn't need the bridge.
+**Note for P1, which binds builders to `Column<M, T>`.** `TextInput::make(Post::title)` lives in `halogen`, so its signature can't mention `Column` either. A bridge trait does compile: `halogen` defines `trait ModelColumn<M> { type Value; fn name(&self) -> &'static str; }`, and the host implements `impl<T: 'static> ModelColumn<Post> for Column<Post, T>`. The orphan rule allows that impl because `Post` is local to the host. `TextInput::make<M, C: ModelColumn<M, Value = String>>(column: C)` then rejects `Post::published` with ``type mismatch resolving `<Column<Post, bool> as ModelColumn<Post>>::Value == String` ``, as shown during the spike. `docs/spike/s4/host/src/admin.rs` keeps the half that compiles (`title_input`). The impl can exist only once per model, so `#[halogen::resource]` can't emit it when two resources share a model. Something like a `halogen::model!(Post)` line or a derive would have to. That is P1's call. The write path above doesn't need the bridge.
 
 ## Minimal compiling example
 
-The spike workspace is committed in [`docs/spike/S4/`](S4/). It is a standalone Cargo workspace, not a member of the repository's workspace, with two crates:
+The spike workspace is committed in [`docs/spike/s4/`](s4/). It is a standalone Cargo workspace, not a member of the repository's workspace, with two crates:
 - `halogen-s4` stands in for `crates/halogen`, with laravel-rust's default features and no `database`;
 - `host` is a Laravel for Rust app whose `src/admin.rs` is the hand-expanded output of `#[halogen::resource]`.
 
@@ -239,7 +239,7 @@ A `UserResource` with `TextInput::make(User::password)` generates `create.passwo
 
 ### Tests
 
-`cargo test --workspace` in `docs/spike/S4`: **12 passed**, on both 0.1.2 and 0.1.3. `cargo clippy --workspace --all-targets -- -D warnings` is clean, and `cargo check -p halogen-s4` builds alone, without `database`.
+`cargo test --workspace` in `docs/spike/s4`: **12 passed**, on both 0.1.2 and 0.1.3. `cargo clippy --workspace --all-targets -- -D warnings` is clean, and `cargo check -p halogen-s4` builds alone, without `database`.
 
 Tests 1 and 2 are the evidence that the generated write keeps hooks and events (`host/tests/writes.rs`):
 
@@ -359,12 +359,12 @@ Halogen doesn't need U1 for v0.1: the generated per-field setters cover it. Drop
 
 ## Reproducing
 
-The full spike workspace is committed in [`docs/spike/S4/`](S4/): the manifests and features, `Cargo.lock`, the migration that creates `users` and `posts`, the models, the hand-expanded resources and all the tests. Its `host/src/testing.rs` appends `_s4` to `DATABASE_URL`, so the test copies are `halogen_demo_s4_N` and never rebuild the demo app's `halogen_demo_N`.
+The full spike workspace is committed in [`docs/spike/s4/`](s4/): the manifests and features, `Cargo.lock`, the migration that creates `users` and `posts`, the models, the hand-expanded resources and all the tests. Its `host/src/testing.rs` appends `_s4` to `DATABASE_URL`, so the test copies are `halogen_demo_s4_N` and never rebuild the demo app's `halogen_demo_N`.
 
 From the repository root:
 
 ```sh
-cd docs/spike/S4
+cd docs/spike/s4
 export CARGO_TARGET_DIR=../../../target DATABASE_URL=postgres://postgres@127.0.0.1/halogen_demo
 cargo check -p halogen-s4          # no database feature
 cargo test --workspace             # 12 passed

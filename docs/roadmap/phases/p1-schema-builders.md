@@ -1,7 +1,7 @@
 # P1: Schema crate, TypeScript generation, builder core
 
 - **Milestone:** M1
-- **Status:** todo
+- **Status:** done (2026-12-02)
 - **Depends on:** P0 (decisions D1–D3, the demo app)
 - **Effort:** 5–7 d
 - **Branch:** `phase/P1`
@@ -13,7 +13,7 @@ Replace the hand-written `json!` schema with typed, versioned schema types that 
 
 ## Wave 1
 
-### T1.1 `halogen-schema` v1 types and TS generation (lane A): todo
+### T1.1 `halogen-schema` v1 types and TS generation (lane A): done
 
 - **Owns:** `crates/halogen-schema/**`, `packages/react/src/types/schema.gen.ts`, a generation script (`cargo test -p halogen-schema` writes or checks the TS file)
 - **Do:**
@@ -30,12 +30,12 @@ Replace the hand-written `json!` schema with typed, versioned schema types that 
 
 ## Wave 2
 
-### T1.2 Builder core and typed columns (lane A2): todo
+### T1.2 Builder core and typed columns (lane A2): done
 
 - **Owns:** `crates/halogen/src/form/**`, `crates/halogen/src/table/**`, `crates/halogen/src/model_column.rs`, `crates/halogen/src/lib.rs` (exports), `examples/demo/src/models/**` (one `columns!` line per model), `examples/demo/src/admin/**`
 - **Do:**
   - Write `Form<M>` and `Table<M>`. Components are trait objects; each produces a `halogen_schema::Component`, plus metadata (column name and rules) for the write path chosen in S4.
-  - Bind fields to model columns through the S4 bridge (see `docs/spike/S4-typed-writes.md`, "Note for P1"). `halogen` can't name `laravel::model::Column` because it has no `database` feature, so:
+  - Bind fields to model columns through the S4 bridge (see `docs/spike/s4-typed-writes.md`, "Note for P1"). `halogen` can't name `laravel::model::Column` because it has no `database` feature, so:
     - `halogen` defines `trait ModelColumn<M> { type Value; fn name(&self) -> &'static str; }`;
     - `halogen` exports a declarative macro `halogen::columns!(Post);` that expands in the host to `impl<T: 'static> ::halogen::ModelColumn<Post> for ::laravel::model::Column<Post, T>`.
     - Host apps write one `columns!` line per model, next to the model. `make:admin-resource` emits it in P5, and `examples/demo` needs it for `User`.
@@ -53,7 +53,7 @@ Replace the hand-written `json!` schema with typed, versioned schema types that 
   - A hand-written `UserResource` in `examples/demo`, using `Form<User>` and `Table<User>` and no `json!`, passes the 13 admin tests.
   - The `trybuild` mismatch tests fail with a readable message.
 
-### T1.3 React renderer on the generated types (lane B): todo
+### T1.3 React renderer on the generated types (lane B): done
 
 - **Owns:**
   - `packages/react/src/types/index.ts`

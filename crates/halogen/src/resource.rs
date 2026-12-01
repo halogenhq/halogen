@@ -7,12 +7,14 @@ use laravel::auth::{Ability, Access};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::schema;
+
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
 /// A model managed by a panel. `#[halogen::resource]` will implement it.
 pub trait Resource<U>: Send + Sync + 'static {
     fn slug(&self) -> &'static str;
-    fn schema(&self) -> Value;
+    fn schema(&self) -> schema::Resource;
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Value>;

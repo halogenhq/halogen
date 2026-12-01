@@ -2,7 +2,6 @@ import './css/app.css';
 import { createInertiaApp } from '@inertiajs/react';
 import { ThemeProvider } from 'next-themes';
 import type { ComponentType } from 'react';
-import { createRoot } from 'react-dom/client';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
@@ -16,14 +15,14 @@ void createInertiaApp({
     },
     title: (title) => title,
     progress: { color: 'var(--primary)' },
-    setup({ el, App, props }) {
-        createRoot(el).render(
+    withApp(app) {
+        return (
             <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
                 <TooltipProvider>
-                    <App {...props} />
+                    {app}
                     <Toaster richColors />
                 </TooltipProvider>
-            </ThemeProvider>,
+            </ThemeProvider>
         );
     },
 });

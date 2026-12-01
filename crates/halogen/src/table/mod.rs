@@ -1,0 +1,323 @@
+//! The list page of a resource, built from columns and filters bound to typed model columns.
+
+mod column;
+pub mod columns;
+mod filter;
+pub mod filters;
+
+pub use column::Column;
+pub(crate) use column::column;
+pub use columns::badge_column::BadgeColumn;
+pub use columns::boolean_column::BooleanColumn;
+pub use columns::date_column::DateColumn;
+pub use columns::text_column::TextColumn;
+pub(crate) use filter::filter;
+pub use filter::{Constraint, Filter};
+pub use filters::select_filter::SelectFilter;
+pub use filters::ternary_filter::TernaryFilter;
+
+use crate::form::{list, tuples};
+use crate::schema;
+
+/// A column of a `Table<M>`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a column of a `Table<{M}>`",
+    label = "this column isn't bound to a column of `{M}`",
+    note = "a table's columns take its own model's columns, as in `TextColumn::make(Post::title)` in a `Table<Post>`"
+)]
+pub trait TableColumn<M>: Send + Sync + 'static {
+    fn to_schema(&self) -> schema::Column;
+
+    fn column(&self) -> &Column;
+}
+
+/// A filter of a `Table<M>`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a filter of a `Table<{M}>`",
+    label = "this filter isn't bound to a column of `{M}`",
+    note = "a table's filters take its own model's columns, as in `TernaryFilter::make(Post::published)` in a `Table<Post>`"
+)]
+pub trait TableFilter<M>: Send + Sync + 'static {
+    fn to_schema(&self) -> schema::Filter;
+
+    fn filter(&self) -> &Filter;
+
+    /// What the query-string value asks of the list query, or `None` to ignore a value the filter
+    /// doesn't understand.
+    fn constraint(&self, value: &str) -> Option<Constraint>;
+}
+
+impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
+    fn to_schema(&self) -> schema::Column {
+        (**self).to_schema()
+    }
+
+    fn column(&self) -> &Column {
+        (**self).column()
+    }
+}
+
+impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
+    fn to_schema(&self) -> schema::Filter {
+        (**self).to_schema()
+    }
+
+    fn filter(&self) -> &Filter {
+        (**self).filter()
+    }
+
+    fn constraint(&self, value: &str) -> Option<Constraint> {
+        (**self).constraint(value)
+    }
+}
+
+/// The list page of the model `M`.
+///
+/// ```ignore
+/// Table::new()
+///     .columns((TextColumn::make(User::name).sortable().searchable(), DateColumn::make(User::created_at)))
+///     .filters([TernaryFilter::make(User::email_verified_at).name("verified")])
+/// ```
+pub struct Table<M> {
+    columns: Vec<Box<dyn TableColumn<M>>>,
+    filters: Vec<Box<dyn TableFilter<M>>>,
+}
+
+impl<M: 'static> Table<M> {
+    pub fn new() -> Self {
+        Self {
+            columns: Vec::new(),
+            filters: Vec::new(),
+        }
+    }
+
+    /// Adds columns after the ones the table already has. Pass a tuple to mix column types, or an
+    /// array or `Vec` of one type.
+    pub fn columns<K>(mut self, columns: impl IntoColumns<M, K>) -> Self {
+        self.columns.extend(columns.into_columns());
+        self
+    }
+
+    /// Adds filters after the ones the table already has.
+    pub fn filters<K>(mut self, filters: impl IntoFilters<M, K>) -> Self {
+        self.filters.extend(filters.into_filters());
+        self
+    }
+
+    pub fn iter_columns(&self) -> impl Iterator<Item = &Column> {
+        self.columns.iter().map(|column| column.column())
+    }
+
+    pub fn iter_filters(&self) -> impl Iterator<Item = &Filter> {
+        self.filters.iter().map(|filter| filter.filter())
+    }
+
+    /// The filter that reads `filter[name]`.
+    pub fn filter_named(&self, name: &str) -> Option<&dyn TableFilter<M>> {
+        self.filters
+            .iter()
+            .find(|filter| filter.filter().name() == name)
+            .map(|filter| &**filter)
+    }
+
+    /// The columns a search looks in.
+    pub fn searchable_columns(&self) -> Vec<&'static str> {
+        self.iter_columns()
+            .filter(|column| column.is_searchable())
+            .map(Column::name)
+            .collect()
+    }
+
+    /// The columns the table may be sorted by.
+    pub fn sortable_columns(&self) -> Vec<&'static str> {
+        self.iter_columns()
+            .filter(|column| column.is_sortable())
+            .map(Column::name)
+            .collect()
+    }
+
+    /// The constraints that the `filter[..]` values of a query string ask for. Unknown filters and
+    /// values are ignored.
+    pub fn constraints<K: AsRef<str>, V: AsRef<str>>(
+        &self,
+        values: impl IntoIterator<Item = (K, V)>,
+    ) -> Vec<Constraint> {
+        values
+            .into_iter()
+            .filter_map(|(name, value)| self.filter_named(name.as_ref())?.constraint(value.as_ref()))
+            .collect()
+    }
+
+    pub fn to_schema(&self) -> schema::Table {
+        schema::Table {
+            columns: self.columns.iter().map(|column| column.to_schema()).collect(),
+            filters: self.filters.iter().map(|filter| filter.to_schema()).collect(),
+            actions: Vec::new(),
+            bulk_actions: Vec::new(),
+        }
+    }
+}
+
+impl<M: 'static> Default for Table<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Columns that [`Table::columns`] accepts: a tuple of columns, or an array, `Vec` or iterator of
+/// one column type. `K` tells the two apart; Rust infers it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a list of table columns for this model",
+    label = "expected a tuple, array or `Vec` of columns bound to this table's model",
+    note = "write the columns as a tuple to mix types: `(TextColumn::make(Post::title), BooleanColumn::make(Post::published))`"
+)]
+pub trait IntoColumns<M, K> {
+    fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>>;
+}
+
+/// Filters that [`Table::filters`] accepts: a tuple of filters, or an array, `Vec` or iterator of
+/// one filter type. `K` tells the two apart; Rust infers it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a list of table filters for this model",
+    label = "expected a tuple, array or `Vec` of filters bound to this table's model",
+    note = "write the filters as a tuple to mix types: `(TernaryFilter::make(Post::published), SelectFilter::make(Post::status))`"
+)]
+pub trait IntoFilters<M, K> {
+    fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>>;
+}
+
+impl<M: 'static, I: IntoIterator<Item = C>, C: TableColumn<M>> IntoColumns<M, (list::Iter, C)> for I {
+    fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>> {
+        self.into_iter()
+            .map(|column| Box::new(column) as Box<dyn TableColumn<M>>)
+            .collect()
+    }
+}
+
+impl<M: 'static, I: IntoIterator<Item = F>, F: TableFilter<M>> IntoFilters<M, (list::Iter, F)> for I {
+    fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>> {
+        self.into_iter()
+            .map(|filter| Box::new(filter) as Box<dyn TableFilter<M>>)
+            .collect()
+    }
+}
+
+macro_rules! tuple_lists {
+    ($($c:ident),+) => {
+        impl<M: 'static, $($c: TableColumn<M>),+> IntoColumns<M, (list::Tuple, $($c),+)> for ($($c,)+) {
+            fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>> {
+                #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
+                let ($($c,)+) = self;
+                vec![$(Box::new($c)),+]
+            }
+        }
+
+        impl<M: 'static, $($c: TableFilter<M>),+> IntoFilters<M, (list::Tuple, $($c),+)> for ($($c,)+) {
+            fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>> {
+                #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
+                let ($($c,)+) = self;
+                vec![$(Box::new($c)),+]
+            }
+        }
+    };
+}
+
+tuples!(tuple_lists);
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use serde_json::json;
+
+    use super::*;
+    use crate::model_column::fixtures::Post;
+
+    fn table() -> Table<Post> {
+        Table::new()
+            .columns((
+                TextColumn::make(Post::ID).label("ID").sortable(),
+                TextColumn::make(Post::TITLE).sortable().searchable(),
+                BadgeColumn::make(Post::BODY).searchable().toggleable(),
+                BooleanColumn::make(Post::PUBLISHED),
+                DateColumn::make(Post::CREATED_AT).sortable().toggleable(),
+            ))
+            .filters((
+                TernaryFilter::make(Post::PUBLISHED_AT).name("scheduled"),
+                TernaryFilter::make(Post::PUBLISHED),
+                SelectFilter::make(Post::TITLE).label("Exact title"),
+            ))
+    }
+
+    #[test]
+    fn columns_and_filters_serialize() {
+        let schema = serde_json::to_value(table().to_schema()).unwrap();
+        assert_eq!(
+            schema["columns"][0],
+            json!({
+                "component": "TextColumn",
+                "name": "id",
+                "label": "ID",
+                "sortable": true,
+                "searchable": false,
+                "toggleable": false,
+            })
+        );
+        assert_eq!(schema["columns"][2]["component"], json!("BadgeColumn"));
+        assert_eq!(schema["columns"][3]["component"], json!("BooleanColumn"));
+        assert_eq!(schema["columns"][4]["label"], json!("Created at"));
+        assert_eq!(
+            schema["filters"][0],
+            json!({ "component": "TernaryFilter", "name": "scheduled", "label": "Scheduled" })
+        );
+        assert_eq!(schema["filters"][2]["label"], json!("Exact title"));
+        assert_eq!(schema["actions"], json!([]));
+    }
+
+    #[test]
+    fn sorting_and_searching_are_whitelisted() {
+        let table = table();
+        assert_eq!(table.sortable_columns(), ["id", "title", "created_at"]);
+        assert_eq!(table.searchable_columns(), ["title", "body"]);
+        assert_eq!(
+            table.iter_filters().map(Filter::column).collect::<Vec<_>>(),
+            ["published_at", "published", "title"]
+        );
+    }
+
+    #[test]
+    fn filter_values_become_constraints() {
+        let values = BTreeMap::from([
+            ("scheduled", "0"),
+            ("published", "true"),
+            ("title", "Hello"),
+            ("unknown", "1"),
+        ]);
+        assert_eq!(
+            table().constraints(values),
+            [
+                Constraint::Equals("published", json!(true)),
+                Constraint::IsNull("published_at"),
+                Constraint::Equals("title", json!("Hello")),
+            ]
+        );
+        assert_eq!(
+            table().constraints([("scheduled", "1")]),
+            [Constraint::IsNotNull("published_at")]
+        );
+        assert!(table().constraints([("scheduled", "maybe")]).is_empty());
+    }
+
+    #[test]
+    fn a_nullable_bool_is_filtered_on_its_value() {
+        let table = Table::<Post>::new().filters([TernaryFilter::make(Post::FEATURED)]);
+        assert_eq!(
+            table.constraints([("featured", "1")]),
+            [Constraint::Equals("featured", json!(true))]
+        );
+        assert_eq!(
+            table.constraints([("featured", "0")]),
+            [Constraint::Equals("featured", json!(false))]
+        );
+    }
+}

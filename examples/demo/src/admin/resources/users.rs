@@ -1,36 +1,32 @@
+use halogen::form::{Form, Operation, TextInput};
+use halogen::schema::{self, Version};
+use halogen::table::{Constraint, DateColumn, Table, TernaryFilter, TextColumn};
 use halogen::{BoxAbility, BoxFuture, BoxRecordAbility, Resource, TableQuery};
-use laravel::db::{Direction, any, col};
+use laravel::db::{Condition, Direction, any, col};
 use laravel::hash::MAX_PASSWORD_BYTES;
 use laravel::validation::{DatabaseRules, Field, Message, Rule, RuleError, Rules, Sometimes, ValidationRule};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::models::{User, UserPolicy};
 
-const SEARCHABLE: &[&str] = &["name", "email"];
-const SORTABLE: &[&str] = &["id", "name", "email", "created_at"];
-
 /// Hand-written stand-in for what `#[halogen::resource]` will generate.
 pub struct UserResource {
+    form: Form<User>,
+    table: Table<User>,
     view_any: BoxAbility<User>,
     create: BoxAbility<User>,
     update: BoxRecordAbility<User, User>,
     delete: BoxRecordAbility<User, User>,
 }
 
+/// Writes the fields that the form lets an operation write. The rest of the input is dropped before
+/// it gets here.
 #[laravel::input(fills = User)]
 #[validate(anyone)]
 struct UserForm {
     name: Sometimes<String>,
     email: Sometimes<String>,
     password: Sometimes<String>,
-}
-
-/// The edit form hides `password`, so an update must not write it.
-#[laravel::input(fills = User)]
-#[validate(anyone)]
-struct UserEditForm {
-    name: Sometimes<String>,
-    email: Sometimes<String>,
 }
 
 /// bcrypt can't hash a longer password, and `hash::make` would fail with a 422 that has no field error.
@@ -51,6 +47,8 @@ impl ValidationRule for HashablePassword {
 impl UserResource {
     pub fn new() -> Self {
         Self {
+            form: Self::form(),
+            table: Self::table(),
             view_any: BoxAbility::new(UserPolicy::view_any),
             create: BoxAbility::new(UserPolicy::create),
             update: BoxRecordAbility::new(UserPolicy::update),
@@ -58,24 +56,58 @@ impl UserResource {
         }
     }
 
-    fn rules(id: Option<i64>) -> Rules {
-        let rules = Rules::new()
-            .field("name", [Rule::required(), Rule::string(), Rule::max_length(255)])
-            .field(
-                "email",
-                (
-                    Rule::required(),
-                    Rule::email(),
-                    Rule::unique_in::<String>("users", "email").ignore(id),
-                ),
-            );
-        match id {
-            None => rules.field(
-                "password",
-                [Rule::required(), Rule::min_length(8), Rule::custom(HashablePassword)],
-            ),
-            Some(_) => rules.sometimes("name").sometimes("email"),
-        }
+    fn form() -> Form<User> {
+        Form::new().schema((
+            TextInput::make(User::name)
+                .required()
+                .rule(Rule::string())
+                .rule(Rule::max_length(255)),
+            TextInput::make(User::email).email().required().rule(Rule::email()),
+            TextInput::make(User::password)
+                .password()
+                .rule(Rule::min_length(8))
+                .rule(Rule::custom(HashablePassword)),
+        ))
+    }
+
+    fn table() -> Table<User> {
+        Table::new()
+            .columns((
+                TextColumn::make(User::id).label("ID").sortable().toggleable(),
+                TextColumn::make(User::name).sortable().searchable(),
+                TextColumn::make(User::email).sortable().searchable().toggleable(),
+                DateColumn::make(User::created_at).sortable().toggleable(),
+            ))
+            .filters([TernaryFilter::make(User::email_verified_at)
+                .name("verified")
+                .label("Email verified")])
+    }
+
+    /// The form's rules for the fields `operation` shows, plus the checks that depend on the
+    /// operation: a new user needs a password, and the email must be unique among the other users.
+    fn rules(&self, operation: Operation, id: Option<i64>) -> Rules {
+        let rules = match operation {
+            Operation::Create => Rules::new().field("password", [Rule::required()]),
+            Operation::Edit => Rules::new(),
+        };
+        self.form
+            .fields()
+            .filter(|field| !field.is_hidden_on(operation))
+            .fold(rules, |rules, field| rules.field(field.name(), field.rules()))
+            .field("email", [Rule::unique_in::<String>("users", "email").ignore(id)])
+    }
+
+    /// Keeps only what `operation` writes, and validates it. A blank password is dropped first, so
+    /// that it keeps the current one on edit.
+    async fn input(
+        &self,
+        operation: Operation,
+        id: Option<i64>,
+        input: Map<String, Value>,
+    ) -> laravel::Result<UserForm> {
+        let input = self.form.dehydrate(operation, input);
+        self.rules(operation, id).validate(&input).await?;
+        Ok(serde_json::from_value(Value::Object(input))?)
     }
 }
 
@@ -87,33 +119,38 @@ fn to_json(value: impl serde::Serialize) -> laravel::Result<Value> {
     Ok(serde_json::to_value(value)?)
 }
 
+fn column(name: &str) -> laravel::db::Expr {
+    col(format!("users.{name}"))
+}
+
+fn condition(constraint: Constraint) -> Option<Condition> {
+    Some(match constraint {
+        Constraint::IsNull(name) => column(name).is_null(),
+        Constraint::IsNotNull(name) => column(name).is_not_null(),
+        Constraint::Equals(name, Value::Bool(value)) => column(name).eq(value),
+        Constraint::Equals(name, Value::String(value)) => column(name).eq(value),
+        Constraint::Equals(..) => return None,
+    })
+}
+
 impl Resource<User> for UserResource {
     fn slug(&self) -> &'static str {
         "users"
     }
 
-    fn schema(&self) -> Value {
-        json!({
-            "slug": "users",
-            "modelLabel": "user",
-            "pluralModelLabel": "users",
-            "navigationLabel": "Users",
-            "navigationIcon": "users",
-            "recordKey": "id",
-            "recordTitleAttribute": "name",
-            "columns": [
-                { "name": "id", "label": "ID", "sortable": true, "searchable": false, "toggleable": true },
-                { "name": "name", "label": "Name", "sortable": true, "searchable": true, "toggleable": false },
-                { "name": "email", "label": "Email", "sortable": true, "searchable": true, "toggleable": true },
-                { "name": "created_at", "label": "Created at", "sortable": true, "searchable": false, "toggleable": true, "type": "datetime" },
-            ],
-            "fields": [
-                { "name": "name", "label": "Name", "type": "text", "required": true },
-                { "name": "email", "label": "Email", "type": "email", "required": true },
-                { "name": "password", "label": "Password", "type": "password", "required": true, "hiddenOn": "edit" },
-            ],
-            "filters": [{ "name": "verified", "label": "Email verified", "type": "ternary" }],
-        })
+    fn schema(&self) -> schema::Resource {
+        schema::Resource {
+            v: Version,
+            slug: "users".into(),
+            model_label: "user".into(),
+            plural_model_label: "users".into(),
+            navigation_label: "Users".into(),
+            navigation_icon: Some("users".into()),
+            record_route_key_name: "id".into(),
+            record_title_attribute: Some("name".into()),
+            form: self.form.to_schema(),
+            table: self.table.to_schema(),
+        }
     }
 
     fn can_view_any<'a>(&'a self, user: &'a User) -> BoxFuture<'a, bool> {
@@ -129,21 +166,21 @@ impl Resource<User> for UserResource {
             self.view_any.check(user).await?.authorize()?;
             let mut builder = User::query();
             if let Some(term) = &query.search {
-                builder = builder.filter(any(SEARCHABLE.iter().map(|c| col(format!("users.{c}")).contains(term))));
+                let searchable = self.table.searchable_columns();
+                builder = builder.filter(any(searchable.into_iter().map(|name| column(name).contains(term))));
             }
-            match query.filters.get("verified").map(String::as_str) {
-                Some("1") => builder = builder.filter(col("users.email_verified_at").is_not_null()),
-                Some("0") => builder = builder.filter(col("users.email_verified_at").is_null()),
-                _ => {}
+            for condition in self.table.constraints(&query.filters).into_iter().filter_map(condition) {
+                builder = builder.filter(condition);
             }
-            let sort = query.sort.as_deref().filter(|s| SORTABLE.contains(s)).unwrap_or("id");
+            let sortable = self.table.sortable_columns();
+            let sort = query.sort.as_deref().filter(|s| sortable.contains(s)).unwrap_or("id");
             let direction = if query.descending {
                 Direction::Desc
             } else {
                 Direction::Asc
             };
             let page = builder
-                .order_by(col(format!("users.{sort}")).order(direction))
+                .order_by(column(sort).order(direction))
                 .paginate(query.per_page.unwrap_or(15).min(100))
                 .page(query.page)
                 .await?;
@@ -162,8 +199,7 @@ impl Resource<User> for UserResource {
     fn store<'a>(&'a self, user: &'a User, input: Map<String, Value>) -> BoxFuture<'a, Value> {
         Box::pin(async move {
             self.create.check(user).await?.authorize()?;
-            Self::rules(None).validate(&input).await?;
-            let form: UserForm = serde_json::from_value(Value::Object(input))?;
+            let form = self.input(Operation::Create, None, input).await?;
             to_json(User::create().fill(form).await?)
         })
     }
@@ -172,8 +208,7 @@ impl Resource<User> for UserResource {
         Box::pin(async move {
             let mut record = User::find_or_fail(parse_key(key)?).await?;
             self.update.check(user, &record).await?.authorize()?;
-            Self::rules(Some(record.id)).validate(&input).await?;
-            let form: UserEditForm = serde_json::from_value(Value::Object(input))?;
+            let form = self.input(Operation::Edit, Some(record.id), input).await?;
             record.update().fill(form).await?;
             to_json(record)
         })

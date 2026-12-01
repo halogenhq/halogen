@@ -7,11 +7,11 @@ use laravel::prelude::*;
 use laravel::session::StartSession;
 
 use crate::Panel;
-use crate::http::User;
+use crate::http::PanelUser;
 use crate::http::handlers::{auth, dashboard, resources};
 use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated};
 
-pub fn routes<U: User>(route: &mut Router, panel: &Panel<U>) {
+pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let web = MiddlewareGroup::new()
         .with(EncryptCookies::default())
         .with(StartSession)

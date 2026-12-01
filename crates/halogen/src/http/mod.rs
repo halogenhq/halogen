@@ -4,6 +4,6 @@ pub mod middleware;
 use laravel::auth::Authenticatable;
 use serde::Serialize;
 
-pub trait User: Authenticatable + Serialize {}
+pub trait PanelUser: Authenticatable + Serialize {}
 
-impl<U: Authenticatable + Serialize> User for U {}
+impl<U: Authenticatable + Serialize> PanelUser for U {}

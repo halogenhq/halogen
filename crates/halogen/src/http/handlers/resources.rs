@@ -2,10 +2,10 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
-use crate::http::User;
+use crate::http::PanelUser;
 use crate::{Panel, TableQuery};
 
-pub async fn index<U: User>(
+pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
@@ -22,7 +22,7 @@ pub async fn index<U: User>(
     .without_ssr())
 }
 
-pub async fn create<U: User>(
+pub async fn create<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
@@ -34,7 +34,7 @@ pub async fn create<U: User>(
     Ok(inertia::render("Halogen/Resources/Create", props! { resource => resource.schema() }).without_ssr())
 }
 
-pub async fn store<U: User>(
+pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
@@ -44,7 +44,7 @@ pub async fn store<U: User>(
     respond(&panel, &slug, stored, "Created.")
 }
 
-pub async fn edit<U: User>(
+pub async fn edit<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
@@ -58,7 +58,7 @@ pub async fn edit<U: User>(
     .without_ssr())
 }
 
-pub async fn update<U: User>(
+pub async fn update<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
@@ -68,7 +68,7 @@ pub async fn update<U: User>(
     respond(&panel, &slug, updated, "Saved.")
 }
 
-pub async fn destroy<U: User>(
+pub async fn destroy<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
@@ -78,7 +78,7 @@ pub async fn destroy<U: User>(
 }
 
 /// A denied write shows a toast on the previous page rather than replacing it with an error page.
-fn respond<U: User>(
+fn respond<U: PanelUser>(
     panel: &Panel<U>,
     slug: &str,
     result: laravel::Result<()>,
