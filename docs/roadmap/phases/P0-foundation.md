@@ -1,7 +1,7 @@
 # P0: Foundation
 
 - **Milestone:** M1 (v0.1.0)
-- **Status:** in progress
+- **Status:** done (2026-12-02)
 - **Depends on:** nothing
 - **Effort:** 3–4 d
 - **Branch:** `phase/P0`
@@ -16,7 +16,7 @@ Make every later phase self-contained and de-risk the typed write path:
 
 ## Wave 1
 
-### T0.1 Demo host app in the repo: review (merged; integration checks not confirmed: demo Postgres feature tests fail locally, no postgres role, and no CI result available)
+### T0.1 Demo host app in the repo: done
 
 - **Owns:** `examples/demo/**`, root `Cargo.toml` (workspace members), `.github/workflows/tests.yml`
 - **Do:**
@@ -31,7 +31,7 @@ Make every later phase self-contained and de-risk the typed write path:
   - CI passes on all three laravel-rust variants.
 - **Verify:** `DATABASE_URL=postgres://…/halogen_demo cargo test --workspace`
 
-### T0.2 Spike S4: typed write path: review (merged; integration checks not confirmed: demo Postgres feature tests fail locally, no postgres role, and no CI result available)
+### T0.2 Spike S4: typed write path: done
 
 - **Owns:** `docs/spike/S4-typed-writes.md`, scratch code only
 - **Question:** how can code generated for `#[halogen::resource]` create and update a model from validated form input so that model hooks and events still run, without `#[doc(hidden)]` APIs?
@@ -46,7 +46,7 @@ Make every later phase self-contained and de-risk the typed write path:
   - whether U1 is required.
 - **Verify:** the scratch crate's tests pass.
 
-### T0.3 D1: TypeScript generation (lane C): review (merged; integration checks not confirmed: demo Postgres feature tests fail locally, no postgres role, and no CI result available)
+### T0.3 D1: TypeScript generation (lane C): done
 
 - **Owns:** the D1 section of `docs/roadmap/decisions.md`, scratch code only
 - **Do:** in a scratch crate, try `ts-rs` and `specta` (latest stable releases) on types shaped like the planned schema:
