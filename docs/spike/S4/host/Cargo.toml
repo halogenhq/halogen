@@ -1,0 +1,14 @@
+[package]
+name = "host"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "app"
+
+[dependencies]
+halogen-s4 = { path = "../halogen-s4" }
+laravel-rust = { workspace = true, features = ["database-postgres"] }
+serde.workspace = true
+serde_json.workspace = true

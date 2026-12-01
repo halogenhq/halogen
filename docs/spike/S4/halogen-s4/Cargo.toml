@@ -1,0 +1,11 @@
+# Stands in for the `halogen` crate: laravel-rust without the `database` feature, like crates/halogen.
+[package]
+name = "halogen-s4"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+laravel-rust.workspace = true
+serde.workspace = true
+serde_json.workspace = true
