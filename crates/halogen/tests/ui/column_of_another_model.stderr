@@ -1,0 +1,30 @@
+error[E0277]: `TextInput<Comment>` isn't a component of a `Form<Post>`
+ --> tests/ui/column_of_another_model.rs:9:40
+  |
+9 |     let _ = Form::<Post>::new().schema([TextInput::make(Comment::body)]);
+  |                                 ------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Post`
+  |                                 |
+  |                                 required by a bound introduced by this call
+  |
+  = note: a form's fields take its own model's columns, as in `TextInput::make(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<Post>` is not implemented for `TextInput<Comment>`
+      but trait `FormComponent<Comment>` is implemented for it
+ --> src/form/field.rs
+  |
+  |         impl<M: 'static> $crate::form::FormComponent<M> for $ty<M> {
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+ ::: src/form/fields/text_input.rs
+  |
+  | field!(TextInput, "TextInput");
+  | ------------------------------ in this macro invocation
+  = help: for that trait implementation, expected `Comment`, found `Post`
+  = note: required for `[TextInput<Comment>; 1]` to implement `IntoComponents<Post, (form::list::Iter, TextInput<Comment>)>`
+note: required by a bound in `halogen::form::Form::<M>::schema`
+ --> src/form/mod.rs
+  |
+  | impl<M: 'static> Form<M> {
+...
+  |     pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
+  |                                                 ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::schema`
+  = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)

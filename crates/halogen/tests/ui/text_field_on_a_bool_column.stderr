@@ -1,0 +1,55 @@
+error[E0277]: a text field can't edit a column of type `bool`
+ --> tests/ui/text_field_on_a_bool_column.rs:8:57
+  |
+8 |     let _ = Form::<Post>::new().schema((TextInput::make(Post::published), Textarea::make(Post::id)));
+  |                                         --------------- ^^^^^^^^^^^^^^^ this column isn't text
+  |                                         |
+  |                                         required by a bound introduced by this call
+  |
+  = help: the trait `Text` is not implemented for `bool`
+  = note: text fields take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `Text`
+ --> src/model_column.rs
+  |
+  | impl Text for String {}
+  | ^^^^^^^^^^^^^^^^^^^^ `String`
+  | impl Text for Option<String> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+  | impl Text for PasswordHash {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `TextInput::<M>::make`
+ --> src/form/fields/text_input.rs
+  |
+  | impl<M> TextInput<M> {
+  |     pub fn make<C>(column: C) -> Self
+...
+  |         C::Value: Text,
+  |                   ^^^^ required by this bound in `TextInput::<M>::make`
+
+error[E0277]: a text field can't edit a column of type `i64`
+ --> tests/ui/text_field_on_a_bool_column.rs:8:90
+  |
+8 |     let _ = Form::<Post>::new().schema((TextInput::make(Post::published), Textarea::make(Post::id)));
+  |                                                                           -------------- ^^^^^^^^ this column isn't text
+  |                                                                           |
+  |                                                                           required by a bound introduced by this call
+  |
+  = help: the trait `Text` is not implemented for `i64`
+  = note: text fields take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `Text`
+ --> src/model_column.rs
+  |
+  | impl Text for String {}
+  | ^^^^^^^^^^^^^^^^^^^^ `String`
+  | impl Text for Option<String> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+  | impl Text for PasswordHash {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `Textarea::<M>::make`
+ --> src/form/fields/textarea.rs
+  |
+  | impl<M> Textarea<M> {
+  |     pub fn make<C>(column: C) -> Self
+...
+  |         C::Value: Text,
+  |                   ^^^^ required by this bound in `Textarea::<M>::make`
