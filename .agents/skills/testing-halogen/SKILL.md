@@ -12,7 +12,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
 | Level | Where | Command |
 |---|---|---|
 | Unit | `crates/*/src/**` `#[cfg(test)]` | `cargo test --workspace` |
-| Compile-fail | `crates/halogen/tests/ui/*.rs` (`trybuild`) | `cargo test -p halogen --test ui` |
+| Compile-fail | `crates/halogen/tests/ui/*.rs`, `crates/halogen-macros/tests/ui/*.rs` (`trybuild`) | `cargo test -p halogen -p halogen-macros --test ui`. Bless with `TRYBUILD=overwrite` on the toolchain that `tests.yml` pins and the committed `Cargo.lock`; CI compares the snapshots on that leg only (`HALOGEN_SKIP_COMPILE_FAIL` skips them elsewhere) |
 | Feature | `examples/demo/tests/*.rs` | `DATABASE_URL=postgres://ngoquocdat@127.0.0.1/halogen_demo cargo test -p halogen-demo` |
 | Frontend | `packages/react` | `npm --prefix packages/react run types:check` (plus Vitest for pure logic such as `lib/expr.ts`) |
 | E2E | demo server plus headless Chromium | see below |
