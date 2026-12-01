@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
-include = ["src", "resources", "dist", "README.md"]
+include = ["/src", "/resources", "/dist", "/README.md", "/LICENSE.md"]
 
 [dependencies]
 laravel-rust.workspace = true

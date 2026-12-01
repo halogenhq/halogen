@@ -1,20 +1,28 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import type { Shared } from '../types';
+import { Button } from '@/components/ui/button';
 
-const titles: Record<number, string> = { 403: 'Forbidden', 404: 'Not found', 419: 'Page expired', 429: 'Too many requests', 500: 'Server error', 503: 'Unavailable' };
+const titles: Record<number, string> = {
+    403: 'Forbidden',
+    404: 'Not found',
+    419: 'Page expired',
+    429: 'Too many requests',
+    500: 'Server error',
+    503: 'Service unavailable',
+};
 
 export default function Error({ error }: { error: { status: number; message: string } }) {
-    const { halogen } = usePage<Partial<Shared>>().props;
+    const { panel } = usePage().props;
     const title = titles[error.status] ?? 'Error';
+
     return (
-        <div className="flex min-h-screen items-center justify-center bg-zinc-50 text-zinc-900">
+        <div className="flex min-h-svh flex-col items-center justify-center gap-2 p-6 text-center">
             <Head title={title} />
-            <div className="text-center">
-                <p className="text-sm font-semibold text-indigo-600">{error.status}</p>
-                <h1 className="mt-2 text-2xl font-semibold">{title}</h1>
-                <p className="mt-2 text-zinc-500">{error.message}</p>
-                <Link href={halogen?.path ?? '/'} className="mt-6 inline-block text-sm text-indigo-600">Back to dashboard</Link>
-            </div>
+            <p className="text-sm font-medium text-muted-foreground">{error.status}</p>
+            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            <p className="text-muted-foreground">{error.message}</p>
+            <Button variant="outline" className="mt-4" render={<Link href={panel?.path ?? '/'} />}>
+                Go to dashboard
+            </Button>
         </div>
     );
 }

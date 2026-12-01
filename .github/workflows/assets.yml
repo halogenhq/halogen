@@ -1,0 +1,33 @@
+name: assets
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: packages/react/.node-version
+          cache: npm
+          cache-dependency-path: packages/react/package-lock.json
+      - run: npm ci
+        working-directory: packages/react
+      - run: npm run types:check
+        working-directory: packages/react
+      - run: npm run build
+        working-directory: packages/react
+      - name: Check that dist matches the source
+        run: |
+          if [ -n "$(git status --porcelain -- crates/halogen/dist)" ]; then
+            git status --porcelain -- crates/halogen/dist
+            echo "::error::crates/halogen/dist is stale. Run 'npm --prefix packages/react run build' and commit the result."
+            exit 1
+          fi

@@ -1,18 +1,24 @@
 import { Link, usePage } from '@inertiajs/react';
-import Layout from '../components/Layout';
-import type { Shared } from '../types';
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import AppLayout from '@/layouts/app-layout';
 
 export default function Dashboard() {
-    const { halogen } = usePage<Shared>().props;
+    const { panel } = usePage().props;
+
     return (
-        <Layout title="Dashboard">
-            <div className="grid grid-cols-3 gap-4">
-                {halogen.navigation.map((r) => (
-                    <Link key={r.slug} href={`${halogen.path}/${r.slug}`} className="rounded-xl border border-zinc-200 bg-white p-6 hover:border-indigo-400">
-                        {r.pluralLabel}
+        <AppLayout title="Dashboard">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {panel.navigation.map((resource) => (
+                    <Link key={resource.slug} href={`${panel.path}/${resource.slug}`} prefetch>
+                        <Card className="transition-colors hover:bg-accent">
+                            <CardHeader>
+                                <CardTitle>{resource.navigationLabel}</CardTitle>
+                                <CardDescription>Manage {resource.pluralModelLabel}</CardDescription>
+                            </CardHeader>
+                        </Card>
                     </Link>
                 ))}
             </div>
-        </Layout>
+        </AppLayout>
     );
 }

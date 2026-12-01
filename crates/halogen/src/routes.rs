@@ -1,0 +1,54 @@
+use laravel::cookie::EncryptCookies;
+use laravel::head::{Head, Robots};
+use laravel::http::MiddlewareGroup;
+use laravel::http::middleware::PreventRequestForgery;
+use laravel::inertia;
+use laravel::prelude::*;
+use laravel::session::StartSession;
+
+use crate::Panel;
+use crate::http::User;
+use crate::http::handlers::{auth, dashboard, resources};
+use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated};
+
+pub fn routes<U: User>(route: &mut Router, panel: &Panel<U>) {
+    let web = MiddlewareGroup::new()
+        .with(EncryptCookies::default())
+        .with(StartSession)
+        .with(PreventRequestForgery::new())
+        .with(inertia::middleware(HandleInertiaRequests(panel.clone())));
+    let head = Head::new()
+        .exact_title(panel.brand)
+        .title_template(format!("%s · {}", panel.brand))
+        .robots([Robots::NoIndex, Robots::NoFollow]);
+    let (login, authenticate, guest) = (
+        panel.login,
+        Authenticate(panel.clone()),
+        RedirectIfAuthenticated(panel.clone()),
+    );
+
+    route
+        .prefix(panel.path)
+        .middleware(web)
+        .with_head(head)
+        .group(move |route| {
+            if login {
+                route.middleware(guest).group(|route| {
+                    route.get("/login", auth::show_login::<U>);
+                    route.post("/login", auth::login::<U>);
+                });
+            }
+
+            route.middleware(authenticate).group(|route| {
+                route.post("/logout", auth::logout::<U>);
+                route.get("/", dashboard::show);
+                route.get("/{resource}", resources::index::<U>);
+                route.get("/{resource}/create", resources::create::<U>);
+                route.post("/{resource}", resources::store::<U>);
+                route.get("/{resource}/{key}/edit", resources::edit::<U>);
+                route.patch("/{resource}/{key}", resources::update::<U>);
+                route.delete("/{resource}/{key}", resources::destroy::<U>);
+                route.fallback(async || laravel::abort(404));
+            });
+        });
+}

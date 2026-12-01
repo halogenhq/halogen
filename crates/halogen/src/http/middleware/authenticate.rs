@@ -1,0 +1,25 @@
+use laravel::http::{Method, Middleware, Next};
+use laravel::prelude::*;
+
+use crate::Panel;
+use crate::http::User;
+
+/// Lets in only logged-in users that the panel's access rule allows. Guests go to the panel's
+/// login page, or to the application's when the panel has none.
+pub struct Authenticate<U>(pub Panel<U>);
+
+impl<U: User> Middleware for Authenticate<U> {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let Some(user) = request.user::<U>().await? else {
+            if !self.0.login || request.expects_json() {
+                return laravel::auth::Authenticate.handle(request, next).await;
+            }
+            if *request.method() == Method::GET {
+                request.session()?.put("url.intended", request.full_url());
+            }
+            return Ok(Redirect::to(self.0.url("/login")).into_response());
+        };
+        self.0.access.check(&user).await?.authorize()?;
+        Ok(next.run(request).await)
+    }
+}
