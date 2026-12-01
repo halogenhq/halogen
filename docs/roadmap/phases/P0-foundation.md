@@ -5,7 +5,7 @@
 - **Depends on:** nothing
 - **Effort:** 3–4 d
 - **Branch:** `phase/P0`
-- **Mode:** sequential. The maintainer makes the decisions, and one agent runs each task in order.
+- **Mode:** wave 1 runs three lanes in parallel. They own disjoint files. D2–D5 are already decided in `docs/roadmap/decisions.md`.
 
 ## Goal
 
@@ -14,7 +14,7 @@ Make every later phase self-contained and de-risk the typed write path:
 - the S4 spike decides how macro-generated code writes models;
 - the open decisions get recorded.
 
-## Tasks
+## Wave 1
 
 ### T0.1 Demo host app in the repo: todo
 
@@ -27,6 +27,7 @@ Make every later phase self-contained and de-risk the typed write path:
   - Add a Postgres service to CI and run `cargo test -p demo`.
 - **Acceptance:**
   - `cargo test --workspace` runs the 13 admin feature tests from the spike against `examples/demo`.
+  - `cargo check -p halogen` still builds alone, without a database driver; CI checks this too.
   - CI passes on all three laravel-rust variants.
 - **Verify:** `DATABASE_URL=postgres://…/halogen_demo cargo test --workspace`
 
@@ -45,17 +46,17 @@ Make every later phase self-contained and de-risk the typed write path:
   - whether U1 is required.
 - **Verify:** the scratch crate's tests pass.
 
-### T0.3 Decisions: todo
+### T0.3 D1: TypeScript generation (lane C): todo
 
-Record each decision in `docs/roadmap/decisions.md`. A decision has a context, the options, the choice and the reason.
-
-| ID | Decision | Recommendation |
-|---|---|---|
-| D1 | TypeScript generation: `ts-rs` or `specta` | Evaluate both on a tagged enum plus `Option` plus a flattened map. Prefer `ts-rs` unless it can't express the component union. |
-| D2 | Component model: closed enum or open `{ component, ...props }` | Open, with typed built-ins, so that plugins can add components. |
-| D3 | Resource user type in the macro | `user = …`, defaulting to `crate::models::User` |
-| D4 | Frontend lint and format: `vp check` (Oxc, like the host) or Prettier | Maintainer decides |
-| D5 | v0.1 release date | Maintainer decides (target 2027-01-05 → 01-12) |
+- **Owns:** the D1 section of `docs/roadmap/decisions.md`, scratch code only
+- **Do:** in a scratch crate, try `ts-rs` and `specta` (latest stable releases) on types shaped like the planned schema:
+  - an open component (`{ component: String, #[serde(flatten)] props: Map }`);
+  - a `#[serde(tag = "op")]` enum;
+  - `Option` fields with `skip_serializing_if`;
+  - `rename_all = "camelCase"`;
+  - a `BTreeMap<String, String>`.
+  Generate TypeScript with each and type-check it with `tsc --strict`.
+- **Acceptance:** D1 is recorded with the generated TS from both tools, the problems found, and the choice.
 
 ## Out of scope
 
