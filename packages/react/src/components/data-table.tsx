@@ -107,7 +107,11 @@ export function DataTable({ resource, records, query }: Props) {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                                 <DropdownMenuItem
-                                    render={<Link href={`${base}/${String(row.original[resource.recordKey])}/edit`} />}
+                                    render={
+                                        <Link
+                                            href={`${base}/${String(row.original[resource.recordRouteKeyName])}/edit`}
+                                        />
+                                    }
                                 >
                                     <PencilIcon />
                                     Edit
@@ -132,7 +136,7 @@ export function DataTable({ resource, records, query }: Props) {
         features,
         columns,
         data: records.data,
-        getRowId: (row) => String(row[resource.recordKey]),
+        getRowId: (row) => String(row[resource.recordRouteKeyName]),
         manualSorting: true,
         manualPagination: true,
         enableMultiSort: false,
@@ -149,7 +153,8 @@ export function DataTable({ resource, records, query }: Props) {
         onColumnVisibilityChange: setColumnVisibility,
     });
 
-    const title = (record: ResourceRecord) => String(record[resource.recordTitleAttribute ?? resource.recordKey] ?? '');
+    const title = (record: ResourceRecord) =>
+        String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
 
     return (
         <div className="flex flex-col gap-4">
@@ -306,7 +311,7 @@ export function DataTable({ resource, records, query }: Props) {
                             variant="destructive"
                             onClick={() => {
                                 if (deleting)
-                                    router.delete(`${base}/${String(deleting[resource.recordKey])}`, {
+                                    router.delete(`${base}/${String(deleting[resource.recordRouteKeyName])}`, {
                                         preserveScroll: true,
                                     });
                                 setDeleting(null);

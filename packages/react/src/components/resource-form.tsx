@@ -10,7 +10,7 @@ export function ResourceForm({ resource, record }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
     const operation = record ? 'edit' : 'create';
-    const action = record ? `${base}/${String(record[resource.recordKey])}` : base;
+    const action = record ? `${base}/${String(record[resource.recordRouteKeyName])}` : base;
     const { components } = resource.form;
 
     return (

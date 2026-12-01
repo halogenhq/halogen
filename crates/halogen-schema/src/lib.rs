@@ -66,7 +66,7 @@ pub struct Resource {
     pub navigation_label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navigation_icon: Option<String>,
-    pub record_key: String,
+    pub record_route_key_name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_title_attribute: Option<String>,
     pub form: Form,
@@ -392,7 +392,7 @@ mod tests {
             plural_model_label: "users".into(),
             navigation_label: "Users".into(),
             navigation_icon: Some("users".into()),
-            record_key: "id".into(),
+            record_route_key_name: "id".into(),
             record_title_attribute: Some("name".into()),
             form: Form {
                 components: vec![Component {

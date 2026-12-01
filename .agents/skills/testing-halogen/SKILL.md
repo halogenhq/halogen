@@ -13,7 +13,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
 |---|---|---|
 | Unit | `crates/*/src/**` `#[cfg(test)]` | `cargo test --workspace` |
 | Compile-fail | `crates/halogen/tests/ui/*.rs` (`trybuild`) | `cargo test -p halogen --test ui` |
-| Feature | `examples/demo/tests/*.rs` | `DATABASE_URL=postgres://ngoquocdat@127.0.0.1/halogen_demo cargo test -p demo` |
+| Feature | `examples/demo/tests/*.rs` | `DATABASE_URL=postgres://ngoquocdat@127.0.0.1/halogen_demo cargo test -p halogen-demo` |
 | Frontend | `packages/react` | `npm --prefix packages/react run types:check` (plus Vitest for pure logic such as `lib/expr.ts`) |
 | E2E | demo server plus headless Chromium | see below |
 
@@ -28,10 +28,11 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
 
 ## E2E (headless Chromium)
 
-1. Build the demo and start it on a **free port >= 8001**, with Node removed from `PATH` to prove the host needs none: `env -i HOME=$HOME PATH=/usr/bin:/bin ./target/debug/demo serve --port 8001`.
-2. Use the Playwright Chromium in `~/Library/Caches/ms-playwright/chromium-*/`. Install `playwright-core` into a scratch directory, not into the repo. Write the script outside the repo too.
-3. Cover: login, validation errors, the CRUD flow, toasts, policy denial, dark mode, logout. Assert there are no console errors other than intentional 404s, and no requests to Vite ports.
-4. Stop only the server you started.
+1. Set up `examples/demo/.env` once (it is gitignored): copy `.env.example`, add `DATABASE_URL=…/halogen_demo`, then run `halogen-demo key:generate` and `migrate:fresh --seed --force`. Without an `APP_KEY`, every request gets 400.
+2. Build the demo and start it on a **free port >= 8001**, with Node removed from `PATH` to prove the host needs none: `env -i HOME=$HOME PATH=/usr/bin:/bin ./target/debug/halogen-demo serve --port 8001`.
+3. Use the Playwright Chromium in `~/Library/Caches/ms-playwright/chromium-*/`. Install `playwright-core` into a scratch directory, not into the repo. Write the script outside the repo too.
+4. Cover: login, validation errors, the CRUD flow, toasts, policy denial, dark mode, logout. Assert there are no console errors other than intentional 404s, and no requests to Vite ports.
+5. Stop only the server you started.
 
 ## Safety (the maintainer works in parallel)
 

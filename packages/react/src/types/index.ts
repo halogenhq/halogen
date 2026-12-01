@@ -38,4 +38,6 @@ export type SharedData = {
     auth: { user: User | null };
 };
 
-export type Toast = { type: 'success' | 'error'; message: string };
+export type FlashToast = { type: 'success' | 'error'; message: string };
+
+export type BreadcrumbItem = { title: string; href?: string };

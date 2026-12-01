@@ -2,8 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Fragment } from 'react';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-
-export type BreadcrumbItem = { title: string; href?: string };
+import type { BreadcrumbItem } from '@/types';
 
 export function AppSidebarHeader({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[] }) {
     return (

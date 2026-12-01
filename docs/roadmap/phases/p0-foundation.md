@@ -24,7 +24,7 @@ Make every later phase self-contained and de-risk the typed write path:
   - Strip the welcome page's Vite assets so the app needs no Node. Mount `halogen::Panel` with a path dependency, as the host spike does (`src/admin`, `src/policies/admin.rs`, `tests/admin.rs`).
   - Add the app to the workspace.
   - Commit `.env.example`, with `DATABASE_URL` read from the environment.
-  - Add a Postgres service to CI and run `cargo test -p demo`.
+  - Add a Postgres service to CI and run `cargo test -p halogen-demo`.
 - **Acceptance:**
   - `cargo test --workspace` runs the 13 admin feature tests from the spike against `examples/demo`.
   - `cargo check -p halogen` still builds alone, without a database driver; CI checks this too.
@@ -33,7 +33,7 @@ Make every later phase self-contained and de-risk the typed write path:
 
 ### T0.2 Spike S4: typed write path: done
 
-- **Owns:** `docs/spike/S4-typed-writes.md`, scratch code only
+- **Owns:** `docs/spike/s4-typed-writes.md`, scratch code only
 - **Question:** how can code generated for `#[halogen::resource]` create and update a model from validated form input so that model hooks and events still run, without `#[doc(hidden)]` APIs?
 - **Options to prove or refute with compiling code against laravel-rust 0.1.x:**
   1. The macro reads the body of `fn form()` for `XField::make(Model::column)` calls and generates a `#[laravel::input(fills = Model)]` struct. The column types have to be named somehow, for example through a helper trait on `Column<M, T>`.

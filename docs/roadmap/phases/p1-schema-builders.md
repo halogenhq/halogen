@@ -35,7 +35,7 @@ Replace the hand-written `json!` schema with typed, versioned schema types that 
 - **Owns:** `crates/halogen/src/form/**`, `crates/halogen/src/table/**`, `crates/halogen/src/model_column.rs`, `crates/halogen/src/lib.rs` (exports), `examples/demo/src/models/**` (one `columns!` line per model), `examples/demo/src/admin/**`
 - **Do:**
   - Write `Form<M>` and `Table<M>`. Components are trait objects; each produces a `halogen_schema::Component`, plus metadata (column name and rules) for the write path chosen in S4.
-  - Bind fields to model columns through the S4 bridge (see `docs/spike/S4-typed-writes.md`, "Note for P1"). `halogen` can't name `laravel::model::Column` because it has no `database` feature, so:
+  - Bind fields to model columns through the S4 bridge (see `docs/spike/s4-typed-writes.md`, "Note for P1"). `halogen` can't name `laravel::model::Column` because it has no `database` feature, so:
     - `halogen` defines `trait ModelColumn<M> { type Value; fn name(&self) -> &'static str; }`;
     - `halogen` exports a declarative macro `halogen::columns!(Post);` that expands in the host to `impl<T: 'static> ::halogen::ModelColumn<Post> for ::laravel::model::Column<Post, T>`.
     - Host apps write one `columns!` line per model, next to the model. `make:admin-resource` emits it in P5, and `examples/demo` needs it for `User`.

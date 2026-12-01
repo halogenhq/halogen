@@ -7,7 +7,7 @@ use laravel::validation::{InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
 use crate::Panel;
-use crate::http::User;
+use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
 
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);
@@ -20,11 +20,15 @@ pub struct Credentials {
     remember: bool,
 }
 
-pub async fn show_login<U: User>() -> Page {
+pub async fn show_login<U: PanelUser>() -> Page {
     inertia::render("Halogen/Auth/Login", props! {}).without_ssr()
 }
 
-pub async fn login<U: User>(panel: Inject<Panel<U>>, auth: Auth<U>, mut request: Request) -> laravel::Result<Redirect> {
+pub async fn login<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    auth: Auth<U>,
+    mut request: Request,
+) -> laravel::Result<Redirect> {
     request.load_input().await?;
     let credentials = request.parse::<Credentials>();
     let input: Map<String, Value> = request.parse()?;
@@ -53,7 +57,7 @@ pub async fn login<U: User>(panel: Inject<Panel<U>>, auth: Auth<U>, mut request:
     Ok(Redirect::intended(dashboard::show, ()))
 }
 
-pub async fn logout<U: User>(panel: Inject<Panel<U>>, auth: Auth<U>) -> laravel::Result<Redirect> {
+pub async fn logout<U: PanelUser>(panel: Inject<Panel<U>>, auth: Auth<U>) -> laravel::Result<Redirect> {
     auth.logout().await?;
     Ok(Redirect::to(if panel.login {
         panel.url("/login")

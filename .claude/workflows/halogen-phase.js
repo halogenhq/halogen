@@ -14,6 +14,7 @@ export const meta = {
 
 const P = args && args.phase
 if (!P) throw new Error('Pass args: { "phase": "P3" }')
+const p = P.toLowerCase()
 const only = (args && args.tasks) || null
 const base = (args && args.base) || 'main'
 
@@ -104,9 +105,9 @@ phase('Plan')
 const plan = await agent(
   `Plan Halogen roadmap phase ${P}.
 ${RULES}
-1. Find the spec: ${REPO}/docs/roadmap/phases/${P}-*.md. Read it, docs/roadmap/README.md and AGENTS.md.
+1. Find the spec: ${REPO}/docs/roadmap/phases/${p}-*.md. Read it, docs/roadmap/README.md and AGENTS.md.
 2. Check the phase's "Depends on" phases are done (README status column or merged branches). If not, list blockers.
-3. Ensure branch phase/${P} exists: if missing, create it from ${base} WITHOUT checking it out (git branch phase/${P} ${base}). Do not change the current checkout.
+3. Ensure branch phase/${p} exists: if missing, create it from ${base} WITHOUT checking it out (git branch phase/${p} ${base}). Return phaseBranch exactly as phase/${p}. Do not change the current checkout.
 4. Collect every task whose status is not done${only ? ` and whose id is in ${JSON.stringify(only)}` : ''}. Copy each task's text verbatim into "instructions", its owned files into "owns", and its verify commands (or the phase integration checks) into "verify".
 5. Order tasks into waves exactly as the spec says (Wave 1, Wave 2...). Tasks in the same wave must not own the same files; if they do, move the later one to the next wave.
 Return the plan. Do not implement anything.`,
@@ -127,7 +128,7 @@ for (let w = 0; w < plan.waves.length; w++) {
     agent(
       `Implement task ${task.id} (${task.title}) of Halogen phase ${P}.
 ${RULES}
-You are in a fresh git worktree of the repository. First run: git switch -c ${plan.phaseBranch}-${task.id} ${plan.phaseBranch} (or git switch ${plan.phaseBranch}-${task.id} if it exists).
+You are in a fresh git worktree of the repository. First run: git switch -c ${plan.phaseBranch}-${task.id.toLowerCase()} ${plan.phaseBranch} (or git switch ${plan.phaseBranch}-${task.id.toLowerCase()} if it exists).
 Read AGENTS.md and ${plan.specPath} (the whole phase, for context) before coding.
 You may edit ONLY these paths: ${task.owns.join(', ')} — plus append-only lines the spec explicitly allows. If you must change anything else, stop and explain in notes instead.
 
@@ -136,7 +137,7 @@ ${task.instructions}
 
 When done, run these checks and fix failures until they pass (or explain why they cannot):
 ${task.verify.map((c) => `- ${c}`).join('\n')}
-Commit with clear imperative messages on branch ${plan.phaseBranch}-${task.id}. Report done=false if acceptance criteria are not met.`,
+Commit with clear imperative messages on branch ${plan.phaseBranch}-${task.id.toLowerCase()}. Report done=false if acceptance criteria are not met.`,
       { label: `lane:${task.id}`, phase: 'Implement', schema: LANE, isolation: 'worktree' },
     ),
   ))

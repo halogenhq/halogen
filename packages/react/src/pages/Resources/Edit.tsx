@@ -5,7 +5,7 @@ import type { Resource, ResourceRecord } from '@/types';
 
 export default function Edit({ resource, record }: { resource: Resource; record: ResourceRecord }) {
     const { panel } = usePage().props;
-    const name = String(record[resource.recordTitleAttribute ?? resource.recordKey] ?? '');
+    const name = String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
 
     return (
         <AppLayout

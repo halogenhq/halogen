@@ -14,7 +14,7 @@ navigation: Array<Resource>, };
 /**
  * A model managed by a panel.
  */
-export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabel: string, navigationLabel: string, navigationIcon?: string | null, recordKey: string, recordTitleAttribute?: string | null, form: Form, table: Table, };
+export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabel: string, navigationLabel: string, navigationIcon?: string | null, recordRouteKeyName: string, recordTitleAttribute?: string | null, form: Form, table: Table, };
 
 /**
  * The create and edit form of a resource.

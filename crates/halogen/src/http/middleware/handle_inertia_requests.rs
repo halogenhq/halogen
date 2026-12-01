@@ -3,12 +3,12 @@ use laravel::inertia::{self, Props, RootPage, props};
 use laravel::view::Html;
 use serde_json::json;
 
-use crate::http::User;
+use crate::http::PanelUser;
 use crate::{Panel, schema};
 
 pub struct HandleInertiaRequests<U>(pub Panel<U>);
 
-impl<U: User> inertia::Middleware for HandleInertiaRequests<U> {
+impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
         page.view("halogen::app").render()
     }

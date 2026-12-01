@@ -12,7 +12,7 @@ The tests need Postgres. `DATABASE_URL` is read from the environment, and each t
 
 ```sh
 export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_demo
-cargo test -p demo
+cargo test -p halogen-demo
 ```
 
 ## Serving the app

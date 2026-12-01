@@ -1,9 +1,9 @@
 import '@inertiajs/core';
-import type { SharedData, Toast } from './index';
+import type { FlashToast, SharedData } from './index';
 
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
-        flashDataType: { toast?: Toast };
+        flashDataType: { toast?: FlashToast };
         sharedPageProps: SharedData;
     }
 }

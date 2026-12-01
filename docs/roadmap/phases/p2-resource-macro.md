@@ -38,7 +38,7 @@ impl PostResource {
   - `can_view_any` and `can_create`, mapped to the policy's `view_any` and `create`;
   - `index`: search, sort and filters whitelisted from the table builder;
   - `show`;
-  - `store`, `update`, `destroy`: through the S4 write path (`docs/spike/S4-typed-writes.md`, reference expansion in `docs/spike/S4/host/src/admin.rs`):
+  - `store`, `update`, `destroy`: through the S4 write path (`docs/spike/s4-typed-writes.md`, reference expansion in `docs/spike/s4/host/src/admin.rs`):
     - `halogen` provides `FormValue` and `FormInput` (whitelist from the built `Form<M>`, decoding, `InvalidInput`);
     - the macro emits `take(&mut form, Model::field)` plus the model's generated setter for each field;
     - writes run hooks and events;
