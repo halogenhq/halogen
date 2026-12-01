@@ -1,0 +1,92 @@
+use laravel::auth::{Access, policy};
+use laravel::model::{BelongsTo, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::str::Str;
+use laravel::time::Timestamp;
+
+use crate::models::User;
+
+/// The slug is never a form field: the hooks keep it in sync with the title.
+#[model(hooks)]
+pub struct Post {
+    pub id: i64,
+    pub user_id: i64,
+    pub title: String,
+    pub slug: String,
+    pub body: Option<String>,
+    #[default]
+    pub published: bool,
+    pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+}
+
+halogen::columns!(Post);
+
+impl Hooks for Post {
+    async fn creating(post: &mut Draft<Self>) -> laravel::Result<()> {
+        if let Some(slug) = post.get(Post::title).map(|title| title.slug()) {
+            post.set(Post::slug, slug);
+        }
+        Ok(())
+    }
+
+    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+        if changes.has(Post::title) {
+            self.slug = self.title.slug();
+        }
+        Ok(())
+    }
+}
+
+pub struct PostPolicy;
+
+#[policy]
+impl PostPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(user: &User) -> Access {
+        if user.email.ends_with("@readonly.test") {
+            Access::deny("You can't create posts.")
+        } else {
+            Access::allow()
+        }
+    }
+
+    pub fn update(user: &User, post: &Post) -> Access {
+        if post.user_id == user.id {
+            Access::allow()
+        } else {
+            Access::deny("You can only edit your own posts.")
+        }
+    }
+
+    pub fn delete(_user: &User, post: &Post) -> Access {
+        if post.published {
+            Access::deny("Unpublish the post before deleting it.")
+        } else {
+            Access::allow()
+        }
+    }
+}
+
+#[factory(Post)]
+pub struct PostFactory;
+
+impl PostFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Post> {
+        create!(Post {
+            user: User::factory(),
+            title: fake.sentence(),
+            body: fake.paragraph(),
+        })
+    }
+
+    pub fn published(self) -> Self {
+        self.state(|post, _| post.published(true).published_at(laravel::now()))
+    }
+}
