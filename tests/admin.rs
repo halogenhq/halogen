@@ -840,3 +840,102 @@ async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) 
         .await;
     Ok(())
 }
+
+#[laravel::test]
+async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Result<()> {
+    use app::models::Post;
+
+    let admin = User::factory().create().await?;
+    let published = create!(Post::factory().published() { user: &admin, title: "Rust tips" }).await?;
+    let drafts = Post::factory().for_(Post::user, &admin).count(2).create().await?;
+    let keys = [published.id, drafts[0].id, drafts[1].id, drafts[1].id, 424242].map(|id| id.to_string());
+
+    let response = app
+        .post("/admin/posts/bulk-deletions")
+        .acting_as(&admin)
+        .from("/admin/posts?page=2")
+        .json(json!({ "keys": keys }))
+        .await;
+    response.assert_redirect_to("/admin/posts?page=2");
+    app.get("/admin/posts")
+        .acting_as(&admin)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .flash(
+            "toast",
+            json!({ "type": "success", "message": "Deleted 2, skipped 2." }),
+        );
+    app.assert_database_has("posts", json!({ "id": published.id })).await;
+    app.assert_database_missing("posts", json!({ "id": drafts[0].id }))
+        .await;
+
+    let rust = create!(Post::factory() { user: &admin, title: "Rust traps" }).await?;
+    let laravel = create!(Post::factory() { user: &admin, title: "Laravel" }).await?;
+    let response = app
+        .post("/admin/posts/bulk-deletions?search=rust&sort=-title&page=3")
+        .acting_as(&admin)
+        .from("/admin/posts")
+        .json(json!({ "all": true, "keys": [laravel.id.to_string()] }))
+        .await;
+    response.assert_redirect_to("/admin/posts");
+    app.get("/admin/posts")
+        .acting_as(&admin)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .flash(
+            "toast",
+            json!({ "type": "success", "message": "Deleted 1, skipped 1." }),
+        );
+    app.assert_database_missing("posts", json!({ "id": rust.id })).await;
+    app.assert_database_has("posts", json!({ "id": laravel.id })).await;
+    app.assert_database_has("posts", json!({ "id": published.id })).await;
+
+    let denied = app
+        .post("/admin/posts/bulk-deletions")
+        .acting_as(&admin)
+        .from("/admin/posts")
+        .json(json!({ "keys": [published.id.to_string()] }))
+        .await;
+    app.get("/admin/posts")
+        .acting_as(&admin)
+        .with_cookies_from(&denied)
+        .await
+        .assert_inertia()
+        .flash("toast", json!({ "type": "error", "message": "Deleted 0, skipped 1." }));
+    app.post("/admin/missing/bulk-deletions")
+        .acting_as(&admin)
+        .json(json!({ "keys": [] }))
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> laravel::Result<()> {
+    use app::models::Post;
+
+    let admin = User::factory().create().await?;
+    Post::factory().for_(Post::user, &admin).count(105).create().await?;
+    let published = create!(Post::factory().published() { user: &admin }).await?;
+
+    let response = app
+        .post("/admin/posts/bulk-deletions")
+        .acting_as(&admin)
+        .from("/admin/posts")
+        .json(json!({ "all": true }))
+        .await;
+    app.get("/admin/posts")
+        .acting_as(&admin)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .flash(
+            "toast",
+            json!({ "type": "success", "message": "Deleted 105, skipped 1." }),
+        )
+        .equals("records.total", 1)
+        .equals("records.data.0.id", published.id);
+    Ok(())
+}
