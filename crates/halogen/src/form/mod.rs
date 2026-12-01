@@ -3,6 +3,7 @@
 mod field;
 pub mod fields;
 mod input;
+pub mod rules;
 
 pub use field::Field;
 pub(crate) use field::field;

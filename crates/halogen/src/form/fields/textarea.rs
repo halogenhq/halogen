@@ -1,5 +1,6 @@
 use std::marker::PhantomData;
 
+use crate::form::rules::text_rules;
 use crate::form::{Field, field};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema;
@@ -7,7 +8,6 @@ use crate::schema;
 /// A multi-line text input, bound to a text column.
 pub struct Textarea<M> {
     field: Field,
-    nullable: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -18,18 +18,25 @@ impl<M> Textarea<M> {
         C::Value: Text,
     {
         Self {
-            field: Field::new(column.name()),
-            nullable: <C::Value as Text>::NULLABLE,
+            field: Field::new(column.name(), <C::Value as Text>::NULLABLE),
             model: PhantomData,
         }
+    }
+
+    /// Sets the value the create page starts with, which a create also writes when the input leaves
+    /// the field out. A column that takes no null needs one, unless the field is required on create.
+    pub fn default(mut self, value: impl Into<String>) -> Self {
+        self.field.set_default(value.into().into());
+        self
     }
 
     fn to_builtin(&self) -> schema::Textarea {
         schema::Textarea {
             field: self.field.base(),
-            nullable: self.nullable,
+            nullable: self.field.is_nullable(),
         }
     }
 }
 
 field!(Textarea);
+text_rules!(Textarea);

@@ -1,7 +1,8 @@
 use laravel::validation::Rule;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::Operation;
+use super::rules::FieldRules;
 use crate::model_column::label_for;
 use crate::schema::{ColumnSpan, FieldBase};
 
@@ -11,26 +12,29 @@ use crate::schema::{ColumnSpan, FieldBase};
 pub struct Field {
     name: &'static str,
     label: Option<String>,
-    required: bool,
     hidden_on: Vec<Operation>,
     placeholder: Option<String>,
     helper_text: Option<String>,
     column_span: Option<ColumnSpan>,
-    rules: Vec<Rule>,
+    nullable: bool,
+    default: Option<Value>,
+    rules: FieldRules,
     dehydrated_when_filled: bool,
 }
 
 impl Field {
-    pub(crate) fn new(name: &'static str) -> Self {
+    /// A field for the column `name`, which takes `null` when it is `nullable`.
+    pub(crate) fn new(name: &'static str, nullable: bool) -> Self {
         Self {
             name,
             label: None,
-            required: false,
             hidden_on: Vec::new(),
             placeholder: None,
             helper_text: None,
             column_span: None,
-            rules: Vec::new(),
+            nullable,
+            default: None,
+            rules: FieldRules::default(),
             dehydrated_when_filled: false,
         }
     }
@@ -44,12 +48,33 @@ impl Field {
         self.label.clone().unwrap_or_else(|| label_for(self.name))
     }
 
+    /// Whether both the create and the edit page require a value.
     pub fn is_required(&self) -> bool {
-        self.required
+        self.is_required_on(Operation::Create) && self.is_required_on(Operation::Edit)
+    }
+
+    pub fn is_required_on(&self, operation: Operation) -> bool {
+        self.rules.is_required_on(operation)
+    }
+
+    /// Whether the column takes `null`: it is an `Option`.
+    pub fn is_nullable(&self) -> bool {
+        self.nullable
+    }
+
+    /// Whether no two records may have the same value in the column.
+    pub fn is_unique(&self) -> bool {
+        self.rules.is_unique()
     }
 
     pub fn is_hidden_on(&self, operation: Operation) -> bool {
         self.hidden_on.contains(&operation)
+    }
+
+    /// The value the create page starts with, which a create also writes when the input leaves
+    /// the field out.
+    pub fn default_value(&self) -> Option<&Value> {
+        self.default.as_ref()
     }
 
     /// Whether the field writes `value`. A field that is only written when filled, such as a
@@ -58,13 +83,16 @@ impl Field {
         !self.dehydrated_when_filled || !is_blank(value)
     }
 
-    /// The rules that validate the field's input: `required` first, then the ones added with `rule`.
+    /// The rules that validate the field's input on both pages: `required` first when both require
+    /// it, then the ones its modifiers and `rule` added, in order. `unique` is left to the resource,
+    /// which builds it for the model's table.
     pub fn rules(&self) -> Vec<Rule> {
-        self.required
-            .then(Rule::required)
-            .into_iter()
-            .chain(self.rules.iter().cloned())
-            .collect()
+        self.rules.rules(self.is_required())
+    }
+
+    /// The rules that validate the field's input on `operation`'s page, as [`rules`](Self::rules).
+    pub fn rules_on(&self, operation: Operation) -> Vec<Rule> {
+        self.rules.rules(self.is_required_on(operation))
     }
 
     /// The props every built-in field has.
@@ -72,7 +100,7 @@ impl Field {
         FieldBase {
             name: self.name.into(),
             label: self.label(),
-            required: self.required,
+            required: self.is_required(),
             hidden_on: self.hidden_on.clone(),
             placeholder: self.placeholder.clone(),
             helper_text: self.helper_text.clone(),
@@ -80,12 +108,22 @@ impl Field {
         }
     }
 
-    pub(crate) fn set_label(&mut self, label: String) {
-        self.label = Some(label);
+    /// The client hints of the field's rules, and its default, which a component's props carry
+    /// beside its typed ones.
+    pub(crate) fn hints(&self) -> Map<String, Value> {
+        let mut hints = self.rules.hints();
+        if let Some(default) = &self.default {
+            hints.insert("default".into(), default.clone());
+        }
+        hints
     }
 
-    pub(crate) fn set_required(&mut self) {
-        self.required = true;
+    pub(crate) fn rules_mut(&mut self) -> &mut FieldRules {
+        &mut self.rules
+    }
+
+    pub(crate) fn set_label(&mut self, label: String) {
+        self.label = Some(label);
     }
 
     pub(crate) fn hide_on(&mut self, operation: Operation) {
@@ -106,13 +144,19 @@ impl Field {
         self.column_span = Some(span);
     }
 
-    pub(crate) fn add_rule(&mut self, rule: Rule) {
-        self.rules.push(rule);
+    pub(crate) fn set_default(&mut self, value: Value) {
+        self.default = Some(value);
     }
 
     pub(crate) fn dehydrate_when_filled(&mut self) {
         self.dehydrated_when_filled = true;
     }
+}
+
+/// Whether a column type is an `Option`, for fields that take any column. Without specialization,
+/// the type's name is what tells it apart.
+pub(crate) fn is_option<T: ?Sized>() -> bool {
+    std::any::type_name::<T>().starts_with("core::option::Option<")
 }
 
 /// `null`, a string of only whitespace, or an empty list, as Laravel's `blank()` sees it.
@@ -137,9 +181,23 @@ macro_rules! field {
                 self
             }
 
-            /// Requires a value, both in the browser and through the `required` rule.
-            pub fn required(mut self) -> Self {
-                self.field.set_required();
+            /// Requires a value on both pages, both in the browser and through the `required` rule.
+            pub fn required(self) -> Self {
+                self.required_on($crate::form::Operation::Create)
+                    .required_on($crate::form::Operation::Edit)
+            }
+
+            /// Requires a value on the create or the edit page only, such as a password that a new
+            /// record needs and an edit may leave blank.
+            pub fn required_on(mut self, operation: $crate::form::Operation) -> Self {
+                self.field.rules_mut().require_on(operation);
+                self
+            }
+
+            /// Requires a value that no other record has in the column. On edit, the record being
+            /// edited doesn't count, so it can keep its own value.
+            pub fn unique(mut self) -> Self {
+                self.field.rules_mut().unique();
                 self
             }
 
@@ -173,16 +231,19 @@ macro_rules! field {
                 self
             }
 
-            /// Adds a validation rule for the field's input, such as `Rule::max_length(255)`.
+            /// Adds a validation rule for the field's input, such as `Rule::alpha_dash()`. The browser
+            /// doesn't see it, so prefer a modifier such as `max_length` where there is one.
             pub fn rule(mut self, rule: impl Into<::laravel::validation::Rule>) -> Self {
-                self.field.add_rule(rule.into());
+                self.field.rules_mut().add(rule.into());
                 self
             }
         }
 
         impl<M: 'static> $crate::form::FormComponent<M> for $ty<M> {
             fn to_schema(&self) -> $crate::schema::Component {
-                self.to_builtin().into()
+                let mut component: $crate::schema::Component = self.to_builtin().into();
+                component.props.extend(self.field.hints());
+                component
             }
 
             fn fields(&self) -> Vec<&$crate::form::Field> {
