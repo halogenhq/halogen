@@ -11,7 +11,7 @@
 
 | Task | Scope | Status |
 |---|---|---|
-| T8.1 | The action API. `Action::make("publish")` takes a label, icon, color, `requires_confirmation()`, an optional `form([...])` for modal input, `visible(\|record\| …)`, an authorization ability, and an async handler `\|record, input\| …`. Kinds: header actions on the list and edit pages, row actions, bulk actions (`BulkAction`, which replaces the T4.3 special case with the same module pattern). Routes go to a resource module `http/handlers/action_runs.rs` with action `store`. | todo |
+| T8.1 | The action API. `Action::new("publish")` takes a label, icon, color, `requires_confirmation()`, an optional `form([...])` for modal input, `visible(\|record\| …)`, an authorization ability, and an async handler `\|record, input\| …`. Kinds: header actions on the list and edit pages, row actions, bulk actions (`BulkAction`, which replaces the T4.3 special case with the same module pattern). Routes go to a resource module `http/handlers/action_runs.rs` with action `store`. | todo |
 | T8.2 | React side: a modal with an embedded form renderer, confirmation dialog, loading state, toast result, and redirect or refresh. | todo |
 
 ## Acceptance

@@ -17,7 +17,7 @@ This is differentiator #2: visibility, required state and disabled state are eva
 |---|---|---|---|
 | T7.1 | Rust | `halogen::form::field(Post::published).is_true()`, `.eq(v)`, `.is_in([...])`, `.filled()`, and `.and()`/`.or()`/`.not()` build `halogen_schema::Expr`. Modifiers: `visible_when`, `hidden_when`, `required_when`, `disabled_when`. The server applies the same expression when validating, so hidden fields are not required and are dropped from writes. | todo |
 | T7.2 | React | `packages/react/src/lib/expr.ts`, a pure evaluator over the form's live values, with unit tests in Vitest. The form renderer reacts to field changes. | todo |
-| T7.3 | Both (wave 2) | Dependent options: `Select::make(Post::city_id).options_from(Post::country_id, …)` uses the T3.6 options endpoint with the parent value. The client debounces requests and clears stale values. | todo |
+| T7.3 | Both (wave 2) | Dependent options: `Select::new(Post::city_id).options_from(Post::country_id, …)` uses the T3.6 options endpoint with the parent value. The client debounces requests and clears stale values. | todo |
 
 ## Acceptance
 
