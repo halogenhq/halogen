@@ -1,0 +1,29 @@
+mod support;
+
+use halogen::form::Form;
+use halogen::table::Table;
+use support::{Post, PostPolicy};
+
+#[halogen::resource(model = Post)]
+impl MissingPolicy {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+}
+
+#[halogen::resource(model = Post, policy = PostPolicy, label = "Post")]
+impl UnknownArgument {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+}
+
+fn main() {}

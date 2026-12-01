@@ -2,6 +2,7 @@
 
 mod field;
 pub mod fields;
+mod input;
 
 pub use field::Field;
 pub(crate) use field::field;
@@ -10,6 +11,7 @@ pub use fields::select::Select;
 pub use fields::text_input::TextInput;
 pub use fields::textarea::Textarea;
 pub use fields::toggle::Toggle;
+pub use input::{FormInput, FormValue};
 use serde_json::{Map, Value};
 
 use crate::schema;
