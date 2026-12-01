@@ -1,5 +1,6 @@
 use std::marker::PhantomData;
 
+use crate::form::field::is_option;
 use crate::form::{Field, field};
 use crate::model_column::ModelColumn;
 use crate::schema;
@@ -14,7 +15,7 @@ pub struct Select<M> {
 impl<M> Select<M> {
     pub fn make<C: ModelColumn<M>>(column: C) -> Self {
         Self {
-            field: Field::new(column.name()),
+            field: Field::new(column.name(), is_option::<C::Value>()),
             relationship: None,
             model: PhantomData,
         }
