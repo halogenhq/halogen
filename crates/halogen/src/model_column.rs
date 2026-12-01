@@ -2,7 +2,7 @@
 //!
 //! `halogen` builds without a database driver, so it can't name `laravel::model::Column`. The host
 //! implements [`ModelColumn`] for its models' columns with one [`columns!`](crate::columns) line per
-//! model, and fields such as `TextInput::make(Post::title)` bound the column's value type.
+//! model, and fields such as `TextInput::new(Post::title)` bound the column's value type.
 
 use std::any::TypeId;
 
@@ -93,10 +93,18 @@ impl Boolean for bool {}
     label = "this column isn't a `Timestamp`",
     note = "date components take a `Timestamp` or `Option<Timestamp>` column"
 )]
-pub trait DateTime {}
+pub trait DateTime {
+    /// Whether the column takes `null`.
+    const NULLABLE: bool;
+}
 
-impl DateTime for Timestamp {}
-impl DateTime for Option<Timestamp> {}
+impl DateTime for Timestamp {
+    const NULLABLE: bool = false;
+}
+
+impl DateTime for Option<Timestamp> {
+    const NULLABLE: bool = true;
+}
 
 /// A column type that `TernaryFilter` can split three ways: a `bool` or `Option<bool>` on its value,
 /// or any other nullable column, whose "true" means "not null".

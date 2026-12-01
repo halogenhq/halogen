@@ -64,6 +64,7 @@ fn generate() -> String {
         ColumnSpan,
         TextInput,
         TextInputType,
+        InputMode,
         Textarea,
         Select,
         Relationship,

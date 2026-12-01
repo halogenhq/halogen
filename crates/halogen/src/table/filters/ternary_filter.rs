@@ -13,7 +13,7 @@ pub struct TernaryFilter<M> {
 }
 
 impl<M> TernaryFilter<M> {
-    pub fn make<C>(column: C) -> Self
+    pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
         C::Value: Ternary,

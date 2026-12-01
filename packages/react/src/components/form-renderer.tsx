@@ -27,8 +27,8 @@ export function FormRenderer({ components, operation, record, errors }: Props) {
                 isBuiltin(component) ? (
                     <div key={component.name} className={span(component.columnSpan)}>
                         <BuiltinField
-                            component={component}
-                            value={record?.[component.name]}
+                            component={onPage(component, operation)}
+                            value={record ? record[component.name] : component.default}
                             error={errors[component.name]}
                         />
                     </div>
@@ -87,6 +87,12 @@ function transform(component: BuiltinComponent, value: FormDataConvertible) {
         default:
             return unreachable(component);
     }
+}
+
+/** The built-in as `operation`'s page shows it: `required` there when `requiredOn` names the page. */
+function onPage(component: BuiltinComponent, operation: Operation): BuiltinComponent {
+    const required = component.required || (component.requiredOn ?? []).includes(operation);
+    return required === component.required ? component : { ...component, required };
 }
 
 function visibleComponents(components: AnyComponent[], operation: Operation) {

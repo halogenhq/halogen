@@ -170,7 +170,11 @@ pub struct FieldBase {
     /// The column the field writes, which is also the input's key.
     pub name: String,
     pub label: String,
+    /// Whether both the create and the edit page require a value.
     pub required: bool,
+    /// The one page that requires a value, when only one does, such as a password required on create.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_on: Vec<Operation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -179,6 +183,9 @@ pub struct FieldBase {
     pub helper_text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub column_span: Option<ColumnSpan>,
+    /// The value the create page starts with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<Value>,
 }
 
 /// How many grid columns a field spans: a number, or `"full"` for every column.
@@ -229,6 +236,16 @@ pub struct TextInput {
     /// Whether the column takes `null`, which the renderer sends for an empty input.
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_length: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_length: Option<usize>,
+    /// A regex that the whole value must match, as the input's `pattern` checks it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<String>,
+    /// The keyboard that the browser shows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_mode: Option<InputMode>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -237,6 +254,17 @@ pub struct TextInput {
 pub enum TextInputType {
     Email,
     Password,
+}
+
+/// A text input's `inputMode`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum InputMode {
+    Decimal,
+    Numeric,
+    Tel,
+    Url,
 }
 
 /// A multi-line text input.
@@ -249,6 +277,10 @@ pub struct Textarea {
     /// Whether the column takes `null`, which the renderer sends for an empty input.
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_length: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_length: Option<usize>,
 }
 
 /// A choice among options, or among the records of a related model.
@@ -518,6 +550,10 @@ mod tests {
             },
             input_type: Some(TextInputType::Password),
             nullable: false,
+            max_length: Some(72),
+            min_length: None,
+            pattern: None,
+            input_mode: None,
         });
         let expected = json!({
             "component": "TextInput",
@@ -527,6 +563,7 @@ mod tests {
             "hiddenOn": ["edit"],
             "columnSpan": "full",
             "type": "password",
+            "maxLength": 72,
         });
         assert_eq!(round_trip(password.clone()), expected);
         assert_eq!(serde_json::to_value(Component::from(password)).unwrap(), expected);
@@ -547,11 +584,24 @@ mod tests {
         assert!(!author.props.contains_key("options"));
 
         let body = round_trip(BuiltinComponent::Textarea(Textarea {
-            field: field("body"),
+            field: FieldBase {
+                required_on: vec![Operation::Create],
+                ..field("body")
+            },
             nullable: true,
+            max_length: None,
+            min_length: Some(3),
         }));
         assert_eq!(body["nullable"], json!(true));
-        round_trip(BuiltinComponent::Toggle(Toggle { field: field("active") }));
+        assert_eq!(body["requiredOn"], json!(["create"]));
+        assert_eq!(body["minLength"], json!(3));
+        let active = round_trip(BuiltinComponent::Toggle(Toggle {
+            field: FieldBase {
+                default: Some(json!(true)),
+                ..field("active")
+            },
+        }));
+        assert_eq!(active["default"], json!(true));
         round_trip(BuiltinComponent::DateTimePicker(DateTimePicker { field: field("at") }));
     }
 

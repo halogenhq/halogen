@@ -1,3 +1,7 @@
+mod category;
+mod post;
 mod user;
 
+pub use category::{Category, CategoryPolicy};
+pub use post::{Post, PostFactory, PostPolicy};
 pub use user::{User, UserFactory, UserPolicy};

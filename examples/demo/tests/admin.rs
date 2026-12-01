@@ -433,3 +433,410 @@ async fn logins_are_throttled(app: Application) -> laravel::Result<()> {
         .assert_status(429);
     Ok(())
 }
+
+#[laravel::test]
+async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> laravel::Result<()> {
+    use app::models::Post;
+
+    let admin = User::factory().create().await?;
+    create!(Post::factory().published() { user: &admin, title: "Rust tips" }).await?;
+    create!(Post::factory() { user: &admin, title: "Rust traps" }).await?;
+    create!(Post::factory() { user: &admin, title: "Laravel" }).await?;
+
+    let page = app.get("/admin/posts?search=rust&sort=-title").acting_as(&admin).await;
+    assert_eq!(component(&page), "Halogen/Resources/Index");
+    page.assert_inertia()
+        .equals("panel.navigation.1.slug", "posts")
+        .equals("panel.navigation.1.navigationLabel", "Posts")
+        .equals("panel.navigation.1.navigationIcon", "newspaper")
+        .equals("resource.modelLabel", "post")
+        .equals("resource.pluralModelLabel", "posts")
+        .equals("resource.recordTitleAttribute", "title")
+        .equals("resource.form.components.0.name", "user_id")
+        .equals("records.total", 2)
+        .equals("records.data.0.title", "Rust traps")
+        .equals("records.data.0.slug", "rust-traps")
+        .equals("records.data.1.title", "Rust tips");
+
+    app.get("/admin/posts?filter%5Bpublished%5D=1")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("records.total", 1)
+        .equals("records.data.0.title", "Rust tips");
+
+    app.get("/admin/posts?filter%5Bscheduled%5D=0&sort=slug")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("records.total", 2)
+        .equals("records.data.0.title", "Rust traps");
+    Ok(())
+}
+
+#[laravel::test]
+async fn posts_are_created_through_the_model_hooks_and_events(app: Application) -> laravel::Result<()> {
+    use app::models::Post;
+    use laravel::model::Created;
+
+    let author = User::factory().create().await?;
+    let events = laravel::event::fake();
+
+    app.post("/admin/posts")
+        .acting_as(&author)
+        .json(json!({
+            "id": 4242,
+            "user_id": author.id.to_string(),
+            "title": "Hello World",
+            "slug": "not-from-input",
+            "body": "First",
+            "published": true,
+            "published_at": "2026-12-02T10:00:00Z",
+        }))
+        .await
+        .assert_redirect_to("/admin/posts");
+
+    let post = Post::first_where(Post::title.eq("Hello World"))
+        .await?
+        .expect("the post was created");
+    assert_ne!(post.id, 4242, "id isn't a form field");
+    assert_eq!(post.slug, "hello-world", "the creating hook sets the slug");
+    assert_eq!(post.user_id, author.id);
+    assert!(post.published && post.published_at.is_some());
+    events.assert_dispatched_where::<Created<Post>>(|event| event.model.id == post.id);
+    Ok(())
+}
+
+#[laravel::test]
+async fn posts_are_validated_before_anything_is_written(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    app.post("/admin/posts")
+        .acting_as(&author)
+        .header("x-inertia", "true")
+        .from("/admin/posts/create")
+        .json(json!({ "body": "No title" }))
+        .header("accept", "text/html, application/xhtml+xml")
+        .await
+        .assert_redirect_back_with_errors(&["user_id", "title"]);
+
+    app.post("/admin/posts")
+        .acting_as(&author)
+        .header("accept", "application/json")
+        .json(json!({ "user_id": "nope", "title": "Typed" }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["user_id"]);
+    app.post("/admin/posts")
+        .acting_as(&author)
+        .header("accept", "application/json")
+        .json(json!({ "user_id": author.id, "title": "Typed", "published": "yes" }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["published"]);
+
+    app.assert_database_missing("posts", json!({ "title": "Typed" })).await;
+    app.assert_database_missing("posts", json!({ "body": "No title" }))
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application) -> laravel::Result<()> {
+    use app::models::Post;
+    use laravel::model::Updated;
+
+    let author = User::factory().create().await?;
+    let other = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &author, title: "Old title", body: "Kept" }).await?;
+
+    let edit = app
+        .get(format!("/admin/posts/{}/edit", post.id))
+        .acting_as(&author)
+        .await;
+    assert_eq!(component(&edit), "Halogen/Resources/Edit");
+    edit.assert_inertia().equals("record.title", "Old title");
+
+    let events = laravel::event::fake();
+    app.patch(format!("/admin/posts/{}", post.id))
+        .acting_as(&author)
+        .json(json!({ "user_id": author.id, "title": "New title", "slug": "ignored", "published_at": null }))
+        .await
+        .assert_redirect_to("/admin/posts");
+    let updated = Post::find_or_fail(post.id).await?;
+    assert_eq!(updated.slug, "new-title", "the updating hook rewrites the slug");
+    assert_eq!(updated.body.as_deref(), Some("Kept"), "a missing field keeps its value");
+    events.assert_dispatched_where::<Updated<Post>>(|event| event.changes.has(Post::title));
+
+    app.patch(format!("/admin/posts/{}", post.id))
+        .acting_as(&author)
+        .json(json!({ "user_id": author.id, "title": "New title", "body": null }))
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(
+        Post::find_or_fail(post.id).await?.body,
+        None,
+        "null clears a nullable column"
+    );
+
+    app.get(format!("/admin/posts/{}/edit", post.id))
+        .acting_as(&other)
+        .await
+        .assert_forbidden();
+    let denied = app
+        .patch(format!("/admin/posts/{}", post.id))
+        .acting_as(&other)
+        .from("/admin/posts")
+        .json(json!({ "user_id": other.id, "title": "Hijacked" }))
+        .await;
+    denied.assert_redirect_to("/admin/posts");
+    app.get("/admin/posts")
+        .acting_as(&other)
+        .with_cookies_from(&denied)
+        .await
+        .assert_inertia()
+        .flash(
+            "toast",
+            json!({ "type": "error", "message": "You can only edit your own posts." }),
+        );
+    app.assert_database_has("posts", json!({ "id": post.id, "title": "New title" }))
+        .await;
+    app.get("/admin/posts/not-a-key/edit")
+        .acting_as(&author)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn posts_are_created_only_when_the_policy_allows(app: Application) -> laravel::Result<()> {
+    let viewer = create!(User::factory() { email: "viewer@readonly.test" }).await?;
+
+    app.get("/admin/posts")
+        .acting_as(&viewer)
+        .await
+        .assert_inertia()
+        .equals("canCreate", false);
+    let denied = app
+        .post("/admin/posts")
+        .acting_as(&viewer)
+        .from("/admin/posts")
+        .json(json!({ "user_id": viewer.id, "title": "Denied" }))
+        .await;
+    denied.assert_redirect_to("/admin/posts");
+    app.get("/admin/posts")
+        .acting_as(&viewer)
+        .with_cookies_from(&denied)
+        .await
+        .assert_inertia()
+        .flash(
+            "toast",
+            json!({ "type": "error", "message": "You can't create posts." }),
+        );
+    app.assert_database_missing("posts", json!({ "title": "Denied" })).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> laravel::Result<()> {
+    use app::admin::resources::PostResource;
+    use app::models::Post;
+    use halogen::Resource;
+    use laravel::model::Deleted;
+
+    let admin = User::factory().create().await?;
+    let published = create!(Post::factory().published() { user: &admin }).await?;
+    let draft = create!(Post::factory() { user: &admin }).await?;
+
+    let denied = app
+        .delete(format!("/admin/posts/{}", published.id))
+        .acting_as(&admin)
+        .from("/admin/posts")
+        .json(json!({}))
+        .await;
+    denied.assert_redirect_to("/admin/posts");
+    app.get("/admin/posts")
+        .acting_as(&admin)
+        .with_cookies_from(&denied)
+        .await
+        .assert_inertia()
+        .flash(
+            "toast",
+            json!({ "type": "error", "message": "Unpublish the post before deleting it." }),
+        );
+    app.delete(format!("/admin/posts/{}", draft.id))
+        .acting_as(&admin)
+        .json(json!({}))
+        .await
+        .assert_redirect_to("/admin/posts");
+    app.assert_database_missing("posts", json!({ "id": draft.id })).await;
+
+    let drafts = Post::factory().for_(Post::user, &admin).count(2).create().await?;
+    let events = laravel::event::fake();
+    let keys: Vec<String> = [published.id, drafts[0].id, drafts[1].id, 424242]
+        .iter()
+        .map(ToString::to_string)
+        .chain(["not-a-key".to_owned()])
+        .collect();
+    let deleted = PostResource::new().destroy_many(&admin, &keys).await?;
+    assert_eq!(deleted, 2, "the published post and the bad keys are skipped");
+    events.assert_dispatched_times::<Deleted<Post>>(2);
+    app.assert_database_has("posts", json!({ "id": published.id })).await;
+    app.assert_database_missing("posts", json!({ "id": drafts[1].id }))
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn posts_belong_to_the_user_who_writes_them(app: Application) -> laravel::Result<()> {
+    use app::models::Post;
+
+    let author = User::factory().create().await?;
+    let other = User::factory().create().await?;
+    for (user_id, title) in [(json!(other.id), "Impersonated"), (json!(424242), "Orphan")] {
+        app.post("/admin/posts")
+            .acting_as(&author)
+            .header("accept", "application/json")
+            .json(json!({ "user_id": user_id, "title": title }))
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&["user_id"]);
+        app.assert_database_missing("posts", json!({ "title": title })).await;
+    }
+
+    let post = create!(Post::factory() { user: &author }).await?;
+    app.patch(format!("/admin/posts/{}", post.id))
+        .acting_as(&author)
+        .json(json!({ "user_id": other.id, "title": "Reassigned" }))
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::find_or_fail(post.id).await?;
+    assert_eq!(post.title, "Reassigned");
+    assert_eq!(post.user_id, author.id, "an edit can't hand the post to someone else");
+    Ok(())
+}
+
+#[laravel::test]
+async fn forms_carry_their_defaults_and_client_hints(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+
+    app.get("/admin/posts/create")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("resource.form.components.0.hiddenOn", json!(["edit"]))
+        .equals("resource.form.components.1.maxLength", 255)
+        .equals("resource.form.components.3.component", "Toggle")
+        .equals("resource.form.components.3.default", false);
+    app.get("/admin/users/create")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("resource.form.components.1.type", "email")
+        .equals("resource.form.components.2.required", false)
+        .equals("resource.form.components.2.requiredOn", json!(["create"]))
+        .equals("resource.form.components.2.minLength", 8);
+
+    // What the renderer submits: the select's value as text, the toggle's default, and null for
+    // empty nullable inputs.
+    app.post("/admin/posts")
+        .acting_as(&admin)
+        .json(json!({
+            "user_id": admin.id.to_string(),
+            "title": "From the form",
+            "body": null,
+            "published": false,
+            "published_at": null,
+        }))
+        .await
+        .assert_redirect_to("/admin/posts");
+    app.assert_database_has("posts", json!({ "title": "From the form", "published": false }))
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result<()> {
+    use app::admin::resources::CategoryResource;
+    use app::models::Category;
+    use halogen::Resource;
+
+    let admin = User::factory().create().await?;
+    let news = Category::create().name("News").slug("news").await?;
+
+    app.get("/admin/categories")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("resource.recordRouteKeyName", "slug")
+        .equals("records.data.0.slug", "news");
+    app.get("/admin/categories/news/edit")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("record.name", "News");
+    app.get(format!("/admin/categories/{}/edit", news.id))
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+
+    app.patch("/admin/categories/news")
+        .acting_as(&admin)
+        .json(json!({ "name": "Latest news", "slug": "news" }))
+        .await
+        .assert_redirect_to("/admin/categories");
+    app.assert_database_has("categories", json!({ "id": news.id, "name": "Latest news" }))
+        .await;
+    app.delete("/admin/categories/news")
+        .acting_as(&admin)
+        .json(json!({}))
+        .await
+        .assert_redirect_to("/admin/categories");
+    app.assert_database_missing("categories", json!({ "id": news.id }))
+        .await;
+
+    let first = Category::create().name("First").slug("first").await?;
+    Category::create().name("Second").slug("second").await?;
+    let keys = ["first", "second", "missing", &first.id.to_string()].map(str::to_owned);
+    let deleted = CategoryResource::new().destroy_many(&admin, &keys).await?;
+    assert_eq!(deleted, 2, "records are found by slug, not by id");
+    Ok(())
+}
+
+#[laravel::test]
+async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let news = app::models::Category::create().name("News").slug("news").await?;
+
+    let invalid = [
+        (json!({ "name": "Copy", "slug": "news" }), "slug"),
+        (
+            json!({ "name": "Orphan", "slug": "orphan", "parent_id": 424242 }),
+            "parent_id",
+        ),
+    ];
+    for (input, field) in invalid {
+        app.post("/admin/categories")
+            .acting_as(&admin)
+            .header("accept", "application/json")
+            .json(input)
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&[field]);
+    }
+    app.assert_database_missing("categories", json!({ "slug": "orphan" }))
+        .await;
+
+    for (slug, parent) in [("child", json!(news.id.to_string())), ("top", json!(null))] {
+        app.post("/admin/categories")
+            .acting_as(&admin)
+            .json(json!({ "name": slug, "slug": slug, "parent_id": parent }))
+            .await
+            .assert_redirect_to("/admin/categories");
+    }
+    app.assert_database_has("categories", json!({ "slug": "child", "parent_id": news.id }))
+        .await;
+    app.assert_database_has("categories", json!({ "slug": "top", "parent_id": null }))
+        .await;
+    Ok(())
+}

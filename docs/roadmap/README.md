@@ -21,7 +21,7 @@ If a milestone slips, cut scope from the bottom of its phase list rather than mo
 |---|---|---|---|---|---|---|---|
 | [P0](phases/p0-foundation.md) | Foundation: demo app, CI, S4 typed-write spike, decisions | M1 | 3 parallel lanes | none | 3–4 d | 12-03 → 12-08 | done |
 | [P1](phases/p1-schema-builders.md) | Schema crate, TS generation, builder core | M1 | 2 lanes | P0 | 5–7 d | 12-09 → 12-17 | done |
-| [P2](phases/p2-resource-macro.md) | `#[halogen::resource]` and builder validation | M1 | 2 lanes | P1 | 6–9 d | 12-17 → 12-24 | todo |
+| [P2](phases/p2-resource-macro.md) | `#[halogen::resource]` and builder validation | M1 | 2 lanes | P1 | 6–9 d | 12-17 → 12-24 | done |
 | [P3](phases/p3-core-fields.md) | 6 core field types | M1 | Fan-out, 6 lanes | P2 | 3–4 d | 12-28 → 12-31 | todo |
 | [P4](phases/p4-table.md) | Table: columns, filters, bulk delete, per-page, code splitting | M1 | Fan-out, 5 lanes | P2 (parallel with P3) | 3–4 d | 12-28 → 12-31 | todo |
 | [P5](phases/p5-release.md) | Generator, install command, README, demo, publish 0.1.0 | M1 | 3 lanes, then a release step | P3, P4 | 4–6 d | 01-04 → 01-12 | todo |

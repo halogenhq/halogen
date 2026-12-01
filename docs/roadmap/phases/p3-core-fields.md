@@ -11,7 +11,7 @@
 
 Every lane fills in only the files listed for it. P1 already scaffolded and exported them.
 
-- **Rust builder:** `crates/halogen/src/form/fields/<name>.rs`. It holds the typed `make(Column<M, T>)` bounds, the modifiers, the schema and the rules.
+- **Rust builder:** `crates/halogen/src/form/fields/<name>.rs`. It holds the typed `new(Column<M, T>)` bounds, the modifiers, the schema and the rules.
 - **React component:** `packages/react/src/components/fields/<component>.tsx`. Use shadcn primitives (`npx shadcn@4.23.1 add <x>` only if the primitive is missing; note it in the commit), with `Field`, `FieldLabel` and `FieldError`.
 - **Demo:** use the field in `examples/demo/src/admin/resources/posts.rs`. If two lanes touch this file, append only the single line inside the `form.schema([...])` list; the integrator resolves the order.
 - **Tests:** a feature test in `examples/demo/tests/admin_fields.rs` (one `#[laravel::test]` per field; append only) and a `trybuild` case for the type bound.

@@ -1,8 +1,8 @@
 error[E0277]: a date component can't show a column of type `String`
- --> tests/ui/date_time_picker_on_a_text_column.rs:9:62
+ --> tests/ui/date_time_picker_on_a_text_column.rs:9:61
   |
-9 |     let _ = Form::<Post>::new().schema([DateTimePicker::make(Post::title)]);
-  |                                         -------------------- ^^^^^^^^^^^ this column isn't a `Timestamp`
+9 |     let _ = Form::<Post>::new().schema([DateTimePicker::new(Post::title)]);
+  |                                         ------------------- ^^^^^^^^^^^ this column isn't a `Timestamp`
   |                                         |
   |                                         required by a bound introduced by this call
   |
@@ -11,24 +11,25 @@ error[E0277]: a date component can't show a column of type `String`
 help: the following other types implement trait `DateTime`
  --> src/model_column.rs
   |
-  | impl DateTime for Timestamp {}
+  | impl DateTime for Timestamp {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::timestamp::Timestamp`
-  | impl DateTime for Option<Timestamp> {}
+...
+  | impl DateTime for Option<Timestamp> {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<jiff::timestamp::Timestamp>`
-note: required by a bound in `halogen::form::DateTimePicker::<M>::make`
+note: required by a bound in `halogen::form::DateTimePicker::<M>::new`
  --> src/form/fields/date_time_picker.rs
   |
   | impl<M> DateTimePicker<M> {
-  |     pub fn make<C>(column: C) -> Self
+  |     pub fn new<C>(column: C) -> Self
 ...
   |         C::Value: DateTime,
-  |                   ^^^^^^^^ required by this bound in `DateTimePicker::<M>::make`
+  |                   ^^^^^^^^ required by this bound in `DateTimePicker::<M>::new`
 
 error[E0277]: a date component can't show a column of type `bool`
-  --> tests/ui/date_time_picker_on_a_text_column.rs:10:60
+  --> tests/ui/date_time_picker_on_a_text_column.rs:10:59
    |
-10 |     let _ = Table::<Post>::new().columns([DateColumn::make(Post::published)]);
-   |                                           ---------------- ^^^^^^^^^^^^^^^ this column isn't a `Timestamp`
+10 |     let _ = Table::<Post>::new().columns([DateColumn::new(Post::published)]);
+   |                                           --------------- ^^^^^^^^^^^^^^^ this column isn't a `Timestamp`
    |                                           |
    |                                           required by a bound introduced by this call
    |
@@ -37,15 +38,16 @@ error[E0277]: a date component can't show a column of type `bool`
 help: the following other types implement trait `DateTime`
   --> src/model_column.rs
    |
-   | impl DateTime for Timestamp {}
+   | impl DateTime for Timestamp {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::timestamp::Timestamp`
-   | impl DateTime for Option<Timestamp> {}
+...
+   | impl DateTime for Option<Timestamp> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<jiff::timestamp::Timestamp>`
-note: required by a bound in `DateColumn::<M>::make`
+note: required by a bound in `DateColumn::<M>::new`
   --> src/table/columns/date_column.rs
    |
    | impl<M> DateColumn<M> {
-   |     pub fn make<C>(column: C) -> Self
+   |     pub fn new<C>(column: C) -> Self
 ...
    |         C::Value: DateTime,
-   |                   ^^^^^^^^ required by this bound in `DateColumn::<M>::make`
+   |                   ^^^^^^^^ required by this bound in `DateColumn::<M>::new`

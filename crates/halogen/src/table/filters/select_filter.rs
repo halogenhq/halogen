@@ -11,7 +11,7 @@ pub struct SelectFilter<M> {
 }
 
 impl<M> SelectFilter<M> {
-    pub fn make<C: ModelColumn<M>>(column: C) -> Self {
+    pub fn new<C: ModelColumn<M>>(column: C) -> Self {
         Self {
             filter: Filter::new(column.name()),
             model: PhantomData,

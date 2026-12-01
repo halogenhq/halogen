@@ -1,8 +1,8 @@
 error[E0277]: a table search can't look in a column of type `i64`
- --> tests/ui/searchable_text_column_on_an_i64_column.rs:8:70
+ --> tests/ui/searchable_text_column_on_an_i64_column.rs:8:69
   |
-8 |     let _ = Table::<Post>::new().columns([TextColumn::make(Post::id).searchable()]);
-  |                                                                      ^^^^^^^^^^ this column isn't text
+8 |     let _ = Table::<Post>::new().columns([TextColumn::new(Post::id).searchable()]);
+  |                                                                     ^^^^^^^^^^ this column isn't text
   |
   = help: the trait `Searchable` is not implemented for `i64`
   = note: search matches text with `LIKE`, so only `String` and `Option<String>` columns are searchable

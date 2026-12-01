@@ -4,16 +4,22 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use laravel::auth::{Ability, Access};
+use laravel::str::Str;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::schema;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
-/// A model managed by a panel. `#[halogen::resource]` will implement it.
+/// A model managed by a panel, which `#[halogen::resource]` implements.
+///
+/// Every method checks the policy: `view_any` for `index`, `create` for `store`, `update` for
+/// `show` (which backs the edit page) and `update`, and `delete` for `destroy` and for each record
+/// of `destroy_many`.
 pub trait Resource<U>: Send + Sync + 'static {
-    fn slug(&self) -> &'static str;
+    fn slug(&self) -> &str;
     fn schema(&self) -> schema::Resource;
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
@@ -22,6 +28,70 @@ pub trait Resource<U>: Send + Sync + 'static {
     fn store<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, Value>;
     fn update<'a>(&'a self, user: &'a U, key: &'a str, input: Map<String, Value>) -> BoxFuture<'a, Value>;
     fn destroy<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()>;
+
+    /// Deletes the records one by one, so that each gets its own policy check, hooks and events.
+    /// Returns how many were deleted: invalid keys, missing records and records the policy denies
+    /// are skipped.
+    fn destroy_many<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, u64>;
+}
+
+/// The names a resource shows for its model, derived from the model's name as Filament does: the
+/// records of `BlogPost` are listed at `blog-posts` under "Blog Posts", and each is a "blog post".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Labels {
+    pub slug: String,
+    pub model_label: String,
+    pub plural_model_label: String,
+    pub navigation_label: String,
+}
+
+impl Labels {
+    pub fn new(model: &str) -> Self {
+        let model = model.kebab();
+        Self::derived(model.plural(), &model.replace('-', " "))
+    }
+
+    fn derived(slug: String, model_label: &str) -> Self {
+        let plural_model_label = model_label.plural();
+        Self {
+            slug,
+            model_label: model_label.to_owned(),
+            navigation_label: plural_model_label.title(),
+            plural_model_label,
+        }
+    }
+
+    /// Sets the URL segment, which defaults to the model's name in plural kebab case.
+    pub fn slug(mut self, slug: &str) -> Self {
+        self.slug = slug.to_owned();
+        self
+    }
+
+    /// Sets the name of one record. The plural and the navigation label follow from it.
+    pub fn model_label(self, label: &str) -> Self {
+        Self::derived(self.slug, label)
+    }
+
+    /// Sets the name of many records. The navigation label follows from it.
+    pub fn plural_model_label(mut self, label: &str) -> Self {
+        self.plural_model_label = label.to_owned();
+        self.navigation_label = label.title();
+        self
+    }
+
+    pub fn navigation_label(mut self, label: &str) -> Self {
+        self.navigation_label = label.to_owned();
+        self
+    }
+}
+
+/// Parses a record's key from a URL segment into its type, such as `i64` or `String`. Resources
+/// find records by the model's route key, which is its key unless `#[model(route_key = "..")]`.
+/// A segment that isn't a valid key is a `404`, like a key that no record has.
+pub fn parse_key<K: DeserializeOwned>(key: &str) -> laravel::Result<K> {
+    serde_json::from_value(Value::String(key.to_owned()))
+        .or_else(|_| serde_json::from_str(key))
+        .map_err(|_| laravel::abort(404))
 }
 
 /// A table's search, sort, filters and page, read from a query string such as
@@ -118,6 +188,43 @@ impl<U, R> Clone for BoxRecordAbility<U, R> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn labels_derive_from_the_model_name() {
+        let labels = Labels::new("BlogPost");
+        assert_eq!(labels.slug, "blog-posts");
+        assert_eq!(labels.model_label, "blog post");
+        assert_eq!(labels.plural_model_label, "blog posts");
+        assert_eq!(labels.navigation_label, "Blog Posts");
+        assert_eq!(Labels::new("Category").slug, "categories");
+    }
+
+    #[test]
+    fn labels_follow_their_overrides() {
+        let labels = Labels::new("Post").model_label("article");
+        assert_eq!(labels.slug, "posts");
+        assert_eq!(labels.plural_model_label, "articles");
+        assert_eq!(labels.navigation_label, "Articles");
+
+        let labels = Labels::new("Person")
+            .slug("staff")
+            .plural_model_label("staff")
+            .navigation_label("Team");
+        assert_eq!(labels.slug, "staff");
+        assert_eq!(labels.model_label, "person");
+        assert_eq!(labels.plural_model_label, "staff");
+        assert_eq!(labels.navigation_label, "Team");
+    }
+
+    #[test]
+    fn keys_parse_into_the_model_key_type() {
+        assert_eq!(parse_key::<i64>("42").unwrap(), 42);
+        assert_eq!(parse_key::<String>("42").unwrap(), "42");
+        assert_eq!(parse_key::<String>("hello-world").unwrap(), "hello-world");
+        for bad in ["abc", "4.2", "", "99999999999999999999"] {
+            assert_eq!(parse_key::<i64>(bad).unwrap_err().status(), 404, "{bad}");
+        }
+    }
 
     #[test]
     fn parses_a_table_query_string() {

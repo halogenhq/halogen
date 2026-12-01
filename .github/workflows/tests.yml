@@ -33,9 +33,15 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_demo
+      # Compile-fail snapshots hold compiler and laravel-rust wording, so only the leg that keeps the
+      # committed Cargo.lock compares them, on the toolchain they were blessed with.
+      HALOGEN_SKIP_COMPILE_FAIL: ${{ matrix.laravel != 'minimum' && '1' || '' }}
+      RUST_TOOLCHAIN: ${{ matrix.laravel == 'minimum' && '1.100.1' || 'stable' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+          rustup default "$RUST_TOOLCHAIN"
       - name: Use the minimum supported laravel-rust
         if: matrix.laravel == 'minimum'
         run: cargo update -p laravel-rust --precise 0.1.2
@@ -60,8 +66,9 @@ jobs:
       - run: cargo test --workspace --exclude demo
       - name: Run the demo host's feature tests against Postgres
         run: cargo test -p halogen-demo
-      - name: Package halogen against the local halogen-schema
-        # Packaging both crates in one call verifies halogen against this halogen-schema, not the one
-        # on crates.io, which may be an older release of the same version.
-        run: cargo package -p halogen-schema -p halogen --locked
+      - name: Package halogen against the local halogen-schema and halogen-macros
+        # Packaging the crates in one call verifies halogen against this halogen-schema and
+        # halogen-macros, not the ones on crates.io, which may be older releases of the same version
+        # (0.0.1 there only reserves the names). Publish them in this order.
+        run: cargo package -p halogen-schema -p halogen-macros -p halogen --locked
         if: matrix.laravel == 'latest'

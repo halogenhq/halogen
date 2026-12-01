@@ -1,0 +1,137 @@
+#[path = "../support/mod.rs"]
+mod support;
+
+mod models {
+    pub use super::support::User;
+}
+
+use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
+use halogen::table::{Table, TextColumn};
+use halogen::Resource;
+use laravel::validation::{Rule, Rules};
+use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
+
+/// `user` defaults to `crate::models::User`.
+#[halogen::resource(model = Post, policy = PostPolicy)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.schema((
+            Select::relationship(Post::user_id, User::name).required(),
+            TextInput::new(Post::title).required(),
+            Textarea::new(Post::body),
+            Toggle::new(Post::published),
+            DateTimePicker::new(Post::published_at),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).searchable().sortable(),))
+    }
+
+    fn rules(user: &User, record: Option<&Post>) -> Rules {
+        Rules::new()
+            .field("title", [Rule::not_one_of(record.map(|post| post.title.clone()))])
+            .field("user_id", [Rule::one_of([user.id.to_string()])])
+    }
+}
+
+/// A model found by its slug, with unique text columns, and fields that a create may leave out
+/// because their columns are `#[default]` or a timestamp.
+#[halogen::resource(model = Category, policy = CategoryPolicy)]
+impl CategoryResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.schema((
+            TextInput::new(Category::name).required().unique(),
+            TextInput::new(Category::slug).required().unique(),
+            TextInput::new(Category::status),
+            DateTimePicker::new(Category::created_at),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table
+    }
+}
+
+/// `Rule::unique` can't look up a password hash.
+#[halogen::resource(model = User, policy = UserPolicy)]
+impl UserResource {
+    fn form(form: Form<User>) -> Form<User> {
+        form.schema((
+            TextInput::new(User::name).required(),
+            TextInput::new(User::password).password().required().unique(),
+        ))
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table
+    }
+}
+
+/// A form without fields, and every label given.
+#[halogen::resource(
+    model = Post,
+    policy = PostPolicy,
+    user = support::User,
+    slug = "articles",
+    model_label = "article",
+    plural_model_label = "articles",
+    navigation_label = "Writing",
+    navigation_icon = "newspaper",
+    record_title_attribute = "title",
+)]
+impl ArticleResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+}
+
+/// A column the macro can't see, which the resource couldn't save.
+#[halogen::resource(model = Post, policy = PostPolicy)]
+impl IndirectResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        let title = Post::title;
+        form.schema((TextInput::new(title),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+}
+
+fn main() {
+    std::panic::set_hook(Box::new(|_| {}));
+    let panic = std::panic::catch_unwind(IndirectResource::new).err().expect("`new` panics");
+    assert_eq!(
+        panic.downcast_ref::<String>().map(String::as_str),
+        Some("IndirectResource can't save the form field `title`: write its column as `Post::title` in `form()`")
+    );
+    let panic = std::panic::catch_unwind(UserResource::new).err().expect("`new` panics");
+    assert_eq!(
+        panic.downcast_ref::<String>().map(String::as_str),
+        Some("UserResource can't check that `password` is unique: `Rule::unique` can't look up its column's type")
+    );
+    let _ = std::panic::take_hook();
+
+    let categories = CategoryResource::new();
+    assert_eq!(Resource::<User>::schema(&categories).record_route_key_name, "slug");
+
+    let posts = PostResource::new();
+    let schema = Resource::<User>::schema(&posts);
+    assert_eq!(
+        (schema.slug.as_str(), schema.model_label.as_str(), schema.navigation_label.as_str()),
+        ("posts", "post", "Posts")
+    );
+    assert_eq!(schema.record_route_key_name, "id");
+
+    let articles = ArticleResource::default();
+    let schema = Resource::<User>::schema(&articles);
+    assert_eq!(Resource::<User>::slug(&articles), "articles");
+    assert_eq!(schema.navigation_label, "Writing");
+    assert_eq!(schema.navigation_icon.as_deref(), Some("newspaper"));
+    assert_eq!(schema.record_title_attribute.as_deref(), Some("title"));
+}

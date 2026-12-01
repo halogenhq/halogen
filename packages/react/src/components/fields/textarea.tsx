@@ -3,7 +3,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import type { FieldProps, Textarea } from '@/types';
 
 export function TextareaField({ component, value, error }: FieldProps<Textarea>) {
-    const { name, label, required, placeholder, helperText } = component;
+    const { name, label, required, placeholder, helperText, maxLength, minLength } = component;
 
     return (
         <Field data-invalid={!!error}>
@@ -13,6 +13,8 @@ export function TextareaField({ component, value, error }: FieldProps<Textarea>)
                 name={name}
                 required={required}
                 placeholder={placeholder ?? undefined}
+                maxLength={maxLength ?? undefined}
+                minLength={minLength ?? undefined}
                 rows={4}
                 defaultValue={String(value ?? '')}
                 aria-invalid={!!error}

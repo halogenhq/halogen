@@ -11,13 +11,13 @@ pub struct DateTimePicker<M> {
 }
 
 impl<M> DateTimePicker<M> {
-    pub fn make<C>(column: C) -> Self
+    pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
         C::Value: DateTime,
     {
         Self {
-            field: Field::new(column.name()),
+            field: Field::new(column.name(), <C::Value as DateTime>::NULLABLE),
             model: PhantomData,
         }
     }
