@@ -1,12 +1,12 @@
 error[E0277]: `halogen::form::TextInput<Comment>` isn't a component of a `Form<Post>`
  --> tests/ui/column_of_another_model.rs:9:40
   |
-9 |     let _ = Form::<Post>::new().schema([TextInput::make(Comment::body)]);
-  |                                 ------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Post`
+9 |     let _ = Form::<Post>::new().schema([TextInput::new(Comment::body)]);
+  |                                 ------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Post`
   |                                 |
   |                                 required by a bound introduced by this call
   |
-  = note: a form's fields take its own model's columns, as in `TextInput::make(Post::title)` in a `Form<Post>`
+  = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
 help: the trait `FormComponent<Post>` is not implemented for `halogen::form::TextInput<Comment>`
       but trait `FormComponent<Comment>` is implemented for it
  --> src/form/field.rs

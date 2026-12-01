@@ -9,4 +9,5 @@ pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .resource(resources::UserResource::new())
         .resource(resources::PostResource::new())
+        .resource(resources::CategoryResource::new())
 }

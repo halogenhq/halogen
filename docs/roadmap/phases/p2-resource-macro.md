@@ -44,7 +44,7 @@ impl PostResource {
     - writes run hooks and events;
     - `update` and `delete` are policy-checked;
     - bulk writes go record by record.
-  - key parsing through `Model::Key`.
+  - key parsing through the route key's type (`RouteModel::Key`), which is `Model::Key` unless `#[model(route_key = "..")]` names another column.
 - **Error messages:** cover missing `form` or `table`, a policy without the needed methods, and a model that isn't a `#[model]`, using `trybuild` tests.
 - **Acceptance:**
   - `examples/demo` replaces the hand-written `UserResource` with the macro.

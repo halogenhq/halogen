@@ -31,7 +31,19 @@ pub struct Post {
     pub user: BelongsTo<User>,
 }
 
-halogen::columns!(User, Post);
+/// Found by its slug, with a column that a create may leave to its default.
+#[model(route_key = "slug")]
+pub struct Category {
+    pub id: i64,
+    pub name: String,
+    pub slug: String,
+    #[default]
+    pub status: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+halogen::columns!(User, Post, Category);
 
 pub struct PostPolicy;
 
@@ -55,5 +67,47 @@ impl PostPolicy {
 
     pub fn delete(user: &User, post: &Post) -> bool {
         post.user_id == user.id
+    }
+}
+
+pub struct CategoryPolicy;
+
+#[policy]
+impl CategoryPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _category: &Category) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _category: &Category) -> bool {
+        true
+    }
+}
+
+pub struct UserPolicy;
+
+#[policy]
+impl UserPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _record: &User) -> bool {
+        true
+    }
+
+    pub fn delete(user: &User, record: &User) -> bool {
+        user.id != record.id
     }
 }

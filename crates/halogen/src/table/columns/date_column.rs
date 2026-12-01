@@ -10,7 +10,7 @@ pub struct DateColumn<M> {
 }
 
 impl<M> DateColumn<M> {
-    pub fn make<C>(column: C) -> Self
+    pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
         C::Value: DateTime,

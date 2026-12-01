@@ -1,6 +1,5 @@
 use std::marker::PhantomData;
 
-use crate::form::field::is_option;
 use crate::form::{Field, field};
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema;
@@ -12,13 +11,13 @@ pub struct DateTimePicker<M> {
 }
 
 impl<M> DateTimePicker<M> {
-    pub fn make<C>(column: C) -> Self
+    pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
         C::Value: DateTime,
     {
         Self {
-            field: Field::new(column.name(), is_option::<C::Value>()),
+            field: Field::new(column.name(), <C::Value as DateTime>::NULLABLE),
             model: PhantomData,
         }
     }

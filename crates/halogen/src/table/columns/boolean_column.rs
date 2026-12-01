@@ -10,7 +10,7 @@ pub struct BooleanColumn<M> {
 }
 
 impl<M> BooleanColumn<M> {
-    pub fn make<C>(column: C) -> Self
+    pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
         C::Value: Boolean,

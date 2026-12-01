@@ -8,11 +8,13 @@ use std::fmt;
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, Rules, ValidationRule};
 use serde_json::{Map, Value};
 
+use crate::schema::InputMode;
+
 use super::{Field, Form, Operation};
 
 /// What validates one field: whether it is required and unique, its rules in the order they were
-/// declared, and the client hints for them. `Rules` can't be read back or serialized
-/// (laravel/rust-framework#369), so the hints are kept beside the rules they mirror.
+/// declared, and the client hints for them, which the field's schema carries. `Rules` can't be read
+/// back or serialized (laravel/rust-framework#369), so the hints are kept beside the rules they mirror.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FieldRules {
     required_on: Vec<Operation>,
@@ -21,7 +23,7 @@ pub(crate) struct FieldRules {
     max_length: Option<usize>,
     min_length: Option<usize>,
     pattern: Option<String>,
-    input_mode: Option<&'static str>,
+    input_mode: Option<InputMode>,
 }
 
 impl FieldRules {
@@ -33,6 +35,26 @@ impl FieldRules {
 
     pub(crate) fn is_required_on(&self, operation: Operation) -> bool {
         self.required_on.contains(&operation)
+    }
+
+    pub(crate) fn required_on(&self) -> &[Operation] {
+        &self.required_on
+    }
+
+    pub(crate) fn max_length_hint(&self) -> Option<usize> {
+        self.max_length
+    }
+
+    pub(crate) fn min_length_hint(&self) -> Option<usize> {
+        self.min_length
+    }
+
+    pub(crate) fn pattern_hint(&self) -> Option<String> {
+        self.pattern.clone()
+    }
+
+    pub(crate) fn input_mode_hint(&self) -> Option<InputMode> {
+        self.input_mode
     }
 
     pub(crate) fn is_unique(&self) -> bool {
@@ -64,17 +86,17 @@ impl FieldRules {
         self.add(rule);
     }
 
-    pub(crate) fn input_mode(&mut self, mode: &'static str) {
+    pub(crate) fn input_mode(&mut self, mode: InputMode) {
         self.input_mode = Some(mode);
     }
 
     pub(crate) fn numeric(&mut self) {
-        self.input_mode("decimal");
+        self.input_mode(InputMode::Decimal);
         self.add(Rule::custom(Numeric::Decimal));
     }
 
     pub(crate) fn integer(&mut self) {
-        self.input_mode("numeric");
+        self.input_mode(InputMode::Numeric);
         self.add(Rule::custom(Numeric::Integer));
     }
 
@@ -86,28 +108,6 @@ impl FieldRules {
             .into_iter()
             .chain(self.rules.iter().cloned())
             .collect()
-    }
-
-    /// The hints the renderer can check before submitting. `required` is a prop of every field;
-    /// `requiredOn` tells the pages apart when only one of them requires a value.
-    pub(crate) fn hints(&self) -> Map<String, Value> {
-        let mut hints = Map::new();
-        if self.required_on.len() == 1 {
-            hints.insert("requiredOn".into(), serde_json::json!(self.required_on));
-        }
-        if let Some(max) = self.max_length {
-            hints.insert("maxLength".into(), max.into());
-        }
-        if let Some(min) = self.min_length {
-            hints.insert("minLength".into(), min.into());
-        }
-        if let Some(pattern) = &self.pattern {
-            hints.insert("pattern".into(), pattern.as_str().into());
-        }
-        if let Some(mode) = self.input_mode {
-            hints.insert("inputMode".into(), mode.into());
-        }
-        hints
     }
 }
 
@@ -159,7 +159,9 @@ macro_rules! text_rules {
             }
 
             /// Requires a value that matches `pattern`. The browser checks the whole value against
-            /// the same pattern, so anchor it, as in `^[a-z0-9-]+$`, for both to agree.
+            /// the same pattern, so anchor it, as in `^[a-z0-9]+(?:-[a-z0-9]+)*$`, for both to agree.
+            /// The browser compiles it with JavaScript's `v` flag, which rejects some patterns Rust
+            /// accepts, such as an unescaped `-` at the end of a class: write `[a-z\-]`.
             ///
             /// # Panics
             ///
@@ -178,9 +180,9 @@ pub(crate) use text_rules;
 impl<M: 'static> Form<M> {
     /// The rules that validate `operation`'s input: those of every field the page shows, labelled
     /// as the form labels the field. `unique` builds the `unique` rule of a column, such as
-    /// `|column| Rule::unique_in::<String>("posts", column).ignore(post.id)`: only the resource can,
-    /// because `halogen` builds without a database. On edit it must ignore the record being edited,
-    /// so that the record can keep its own value.
+    /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the resource can, because
+    /// `halogen` builds without a database. On edit it must ignore the record being edited, so that
+    /// the record can keep its own value.
     pub fn rules<R: Into<Rule>>(&self, operation: Operation, unique: impl FnMut(&'static str) -> R) -> Rules {
         self.extend_rules(Rules::new(), operation, unique)
     }
@@ -241,17 +243,18 @@ impl<M: 'static> Form<M> {
         input
     }
 
-    /// Checks that a create can't leave out a column that has to have a value: one that isn't an
-    /// `Option` must be required on create, or have a `default`. `halogen` can't see the database's
-    /// defaults, so without this the INSERT would fail with a `500` instead of a field error. Call
-    /// it when the panel boots.
+    /// Checks that a create can't leave out a column in `required`, the columns that the model
+    /// requires a create to set, such as those its `META` marks `required`: not an `Option`, not
+    /// `#[default]`, and neither the key nor a timestamp. Each field of such a column must be
+    /// required on create, or have a `default`, so that the create page asks for a value that the
+    /// INSERT would otherwise fail without. Call it when the panel boots.
     ///
-    /// A field hidden on create isn't written there, so its `default` only states that the database
-    /// or a `creating` hook gives the column a value.
-    pub fn check(&self) -> Result<(), SchemaError> {
+    /// A field hidden on create isn't written there, so its `default` only states that a `creating`
+    /// hook gives the column a value.
+    pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
         let fields: Vec<_> = self
             .fields()
-            .filter(|field| !field.is_nullable() && field.default_value().is_none())
+            .filter(|field| required.contains(&field.name()) && field.default_value().is_none())
             .filter(|field| field.is_hidden_on(Operation::Create) || !field.is_required_on(Operation::Create))
             .map(Field::name)
             .collect();
@@ -286,8 +289,9 @@ impl fmt::Display for SchemaError {
             .join(", ");
         write!(
             f,
-            "a create could leave out {fields}, whose column takes no null: show the field on create and make it \
-             `required()` or `required_on(Operation::Create)`, give it a `default(..)`, or make the column an `Option`"
+            "a create could leave out {fields}, whose column the model requires: show the field on create and make \
+             it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, or make the column an \
+             `Option` or `#[default]`"
         )
     }
 }
@@ -351,16 +355,16 @@ mod tests {
 
     fn form() -> Form<Post> {
         Form::new().schema((
-            TextInput::make(Post::TITLE).required().max_length(10),
-            Textarea::make(Post::BODY).min_length(3),
-            TextInput::make(Post::SECRET).password().required_on(Operation::Create),
-            Toggle::make(Post::PUBLISHED),
+            TextInput::new(Post::TITLE).required().max_length(10),
+            Textarea::new(Post::BODY).min_length(3),
+            TextInput::new(Post::SECRET).password().required_on(Operation::Create),
+            Toggle::new(Post::PUBLISHED),
         ))
     }
 
     #[test]
     fn modifiers_contribute_rules_in_order() {
-        let form = Form::<Post>::new().schema((TextInput::make(Post::TITLE)
+        let form = Form::<Post>::new().schema((TextInput::new(Post::TITLE)
             .required()
             .email()
             .length(5)
@@ -424,7 +428,7 @@ mod tests {
 
     #[test]
     fn hidden_fields_are_not_validated() {
-        let form = Form::<Post>::new().schema((TextInput::make(Post::TITLE).required().hidden_on(Operation::Edit),));
+        let form = Form::<Post>::new().schema((TextInput::new(Post::TITLE).required().hidden_on(Operation::Edit),));
         assert!(errors(&form, Operation::Edit, json!({})).is_empty());
         assert_eq!(errors(&form, Operation::Create, json!({})).len(), 1);
     }
@@ -432,8 +436,8 @@ mod tests {
     #[test]
     fn numeric_and_integer_accept_numbers_as_text() {
         let form = Form::<Post>::new().schema((
-            TextInput::make(Post::TITLE).numeric(),
-            TextInput::make(Post::SECRET).integer(),
+            TextInput::new(Post::TITLE).numeric(),
+            TextInput::new(Post::SECRET).integer(),
         ));
         for (title, secret) in [
             (json!("1.5"), json!("-42")),
@@ -459,9 +463,9 @@ mod tests {
     #[test]
     fn regex_and_tel_and_url_check_the_format() {
         let form = Form::<Post>::new().schema((
-            TextInput::make(Post::TITLE).regex("^[a-z-]+$"),
-            TextInput::make(Post::BODY).url(),
-            TextInput::make(Post::SECRET).tel(),
+            TextInput::new(Post::TITLE).regex("^[a-z-]+$"),
+            TextInput::new(Post::BODY).url(),
+            TextInput::new(Post::SECRET).tel(),
         ));
         assert!(
             errors(
@@ -485,12 +489,12 @@ mod tests {
     #[test]
     #[should_panic(expected = "invalid regex `(`")]
     fn an_invalid_regex_fails_at_boot() {
-        let _ = TextInput::make(Post::TITLE).regex("(");
+        let _ = TextInput::new(Post::TITLE).regex("(");
     }
 
     #[test]
     fn unique_fields_get_the_resources_rule() {
-        let form = Form::<Post>::new().schema((TextInput::make(Post::TITLE).required().unique(),));
+        let form = Form::<Post>::new().schema((TextInput::new(Post::TITLE).required().unique(),));
         assert!(form.fields().next().unwrap().is_unique());
         let mut columns = Vec::new();
         let rules = form.rules(Operation::Edit, |column| {
@@ -539,31 +543,39 @@ mod tests {
     }
 
     #[test]
-    fn a_column_that_takes_no_null_must_be_required_on_create() {
-        assert_eq!(form().check(), Ok(()));
+    fn a_required_column_must_be_required_on_create() {
+        let required = ["title", "secret", "id"];
+        assert_eq!(form().check(&required), Ok(()));
         let form = Form::<Post>::new().schema((
-            TextInput::make(Post::TITLE),
-            TextInput::make(Post::SECRET)
+            TextInput::new(Post::TITLE),
+            TextInput::new(Post::SECRET)
                 .password()
                 .required()
                 .hidden_on(Operation::Create),
-            TextInput::make(Post::SECRET).password().required_on(Operation::Edit),
-            Textarea::make(Post::BODY),
-            DateTimePicker::make(Post::CREATED_AT),
-            DateTimePicker::make(Post::PUBLISHED_AT),
-            Select::make(Post::ID),
-            Select::make(Post::FEATURED),
-            Toggle::make(Post::PUBLISHED),
+            TextInput::new(Post::SECRET).password().required_on(Operation::Edit),
+            Textarea::new(Post::BODY),
+            DateTimePicker::new(Post::CREATED_AT),
+            DateTimePicker::new(Post::PUBLISHED_AT),
+            Select::new(Post::ID),
+            Select::new(Post::FEATURED),
+            Toggle::new(Post::PUBLISHED),
         ));
-        let error = form.check().unwrap_err();
-        assert_eq!(error.fields(), ["title", "secret", "secret", "created_at", "id"]);
+        let error = form.check(&required).unwrap_err();
+        assert_eq!(error.fields(), ["title", "secret", "secret", "id"]);
         assert!(
             error
                 .to_string()
                 .starts_with("a create could leave out `title`, `secret`")
         );
-        let defaulted = Form::<Post>::new().schema((TextInput::make(Post::TITLE).default("Untitled"),));
-        assert_eq!(defaulted.check(), Ok(()));
+        let defaulted = Form::<Post>::new().schema((TextInput::new(Post::TITLE).default("Untitled"),));
+        assert_eq!(defaulted.check(&required), Ok(()));
+        let unchecked =
+            Form::<Post>::new().schema((TextInput::new(Post::TITLE), DateTimePicker::new(Post::CREATED_AT)));
+        assert_eq!(
+            unchecked.check(&["secret"]),
+            Ok(()),
+            "a `#[default]` column or a timestamp needn't be required"
+        );
     }
 
     #[test]
@@ -571,16 +583,16 @@ mod tests {
         let schema = serde_json::to_value(
             Form::<Post>::new()
                 .schema((
-                    TextInput::make(Post::TITLE)
+                    TextInput::new(Post::TITLE)
                         .required()
                         .max_length(255)
                         .min_length(3)
                         .regex("^[a-z]+$"),
-                    TextInput::make(Post::SECRET).password().required_on(Operation::Create),
-                    TextInput::make(Post::BODY).numeric(),
-                    TextInput::make(Post::BODY).integer(),
-                    TextInput::make(Post::BODY).email(),
-                    Toggle::make(Post::PUBLISHED).default(true),
+                    TextInput::new(Post::SECRET).password().required_on(Operation::Create),
+                    TextInput::new(Post::BODY).numeric(),
+                    TextInput::new(Post::BODY).integer(),
+                    TextInput::new(Post::BODY).email(),
+                    Toggle::new(Post::PUBLISHED).default(true),
                 ))
                 .to_schema(),
         )

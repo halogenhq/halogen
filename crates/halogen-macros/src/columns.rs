@@ -1,35 +1,66 @@
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, Ident, ItemFn, Path};
 
-/// The columns that `form()` binds its fields to: the `title` of each `TextInput::make(Post::title)`
-/// or `Select::relationship(Post::user_id, ..)`, in order and without repeats. Layouts are searched
-/// too, since they hold their fields in the same expression.
-pub fn form_columns(model: &Path, form: &syn::ImplItemFn) -> Vec<Ident> {
+/// What `form()` binds its fields to, read from the calls that take a column of the model first,
+/// such as `TextInput::new(Post::title)` or `Select::relationship(Post::user_id, User::name)`.
+/// Layouts are searched too, since they hold their fields in the same expression.
+pub struct FormColumns {
+    /// The columns, in order and without repeats.
+    pub columns: Vec<Ident>,
+    /// Each relationship's foreign key column, with the related model: `User` above.
+    pub relationships: Vec<(Ident, Path)>,
+}
+
+pub fn form_columns(model: &Path, form: &syn::ImplItemFn) -> FormColumns {
     let model = &model.segments.last().expect("a path has a segment").ident;
     let mut finder = Finder {
         model,
-        columns: Vec::new(),
+        found: FormColumns {
+            columns: Vec::new(),
+            relationships: Vec::new(),
+        },
     };
     finder.visit_block(&form.block);
-    finder.columns
+    finder.found
 }
 
 struct Finder<'a> {
     model: &'a Ident,
-    columns: Vec<Ident>,
+    found: FormColumns,
+}
+
+impl Finder<'_> {
+    /// The column that `argument` names, when it is a column of the model, as in `Post::title`.
+    fn column<'e>(&self, argument: Option<&'e Expr>) -> Option<&'e Ident> {
+        let Some(Expr::Path(argument)) = argument else {
+            return None;
+        };
+        match argument.path.segments.iter().collect::<Vec<_>>()[..] {
+            [.., model, column] if model.ident == *self.model => Some(&column.ident),
+            _ => None,
+        }
+    }
 }
 
 impl<'ast> Visit<'ast> for Finder<'_> {
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
-        if let (Expr::Path(function), Some(Expr::Path(argument))) = (&*call.func, call.args.first()) {
-            let constructor = function.path.segments.last().map(|segment| &segment.ident);
-            let segments: Vec<_> = argument.path.segments.iter().map(|segment| &segment.ident).collect();
-            if constructor.is_some_and(|name| name == "make" || name == "relationship")
-                && let [.., model, column] = segments[..]
-                && model == self.model
-                && !self.columns.contains(column)
+        if let Some(column) = self.column(call.args.first()) {
+            if !self.found.columns.contains(column) {
+                self.found.columns.push(column.clone());
+            }
+            let is_relationship = matches!(
+                &*call.func,
+                Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "relationship")
+            );
+            if is_relationship
+                && let Some(Expr::Path(title)) = call.args.iter().nth(1)
+                && title.path.segments.len() > 1
+                && !self.found.relationships.iter().any(|(key, _)| key == column)
             {
-                self.columns.push(column.clone());
+                let mut related = title.path.clone();
+                related.segments.pop();
+                related.segments.pop_punct();
+                self.found.relationships.push((column.clone(), related));
             }
         }
         visit::visit_expr_call(self, call);

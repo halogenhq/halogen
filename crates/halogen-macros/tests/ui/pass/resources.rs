@@ -9,7 +9,7 @@ use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
 use halogen::table::{Table, TextColumn};
 use halogen::Resource;
 use laravel::validation::{Rule, Rules};
-use support::{Post, PostPolicy, User};
+use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
 /// `user` defaults to `crate::models::User`.
 #[halogen::resource(model = Post, policy = PostPolicy)]
@@ -17,19 +17,54 @@ impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.schema((
             Select::relationship(Post::user_id, User::name).required(),
-            TextInput::make(Post::title).required(),
-            Textarea::make(Post::body),
-            Toggle::make(Post::published),
-            DateTimePicker::make(Post::published_at),
+            TextInput::new(Post::title).required(),
+            Textarea::new(Post::body),
+            Toggle::new(Post::published),
+            DateTimePicker::new(Post::published_at),
         ))
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((TextColumn::make(Post::title).searchable().sortable(),))
+        table.columns((TextColumn::new(Post::title).searchable().sortable(),))
     }
 
-    fn rules(record: Option<&Post>) -> Rules {
-        Rules::new().field("title", [Rule::not_one_of(record.map(|post| post.title.clone()))])
+    fn rules(user: &User, record: Option<&Post>) -> Rules {
+        Rules::new()
+            .field("title", [Rule::not_one_of(record.map(|post| post.title.clone()))])
+            .field("user_id", [Rule::one_of([user.id.to_string()])])
+    }
+}
+
+/// A model found by its slug, with unique text columns, and fields that a create may leave out
+/// because their columns are `#[default]` or a timestamp.
+#[halogen::resource(model = Category, policy = CategoryPolicy)]
+impl CategoryResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.schema((
+            TextInput::new(Category::name).required().unique(),
+            TextInput::new(Category::slug).required().unique(),
+            TextInput::new(Category::status),
+            DateTimePicker::new(Category::created_at),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table
+    }
+}
+
+/// `Rule::unique` can't look up a password hash.
+#[halogen::resource(model = User, policy = UserPolicy)]
+impl UserResource {
+    fn form(form: Form<User>) -> Form<User> {
+        form.schema((
+            TextInput::new(User::name).required(),
+            TextInput::new(User::password).password().required().unique(),
+        ))
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table
     }
 }
 
@@ -60,7 +95,7 @@ impl ArticleResource {
 impl IndirectResource {
     fn form(form: Form<Post>) -> Form<Post> {
         let title = Post::title;
-        form.schema((TextInput::make(title),))
+        form.schema((TextInput::new(title),))
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
@@ -75,7 +110,15 @@ fn main() {
         panic.downcast_ref::<String>().map(String::as_str),
         Some("IndirectResource can't save the form field `title`: write its column as `Post::title` in `form()`")
     );
+    let panic = std::panic::catch_unwind(UserResource::new).err().expect("`new` panics");
+    assert_eq!(
+        panic.downcast_ref::<String>().map(String::as_str),
+        Some("UserResource can't check that `password` is unique: `Rule::unique` can't look up its column's type")
+    );
     let _ = std::panic::take_hook();
+
+    let categories = CategoryResource::new();
+    assert_eq!(Resource::<User>::schema(&categories).record_route_key_name, "slug");
 
     let posts = PostResource::new();
     let schema = Resource::<User>::schema(&posts);

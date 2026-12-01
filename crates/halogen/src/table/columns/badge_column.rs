@@ -11,7 +11,7 @@ pub struct BadgeColumn<M, V> {
 }
 
 impl<M, V> BadgeColumn<M, V> {
-    pub fn make<C: ModelColumn<M, Value = V>>(column: C) -> Self {
+    pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self {
             column: Column::new(column.name()),
             model: PhantomData,

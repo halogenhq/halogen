@@ -5,7 +5,10 @@ export * from './schema.gen';
 
 export type ResourceRecord = Record<string, unknown>;
 
-/** The props of a field in `components/fields`: its built-in's props, the record's value and the field's error. */
+/**
+ * The props of a field in `components/fields`: its built-in's props, the value it starts with (the record's,
+ * or the field's `default` on the create page) and the field's error.
+ */
 export type FieldProps<C> = {
     component: C;
     value: unknown;

@@ -16,7 +16,7 @@ A component exists in four places. Every one must change together.
 
 ## Rust builder rules
 
-- **Bind fields to typed columns**, not strings: `make<M>(column: Column<M, T>)`, with a trait bound that encodes what the field accepts (text, `bool`, `Timestamp`, numeric, `Option<_>`). A mismatch must fail to compile with a readable message. Use `#[diagnostic::on_unimplemented]` on the bound trait.
+- **Bind fields to typed columns**, not strings: `new<M>(column: Column<M, T>)`, with a trait bound that encodes what the field accepts (text, `bool`, `Timestamp`, numeric, `Option<_>`). A mismatch must fail to compile with a readable message. Use `#[diagnostic::on_unimplemented]` on the bound trait.
 - **Modifiers take `self` and return `Self`.**
   - Names follow Filament: `label`, `placeholder`, `helper_text`, `required`, `hidden_on`, `visible_when`, `column_span`, `searchable`, `sortable`, `toggleable`.
   - Predicates are named `is_*`. Opt-outs are named `without_*`.

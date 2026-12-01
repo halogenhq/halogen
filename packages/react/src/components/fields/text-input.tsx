@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import type { FieldProps, TextInput } from '@/types';
 
 export function TextInputField({ component, value, error }: FieldProps<TextInput>) {
-    const { name, label, required, placeholder, helperText } = component;
+    const { name, label, required, placeholder, helperText, maxLength, minLength, pattern, inputMode } = component;
     const password = component.type === 'password';
 
     return (
@@ -16,6 +16,10 @@ export function TextInputField({ component, value, error }: FieldProps<TextInput
                 type={component.type ?? 'text'}
                 required={required}
                 placeholder={placeholder ?? undefined}
+                maxLength={maxLength ?? undefined}
+                minLength={minLength ?? undefined}
+                pattern={pattern ?? undefined}
+                inputMode={inputMode ?? undefined}
                 defaultValue={password ? undefined : String(value ?? '')}
                 autoComplete={password ? 'new-password' : undefined}
                 aria-invalid={!!error}

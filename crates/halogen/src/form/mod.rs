@@ -22,7 +22,7 @@ pub use crate::schema::Operation;
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a component of a `Form<{M}>`",
     label = "this component isn't bound to a column of `{M}`",
-    note = "a form's fields take its own model's columns, as in `TextInput::make(Post::title)` in a `Form<Post>`"
+    note = "a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`"
 )]
 pub trait FormComponent<M>: Send + Sync + 'static {
     fn to_schema(&self) -> schema::Component;
@@ -45,8 +45,8 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 ///
 /// ```ignore
 /// Form::new().schema((
-///     TextInput::make(User::name).required(),
-///     TextInput::make(User::password).password().required().hidden_on(Operation::Edit),
+///     TextInput::new(User::name).required(),
+///     TextInput::new(User::password).password().required().hidden_on(Operation::Edit),
 /// ))
 /// ```
 pub struct Form<M> {
@@ -110,7 +110,7 @@ impl<M: 'static> Default for Form<M> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of form components for this model",
     label = "expected a tuple, array or `Vec` of fields bound to this form's model",
-    note = "write the components as a tuple to mix types: `(TextInput::make(Post::title), Toggle::make(Post::published))`"
+    note = "write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`"
 )]
 pub trait IntoComponents<M, K> {
     fn into_components(self) -> Vec<Box<dyn FormComponent<M>>>;
@@ -180,15 +180,15 @@ mod tests {
 
     fn form() -> Form<Post> {
         Form::new().schema((
-            TextInput::make(Post::TITLE)
+            TextInput::new(Post::TITLE)
                 .required()
                 .placeholder("Hello")
                 .helper_text("Shown in lists")
                 .rule(Rule::max_length(255)),
-            Textarea::make(Post::BODY).label("Content").column_span_full(),
-            TextInput::make(Post::SECRET).password().hidden_on(Operation::Edit),
-            Toggle::make(Post::PUBLISHED).column_span(1),
-            DateTimePicker::make(Post::PUBLISHED_AT),
+            Textarea::new(Post::BODY).label("Content").column_span_full(),
+            TextInput::new(Post::SECRET).password().hidden_on(Operation::Edit),
+            Toggle::new(Post::PUBLISHED).column_span(1),
+            DateTimePicker::new(Post::PUBLISHED_AT),
             Select::relationship(Post::ID, Post::TITLE),
         ))
     }
@@ -267,10 +267,9 @@ mod tests {
 
     #[test]
     fn components_can_be_listed_as_an_array_or_a_vec() {
-        let form = Form::<Post>::new()
-            .schema([Toggle::make(Post::PUBLISHED)])
-            .schema(vec![
-                Box::new(TextInput::make(Post::TITLE)) as Box<dyn FormComponent<Post>>
+        let form =
+            Form::<Post>::new().schema([Toggle::new(Post::PUBLISHED)]).schema(vec![
+                Box::new(TextInput::new(Post::TITLE)) as Box<dyn FormComponent<Post>>,
             ]);
         assert_eq!(form.writable(Operation::Edit), ["published", "title"]);
     }

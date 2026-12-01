@@ -12,11 +12,11 @@ use proc_macro::TokenStream;
 /// #[halogen::resource(model = Post, policy = PostPolicy)]
 /// impl PostResource {
 ///     fn form(form: Form<Post>) -> Form<Post> {
-///         form.schema((TextInput::make(Post::title).required(), Toggle::make(Post::published)))
+///         form.schema((TextInput::new(Post::title).required(), Toggle::new(Post::published)))
 ///     }
 ///
 ///     fn table(table: Table<Post>) -> Table<Post> {
-///         table.columns((TextColumn::make(Post::title).searchable().sortable(),))
+///         table.columns((TextColumn::new(Post::title).searchable().sortable(),))
 ///     }
 /// }
 ///
@@ -28,8 +28,12 @@ use proc_macro::TokenStream;
 /// - The list, edit, create and delete endpoints, authorized by the policy's `view_any`, `create`,
 ///   `update` and `delete` methods.
 /// - Search, sort and filters whitelisted from the table.
+/// - Records found by the model's route key, which the schema advertises as `recordRouteKeyName`.
 /// - Writes through the model's own setters, one per form field, so model hooks and events run.
-///   Each field's column must be written as `Post::field`.
+///   Each field's column must be written as `Post::field`, as the first argument of the field's
+///   constructor.
+/// - The fields' rules, with `unique` on the model's table and connection, and `exists` for each
+///   `Select::relationship(Post::user_id, User::name)` on the related model's key.
 ///
 /// Arguments:
 ///
@@ -39,8 +43,10 @@ use proc_macro::TokenStream;
 ///   model's name (`posts`, "post", "posts", "Posts") unless given.
 /// - `navigation_icon` and `record_title_attribute`.
 ///
-/// An optional `fn rules(record: Option<&Post>) -> Rules` adds rules to those of the form's fields.
-/// `record` is the record being edited, or `None` on create.
+/// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules` adds rules to those of the
+/// form's fields. `user` is the acting user, and `record` the record being edited, or `None` on
+/// create. The policy sees the record as it was before the write, so check the values a user may
+/// write here, such as the owner of a post.
 #[proc_macro_attribute]
 pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
     resource::expand(args.into(), item.into())

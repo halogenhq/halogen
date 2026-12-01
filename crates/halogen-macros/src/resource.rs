@@ -4,7 +4,7 @@ use syn::spanned::Spanned;
 use syn::{ImplItem, ItemImpl, LitStr, Type};
 
 use crate::args::Args;
-use crate::columns::form_columns;
+use crate::columns::{FormColumns, form_columns};
 
 pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let args = Args::parse(args)?;
@@ -57,29 +57,56 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     };
     let form = required("form", "Form")?;
     required("table", "Table")?;
-    let rules = function("rules").map(|rules| {
-        let name = &rules.sig.ident;
-        quote!(#resource::#name(record))
-    });
-
-    let columns = form_columns(model, form);
-    let create = write("create", quote!(ResourceModel::create()), &columns);
-    let update = write("update", quote!(record.update()), &columns);
-    let rules = rules.unwrap_or_else(|| {
-        quote!({
-            let _ = record;
+    let rules = match function("rules") {
+        Some(rules) => {
+            let name = &rules.sig.ident;
+            quote!(#resource::#name(user, record))
+        }
+        None => quote!({
+            let _ = (user, record);
             ::laravel::validation::Rules::new()
-        })
+        }),
+    };
+
+    let FormColumns { columns, relationships } = form_columns(model, form);
+    let create = write(
+        quote!(create),
+        quote!({
+            let create: <ResourceModel as ::laravel::model::Model>::Create =
+                ::core::convert::From::from(::laravel::model::CreateBuilder::new());
+            create
+        }),
+        &columns,
+    );
+    let update = write(quote!(update), quote!(record.update()), &columns);
+    // The record a relationship chooses must exist, so that a bad key is a field error rather than
+    // a foreign key violation or an orphan row.
+    let exists = relationships.iter().map(|(key, related)| {
+        quote_spanned!(related.span()=>
+            .field(
+                ::laravel::model::Column::name(&ResourceModel::#key),
+                [<::laravel::validation::Rule as ::laravel::validation::DatabaseRules>::exists(
+                    <#related as ::laravel::model::Model>::META.key,
+                )],
+            )
+        )
     });
 
     let labels = labels(&args, &model_name.to_string());
     let navigation_icon = option(&args.navigation_icon);
     let record_title_attribute = option(&args.record_title_attribute);
 
-    // Spanned at the arguments, so that an error points at the model or policy the user wrote.
-    // The model is named `ResourceModel` below, through the type its create returns. `Model` has no
-    // blanket impl, so for a struct that isn't a `#[model]` the alias stays unknown, rather than
-    // becoming a type whose every use is another error.
+    // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
+    // struct that isn't a `#[model]` fails the first check. The model is then named `ResourceModel`
+    // through the type its create returns, which stays unknown for such a struct rather than
+    // becoming a type whose every use is another error. Records only pass through functions whose
+    // signatures name `ResourceModel`, which keeps them unknown too.
+    let is_model = quote_spanned!(model.span()=>
+        const _: fn() = || {
+            fn is_model<T: ::laravel::model::Model>() {}
+            is_model::<#model>();
+        };
+    );
     let record = quote_spanned!(model.span()=>
         type ResourceModel = <
             <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
@@ -100,39 +127,13 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             labels: ::halogen::Labels,
         }
 
-        impl #resource {
-            /// Builds the form and table. Panics when a form field's column isn't written as
-            /// `Model::field`, because the resource couldn't save it, and when a create could leave
-            /// a column without a value (see `Form::check`).
-            pub fn new() -> Self {
-                let form = Self::form(::halogen::form::Form::new());
-                let columns: &[&str] = &[#(::laravel::model::Column::name(&#model::#columns)),*];
-                for field in form.fields() {
-                    ::core::assert!(
-                        columns.contains(&field.name()),
-                        "{} can't save the form field `{}`: write its column as `{}::{}` in `form()`",
-                        ::core::stringify!(#resource),
-                        field.name(),
-                        ::core::stringify!(#model_name),
-                        field.name(),
-                    );
-                }
-                if let ::core::result::Result::Err(error) = form.check() {
-                    ::core::panic!("{}: {error}", ::core::stringify!(#resource));
-                }
-                Self {
-                    form,
-                    table: Self::table(::halogen::table::Table::new()),
-                    labels: #labels,
-                }
-            }
-        }
-
         impl ::core::default::Default for #resource {
             fn default() -> Self {
                 Self::new()
             }
         }
+
+        #is_model
 
         const _: () = {
             use ::halogen::json::{Map, Value};
@@ -146,6 +147,43 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             }
 
             #record
+
+            type RouteKey = <ResourceModel as ::laravel::routing::RouteModel>::Key;
+
+            impl #resource {
+                /// Builds the form and table. Panics when a form field's column isn't written as
+                /// `Model::field`, because the resource couldn't save it, when a unique field's
+                /// column can't be looked up, and when a create could leave a required column
+                /// without a value (see `Form::check`).
+                pub fn new() -> Self {
+                    let form = Self::form(::halogen::form::Form::new());
+                    let columns: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#columns)),*];
+                    for field in form.fields() {
+                        ::core::assert!(
+                            columns.contains(&field.name()),
+                            "{} can't save the form field `{}`: write its column as `{}::{}` in `form()`",
+                            ::core::stringify!(#resource),
+                            field.name(),
+                            ::core::stringify!(#model_name),
+                            field.name(),
+                        );
+                        ::core::assert!(
+                            !field.is_unique() || unique_rule(field.name()).is_some(),
+                            "{} can't check that `{}` is unique: `Rule::unique` can't look up its column's type",
+                            ::core::stringify!(#resource),
+                            field.name(),
+                        );
+                    }
+                    if let ::core::result::Result::Err(error) = form.check(&required()) {
+                        ::core::panic!("{}: {error}", ::core::stringify!(#resource));
+                    }
+                    Self {
+                        form,
+                        table: Self::table(::halogen::table::Table::new()),
+                        labels: #labels,
+                    }
+                }
+            }
 
             // The policy checks return a named type, so that a missing policy method is one error
             // rather than one more for each use of its result.
@@ -176,33 +214,160 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 form.take::<T>(column.name())
             }
 
+            fn new_query() -> ::laravel::db::Builder<ResourceModel> {
+                ResourceModel::query()
+            }
+
+            /// The page of records that a table's search, filters, sort and page select.
+            async fn paginate(
+                mut builder: ::laravel::db::Builder<ResourceModel>,
+                table: &::halogen::table::Table<ResourceModel>,
+                query: ::halogen::TableQuery,
+            ) -> ::laravel::Result<Value> {
+                let searchable = table.searchable_columns();
+                if let (::core::option::Option::Some(term), false) = (&query.search, searchable.is_empty()) {
+                    builder = builder.filter(::laravel::db::any(
+                        searchable.into_iter().map(|name| column(name).contains(term)),
+                    ));
+                }
+                for condition in table.constraints(&query.filters).into_iter().filter_map(condition) {
+                    builder = builder.filter(condition);
+                }
+                let sortable = table.sortable_columns();
+                let sort = query
+                    .sort
+                    .as_deref()
+                    .filter(|sort| sortable.contains(sort))
+                    .unwrap_or(<ResourceModel as ::laravel::model::Model>::META.key.name());
+                let direction = if query.descending {
+                    ::laravel::db::Direction::Desc
+                } else {
+                    ::laravel::db::Direction::Asc
+                };
+                let page = builder
+                    .order_by(column(sort).order(direction))
+                    .paginate(query.per_page.unwrap_or(15).clamp(1, 100))
+                    .page(query.page)
+                    .await?;
+                ::core::result::Result::Ok(::halogen::json::to_value(page)?)
+            }
+
+            /// Inserts the record that a create's input describes, through the model's setters,
+            /// which run its hooks and dispatch its events.
+            async fn create_record(form: ::halogen::form::FormInput) -> ::laravel::Result<ResourceModel> {
+                #create
+                create.await
+            }
+
+            /// Writes an update's input to `record`, as `create_record` does.
+            async fn update_record(
+                record: &mut ResourceModel,
+                form: ::halogen::form::FormInput,
+            ) -> ::laravel::Result<()> {
+                #update
+                update.await?;
+                ::core::result::Result::Ok(())
+            }
+
+            async fn delete_record(record: ResourceModel) -> ::laravel::Result<()> {
+                record.delete().await
+            }
+
+            fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
+                ::core::result::Result::Ok(::halogen::json::to_value(record)?)
+            }
+
+            /// The record that a URL names by its route key, which the schema advertises as
+            /// `recordRouteKeyName`. A key that doesn't parse, or that no record has, is a `404`.
             async fn find(key: &str) -> ::laravel::Result<ResourceModel> {
-                ResourceModel::find_or_fail(::halogen::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key)?).await
+                let key = ::halogen::parse_key::<RouteKey>(key)?;
+                find_by_route_key(key).await?.ok_or_else(|| ::laravel::abort(404))
+            }
+
+            async fn find_by_route_key(key: RouteKey) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
+                <ResourceModel as ::laravel::routing::RouteModel>::find(key).await
+            }
+
+            /// The columns that a create must set.
+            fn required() -> ::std::vec::Vec<&'static str> {
+                <ResourceModel as ::laravel::model::Model>::META
+                    .columns
+                    .iter()
+                    .filter(|column| column.required)
+                    .map(|column| column.name)
+                    .collect()
+            }
+
+            /// The record's key, which a `unique` rule ignores on edit.
+            fn key_of(record: &ResourceModel) -> ::laravel::db::Value<'_> {
+                let meta = <ResourceModel as ::laravel::model::Model>::META;
+                let key = meta.key.name();
+                let column = meta
+                    .columns
+                    .iter()
+                    .find(|column| column.name == key)
+                    .expect("a model's columns include its key");
+                (column.value)(record)
+            }
+
+            // `Rule::unique` decodes the input as the column's type, which only some types allow.
+            // A column of any other type gets no rule, and `new` rejects a unique field on it.
+            struct Lookup<T>(::laravel::model::Column<ResourceModel, T>);
+
+            trait Typed {
+                fn rule(&self) -> ::core::option::Option<::laravel::validation::Unique>;
+            }
+
+            impl<T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>> Typed
+                for Lookup<T>
+            {
+                fn rule(&self) -> ::core::option::Option<::laravel::validation::Unique> {
+                    ::core::option::Option::Some(
+                        <::laravel::validation::Rule as ::laravel::validation::DatabaseRules>::unique(self.0),
+                    )
+                }
+            }
+
+            trait Untyped {
+                fn rule(&self) -> ::core::option::Option<::laravel::validation::Unique>;
+            }
+
+            impl<T> Untyped for &Lookup<T> {
+                fn rule(&self) -> ::core::option::Option<::laravel::validation::Unique> {
+                    ::core::option::Option::None
+                }
+            }
+
+            /// The `unique` rule of a form column, on the model's table and connection.
+            fn unique_rule(column: &str) -> ::core::option::Option<::laravel::validation::Unique> {
+                let _ = column;
+                #(
+                    if column == ::laravel::model::Column::name(&ResourceModel::#columns) {
+                        return (&Lookup(ResourceModel::#columns)).rule();
+                    }
+                )*
+                ::core::option::Option::None
             }
 
             async fn validate(
                 form: &::halogen::form::Form<ResourceModel>,
                 operation: ::halogen::form::Operation,
+                user: &#user,
                 record: ::core::option::Option<&ResourceModel>,
                 input: Map<String, Value>,
             ) -> ::laravel::Result<::halogen::form::FormInput> {
-                let required: ::std::vec::Vec<&str> = <ResourceModel as ::laravel::model::Model>::META
-                    .columns
-                    .iter()
-                    .filter(|column| column.required)
-                    .map(|column| column.name)
-                    .collect();
-                let meta = <ResourceModel as ::laravel::model::Model>::META;
-                let ignore = record.map(|record| meta.key.get(record).clone());
-                let unique = |column: &'static str| {
-                    <::laravel::validation::Rule as ::laravel::validation::DatabaseRules>::unique_in::<String>(
-                        meta.table,
-                        column,
-                    )
-                    .ignore(ignore.clone())
-                    .ignore_column(meta.key.name())
+                let rules = #rules #(#exists)*;
+                let unique = |column: &'static str| -> ::laravel::validation::Rule {
+                    let rule = unique_rule(column).expect("`new` checks that every unique field has a rule");
+                    match record {
+                        ::core::option::Option::Some(record) => rule
+                            .ignore(key_of(record))
+                            .ignore_column(<ResourceModel as ::laravel::model::Model>::META.key.name())
+                            .into(),
+                        ::core::option::Option::None => rule.into(),
+                    }
                 };
-                ::halogen::form::FormInput::validate(form, operation, input, #rules, &required, unique).await
+                ::halogen::form::FormInput::validate(form, operation, input, rules, &required(), unique).await
             }
 
             fn column(name: &str) -> ::laravel::db::Expr {
@@ -262,33 +427,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ) -> ::halogen::BoxFuture<'a, Value> {
                     ::std::boxed::Box::pin(async move {
                         check(#view_any, user).await?.authorize()?;
-                        let mut builder = ResourceModel::query();
-                        let searchable = self.table.searchable_columns();
-                        if let (::core::option::Option::Some(term), false) = (&query.search, searchable.is_empty()) {
-                            builder = builder.filter(::laravel::db::any(
-                                searchable.into_iter().map(|name| column(name).contains(term)),
-                            ));
-                        }
-                        for condition in self.table.constraints(&query.filters).into_iter().filter_map(condition) {
-                            builder = builder.filter(condition);
-                        }
-                        let sortable = self.table.sortable_columns();
-                        let sort = query
-                            .sort
-                            .as_deref()
-                            .filter(|sort| sortable.contains(sort))
-                            .unwrap_or(<ResourceModel as ::laravel::model::Model>::META.key.name());
-                        let direction = if query.descending {
-                            ::laravel::db::Direction::Desc
-                        } else {
-                            ::laravel::db::Direction::Asc
-                        };
-                        let page = builder
-                            .order_by(column(sort).order(direction))
-                            .paginate(query.per_page.unwrap_or(15).clamp(1, 100))
-                            .page(query.page)
-                            .await?;
-                        ::core::result::Result::Ok(::halogen::json::to_value(page)?)
+                        paginate(new_query(), &self.table, query).await
                     })
                 }
 
@@ -296,7 +435,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     ::std::boxed::Box::pin(async move {
                         let record = find(key).await?;
                         check_record(#update_ability, user, &record).await?.authorize()?;
-                        ::core::result::Result::Ok(::halogen::json::to_value(record)?)
+                        to_json(&record)
                     })
                 }
 
@@ -310,12 +449,12 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         let form = validate(
                             &self.form,
                             ::halogen::form::Operation::Create,
+                            user,
                             ::core::option::Option::None,
                             input,
                         )
                         .await?;
-                        #create
-                        ::core::result::Result::Ok(::halogen::json::to_value(record)?)
+                        to_json(&create_record(form).await?)
                     })
                 }
 
@@ -331,12 +470,13 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         let form = validate(
                             &self.form,
                             ::halogen::form::Operation::Edit,
+                            user,
                             ::core::option::Option::Some(&record),
                             input,
                         )
                         .await?;
-                        #update
-                        ::core::result::Result::Ok(::halogen::json::to_value(&record)?)
+                        update_record(&mut record, form).await?;
+                        to_json(&record)
                     })
                 }
 
@@ -344,7 +484,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     ::std::boxed::Box::pin(async move {
                         let record = find(key).await?;
                         check_record(#delete_ability, user, &record).await?.authorize()?;
-                        record.delete().await
+                        delete_record(record).await
                     })
                 }
 
@@ -354,15 +494,16 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     keys: &'a [String],
                 ) -> ::halogen::BoxFuture<'a, u64> {
                     ::std::boxed::Box::pin(async move {
-                        let keys: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key> =
-                            keys.iter().filter_map(|key| ::halogen::parse_key(key).ok()).collect();
                         let mut deleted = 0;
-                        if keys.is_empty() {
-                            return ::core::result::Result::Ok(deleted);
-                        }
-                        for record in ResourceModel::find_many(keys).await? {
+                        for key in keys {
+                            let ::core::result::Result::Ok(key) = ::halogen::parse_key::<RouteKey>(key) else {
+                                continue;
+                            };
+                            let ::core::option::Option::Some(record) = find_by_route_key(key).await? else {
+                                continue;
+                            };
                             if check_record(#delete_ability, user, &record).await?.allowed() {
-                                record.delete().await?;
+                                delete_record(record).await?;
                                 deleted += 1;
                             }
                         }
@@ -374,25 +515,19 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     })
 }
 
-/// The typed write of `store` or `update`: one setter call per form column, after which `record`
-/// holds the written model. The setters run the model's hooks and dispatch its events.
-fn write(kind: &str, builder: TokenStream, columns: &[syn::Ident]) -> TokenStream {
-    let writer = format_ident!("{kind}");
+/// The typed write of a create or an update: one setter call per form column on the builder,
+/// which is then named `kind`.
+fn write(kind: TokenStream, builder: TokenStream, columns: &[syn::Ident]) -> TokenStream {
     let mutable = (!columns.is_empty()).then(|| quote!(mut));
-    let finish = match kind {
-        "create" => quote!(let record = #writer.await?;),
-        _ => quote!(#writer.await?;),
-    };
     quote! {
         let #mutable form = form;
-        let #mutable #writer = #builder;
+        let #mutable #kind = #builder;
         #(
             if let ::core::option::Option::Some(value) = take(&mut form, ResourceModel::#columns) {
-                #writer = #writer.#columns(value);
+                #kind = #kind.#columns(value);
             }
         )*
         form.finish()?;
-        #finish
     }
 }
 

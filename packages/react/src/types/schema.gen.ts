@@ -47,7 +47,19 @@ export type FieldBase = {
 /**
  * The column the field writes, which is also the input's key.
  */
-name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null, };
 
 /**
  * How many grid columns a field spans: a number, or `"full"` for every column.
@@ -65,13 +77,38 @@ type?: TextInputType | null,
 /**
  * Whether the column takes `null`, which the renderer sends for an empty input.
  */
-nullable?: boolean,
+nullable?: boolean, maxLength?: number | null, minLength?: number | null,
+/**
+ * A regex that the whole value must match, as the input's `pattern` checks it.
+ */
+pattern?: string | null,
+/**
+ * The keyboard that the browser shows.
+ */
+inputMode?: InputMode | null,
 /**
  * The column the field writes, which is also the input's key.
  */
-name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null, };
 
 export type TextInputType = "email" | "password";
+
+/**
+ * A text input's `inputMode`.
+ */
+export type InputMode = "decimal" | "numeric" | "tel" | "url";
 
 /**
  * A multi-line text input.
@@ -80,11 +117,23 @@ export type Textarea = {
 /**
  * Whether the column takes `null`, which the renderer sends for an empty input.
  */
-nullable?: boolean,
+nullable?: boolean, maxLength?: number | null, minLength?: number | null,
 /**
  * The column the field writes, which is also the input's key.
  */
-name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null, };
 
 /**
  * A choice among options, or among the records of a related model.
@@ -97,7 +146,19 @@ options?: { [key in string]: string }, relationship?: Relationship | null,
 /**
  * The column the field writes, which is also the input's key.
  */
-name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null, };
 
 /**
  * The related model that a [`Select`] chooses a record of.
@@ -115,7 +176,19 @@ export type Toggle = {
 /**
  * The column the field writes, which is also the input's key.
  */
-name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null, };
 
 /**
  * A date and time input.
@@ -124,7 +197,19 @@ export type DateTimePicker = {
 /**
  * The column the field writes, which is also the input's key.
  */
-name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null, };
 
 /**
  * The list page of a resource.

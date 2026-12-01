@@ -23,7 +23,7 @@ use crate::schema;
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a column of a `Table<{M}>`",
     label = "this column isn't bound to a column of `{M}`",
-    note = "a table's columns take its own model's columns, as in `TextColumn::make(Post::title)` in a `Table<Post>`"
+    note = "a table's columns take its own model's columns, as in `TextColumn::new(Post::title)` in a `Table<Post>`"
 )]
 pub trait TableColumn<M>: Send + Sync + 'static {
     fn to_schema(&self) -> schema::Column;
@@ -35,7 +35,7 @@ pub trait TableColumn<M>: Send + Sync + 'static {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a filter of a `Table<{M}>`",
     label = "this filter isn't bound to a column of `{M}`",
-    note = "a table's filters take its own model's columns, as in `TernaryFilter::make(Post::published)` in a `Table<Post>`"
+    note = "a table's filters take its own model's columns, as in `TernaryFilter::new(Post::published)` in a `Table<Post>`"
 )]
 pub trait TableFilter<M>: Send + Sync + 'static {
     fn to_schema(&self) -> schema::Filter;
@@ -75,8 +75,8 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 ///
 /// ```ignore
 /// Table::new()
-///     .columns((TextColumn::make(User::name).sortable().searchable(), DateColumn::make(User::created_at)))
-///     .filters([TernaryFilter::make(User::email_verified_at).name("verified")])
+///     .columns((TextColumn::new(User::name).sortable().searchable(), DateColumn::new(User::created_at)))
+///     .filters([TernaryFilter::new(User::email_verified_at).name("verified")])
 /// ```
 pub struct Table<M> {
     columns: Vec<Box<dyn TableColumn<M>>>,
@@ -169,7 +169,7 @@ impl<M: 'static> Default for Table<M> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of table columns for this model",
     label = "expected a tuple, array or `Vec` of columns bound to this table's model",
-    note = "write the columns as a tuple to mix types: `(TextColumn::make(Post::title), BooleanColumn::make(Post::published))`"
+    note = "write the columns as a tuple to mix types: `(TextColumn::new(Post::title), BooleanColumn::new(Post::published))`"
 )]
 pub trait IntoColumns<M, K> {
     fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>>;
@@ -180,7 +180,7 @@ pub trait IntoColumns<M, K> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of table filters for this model",
     label = "expected a tuple, array or `Vec` of filters bound to this table's model",
-    note = "write the filters as a tuple to mix types: `(TernaryFilter::make(Post::published), SelectFilter::make(Post::status))`"
+    note = "write the filters as a tuple to mix types: `(TernaryFilter::new(Post::published), SelectFilter::new(Post::status))`"
 )]
 pub trait IntoFilters<M, K> {
     fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>>;
@@ -236,16 +236,16 @@ mod tests {
     fn table() -> Table<Post> {
         Table::new()
             .columns((
-                TextColumn::make(Post::ID).label("ID").sortable(),
-                TextColumn::make(Post::TITLE).sortable().searchable(),
-                BadgeColumn::make(Post::BODY).searchable().toggleable(),
-                BooleanColumn::make(Post::PUBLISHED),
-                DateColumn::make(Post::CREATED_AT).sortable().toggleable(),
+                TextColumn::new(Post::ID).label("ID").sortable(),
+                TextColumn::new(Post::TITLE).sortable().searchable(),
+                BadgeColumn::new(Post::BODY).searchable().toggleable(),
+                BooleanColumn::new(Post::PUBLISHED),
+                DateColumn::new(Post::CREATED_AT).sortable().toggleable(),
             ))
             .filters((
-                TernaryFilter::make(Post::PUBLISHED_AT).name("scheduled"),
-                TernaryFilter::make(Post::PUBLISHED),
-                SelectFilter::make(Post::TITLE).label("Exact title"),
+                TernaryFilter::new(Post::PUBLISHED_AT).name("scheduled"),
+                TernaryFilter::new(Post::PUBLISHED),
+                SelectFilter::new(Post::TITLE).label("Exact title"),
             ))
     }
 
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn a_nullable_bool_is_filtered_on_its_value() {
-        let table = Table::<Post>::new().filters([TernaryFilter::make(Post::FEATURED)]);
+        let table = Table::<Post>::new().filters([TernaryFilter::new(Post::FEATURED)]);
         assert_eq!(
             table.constraints([("featured", "1")]),
             [Constraint::Equals("featured", json!(true))]

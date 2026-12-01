@@ -1,8 +1,8 @@
 error[E0277]: a boolean component can't show a column of type `String`
- --> tests/ui/toggle_on_a_text_column.rs:9:54
+ --> tests/ui/toggle_on_a_text_column.rs:9:53
   |
-9 |     let _ = Form::<Post>::new().schema([Toggle::make(Post::title)]);
-  |                                         ------------ ^^^^^^^^^^^ this column isn't `bool`
+9 |     let _ = Form::<Post>::new().schema([Toggle::new(Post::title)]);
+  |                                         ----------- ^^^^^^^^^^^ this column isn't `bool`
   |                                         |
   |                                         required by a bound introduced by this call
   |
@@ -13,20 +13,20 @@ help: the trait `Boolean` is implemented for `bool`
   |
   | impl Boolean for bool {}
   | ^^^^^^^^^^^^^^^^^^^^^
-note: required by a bound in `halogen::form::Toggle::<M>::make`
+note: required by a bound in `halogen::form::Toggle::<M>::new`
  --> src/form/fields/toggle.rs
   |
   | impl<M> Toggle<M> {
-  |     pub fn make<C>(column: C) -> Self
+  |     pub fn new<C>(column: C) -> Self
 ...
   |         C::Value: Boolean,
-  |                   ^^^^^^^ required by this bound in `Toggle::<M>::make`
+  |                   ^^^^^^^ required by this bound in `Toggle::<M>::new`
 
 error[E0277]: a boolean component can't show a column of type `Option<bool>`
-  --> tests/ui/toggle_on_a_text_column.rs:10:63
+  --> tests/ui/toggle_on_a_text_column.rs:10:62
    |
-10 |     let _ = Table::<Post>::new().columns([BooleanColumn::make(Post::published)]);
-   |                                           ------------------- ^^^^^^^^^^^^^^^ this column isn't `bool`
+10 |     let _ = Table::<Post>::new().columns([BooleanColumn::new(Post::published)]);
+   |                                           ------------------ ^^^^^^^^^^^^^^^ this column isn't `bool`
    |                                           |
    |                                           required by a bound introduced by this call
    |
@@ -37,11 +37,11 @@ help: the trait `Boolean` is implemented for `bool`
    |
    | impl Boolean for bool {}
    | ^^^^^^^^^^^^^^^^^^^^^
-note: required by a bound in `BooleanColumn::<M>::make`
+note: required by a bound in `BooleanColumn::<M>::new`
   --> src/table/columns/boolean_column.rs
    |
    | impl<M> BooleanColumn<M> {
-   |     pub fn make<C>(column: C) -> Self
+   |     pub fn new<C>(column: C) -> Self
 ...
    |         C::Value: Boolean,
-   |                   ^^^^^^^ required by this bound in `BooleanColumn::<M>::make`
+   |                   ^^^^^^^ required by this bound in `BooleanColumn::<M>::new`

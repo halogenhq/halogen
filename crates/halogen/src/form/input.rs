@@ -19,6 +19,9 @@ use super::{Form, Operation};
 pub trait FormValue: Send + 'static {
     type Input: Send + 'static;
 
+    /// Whether the column takes `null`: it is an `Option`.
+    const NULLABLE: bool = false;
+
     /// `None` when the value isn't a valid input for the column.
     fn decode(value: Value) -> Option<Self::Input>;
 }
@@ -67,7 +70,26 @@ macro_rules! numbers {
     };
 }
 
-numbers!(i16, i32, i64, f32, f64);
+numbers!(i16, i32, i64);
+
+/// As the integers, except that "NaN" and "inf", which parse as floats, are invalid.
+macro_rules! floats {
+    ($($ty:ty),* $(,)?) => {
+        $(impl FormValue for $ty {
+            type Input = $ty;
+
+            fn decode(value: Value) -> Option<$ty> {
+                let number: $ty = match value {
+                    Value::String(text) => text.trim().parse().ok()?,
+                    value => deserialize(value)?,
+                };
+                number.is_finite().then_some(number)
+            }
+        })*
+    };
+}
+
+floats!(f32, f64);
 
 /// The form sends the plaintext, and the column's setter hashes it. A password bcrypt can't hash is
 /// a field error here, because the setter's error names no field.
@@ -82,6 +104,8 @@ impl FormValue for PasswordHash {
 /// `null` clears the column.
 impl<T: FormValue> FormValue for Option<T> {
     type Input = Option<T::Input>;
+
+    const NULLABLE: bool = true;
 
     fn decode(value: Value) -> Option<Self::Input> {
         match value {
@@ -194,6 +218,28 @@ mod tests {
         assert_eq!(form.take::<i64>("c"), None);
         assert_eq!(form.take::<f64>("d"), Some(1.5));
         assert!(form.finish().is_err());
+
+        let mut form = input(json!({ "a": " 2.5 ", "b": "-1e3" }), &["a", "b"]);
+        assert_eq!(form.take::<f32>("a"), Some(2.5));
+        assert_eq!(form.take::<Option<f64>>("b"), Some(Some(-1000.0)));
+        assert!(form.finish().is_ok());
+    }
+
+    #[test]
+    fn floats_are_finite() {
+        for text in ["NaN", "nan", "inf", "-inf", "infinity", "1e999"] {
+            let mut form = input(json!({ "a": text, "b": text }), &["a", "b"]);
+            assert_eq!(form.take::<f64>("a"), None, "{text}");
+            assert_eq!(form.take::<Option<f32>>("b"), None, "{text}");
+            assert!(form.finish().is_err());
+        }
+    }
+
+    #[test]
+    fn options_are_nullable() {
+        const { assert!(<Option<i64> as FormValue>::NULLABLE) };
+        const { assert!(!<i64 as FormValue>::NULLABLE) };
+        const { assert!(!<PasswordHash as FormValue>::NULLABLE) };
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use laravel::validation::Rule;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::Operation;
 use super::rules::FieldRules;
@@ -97,25 +97,27 @@ impl Field {
 
     /// The props every built-in field has.
     pub(crate) fn base(&self) -> FieldBase {
+        let required = self.is_required();
         FieldBase {
             name: self.name.into(),
             label: self.label(),
-            required: self.is_required(),
+            required,
+            required_on: if required {
+                Vec::new()
+            } else {
+                self.rules.required_on().to_vec()
+            },
             hidden_on: self.hidden_on.clone(),
             placeholder: self.placeholder.clone(),
             helper_text: self.helper_text.clone(),
             column_span: self.column_span,
+            default: self.default.clone(),
         }
     }
 
-    /// The client hints of the field's rules, and its default, which a component's props carry
-    /// beside its typed ones.
-    pub(crate) fn hints(&self) -> Map<String, Value> {
-        let mut hints = self.rules.hints();
-        if let Some(default) = &self.default {
-            hints.insert("default".into(), default.clone());
-        }
-        hints
+    /// The rules, for the client hints of a field's schema.
+    pub(crate) fn field_rules(&self) -> &FieldRules {
+        &self.rules
     }
 
     pub(crate) fn rules_mut(&mut self) -> &mut FieldRules {
@@ -151,12 +153,6 @@ impl Field {
     pub(crate) fn dehydrate_when_filled(&mut self) {
         self.dehydrated_when_filled = true;
     }
-}
-
-/// Whether a column type is an `Option`, for fields that take any column. Without specialization,
-/// the type's name is what tells it apart.
-pub(crate) fn is_option<T: ?Sized>() -> bool {
-    std::any::type_name::<T>().starts_with("core::option::Option<")
 }
 
 /// `null`, a string of only whitespace, or an empty list, as Laravel's `blank()` sees it.
@@ -241,9 +237,7 @@ macro_rules! field {
 
         impl<M: 'static> $crate::form::FormComponent<M> for $ty<M> {
             fn to_schema(&self) -> $crate::schema::Component {
-                let mut component: $crate::schema::Component = self.to_builtin().into();
-                component.props.extend(self.field.hints());
-                component
+                self.to_builtin().into()
             }
 
             fn fields(&self) -> Vec<&$crate::form::Field> {

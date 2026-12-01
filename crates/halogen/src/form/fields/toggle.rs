@@ -12,7 +12,7 @@ pub struct Toggle<M> {
 }
 
 impl<M> Toggle<M> {
-    pub fn make<C>(column: C) -> Self
+    pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
         C::Value: Boolean,

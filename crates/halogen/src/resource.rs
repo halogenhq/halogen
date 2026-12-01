@@ -85,7 +85,8 @@ impl Labels {
     }
 }
 
-/// Parses a record key from a URL segment into the model's key type, such as `i64` or `String`.
+/// Parses a record's key from a URL segment into its type, such as `i64` or `String`. Resources
+/// find records by the model's route key, which is its key unless `#[model(route_key = "..")]`.
 /// A segment that isn't a valid key is a `404`, like a key that no record has.
 pub fn parse_key<K: DeserializeOwned>(key: &str) -> laravel::Result<K> {
     serde_json::from_value(Value::String(key.to_owned()))

@@ -15,8 +15,9 @@ pub use panel::{Panel, any_user};
 pub use resource::{BoxAbility, BoxFuture, BoxRecordAbility, Labels, Resource, TableQuery, parse_key};
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
-/// generates names through Halogen, so that the host needn't depend on `serde_json`.
+/// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.
 pub mod json {
+    pub use serde::de::DeserializeOwned;
     pub use serde_json::{Map, to_value};
 
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,

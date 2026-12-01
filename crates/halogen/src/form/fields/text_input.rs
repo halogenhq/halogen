@@ -5,7 +5,7 @@ use laravel::validation::Rule;
 use crate::form::rules::text_rules;
 use crate::form::{Field, field};
 use crate::model_column::{ModelColumn, Text};
-use crate::schema::{self, TextInputType};
+use crate::schema::{self, InputMode, TextInputType};
 
 /// A single-line text input, bound to a text column.
 pub struct TextInput<M> {
@@ -18,7 +18,7 @@ pub struct TextInput<M> {
 const TEL: &str = r"^[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*$";
 
 impl<M> TextInput<M> {
-    pub fn make<C>(column: C) -> Self
+    pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
         C::Value: Text,
@@ -60,7 +60,7 @@ impl<M> TextInput<M> {
     /// Requires a phone number, and shows a keyboard for one.
     pub fn tel(mut self) -> Self {
         let rules = self.field.rules_mut();
-        rules.input_mode("tel");
+        rules.input_mode(InputMode::Tel);
         rules.add(Rule::regex(TEL).expect("the phone pattern is valid"));
         self
     }
@@ -68,23 +68,28 @@ impl<M> TextInput<M> {
     /// Requires an `http` or `https` URL, and shows a keyboard for one.
     pub fn url(mut self) -> Self {
         let rules = self.field.rules_mut();
-        rules.input_mode("url");
+        rules.input_mode(InputMode::Url);
         rules.add(Rule::url(["http", "https"]));
         self
     }
 
     /// Sets the value the create page starts with, which a create also writes when the input leaves
-    /// the field out. A column that takes no null needs one, unless the field is required on create.
+    /// the field out. A required column needs one, unless the field is required on create.
     pub fn default(mut self, value: impl Into<String>) -> Self {
         self.field.set_default(value.into().into());
         self
     }
 
     fn to_builtin(&self) -> schema::TextInput {
+        let rules = self.field.field_rules();
         schema::TextInput {
             field: self.field.base(),
             input_type: self.input_type,
             nullable: self.field.is_nullable(),
+            max_length: rules.max_length_hint(),
+            min_length: rules.min_length_hint(),
+            pattern: rules.pattern_hint(),
+            input_mode: rules.input_mode_hint(),
         }
     }
 }

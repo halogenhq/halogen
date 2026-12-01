@@ -12,7 +12,7 @@ pub struct Textarea<M> {
 }
 
 impl<M> Textarea<M> {
-    pub fn make<C>(column: C) -> Self
+    pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
         C::Value: Text,
@@ -24,16 +24,19 @@ impl<M> Textarea<M> {
     }
 
     /// Sets the value the create page starts with, which a create also writes when the input leaves
-    /// the field out. A column that takes no null needs one, unless the field is required on create.
+    /// the field out. A required column needs one, unless the field is required on create.
     pub fn default(mut self, value: impl Into<String>) -> Self {
         self.field.set_default(value.into().into());
         self
     }
 
     fn to_builtin(&self) -> schema::Textarea {
+        let rules = self.field.field_rules();
         schema::Textarea {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
+            max_length: rules.max_length_hint(),
+            min_length: rules.min_length_hint(),
         }
     }
 }

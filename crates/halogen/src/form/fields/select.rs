@@ -1,11 +1,10 @@
 use std::marker::PhantomData;
 
-use crate::form::field::is_option;
-use crate::form::{Field, field};
+use crate::form::{Field, FormValue, field};
 use crate::model_column::ModelColumn;
 use crate::schema;
 
-/// A choice among options, bound to any column.
+/// A choice among options, bound to any column that a form can write (see [`FormValue`]).
 pub struct Select<M> {
     pub(super) field: Field,
     pub(super) relationship: Option<&'static str>,
@@ -13,9 +12,13 @@ pub struct Select<M> {
 }
 
 impl<M> Select<M> {
-    pub fn make<C: ModelColumn<M>>(column: C) -> Self {
+    pub fn new<C>(column: C) -> Self
+    where
+        C: ModelColumn<M>,
+        C::Value: FormValue,
+    {
         Self {
-            field: Field::new(column.name(), is_option::<C::Value>()),
+            field: Field::new(column.name(), <C::Value as FormValue>::NULLABLE),
             relationship: None,
             model: PhantomData,
         }
