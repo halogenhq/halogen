@@ -20,6 +20,8 @@ jobs:
           cache-dependency-path: packages/react/package-lock.json
       - run: npm ci
         working-directory: packages/react
+      - run: npm run check
+        working-directory: packages/react
       - run: npm run types:check
         working-directory: packages/react
       - run: npm run build
