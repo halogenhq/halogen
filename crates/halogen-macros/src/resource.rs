@@ -63,8 +63,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     });
 
     let columns = form_columns(model, form);
-    let create = write("create", quote!(#model::create()), model, &columns);
-    let update = write("update", quote!(record.update()), model, &columns);
+    let create = write("create", quote!(ResourceModel::create()), &columns);
+    let update = write("update", quote!(record.update()), &columns);
     let rules = rules.unwrap_or_else(|| {
         quote!({
             let _ = record;
@@ -77,7 +77,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     let record_title_attribute = option(&args.record_title_attribute);
 
     // Spanned at the arguments, so that an error points at the model or policy the user wrote.
-    let model_check = quote_spanned!(model.span()=> const _: fn() = is_model::<#model>;);
+    // The model is named `ResourceModel` below, through the type its create returns. `Model` has no
+    // blanket impl, so for a struct that isn't a `#[model]` the alias stays unknown, rather than
+    // becoming a type whose every use is another error.
+    let record = quote_spanned!(model.span()=>
+        type ResourceModel = <
+            <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
+        >::Model;
+    );
     let [view_any, create_ability, update_ability, delete_ability] =
         ["view_any", "create", "update", "delete"].map(|method| {
             let method = format_ident!("{method}", span = policy.span());
@@ -124,42 +131,58 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         }
 
         const _: () = {
-            use ::halogen::serde_json::{Map, Value};
-            use ::laravel::auth::Ability as _;
+            use ::halogen::json::{Map, Value};
 
-            #[diagnostic::on_unimplemented(
-                message = "`{Self}` isn't a `#[model]`",
-                label = "the resource's `model` must be a `#[model]` struct",
-                note = "`#[halogen::resource(model = ..)]` takes a struct marked `#[laravel::model::model]`"
-            )]
-            trait ResourceModel {}
+            trait CreateOutput {
+                type Model;
+            }
 
-            impl<M: ::laravel::model::Model> ResourceModel for M {}
+            impl<T> CreateOutput for ::laravel::Result<T> {
+                type Model = T;
+            }
 
-            fn is_model<M: ResourceModel>() {}
+            #record
 
-            #model_check
+            // The policy checks return a named type, so that a missing policy method is one error
+            // rather than one more for each use of its result.
+
+            /// Runs a policy method that takes no record, such as `create`.
+            fn check<'a, A: ::laravel::auth::Ability<#user, (), M> + 'a, M: 'a>(
+                ability: A,
+                user: &'a #user,
+            ) -> ::halogen::BoxFuture<'a, ::laravel::auth::Access> {
+                ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), ()))
+            }
+
+            /// Runs a policy method that takes the record, such as `update`.
+            fn check_record<'a, A: ::laravel::auth::Ability<#user, &'a ResourceModel, M> + 'a, M: 'a>(
+                ability: A,
+                user: &'a #user,
+                record: &'a ResourceModel,
+            ) -> ::halogen::BoxFuture<'a, ::laravel::auth::Access> {
+                ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), record))
+            }
 
             /// Decodes a field's input into the column's type, which the column tells, so that the
             /// macro never writes a type.
             fn take<T: ::halogen::form::FormValue>(
                 form: &mut ::halogen::form::FormInput,
-                column: ::laravel::model::Column<#model, T>,
+                column: ::laravel::model::Column<ResourceModel, T>,
             ) -> ::core::option::Option<T::Input> {
                 form.take::<T>(column.name())
             }
 
-            async fn find(key: &str) -> ::laravel::Result<#model> {
-                #model::find_or_fail(::halogen::parse_key::<<#model as ::laravel::model::Model>::Key>(key)?).await
+            async fn find(key: &str) -> ::laravel::Result<ResourceModel> {
+                ResourceModel::find_or_fail(::halogen::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key)?).await
             }
 
             async fn validate(
-                form: &::halogen::form::Form<#model>,
+                form: &::halogen::form::Form<ResourceModel>,
                 operation: ::halogen::form::Operation,
-                record: ::core::option::Option<&#model>,
+                record: ::core::option::Option<&ResourceModel>,
                 input: Map<String, Value>,
             ) -> ::laravel::Result<::halogen::form::FormInput> {
-                let required: ::std::vec::Vec<&str> = <#model as ::laravel::model::Model>::META
+                let required: ::std::vec::Vec<&str> = <ResourceModel as ::laravel::model::Model>::META
                     .columns
                     .iter()
                     .filter(|column| column.required)
@@ -169,7 +192,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             }
 
             fn column(name: &str) -> ::laravel::db::Expr {
-                ::laravel::db::col(::std::format!("{}.{name}", <#model as ::laravel::model::Model>::META.table))
+                ::laravel::db::col(::std::format!("{}.{name}", <ResourceModel as ::laravel::model::Model>::META.table))
             }
 
             fn condition(constraint: ::halogen::table::Constraint) -> ::core::option::Option<::laravel::db::Condition> {
@@ -197,7 +220,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         plural_model_label: self.labels.plural_model_label.clone(),
                         navigation_label: self.labels.navigation_label.clone(),
                         navigation_icon: #navigation_icon,
-                        record_route_key_name: <#model as ::laravel::model::Model>::META.route_key.into(),
+                        record_route_key_name: <ResourceModel as ::laravel::model::Model>::META.route_key.into(),
                         record_title_attribute: #record_title_attribute,
                         form: self.form.to_schema(),
                         table: self.table.to_schema(),
@@ -206,14 +229,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
                 fn can_view_any<'a>(&'a self, user: &'a #user) -> ::halogen::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
-                        ::core::result::Result::Ok(#view_any.check(::core::option::Option::Some(user), ()).await?.allowed())
+                        ::core::result::Result::Ok(check(#view_any, user).await?.allowed())
                     })
                 }
 
                 fn can_create<'a>(&'a self, user: &'a #user) -> ::halogen::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
                         ::core::result::Result::Ok(
-                            #create_ability.check(::core::option::Option::Some(user), ()).await?.allowed(),
+                            check(#create_ability, user).await?.allowed(),
                         )
                     })
                 }
@@ -224,8 +247,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     query: ::halogen::TableQuery,
                 ) -> ::halogen::BoxFuture<'a, Value> {
                     ::std::boxed::Box::pin(async move {
-                        #view_any.check(::core::option::Option::Some(user), ()).await?.authorize()?;
-                        let mut builder = #model::query();
+                        check(#view_any, user).await?.authorize()?;
+                        let mut builder = ResourceModel::query();
                         let searchable = self.table.searchable_columns();
                         if let (::core::option::Option::Some(term), false) = (&query.search, searchable.is_empty()) {
                             builder = builder.filter(::laravel::db::any(
@@ -240,7 +263,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             .sort
                             .as_deref()
                             .filter(|sort| sortable.contains(sort))
-                            .unwrap_or(<#model as ::laravel::model::Model>::META.key.name());
+                            .unwrap_or(<ResourceModel as ::laravel::model::Model>::META.key.name());
                         let direction = if query.descending {
                             ::laravel::db::Direction::Desc
                         } else {
@@ -251,15 +274,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             .paginate(query.per_page.unwrap_or(15).clamp(1, 100))
                             .page(query.page)
                             .await?;
-                        ::core::result::Result::Ok(::halogen::serde_json::to_value(page)?)
+                        ::core::result::Result::Ok(::halogen::json::to_value(page)?)
                     })
                 }
 
                 fn show<'a>(&'a self, user: &'a #user, key: &'a str) -> ::halogen::BoxFuture<'a, Value> {
                     ::std::boxed::Box::pin(async move {
                         let record = find(key).await?;
-                        #update_ability.check(::core::option::Option::Some(user), &record).await?.authorize()?;
-                        ::core::result::Result::Ok(::halogen::serde_json::to_value(record)?)
+                        check_record(#update_ability, user, &record).await?.authorize()?;
+                        ::core::result::Result::Ok(::halogen::json::to_value(record)?)
                     })
                 }
 
@@ -269,7 +292,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     input: Map<String, Value>,
                 ) -> ::halogen::BoxFuture<'a, Value> {
                     ::std::boxed::Box::pin(async move {
-                        #create_ability.check(::core::option::Option::Some(user), ()).await?.authorize()?;
+                        check(#create_ability, user).await?.authorize()?;
                         let form = validate(
                             &self.form,
                             ::halogen::form::Operation::Create,
@@ -278,7 +301,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         )
                         .await?;
                         #create
-                        ::core::result::Result::Ok(::halogen::serde_json::to_value(record)?)
+                        ::core::result::Result::Ok(::halogen::json::to_value(record)?)
                     })
                 }
 
@@ -290,7 +313,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ) -> ::halogen::BoxFuture<'a, Value> {
                     ::std::boxed::Box::pin(async move {
                         let mut record = find(key).await?;
-                        #update_ability.check(::core::option::Option::Some(user), &record).await?.authorize()?;
+                        check_record(#update_ability, user, &record).await?.authorize()?;
                         let form = validate(
                             &self.form,
                             ::halogen::form::Operation::Edit,
@@ -299,14 +322,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         )
                         .await?;
                         #update
-                        ::core::result::Result::Ok(::halogen::serde_json::to_value(&record)?)
+                        ::core::result::Result::Ok(::halogen::json::to_value(&record)?)
                     })
                 }
 
                 fn destroy<'a>(&'a self, user: &'a #user, key: &'a str) -> ::halogen::BoxFuture<'a, ()> {
                     ::std::boxed::Box::pin(async move {
                         let record = find(key).await?;
-                        #delete_ability.check(::core::option::Option::Some(user), &record).await?.authorize()?;
+                        check_record(#delete_ability, user, &record).await?.authorize()?;
                         record.delete().await
                     })
                 }
@@ -317,14 +340,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     keys: &'a [String],
                 ) -> ::halogen::BoxFuture<'a, u64> {
                     ::std::boxed::Box::pin(async move {
-                        let keys: ::std::vec::Vec<<#model as ::laravel::model::Model>::Key> =
+                        let keys: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key> =
                             keys.iter().filter_map(|key| ::halogen::parse_key(key).ok()).collect();
                         let mut deleted = 0;
                         if keys.is_empty() {
                             return ::core::result::Result::Ok(deleted);
                         }
-                        for record in #model::find_many(keys).await? {
-                            if #delete_ability.check(::core::option::Option::Some(user), &record).await?.allowed() {
+                        for record in ResourceModel::find_many(keys).await? {
+                            if check_record(#delete_ability, user, &record).await?.allowed() {
                                 record.delete().await?;
                                 deleted += 1;
                             }
@@ -339,7 +362,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
 /// The typed write of `store` or `update`: one setter call per form column, after which `record`
 /// holds the written model. The setters run the model's hooks and dispatch its events.
-fn write(kind: &str, builder: TokenStream, model: &syn::Path, columns: &[syn::Ident]) -> TokenStream {
+fn write(kind: &str, builder: TokenStream, columns: &[syn::Ident]) -> TokenStream {
     let writer = format_ident!("{kind}");
     let mutable = (!columns.is_empty()).then(|| quote!(mut));
     let finish = match kind {
@@ -350,7 +373,7 @@ fn write(kind: &str, builder: TokenStream, model: &syn::Path, columns: &[syn::Id
         let #mutable form = form;
         let #mutable #writer = #builder;
         #(
-            if let ::core::option::Option::Some(value) = take(&mut form, #model::#columns) {
+            if let ::core::option::Option::Some(value) = take(&mut form, ResourceModel::#columns) {
                 #writer = #writer.#columns(value);
             }
         )*

@@ -1,0 +1,19 @@
+error: `#[halogen::resource]` needs `fn table(table: Table<Post>) -> Table<Post>` in this `impl`
+ --> tests/ui/missing_table.rs:7:6
+  |
+7 | impl PostResource {
+  |      ^^^^^^^^^^^^
+
+warning: unused import: `halogen::form::Form`
+ --> tests/ui/missing_table.rs:3:5
+  |
+3 | use halogen::form::Form;
+  |     ^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `PostPolicy`, `Post`, and `User`
+ --> tests/ui/missing_table.rs:4:15
+  |
+4 | use support::{Post, PostPolicy, User};
+  |               ^^^^  ^^^^^^^^^^  ^^^^

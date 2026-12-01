@@ -13,6 +13,13 @@ pub use halogen_schema as schema;
 pub use model_column::{Boolean, DateTime, ModelColumn, Searchable, Ternary, Text};
 pub use panel::{Panel, any_user};
 pub use resource::{BoxAbility, BoxFuture, BoxRecordAbility, Labels, Resource, TableQuery, parse_key};
+
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json`.
-pub use serde_json;
+pub mod json {
+    pub use serde_json::{Map, to_value};
+
+    // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
+    // and compiler errors then spell `String` as `std::string::String`.
+    pub type Value = serde_json::Value;
+}
