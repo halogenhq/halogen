@@ -179,7 +179,21 @@ async fn users_are_created_with_validation(app: Application) -> laravel::Result<
 
     app.post("/admin/users")
         .acting_as(&admin)
-        .json(json!({ "id": 999, "name": "Zed", "email": "zed@example.com", "password": "secret123" }))
+        .header("accept", "application/json")
+        .json(json!({ "name": "Long", "email": "long@example.com", "password": "a".repeat(73) }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["password"]);
+
+    app.post("/admin/users")
+        .acting_as(&admin)
+        .json(json!({
+            "id": admin.id,
+            "email_verified_at": "2026-01-01T00:00:00Z",
+            "name": "Zed",
+            "email": "zed@example.com",
+            "password": "secret123",
+        }))
         .await
         .assert_redirect_to("/admin/users");
 
@@ -187,30 +201,59 @@ async fn users_are_created_with_validation(app: Application) -> laravel::Result<
         .filter(laravel::db::col("email").eq("zed@example.com"))
         .first_or_fail()
         .await?;
-    assert_ne!(zed.id, 999);
+    assert_ne!(zed.id, admin.id);
+    assert!(zed.email_verified_at.is_none(), "email_verified_at isn't a form field");
     assert!(laravel::hash::check("secret123", zed.password.as_ref()).await);
+    app.assert_database_has(
+        "users",
+        json!({ "id": admin.id, "name": admin.name, "email": admin.email }),
+    )
+    .await;
     Ok(())
 }
 
 #[laravel::test]
 async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
-    let other = User::factory().create().await?;
+    let other = User::factory().unverified().create().await?;
 
     let edit = app
         .get(format!("/admin/users/{}/edit", other.id))
         .acting_as(&admin)
         .await;
     assert_eq!(component(&edit), "Halogen/Resources/Edit");
-    edit.assert_inertia().equals("record.email", &other.email);
+    edit.assert_inertia()
+        .equals("record.email", &other.email)
+        .missing("record.password")
+        .missing("record.remember_token");
 
     app.patch(format!("/admin/users/{}", other.id))
         .acting_as(&admin)
-        .json(json!({ "name": "Renamed", "email": other.email }))
+        .json(json!({
+            "id": admin.id,
+            "name": "Renamed",
+            "email": other.email,
+            "password": "overwritten",
+            "email_verified_at": "2026-01-01T00:00:00Z",
+        }))
         .await
         .assert_redirect_to("/admin/users");
     app.assert_database_has("users", json!({ "id": other.id, "name": "Renamed" }))
         .await;
+    app.assert_database_has(
+        "users",
+        json!({ "id": admin.id, "name": admin.name, "email": admin.email }),
+    )
+    .await;
+    let reloaded = User::find_or_fail(other.id).await?;
+    assert!(
+        laravel::hash::check("password", reloaded.password.as_ref()).await,
+        "the edit form hides the password, so an update must not change it"
+    );
+    assert!(
+        reloaded.email_verified_at.is_none(),
+        "email_verified_at isn't a form field"
+    );
 
     let denied = app
         .delete(format!("/admin/users/{}", admin.id))
@@ -240,6 +283,72 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         .json(json!({}))
         .await
         .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn creates_are_authorized_by_the_policy(app: Application) -> laravel::Result<()> {
+    let viewer = create!(User::factory() { email: "viewer@readonly.test" }).await?;
+
+    app.get("/admin/users")
+        .acting_as(&viewer)
+        .await
+        .assert_inertia()
+        .equals("canCreate", false);
+    app.get("/admin/users/create")
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+
+    let denied = app
+        .post("/admin/users")
+        .acting_as(&viewer)
+        .from("/admin/users")
+        .json(json!({ "name": "New", "email": "new@example.com", "password": "secret123" }))
+        .await;
+    denied.assert_redirect_to("/admin/users");
+    app.get("/admin/users")
+        .acting_as(&viewer)
+        .with_cookies_from(&denied)
+        .await
+        .assert_inertia()
+        .flash(
+            "toast",
+            json!({ "type": "error", "message": "You can't create users." }),
+        );
+    app.assert_database_missing("users", json!({ "email": "new@example.com" }))
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn updates_are_authorized_by_the_policy(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let locked = create!(User::factory() { name: "Locked", email: "kept@locked.test" }).await?;
+
+    app.get(format!("/admin/users/{}/edit", locked.id))
+        .acting_as(&admin)
+        .await
+        .assert_forbidden();
+
+    let denied = app
+        .patch(format!("/admin/users/{}", locked.id))
+        .acting_as(&admin)
+        .from("/admin/users")
+        .json(json!({ "name": "Changed", "email": "changed@example.com" }))
+        .await;
+    denied.assert_redirect_to("/admin/users");
+    app.get("/admin/users")
+        .acting_as(&admin)
+        .with_cookies_from(&denied)
+        .await
+        .assert_inertia()
+        .flash("toast", json!({ "type": "error", "message": "This user is locked." }));
+    app.assert_database_has(
+        "users",
+        json!({ "id": locked.id, "name": "Locked", "email": "kept@locked.test" }),
+    )
+    .await;
     Ok(())
 }
 

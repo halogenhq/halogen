@@ -26,12 +26,21 @@ impl UserPolicy {
         true
     }
 
-    pub fn create(_user: &User) -> bool {
-        true
+    /// `@readonly.test` and `@locked.test` give the demo concrete denials to test against.
+    pub fn create(user: &User) -> Access {
+        if user.email.ends_with("@readonly.test") {
+            Access::deny("You can't create users.")
+        } else {
+            Access::allow()
+        }
     }
 
-    pub fn update(_user: &User, _record: &User) -> bool {
-        true
+    pub fn update(_user: &User, record: &User) -> Access {
+        if record.email.ends_with("@locked.test") {
+            Access::deny("This user is locked.")
+        } else {
+            Access::allow()
+        }
     }
 
     pub fn delete(user: &User, record: &User) -> Access {

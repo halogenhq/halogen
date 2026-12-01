@@ -1,6 +1,7 @@
 use halogen::{BoxAbility, BoxFuture, BoxRecordAbility, Resource, TableQuery};
 use laravel::db::{Direction, any, col};
-use laravel::validation::{DatabaseRules, Rule, Rules, Sometimes};
+use laravel::hash::MAX_PASSWORD_BYTES;
+use laravel::validation::{DatabaseRules, Field, Message, Rule, RuleError, Rules, Sometimes, ValidationRule};
 use serde_json::{Map, Value, json};
 
 use crate::models::{User, UserPolicy};
@@ -24,6 +25,29 @@ struct UserForm {
     password: Sometimes<String>,
 }
 
+/// The edit form hides `password`, so an update must not write it.
+#[laravel::input(fills = User)]
+#[validate(anyone)]
+struct UserEditForm {
+    name: Sometimes<String>,
+    email: Sometimes<String>,
+}
+
+/// bcrypt can't hash a longer password, and `hash::make` would fail with a 422 that has no field error.
+struct HashablePassword;
+
+impl ValidationRule for HashablePassword {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        match field.value.and_then(|value| value.as_str()) {
+            Some(password) if password.len() > MAX_PASSWORD_BYTES => Err(field.reject(
+                Message::new("The :attribute field must not be greater than :max bytes.")
+                    .with("max", MAX_PASSWORD_BYTES.to_string()),
+            )),
+            _ => Ok(()),
+        }
+    }
+}
+
 impl UserResource {
     pub fn new() -> Self {
         Self {
@@ -44,12 +68,13 @@ impl UserResource {
                     Rule::email(),
                     Rule::unique_in::<String>("users", "email").ignore(id),
                 ),
-            )
-            .field("password", [Rule::required(), Rule::min_length(8)]);
-        if id.is_some() {
-            rules.sometimes("name").sometimes("email").sometimes("password")
-        } else {
-            rules
+            );
+        match id {
+            None => rules.field(
+                "password",
+                [Rule::required(), Rule::min_length(8), Rule::custom(HashablePassword)],
+            ),
+            Some(_) => rules.sometimes("name").sometimes("email"),
         }
     }
 }
@@ -148,7 +173,7 @@ impl Resource<User> for UserResource {
             let mut record = User::find_or_fail(parse_key(key)?).await?;
             self.update.check(user, &record).await?.authorize()?;
             Self::rules(Some(record.id)).validate(&input).await?;
-            let form: UserForm = serde_json::from_value(Value::Object(input))?;
+            let form: UserEditForm = serde_json::from_value(Value::Object(input))?;
             record.update().fill(form).await?;
             to_json(record)
         })
