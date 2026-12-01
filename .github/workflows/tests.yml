@@ -50,7 +50,12 @@ jobs:
       - run: cargo fmt --all --check
         if: matrix.laravel == 'latest'
       - name: Check that halogen builds without a database driver
-        run: cargo check -p halogen
+        run: |
+          cargo check -p halogen
+          if cargo tree -p halogen -e normal -i sqlx; then
+            echo "::error::halogen depends on sqlx. It must build without a database driver."
+            exit 1
+          fi
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace --exclude demo
       - name: Run the demo host's feature tests against Postgres
