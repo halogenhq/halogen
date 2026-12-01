@@ -146,7 +146,7 @@ impl Resource<User> for UserResource {
             plural_model_label: "users".into(),
             navigation_label: "Users".into(),
             navigation_icon: Some("users".into()),
-            record_key: "id".into(),
+            record_route_key_name: "id".into(),
             record_title_attribute: Some("name".into()),
             form: self.form.to_schema(),
             table: self.table.to_schema(),
