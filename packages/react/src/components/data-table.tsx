@@ -15,11 +15,13 @@ import {
     ArrowDownIcon,
     ArrowUpDownIcon,
     ArrowUpIcon,
+    CheckIcon,
     Columns3Icon,
     MoreHorizontalIcon,
     PencilIcon,
     SearchIcon,
     Trash2Icon,
+    XIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -32,6 +34,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -44,7 +47,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { Column, Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
+import type { Column, Filter, Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
 
 const features = tableFeatures({ rowSortingFeature, rowPaginationFeature, columnVisibilityFeature });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
@@ -83,7 +86,7 @@ export function DataTable({ resource, records, query }: Props) {
     const columns = useMemo(
         () =>
             helper.columns([
-                ...resource.columns.map((column) =>
+                ...resource.table.columns.map((column) =>
                     helper.accessor((row) => row[column.name], {
                         id: column.name,
                         header: column.label,
@@ -161,29 +164,30 @@ export function DataTable({ resource, records, query }: Props) {
                         className="pl-8"
                     />
                 </div>
-                {resource.filters.map((filter) => (
-                    <Select
-                        key={filter.name}
-                        items={[
-                            { value: '', label: `${filter.label}: all` },
-                            { value: '1', label: `${filter.label}: yes` },
-                            { value: '0', label: `${filter.label}: no` },
-                        ]}
-                        value={query.filters[filter.name] ?? ''}
-                        onValueChange={(value) =>
-                            visit({ [`filter[${filter.name}]`]: (value as string) || undefined, page: undefined })
-                        }
-                    >
-                        <SelectTrigger aria-label={filter.label} className="w-48">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="">{filter.label}: all</SelectItem>
-                            <SelectItem value="1">{filter.label}: yes</SelectItem>
-                            <SelectItem value="0">{filter.label}: no</SelectItem>
-                        </SelectContent>
-                    </Select>
-                ))}
+                {resource.table.filters.map((filter) => {
+                    const items = [{ value: '', label: `${filter.label}: all` }, ...filterOptions(filter)];
+                    return (
+                        <Select
+                            key={filter.name}
+                            items={items}
+                            value={query.filters[filter.name] ?? ''}
+                            onValueChange={(value) =>
+                                visit({ [`filter[${filter.name}]`]: (value as string) || undefined, page: undefined })
+                            }
+                        >
+                            <SelectTrigger aria-label={filter.label} className="w-48">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {items.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    );
+                })}
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto" />}>
                         <Columns3Icon />
@@ -324,7 +328,27 @@ function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
 }
 
 function format(value: unknown, column: Column) {
+    if (column.component === 'BooleanColumn') {
+        return value ? (
+            <CheckIcon className="size-4" aria-label="Yes" />
+        ) : (
+            <XIcon className="size-4 text-muted-foreground" aria-label="No" />
+        );
+    }
     if (value === null || value === undefined || value === '') return <span className="text-muted-foreground">—</span>;
-    if (column.type === 'datetime') return new Date(String(value)).toLocaleString();
+    if (column.component === 'DateColumn') return new Date(String(value)).toLocaleString();
+    if (column.component === 'BadgeColumn') return <Badge variant="secondary">{String(value)}</Badge>;
     return String(value);
+}
+
+/** A `TernaryFilter` offers yes and no, and a `SelectFilter` its `options` (value to label). */
+function filterOptions(filter: Filter) {
+    if (filter.component === 'TernaryFilter') {
+        return [
+            { value: '1', label: `${filter.label}: yes` },
+            { value: '0', label: `${filter.label}: no` },
+        ];
+    }
+    const options = filter.options && typeof filter.options === 'object' ? filter.options : {};
+    return Object.entries(options).map(([value, label]) => ({ value, label: `${filter.label}: ${String(label)}` }));
 }
