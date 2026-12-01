@@ -28,13 +28,17 @@ export function NavUser() {
         <SidebarMenu>
             <SidebarMenuItem>
                 <DropdownMenu>
-                    <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}>
+                    <DropdownMenuTrigger
+                        render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}
+                    >
                         <Avatar className="size-8 rounded-lg">
                             <AvatarFallback className="rounded-lg">{initials(name)}</AvatarFallback>
                         </Avatar>
                         <div className="grid flex-1 text-left text-sm leading-tight">
                             <span className="truncate font-medium">{name}</span>
-                            {auth.user.email && <span className="truncate text-xs text-muted-foreground">{auth.user.email}</span>}
+                            {auth.user.email && (
+                                <span className="truncate text-xs text-muted-foreground">{auth.user.email}</span>
+                            )}
                         </div>
                         <ChevronsUpDownIcon className="ml-auto size-4" />
                     </DropdownMenuTrigger>
@@ -42,9 +46,18 @@ export function NavUser() {
                         <DropdownMenuGroup>
                             <DropdownMenuLabel>Appearance</DropdownMenuLabel>
                             <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-                                <DropdownMenuRadioItem value="light"><SunIcon />Light</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="dark"><MoonIcon />Dark</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="system"><MonitorIcon />System</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="light">
+                                    <SunIcon />
+                                    Light
+                                </DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="dark">
+                                    <MoonIcon />
+                                    Dark
+                                </DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="system">
+                                    <MonitorIcon />
+                                    System
+                                </DropdownMenuRadioItem>
                             </DropdownMenuRadioGroup>
                         </DropdownMenuGroup>
                         <DropdownMenuSeparator />

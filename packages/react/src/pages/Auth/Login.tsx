@@ -11,7 +11,10 @@ export default function Login() {
     const label = login === 'email' ? 'Email address' : login.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
     return (
-        <AuthLayout title="Log in to your account" description={`Enter your ${label.toLowerCase()} and password below to log in`}>
+        <AuthLayout
+            title="Log in to your account"
+            description={`Enter your ${label.toLowerCase()} and password below to log in`}
+        >
             <Form
                 action={`${panel.path}/login`}
                 method="post"
@@ -35,12 +38,21 @@ export default function Login() {
                         </Field>
                         <Field data-invalid={!!errors.password}>
                             <FieldLabel htmlFor="password">Password</FieldLabel>
-                            <Input id="password" name="password" type="password" autoComplete="current-password" required aria-invalid={!!errors.password} />
+                            <Input
+                                id="password"
+                                name="password"
+                                type="password"
+                                autoComplete="current-password"
+                                required
+                                aria-invalid={!!errors.password}
+                            />
                             <FieldError>{errors.password}</FieldError>
                         </Field>
                         <Field orientation="horizontal">
                             <Checkbox id="remember" name="remember" />
-                            <FieldLabel htmlFor="remember" className="font-normal">Remember me</FieldLabel>
+                            <FieldLabel htmlFor="remember" className="font-normal">
+                                Remember me
+                            </FieldLabel>
                         </Field>
                         <Button type="submit" disabled={processing} className="w-full">
                             Log in

@@ -1,36 +1,30 @@
-export type Column = {
-    name: string;
-    label: string;
-    sortable: boolean;
-    searchable: boolean;
-    toggleable: boolean;
-    type?: 'text' | 'datetime';
-};
+import type { FormDataConvertible } from '@inertiajs/core';
+import type { ComponentType } from 'react';
+import type { Component, Panel } from './schema.gen';
 
-export type Field = {
-    name: string;
-    label: string;
-    type: 'text' | 'email' | 'password';
-    required: boolean;
-    hiddenOn?: 'create' | 'edit';
-};
-
-export type Filter = { name: string; label: string; type: 'ternary' };
-
-export type Resource = {
-    slug: string;
-    modelLabel: string;
-    pluralModelLabel: string;
-    navigationLabel: string;
-    navigationIcon?: string;
-    recordKey: string;
-    recordTitleAttribute?: string;
-    columns: Column[];
-    fields: Field[];
-    filters: Filter[];
-};
+export * from './schema.gen';
 
 export type ResourceRecord = Record<string, unknown>;
+
+export type Operation = 'create' | 'edit';
+
+/** The props every field in `components/fields` receives. `component` carries the field's own props. */
+export type FieldProps = {
+    component: Component;
+    name: string;
+    label: string;
+    required: boolean;
+    placeholder?: string;
+    helperText?: string;
+    value: unknown;
+    error?: string;
+};
+
+/** A module in `components/fields`. `transform` turns the submitted form value into the JSON value sent. */
+export type FieldModule = {
+    default: ComponentType<FieldProps>;
+    transform?: (value: FormDataConvertible) => FormDataConvertible;
+};
 
 export type Paginator<T> = {
     data: T[];
@@ -54,7 +48,7 @@ export type TableQuery = {
 export type User = { id: number | string; name?: string; email?: string };
 
 export type SharedData = {
-    panel: { path: string; brand: string; loginField: string; navigation: Resource[] };
+    panel: Panel;
     auth: { user: User | null };
 };
 
