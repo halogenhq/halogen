@@ -19,7 +19,7 @@ If a milestone slips, cut scope from the bottom of its phase list rather than mo
 
 | ID | Phase | Milestone | Mode | Depends on | Effort | Window | Status |
 |---|---|---|---|---|---|---|---|
-| [P0](phases/P0-foundation.md) | Foundation: demo app, CI, S4 typed-write spike, decisions | M1 | Sequential (maintainer + 1 agent) | none | 3–4 d | 12-03 → 12-08 | todo |
+| [P0](phases/P0-foundation.md) | Foundation: demo app, CI, S4 typed-write spike, decisions | M1 | 3 parallel lanes | none | 3–4 d | 12-03 → 12-08 | done |
 | [P1](phases/P1-schema-builders.md) | Schema crate, TS generation, builder core | M1 | 2 lanes | P0 | 5–7 d | 12-09 → 12-17 | todo |
 | [P2](phases/P2-resource-macro.md) | `#[halogen::resource]` and builder validation | M1 | 2 lanes | P1 | 6–9 d | 12-17 → 12-24 | todo |
 | [P3](phases/P3-core-fields.md) | 6 core field types | M1 | Fan-out, 6 lanes | P2 | 3–4 d | 12-28 → 12-31 | todo |
@@ -62,7 +62,7 @@ These are pull requests or issues to open with the framework. Each one removes a
 
 | ID | Ask | Unblocks | Status |
 |---|---|---|---|
-| U1 | Public typed create/fill by column (`Model::create().set(Column, value)`) | P0 S4 and P2 write path | todo |
+| U1 | Public typed create/fill by column (`Model::create().set(Column, value)`) | P0 S4 and P2 write path | won't do (S4: generated per-field setters) |
 | U2 | Rules introspection (laravel/rust-framework#369) | Client-side validation hints | open upstream |
 | U3 | Column type and relation metadata in `Model::META` | Generator and schema drift checks | todo |
 | U4 | Public `auth::unauthenticated()`, and let packages query the app's login page | P14 | todo |

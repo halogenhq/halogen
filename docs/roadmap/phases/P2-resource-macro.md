@@ -31,14 +31,19 @@ impl PostResource {
 
 ### T2.1 The macro (lane A): todo
 
-- **Owns:** `crates/halogen-macros/**`, `crates/halogen/src/resource.rs`, `crates/halogen/src/lib.rs` (re-export `halogen::resource`)
+- **Owns:** `crates/halogen-macros/**`, `crates/halogen/src/resource.rs`, `crates/halogen/src/form/input.rs` (`FormValue`, `FormInput`), `crates/halogen/src/lib.rs` (re-export `halogen::resource`)
 - **Do:** generate `impl Resource<U> for PostResource`, with `U` from D3, covering:
   - `slug` and labels: derived from the model name (`posts`, `post`, `Posts`), with attribute overrides;
   - `schema` from the builders;
   - `can_view_any` and `can_create`, mapped to the policy's `view_any` and `create`;
   - `index`: search, sort and filters whitelisted from the table builder;
   - `show`;
-  - `store`, `update`, `destroy`: through the S4 write path, with `update` and `delete` policy checks;
+  - `store`, `update`, `destroy`: through the S4 write path (`docs/spike/S4-typed-writes.md`, reference expansion in `docs/spike/S4/host/src/admin.rs`):
+    - `halogen` provides `FormValue` and `FormInput` (whitelist from the built `Form<M>`, decoding, `InvalidInput`);
+    - the macro emits `take(&mut form, Model::field)` plus the model's generated setter for each field;
+    - writes run hooks and events;
+    - `update` and `delete` are policy-checked;
+    - bulk writes go record by record.
   - key parsing through `Model::Key`.
 - **Error messages:** cover missing `form` or `table`, a policy without the needed methods, and a model that isn't a `#[model]`, using `trybuild` tests.
 - **Acceptance:**
@@ -55,6 +60,7 @@ impl PostResource {
   - `unique()` ignores the current record on update.
   - The schema carries client hints (`required`, `maxLength`, `minLength`, `pattern`, `inputMode`) because `Rules` can't be serialized (upstream #369).
 - **Acceptance:**
+  - A non-nullable column without a default must be `required` on create, or it is a schema error at boot (S4 limitation 9).
   - Validation errors for a resource built only from builders redirect back with the error bag (Inertia) and return 422 for JSON.
   - The client hints show up in the schema.
 
