@@ -36,7 +36,7 @@ Make every later phase self-contained and de-risk the typed write path:
 - **Owns:** `docs/spike/s4-typed-writes.md`, scratch code only
 - **Question:** how can code generated for `#[halogen::resource]` create and update a model from validated form input so that model hooks and events still run, without `#[doc(hidden)]` APIs?
 - **Options to prove or refute with compiling code against laravel-rust 0.1.x:**
-  1. The macro reads the body of `fn form()` for `XField::make(Model::column)` calls and generates a `#[laravel::input(fills = Model)]` struct. The column types have to be named somehow, for example through a helper trait on `Column<M, T>`.
+  1. The macro reads the body of `fn form()` for `XField::new(Model::column)` calls and generates a `#[laravel::input(fills = Model)]` struct. The column types have to be named somehow, for example through a helper trait on `Column<M, T>`.
   2. Typed public assignments, if they exist (`Model::query().update(...)`, `record.update().set(...)`), plus an equivalent for create.
   3. Per-field closures that capture `Column<M, T>` and decode JSON into `T`, then write through a public typed API.
   4. Fallback: upstream PR U1 (public `create().set(Column, value)`). Draft the PR text.

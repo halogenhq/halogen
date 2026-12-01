@@ -9,11 +9,11 @@
 
 ## Wave 1
 
-### T5.1 `make:admin-resource` (lane A): todo
+### T5.1 `make:halogen-resource` (lane A): todo
 
 - **Owns:** `crates/halogen/src/console/**`
 - **Do:**
-  - Add `#[laravel::console::command("make:admin-resource")]` with `{model} --generate`. It writes `src/admin/resources/<plural>.rs` and registers the resource in `src/admin/mod.rs`.
+  - Add `#[laravel::console::command("make:halogen-resource")]` with `{model} --generate`. It writes `src/admin/resources/<plural>.rs` and registers the resource in `src/admin/mod.rs`.
   - With `--generate`, read `conn.schema().columns(table)` to choose fields and columns: text → `TextInput`, bool → `Toggle`, timestamp → `DateTimePicker`, `*_id` → `Select::relationship`. Skip `password` and token columns.
   - Never overwrite without `--force`.
 - **Acceptance:** run in `examples/demo` for a new `Tag` model, the generated resource compiles and passes a smoke test.
@@ -22,7 +22,7 @@
 
 - **Owns:** `crates/halogen/src/console/install.rs`
 - **Do:** scaffold `src/admin/mod.rs` (the panel), `src/policies/admin.rs` (`AdminPolicy::view_panel`), and the provider line in `src/app.rs`, or print the exact snippet when the file can't be edited safely. The command is idempotent.
-- **Acceptance:** a fresh skeleton runs `halogen:install`, `make:admin-resource User --generate` and `cargo run`, and has a working panel.
+- **Acceptance:** a fresh skeleton runs `halogen:install`, `make:halogen-resource User --generate` and `cargo run`, and has a working panel.
 
 ### T5.3 README and getting started (lane C): todo
 

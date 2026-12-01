@@ -38,10 +38,10 @@ Replace the hand-written `json!` schema with typed, versioned schema types that 
   - Bind fields to model columns through the S4 bridge (see `docs/spike/s4-typed-writes.md`, "Note for P1"). `halogen` can't name `laravel::model::Column` because it has no `database` feature, so:
     - `halogen` defines `trait ModelColumn<M> { type Value; fn name(&self) -> &'static str; }`;
     - `halogen` exports a declarative macro `halogen::columns!(Post);` that expands in the host to `impl<T: 'static> ::halogen::ModelColumn<Post> for ::laravel::model::Column<Post, T>`.
-    - Host apps write one `columns!` line per model, next to the model. `make:admin-resource` emits it in P5, and `examples/demo` needs it for `User`.
+    - Host apps write one `columns!` line per model, next to the model. `make:halogen-resource` emits it in P5, and `examples/demo` needs it for `User`.
   - Field bounds:
-    - `TextInput::make(Post::title)` requires a text type;
-    - `Toggle::make(Post::published)` requires `bool`;
+    - `TextInput::new(Post::title)` requires a text type;
+    - `Toggle::new(Post::published)` requires `bool`;
     - `DateTimePicker` requires a `Timestamp`, optionally wrapped in `Option`.
   - Add common modifiers: `label`, `required`, `hidden_on`, `placeholder`, `helper_text`, `column_span`.
   - **Scaffold** these modules with a TODO-free minimal implementation, so P3 and P4 never edit the same file. Each module exists and is exported:

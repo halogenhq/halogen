@@ -16,13 +16,13 @@ A resource is about 20 lines of Rust:
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.schema((
-            TextInput::make(Post::title).required().max_length(255),
-            Toggle::make(Post::published),
+            TextInput::new(Post::title).required().max_length(255),
+            Toggle::new(Post::published),
         ))
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((TextColumn::make(Post::title).searchable().sortable(),))
+        table.columns((TextColumn::new(Post::title).searchable().sortable(),))
     }
 }
 ```

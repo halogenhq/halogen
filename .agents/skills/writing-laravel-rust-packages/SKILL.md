@@ -95,5 +95,5 @@ MiddlewareGroup::new()
 ## Config, commands, migrations
 
 - **Config:** `#[derive(Section)]` with `#[env("HALOGEN_…", default = …)]`. Load it in `ServiceProvider::config` with `config.discover(env!("CARGO_CRATE_NAME"), env)`.
-- **Commands:** `#[laravel::console::command("make:admin-resource")]` functions, plus `app.discover(env!("CARGO_CRATE_NAME"))`. There is no stub API, so write files with `std::fs` and never overwrite without `--force`.
+- **Commands:** `#[laravel::console::command("make:halogen-resource")]` functions, plus `app.discover(env!("CARGO_CRATE_NAME"))`. There is no stub API, so write files with `std::fs` and never overwrite without `--force`.
 - **Migrations:** `app.migrations().add(laravel::db::migrations!("database/migrations"))` requires the `database` feature. Avoid it in `halogen`; prefer an install command that publishes migrations into the host.

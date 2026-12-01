@@ -119,7 +119,7 @@ Each entry gives the context, the options, the choice and the reason. Supersede 
 | Crates, packages | kebab-case, prefixed with `halogen` | `halogen-schema`, `halogen-demo`, `@halogenhq/react` |
 | Rust modules and files | snake_case | `redirect_if_authenticated.rs`, `field_options.rs` |
 | Rust types and traits | UpperCamelCase, Filament nouns | `Panel`, `Resource`, `TextInput`, `TableQuery`, `BoxAbility` |
-| Rust functions and methods | snake_case verbs. Predicates start with `is_`, `has_`, `can_` or `should_`. Builder modifiers are named after Filament methods in snake_case. Opt-outs start with `without_`. No `get_` prefix. | `make`, `max_length`, `hidden_on`, `can_view_any`, `without_login` |
+| Rust functions and methods | snake_case verbs. Predicates start with `is_`, `has_`, `can_` or `should_`. Builder modifiers are named after Filament methods in snake_case. Opt-outs start with `without_`. No `get_` prefix. | `new`, `max_length`, `hidden_on`, `can_view_any`, `without_login` |
 | Rust constants and statics | SCREAMING_SNAKE_CASE | `LOGIN_LIMIT`, `VERSION` |
 | Handler actions | Laravel resource verbs | `index`, `show`, `create`, `store`, `edit`, `update`, `destroy`; auth: `show_login`, `login`, `logout` |
 | Middleware | Framework names | `HandleInertiaRequests`, `Authenticate`, `RedirectIfAuthenticated` |
@@ -143,3 +143,19 @@ Each entry gives the context, the options, the choice and the reason. Supersede 
 | Commits | Imperative subject line, about 72 characters at most | `Add the Select field` |
 
 - **Known exception:** the laravel-rust docs write `auth/Login` with a lowercase `auth` directory. Halogen keeps PascalCase for every segment (`Halogen/Auth/Login`), following the skeleton skill's stated rule (`Posts/Index` → `pages/Posts/Index.tsx`).
+
+## D7: Filament vocabulary, Rust and Laravel for Rust form
+
+- **Status:** decided 2026-12-02. This refines D6.
+- **Rule:**
+  - Filament supplies the **vocabulary**: what things are called (`Panel`, `Resource`, `TextInput`, `TernaryFilter`, `BulkAction`, `required`, `max_length`, `hidden_on`, `searchable`, `relationship`, `recordTitleAttribute`).
+  - Rust and Laravel for Rust supply the **form**: casing, constructors, types, file layout, commands.
+  - When the two disagree, the form wins.
+- **Consequences:**
+  - **Constructors are `new`, not `make`:** `TextInput::new(Post::title)`, `Action::new("publish")`. The Rust API Guidelines (C-CTOR) and laravel-rust use `new`: the 0.1.2 docs have about 100 `::new(` calls and no `::make(`. Filament's `make` is a PHP idiom.
+  - **Typed arguments replace Filament strings:**
+    - `hidden_on(Operation::Edit)`, not `'edit'`;
+    - `Select::relationship(Post::user_id, User::name)`, not `('user', 'name')`;
+    - columns are typed `Model::field` constants, not strings.
+  - **No `get_` prefix:** Filament's `getSlug()` becomes `slug()`.
+  - **Package commands use the package prefix**, as Laravel packages do (`make:filament-resource`, `make:livewire`): `make:halogen-resource` and `halogen:install`. They replace `make:admin-resource`, which reads like an app command and could collide with one.
