@@ -18,7 +18,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
   - `src/components/` (`ui/` is shadcn)
   - `src/layouts/`, `src/hooks/`, `src/types/`
   - Builds into `crates/halogen/dist`.
-- `examples/demo`: the Laravel for Rust host app used for integration and E2E tests (planned in P0).
+- `examples/demo`: the Laravel for Rust host app used for integration and E2E tests.
 - `docs/roadmap/`: the roadmap. Each `phases/P*.md` file is a spec that agents implement.
 
 ## Commands

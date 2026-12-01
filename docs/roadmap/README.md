@@ -62,7 +62,7 @@ These are pull requests or issues to open with the framework. Each one removes a
 
 | ID | Ask | Unblocks | Status |
 |---|---|---|---|
-| U1 | Public typed create/fill by column (`Model::create().set(Column, value)`) | P0 S4 and P2 write path | todo |
+| U1 | Public typed create/fill by column (`Model::create().set(Column, value)`) | P0 S4 and P2 write path | won't do (S4: generated per-field setters) |
 | U2 | Rules introspection (laravel/rust-framework#369) | Client-side validation hints | open upstream |
 | U3 | Column type and relation metadata in `Model::META` | Generator and schema drift checks | todo |
 | U4 | Public `auth::unauthenticated()`, and let packages query the app's login page | P14 | todo |
