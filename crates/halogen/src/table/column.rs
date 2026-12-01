@@ -83,10 +83,12 @@ impl Column {
 }
 
 /// Gives a column type the modifiers every column has, and makes it a [`TableColumn`](super::TableColumn).
-/// The type must be `$ty<M>` with a `column: Column` member.
+/// The type must be `$ty<M>` with a `column: Column` member, or `$ty<M, V>` when it records the column's
+/// value type `V`, as `column!(TextColumn<V>, ..)` declares. Only such a type can offer `searchable`,
+/// which needs `V: Searchable`.
 macro_rules! column {
-    ($ty:ident, $component:literal) => {
-        impl<M> $ty<M> {
+    ($ty:ident $(<$value:ident>)?, $component:literal) => {
+        impl<M $(, $value)?> $ty<M $(, $value)?> {
             /// Sets the header. It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<String>) -> Self {
                 self.column.set_label(label.into());
@@ -99,12 +101,6 @@ macro_rules! column {
                 self
             }
 
-            /// Includes this column in the table's search.
-            pub fn searchable(mut self) -> Self {
-                self.column.set_searchable();
-                self
-            }
-
             /// Lets users hide this column.
             pub fn toggleable(mut self) -> Self {
                 self.column.set_toggleable();
@@ -112,7 +108,7 @@ macro_rules! column {
             }
         }
 
-        impl<M: 'static> $crate::table::TableColumn<M> for $ty<M> {
+        impl<M: 'static $(, $value: 'static)?> $crate::table::TableColumn<M> for $ty<M $(, $value)?> {
             fn to_schema(&self) -> $crate::schema::Column {
                 self.column.to_schema($component)
             }

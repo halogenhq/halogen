@@ -9,6 +9,6 @@ mod routes;
 pub mod table;
 
 pub use halogen_schema as schema;
-pub use model_column::{Boolean, DateTime, ModelColumn, Ternary, Text};
+pub use model_column::{Boolean, DateTime, ModelColumn, Searchable, Ternary, Text};
 pub use panel::{Panel, any_user};
 pub use resource::{BoxAbility, BoxFuture, BoxRecordAbility, Resource, TableQuery};

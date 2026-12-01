@@ -15,7 +15,7 @@ help: the following other types implement trait `DateTime`
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::timestamp::Timestamp`
   | impl DateTime for Option<Timestamp> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<jiff::timestamp::Timestamp>`
-note: required by a bound in `DateTimePicker::<M>::make`
+note: required by a bound in `halogen::form::DateTimePicker::<M>::make`
  --> src/form/fields/date_time_picker.rs
   |
   | impl<M> DateTimePicker<M> {

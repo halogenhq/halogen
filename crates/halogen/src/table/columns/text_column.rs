@@ -1,21 +1,31 @@
 use std::marker::PhantomData;
 
-use crate::model_column::ModelColumn;
+use crate::model_column::{ModelColumn, Searchable};
 use crate::table::{Column, column};
 
-/// Shows a column's value as text.
-pub struct TextColumn<M> {
+/// Shows a column's value as text. `V` is the column's value type, which decides whether the
+/// column is searchable.
+pub struct TextColumn<M, V> {
     column: Column,
-    model: PhantomData<fn() -> M>,
+    model: PhantomData<fn() -> (M, V)>,
 }
 
-impl<M> TextColumn<M> {
-    pub fn make<C: ModelColumn<M>>(column: C) -> Self {
+impl<M, V> TextColumn<M, V> {
+    pub fn make<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self {
             column: Column::new(column.name()),
             model: PhantomData,
         }
     }
+
+    /// Includes this column in the table's search.
+    pub fn searchable(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_searchable();
+        self
+    }
 }
 
-column!(TextColumn, "TextColumn");
+column!(TextColumn<V>, "TextColumn");

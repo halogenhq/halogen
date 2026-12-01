@@ -4,6 +4,8 @@
 //! implements [`ModelColumn`] for its models' columns with one [`columns!`](crate::columns) line per
 //! model, and fields such as `TextInput::make(Post::title)` bound the column's value type.
 
+use std::any::TypeId;
+
 use laravel::hash::PasswordHash;
 use laravel::time::Timestamp;
 
@@ -46,11 +48,34 @@ macro_rules! columns {
     label = "this column isn't text",
     note = "text fields take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`"
 )]
-pub trait Text {}
+pub trait Text {
+    /// Whether the column takes `null`, which an empty input then writes.
+    const NULLABLE: bool;
+}
 
-impl Text for String {}
-impl Text for Option<String> {}
-impl Text for PasswordHash {}
+impl Text for String {
+    const NULLABLE: bool = false;
+}
+
+impl Text for Option<String> {
+    const NULLABLE: bool = true;
+}
+
+impl Text for PasswordHash {
+    const NULLABLE: bool = false;
+}
+
+/// A column type that a table's search can look in. The search matches with `LIKE`, which a
+/// database only runs on text.
+#[diagnostic::on_unimplemented(
+    message = "a table search can't look in a column of type `{Self}`",
+    label = "this column isn't text",
+    note = "search matches text with `LIKE`, so only `String` and `Option<String>` columns are searchable"
+)]
+pub trait Searchable {}
+
+impl Searchable for String {}
+impl Searchable for Option<String> {}
 
 /// A column type that `Toggle` and `BooleanColumn` can show.
 #[diagnostic::on_unimplemented(
@@ -73,23 +98,30 @@ pub trait DateTime {}
 impl DateTime for Timestamp {}
 impl DateTime for Option<Timestamp> {}
 
-/// A column type that `TernaryFilter` can split three ways: a `bool`, or any nullable column, whose
-/// "true" means "not null".
+/// A column type that `TernaryFilter` can split three ways: a `bool` or `Option<bool>` on its value,
+/// or any other nullable column, whose "true" means "not null".
 #[diagnostic::on_unimplemented(
     message = "a ternary filter can't split a column of type `{Self}`",
     label = "this column is neither `bool` nor an `Option`",
     note = "`TernaryFilter` takes a `bool` column, or an `Option<_>` column to filter on null"
 )]
 pub trait Ternary {
-    const NULLABLE: bool;
+    /// Whether "true" means "not null" rather than the value `true`.
+    fn should_check_null() -> bool;
 }
 
 impl Ternary for bool {
-    const NULLABLE: bool = false;
+    fn should_check_null() -> bool {
+        false
+    }
 }
 
-impl<T> Ternary for Option<T> {
-    const NULLABLE: bool = true;
+impl<T: 'static> Ternary for Option<T> {
+    // A nullable `bool` is split on its value, so that "false" finds `false` rather than null.
+    // Without specialization, `TypeId` is what tells it apart from other `Option`s.
+    fn should_check_null() -> bool {
+        TypeId::of::<T>() != TypeId::of::<bool>()
+    }
 }
 
 /// "created_at" becomes "Created at", as Filament derives labels.
@@ -130,6 +162,7 @@ pub(crate) mod fixtures {
         pub const BODY: Column<Option<String>> = Column("body", PhantomData);
         pub const SECRET: Column<PasswordHash> = Column("secret", PhantomData);
         pub const PUBLISHED: Column<bool> = Column("published", PhantomData);
+        pub const FEATURED: Column<Option<bool>> = Column("featured", PhantomData);
         pub const PUBLISHED_AT: Column<Option<Timestamp>> = Column("published_at", PhantomData);
         pub const CREATED_AT: Column<Timestamp> = Column("created_at", PhantomData);
     }

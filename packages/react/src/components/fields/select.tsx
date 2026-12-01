@@ -1,20 +1,11 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { FieldProps } from '@/types';
+import type { FieldProps, Select } from '@/types';
 
-export default function Select({
-    component,
-    name,
-    label,
-    required,
-    placeholder,
-    helperText,
-    value,
-    error,
-}: FieldProps) {
-    const options = component.options && typeof component.options === 'object' ? component.options : {};
-    const items = Object.entries(options).map(([value, label]) => ({ value, label: String(label) }));
+export function SelectField({ component, value, error }: FieldProps<Select>) {
+    const { name, label, required, placeholder, helperText } = component;
+    const items = Object.entries(component.options ?? {}).map(([value, label]) => ({ value, label }));
 
     return (
         <Field data-invalid={!!error}>
@@ -26,7 +17,7 @@ export default function Select({
                 defaultValue={value === null || value === undefined ? null : String(value)}
             >
                 <SelectTrigger id={name} aria-invalid={!!error} className="w-full">
-                    <SelectValue placeholder={placeholder} />
+                    <SelectValue placeholder={placeholder ?? undefined} />
                 </SelectTrigger>
                 <SelectContent>
                     {items.map((item) => (
@@ -42,6 +33,6 @@ export default function Select({
     );
 }
 
-export function transform(value: FormDataConvertible) {
+export function transform(_component: Select, value: FormDataConvertible) {
     return value === '' || value === undefined ? null : value;
 }

@@ -2,6 +2,7 @@ use std::marker::PhantomData;
 
 use crate::form::{Field, field};
 use crate::model_column::{Boolean, ModelColumn};
+use crate::schema;
 
 /// An on/off switch, bound to a `bool` column.
 pub struct Toggle<M> {
@@ -20,6 +21,12 @@ impl<M> Toggle<M> {
             model: PhantomData,
         }
     }
+
+    fn to_builtin(&self) -> schema::Toggle {
+        schema::Toggle {
+            field: self.field.base(),
+        }
+    }
 }
 
-field!(Toggle, "Toggle");
+field!(Toggle);

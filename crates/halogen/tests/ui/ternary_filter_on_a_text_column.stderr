@@ -14,8 +14,8 @@ help: the following other types implement trait `Ternary`
   | impl Ternary for bool {
   | ^^^^^^^^^^^^^^^^^^^^^ `bool`
 ...
-  | impl<T> Ternary for Option<T> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+  | impl<T: 'static> Ternary for Option<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
 note: required by a bound in `TernaryFilter::<M>::make`
  --> src/table/filters/ternary_filter.rs
   |

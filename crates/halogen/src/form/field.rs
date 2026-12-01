@@ -1,9 +1,9 @@
 use laravel::validation::Rule;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::Operation;
 use crate::model_column::label_for;
-use crate::schema::Component;
+use crate::schema::{ColumnSpan, FieldBase};
 
 /// What every form field shares: the column it writes, its label and visibility, and the rules
 /// that validate its input. The write path reads it to know which columns a form may write.
@@ -15,9 +15,9 @@ pub struct Field {
     hidden_on: Vec<Operation>,
     placeholder: Option<String>,
     helper_text: Option<String>,
-    column_span: Option<Value>,
+    column_span: Option<ColumnSpan>,
     rules: Vec<Rule>,
-    props: Map<String, Value>,
+    dehydrated_when_filled: bool,
 }
 
 impl Field {
@@ -31,7 +31,7 @@ impl Field {
             helper_text: None,
             column_span: None,
             rules: Vec::new(),
-            props: Map::new(),
+            dehydrated_when_filled: false,
         }
     }
 
@@ -52,6 +52,12 @@ impl Field {
         self.hidden_on.contains(&operation)
     }
 
+    /// Whether the field writes `value`. A field that is only written when filled, such as a
+    /// password, keeps the record's value when its input is blank.
+    pub fn is_dehydrated(&self, value: &Value) -> bool {
+        !self.dehydrated_when_filled || !is_blank(value)
+    }
+
     /// The rules that validate the field's input: `required` first, then the ones added with `rule`.
     pub fn rules(&self) -> Vec<Rule> {
         self.required
@@ -61,32 +67,16 @@ impl Field {
             .collect()
     }
 
-    /// Sets a prop only this field type knows about, such as `type` or `rows`.
-    pub(crate) fn prop(&mut self, key: &str, value: impl Into<Value>) {
-        self.props.insert(key.to_owned(), value.into());
-    }
-
-    pub(crate) fn to_schema(&self, component: &str) -> Component {
-        let mut props = Map::new();
-        props.insert("name".into(), self.name.into());
-        props.insert("label".into(), self.label().into());
-        props.insert("required".into(), self.required.into());
-        if !self.hidden_on.is_empty() {
-            props.insert("hiddenOn".into(), self.hidden_on.iter().map(|o| o.as_str()).collect());
-        }
-        if let Some(placeholder) = &self.placeholder {
-            props.insert("placeholder".into(), placeholder.as_str().into());
-        }
-        if let Some(helper_text) = &self.helper_text {
-            props.insert("helperText".into(), helper_text.as_str().into());
-        }
-        if let Some(column_span) = &self.column_span {
-            props.insert("columnSpan".into(), column_span.clone());
-        }
-        props.extend(self.props.clone());
-        Component {
-            component: component.into(),
-            props,
+    /// The props every built-in field has.
+    pub(crate) fn base(&self) -> FieldBase {
+        FieldBase {
+            name: self.name.into(),
+            label: self.label(),
+            required: self.required,
+            hidden_on: self.hidden_on.clone(),
+            placeholder: self.placeholder.clone(),
+            helper_text: self.helper_text.clone(),
+            column_span: self.column_span,
         }
     }
 
@@ -112,19 +102,34 @@ impl Field {
         self.helper_text = Some(helper_text);
     }
 
-    pub(crate) fn set_column_span(&mut self, span: Value) {
+    pub(crate) fn set_column_span(&mut self, span: ColumnSpan) {
         self.column_span = Some(span);
     }
 
     pub(crate) fn add_rule(&mut self, rule: Rule) {
         self.rules.push(rule);
     }
+
+    pub(crate) fn dehydrate_when_filled(&mut self) {
+        self.dehydrated_when_filled = true;
+    }
+}
+
+/// `null`, a string of only whitespace, or an empty list, as Laravel's `blank()` sees it.
+fn is_blank(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::String(text) => text.trim().is_empty(),
+        Value::Array(items) => items.is_empty(),
+        _ => false,
+    }
 }
 
 /// Gives a field type the modifiers every field has, and makes it a [`FormComponent`](super::FormComponent).
-/// The type must be `$ty<M>` with a `field: Field` member.
+/// The type must be `$ty<M>` with a `field: Field` member and a `to_builtin` method that returns its
+/// typed schema, such as `schema::TextInput`.
 macro_rules! field {
-    ($ty:ident, $component:literal) => {
+    ($ty:ident) => {
         impl<M> $ty<M> {
             /// Sets the label. It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<String>) -> Self {
@@ -157,13 +162,14 @@ macro_rules! field {
 
             /// Sets how many grid columns the field spans.
             pub fn column_span(mut self, span: u8) -> Self {
-                self.field.set_column_span(span.into());
+                self.field
+                    .set_column_span($crate::schema::ColumnSpan::Columns(span));
                 self
             }
 
             /// Spans every grid column.
             pub fn column_span_full(mut self) -> Self {
-                self.field.set_column_span("full".into());
+                self.field.set_column_span($crate::schema::ColumnSpan::Full);
                 self
             }
 
@@ -176,7 +182,7 @@ macro_rules! field {
 
         impl<M: 'static> $crate::form::FormComponent<M> for $ty<M> {
             fn to_schema(&self) -> $crate::schema::Component {
-                self.field.to_schema($component)
+                self.to_builtin().into()
             }
 
             fn fields(&self) -> Vec<&$crate::form::Field> {

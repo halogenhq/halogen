@@ -4,11 +4,11 @@ use crate::model_column::{ModelColumn, Ternary};
 use crate::schema;
 use crate::table::{Constraint, Filter, TableFilter, filter};
 
-/// Filters on yes, no or either: a `bool` column on its value, or a nullable column on whether
-/// it is set.
+/// Filters on yes, no or either: a `bool` or `Option<bool>` column on its value, or another nullable
+/// column on whether it is set.
 pub struct TernaryFilter<M> {
     filter: Filter,
-    nullable: bool,
+    checks_null: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -20,7 +20,7 @@ impl<M> TernaryFilter<M> {
     {
         Self {
             filter: Filter::new(column.name()),
-            nullable: <C::Value as Ternary>::NULLABLE,
+            checks_null: <C::Value as Ternary>::should_check_null(),
             model: PhantomData,
         }
     }
@@ -44,7 +44,7 @@ impl<M: 'static> TableFilter<M> for TernaryFilter<M> {
             "0" | "false" => false,
             _ => return None,
         };
-        Some(match (self.nullable, value) {
+        Some(match (self.checks_null, value) {
             (true, true) => Constraint::IsNotNull(column),
             (true, false) => Constraint::IsNull(column),
             (false, value) => Constraint::Equals(column, value.into()),

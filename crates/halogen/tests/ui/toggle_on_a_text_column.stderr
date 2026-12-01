@@ -13,7 +13,7 @@ help: the trait `Boolean` is implemented for `bool`
   |
   | impl Boolean for bool {}
   | ^^^^^^^^^^^^^^^^^^^^^
-note: required by a bound in `Toggle::<M>::make`
+note: required by a bound in `halogen::form::Toggle::<M>::make`
  --> src/form/fields/toggle.rs
   |
   | impl<M> Toggle<M> {

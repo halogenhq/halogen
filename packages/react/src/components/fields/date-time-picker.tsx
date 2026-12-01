@@ -1,9 +1,11 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import type { FieldProps } from '@/types';
+import type { DateTimePicker, FieldProps } from '@/types';
 
-export default function DateTimePicker({ name, label, required, helperText, value, error }: FieldProps) {
+export function DateTimePickerField({ component, value, error }: FieldProps<DateTimePicker>) {
+    const { name, label, required, helperText } = component;
+
     return (
         <Field data-invalid={!!error}>
             <FieldLabel htmlFor={name}>{label}</FieldLabel>
@@ -22,7 +24,7 @@ export default function DateTimePicker({ name, label, required, helperText, valu
 }
 
 /** The input shows local time, and the wire carries an ISO string or `null`. */
-export function transform(value: FormDataConvertible) {
+export function transform(_component: DateTimePicker, value: FormDataConvertible) {
     return typeof value === 'string' && value !== '' ? new Date(value).toISOString() : null;
 }
 

@@ -1,21 +1,31 @@
 use std::marker::PhantomData;
 
-use crate::model_column::ModelColumn;
+use crate::model_column::{ModelColumn, Searchable};
 use crate::table::{Column, column};
 
-/// Shows a column's value as a badge.
-pub struct BadgeColumn<M> {
+/// Shows a column's value as a badge. `V` is the column's value type, which decides whether the
+/// column is searchable.
+pub struct BadgeColumn<M, V> {
     column: Column,
-    model: PhantomData<fn() -> M>,
+    model: PhantomData<fn() -> (M, V)>,
 }
 
-impl<M> BadgeColumn<M> {
-    pub fn make<C: ModelColumn<M>>(column: C) -> Self {
+impl<M, V> BadgeColumn<M, V> {
+    pub fn make<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self {
             column: Column::new(column.name()),
             model: PhantomData,
         }
     }
+
+    /// Includes this column in the table's search.
+    pub fn searchable(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_searchable();
+        self
+    }
 }
 
-column!(BadgeColumn, "BadgeColumn");
+column!(BadgeColumn<V>, "BadgeColumn");

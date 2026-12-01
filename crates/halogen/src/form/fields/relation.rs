@@ -1,7 +1,5 @@
 use std::marker::PhantomData;
 
-use serde_json::json;
-
 use super::select::Select;
 use crate::form::Field;
 use crate::model_column::ModelColumn;
@@ -14,10 +12,9 @@ impl<M> Select<M> {
         K: ModelColumn<M>,
         T: ModelColumn<R>,
     {
-        let mut field = Field::new(key.name());
-        field.prop("relationship", json!({ "titleAttribute": title.name() }));
         Self {
-            field,
+            field: Field::new(key.name()),
+            relationship: Some(title.name()),
             model: PhantomData,
         }
     }

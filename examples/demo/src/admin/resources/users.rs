@@ -65,10 +65,8 @@ impl UserResource {
             TextInput::make(User::email).email().required().rule(Rule::email()),
             TextInput::make(User::password)
                 .password()
-                .required()
                 .rule(Rule::min_length(8))
-                .rule(Rule::custom(HashablePassword))
-                .hidden_on(Operation::Edit),
+                .rule(Rule::custom(HashablePassword)),
         ))
     }
 
@@ -85,26 +83,30 @@ impl UserResource {
                 .label("Email verified")])
     }
 
-    /// The form's rules for the fields `operation` shows, plus the uniqueness check, which needs the
-    /// record's key.
+    /// The form's rules for the fields `operation` shows, plus the checks that depend on the
+    /// operation: a new user needs a password, and the email must be unique among the other users.
     fn rules(&self, operation: Operation, id: Option<i64>) -> Rules {
+        let rules = match operation {
+            Operation::Create => Rules::new().field("password", [Rule::required()]),
+            Operation::Edit => Rules::new(),
+        };
         self.form
             .fields()
             .filter(|field| !field.is_hidden_on(operation))
-            .fold(Rules::new(), |rules, field| rules.field(field.name(), field.rules()))
+            .fold(rules, |rules, field| rules.field(field.name(), field.rules()))
             .field("email", [Rule::unique_in::<String>("users", "email").ignore(id)])
     }
 
-    /// Validates the input, and keeps only what `operation` may write.
+    /// Keeps only what `operation` writes, and validates it. A blank password is dropped first, so
+    /// that it keeps the current one on edit.
     async fn input(
         &self,
         operation: Operation,
         id: Option<i64>,
-        mut input: Map<String, Value>,
+        input: Map<String, Value>,
     ) -> laravel::Result<UserForm> {
+        let input = self.form.dehydrate(operation, input);
         self.rules(operation, id).validate(&input).await?;
-        let writable = self.form.writable(operation);
-        input.retain(|key, _| writable.contains(&key.as_str()));
         Ok(serde_json::from_value(Value::Object(input))?)
     }
 }
@@ -136,8 +138,8 @@ impl Resource<User> for UserResource {
         "users"
     }
 
-    fn schema(&self) -> Value {
-        let resource = schema::Resource {
+    fn schema(&self) -> schema::Resource {
+        schema::Resource {
             v: Version,
             slug: "users".into(),
             model_label: "user".into(),
@@ -148,8 +150,7 @@ impl Resource<User> for UserResource {
             record_title_attribute: Some("name".into()),
             form: self.form.to_schema(),
             table: self.table.to_schema(),
-        };
-        serde_json::to_value(resource).expect("the schema has string keys")
+        }
     }
 
     fn can_view_any<'a>(&'a self, user: &'a User) -> BoxFuture<'a, bool> {

@@ -3,8 +3,6 @@
 mod field;
 pub mod fields;
 
-use std::fmt;
-
 pub use field::Field;
 pub(crate) use field::field;
 pub use fields::date_time_picker::DateTimePicker;
@@ -12,30 +10,10 @@ pub use fields::select::Select;
 pub use fields::text_input::TextInput;
 pub use fields::textarea::Textarea;
 pub use fields::toggle::Toggle;
+use serde_json::{Map, Value};
 
 use crate::schema;
-
-/// The page a form is shown on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Operation {
-    Create,
-    Edit,
-}
-
-impl Operation {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Create => "create",
-            Self::Edit => "edit",
-        }
-    }
-}
-
-impl fmt::Display for Operation {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
+pub use crate::schema::Operation;
 
 /// A component of a `Form<M>`: a field, or a layout that holds fields.
 #[diagnostic::on_unimplemented(
@@ -99,6 +77,16 @@ impl<M: 'static> Form<M> {
             .filter(|field| !field.is_hidden_on(operation))
             .map(Field::name)
             .collect()
+    }
+
+    /// Keeps the input that `operation` writes: the values of the fields it doesn't hide, except the
+    /// blank ones of fields that are only written when filled, such as a password.
+    pub fn dehydrate(&self, operation: Operation, mut input: Map<String, Value>) -> Map<String, Value> {
+        input.retain(|key, value| {
+            self.fields()
+                .any(|field| field.name() == key && !field.is_hidden_on(operation) && field.is_dehydrated(value))
+        });
+        input
     }
 
     pub fn to_schema(&self) -> schema::Form {
@@ -218,6 +206,7 @@ mod tests {
         );
         assert_eq!(schema["components"][1]["label"], json!("Content"));
         assert_eq!(schema["components"][1]["columnSpan"], json!("full"));
+        assert_eq!(schema["components"][1]["nullable"], json!(true));
         assert_eq!(schema["components"][2]["type"], json!("password"));
         assert_eq!(schema["components"][2]["hiddenOn"], json!(["edit"]));
         assert_eq!(schema["components"][3]["component"], json!("Toggle"));
@@ -236,6 +225,30 @@ mod tests {
         assert_eq!(form.writable(Operation::Create), all);
         assert!(!form.writable(Operation::Edit).contains(&"secret"));
         assert_eq!(form.fields().count(), all.len());
+    }
+
+    #[test]
+    fn dehydrating_keeps_what_the_operation_writes() {
+        let input = |secret: Value| {
+            let json = json!({ "title": "", "body": null, "secret": secret, "published": false, "author": "x" });
+            match json {
+                Value::Object(map) => map,
+                _ => unreachable!(),
+            }
+        };
+        let form = form();
+        assert_eq!(
+            Value::Object(form.dehydrate(Operation::Create, input(json!("hunter22")))),
+            json!({ "title": "", "body": null, "secret": "hunter22", "published": false })
+        );
+        for blank in [json!(""), json!("  "), Value::Null] {
+            assert!(!form.dehydrate(Operation::Create, input(blank)).contains_key("secret"));
+        }
+        assert!(
+            !form
+                .dehydrate(Operation::Edit, input(json!("hunter22")))
+                .contains_key("secret")
+        );
     }
 
     #[test]

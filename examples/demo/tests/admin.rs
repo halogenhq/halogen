@@ -86,6 +86,11 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     visit
         .assert_inertia()
         .equals("panel.navigation.0.slug", "users")
+        .equals("panel.navigation.0.v", 1)
+        .equals("panel.loginField", "email")
+        .equals("resource.v", 1)
+        .equals("resource.form.components.0.component", "TextInput")
+        .equals("resource.form.components.2.type", "password")
         .equals("auth.user.id", user.id)
         .missing("auth.user.password");
 
@@ -233,7 +238,7 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
             "id": admin.id,
             "name": "Renamed",
             "email": other.email,
-            "password": "overwritten",
+            "password": "",
             "email_verified_at": "2026-01-01T00:00:00Z",
         }))
         .await
@@ -248,7 +253,7 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
     let reloaded = User::find_or_fail(other.id).await?;
     assert!(
         laravel::hash::check("password", reloaded.password.as_ref()).await,
-        "the edit form hides the password, so an update must not change it"
+        "a blank password must keep the current one"
     );
     assert!(
         reloaded.email_verified_at.is_none(),
@@ -283,6 +288,36 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         .json(json!({}))
         .await
         .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn passwords_change_only_when_filled(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let other = User::factory().create().await?;
+    let update = |password: &'static str| {
+        app.patch(format!("/admin/users/{}", other.id))
+            .acting_as(&admin)
+            .header("accept", "application/json")
+            .json(json!({ "name": other.name, "email": other.email, "password": password }))
+    };
+
+    let before = User::find_or_fail(other.id).await?.password;
+    update("").await.assert_redirect_to("/admin/users");
+    let after = User::find_or_fail(other.id).await?.password;
+    assert_eq!(
+        after.as_ref(),
+        before.as_ref(),
+        "a blank password keeps the stored hash"
+    );
+
+    update("short")
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["password"]);
+    update("changed123").await.assert_redirect_to("/admin/users");
+    let reloaded = User::find_or_fail(other.id).await?;
+    assert!(laravel::hash::check("changed123", reloaded.password.as_ref()).await);
     Ok(())
 }
 

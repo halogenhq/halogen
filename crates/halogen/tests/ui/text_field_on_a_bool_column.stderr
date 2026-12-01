@@ -11,13 +11,15 @@ error[E0277]: a text field can't edit a column of type `bool`
 help: the following other types implement trait `Text`
  --> src/model_column.rs
   |
-  | impl Text for String {}
+  | impl Text for String {
   | ^^^^^^^^^^^^^^^^^^^^ `String`
-  | impl Text for Option<String> {}
+...
+  | impl Text for Option<String> {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
-  | impl Text for PasswordHash {}
+...
+  | impl Text for PasswordHash {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
-note: required by a bound in `TextInput::<M>::make`
+note: required by a bound in `halogen::form::TextInput::<M>::make`
  --> src/form/fields/text_input.rs
   |
   | impl<M> TextInput<M> {
@@ -39,13 +41,15 @@ error[E0277]: a text field can't edit a column of type `i64`
 help: the following other types implement trait `Text`
  --> src/model_column.rs
   |
-  | impl Text for String {}
+  | impl Text for String {
   | ^^^^^^^^^^^^^^^^^^^^ `String`
-  | impl Text for Option<String> {}
+...
+  | impl Text for Option<String> {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
-  | impl Text for PasswordHash {}
+...
+  | impl Text for PasswordHash {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
-note: required by a bound in `Textarea::<M>::make`
+note: required by a bound in `halogen::form::Textarea::<M>::make`
  --> src/form/fields/textarea.rs
   |
   | impl<M> Textarea<M> {

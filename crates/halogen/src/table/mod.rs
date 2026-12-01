@@ -307,4 +307,17 @@ mod tests {
         );
         assert!(table().constraints([("scheduled", "maybe")]).is_empty());
     }
+
+    #[test]
+    fn a_nullable_bool_is_filtered_on_its_value() {
+        let table = Table::<Post>::new().filters([TernaryFilter::make(Post::FEATURED)]);
+        assert_eq!(
+            table.constraints([("featured", "1")]),
+            [Constraint::Equals("featured", json!(true))]
+        );
+        assert_eq!(
+            table.constraints([("featured", "0")]),
+            [Constraint::Equals("featured", json!(false))]
+        );
+    }
 }

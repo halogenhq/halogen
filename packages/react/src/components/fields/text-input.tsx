@@ -1,21 +1,11 @@
+import type { FormDataConvertible } from '@inertiajs/core';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import type { FieldProps } from '@/types';
+import type { FieldProps, TextInput } from '@/types';
 
-const types = ['text', 'email', 'password', 'tel', 'url'];
-
-export default function TextInput({
-    component,
-    name,
-    label,
-    required,
-    placeholder,
-    helperText,
-    value,
-    error,
-}: FieldProps) {
-    const type = typeof component.type === 'string' && types.includes(component.type) ? component.type : 'text';
-    const password = type === 'password';
+export function TextInputField({ component, value, error }: FieldProps<TextInput>) {
+    const { name, label, required, placeholder, helperText } = component;
+    const password = component.type === 'password';
 
     return (
         <Field data-invalid={!!error}>
@@ -23,10 +13,9 @@ export default function TextInput({
             <Input
                 id={name}
                 name={name}
-                type={type}
+                type={component.type ?? 'text'}
                 required={required}
-                placeholder={placeholder}
-                maxLength={typeof component.maxLength === 'number' ? component.maxLength : undefined}
+                placeholder={placeholder ?? undefined}
                 defaultValue={password ? undefined : String(value ?? '')}
                 autoComplete={password ? 'new-password' : undefined}
                 aria-invalid={!!error}
@@ -35,4 +24,9 @@ export default function TextInput({
             <FieldError>{error}</FieldError>
         </Field>
     );
+}
+
+/** An empty input of a nullable column sends `null`, so that clearing it stores no value. */
+export function transform(component: TextInput, value: FormDataConvertible) {
+    return component.nullable && value === '' ? null : value;
 }

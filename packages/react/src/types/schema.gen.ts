@@ -30,6 +30,103 @@ export type Form = { components: Array<Component>, };
 export type Component = { component: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 /**
+ * The page a form is shown on, for props such as `hiddenOn`.
+ */
+export type Operation = "create" | "edit";
+
+/**
+ * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
+ * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
+ */
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker;
+
+/**
+ * The props every built-in field has.
+ */
+export type FieldBase = {
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+
+/**
+ * How many grid columns a field spans: a number, or `"full"` for every column.
+ */
+export type ColumnSpan = number | "full";
+
+/**
+ * A single-line text input.
+ */
+export type TextInput = {
+/**
+ * The input's `type`. It defaults to `text`.
+ */
+type?: TextInputType | null,
+/**
+ * Whether the column takes `null`, which the renderer sends for an empty input.
+ */
+nullable?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+
+export type TextInputType = "email" | "password";
+
+/**
+ * A multi-line text input.
+ */
+export type Textarea = {
+/**
+ * Whether the column takes `null`, which the renderer sends for an empty input.
+ */
+nullable?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+
+/**
+ * A choice among options, or among the records of a related model.
+ */
+export type Select = {
+/**
+ * The options' labels, keyed by value.
+ */
+options?: { [key in string]: string }, relationship?: Relationship | null,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+
+/**
+ * The related model that a [`Select`] chooses a record of.
+ */
+export type Relationship = {
+/**
+ * The related model's column that labels each option.
+ */
+titleAttribute: string, };
+
+/**
+ * An on/off switch.
+ */
+export type Toggle = {
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+
+/**
+ * A date and time input.
+ */
+export type DateTimePicker = {
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string, required: boolean, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+
+/**
  * The list page of a resource.
  */
 export type Table = { columns: Array<Column>, filters: Array<Filter>,

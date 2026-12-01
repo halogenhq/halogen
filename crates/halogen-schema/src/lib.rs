@@ -3,6 +3,9 @@
 //! The builders in `halogen` produce these types, they travel to the browser as Inertia props, and
 //! `@halogenhq/react` renders them from the TypeScript generated into `packages/react/src/types/schema.gen.ts`.
 
+use std::collections::BTreeMap;
+use std::fmt;
+
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
@@ -88,6 +91,207 @@ pub struct Component {
     pub component: String,
     #[serde(flatten)]
     pub props: Map<String, Value>,
+}
+
+/// The page a form is shown on, for props such as `hiddenOn`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum Operation {
+    Create,
+    Edit,
+}
+
+impl Operation {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Create => "create",
+            Self::Edit => "edit",
+        }
+    }
+}
+
+impl fmt::Display for Operation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
+/// [`Form`] carries, and the renderer tells built-ins apart by their `component`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(tag = "component")]
+pub enum BuiltinComponent {
+    TextInput(TextInput),
+    Textarea(Textarea),
+    Select(Select),
+    Toggle(Toggle),
+    DateTimePicker(DateTimePicker),
+}
+
+impl From<BuiltinComponent> for Component {
+    fn from(builtin: BuiltinComponent) -> Self {
+        let Ok(Value::Object(mut props)) = serde_json::to_value(builtin) else {
+            unreachable!("a built-in serializes to an object with string keys");
+        };
+        let Some(Value::String(component)) = props.remove("component") else {
+            unreachable!("a built-in is tagged with its component");
+        };
+        Component { component, props }
+    }
+}
+
+macro_rules! builtins {
+    ($($ty:ident),+) => {
+        $(
+            impl From<$ty> for BuiltinComponent {
+                fn from(component: $ty) -> Self {
+                    Self::$ty(component)
+                }
+            }
+
+            impl From<$ty> for Component {
+                fn from(component: $ty) -> Self {
+                    BuiltinComponent::$ty(component).into()
+                }
+            }
+        )+
+    };
+}
+
+builtins!(TextInput, Textarea, Select, Toggle, DateTimePicker);
+
+/// The props every built-in field has.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct FieldBase {
+    /// The column the field writes, which is also the input's key.
+    pub name: String,
+    pub label: String,
+    pub required: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_on: Vec<Operation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub helper_text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column_span: Option<ColumnSpan>,
+}
+
+/// How many grid columns a field spans: a number, or `"full"` for every column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(TS), ts(type = "number | \"full\""))]
+pub enum ColumnSpan {
+    Columns(u8),
+    Full,
+}
+
+impl Serialize for ColumnSpan {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Columns(columns) => serializer.serialize_u8(*columns),
+            Self::Full => serializer.serialize_str("full"),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for ColumnSpan {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let span = Value::deserialize(deserializer)?;
+        match &span {
+            Value::String(full) if full == "full" => return Ok(Self::Full),
+            Value::Number(columns) => {
+                if let Some(columns) = columns.as_u64().and_then(|n| u8::try_from(n).ok()) {
+                    return Ok(Self::Columns(columns));
+                }
+            }
+            _ => {}
+        }
+        Err(de::Error::custom(format_args!(
+            "invalid column span {span}, expected a number or \"full\""
+        )))
+    }
+}
+
+/// A single-line text input.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TextInput {
+    #[serde(flatten)]
+    pub field: FieldBase,
+    /// The input's `type`. It defaults to `text`.
+    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    pub input_type: Option<TextInputType>,
+    /// Whether the column takes `null`, which the renderer sends for an empty input.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub nullable: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum TextInputType {
+    Email,
+    Password,
+}
+
+/// A multi-line text input.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Textarea {
+    #[serde(flatten)]
+    pub field: FieldBase,
+    /// Whether the column takes `null`, which the renderer sends for an empty input.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub nullable: bool,
+}
+
+/// A choice among options, or among the records of a related model.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Select {
+    #[serde(flatten)]
+    pub field: FieldBase,
+    /// The options' labels, keyed by value.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub options: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relationship: Option<Relationship>,
+}
+
+/// The related model that a [`Select`] chooses a record of.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Relationship {
+    /// The related model's column that labels each option.
+    pub title_attribute: String,
+}
+
+/// An on/off switch.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct Toggle {
+    #[serde(flatten)]
+    pub field: FieldBase,
+}
+
+/// A date and time input.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct DateTimePicker {
+    #[serde(flatten)]
+    pub field: FieldBase,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 /// The list page of a resource.
@@ -293,5 +497,67 @@ mod tests {
             round_trip(expr),
             json!({ "op": "eq", "field": "status", "value": "draft" })
         );
+    }
+
+    fn field(name: &str) -> FieldBase {
+        FieldBase {
+            name: name.into(),
+            label: "Label".into(),
+            ..FieldBase::default()
+        }
+    }
+
+    #[test]
+    fn builtins_round_trip_and_convert_into_open_components() {
+        let password = BuiltinComponent::TextInput(TextInput {
+            field: FieldBase {
+                required: true,
+                hidden_on: vec![Operation::Edit],
+                column_span: Some(ColumnSpan::Full),
+                ..field("password")
+            },
+            input_type: Some(TextInputType::Password),
+            nullable: false,
+        });
+        let expected = json!({
+            "component": "TextInput",
+            "name": "password",
+            "label": "Label",
+            "required": true,
+            "hiddenOn": ["edit"],
+            "columnSpan": "full",
+            "type": "password",
+        });
+        assert_eq!(round_trip(password.clone()), expected);
+        assert_eq!(serde_json::to_value(Component::from(password)).unwrap(), expected);
+
+        let author = Component::from(Select {
+            field: FieldBase {
+                column_span: Some(ColumnSpan::Columns(1)),
+                ..field("author_id")
+            },
+            options: BTreeMap::new(),
+            relationship: Some(Relationship {
+                title_attribute: "name".into(),
+            }),
+        });
+        assert_eq!(author.component, "Select");
+        assert_eq!(author.props["columnSpan"], json!(1));
+        assert_eq!(author.props["relationship"], json!({ "titleAttribute": "name" }));
+        assert!(!author.props.contains_key("options"));
+
+        let body = round_trip(BuiltinComponent::Textarea(Textarea {
+            field: field("body"),
+            nullable: true,
+        }));
+        assert_eq!(body["nullable"], json!(true));
+        round_trip(BuiltinComponent::Toggle(Toggle { field: field("active") }));
+        round_trip(BuiltinComponent::DateTimePicker(DateTimePicker { field: field("at") }));
+    }
+
+    #[test]
+    fn rejects_invalid_column_spans() {
+        assert!(serde_json::from_value::<ColumnSpan>(json!("half")).is_err());
+        assert!(serde_json::from_value::<ColumnSpan>(json!(300)).is_err());
     }
 }

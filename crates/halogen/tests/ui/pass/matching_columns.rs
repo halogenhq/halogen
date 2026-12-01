@@ -12,6 +12,7 @@ support::model!(Post {
     body: Option<String>,
     secret: PasswordHash,
     published: bool,
+    featured: Option<bool>,
     published_at: Option<Timestamp>,
     created_at: Timestamp,
 });
@@ -29,14 +30,16 @@ fn main() {
     ));
     let _ = Table::<Post>::new()
         .columns((
-            TextColumn::make(Post::id),
-            BadgeColumn::make(Post::title),
+            TextColumn::make(Post::id).sortable(),
+            TextColumn::make(Post::title).searchable(),
+            BadgeColumn::make(Post::body).searchable().toggleable(),
             BooleanColumn::make(Post::published),
-            DateColumn::make(Post::published_at),
+            DateColumn::make(Post::published_at).sortable(),
         ))
         .filters((
             TernaryFilter::make(Post::published),
             TernaryFilter::make(Post::published_at),
+            TernaryFilter::make(Post::featured),
             SelectFilter::make(Post::title),
         ));
 }

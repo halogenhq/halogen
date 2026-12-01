@@ -2,6 +2,7 @@ use std::marker::PhantomData;
 
 use crate::form::{Field, field};
 use crate::model_column::{DateTime, ModelColumn};
+use crate::schema;
 
 /// A date and time input, bound to a `Timestamp` or `Option<Timestamp>` column.
 pub struct DateTimePicker<M> {
@@ -20,6 +21,12 @@ impl<M> DateTimePicker<M> {
             model: PhantomData,
         }
     }
+
+    fn to_builtin(&self) -> schema::DateTimePicker {
+        schema::DateTimePicker {
+            field: self.field.base(),
+        }
+    }
 }
 
-field!(DateTimePicker, "DateTimePicker");
+field!(DateTimePicker);

@@ -54,7 +54,27 @@ fn generate() -> String {
         };
     }
     declare!(
-        Panel, Resource, Form, Component, Table, Column, Filter, Action, Expr, Value
+        Panel,
+        Resource,
+        Form,
+        Component,
+        Operation,
+        BuiltinComponent,
+        FieldBase,
+        ColumnSpan,
+        TextInput,
+        TextInputType,
+        Textarea,
+        Select,
+        Relationship,
+        Toggle,
+        DateTimePicker,
+        Table,
+        Column,
+        Filter,
+        Action,
+        Expr,
+        Value
     );
     let lines: Vec<&str> = bindings.out.trim_end().lines().map(str::trim_end).collect();
     lines.join("\n") + "\n"
