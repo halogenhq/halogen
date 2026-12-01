@@ -13,7 +13,7 @@ impl PostResource {
                 .required()
                 .hidden_on(Operation::Edit),
             TextInput::new(Post::title).required().max_length(255),
-            Textarea::new(Post::body).column_span_full(),
+            Textarea::new(Post::body).max_length(5_000).column_span_full(),
             Toggle::new(Post::published),
             DateTimePicker::new(Post::published_at),
         ))
