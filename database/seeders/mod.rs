@@ -1,7 +1,7 @@
 use laravel::db::seeder;
 use laravel::model::create;
 
-use crate::models::{Post, User};
+use crate::models::{Category, Post, User};
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
@@ -13,6 +13,12 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
     Post::factory().for_(Post::user, &user).count(3).create().await?;
+    let news = Category::create().name("News").slug("news").await?;
+    Category::create()
+        .name("Releases")
+        .slug("releases")
+        .parent_id(news.id)
+        .await?;
 
     Ok(())
 }

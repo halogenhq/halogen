@@ -1,5 +1,6 @@
-use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
+use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle};
 use halogen::table::{BooleanColumn, DateColumn, Table, TernaryFilter, TextColumn};
+use laravel::validation::{Rule, Rules};
 
 use crate::models::{Post, PostPolicy, User};
 
@@ -9,26 +10,34 @@ impl PostResource {
         form.schema((
             Select::relationship(Post::user_id, User::name)
                 .label("Author")
-                .required(),
-            TextInput::make(Post::title).required().max_length(255),
-            Textarea::make(Post::body).column_span_full(),
-            Toggle::make(Post::published),
-            DateTimePicker::make(Post::published_at),
+                .required()
+                .hidden_on(Operation::Edit),
+            TextInput::new(Post::title).required().max_length(255),
+            Textarea::new(Post::body).column_span_full(),
+            Toggle::new(Post::published),
+            DateTimePicker::new(Post::published_at),
         ))
+    }
+
+    /// The policy sees a post as it was before the write, so it can't stop a user from writing
+    /// someone else's id: a new post's author must be the user who creates it, and the author of
+    /// an existing post can't be changed.
+    fn rules(user: &User, _record: Option<&Post>) -> Rules {
+        Rules::new().field("user_id", [Rule::one_of([user.id.to_string()])])
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
         table
             .columns((
-                TextColumn::make(Post::id).label("ID").sortable().toggleable(),
-                TextColumn::make(Post::title).sortable().searchable(),
-                TextColumn::make(Post::slug).toggleable(),
-                BooleanColumn::make(Post::published),
-                DateColumn::make(Post::published_at).sortable(),
+                TextColumn::new(Post::id).label("ID").sortable().toggleable(),
+                TextColumn::new(Post::title).sortable().searchable(),
+                TextColumn::new(Post::slug).toggleable(),
+                BooleanColumn::new(Post::published),
+                DateColumn::new(Post::published_at).sortable(),
             ))
             .filters((
-                TernaryFilter::make(Post::published),
-                TernaryFilter::make(Post::published_at).name("scheduled"),
+                TernaryFilter::new(Post::published),
+                TernaryFilter::new(Post::published_at).name("scheduled"),
             ))
     }
 }
