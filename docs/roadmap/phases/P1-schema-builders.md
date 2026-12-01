@@ -5,7 +5,7 @@
 - **Depends on:** P0 (decisions D1–D3, the demo app)
 - **Effort:** 5–7 d
 - **Branch:** `phase/P1`
-- **Mode:** two lanes. Lane B starts once lane A's types are merged (wave 2).
+- **Mode:** wave 1 is T1.1 alone (the schema types). Wave 2 runs T1.2 and T1.3 in parallel; both consume the merged schema types.
 
 ## Goal
 
@@ -27,6 +27,8 @@ Replace the hand-written `json!` schema with typed, versioned schema types that 
   - The types round-trip through serde.
   - The generated TS compiles under `tsc --strict`.
   - The `v` field appears in every `Resource` payload.
+
+## Wave 2
 
 ### T1.2 Builder core and typed columns (lane A2): todo
 
@@ -50,8 +52,6 @@ Replace the hand-written `json!` schema with typed, versioned schema types that 
 - **Acceptance:**
   - A hand-written `UserResource` in `examples/demo`, using `Form<User>` and `Table<User>` and no `json!`, passes the 13 admin tests.
   - The `trybuild` mismatch tests fail with a readable message.
-
-## Wave 2
 
 ### T1.3 React renderer on the generated types (lane B): todo
 
