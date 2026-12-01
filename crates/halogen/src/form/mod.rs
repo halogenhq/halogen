@@ -1,0 +1,261 @@
+//! The create and edit form of a resource, built from fields bound to typed model columns.
+
+mod field;
+pub mod fields;
+
+use std::fmt;
+
+pub use field::Field;
+pub(crate) use field::field;
+pub use fields::date_time_picker::DateTimePicker;
+pub use fields::select::Select;
+pub use fields::text_input::TextInput;
+pub use fields::textarea::Textarea;
+pub use fields::toggle::Toggle;
+
+use crate::schema;
+
+/// The page a form is shown on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Operation {
+    Create,
+    Edit,
+}
+
+impl Operation {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Create => "create",
+            Self::Edit => "edit",
+        }
+    }
+}
+
+impl fmt::Display for Operation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// A component of a `Form<M>`: a field, or a layout that holds fields.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a component of a `Form<{M}>`",
+    label = "this component isn't bound to a column of `{M}`",
+    note = "a form's fields take its own model's columns, as in `TextInput::make(Post::title)` in a `Form<Post>`"
+)]
+pub trait FormComponent<M>: Send + Sync + 'static {
+    fn to_schema(&self) -> schema::Component;
+
+    /// The fields the component writes: the field itself, or a layout's fields.
+    fn fields(&self) -> Vec<&Field>;
+}
+
+impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
+    fn to_schema(&self) -> schema::Component {
+        (**self).to_schema()
+    }
+
+    fn fields(&self) -> Vec<&Field> {
+        (**self).fields()
+    }
+}
+
+/// The create and edit form of the model `M`.
+///
+/// ```ignore
+/// Form::new().schema((
+///     TextInput::make(User::name).required(),
+///     TextInput::make(User::password).password().required().hidden_on(Operation::Edit),
+/// ))
+/// ```
+pub struct Form<M> {
+    components: Vec<Box<dyn FormComponent<M>>>,
+}
+
+impl<M: 'static> Form<M> {
+    pub fn new() -> Self {
+        Self { components: Vec::new() }
+    }
+
+    /// Adds components after the ones the form already has. Pass a tuple to mix component types, or
+    /// an array or `Vec` of one type.
+    pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
+        self.components.extend(components.into_components());
+        self
+    }
+
+    pub fn components(&self) -> &[Box<dyn FormComponent<M>>] {
+        &self.components
+    }
+
+    /// Every field of the form, in order, including those inside layouts.
+    pub fn fields(&self) -> impl Iterator<Item = &Field> {
+        self.components.iter().flat_map(|component| component.fields())
+    }
+
+    /// The columns that `operation` may write: the fields that aren't hidden on its page.
+    pub fn writable(&self, operation: Operation) -> Vec<&'static str> {
+        self.fields()
+            .filter(|field| !field.is_hidden_on(operation))
+            .map(Field::name)
+            .collect()
+    }
+
+    pub fn to_schema(&self) -> schema::Form {
+        schema::Form {
+            components: self.components.iter().map(|component| component.to_schema()).collect(),
+        }
+    }
+}
+
+impl<M: 'static> Default for Form<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Components that [`Form::schema`] accepts: a tuple of components, or an array, `Vec` or iterator of
+/// one component type. `K` tells the two apart; Rust infers it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a list of form components for this model",
+    label = "expected a tuple, array or `Vec` of fields bound to this form's model",
+    note = "write the components as a tuple to mix types: `(TextInput::make(Post::title), Toggle::make(Post::published))`"
+)]
+pub trait IntoComponents<M, K> {
+    fn into_components(self) -> Vec<Box<dyn FormComponent<M>>>;
+}
+
+/// Markers that tell the two shapes of a component list apart.
+pub(crate) mod list {
+    #[derive(Debug)]
+    pub enum Iter {}
+    #[derive(Debug)]
+    pub enum Tuple {}
+}
+
+impl<M: 'static, I: IntoIterator<Item = C>, C: FormComponent<M>> IntoComponents<M, (list::Iter, C)> for I {
+    fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
+        self.into_iter()
+            .map(|component| Box::new(component) as Box<dyn FormComponent<M>>)
+            .collect()
+    }
+}
+
+macro_rules! tuple_components {
+    ($($c:ident),+) => {
+        impl<M: 'static, $($c: FormComponent<M>),+> IntoComponents<M, (list::Tuple, $($c),+)> for ($($c,)+) {
+            fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
+                #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
+                let ($($c,)+) = self;
+                vec![$(Box::new($c)),+]
+            }
+        }
+    };
+}
+
+/// Calls `$m!` for every tuple arity from 1 to 16.
+macro_rules! tuples {
+    ($m:ident) => {
+        $m!(A);
+        $m!(A, B);
+        $m!(A, B, C);
+        $m!(A, B, C, D);
+        $m!(A, B, C, D, E);
+        $m!(A, B, C, D, E, F);
+        $m!(A, B, C, D, E, F, G);
+        $m!(A, B, C, D, E, F, G, H);
+        $m!(A, B, C, D, E, F, G, H, I);
+        $m!(A, B, C, D, E, F, G, H, I, J);
+        $m!(A, B, C, D, E, F, G, H, I, J, K);
+        $m!(A, B, C, D, E, F, G, H, I, J, K, L);
+        $m!(A, B, C, D, E, F, G, H, I, J, K, L, N);
+        $m!(A, B, C, D, E, F, G, H, I, J, K, L, N, O);
+        $m!(A, B, C, D, E, F, G, H, I, J, K, L, N, O, P);
+        $m!(A, B, C, D, E, F, G, H, I, J, K, L, N, O, P, Q);
+    };
+}
+
+pub(crate) use tuples;
+
+tuples!(tuple_components);
+
+#[cfg(test)]
+mod tests {
+    use laravel::validation::Rule;
+    use serde_json::json;
+
+    use super::*;
+    use crate::model_column::fixtures::Post;
+
+    fn form() -> Form<Post> {
+        Form::new().schema((
+            TextInput::make(Post::TITLE)
+                .required()
+                .placeholder("Hello")
+                .helper_text("Shown in lists")
+                .rule(Rule::max_length(255)),
+            Textarea::make(Post::BODY).label("Content").column_span_full(),
+            TextInput::make(Post::SECRET).password().hidden_on(Operation::Edit),
+            Toggle::make(Post::PUBLISHED).column_span(1),
+            DateTimePicker::make(Post::PUBLISHED_AT),
+            Select::relationship(Post::ID, Post::TITLE),
+        ))
+    }
+
+    #[test]
+    fn fields_serialize_to_open_components() {
+        let schema = serde_json::to_value(form().to_schema()).unwrap();
+        assert_eq!(
+            schema["components"][0],
+            json!({
+                "component": "TextInput",
+                "name": "title",
+                "label": "Title",
+                "required": true,
+                "placeholder": "Hello",
+                "helperText": "Shown in lists",
+            })
+        );
+        assert_eq!(schema["components"][1]["label"], json!("Content"));
+        assert_eq!(schema["components"][1]["columnSpan"], json!("full"));
+        assert_eq!(schema["components"][2]["type"], json!("password"));
+        assert_eq!(schema["components"][2]["hiddenOn"], json!(["edit"]));
+        assert_eq!(schema["components"][3]["component"], json!("Toggle"));
+        assert_eq!(schema["components"][3]["columnSpan"], json!(1));
+        assert_eq!(schema["components"][4]["label"], json!("Published at"));
+        assert_eq!(
+            schema["components"][5]["relationship"],
+            json!({ "titleAttribute": "title" })
+        );
+    }
+
+    #[test]
+    fn hidden_fields_are_not_writable() {
+        let form = form();
+        let all = ["title", "body", "secret", "published", "published_at", "id"];
+        assert_eq!(form.writable(Operation::Create), all);
+        assert!(!form.writable(Operation::Edit).contains(&"secret"));
+        assert_eq!(form.fields().count(), all.len());
+    }
+
+    #[test]
+    fn required_comes_first_in_the_rules() {
+        let form = form();
+        let title = form.fields().next().unwrap();
+        assert!(title.is_required());
+        let rules = title.rules();
+        assert_eq!(rules.len(), 2);
+        assert_eq!(format!("{:?}", rules[0]), format!("{:?}", Rule::required()));
+        assert!(form.fields().nth(1).unwrap().rules().is_empty());
+    }
+
+    #[test]
+    fn components_can_be_listed_as_an_array_or_a_vec() {
+        let form = Form::<Post>::new()
+            .schema([Toggle::make(Post::PUBLISHED)])
+            .schema(vec![
+                Box::new(TextInput::make(Post::TITLE)) as Box<dyn FormComponent<Post>>
+            ]);
+        assert_eq!(form.writable(Operation::Edit), ["published", "title"]);
+    }
+}
