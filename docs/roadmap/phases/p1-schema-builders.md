@@ -1,7 +1,7 @@
 # P1: Schema crate, TypeScript generation, builder core
 
 - **Milestone:** M1
-- **Status:** review
+- **Status:** done (2026-12-02)
 - **Depends on:** P0 (decisions D1–D3, the demo app)
 - **Effort:** 5–7 d
 - **Branch:** `phase/P1`

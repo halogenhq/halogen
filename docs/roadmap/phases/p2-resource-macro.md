@@ -15,14 +15,14 @@ A resource is about 20 lines of Rust:
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.schema([
+        form.schema((
             TextInput::make(Post::title).required().max_length(255),
             Toggle::make(Post::published),
-        ])
+        ))
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns([TextColumn::make(Post::title).searchable().sortable()])
+        table.columns((TextColumn::make(Post::title).searchable().sortable(),))
     }
 }
 ```
