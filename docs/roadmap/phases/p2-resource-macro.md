@@ -1,7 +1,7 @@
 # P2: `#[halogen::resource]` and builder validation
 
 - **Milestone:** M1
-- **Status:** review
+- **Status:** done (2026-12-02)
 - **Depends on:** P1, and the S4 decision
 - **Effort:** 6–9 d
 - **Branch:** `phase/P2`
