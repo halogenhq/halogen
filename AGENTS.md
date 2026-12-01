@@ -75,6 +75,6 @@ Load the relevant skill from `.agents/skills/` before working in its area. Claud
 
 ## Git rules for agents
 
-- Work on the branch the task names (`phase/<P>/<task-id>`). Never commit to `main`. Never push.
+- Work on the branch the task names (`phase/<P>-<task-id>`). Never commit to `main`. Never push.
 - Never modify `~/Workspaces/laravel-rust`, run servers from it, or use port 8000 or its `laravel` database: the maintainer uses them. Reading or copying it is fine. Run E2E servers on a free port such as 8001+.
 - One logical change per commit, with an imperative subject line.

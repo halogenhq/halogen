@@ -34,7 +34,7 @@ Ground rules (also in AGENTS.md, which you must follow):
 const TASK = {
   type: 'object',
   properties: {
-    id: { type: 'string' },
+    id: { type: 'string', description: 'Bare task id such as T1.2, no title' },
     title: { type: 'string' },
     owns: { type: 'array', items: { type: 'string' } },
     instructions: { type: 'string', description: 'The full task text from the spec, verbatim' },
@@ -127,7 +127,7 @@ for (let w = 0; w < plan.waves.length; w++) {
     agent(
       `Implement task ${task.id} (${task.title}) of Halogen phase ${P}.
 ${RULES}
-You are in a fresh git worktree of the repository. First run: git switch -c ${plan.phaseBranch}/${task.id} ${plan.phaseBranch} (or git switch ${plan.phaseBranch}/${task.id} if it exists).
+You are in a fresh git worktree of the repository. First run: git switch -c ${plan.phaseBranch}-${task.id} ${plan.phaseBranch} (or git switch ${plan.phaseBranch}-${task.id} if it exists).
 Read AGENTS.md and ${plan.specPath} (the whole phase, for context) before coding.
 You may edit ONLY these paths: ${task.owns.join(', ')} — plus append-only lines the spec explicitly allows. If you must change anything else, stop and explain in notes instead.
 
@@ -136,7 +136,7 @@ ${task.instructions}
 
 When done, run these checks and fix failures until they pass (or explain why they cannot):
 ${task.verify.map((c) => `- ${c}`).join('\n')}
-Commit with clear imperative messages on branch ${plan.phaseBranch}/${task.id}. Report done=false if acceptance criteria are not met.`,
+Commit with clear imperative messages on branch ${plan.phaseBranch}-${task.id}. Report done=false if acceptance criteria are not met.`,
       { label: `lane:${task.id}`, phase: 'Implement', schema: LANE, isolation: 'worktree' },
     ),
   ))
@@ -210,6 +210,9 @@ phase('Record')
 const doneTasks = lanes.filter((r) => r.done).map((r) => r.task)
 const record = await agent(
   `Record progress for Halogen phase ${P} on branch ${plan.phaseBranch}.
+${RULES}
+Re-run the integration checks first (with the environment above) so the status reflects reality:
+${plan.integrationChecks.map((c) => `- ${c}`).join('\n')}
 You are in a fresh git worktree. Run: git switch ${plan.phaseBranch}
 In ${plan.specPath}: set status "done" for tasks ${JSON.stringify(doneTasks)} only if they are merged on ${plan.phaseBranch} and the latest integration checks passed; otherwise "review" or "blocked" with a one-line reason.
 Set the phase's overall status (in the spec header and in docs/roadmap/README.md's phase table) to "review" if all tasks are done, else "in progress".

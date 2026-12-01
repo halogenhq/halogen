@@ -73,7 +73,7 @@ These are pull requests or issues to open with the framework. Each one removes a
 Each phase runs with the saved workflow `.claude/workflows/halogen-phase.js`:
 
 1. **Plan:** read the phase spec, skip tasks already marked `done`, and order the remaining lanes into waves by dependency.
-2. **Implement:** run one agent per lane, in parallel, each in its own git worktree on branch `phase/<P>/<task>` created from `phase/<P>`. Every lane edits only the files it owns, and runs its own checks before committing.
+2. **Implement:** run one agent per lane, in parallel, each in its own git worktree on branch `phase/<P>-<task>` created from `phase/<P>`. Every lane edits only the files it owns, and runs its own checks before committing.
 3. **Integrate:** merge the lane branches into `phase/<P>`, resolve conflicts, rebuild `dist`, and run the full check suite.
 4. **Review:** three reviewers check the work independently, for correctness, conventions (`AGENTS.md`) and acceptance criteria. A finding is accepted only when a majority agrees.
 5. **Fix:** one round of fixes for accepted findings, then the full checks again.
