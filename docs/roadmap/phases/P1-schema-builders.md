@@ -60,6 +60,7 @@ Replace the hand-written `json!` schema with typed, versioned schema types that 
   - Switch to `schema.gen.ts`.
   - Add a component registry that resolves `component` names through `import.meta.glob('./fields/*.tsx')`, falling back to an "unknown component" notice.
   - Turn `resource-form.tsx` into a renderer over `Form.components`.
+  - Apply D4: add `oxlint` and `oxfmt` dev dependencies and the npm scripts `lint`, `format` and `check`. Format the whole package once, and add `npm run check` to `.github/workflows/assets.yml`.
 - **Acceptance:**
   - `types:check` and `build` pass.
   - The E2E flow from the spike still works on the demo app (port 8001+).
