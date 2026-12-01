@@ -55,17 +55,13 @@ Load the relevant skill from `.agents/skills/` before working in its area. Claud
 
 ## Naming conventions (decided; do not invent alternatives)
 
-| Area | Convention |
-|---|---|
-| Handler modules | Resource-oriented. Actions are named `index`, `show`, `create`, `store`, `edit`, `update`, `destroy`. Auth handlers are `show_login`, `login`, `logout`. An operation that doesn't fit becomes a new resource module, not a custom verb. |
-| Middleware | Framework names: `HandleInertiaRequests`, `Authenticate`, `RedirectIfAuthenticated`. File names are snake_case. |
-| Rust API | Filament concepts with Rust casing: `Resource`, `Panel`, `TextInput::make(Post::title)`, `can_view_any`, `can_create`. Predicates start with `is_`, `has_`, `can_` or `should_`. Boxed trait objects get a `Box*` prefix (`BoxAbility`). Opt-outs use a `without_*` prefix (`without_login`). |
-| Policies | Panel access is a required `#[policy]` method, for example `Panel::new(AdminPolicy::view_panel)`. |
-| Schema JSON keys | camelCase, using Filament's names: `modelLabel`, `pluralModelLabel`, `navigationLabel`, `navigationIcon`, `recordTitleAttribute`, `toggleable`, `searchable`, `sortable`, `hiddenOn`, `visibleWhen`. |
-| Query string | `search`, `sort=-column`, `filter[name]=value`, `page`, `per_page`. |
-| Inertia pages | PascalCase under `Halogen/`, for example `Halogen/Resources/Index`, `Halogen/Auth/Login`, `Halogen/Error`. |
-| React files | Pages are PascalCase (`pages/Resources/Index.tsx`). Components, layouts and hooks are kebab-case, as in shadcn and the Laravel React starter kit (`app-sidebar.tsx`, `app-layout.tsx`, `use-flash-toast.ts`). Prefer Inertia's `<Form>`. |
-| Flash | `inertia::flash("toast", { type: "success" | "error", message })`. |
+`docs/roadmap/decisions.md` → **D6** is the full table, with the sources it was checked against. The essentials:
+
+- **Rust:** snake_case modules, fns and files. UpperCamelCase types named after Filament concepts (`Panel`, `Resource`, `TextInput`). Builder modifiers are Filament method names in snake_case (`max_length`, `hidden_on`). Predicates start with `is_`, `has_`, `can_` or `should_`. Opt-outs start with `without_`. Boxed trait objects start with `Box`.
+- **Laravel for Rust:** handler actions `index`, `show`, `create`, `store`, `edit`, `update`, `destroy` (auth: `show_login`, `login`, `logout`). Framework middleware names (`HandleInertiaRequests`, `Authenticate`, `RedirectIfAuthenticated`). Commands `make:*` and `halogen:*`. Laravel resource URLs with kebab-case segments.
+- **JSON:** Halogen's schema and props use camelCase with Filament property names (`modelLabel`, `recordTitleAttribute`, `recordRouteKeyName`, `canCreate`). Record attributes keep their column names. Framework JSON (the paginator) is left as is. The query string is snake_case: `search`, `sort=-col`, `filter[x]`, `page`, `per_page`.
+- **Frontend:** Inertia components and page files are PascalCase (`Halogen/Resources/Index` → `pages/Resources/Index.tsx`). Components, layouts, hooks and lib files are kebab-case (`app-sidebar.tsx`, `use-flash-toast.ts`). Use named exports, except for pages and layouts. Types live in `types/*.ts`, with `types/global.d.ts` and the generated `types/schema.gen.ts`. Flash uses `inertia::flash("toast", { type, message })`.
+- **Repo:** Markdown files are lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE` and `SKILL`. Branches are lowercase (`phase/p1-t1.2`). Commit subjects are imperative.
 
 ## Code style
 
@@ -75,6 +71,6 @@ Load the relevant skill from `.agents/skills/` before working in its area. Claud
 
 ## Git rules for agents
 
-- Work on the branch the task names (`phase/<P>-<task-id>`). Never commit to `main`. Never push.
+- Work on the branch the task names (`phase/<p>-<task-id>`, lowercase). Never commit to `main`. Never push.
 - Never modify `~/Workspaces/laravel-rust`, run servers from it, or use port 8000 or its `laravel` database: the maintainer uses them. Reading or copying it is fine. Run E2E servers on a free port such as 8001+.
 - One logical change per commit, with an imperative subject line.
