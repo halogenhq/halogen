@@ -1,0 +1,10 @@
+[package]
+name = "halogen-schema"
+description = "Versioned UI schema types for the Halogen admin panel. Under development; not ready for use."
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true

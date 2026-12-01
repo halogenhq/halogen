@@ -1,0 +1,10 @@
+[package]
+name = "halogen"
+description = "Type-safe admin panel framework for Laravel for Rust. Under development; not ready for use."
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
