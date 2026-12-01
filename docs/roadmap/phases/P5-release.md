@@ -1,0 +1,41 @@
+# P5: Generator, install command, docs, release 0.1.0
+
+- **Milestone:** M1
+- **Status:** todo
+- **Depends on:** P3, P4
+- **Effort:** 4–6 d
+- **Branch:** `phase/P5`
+- **Mode:** three lanes in wave 1, then a maintainer-driven release step
+
+## Wave 1
+
+### T5.1 `make:admin-resource` (lane A): todo
+
+- **Owns:** `crates/halogen/src/console/**`
+- **Do:**
+  - Add `#[laravel::console::command("make:admin-resource")]` with `{model} --generate`. It writes `src/admin/resources/<plural>.rs` and registers the resource in `src/admin/mod.rs`.
+  - With `--generate`, read `conn.schema().columns(table)` to choose fields and columns: text → `TextInput`, bool → `Toggle`, timestamp → `DateTimePicker`, `*_id` → `Select::relationship`. Skip `password` and token columns.
+  - Never overwrite without `--force`.
+- **Acceptance:** run in `examples/demo` for a new `Tag` model, the generated resource compiles and passes a smoke test.
+
+### T5.2 `halogen:install` (lane B): todo
+
+- **Owns:** `crates/halogen/src/console/install.rs`
+- **Do:** scaffold `src/admin/mod.rs` (the panel), `src/policies/admin.rs` (`AdminPolicy::view_panel`), and the provider line in `src/app.rs`, or print the exact snippet when the file can't be edited safely. The command is idempotent.
+- **Acceptance:** a fresh skeleton runs `halogen:install`, `make:admin-resource User --generate` and `cargo run`, and has a working panel.
+
+### T5.3 README and getting started (lane C): todo
+
+- **Owns:** `README.md`, `crates/*/README.md`, `docs/getting-started.md`
+- **Do:** cover install, panel and policy, the first resource, fields and columns available in v0.1, customisation limits, the versioning policy (caret on laravel-rust, schema `v`), and contributing (Node only for `packages/react`).
+- **Acceptance:** a newcomer follows only the README and gets a working panel. Verify this by running the steps in a scratch copy of the skeleton.
+
+## Wave 2: release (maintainer + 1 agent)
+
+- Bump to `0.1.0`.
+- Write `CHANGELOG.md`.
+- Run `cargo package` for each crate.
+- Publish in order: schema, macros, halogen.
+- Tag `v0.1.0`.
+- Optionally publish `@halogenhq/react` as `0.1.0` to npm (types and the eject base).
+- Post the announcement (maintainer).
