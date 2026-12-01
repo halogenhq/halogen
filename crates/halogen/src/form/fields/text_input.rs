@@ -96,3 +96,56 @@ impl<M> TextInput<M> {
 
 field!(TextInput);
 text_rules!(TextInput);
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::form::FormComponent;
+    use crate::model_column::fixtures::Post;
+
+    fn schema(input: TextInput<Post>) -> Value {
+        serde_json::to_value(FormComponent::<Post>::to_schema(&input)).unwrap()
+    }
+
+    fn rules(input: TextInput<Post>) -> Vec<String> {
+        input.field.rules().iter().map(|rule| format!("{rule:?}")).collect()
+    }
+
+    #[test]
+    fn variants_set_the_input_type_or_keyboard() {
+        assert_eq!(schema(TextInput::new(Post::TITLE).email())["type"], json!("email"));
+        assert_eq!(
+            schema(TextInput::new(Post::SECRET).password())["type"],
+            json!("password")
+        );
+        let tel = schema(TextInput::new(Post::TITLE).tel());
+        assert_eq!((tel.get("type"), &tel["inputMode"]), (None, &json!("tel")));
+        let url = schema(TextInput::new(Post::BODY).url());
+        assert_eq!((url.get("type"), &url["inputMode"]), (None, &json!("url")));
+    }
+
+    #[test]
+    fn variants_validate_what_they_ask_for() {
+        let debug = |rule: Rule| format!("{rule:?}");
+        assert_eq!(rules(TextInput::new(Post::TITLE).email()), [debug(Rule::email())]);
+        assert_eq!(
+            rules(TextInput::new(Post::TITLE).url()),
+            [debug(Rule::url(["http", "https"]))]
+        );
+        assert_eq!(
+            rules(TextInput::new(Post::TITLE).tel()),
+            [debug(Rule::regex(TEL).unwrap())]
+        );
+        assert!(rules(TextInput::new(Post::SECRET).password()).is_empty());
+    }
+
+    #[test]
+    fn length_limits_are_hinted_to_the_browser() {
+        let title = schema(TextInput::new(Post::TITLE).max_length(255).min_length(3));
+        assert_eq!((&title["maxLength"], &title["minLength"]), (&json!(255), &json!(3)));
+        assert_eq!(title.get("nullable"), None);
+        assert_eq!(schema(TextInput::new(Post::BODY))["nullable"], json!(true));
+    }
+}
