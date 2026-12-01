@@ -60,5 +60,8 @@ jobs:
       - run: cargo test --workspace --exclude demo
       - name: Run the demo host's feature tests against Postgres
         run: cargo test -p demo
-      - run: cargo package -p halogen --locked
+      - name: Package halogen against the local halogen-schema
+        # Packaging both crates in one call verifies halogen against this halogen-schema, not the one
+        # on crates.io, which may be an older release of the same version.
+        run: cargo package -p halogen-schema -p halogen --locked
         if: matrix.laravel == 'latest'
