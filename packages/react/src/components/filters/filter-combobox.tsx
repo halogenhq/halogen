@@ -1,7 +1,9 @@
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import {
+    EMPTY_OPTION,
     placeholder,
+    searchesServer,
     selectOptions,
     toList,
     type FilterOption,
@@ -18,7 +20,6 @@ import {
     ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { useTranslator } from '@/lib/i18n';
-import type { Filter } from '@/types';
 
 const optionProps = {
     itemToStringLabel: (option: FilterOption) => option.label,
@@ -30,18 +31,22 @@ const optionProps = {
 const DEBOUNCE_MS = 200;
 
 /**
- * A `searchable` select filter: a button that opens a search over its choices. A relationship filter whose options
- * the page doesn't carry searches the related records on the server as the user types, and loads the first ones when
- * it opens.
+ * A `searchable` select filter: a button that opens a search over its choices. A relationship filter searches the
+ * related records on the server as the user types. One whose options the page doesn't carry loads the first ones
+ * when it opens, and one that preloads them shows those until the user searches.
  */
 export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: FilterProps) {
     const t = useTranslator();
     const multiple = filter.multiple === true;
     const remote = searchesServer(filter);
+    const preloaded = filter.options !== undefined;
     const url = `${optionsUrl}/filters/${encodeURIComponent(filter.name)}/options`;
     const found = useFoundOptions(remote ? url : null);
     const local = selectOptions(filter, t);
-    const options = remote ? [...local, ...found.options] : local;
+    const searching = remote && (!preloaded || Boolean(found.term));
+    const options = searching ? [...local.filter((option) => option.value === EMPTY_OPTION), ...found.options] : local;
+    // A preloaded filter shows its preloaded options for no search, which the server needn't find again.
+    const search = (text: string) => found.search(preloaded && text === '' ? null : text);
     const chosen = toList(value).map((key) => ({ value: key, label: labels[key] ?? key }));
     const all: FilterOption = { value: '', label: placeholder(filter, t) };
     const shown = chosen.map((option) => option.label).join(', ') || all.label;
@@ -81,10 +86,10 @@ export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: 
         ...optionProps,
         filter: remote ? null : undefined,
         onOpenChange: (open: boolean) => {
-            if (open) found.search('');
+            if (open) search('');
         },
         onInputValueChange: (text: string, details: { reason: string }) => {
-            if (details.reason === 'input-change' || details.reason === 'input-clear') found.search(text);
+            if (details.reason === 'input-change' || details.reason === 'input-clear') search(text);
         },
     };
 
@@ -118,12 +123,13 @@ export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: 
     );
 }
 
-/** Whether a filter searches the related records on the server: a relationship filter without the page's options. */
-function searchesServer(filter: Filter) {
-    return filter.relationship !== undefined && filter.options === undefined;
-}
-
-type Found = { options: FilterOption[]; status: 'idle' | 'loading' | 'failed'; search: (text: string) => void };
+type Found = {
+    options: FilterOption[];
+    status: 'idle' | 'loading' | 'failed';
+    /** The latest search, or `null` before any or once it is cleared. */
+    term: string | null;
+    search: (text: string | null) => void;
+};
 
 /** The related records that the filter-options endpoint at `url` finds for the latest search. */
 function useFoundOptions(url: string | null): Found {
@@ -157,5 +163,5 @@ function useFoundOptions(url: string | null): Found {
         };
     }, [url, search]);
 
-    return { options, status, search: setSearch };
+    return { options, status, term: search, search: setSearch };
 }

@@ -1,5 +1,5 @@
 import { FilterCombobox } from '@/components/filters/filter-combobox';
-import { FilterSelect, selectOptions, type FilterProps } from '@/components/filters/filter-select';
+import { FilterSelect, searchesServer, selectOptions, type FilterProps } from '@/components/filters/filter-select';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -9,7 +9,6 @@ import { useTranslator } from '@/lib/i18n';
 export function SelectFilter(props: FilterProps) {
     const t = useTranslator();
     const { filter } = props;
-    if (filter.searchable === true || (filter.relationship !== undefined && filter.options === undefined))
-        return <FilterCombobox {...props} />;
+    if (filter.searchable === true || searchesServer(filter)) return <FilterCombobox {...props} />;
     return <FilterSelect {...props} options={selectOptions(filter, t)} />;
 }

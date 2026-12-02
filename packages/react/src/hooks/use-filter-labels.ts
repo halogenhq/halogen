@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { selectOptions, toList, type FilterOption } from '@/components/filters/filter-select';
+import { searchesServer, selectOptions, toList, type FilterOption } from '@/components/filters/filter-select';
 import { ternaryOptions } from '@/components/filters/ternary-filter';
 import { useTranslator } from '@/lib/i18n';
 import type { Filter, FilterValue } from '@/types';
@@ -20,7 +20,7 @@ export function useFilterLabels(filters: Filter[], values: Record<string, Filter
     for (const filter of filters) {
         const options = filter.component === 'TernaryFilter' ? ternaryOptions(filter, t) : selectOptions(filter, t);
         labels[filter.name] = { ...fetched[filter.name], ...Object.fromEntries(options.map(toEntry)) };
-        if (filter.relationship === undefined || filter.options !== undefined) continue;
+        if (!searchesServer(filter)) continue;
         const unknown = toList(values[filter.name]).filter((value) => !(value in labels[filter.name]));
         if (unknown.length) missing[filter.name] = unknown;
     }

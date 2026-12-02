@@ -99,6 +99,14 @@ export function toList(value: FilterValue | undefined): string[] {
 }
 
 /**
+ * Whether a relationship filter searches the related records on the server: one whose options the page doesn't carry,
+ * or a `searchable` one, whose preloaded options are only its first choices.
+ */
+export function searchesServer(filter: Filter) {
+    return filter.relationship !== undefined && (filter.options === undefined || filter.searchable === true);
+}
+
+/**
  * A select filter's options that the page carries, which the server sends as labels keyed by value, after the choice
  * that keeps the records without a value when the filter has one.
  */
