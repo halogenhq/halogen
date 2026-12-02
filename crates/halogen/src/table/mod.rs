@@ -9,6 +9,7 @@ mod pagination;
 pub use column::Column;
 pub(crate) use column::column;
 pub use columns::badge_column::BadgeColumn;
+pub use columns::Color;
 pub use columns::boolean_column::BooleanColumn;
 pub use columns::date_column::DateColumn;
 pub use columns::text_column::TextColumn;
