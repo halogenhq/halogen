@@ -1,5 +1,6 @@
 //! Form fields, one module per field type.
 
+pub mod checkbox;
 pub mod date_time_picker;
 pub mod number_input;
 pub mod relation;

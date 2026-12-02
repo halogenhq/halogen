@@ -28,6 +28,7 @@ macro_rules! builtin {
     };
 }
 
+mod checkbox;
 mod date_time_picker;
 mod field;
 mod number_input;
@@ -36,6 +37,7 @@ mod text_input;
 mod textarea;
 mod toggle;
 
+pub use checkbox::Checkbox;
 pub use date_time_picker::DateTimePicker;
 pub use field::{ColumnSpan, FieldBase};
 pub use number_input::NumberInput;
@@ -59,6 +61,7 @@ pub enum BuiltinComponent {
     Toggle(Toggle),
     DateTimePicker(DateTimePicker),
     NumberInput(NumberInput),
+    Checkbox(Checkbox),
 }
 
 impl From<BuiltinComponent> for Component {

@@ -77,11 +77,11 @@ pub trait Searchable {}
 impl Searchable for String {}
 impl Searchable for Option<String> {}
 
-/// A column type that `Toggle` and `BooleanColumn` can show.
+/// A column type that `Toggle`, `Checkbox` and `BooleanColumn` can show.
 #[diagnostic::on_unimplemented(
     message = "a boolean component can't show a column of type `{Self}`",
     label = "this column isn't `bool`",
-    note = "`Toggle` and `BooleanColumn` take a `bool` column"
+    note = "`Toggle`, `Checkbox` and `BooleanColumn` take a `bool` column"
 )]
 pub trait Boolean {}
 

@@ -1,4 +1,4 @@
-use halogen::form::{DateTimePicker, Form, NumberInput, Operation, Select, TextInput, Textarea, Toggle};
+use halogen::form::{Checkbox, DateTimePicker, Form, NumberInput, Operation, Select, TextInput, Textarea, Toggle};
 use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
 
@@ -37,6 +37,7 @@ impl PostResource {
                 .min(1)
                 .max(600)
                 .helper_text("In minutes."),
+            Checkbox::new(Post::featured).helper_text("Pin the post to the top of the home page."),
         ))
     }
 

@@ -1,6 +1,7 @@
 import { formDataToObject, type FormDataConvertible } from '@inertiajs/core';
 import { cn } from 'cn';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import * as checkbox from '@/components/fields/checkbox';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import * as numberInput from '@/components/fields/number-input';
 import * as select from '@/components/fields/select';
@@ -127,6 +128,8 @@ function BuiltinField({
             return <dateTimePicker.DateTimePickerField component={component} value={value} error={error} />;
         case 'NumberInput':
             return <numberInput.NumberInputField component={component} value={value} error={error} />;
+        case 'Checkbox':
+            return <checkbox.CheckboxField component={component} value={value} error={error} />;
         default:
             return unreachable(component);
     }
@@ -167,6 +170,8 @@ function transform(component: BuiltinComponent, value: FormDataConvertible) {
             return dateTimePicker.transform(component, value);
         case 'NumberInput':
             return numberInput.transform(component, value);
+        case 'Checkbox':
+            return checkbox.transform(component, value);
         default:
             return unreachable(component);
     }
