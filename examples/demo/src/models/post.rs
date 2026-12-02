@@ -23,6 +23,7 @@ pub struct Post {
     #[default]
     pub tags: Json<Vec<String>>,
     pub expires_on: Option<civil::Date>,
+    pub starts_on: Option<civil::Date>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

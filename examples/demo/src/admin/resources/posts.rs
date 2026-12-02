@@ -33,6 +33,7 @@ impl PostResource {
                 .off_label("Hidden"),
             DateTimePicker::new(Post::published_at),
             DateTimePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
+            halogen::form::DatePicker::new(Post::starts_on).min_date(laravel::time::civil::date(2020, 1, 1)),
         ))
     }
 
