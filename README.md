@@ -16,7 +16,7 @@ You declare resources in Rust with fluent builders bound to your models' typed c
 - [Versioning](#versioning)
 - [Contributing](#contributing)
 
-For a longer walkthrough that adds a second resource with a relationship, filters and extra validation, read [Getting started](docs/getting-started.md).
+For a longer walkthrough that adds a second resource with a relationship, filters and extra validation, read [Getting started](docs/getting-started.md). [Testing](docs/testing.md) shows how to test a panel from your feature tests.
 
 ## Requirements
 
