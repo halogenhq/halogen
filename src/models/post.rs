@@ -23,6 +23,9 @@ pub struct Post {
     #[default]
     pub tags: Json<Vec<String>>,
     pub expires_on: Option<civil::Date>,
+    /// One of `public`, `members` and `private`: the post form's radio options.
+    #[default]
+    pub visibility: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

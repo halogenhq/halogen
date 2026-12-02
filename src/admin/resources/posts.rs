@@ -1,4 +1,4 @@
-use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle};
+use halogen::form::{DateTimePicker, Form, Operation, Radio, Select, TextInput, Textarea, Toggle};
 use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
 
@@ -33,6 +33,14 @@ impl PostResource {
                 .off_label("Hidden"),
             DateTimePicker::new(Post::published_at),
             DateTimePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
+            Radio::new(Post::visibility)
+                .options([
+                    ("public", "Public"),
+                    ("members", "Members only"),
+                    ("private", "Private"),
+                ])
+                .default("public")
+                .inline(),
         ))
     }
 
