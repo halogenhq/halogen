@@ -1,4 +1,4 @@
-use halogen::form::{Form, Operation, TextInput};
+use halogen::form::{Form, Operation, Password, TextInput};
 use halogen::table::{DateColumn, Table, TernaryFilter, TextColumn};
 
 use crate::models::{User, UserPolicy};
@@ -9,10 +9,11 @@ impl UserResource {
         form.schema((
             TextInput::new(User::name).required().max_length(255),
             TextInput::new(User::email).email().required().unique(),
-            TextInput::new(User::password)
-                .password()
+            Password::new(User::password)
+                .revealable()
                 .required_on(Operation::Create)
-                .min_length(8),
+                .min_length(8)
+                .visible_on(Operation::Edit),
         ))
     }
 
