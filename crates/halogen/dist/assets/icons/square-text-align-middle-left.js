@@ -1,0 +1,1 @@
+import{s as e}from"../app-mXgsbJRg.js";var t={name:`square-text-align-middle-left`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`,key:`afitv7`}],[`path`,{d:`M7 10h8`,key:`x26qi9`}],[`path`,{d:`M7 14h3`,key:`sr585a`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

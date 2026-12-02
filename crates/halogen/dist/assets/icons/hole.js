@@ -1,0 +1,1 @@
+import{s as e}from"../app-mXgsbJRg.js";var t={name:`hole`,size:24,node:[[`path`,{d:`M2.57 14a10 6 0 0 1 18.86 0`,key:`u9eylu`}],[`ellipse`,{cx:`12`,cy:`12`,rx:`10`,ry:`6`,key:`swdkt4`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

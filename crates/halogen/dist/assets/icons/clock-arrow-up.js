@@ -1,0 +1,1 @@
+import{s as e}from"../app-mXgsbJRg.js";var t={name:`clock-arrow-up`,size:24,node:[[`path`,{d:`M12 6v6l2.229 1.114`,key:`141idg`}],[`path`,{d:`M18 15v6`,key:`9wciyi`}],[`path`,{d:`m21 18-3-3-3 3`,key:`q3l900`}],[`path`,{d:`M21.92 13.265a10 10 0 10-8.073 8.565`,key:`dmukqb`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

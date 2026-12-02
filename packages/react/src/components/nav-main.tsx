@@ -1,15 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
-import {
-    FileTextIcon,
-    FolderIcon,
-    LayoutGridIcon,
-    type LucideIcon,
-    MegaphoneIcon,
-    NewspaperIcon,
-    ShieldIcon,
-    TagIcon,
-    UsersIcon,
-} from 'lucide-react';
+import { FileTextIcon, LayoutGridIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Icon } from '@/components/icon';
 import {
     SidebarGroup,
     SidebarGroupLabel,
@@ -17,19 +9,9 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import type { Icon, NavigationItem } from '@/types';
+import type { NavigationItem } from '@/types';
 
-const icons: Partial<Record<Icon, LucideIcon>> = {
-    users: UsersIcon,
-    'file-text': FileTextIcon,
-    folder: FolderIcon,
-    megaphone: MegaphoneIcon,
-    newspaper: NewspaperIcon,
-    shield: ShieldIcon,
-    tag: TagIcon,
-};
-
-type NavLink = { url: string; label: string; icon: LucideIcon; active: boolean };
+type NavLink = { url: string; label: string; icon: ReactNode; active: boolean };
 
 /** Whether `url` matches an item's `activePattern`, in which `*` matches any run of characters. */
 function matches(pattern: string, url: string): boolean {
@@ -47,10 +29,10 @@ export function NavMain() {
     const link = (item: NavigationItem): NavLink => ({
         url: item.url,
         label: item.label,
-        icon: (item.icon && icons[item.icon]) || FileTextIcon,
+        icon: item.icon ? <Icon name={item.icon} /> : <FileTextIcon />,
         active: matches(item.activePattern, url),
     });
-    const dashboard: NavLink = { url: path, label: 'Dashboard', icon: LayoutGridIcon, active: url === path };
+    const dashboard: NavLink = { url: path, label: 'Dashboard', icon: <LayoutGridIcon />, active: url === path };
     // The Dashboard leads the unlabelled group, which holds the items without a group.
     const groups = [
         {
@@ -73,7 +55,7 @@ export function NavMain() {
                             tooltip={item.label}
                             render={<Link href={item.url} prefetch />}
                         >
-                            <item.icon />
+                            {item.icon}
                             <span>{item.label}</span>
                         </SidebarMenuButton>
                     </SidebarMenuItem>

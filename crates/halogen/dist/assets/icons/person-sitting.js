@@ -1,0 +1,1 @@
+import{s as e}from"../app-mXgsbJRg.js";var t={name:`person-sitting`,size:24,node:[[`path`,{d:`M13 18h-2.959a3 3 0 01-2.959-2.507L6 9`,key:`541f0k`}],[`path`,{d:`M17 21v-6a1 1 0 00-1-1h-4.153a1 1 0 01-.986-.836L10 8`,key:`1nnru6`}],[`circle`,{cx:`10`,cy:`4`,r:`1`,fill:`currentColor`,key:`1x4mwr`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
