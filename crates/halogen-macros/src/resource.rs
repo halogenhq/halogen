@@ -611,22 +611,26 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         if page.current_page() > page.last_page() {
                             page = numbered_page(&builder, per_page, ::core::option::Option::Some(page.last_page())).await?;
                         }
-                        let (rows, can, record_urls) = rows(user, table, page.items(), &shown, row).await?;
+                        let (rows, can, record_urls, record_actions) =
+                            rows(user, table, &resource.record_actions, page.items(), &shown, row).await?;
                         let mut rows = rows.into_iter();
                         ::core::result::Result::Ok(::halogen::IndexRecords {
                             records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
                             can,
                             record_urls,
+                            record_actions,
                         })
                     }
                     ::halogen::table::PaginationMode::Cursor => {
                         let page = cursor_page(builder, per_page).await?;
-                        let (rows, can, record_urls) = rows(user, table, page.items(), &shown, row).await?;
+                        let (rows, can, record_urls, record_actions) =
+                            rows(user, table, &resource.record_actions, page.items(), &shown, row).await?;
                         let mut rows = rows.into_iter();
                         ::core::result::Result::Ok(::halogen::IndexRecords {
                             records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
                             can,
                             record_urls,
+                            record_actions,
                         })
                     }
                 }
@@ -648,11 +652,12 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             }
 
             /// The rows of a page's records, with the values of the `shown` relation columns, what
-            /// the user may do to each, and where the rows that the table gives a URL of their own
-            /// lead, by route key.
+            /// the user may do to each, where the rows that the table gives a URL of their own lead,
+            /// and what each record action is on each, by route key.
             async fn rows(
                 user: &#user,
                 table: &::halogen::table::Table<ResourceModel>,
+                actions: &::halogen::action::Actions<#resource>,
                 records: &[ResourceModel],
                 shown: &[&str],
                 row: impl Fn(&ResourceModel, Value) -> #index_row,
@@ -660,10 +665,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ::std::vec::Vec<#index_row>,
                 ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
                 ::std::collections::BTreeMap<::std::string::String, ::core::option::Option<::std::string::String>>,
+                ::std::collections::BTreeMap<
+                    ::std::string::String,
+                    ::std::collections::BTreeMap<::std::string::String, ::halogen::schema::RecordActionState>,
+                >,
             )> {
                 let mut rows = ::std::vec::Vec::with_capacity(records.len());
                 let mut can = ::std::collections::BTreeMap::new();
                 let mut urls = ::std::collections::BTreeMap::new();
+                let mut states = ::std::collections::BTreeMap::new();
                 for model in records {
                     let mut record = to_json(model)?;
                     let key = route_key(&record)?;
@@ -679,10 +689,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             urls.insert(key.clone(), ::core::option::Option::None);
                         }
                     }
+                    states.insert(key.clone(), actions.states(user, model).await?);
                     can.insert(key, abilities(user, model).await?);
                     rows.push(row(model, record));
                 }
-                ::core::result::Result::Ok((rows, can, urls))
+                ::core::result::Result::Ok((rows, can, urls, states))
             }
 
             /// What the user may do to the record: `view`, `update` and `delete`, as the policy allows.

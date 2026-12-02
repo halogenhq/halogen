@@ -35,6 +35,7 @@ pub async fn index<U: PanelUser>(
         records,
         can,
         record_urls,
+        record_actions,
     } = resource.index(&user, query.clone()).await?;
     Ok(inertia::render(
         "Halogen/Resources/Index",
@@ -43,6 +44,7 @@ pub async fn index<U: PanelUser>(
             records => records,
             can => can,
             recordUrls => record_urls,
+            recordActions => record_actions,
             query => query,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
         },

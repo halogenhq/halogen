@@ -197,6 +197,9 @@ pub struct IndexRecords {
     /// Where the rows that the table's `record_url` gives a URL lead, by route key: `None` for a row
     /// that isn't a link. Any other row links to its record's page.
     pub record_urls: BTreeMap<String, Option<String>>,
+    /// What each record action is on each record of the page, by route key and then by action
+    /// name. A record that hides an action has no state for it.
+    pub record_actions: BTreeMap<String, BTreeMap<String, schema::RecordActionState>>,
 }
 
 /// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]
