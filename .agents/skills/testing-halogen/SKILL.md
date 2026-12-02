@@ -38,6 +38,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
    - `list-visits.mjs` covers the icon chunks, the table's partial reloads and cache-tag invalidation, after `migrate:fresh --seed`.
    - `passwords.mjs` covers the User form's password input across a server error and saves, after `migrate:fresh --seed`.
    - `responsive-grid.mjs` covers the Post form's responsive grid at widths on both sides of `md`, after `migrate:fresh --seed`.
+   - `accessibility.mjs` runs axe-core (from `packages/react/node_modules`) on the login, list, create, edit and View pages in light and dark mode, and covers the skip link, focus after visits, failed saves, dialogs and deletes, after `migrate:fresh --seed`.
 
    Run one with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/<name>.mjs`.
 6. Stop only the server you started.
