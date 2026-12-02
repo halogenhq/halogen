@@ -38,6 +38,7 @@ impl PostResource {
             .filters((
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::published_at).name("scheduled"),
+                halogen::table::SelectFilter::relationship(Post::user_id, User::name).label("Author"),
             ))
     }
 }
