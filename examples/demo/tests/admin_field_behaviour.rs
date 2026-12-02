@@ -137,6 +137,12 @@ async fn a_field_a_user_may_not_change_is_read_only_and_never_written(app: Appli
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.reviewer_id, Some(contributor.id));
+    // A read-only select shows its choice from the option labels, so its options stay closed.
+    app.halogen()
+        .options::<PostResource>("reviewer_id")
+        .acting_as(&contributor)
+        .await
+        .assert_forbidden();
 
     let owner = User::factory().create().await?;
     let owned = create!(Post::factory() { user: &owner, title: "Owned" }).await?;
@@ -147,6 +153,11 @@ async fn a_field_a_user_may_not_change_is_read_only_and_never_written(app: Appli
         .await
         .assert_halogen();
     assert!(edit.form_field("reviewer_id").get("readOnly").is_none());
+    app.halogen()
+        .options::<PostResource>("reviewer_id")
+        .acting_as(&owner)
+        .await
+        .assert_ok();
     app.halogen()
         .update::<PostResource>(owned.id, json!({ "title": "Owned", "reviewer_id": owner.id }))
         .acting_as(&owner)

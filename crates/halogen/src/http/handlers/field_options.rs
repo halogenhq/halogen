@@ -13,10 +13,10 @@ use crate::schema::SelectOption;
 ///   panel, whose query scope the options keep to.
 /// - A select whose options depend on another field's (see
 ///   [`Select::options_from`](crate::form::Select::options_from)) gets them for that field's value:
-///   `?parent=3`. The user must be allowed to `view_any` or `create` the resource's records, and to
-///   see the field.
+///   `?parent=3`. The user must be allowed to `view_any` or `create` the resource's records.
 ///
-/// Any other field is a `404`.
+/// A field hidden from the user (`visible_to`), or a relationship select they may not change
+/// (`editable_by`), is a `403`. Any other field is a `404`.
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -30,7 +30,15 @@ pub async fn index<U: PanelUser>(
             .map(|(_, value)| value.trim().to_owned())
             .filter(|value| !value.is_empty())
     };
+    let (_, access) = resource.form_for(&user).await?;
+    if access.is_hidden(&field) {
+        return Err(laravel::abort(403));
+    }
     if resource.relationships().iter().any(|(name, _)| *name == field) {
+        // A read-only select shows its choice from the page's option labels and never searches.
+        if access.is_read_only(&field) {
+            return Err(laravel::abort(403));
+        }
         let Some(related) = panel.related(&user, &**resource, &field).await? else {
             return Err(laravel::abort(403));
         };
@@ -40,10 +48,6 @@ pub async fn index<U: PanelUser>(
         return Ok(Json(options));
     }
     if !resource.can_view_any(&user).await? && !resource.can_create(&user).await? {
-        return Err(laravel::abort(403));
-    }
-    let (_, access) = resource.form_for(&user).await?;
-    if access.is_hidden(&field) {
         return Err(laravel::abort(403));
     }
     let parent = query("parent").map_or(Value::Null, Value::String);
