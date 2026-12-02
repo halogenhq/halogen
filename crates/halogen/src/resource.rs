@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -15,12 +16,37 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 
 /// A model managed by a panel, which `#[halogen::resource]` implements.
 ///
-/// Every method checks the policy: `view_any` for `index`, `create` for `store`, `update` for
-/// `show` (which backs the edit page) and `update`, and `delete` for `destroy` and for each record
-/// of `destroy_many`.
+/// Every method that reads or writes the model's records checks the policy: `view_any` for `index`,
+/// `create` for `store`, `update` for `show` (which backs the edit page) and `update`, and `delete`
+/// for `destroy` and for each record of `destroy_many`. The relationship methods read the related
+/// models' records, which the panel authorizes with those models' resources.
 pub trait Resource<U>: Send + Sync + 'static {
     fn slug(&self) -> &str;
     fn schema(&self) -> schema::Resource;
+
+    /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
+    fn model(&self) -> TypeId;
+
+    /// The form's relationship selects: each one's field, with its related model's `TypeId`.
+    fn relationships(&self) -> Vec<(&'static str, TypeId)>;
+
+    /// The options of the relationship select on `field`: at most
+    /// [`OPTIONS_LIMIT`](crate::form::fields::relation::OPTIONS_LIMIT) related records whose title
+    /// contains `search`, ordered by title. None when `field` isn't a relationship select.
+    fn relationship_options<'a>(
+        &'a self,
+        field: &'a str,
+        search: Option<&'a str>,
+    ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
+
+    /// The option of the related record whose key is `value`, the value of the relationship select
+    /// on `field`. None when there is no such record.
+    fn relationship_option<'a>(
+        &'a self,
+        field: &'a str,
+        value: &'a Value,
+    ) -> BoxFuture<'a, Option<schema::SelectOption>>;
+
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Value>;
@@ -92,6 +118,16 @@ pub fn parse_key<K: DeserializeOwned>(key: &str) -> laravel::Result<K> {
     serde_json::from_value(Value::String(key.to_owned()))
         .or_else(|_| serde_json::from_str(key))
         .map_err(|_| laravel::abort(404))
+}
+
+/// Decodes a record's key from its JSON value, such as a foreign key in a record, into its type.
+/// A key that a URL segment would carry as text, such as `"42"` for an `i64`, decodes too.
+pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
+    match value {
+        Value::Null => None,
+        Value::String(text) => parse_key(text).ok(),
+        value => serde_json::from_value(value.clone()).ok(),
+    }
 }
 
 /// A table's search, sort, filters and page, read from a query string such as
@@ -224,6 +260,16 @@ mod tests {
         for bad in ["abc", "4.2", "", "99999999999999999999"] {
             assert_eq!(parse_key::<i64>(bad).unwrap_err().status(), 404, "{bad}");
         }
+    }
+
+    #[test]
+    fn keys_decode_from_json() {
+        use serde_json::json;
+        assert_eq!(decode_key::<i64>(&json!(42)), Some(42));
+        assert_eq!(decode_key::<i64>(&json!("42")), Some(42));
+        assert_eq!(decode_key::<String>(&json!("news")), Some("news".to_owned()));
+        assert_eq!(decode_key::<i64>(&json!(null)), None);
+        assert_eq!(decode_key::<i64>(&json!("x")), None);
     }
 
     #[test]

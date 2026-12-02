@@ -7,8 +7,18 @@ use syn::{Expr, ExprCall, Ident, ItemFn, Path};
 pub struct FormColumns {
     /// The columns, in order and without repeats.
     pub columns: Vec<Ident>,
-    /// Each relationship's foreign key column, with the related model: `User` above.
-    pub relationships: Vec<(Ident, Path)>,
+    /// The relationships, in order and one per foreign key column.
+    pub relationships: Vec<Relationship>,
+}
+
+/// `Select::relationship(Post::user_id, User::name)`.
+pub struct Relationship {
+    /// The foreign key column: `user_id`.
+    pub key: Ident,
+    /// The related model: `User`.
+    pub related: Path,
+    /// The related model's column that labels each record: `name`.
+    pub title: Ident,
 }
 
 pub fn form_columns(model: &Path, form: &syn::ImplItemFn) -> FormColumns {
@@ -55,12 +65,25 @@ impl<'ast> Visit<'ast> for Finder<'_> {
             if is_relationship
                 && let Some(Expr::Path(title)) = call.args.iter().nth(1)
                 && title.path.segments.len() > 1
-                && !self.found.relationships.iter().any(|(key, _)| key == column)
+                && !self
+                    .found
+                    .relationships
+                    .iter()
+                    .any(|relationship| relationship.key == *column)
             {
                 let mut related = title.path.clone();
-                related.segments.pop();
+                let title = related
+                    .segments
+                    .pop()
+                    .expect("the path has two segments")
+                    .into_value()
+                    .ident;
                 related.segments.pop_punct();
-                self.found.relationships.push((column.clone(), related));
+                self.found.relationships.push(Relationship {
+                    key: column.clone(),
+                    related,
+                    title,
+                });
             }
         }
         visit::visit_expr_call(self, call);

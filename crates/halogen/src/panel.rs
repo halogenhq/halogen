@@ -69,6 +69,24 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .map(|r| &**r)
             .ok_or_else(|| laravel::abort(404))
     }
+
+    /// Whether `user` may see the related records of the relationship select on `field`: the
+    /// panel has a resource for the related model, whose policy allows them to `view_any`. `None`
+    /// when `field` isn't a relationship select of `resource`.
+    pub(crate) async fn can_view_related(
+        &self,
+        user: &U,
+        resource: &dyn Resource<U>,
+        field: &str,
+    ) -> laravel::Result<Option<bool>> {
+        let Some((_, related)) = resource.relationships().into_iter().find(|(name, _)| *name == field) else {
+            return Ok(None);
+        };
+        match self.resources.iter().find(|r| r.model() == related) {
+            Some(related) => Ok(Some(related.can_view_any(user).await?)),
+            None => Ok(Some(false)),
+        }
+    }
 }
 
 impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {

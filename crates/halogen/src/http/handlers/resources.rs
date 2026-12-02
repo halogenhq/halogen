@@ -3,7 +3,8 @@ use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
 use crate::http::PanelUser;
-use crate::{Panel, TableQuery};
+use crate::schema::{self, Operation};
+use crate::{Panel, Resource, TableQuery};
 
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
@@ -51,11 +52,43 @@ pub async fn edit<U: PanelUser>(
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
     let record = resource.show(&user, &key).await?;
+    let schema = resource.schema();
+    let option_labels = option_labels(&panel, &user, resource, &schema, &record).await?;
     Ok(inertia::render(
         "Halogen/Resources/Edit",
-        props! { resource => resource.schema(), record => record },
+        props! { resource => schema, record => record, optionLabels => option_labels },
     )
     .without_ssr())
+}
+
+/// The labels of the related records that the record's relationship selects have chosen, keyed by
+/// field, so that the edit page shows them before any search. A field the edit page hides, or whose
+/// related records the user may not see, has none.
+async fn option_labels<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    schema: &schema::Resource,
+    record: &Value,
+) -> laravel::Result<Map<String, Value>> {
+    let mut labels = Map::new();
+    for (field, _) in resource.relationships() {
+        let hidden = schema.form.components.iter().any(|component| {
+            component.props.get("name").and_then(Value::as_str) == Some(field)
+                && component
+                    .props
+                    .get("hiddenOn")
+                    .and_then(Value::as_array)
+                    .is_some_and(|pages| pages.iter().any(|page| page == Operation::Edit.as_str()))
+        });
+        if hidden || panel.can_view_related(user, resource, field).await? != Some(true) {
+            continue;
+        }
+        if let Some(option) = resource.relationship_option(field, &record[field]).await? {
+            labels.insert(field.to_owned(), Value::String(option.label));
+        }
+    }
+    Ok(labels)
 }
 
 pub async fn update<U: PanelUser>(

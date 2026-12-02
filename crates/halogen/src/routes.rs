@@ -8,7 +8,7 @@ use laravel::session::StartSession;
 
 use crate::Panel;
 use crate::http::PanelUser;
-use crate::http::handlers::{auth, dashboard, resources};
+use crate::http::handlers::{auth, dashboard, field_options, resources};
 use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated};
 
 pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
@@ -48,6 +48,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route.get("/{resource}/{key}/edit", resources::edit::<U>);
                 route.patch("/{resource}/{key}", resources::update::<U>);
                 route.delete("/{resource}/{key}", resources::destroy::<U>);
+                route.get("/{resource}/fields/{field}/options", field_options::index::<U>);
                 route.fallback(async || laravel::abort(404));
             });
         });
