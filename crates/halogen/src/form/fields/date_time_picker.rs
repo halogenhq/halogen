@@ -4,7 +4,9 @@ use crate::form::{Field, field};
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema;
 
-/// A date and time input, bound to a `Timestamp` or `Option<Timestamp>` column.
+/// A date and time input, bound to a `Timestamp` or `Option<Timestamp>` column. The browser shows
+/// the instant in its own time zone, which it names next to the input, and sends it back as an
+/// RFC 3339 string in UTC, or `null` when the input is empty.
 pub struct DateTimePicker<M> {
     field: Field,
     model: PhantomData<fn() -> M>,
