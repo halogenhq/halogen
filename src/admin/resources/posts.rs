@@ -3,7 +3,7 @@ use halogen::form::{
     Checkbox, DateTimePicker, Form, Grid, Hidden, NumberInput, Operation, Placeholder, Radio, Section, Select,
     TextInput, Textarea, Toggle, field,
 };
-use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
 
 use crate::models::{Post, PostPolicy, User};
@@ -78,9 +78,10 @@ impl PostResource {
                 TextColumn::new(Post::id).label("ID").sortable().toggleable(),
                 TextColumn::new(Post::title).sortable().searchable(),
                 TextColumn::new(Post::slug).toggleable(),
-                BooleanColumn::new(Post::published),
-                DateColumn::new(Post::published_at),
-                DateColumn::new(Post::created_at)
+                IconColumn::new(Post::published).boolean(),
+                TextColumn::new(Post::published_at).date_time(),
+                TextColumn::new(Post::created_at)
+                    .date_time()
                     .label("Created")
                     .sortable()
                     .toggleable(),

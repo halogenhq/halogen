@@ -1,6 +1,6 @@
 use halogen::Icon;
 use halogen::form::{DateTimePicker, Form, Radio, TextInput, Toggle, field};
-use halogen::table::{BooleanColumn, DateColumn, Table, TextColumn};
+use halogen::table::{IconColumn, Table, TextColumn};
 
 use crate::models::{Announcement, AnnouncementPolicy};
 
@@ -32,9 +32,9 @@ impl AnnouncementResource {
     fn table(table: Table<Announcement>) -> Table<Announcement> {
         table.columns((
             TextColumn::new(Announcement::title).sortable().searchable(),
-            TextColumn::new(Announcement::team),
-            BooleanColumn::new(Announcement::pinned),
-            DateColumn::new(Announcement::pinned_until),
+            TextColumn::new(Announcement::team).badge(),
+            IconColumn::new(Announcement::pinned).boolean(),
+            TextColumn::new(Announcement::pinned_until).date_time(),
         ))
     }
 }
