@@ -4,6 +4,7 @@
 use app::admin::resources::{PostResource, UserResource};
 use app::models::{Post, User};
 use halogen::Status;
+use halogen::action::DeleteBulkAction;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -47,7 +48,7 @@ async fn a_bulk_delete_reports_its_counts_in_the_locale(app: Application) -> lar
     let author = User::factory().create().await?;
     let posts = Post::factory().for_(Post::user, &author).count(2).create().await?;
     app.halogen()
-        .destroy_many::<PostResource>(posts.iter().map(|post| post.id))
+        .call_bulk_action::<PostResource, DeleteBulkAction>(posts.iter().map(|post| post.id), ())
         .acting_as(&author)
         .header("accept-language", "vi")
         .from("/admin/posts")

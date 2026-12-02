@@ -34,6 +34,7 @@
     "actions.clear": "Bỏ chọn",
     "actions.delete": "Xóa",
     "actions.edit": "Sửa",
+    "actions.view": "Xem",
     "actions.save": "Lưu",
     "actions.confirm": "Xác nhận",
     "actions.submit": "Gửi",
@@ -102,7 +103,9 @@
     "table.bulk_delete.heading": "Xóa :records?",
     "table.bulk_delete.description": "Các :label đã chọn sẽ bị xóa vĩnh viễn. Những mục bạn không được phép xóa sẽ được bỏ qua.",
 
-    "bulk_deletions.too_many": "Chỉ được xóa tối đa :max bản ghi mỗi lần.",
-    "bulk_deletions.deleted": "Đã xóa :deleted.",
-    "bulk_deletions.deleted_and_skipped": "Đã xóa :deleted, bỏ qua :skipped."
+    "bulk_actions.too_many": "Chỉ được chọn tối đa :max bản ghi mỗi lần.",
+    "bulk_actions.ran": ":label: đã xong :count.",
+    "bulk_actions.ran_and_skipped": ":label: đã xong :count, bỏ qua :skipped.",
+    "bulk_actions.deleted": "Đã xóa :deleted.",
+    "bulk_actions.deleted_and_skipped": "Đã xóa :deleted, bỏ qua :skipped."
 }

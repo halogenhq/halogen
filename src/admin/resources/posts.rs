@@ -1,4 +1,4 @@
-use halogen::action::{ActionGroup, Actions};
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::TextEntry;
 use halogen::form::{
     Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
@@ -9,7 +9,7 @@ use halogen::{Color, Icon};
 use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
 
-use crate::admin::actions::{ChangeAuthor, Publish, open_original};
+use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
 use crate::jobs::NotePostSaved;
 use crate::models::{Category, Post, PostPolicy, User};
 
@@ -214,9 +214,17 @@ impl PostResource {
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions
-            .add::<Publish>()
-            .group(ActionGroup::new().add::<ChangeAuthor>().add_url(open_original()))
+        actions.add::<Publish>().group(
+            ActionGroup::new()
+                .add::<ChangeAuthor>()
+                .add_url(open_original())
+                .add::<EditAction>()
+                .add::<DeleteAction>(),
+        )
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<PublishSelected>().add::<DeleteBulkAction>()
     }
 }
 

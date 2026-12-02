@@ -2,6 +2,7 @@
 
 use app::admin::resources::{PostResource, UserResource};
 use app::models::{AuditEntry, Post, User};
+use halogen::action::DeleteAction;
 use halogen::events::{FieldChange, MASKED, RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::testing::prelude::*;
 use laravel::event;
@@ -38,7 +39,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
     });
 
     app.halogen()
-        .destroy::<PostResource>(post.id)
+        .call_action::<PostResource, DeleteAction>(post.id, ())
         .acting_as(&ann)
         .await
         .assert_redirect();
