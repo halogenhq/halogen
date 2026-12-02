@@ -28,9 +28,9 @@ Everything the generated code names is public. That includes `Model::create()`, 
 
 | # | Option | Verdict | Evidence |
 |---|---|---|---|
-| 1 | The macro generates a `#[laravel::input(fills = Model)]` struct from the `form()` fields | **Refuted** | A struct field needs a written type, and Rust can't name the type of the constant `Post::title`: there is no `typeof`, and `_` isn't allowed in item signatures. Making the struct generic so that inference fills in the types fails: `#[derive(Fill)] struct PostForm<A, B>` → ``error: `Fill` requires a struct without generic parameters`` (model-macros `fill.rs:7`, reproduced during the spike; not kept in `docs/spike/s4` because it doesn't compile). A helper trait on `Column<M, T>` gives an associated type, but only once you already have the column's type, so it doesn't help a struct definition. The only way out is for users to repeat each type (`TextInput::<String>::make`), which defeats the point. |
+| 1 | The macro generates a `#[laravel::input(fills = Model)]` struct from the `form()` fields | **Refuted** | A struct field needs a written type, and Rust can't name the type of the constant `Post::title`: there is no `typeof`, and `_` isn't allowed in item signatures. Making the struct generic so that inference fills in the types fails: `#[derive(Fill)] struct PostForm<A, B>` → ``error: `Fill` requires a struct without generic parameters`` (model-macros `fill.rs:7`, reproduced during the spike). A helper trait on `Column<M, T>` gives an associated type, but only once you already have the column's type, so it doesn't help a struct definition. The only way out is for users to repeat each type (`TextInput::<String>::make`), which defeats the point. |
 | 2 | Typed public assignments | **Partly. Instance writes work, query writes don't** | `Post::create()` → `PostCreate` and `post.update()` → `PostUpdate<'_>` have a public setter per column (model-macros `model.rs:329-343`, `1139-1290`). They run hooks and events (tests 1 and 2). `Post::query().update()` → `PostMassUpdate` also has typed setters but runs **no** hooks and **no** events (test 7). No generic `set(Column, value)` is public: `CreateBuilder::set` exists but `CreateBuilder` is `#[doc(hidden)]`. |
-| 3 | Closures that capture `Column<M, T>`, decode JSON into `T`, and write through a public typed API | **Proven, combined with 2** | The capture is the generic `take(&mut form, Post::title)`: `T` comes from the column, and `FormValue` decodes. The write is option 2's setter. The macro can emit this inline, as in `docs/spike/s4/host/src/admin.rs`, or as one closure per field keyed by column name. The two are the same thing at compile time. |
+| 3 | Closures that capture `Column<M, T>`, decode JSON into `T`, and write through a public typed API | **Proven, combined with 2** | The capture is the generic `take(&mut form, Post::title)`: `T` comes from the column, and `FormValue` decodes. The write is option 2's setter. The macro can emit this inline, as `write` in `crates/halogen-macros/src/resource.rs` now does, or as one closure per field keyed by column name. The two are the same thing at compile time. |
 | 4 | Upstream U1: public `create().set(Column, value)` | **Not required** | Option 2's setters already take the column's value type, and the macro always knows the field name. U1 wouldn't even let the `halogen` crate write models itself, because `halogen` can't name `Column` or `FillValue` (next section). The PR text is drafted below in case it becomes useful anyway. |
 
 ## Where the code lives
@@ -45,13 +45,11 @@ Everything the generated code names is public. That includes `Model::create()`, 
 
 To keep two resources in one module from clashing over `take`, the macro can put its helpers inside the generated `impl` or inside a `const _: () = { .. };` block.
 
-**Note for P1, which binds builders to `Column<M, T>`.** `TextInput::make(Post::title)` lives in `halogen`, so its signature can't mention `Column` either. A bridge trait does compile: `halogen` defines `trait ModelColumn<M> { type Value; fn name(&self) -> &'static str; }`, and the host implements `impl<T: 'static> ModelColumn<Post> for Column<Post, T>`. The orphan rule allows that impl because `Post` is local to the host. `TextInput::make<M, C: ModelColumn<M, Value = String>>(column: C)` then rejects `Post::published` with ``type mismatch resolving `<Column<Post, bool> as ModelColumn<Post>>::Value == String` ``, as shown during the spike. `docs/spike/s4/host/src/admin.rs` keeps the half that compiles (`title_input`). The impl can exist only once per model, so `#[halogen::resource]` can't emit it when two resources share a model. Something like a `halogen::model!(Post)` line or a derive would have to. That is P1's call. The write path above doesn't need the bridge.
+**Note for P1, which binds builders to `Column<M, T>`.** `TextInput::make(Post::title)` lives in `halogen`, so its signature can't mention `Column` either. A bridge trait does compile: `halogen` defines `trait ModelColumn<M> { type Value; fn name(&self) -> &'static str; }`, and the host implements `impl<T: 'static> ModelColumn<Post> for Column<Post, T>`. The orphan rule allows that impl because `Post` is local to the host. `TextInput::make<M, C: ModelColumn<M, Value = String>>(column: C)` then rejects `Post::published` with ``type mismatch resolving `<Column<Post, bool> as ModelColumn<Post>>::Value == String` ``, as shown during the spike. The impl can exist only once per model, so `#[halogen::resource]` can't emit it when two resources share a model. P1 settled it with one `halogen::columns!(Post)` line per model (`crates/halogen/src/model_column.rs`). The write path above doesn't need the bridge.
 
 ## Minimal compiling example
 
-The spike workspace is committed in [`docs/spike/s4/`](s4/). It is a standalone Cargo workspace, not a member of the repository's workspace, with two crates:
-- `halogen-s4` stands in for `crates/halogen`, with laravel-rust's default features and no `database`;
-- `host` is a Laravel for Rust app whose `src/admin.rs` is the hand-expanded output of `#[halogen::resource]`.
+The spike's code below is kept as the record of what was proven. It used a standalone workspace with two crates: one standing in for `crates/halogen`, with laravel-rust's default features and no `database`, and a Laravel for Rust host app holding the hand-expanded output of `#[halogen::resource]`. R5 removed that workspace, because the macro supersedes it: `write` and the generated `take` in [`crates/halogen-macros/src/resource.rs`](../../crates/halogen-macros/src/resource.rs) emit this write path, and [`crates/halogen/src/form/input.rs`](../../crates/halogen/src/form/input.rs) holds `FormValue` and `FormInput`. The spike wrote constructors as `make`, which D7 later renamed to `new`.
 
 ### `halogen` side
 
@@ -140,7 +138,7 @@ impl FormInput {
 
 ### Model with hooks (host)
 
-`slug` is never a form field. The hooks keep it in sync with the title (`host/src/models/mod.rs`):
+`slug` is never a form field. The hooks keep it in sync with the title, as the demo's `Post` still does (`examples/demo/src/models/post.rs`):
 
 ```rust
 use laravel::model::{Changes, Draft, Hooks, model};
@@ -239,9 +237,9 @@ A `UserResource` with `TextInput::make(User::password)` generates `create.passwo
 
 ### Tests
 
-`cargo test --workspace` in `docs/spike/s4`: **12 passed**, on both 0.1.2 and 0.1.3. `cargo clippy --workspace --all-targets -- -D warnings` is clean, and `cargo check -p halogen-s4` builds alone, without `database`.
+The spike's `cargo test --workspace`: **12 passed**, on both 0.1.2 and 0.1.3. `cargo clippy --workspace --all-targets -- -D warnings` was clean, and the stand-in crate built alone, without `database`.
 
-Tests 1 and 2 are the evidence that the generated write keeps hooks and events (`host/tests/writes.rs`):
+Tests 1 and 2 are the evidence that the generated write keeps hooks and events:
 
 ```rust
 use app::admin::PostResource;
@@ -309,7 +307,7 @@ async fn update_runs_the_updating_hook_and_dispatches_updated(_app: Application)
 }
 ```
 
-| # | Test (`host/tests/writes.rs`) | Shows |
+| # | Test | Shows |
 |---|---|---|
 | 1 | `store_runs_the_creating_hook_and_dispatches_created` | The `creating` hook sets `slug = "hello-world"`, `event::fake()` records `Created<Post>` for the new id, the row is in the database, and an RFC 3339 `published_at` decodes |
 | 2 | `update_runs_the_updating_hook_and_dispatches_updated` | The `updating` hook rewrites the slug, and `Updated<Post>` is dispatched with `changes.has(Post::title)`. `body` isn't sent and keeps its value |
@@ -319,7 +317,7 @@ async fn update_runs_the_updating_hook_and_dispatches_updated(_app: Application)
 | 6 | `a_password_is_hashed_through_the_typed_setter` | The stored hash isn't the plaintext, and `hash::check` passes |
 | 7 | `a_query_update_skips_hooks_and_events` | For contrast, `Post::query().filter(..).update().title(..)` leaves the slug stale and dispatches nothing |
 | 8 | `a_missing_required_column_fails_at_the_insert_not_as_a_field_error` | The gap in limitation 9: `{"body": ..}` without `title` fails at the INSERT with a 500, not `InvalidInput`. No row |
-| 9–12 | `halogen-s4` unit tests | The whitelist, `null` only for nullable columns, a password over 72 bytes is a field error, and the accepted timestamp formats |
+| 9–12 | Unit tests of the stand-in crate | The whitelist, `null` only for nullable columns, a password over 72 bytes is a field error, and the accepted timestamp formats |
 
 ## How it fits P1 and P2
 
@@ -357,16 +355,11 @@ Halogen doesn't need U1 for v0.1: the generated per-field setters cover it. Drop
 >
 > This PR adds `pub fn set<T>(self, column: Column<Self::Model, T>, value: impl FillValue<T>) -> Self` to the generated create, update and mass-update builders. It delegates to the existing internal `set`, so hooks, events, hashing and encryption behave exactly as with the named setters. There are no new types and no behaviour changes. Tests cover the `creating`/`updating` hooks and the `Created`/`Updated` events through `set`, and a `PasswordHash` column hashed through `set`.
 
-## Reproducing
+## Where it lives now
 
-The full spike workspace is committed in [`docs/spike/s4/`](s4/): the manifests and features, `Cargo.lock`, the migration that creates `users` and `posts`, the models, the hand-expanded resources and all the tests. Its `host/src/testing.rs` appends `_s4` to `DATABASE_URL`, so the test copies are `halogen_demo_s4_N` and never rebuild the demo app's `halogen_demo_N`.
+The workspace that reproduced these results was removed in R5. Its evidence lives on in the code that replaced it:
 
-From the repository root:
-
-```sh
-cd docs/spike/s4
-export CARGO_TARGET_DIR=../../../target DATABASE_URL=postgres://postgres@127.0.0.1/halogen_demo
-cargo check -p halogen-s4          # no database feature
-cargo test --workspace             # 12 passed
-cargo update -p laravel-rust --precise 0.1.2 && cargo test --workspace   # minimum version, 12 passed
-```
+- `#[halogen::resource]` generates the write path in [`crates/halogen-macros/src/resource.rs`](../../crates/halogen-macros/src/resource.rs): `take`, `create_record`, `update_record` and `write`.
+- `FormValue` and `FormInput` are in [`crates/halogen/src/form/input.rs`](../../crates/halogen/src/form/input.rs), with the unit tests of tests 9–12.
+- The demo's feature tests cover tests 1–6 through the panel's routes: `posts_are_created_through_the_model_hooks_and_events` and `posts_are_updated_through_the_model_hooks_under_policy` in `examples/demo/tests/admin.rs`, among others.
+- Limitation 9 is closed: the panel checks at boot that a create can't leave out a column the model requires (`crates/halogen/src/form/rules.rs`).

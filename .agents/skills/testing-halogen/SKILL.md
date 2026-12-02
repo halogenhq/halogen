@@ -32,7 +32,11 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
 2. Build the demo and start it on a **free port >= 8001**, with Node removed from `PATH` to prove the host needs none: `env -i HOME=$HOME PATH=/usr/bin:/bin ./target/debug/halogen-demo serve --port 8001`.
 3. Use the Playwright Chromium in `~/Library/Caches/ms-playwright/chromium-*/`. Install `playwright-core` into a scratch directory, not into the repo. Write the script outside the repo too.
 4. Cover: login, validation errors, the CRUD flow, toasts, policy denial, dark mode, logout. Assert there are no console errors other than intentional 404s, and no requests to Vite ports.
-5. The Posts table scenario is committed: `examples/demo/e2e/posts-table.mjs`, on a fresh database seeded with `examples/demo/e2e/seed.sql` after `migrate:fresh --seed`. Run it with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/posts-table.mjs`. It deletes records, so reseed before running it again.
+5. Committed scenarios live in `examples/demo/e2e/`, and each says at its top which data it expects:
+   - `posts-table.mjs` covers the Posts table, on a fresh database seeded with `examples/demo/e2e/seed.sql` after `migrate:fresh --seed`. It deletes records, so reseed before running it again.
+   - `reactivity.mjs` covers the field conditions of the Post form, after `migrate:fresh --seed`.
+
+   Run one with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/<name>.mjs`.
 6. Stop only the server you started.
 
 ## Safety (the maintainer works in parallel)

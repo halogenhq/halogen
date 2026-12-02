@@ -5,7 +5,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 You declare resources in Rust with fluent builders bound to your models' typed columns. The builders produce a versioned JSON schema, sent as Inertia props, and a prebuilt React bundle embedded in this crate renders it. Your application needs no Node and no frontend code for the panel.
 
 ```rust
-use halogen::form::{Form, Toggle, TextInput};
+use halogen::form::{Form, TextInput, Toggle};
 use halogen::table::{BooleanColumn, Table, TextColumn};
 
 use crate::models::{Post, PostPolicy};
@@ -38,13 +38,13 @@ Application::configure()
     })
 ```
 
-Halogen 0.1 has six form fields (`TextInput`, `Textarea`, `Toggle`, `Select`, `Select::relationship` and `DateTimePicker`), four table columns, two filters, search, sort, pagination, bulk delete and a login page, all authorized by your policies.
+Halogen has text, number, choice, toggle, date and hidden fields, sections and grids, fields that show, hide, require or disable themselves on the form's values, tables with search, sort, filters, pagination and bulk delete, a login page and test helpers, all authorized by your policies.
 
-The [README on GitHub](https://github.com/halogenhq/halogen#readme) walks through installation, the panel and its policy, your first resource, what v0.1 can't do yet, and the versioning policy. [Getting started](https://github.com/halogenhq/halogen/blob/main/docs/getting-started.md) goes further.
+The [README on GitHub](https://github.com/halogenhq/halogen#readme) walks through installation, the panel and its policy, your first resource, what Halogen can't do yet, and the versioning policy. [Getting started](https://github.com/halogenhq/halogen/blob/main/docs/getting-started.md) goes further, and [Testing](https://github.com/halogenhq/halogen/blob/main/docs/testing.md) shows how to test a panel.
 
 ## Versioning
 
-Halogen follows Semantic Versioning, and a 0.x minor release may break your code. It depends on `laravel-rust` with a caret requirement from 0.1.2, and its schema carries its own version, `v`, which changes only when the schema's shape breaks.
+Halogen will follow Semantic Versioning from its first release, and a 0.x minor release may break your code. It depends on `laravel-rust` with a caret requirement from 0.1.2, and its schema carries its own version, `v`, which changes only when the schema's shape breaks.
 
 ## License
 
