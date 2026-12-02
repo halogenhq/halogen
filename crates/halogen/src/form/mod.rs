@@ -77,10 +77,6 @@ impl<M: 'static> Form<M> {
         self
     }
 
-    pub fn components(&self) -> &[Box<dyn FormComponent<M>>] {
-        &self.components
-    }
-
     /// Every field of the form, in order, including those inside layouts.
     pub fn fields(&self) -> impl Iterator<Item = &Field> {
         self.components.iter().flat_map(|component| component.fields())

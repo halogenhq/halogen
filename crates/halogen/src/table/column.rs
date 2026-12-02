@@ -43,10 +43,6 @@ impl Column {
         self.searchable
     }
 
-    pub fn is_toggleable(&self) -> bool {
-        self.toggleable
-    }
-
     /// Sets a prop only this column type knows about.
     pub(crate) fn prop(&mut self, key: &str, value: impl Into<Value>) {
         self.props.insert(key.to_owned(), value.into());
