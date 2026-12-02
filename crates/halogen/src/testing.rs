@@ -1,0 +1,95 @@
+//! Helpers for testing a panel from the host application's feature tests.
+//!
+//! [`TestPanel`] sends requests to a resource's pages and endpoints, and [`AssertableHalogenPage`]
+//! asserts on the pages Halogen renders. Import them with the framework's own test prelude:
+//!
+//! ```ignore
+//! use app::admin::resources::PostResource;
+//! use app::models::User;
+//! use halogen::testing::prelude::*;
+//! use laravel::testing::prelude::*;
+//!
+//! #[laravel::test]
+//! async fn posts_are_listed(app: Application) -> laravel::Result<()> {
+//!     let admin = User::factory().create().await?;
+//!
+//!     app.halogen()
+//!         .index::<PostResource>()
+//!         .acting_as(&admin)
+//!         .await
+//!         .assert_halogen()
+//!         .resource("posts")
+//!         .has_column("title");
+//!
+//!     app.halogen()
+//!         .store::<PostResource>(json!({ "user_id": admin.id, "title": "Hello" }))
+//!         .acting_as(&admin)
+//!         .follow_redirects()
+//!         .await
+//!         .assert_halogen()
+//!         .toast("success", "Created.");
+//!     Ok(())
+//! }
+//! ```
+
+mod page;
+mod panel;
+
+use laravel::Application;
+use laravel::testing::{TestRequest, TestResponse};
+
+pub use self::page::AssertableHalogenPage;
+pub use self::panel::TestPanel;
+
+/// The traits that give an `Application`, a `TestRequest` and a `TestResponse` their Halogen methods.
+pub mod prelude {
+    pub use super::{AssertableHalogenPage, AssertsHalogenPages, InteractsWithHalogen, SubmitsHalogenForms, TestPanel};
+}
+
+/// Sends requests to a panel: `app.halogen().index::<PostResource>()`.
+pub trait InteractsWithHalogen {
+    /// The panel mounted at `/admin`. Call [`TestPanel::path`] for a panel mounted elsewhere.
+    fn halogen<U>(&self) -> TestPanel<'_, U>;
+}
+
+impl InteractsWithHalogen for Application {
+    fn halogen<U>(&self) -> TestPanel<'_, U> {
+        TestPanel::new(self)
+    }
+}
+
+/// Asserts on a Halogen page: `response.assert_halogen().resource("posts")`.
+pub trait AssertsHalogenPages {
+    /// Reads the response's Inertia page, as `assert_inertia` does, for Halogen's assertions. Its
+    /// [`component`](AssertableHalogenPage::component) needn't have a page file in the host's
+    /// `resources/js/pages`, because Halogen's pages are in its own bundle.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the response doesn't contain an Inertia page.
+    fn assert_halogen(&self) -> AssertableHalogenPage;
+}
+
+impl AssertsHalogenPages for TestResponse {
+    #[track_caller]
+    fn assert_halogen(&self) -> AssertableHalogenPage {
+        AssertableHalogenPage::new(self.assert_inertia())
+    }
+}
+
+/// Sends a write as the panel's forms do.
+pub trait SubmitsHalogenForms {
+    /// Sends the request as an Inertia form submission from `page`, such as `/admin/posts/create`.
+    /// A validation error then redirects back to `page` with the error bag, instead of answering
+    /// with `422` and the errors as JSON. Call it after the request's body is set.
+    fn submitted_from(self, page: &str) -> Self;
+}
+
+impl SubmitsHalogenForms for TestRequest {
+    #[track_caller]
+    fn submitted_from(self, page: &str) -> Self {
+        self.header("x-inertia", "true")
+            .header("accept", "text/html, application/xhtml+xml")
+            .from(page)
+    }
+}

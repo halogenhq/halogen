@@ -8,6 +8,7 @@ mod panel;
 mod resource;
 mod routes;
 pub mod table;
+pub mod testing;
 
 pub use halogen_macros::resource;
 pub use halogen_schema as schema;
