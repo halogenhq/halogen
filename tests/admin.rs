@@ -141,6 +141,40 @@ async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
+async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let index = app.halogen().index::<UserResource>().acting_as(&admin).await;
+    let page = index.assert_halogen();
+    let once = &page.page().metadata.once_props;
+    let (key, state) = once.first().expect("the schema is a once prop");
+    assert!(key.starts_with("halogen.schema.users."), "{key}");
+    assert_eq!(state.prop, "resource");
+
+    let create = app
+        .halogen()
+        .create::<UserResource>()
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &page.page().version)
+        .header("x-inertia-except-once-props", key)
+        .await;
+    let create = create.assert_halogen();
+    create.component("Halogen/Resources/Create").missing("resource");
+    assert!(create.page().metadata.once_props.contains_key(key));
+
+    app.halogen()
+        .create::<UserResource>()
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &page.page().version)
+        .header("x-inertia-except-once-props", "halogen.schema.users.stale")
+        .await
+        .assert_halogen()
+        .resource("users");
+    Ok(())
+}
+
+#[laravel::test]
 async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     app.halogen()
