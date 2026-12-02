@@ -51,7 +51,7 @@ Phases in one row own disjoint files and run together in one workflow call. `cra
 | [P3](phases/p3-core-fields.md) | Core field types | M1 | P2 | done |
 | [P4](phases/p4-table.md) | Table: columns, filters, bulk delete, pagination, code splitting | M1 | P2 | done |
 | [P5](phases/p5-release.md) | Generator, installer, docs, release preparation | M1 | P3, P4 | done |
-| [R1](phases/r1-security-defaults.md) | Security defaults: payload projection, authorized options, per-record abilities, history encryption, fail-closed install | M2 | R0 | todo |
+| [R1](phases/r1-security-defaults.md) | Security defaults: payload projection, authorized options, per-record abilities, history encryption, fail-closed install | M2 | R0 | review |
 | [R2](phases/r2-schema-contract.md) | Schema contract: navigation, typed icons, 6.x action keys, notifications, `once` schema props | M2 | R1 | todo |
 | [R3](phases/r3-table-and-testing-vocabulary.md) | `TextColumn::badge`/dates, `IconColumn::boolean`, Filament test assertion names | M2 | R2 | todo |
 | [R4](phases/r4-form-state-and-vocabulary.md) | Controlled form store, `TextInput` on numeric columns, `TextEntry`, page defaults | M2 | R2 | todo |
