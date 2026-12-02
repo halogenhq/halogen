@@ -82,6 +82,8 @@
     "forms.fields.key_value.add": "Thêm dòng",
     "forms.fields.key_value.remove": "Xóa dòng",
     "forms.fields.color.pick": "Chọn màu",
+    "forms.fields.checkbox_list.select_all": "Chọn tất cả",
+    "forms.fields.checkbox_list.deselect_all": "Bỏ chọn tất cả",
     "forms.callout.statuses.success": "Thành công:",
     "forms.callout.statuses.warning": "Cảnh báo:",
     "forms.callout.statuses.danger": "Lỗi:",

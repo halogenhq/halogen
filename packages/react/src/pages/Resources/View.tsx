@@ -4,12 +4,20 @@ import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore } from '@/lib/form-store';
 import { translator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
-import type { ActionItem, LayoutProps, RecordActionState, Resource, ResourceRecord, SharedData } from '@/types';
+import type {
+    ActionItem,
+    LayoutProps,
+    OptionLabels,
+    RecordActionState,
+    Resource,
+    ResourceRecord,
+    SharedData,
+} from '@/types';
 
 type Props = {
     resource: Resource;
     record: ResourceRecord;
-    optionLabels: Record<string, string>;
+    optionLabels: OptionLabels;
     /** The header's actions, the built-in Edit, and what each is on the record. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;

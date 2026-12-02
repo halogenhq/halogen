@@ -342,6 +342,7 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
         case 'ColorPicker':
             return textValue(component, value == null ? '' : String(value));
         case 'TagsInput':
+        case 'CheckboxList':
             return Array.isArray(json) ? json : [];
         case 'KeyValue':
             return typeof json === 'object' && json !== null && !Array.isArray(json) ? json : {};

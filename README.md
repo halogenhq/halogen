@@ -224,6 +224,9 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex`, and the text rules of `TextInput` |
 | `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>`, where it chooses several options | `options`, `default`, `searchable` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key column. The second column labels the options and is searched. | `searchable` |
+| `Select::belongs_to_many(Post::tags, Tag::name)` | None: a `#[belongs_to_many]` relation, which the save `sync`s to the chosen records in its transaction | |
+| `CheckboxList` | A list column, such as `Json<Vec<String>>`, where it checks several options | `options`, `default`, `columns`, `bulk_toggleable` |
+| `CheckboxList::belongs_to_many(Post::tags, Tag::name)` | As `Select::belongs_to_many`, with a checkbox for each related record | `columns`, `bulk_toggleable` |
 | `Radio` | Any column a form can write, except a list | `options`, `descriptions`, `default`, `inline`; on a `bool` column, `boolean` |
 | `Toggle` | `bool` | `default`, `on_icon`, `off_icon`, `on_color`, `off_color`, `inline` |
 | `Checkbox` | `bool` | `default`, `accepted`, `declined` |

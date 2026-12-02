@@ -3,6 +3,7 @@ import { cn } from 'cn';
 import { useEffect, useRef } from 'react';
 import * as textEntry from '@/components/entries/text-entry';
 import * as checkbox from '@/components/fields/checkbox';
+import * as checkboxList from '@/components/fields/checkbox-list';
 import * as colorPicker from '@/components/fields/color-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import * as grid from '@/components/fields/grid';
@@ -45,6 +46,7 @@ import {
     type FieldComponent,
     type LayoutComponent,
     type Operation,
+    type OptionLabels,
     type Step,
     type Tab,
 } from '@/types';
@@ -53,8 +55,8 @@ type Props = {
     store: FormStore;
     /** The resource's URL, under which relationship selects search their options. */
     resourceUrl: string;
-    /** The labels of the records that the record's relationship selects have chosen, by field. */
-    optionLabels?: Record<string, string>;
+    /** The labels of the records that the record's relationship fields have chosen, by field. */
+    optionLabels?: OptionLabels;
     /** The form's `columns`, two from the `sm` breakpoint up unless set. */
     columns?: Breakpoints<number>;
 };
@@ -294,6 +296,8 @@ function BuiltinField({
             return <dateTimePicker.DateTimePickerField component={component} {...props} />;
         case 'Checkbox':
             return <checkbox.CheckboxField component={component} {...props} />;
+        case 'CheckboxList':
+            return <checkboxList.CheckboxListField component={component} {...props} optionsUrl={resourceUrl} />;
         case 'Radio':
             return <radio.RadioField component={component} {...props} />;
         case 'ToggleButtons':

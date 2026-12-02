@@ -1,7 +1,7 @@
 use laravel::db::seeder;
 use laravel::model::create;
 
-use crate::models::{Category, Post, User};
+use crate::models::{Category, Post, Tag, User};
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
@@ -17,6 +17,9 @@ pub async fn database() -> laravel::Result<()> {
         .slug("releases")
         .parent_id(news.id)
         .await?;
+    for name in ["Rust", "Laravel", "React", "Release"] {
+        Tag::create().name(name).await?;
+    }
 
     Ok(())
 }

@@ -48,6 +48,7 @@ mod alignment;
 mod breakpoints;
 mod callout;
 mod checkbox;
+mod checkbox_list;
 mod color_picker;
 mod column;
 mod date_time_picker;
@@ -78,6 +79,7 @@ pub use alignment::Alignment;
 pub use breakpoints::{Breakpoint, Breakpoints};
 pub use callout::Callout;
 pub use checkbox::Checkbox;
+pub use checkbox_list::CheckboxList;
 pub use color_picker::ColorPicker;
 pub use column::{ColumnBase, ValueColor, ValueLabel};
 pub use date_time_picker::DateTimePicker;
@@ -129,6 +131,7 @@ pub enum BuiltinComponent {
     KeyValue(KeyValue),
     ColorPicker(ColorPicker),
     TimePicker(TimePicker),
+    CheckboxList(CheckboxList),
     Fieldset(Fieldset),
     Group(Group),
     Callout(Callout),

@@ -197,8 +197,9 @@ fn schema_prop(schema: &schema::Resource) -> laravel::Result<Prop> {
 }
 
 /// The labels of the related records that the record's relationship selects have chosen, keyed by
-/// field, so that `operation`'s page shows them before any search. A field the page hides or leaves
-/// out, or whose related records the user may not see, has none.
+/// field, so that `operation`'s page shows them before any search: a `#[belongs_to_many]` field's
+/// as a list of options. A field the page hides or leaves out, or whose related records the user may
+/// not see, has none.
 async fn option_labels<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
@@ -227,7 +228,18 @@ async fn option_labels<U: PanelUser>(
         let Some(related) = panel.related(user, resource, field).await? else {
             continue;
         };
-        if let Some(option) = resource.relationship_option(user, field, related, value).await? {
+        // A `#[belongs_to_many]` field's value is a list of keys, which gets a list of options.
+        if let Value::Array(keys) = value {
+            let mut options = Vec::new();
+            for key in keys {
+                if let Some(option) = resource.relationship_option(user, field, related, key).await? {
+                    options.push(serde_json::to_value(option)?);
+                }
+            }
+            if !options.is_empty() {
+                labels.insert(field.to_owned(), Value::Array(options));
+            }
+        } else if let Some(option) = resource.relationship_option(user, field, related, value).await? {
             labels.insert(field.to_owned(), Value::String(option.label));
         }
     }

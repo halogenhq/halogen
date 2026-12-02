@@ -134,7 +134,7 @@ async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Resul
     }
     page.equals("panel.brandName", "Admin")
         .has_count("panel.navigation", 1)
-        .has_count("panel.navigation.0.items", 6)
+        .has_count("panel.navigation.0.items", 7)
         .equals("panel.navigation.0.items.0.label", "Users")
         .equals("panel.navigation.0.items.0.icon", "users")
         .missing("panel.navigation.0.label");

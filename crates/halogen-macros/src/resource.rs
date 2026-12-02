@@ -7,8 +7,8 @@ use syn::{Ident, ImplItem, ItemImpl, LitStr, Type};
 
 use crate::args::Args;
 use crate::columns::{
-    BoundColumns, RelatedColumn, RelationColumn, RelationValue, Relationship, ShownColumns, bound_columns,
-    shown_columns,
+    BoundColumns, ManyRelationship, RelatedColumn, RelationColumn, RelationValue, Relationship, ShownColumns,
+    bound_columns, shown_columns,
 };
 
 pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
@@ -246,7 +246,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         }
     });
 
-    let BoundColumns { columns, relationships } = bound_columns(model, form);
+    let BoundColumns {
+        columns,
+        relationships,
+        many,
+    } = bound_columns(model, form);
     let BoundColumns {
         columns: table_columns,
         relationships: table_relationships,
@@ -372,10 +376,26 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
+    let Links {
+        names: link_names,
+        fns: link_fns,
+        link_stored,
+        check_exists,
+        options: link_options,
+        option: link_option,
+        scoped: link_scoped,
+        types: link_types,
+        take: take_links,
+        sync: sync_links,
+        link_record,
+    } = links(user, &many);
+    // A save takes the keys of the `#[belongs_to_many]` fields from its input before it writes.
+    let links_mut = (!many.is_empty()).then(|| quote!(mut));
+
     let projection = if *without_projection {
         Projection::whole()
     } else {
-        Projection::rows(&args, resource, &shown, &relation_columns, &columns)?
+        Projection::rows(&args, resource, &shown, &relation_columns, &columns, &many)?
     };
     let Projection {
         rows: row_structs,
@@ -430,6 +450,22 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         quote!(#database_transactions || version.is_some())
     } else {
         database_transactions.clone()
+    };
+    // A save that links records through a `#[belongs_to_many]` field always runs in a transaction
+    // too, so that a sync that fails rolls the write back.
+    let (store_transactions, update_transactions) = if many.is_empty() {
+        (database_transactions.clone(), update_transactions)
+    } else {
+        (
+            quote!({
+                let _ = #database_transactions;
+                true
+            }),
+            quote!({
+                let _ = #update_transactions;
+                true
+            }),
+        )
     };
     let check_version = version_check.then(|| {
         quote! {
@@ -509,7 +545,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 /// sorted by a nullable column, which a cursor can't hold.
                 pub fn new() -> Self {
                     let form = Self::form(::halogen::form::Form::new());
-                    let columns: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#columns)),*];
+                    let columns: &[&str] = &[
+                        #(::laravel::model::Column::name(&ResourceModel::#columns),)*
+                        #(#link_names,)*
+                    ];
                     for field in form.fields() {
                         ::core::assert!(
                             columns.contains(&field.name()) || field.is_virtual(),
@@ -1108,6 +1147,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 };
                 let mut record = edit_record(resource, model)?;
                 #add_version
+                #link_record
                 if let Value::Object(record) = &mut record {
                     record.extend(entries);
                 }
@@ -1129,6 +1169,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             }
 
             #version_fns
+
+            #link_fns
 
             fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
                 ::core::result::Result::Ok(::halogen::json::to_value(record)?)
@@ -1328,14 +1370,16 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         ::core::option::Option::None => rule.into(),
                     }
                 };
-                // An edit's conditions read the record's values for the fields its input leaves out.
-                let stored = match record {
+                // An edit's conditions read the record's values for the fields its input leaves out,
+                // and the keys that its relations link for its `#[belongs_to_many]` fields.
+                let #links_mut stored = match record {
                     ::core::option::Option::Some(record) => match to_json(record)? {
                         Value::Object(stored) => ::core::option::Option::Some(stored),
                         _ => return ::core::result::Result::Err(::laravel::abort(500)),
                     },
                     ::core::option::Option::None => ::core::option::Option::None,
                 };
+                #link_stored
                 let input = ::halogen::form::FormInput::validate(
                     form,
                     operation,
@@ -1347,8 +1391,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     unique,
                 )
                 .await?;
+                #check_exists
                 input
-                    .check_relationships(form, user, &[#(#scoped_relationships),*], related, stored.as_ref())
+                    .check_relationships(
+                        form,
+                        user,
+                        &[#(#scoped_relationships,)* #(#link_scoped,)*],
+                        related,
+                        stored.as_ref(),
+                    )
                     .await?;
                 ::core::result::Result::Ok(input)
             }
@@ -1448,7 +1499,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 }
 
                 fn relationships(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
-                    ::std::vec![#(#relationship_types),*]
+                    ::std::vec![#(#relationship_types,)* #(#link_types,)*]
                 }
 
                 fn relationship_options<'a>(
@@ -1461,6 +1512,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     ::std::boxed::Box::pin(async move {
                         let _ = (user, field, related, search);
                         #(#field_relationship_options)*
+                        #(#link_options)*
                         ::core::result::Result::Ok(::std::vec::Vec::new())
                     })
                 }
@@ -1475,6 +1527,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     ::std::boxed::Box::pin(async move {
                         let _ = (user, field, related, value);
                         #(#relationship_option)*
+                        #(#link_option)*
                         ::core::result::Result::Ok(::core::option::Option::None)
                     })
                 }
@@ -1618,8 +1671,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ) -> ::halogen::BoxFuture<'a, ::halogen::SavedRecord> {
                     ::std::boxed::Box::pin(async move {
                         check(#create_ability, user).await?.authorize()?;
-                        transaction(#database_transactions, async || {
-                            let form = validate(
+                        transaction(#store_transactions, async || {
+                            let #links_mut form = validate(
                                 &self.form,
                                 ::halogen::form::Operation::Create,
                                 user,
@@ -1628,8 +1681,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                                 related,
                             )
                             .await?;
+                            #take_links
                             #before_create
                             let record = create_record(form).await?;
+                            #sync_links
                             let (panel, actor) = ::halogen::events::origin(user)?;
                             ::laravel::event::dispatch(::halogen::events::RecordCreated {
                                 panel,
@@ -1660,7 +1715,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         check_record(#update_ability, user, &record).await?.authorize()?;
                         transaction(#update_transactions, async || {
                             #check_version
-                            let form = validate(
+                            let #links_mut form = validate(
                                 &self.form,
                                 ::halogen::form::Operation::Edit,
                                 user,
@@ -1669,10 +1724,12 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                                 related,
                             )
                             .await?;
+                            #take_links
                             #before_save
                             // Called as a function, so that a struct that isn't a model stays one error.
                             let before = ::core::clone::Clone::clone(&record);
                             update_record(&mut record, form).await?;
+                            #sync_links
                             let changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
                             if !changes.is_empty() {
                                 let (panel, actor) = ::halogen::events::origin(user)?;
@@ -1777,6 +1834,193 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             }
         };
     })
+}
+
+/// The code of the form's `#[belongs_to_many]` fields, which link records through their relation's
+/// join table after the write, rather than writing a column.
+struct Links {
+    /// The fields' names, which are the relations'.
+    names: Vec<LitStr>,
+    /// `linked`, `take_links` and `sync_links`.
+    fns: TokenStream,
+    /// The statement of `validate` that adds the keys that an edited record links to its JSON.
+    link_stored: TokenStream,
+    /// The statements of `validate` that check that each key a field adds exists, when the panel has
+    /// no resource of its related model, whose scope `check_relationships` checks.
+    check_exists: TokenStream,
+    /// The branches of `relationship_options` and `relationship_option`.
+    options: Vec<TokenStream>,
+    option: Vec<TokenStream>,
+    /// `check_relationships`' `(field, title)` pairs, and `relationships`' `(field, TypeId)` pairs.
+    scoped: Vec<TokenStream>,
+    types: Vec<TokenStream>,
+    /// The statements of a save that take the fields' keys from the input, and then sync them.
+    take: TokenStream,
+    sync: TokenStream,
+    /// The statement of `form_record` that adds the keys that the record links.
+    link_record: TokenStream,
+}
+
+fn links(user: &syn::Path, many: &[ManyRelationship]) -> Links {
+    let names: Vec<LitStr> = many
+        .iter()
+        .map(|many| LitStr::new(&many.relation.unraw().to_string(), many.relation.span()))
+        .collect();
+    let model_key = |related: &syn::Path| quote_spanned!(related.span()=> <#related as ::laravel::model::Model>::Key);
+    let each = |body: &dyn Fn(&LitStr, &ManyRelationship) -> TokenStream| -> Vec<TokenStream> {
+        names.iter().zip(many).map(|(name, many)| body(name, many)).collect()
+    };
+    if many.is_empty() {
+        return Links {
+            names,
+            fns: TokenStream::new(),
+            link_stored: TokenStream::new(),
+            check_exists: TokenStream::new(),
+            options: Vec::new(),
+            option: Vec::new(),
+            scoped: Vec::new(),
+            types: Vec::new(),
+            take: TokenStream::new(),
+            sync: TokenStream::new(),
+            link_record: TokenStream::new(),
+        };
+    }
+    // The relation's method, as a function that returns a `ManyToMany`, which only a
+    // `#[belongs_to_many]` relation's does: any other is one type error, at the relation.
+    let many_to_many = |relation: &Ident, related: &syn::Path| {
+        quote_spanned!(relation.span()=>
+            let relation: fn(&ResourceModel) -> ::laravel::model::ManyToMany<ResourceModel, #related, _> =
+                ResourceModel::#relation;
+        )
+    };
+    let linked = each(&|name, ManyRelationship { relation, related, .. }| {
+        let many_to_many = many_to_many(relation, related);
+        quote_spanned!(related.span()=> {
+            #many_to_many
+            let key = <#related as ::laravel::model::Model>::META.key;
+            let keys = relation(record).query().order_by(key).pluck(key).await?;
+            linked.insert(
+                ::std::string::String::from(#name),
+                Value::Array(keys.iter().map(|key| Value::String(::std::string::ToString::to_string(key))).collect()),
+            );
+        })
+    });
+    let sync = each(&|_, ManyRelationship { relation, related, .. }| {
+        let key = model_key(related);
+        let many_to_many = many_to_many(relation, related);
+        quote_spanned!(related.span()=>
+            if let ::core::option::Option::Some(::core::option::Option::Some(keys)) = links.next() {
+                #many_to_many
+                let keys = keys
+                    .iter()
+                    .map(|key| ::halogen::parse_key::<#key>(key))
+                    .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
+                relation(record).sync(keys).await?;
+            }
+        )
+    });
+    let fns = quote! {
+        /// The keys of the records that each `#[belongs_to_many]` field's relation links to
+        /// `record`, as text, by field.
+        async fn linked(record: &ResourceModel) -> ::laravel::Result<Map<::std::string::String, Value>> {
+            let mut linked = Map::new();
+            #(#linked)*
+            ::core::result::Result::Ok(linked)
+        }
+
+        /// The keys that the input links through each `#[belongs_to_many]` field, in `form()`'s
+        /// order: `None` for a field that it doesn't write.
+        fn take_links(
+            form: &mut ::halogen::form::FormInput,
+        ) -> ::std::vec::Vec<::core::option::Option<::std::vec::Vec<::std::string::String>>> {
+            ::std::vec![#(form.take::<::halogen::form::RelatedKeys>(#names)),*]
+        }
+
+        /// Links `record` to exactly the records of `links`, which `take_links` took, through each
+        /// relation's `sync`, inside the save's transaction.
+        async fn sync_links(
+            record: &ResourceModel,
+            links: ::std::vec::Vec<::core::option::Option<::std::vec::Vec<::std::string::String>>>,
+        ) -> ::laravel::Result<()> {
+            let mut links = links.into_iter();
+            #(#sync)*
+            ::core::result::Result::Ok(())
+        }
+    };
+    let check_exists = each(&|name, ManyRelationship { related, .. }| {
+        let key = model_key(related);
+        quote_spanned!(related.span()=>
+            if !related.iter().any(|(field, _)| *field == #name) {
+                for key in input.attached(#name, stored.as_ref()).unwrap_or_default() {
+                    let exists = match ::halogen::parse_key::<#key>(&key) {
+                        ::core::result::Result::Ok(key) => #related::query().find(key).await?.is_some(),
+                        ::core::result::Result::Err(_) => false,
+                    };
+                    if !exists {
+                        return ::core::result::Result::Err(::halogen::form::invalid_choice(form, #name));
+                    }
+                }
+            }
+        )
+    });
+    let options = each(&|name, ManyRelationship { related, title, .. }| {
+        quote_spanned!(related.span()=>
+            if field == #name {
+                return ::halogen::Resource::<#user>::record_options(
+                    related,
+                    user,
+                    ::laravel::model::Column::name(&#related::#title),
+                    search,
+                    ::halogen::form::OPTIONS_LIMIT,
+                )
+                .await;
+            }
+        )
+    });
+    let option = each(&|name, ManyRelationship { related, title, .. }| {
+        quote_spanned!(related.span()=>
+            if field == #name {
+                return ::halogen::Resource::<#user>::record_option(
+                    related,
+                    user,
+                    ::laravel::model::Column::name(&#related::#title),
+                    value,
+                )
+                .await;
+            }
+        )
+    });
+    let scoped = each(
+        &|name, ManyRelationship { related, title, .. }| quote_spanned!(related.span()=> (#name, ::laravel::model::Column::name(&#related::#title))),
+    );
+    let types = each(
+        &|name, ManyRelationship { related, .. }| quote_spanned!(related.span()=> (#name, ::core::any::TypeId::of::<#related>())),
+    );
+    Links {
+        fns,
+        link_stored: quote! {
+            if let (::core::option::Option::Some(record), ::core::option::Option::Some(stored)) = (record, stored.as_mut()) {
+                stored.extend(linked(record).await?);
+            }
+        },
+        check_exists: quote!(#(#check_exists)*),
+        options,
+        option,
+        scoped,
+        types,
+        take: quote!(let links = take_links(&mut form);),
+        sync: quote!(sync_links(&record, links).await?;),
+        link_record: quote! {
+            if let Value::Object(record) = &mut record {
+                for (name, keys) in linked(model).await? {
+                    if resource.form.fields().any(|field| field.name() == name) {
+                        record.insert(name, keys);
+                    }
+                }
+            }
+        },
+        names,
+    }
 }
 
 /// The code of a table's relation columns.
@@ -2361,6 +2605,7 @@ impl Projection {
         shown_columns: &[Ident],
         relation_columns: &[RelationColumn],
         form_columns: &[Ident],
+        many: &[ManyRelationship],
     ) -> syn::Result<Self> {
         let (model, user) = (
             &args.model.segments.last().expect("a path has a segment").ident,
@@ -2387,6 +2632,11 @@ impl Projection {
         }
         for column in form_columns {
             RowField::push(&mut edit, column.clone(), column_name(column));
+        }
+        // `form_record` adds the keys that a `#[belongs_to_many]` field's relation links.
+        for ManyRelationship { relation, .. } in many {
+            let name = LitStr::new(&relation.unraw().to_string(), relation.span());
+            RowField::push(&mut edit, relation.clone(), quote!(#name));
         }
 
         let base = resource.to_string();

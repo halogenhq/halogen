@@ -10,6 +10,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.json("topics").default("[]");
             table.string("keywords").nullable();
             table.json("details").default("{}");
+            table.json("audiences").default("[]");
             table.time("starts_at");
             table.time("ends_at").nullable();
             table.boolean("online").default(false);

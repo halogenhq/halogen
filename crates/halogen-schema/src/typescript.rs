@@ -96,6 +96,7 @@ fn generate() -> String {
         KeyValue,
         ColorPicker,
         TimePicker,
+        CheckboxList,
         Fieldset,
         Group,
         Visibility,
