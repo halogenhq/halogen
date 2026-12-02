@@ -1,13 +1,13 @@
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
-use laravel::validation::Rule;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{OneOfOptions, as_text};
+use super::select::as_text;
 use crate::form::{Field, FormValue, field};
-use crate::model_column::ModelColumn;
+use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, SelectOption};
 
 /// A choice of one option among radio buttons, bound to a column of type `V` that a form can write
@@ -15,12 +15,18 @@ use crate::schema::{self, SelectOption};
 /// every option at once, so it suits a few of them.
 ///
 /// ```ignore
-/// Radio::new(Post::visibility).options([("public", "Public"), ("private", "Private")]).inline()
+/// Radio::new(Post::visibility)
+///     .options([("public", "Public"), ("private", "Private")])
+///     .descriptions([("private", "Only you can see it.")])
+///     .inline()
 /// Radio::new(Post::priority).options([(1, "Low"), (2, "Normal"), (3, "High")]).default(2)
+/// Radio::new(Post::comments_enabled).boolean().default(true)
 /// ```
 pub struct Radio<M, V> {
     field: Field,
     options: Vec<SelectOption>,
+    descriptions: BTreeMap<String, String>,
+    boolean: bool,
     inline: bool,
     model: PhantomData<fn() -> (M, V)>,
 }
@@ -43,19 +49,22 @@ impl<M, V: FormValue> Radio<M, V> {
         Self {
             field: Field::new(name, V::NULLABLE),
             options: Vec::new(),
+            descriptions: BTreeMap::new(),
+            boolean: false,
             inline: false,
             model: PhantomData,
         }
     }
 
     /// Sets the options as `(value, label)` pairs, shown in this order, and allows only their values.
-    /// A value serializes to a string or a number of the column's type, as in
-    /// `[(Visibility::Public, "Public")]` or `[(1, "Low"), (2, "High")]`.
+    /// A value serializes to a string, a number or a boolean of the column's type, as in
+    /// `[(Visibility::Public, "Public")]`, `[(1, "Low"), (2, "High")]` or
+    /// `[(true, "Open"), (false, "Closed")]`.
     ///
     /// # Panics
     ///
-    /// When the options are already set, or when a value isn't one the column takes or repeats
-    /// another, so that the panel fails to boot.
+    /// When the options are already set, or when a value isn't one the column takes, repeats another
+    /// or mixes a boolean with other values, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.field.name();
@@ -64,13 +73,17 @@ impl<M, V: FormValue> Radio<M, V> {
             "the options of the `{name}` radio are already set"
         );
         for (value, label) in options {
-            let value = serde_json::to_value(value)
-                .ok()
-                .and_then(as_text)
-                .unwrap_or_else(|| panic!("an option of the `{name}` radio must serialize to a string or a number"));
-            // The browser sends the checked button's value as text, so that is what the column must decode.
+            let (value, sent) = serde_json::to_value(value).ok().and_then(choice).unwrap_or_else(|| {
+                panic!("an option of the `{name}` radio must serialize to a string, a number or a boolean")
+            });
             assert!(
-                V::decode(Value::String(value.clone())).is_some(),
+                self.options.is_empty() || self.boolean == sent.is_boolean(),
+                "the `{name}` radio mixes boolean options with other values"
+            );
+            self.boolean = sent.is_boolean();
+            // The browser sends what `choice` sends, so that is what the column must decode.
+            assert!(
+                V::decode(sent).is_some(),
                 "the option `{value}` of the `{name}` radio isn't a value of its column"
             );
             assert!(
@@ -82,16 +95,27 @@ impl<M, V: FormValue> Radio<M, V> {
                 label: label.into(),
             });
         }
-        let rule = OneOfOptions {
-            values: self.options.iter().map(|option| option.value.clone()).collect(),
-            list: false,
-        };
-        self.field.rules_mut().add(Rule::custom(rule));
+        let values = self.options.iter().map(|option| option.value.clone()).collect();
+        self.field.rules_mut().one_of_options(values, false);
         self
     }
 
+    /// Chooses between `true` and `false` on a `bool` column, labelled "Yes" and "No". For other
+    /// labels, write `options([(true, "Open"), (false, "Closed")])`.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set, so that the panel fails to boot.
+    #[track_caller]
+    pub fn boolean(self) -> Self
+    where
+        V: Boolean,
+    {
+        self.options([(true, "Yes"), (false, "No")])
+    }
+
     /// Sets the option the create page starts with checked, which a create also writes when the
-    /// input leaves the field out, such as `"public"` or `2`.
+    /// input leaves the field out, such as `"public"`, `2` or `true`.
     ///
     /// # Panics
     ///
@@ -99,11 +123,10 @@ impl<M, V: FormValue> Radio<M, V> {
     #[track_caller]
     pub fn default<O: Serialize>(mut self, value: O) -> Self {
         let name = self.field.name();
-        let value = serde_json::to_value(value)
+        let (_, value) = serde_json::to_value(value)
             .ok()
-            .and_then(as_text)
-            .map(Value::String)
-            .filter(|value| V::decode(value.clone()).is_some())
+            .and_then(choice)
+            .filter(|(_, sent)| V::decode(sent.clone()).is_some())
             .unwrap_or_else(|| panic!("the default of the `{name}` radio isn't a value of its column"));
         self.field.set_default(value);
         self
@@ -111,6 +134,30 @@ impl<M, V: FormValue> Radio<M, V> {
 }
 
 impl<M, V> Radio<M, V> {
+    /// Shows text under the labels of some options, as `(value, text)` pairs, such as
+    /// `[("private", "Only you can see it.")]`.
+    ///
+    /// # Panics
+    ///
+    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    #[track_caller]
+    pub fn descriptions<O: Serialize, D: Into<String>>(
+        mut self,
+        descriptions: impl IntoIterator<Item = (O, D)>,
+    ) -> Self {
+        let name = self.field.name();
+        for (value, text) in descriptions {
+            let value = serde_json::to_value(value)
+                .ok()
+                .and_then(choice)
+                .map(|(value, _)| value)
+                .filter(|value| self.options.iter().any(|option| option.value == *value))
+                .unwrap_or_else(|| panic!("a description of the `{name}` radio isn't for one of its options"));
+            self.descriptions.insert(value, text.into());
+        }
+        self
+    }
+
     /// Lays the options out in a row, beside each other, rather than stacked.
     pub fn inline(mut self) -> Self {
         self.inline = true;
@@ -122,6 +169,8 @@ impl<M, V> Radio<M, V> {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
             options: self.options.clone(),
+            descriptions: self.descriptions.clone(),
+            boolean: self.boolean,
             inline: self.inline,
         }
     }
@@ -129,12 +178,21 @@ impl<M, V> Radio<M, V> {
 
 field!(Radio<V>);
 
+/// An option's value as its text, and as the browser sends it: a string or a number as that text,
+/// and a boolean as itself.
+fn choice(value: Value) -> Option<(String, Value)> {
+    match value {
+        Value::Bool(boolean) => Some((boolean.to_string(), Value::Bool(boolean))),
+        value => as_text(value).map(|text| (text.clone(), Value::String(text))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
-    use laravel::validation::ValidationError;
+    use laravel::validation::{Rule, ValidationError};
     use serde::Deserialize;
     use serde_json::{Map, json};
 
@@ -191,8 +249,9 @@ mod tests {
             schema["options"],
             json!([{ "value": "public", "label": "Public" }, { "value": "private", "label": "Private" }])
         );
-        assert!(schema.get("inline").is_none());
-        assert!(schema.get("nullable").is_none());
+        for absent in ["descriptions", "boolean", "inline", "nullable"] {
+            assert!(schema.get(absent).is_none(), "{absent}");
+        }
     }
 
     #[test]
@@ -212,6 +271,57 @@ mod tests {
         let radio = visibility().inline();
         assert_eq!(schema(radio)["inline"], true);
         assert!(!visibility().inline);
+    }
+
+    #[test]
+    fn descriptions_are_keyed_by_the_options_values() {
+        let radio = visibility().descriptions([(Visibility::Private, "Only you.")]);
+        assert_eq!(schema(radio)["descriptions"], json!({ "private": "Only you." }));
+        let radio = priority().descriptions([(3, "Today."), (1, "Some day.")]);
+        assert_eq!(
+            schema(radio)["descriptions"],
+            json!({ "1": "Some day.", "3": "Today." })
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "a description of the `visibility` radio isn't for one of its options")]
+    fn a_description_is_for_an_option() {
+        let _ = visibility().descriptions([("secret", "Nobody.")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "a description of the `visibility` radio isn't for one of its options")]
+    fn descriptions_follow_the_options() {
+        let _ = Radio::<Post, _>::new(VISIBILITY).descriptions([(Visibility::Public, "Everyone.")]);
+    }
+
+    #[test]
+    fn a_boolean_radio_sends_booleans() {
+        let radio = Radio::new(Post::PUBLISHED).boolean().default(true);
+        let schema = schema(radio);
+        assert_eq!(
+            schema["options"],
+            json!([{ "value": "true", "label": "Yes" }, { "value": "false", "label": "No" }])
+        );
+        assert_eq!(schema["boolean"], true);
+        assert_eq!(schema["default"], json!(true));
+
+        let labelled = Radio::new(Post::PUBLISHED).options([(true, "Live"), (false, "Draft")]);
+        assert!(labelled.boolean);
+        assert!(!visibility().boolean);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `published` radio mixes boolean options with other values")]
+    fn boolean_options_are_all_booleans() {
+        let _ = Radio::<Post, _>::new(Post::PUBLISHED).options([(json!(true), "Yes"), (json!("no"), "No")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the option `true` of the `title` radio isn't a value of its column")]
+    fn a_boolean_option_needs_a_bool_column() {
+        let _ = Radio::<Post, _>::new(Post::TITLE).options([(true, "Yes")]);
     }
 
     #[test]
@@ -293,5 +403,13 @@ mod tests {
         assert!(errors(priority(), json!(1)).is_empty());
         assert!(errors(priority(), json!(null)).is_empty());
         assert_eq!(errors(priority(), json!(4)).len(), 1);
+
+        let published = || Radio::new(Post::PUBLISHED).boolean();
+        assert!(errors(published(), json!(true)).is_empty());
+        assert!(errors(published(), json!(false)).is_empty());
+        assert_eq!(
+            errors(published(), json!("maybe")),
+            ["The selected published is invalid."]
+        );
     }
 }

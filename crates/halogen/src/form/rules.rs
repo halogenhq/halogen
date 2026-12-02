@@ -101,6 +101,12 @@ impl FieldRules {
         self.add(Rule::custom(Numeric::Integer));
     }
 
+    /// Allows only the options' `values`, or with `list`, only lists of them, for a `Select` or a
+    /// `Radio`.
+    pub(crate) fn one_of_options(&mut self, values: Vec<String>, list: bool) {
+        self.add(Rule::custom(OneOfOptions { values, list }));
+    }
+
     /// `required` when `required` is set, then the declared rules. `unique` isn't one of them: only
     /// the resource can build it, because it queries the model's table.
     pub(crate) fn rules(&self, required: bool) -> Vec<Rule> {
@@ -134,6 +140,42 @@ impl ValidationRule for Numeric {
             (true, _) => Ok(()),
             (false, Self::Decimal) => Err(field.reject(Message::new("The :attribute field must be a number."))),
             (false, Self::Integer) => Err(field.reject(Message::new("The :attribute field must be an integer."))),
+        }
+    }
+}
+
+/// Allows only the options' values, or on a list column, only lists of them, with Laravel's `in`
+/// message. `Rule::one_of` checks a single value only. The input compares as text, as the browser
+/// sends it: `1` and `"1"` both choose the option `1`, and `true` the option `true`.
+#[derive(Debug, Clone)]
+struct OneOfOptions {
+    values: Vec<String>,
+    list: bool,
+}
+
+impl OneOfOptions {
+    fn is_option(&self, value: &InputValue) -> bool {
+        let text = match value {
+            InputValue::String(text) => text.clone(),
+            InputValue::Number(number) => number.to_string(),
+            InputValue::Bool(boolean) => boolean.to_string(),
+            _ => return false,
+        };
+        self.values.contains(&text)
+    }
+}
+
+impl ValidationRule for OneOfOptions {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        let valid = match field.value {
+            None | Some(InputValue::Null) => true,
+            Some(InputValue::Array(items)) if self.list => items.iter().all(|item| self.is_option(item)),
+            Some(value) => !self.list && self.is_option(value),
+        };
+        if valid {
+            Ok(())
+        } else {
+            Err(field.reject(Message::new("The selected :attribute is invalid.")))
         }
     }
 }

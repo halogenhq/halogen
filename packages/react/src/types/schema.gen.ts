@@ -519,6 +519,15 @@ nullable?: boolean,
  */
 options?: Array<SelectOption>,
 /**
+ * The text shown under an option's label, keyed by the option's value.
+ */
+descriptions?: { [key in string]: string },
+/**
+ * Whether the options are `true` and `false`, which the renderer sends as booleans rather than
+ * as the text of their values.
+ */
+boolean?: boolean,
+/**
  * Whether the options are laid out in a row rather than stacked.
  */
 inline?: boolean,

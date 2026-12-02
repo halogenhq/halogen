@@ -37,6 +37,7 @@ describe('initialValue', () => {
         ['no checkbox', field('Checkbox'), undefined, false],
         ['a date', field('DatePicker'), '2026-12-02T00:00:00Z', '2026-12-02'],
         ['no date', field('DatePicker'), '', null],
+        ['a boolean radio choice', field('Radio', { boolean: true }), false, false],
         ['an instant', field('DateTimePicker'), '2026-12-02T10:30:00.123456Z', '2026-12-02T10:30:00.123456Z'],
         ['no instant', field('DateTimePicker'), undefined, null],
         ['a hidden value', field('Hidden'), { a: [1] }, { a: [1] }],

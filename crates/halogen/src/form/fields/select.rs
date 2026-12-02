@@ -1,6 +1,5 @@
 use std::marker::PhantomData;
 
-use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -95,11 +94,8 @@ impl<M, V: FormValue> Select<M, V> {
                 label: label.into(),
             });
         }
-        let rule = OneOfOptions {
-            values: self.options.iter().map(|option| option.value.clone()).collect(),
-            list: self.multiple,
-        };
-        self.field.rules_mut().add(Rule::custom(rule));
+        let values = self.options.iter().map(|option| option.value.clone()).collect();
+        self.field.rules_mut().one_of_options(values, self.multiple);
         self
     }
 
@@ -170,46 +166,12 @@ pub(super) fn as_text(value: Value) -> Option<String> {
     }
 }
 
-/// Allows only the options' values, or on a list column, only lists of them. The input compares as
-/// text, as the browser sends it, so `1` and `"1"` both choose the option `1`.
-#[derive(Debug, Clone)]
-pub(super) struct OneOfOptions {
-    pub(super) values: Vec<String>,
-    pub(super) list: bool,
-}
-
-impl OneOfOptions {
-    fn is_option(&self, value: &InputValue) -> bool {
-        let text = match value {
-            InputValue::String(text) => text.clone(),
-            InputValue::Number(number) => number.to_string(),
-            _ => return false,
-        };
-        self.values.contains(&text)
-    }
-}
-
-impl ValidationRule for OneOfOptions {
-    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let valid = match field.value {
-            None | Some(InputValue::Null) => true,
-            Some(InputValue::Array(items)) if self.list => items.iter().all(|item| self.is_option(item)),
-            Some(value) => !self.list && self.is_option(value),
-        };
-        if valid {
-            Ok(())
-        } else {
-            Err(field.reject(Message::new("The selected :attribute is invalid.")))
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
-    use laravel::validation::ValidationError;
+    use laravel::validation::{Rule, ValidationError};
     use serde::Deserialize;
     use serde_json::{Map, json};
     use sqlx::types::Json;

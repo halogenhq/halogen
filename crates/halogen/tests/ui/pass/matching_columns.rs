@@ -2,7 +2,7 @@
 mod support;
 
 use halogen::entries::TextEntry;
-use halogen::form::{Checkbox, DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
+use halogen::form::{Checkbox, DateTimePicker, Form, Radio, Select, TextInput, Textarea, Toggle};
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::{Color, Icon};
 use laravel::hash::PasswordHash;
@@ -69,6 +69,11 @@ fn main() {
         TextEntry::new(Post::created_at).label("Created"),
         TextEntry::new(Post::tags),
         TextEntry::state("words", |_: &Post| 3),
+    ));
+    let _ = Form::<Post>::new().components((
+        Checkbox::new(Post::published).declined(),
+        Radio::new(Post::published).boolean().descriptions([(true, "Shown")]).default(true),
+        Radio::new(Post::status).options([("draft", "Draft")]).descriptions([("draft", "Hidden")]),
     ));
     let _ = Table::<Post>::new()
         .columns((

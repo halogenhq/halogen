@@ -220,9 +220,9 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex` |
 | `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>`, where it chooses several options | `options`, `default`, `searchable` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key column. The second column labels the options and is searched. | `searchable` |
-| `Radio` | Any column a form can write, except a list | `options`, `default`, `inline` |
+| `Radio` | Any column a form can write, except a list | `options`, `descriptions`, `default`, `inline`; on a `bool` column, `boolean` |
 | `Toggle` | `bool` | `default`, `on_icon`, `off_icon`, `on_color`, `off_color`, `inline` |
-| `Checkbox` | `bool` | `default`, `accepted` |
+| `Checkbox` | `bool` | `default`, `accepted`, `declined` |
 | `DateTimePicker` | `Timestamp` or `Option<Timestamp>` | |
 | `DatePicker` | `civil::Date` or `Option<civil::Date>` | `default`, `min_date`, `max_date` |
 | `Hidden` | Any column a form can write | `default` |

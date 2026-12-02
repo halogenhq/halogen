@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
@@ -18,6 +20,13 @@ pub struct Radio {
     /// The options, in the order they are shown.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<SelectOption>,
+    /// The text shown under an option's label, keyed by the option's value.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub descriptions: BTreeMap<String, String>,
+    /// Whether the options are `true` and `false`, which the renderer sends as booleans rather than
+    /// as the text of their values.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub boolean: bool,
     /// Whether the options are laid out in a row rather than stacked.
     #[serde(default, skip_serializing_if = "is_false")]
     pub inline: bool,
@@ -47,6 +56,7 @@ mod tests {
                     label: label.into(),
                 })
                 .into(),
+            descriptions: [("private".into(), "Only you can see it.".into())].into(),
             inline: true,
             ..Radio::default()
         }));
@@ -55,8 +65,22 @@ mod tests {
             visibility["options"],
             json!([{ "value": "public", "label": "Public" }, { "value": "private", "label": "Private" }])
         );
+        assert_eq!(visibility["descriptions"], json!({ "private": "Only you can see it." }));
         assert_eq!(visibility["inline"], json!(true));
         assert!(visibility.get("nullable").is_none());
+        assert!(visibility.get("boolean").is_none());
+
+        let comments = round_trip(BuiltinComponent::Radio(Radio {
+            options: [("true", "Yes"), ("false", "No")]
+                .map(|(value, label)| SelectOption {
+                    value: value.into(),
+                    label: label.into(),
+                })
+                .into(),
+            boolean: true,
+            ..Radio::default()
+        }));
+        assert_eq!(comments["boolean"], json!(true));
 
         let plain = Component::from(Radio {
             field: field("priority"),
@@ -65,7 +89,7 @@ mod tests {
         });
         assert_eq!(plain.component, "Radio");
         assert_eq!(plain.props["nullable"], json!(true));
-        for absent in ["options", "inline"] {
+        for absent in ["options", "descriptions", "boolean", "inline"] {
             assert!(!plain.props.contains_key(absent), "{absent}");
         }
     }

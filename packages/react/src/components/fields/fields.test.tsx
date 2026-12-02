@@ -253,6 +253,32 @@ describe('RadioField', () => {
         expect(onChange).toHaveBeenLastCalledWith('published');
         expect(screen.getByRole('radio', { name: 'Published' }).getAttribute('aria-checked')).toBe('true');
     });
+
+    it('writes a boolean from a boolean radio', () => {
+        const component = {
+            ...base,
+            boolean: true,
+            options: [
+                { value: 'true', label: 'Yes' },
+                { value: 'false', label: 'No' },
+            ],
+        };
+        const { onChange } = controlled(true, (props) => <RadioField component={component} {...props} />);
+        expect(screen.getByRole('radio', { name: 'Yes' }).getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+        expect(onChange).toHaveBeenLastCalledWith(false);
+        fireEvent.click(screen.getByRole('radio', { name: 'Yes' }));
+        expect(onChange).toHaveBeenLastCalledWith(true);
+    });
+
+    it('describes an option under its label', () => {
+        const component = { ...base, options, descriptions: { published: 'Readers can see it.' } };
+        controlled('draft', (props) => <RadioField component={component} {...props} />);
+        const published = screen.getByRole('radio', { name: 'Published' });
+        const description = document.getElementById(published.getAttribute('aria-describedby') ?? '');
+        expect(description?.textContent).toBe('Readers can see it.');
+        expect(screen.getByRole('radio', { name: 'Draft' }).getAttribute('aria-describedby')).toBeNull();
+    });
 });
 
 describe('SelectField', () => {
