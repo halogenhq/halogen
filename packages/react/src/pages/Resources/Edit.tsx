@@ -1,4 +1,5 @@
 import { ResourceForm } from '@/components/resource-form';
+import { recordTitle } from '@/lib/record';
 import type { LayoutProps, Resource, ResourceRecord, SharedData } from '@/types';
 
 type Props = {
@@ -13,7 +14,7 @@ export default function Edit({ resource, record, optionLabels }: Props) {
 }
 
 Edit.layout = ({ resource, record, panel }: Props & SharedData): LayoutProps => {
-    const name = String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
+    const name = recordTitle(resource, record);
     return {
         title: `Edit ${name}`,
         breadcrumbs: [
