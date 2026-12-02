@@ -14,6 +14,7 @@ impl UserResource {
                 .required_on(Operation::Create)
                 .min_length(8)
                 .visible_on(Operation::Edit),
+            TextInput::new(User::recovery_code).password().max_length(64),
         ))
     }
 
