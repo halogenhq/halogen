@@ -1,13 +1,11 @@
 import type { BuiltinComponent, Component } from './schema.gen';
 
-/** A component that no built-in renders, such as a plugin's. Its props are untyped JSON. */
-export type UnknownComponent = Component;
-
 /**
- * Any component a form holds. Narrow it with `isBuiltin` first, then `switch` on `component`: a union
- * that keeps the untyped fallback would not narrow the built-ins' props.
+ * Any component a form holds: a built-in, or one that no built-in renders, such as a plugin's, whose props are
+ * untyped JSON. Narrow it with `isBuiltin` first, then `switch` on `component`: a union that keeps the untyped
+ * fallback would not narrow the built-ins' props.
  */
-export type AnyComponent = BuiltinComponent | UnknownComponent;
+export type AnyComponent = BuiltinComponent | Component;
 
 const builtins: Record<BuiltinComponent['component'], true> = {
     TextInput: true,
