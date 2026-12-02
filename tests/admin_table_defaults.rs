@@ -71,3 +71,44 @@ async fn a_prefetch_isnt_the_page_a_guest_returns_to(app: Application) -> larave
         .assert_redirect_to("/admin");
     Ok(())
 }
+
+#[laravel::test]
+async fn a_list_without_a_sort_is_sorted_by_default(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let announcements = app.halogen::<User>();
+
+    announcements
+        .index::<AnnouncementResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .equals("query.sort", "created_at")
+        .equals("query.descending", true)
+        .equals("recordUrls", json!({}));
+    app.halogen::<User>()
+        .sort("title")
+        .index::<AnnouncementResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .equals("query.sort", "title")
+        .equals("query.descending", false);
+    Ok(())
+}
+
+#[laravel::test]
+async fn create_another_returns_to_a_blank_create_form(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    app.post("/admin/posts?_another=1")
+        .json(json!({ "user_id": author.id, "title": "One of many" }))
+        .acting_as(&author)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Create")
+        .assert_notified(halogen::Status::Success, "Created.");
+    app.assert_database_has("posts", json!({ "title": "One of many" }))
+        .await;
+    Ok(())
+}
