@@ -3,11 +3,18 @@ import type { ReactNode } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
-import type { BreadcrumbItem } from '@/types';
+import type { LayoutProps } from '@/types';
 
-type Props = { title: string; breadcrumbs?: BreadcrumbItem[]; actions?: ReactNode; children: ReactNode };
-
-export default function AppLayout({ title, breadcrumbs = [], actions, children }: Props) {
+/**
+ * The persistent layout of the panel's pages: the sidebar stays mounted across visits. Each page passes its title,
+ * breadcrumbs and header actions through its `layout` property.
+ */
+export default function AppLayout({
+    title,
+    breadcrumbs = [],
+    actions,
+    children,
+}: LayoutProps & { children: ReactNode }) {
     const { panel } = usePage().props;
 
     return (

@@ -1,21 +1,13 @@
-import { usePage } from '@inertiajs/react';
 import { ResourceForm } from '@/components/resource-form';
-import AppLayout from '@/layouts/app-layout';
-import type { Resource } from '@/types';
+import type { LayoutProps, Resource, SharedData } from '@/types';
 
-export default function Create({ resource }: { resource: Resource }) {
-    const { panel } = usePage().props;
-    const title = `Create ${resource.modelLabel}`;
+type Props = { resource: Resource };
 
-    return (
-        <AppLayout
-            title={title}
-            breadcrumbs={[
-                { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
-                { title: 'Create' },
-            ]}
-        >
-            <ResourceForm resource={resource} />
-        </AppLayout>
-    );
+export default function Create({ resource }: Props) {
+    return <ResourceForm resource={resource} />;
 }
+
+Create.layout = ({ resource, panel }: Props & SharedData): LayoutProps => ({
+    title: `Create ${resource.modelLabel}`,
+    breadcrumbs: [{ title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` }, { title: 'Create' }],
+});
