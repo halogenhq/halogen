@@ -284,3 +284,13 @@ Each entry gives the context, the options, the choice and the reason. Supersede 
   - Column visibility and the last list query live in `localStorage`.
   - There is no server-side persistence in v1.
 - **Reason:** the URL is already the single source of table state. `localStorage` suits conveniences that belong to one viewer.
+
+## D23: Best of each, Rust-first (refines D7 and D10)
+
+- **Status:** decided 2026-12-02, at the maintainer's direction.
+- **Choice:**
+  - Filament is a reference for feature coverage, and a source of names where familiarity helps. It is not a spec to clone.
+  - Halogen takes the best idea from each source: Filament, React-Admin, Refine, Inertia 3, TanStack, shadcn, Laravel and laravel-rust.
+  - Halogen prefers a Rust-first design wherever Rust, laravel-rust or a real SPA allows something better: compile-time guarantees, generated types, performance, async, queues and durable workflows, realtime, single-binary deploys.
+  - Where a Halogen design is better than Filament's, Halogen keeps its own shape and name, and records why in the phase spec. D10 still forbids shipping names Filament has deprecated, so familiar names stay current.
+- **Reason:** Halogen wins by being better, not by being a port. Copying a PHP/Livewire design forfeits what a typed, compiled, SPA-native stack makes possible.

@@ -40,6 +40,7 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
 
 `docs/roadmap/decisions.md` holds the full tables with sources (D6, D7). In short:
 
+- **Best of each, Rust-first (D23).** Filament is a coverage and naming reference, not a spec to copy. Where Rust, laravel-rust or the SPA allow a better design, use it and say why in the spec.
 - **Vocabulary from Filament, form from Rust and Laravel for Rust.**
   - Types are named after Filament concepts (`Panel`, `Resource`, `TextInput`).
   - Builder modifiers are Filament method names in snake_case (`max_length`, `hidden_on`).
