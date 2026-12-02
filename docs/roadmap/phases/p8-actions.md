@@ -40,6 +40,13 @@ impl halogen::Action<PostResource> for Publish {
 
 Nothing that reaches the server is identified by a string: handlers are types, and URL-only actions have no endpoint.
 
+**T8.2 and T8.3 notes**
+
+- **Per-record state:** a record's actions reach the page as `recordActions: { [key]: { [name]: RecordActionState } }`, from `Actions::states`, rather than `ActionId[]`: a state carries what an ID list can't, a disabled action's authorization tooltip (T8.1) and a URL action's URL for that record. An action that a record hides has no state.
+- **Relationship selects in modals:** an action's input isn't a model, so `Select::relationship(ChangeAuthorInput::user_id, User::name)` chooses among the records of the form's relationship select of the same column and title. It searches through that select's options endpoint, the run checks its value as a save checks the form's, and `Panel::resource` fails at boot when the form has no such select. The related resource's query scope and policy bound both alike, with no second options endpoint.
+- **One modal per page:** a run re-renders its record, which remounts the row's cell and may take the trigger away, so the table holds the modal (`useActionRunner`), and the focus falls back to the row's first control or the table's caption. The modal's chunk loads when it first opens.
+- **Row menu:** the row's Edit and Delete join the last `ActionGroup` whose trigger is the default "Open actions" icon button, until T8.5 makes them actions.
+
 ## Acceptance
 
 - Demo actions work end to end:
