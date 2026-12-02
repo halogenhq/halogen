@@ -1,5 +1,6 @@
 use halogen::Icon;
-use halogen::form::{Form, Select, TextInput};
+use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction};
+use halogen::form::{Derive, Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, CategoryPolicy};
@@ -10,6 +11,8 @@ impl CategoryResource {
         form.components((
             TextInput::new(Category::name).required().max_length(255),
             TextInput::new(Category::slug)
+                .derive_from(Category::name, Derive::Slug)
+                .hint("Follows the name until you edit it")
                 .prefix("/categories/")
                 .required()
                 .max_length(255)
@@ -27,5 +30,15 @@ impl CategoryResource {
             ))
             .cursor_paginate()
             .without_create_another()
+    }
+
+    /// A category shows little, so its row opens it in a modal rather than on its own page.
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.group(
+            ActionGroup::new()
+                .add_with::<ViewAction>(|definition| definition.in_modal())
+                .add::<EditAction>()
+                .add::<DeleteAction>(),
+        )
     }
 }

@@ -32,6 +32,17 @@ impl User {
     pub fn is_author(&self) -> bool {
         self.email.ends_with("@author.test")
     }
+
+    /// Admins, the `@admin.test` users, see what posts cost.
+    pub fn is_admin(&self) -> bool {
+        self.email.ends_with("@admin.test")
+    }
+
+    /// Contributors, the `@contributor.test` users, may not feature a post nor choose its reviewer:
+    /// the post form hides and locks those fields for them.
+    pub fn is_contributor(&self) -> bool {
+        self.email.ends_with("@contributor.test")
+    }
 }
 
 pub struct UserPolicy;

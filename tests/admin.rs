@@ -1,10 +1,11 @@
 use app::admin::resources::{CategoryResource, PostResource, UserResource};
 use app::models::{Category, Post, User};
 use halogen::Status;
+use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 #[laravel::test]
 async fn guests_are_sent_to_the_admin_login(app: Application) {
@@ -348,17 +349,20 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         "email_verified_at isn't a form field"
     );
 
+    // The policy denies it, so the row doesn't offer it: a forced request is forbidden.
     app.halogen()
-        .destroy::<UserResource>(admin.id)
+        .call_action::<UserResource, DeleteAction>(admin.id, ())
         .acting_as(&admin)
         .from("/admin/users")
-        .follow_redirects()
         .await
-        .assert_halogen()
-        .assert_notified(Status::Danger, "You can't delete yourself.");
+        .assert_forbidden();
     app.assert_database_has("users", json!({ "id": admin.id })).await;
 
-    let deleted = app.halogen().destroy::<UserResource>(other.id).acting_as(&admin).await;
+    let deleted = app
+        .halogen()
+        .call_action::<UserResource, DeleteAction>(other.id, ())
+        .acting_as(&admin)
+        .await;
     deleted.assert_redirect_to("/admin/users");
     app.halogen()
         .index::<UserResource>()
@@ -370,7 +374,7 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         .assert_can_not_see_table_records([other.id]);
     app.assert_database_missing("users", json!({ "id": other.id })).await;
     app.halogen()
-        .destroy::<UserResource>(424242)
+        .call_action::<UserResource, DeleteAction>(424242, ())
         .acting_as(&admin)
         .await
         .assert_not_found();
@@ -732,23 +736,16 @@ async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> la
     let published = create!(Post::factory().published() { user: &admin }).await?;
     let draft = create!(Post::factory() { user: &admin }).await?;
 
-    let denied = app
-        .halogen()
-        .destroy::<PostResource>(published.id)
+    app.halogen()
+        .call_action::<PostResource, DeleteAction>(published.id, ())
         .acting_as(&admin)
         .from("/admin/posts")
-        .await;
-    denied.assert_redirect_to("/admin/posts");
-    app.halogen()
-        .index::<PostResource>()
-        .acting_as(&admin)
-        .with_cookies_from(&denied)
         .await
-        .assert_halogen()
-        .assert_notified(Status::Danger, "Unpublish the post before deleting it.")
-        .assert_can_see_table_records([published.id]);
+        .assert_forbidden()
+        .assert_see("Unpublish the post before deleting it.");
+    app.assert_database_has("posts", json!({ "id": published.id })).await;
     app.halogen()
-        .destroy::<PostResource>(draft.id)
+        .call_action::<PostResource, DeleteAction>(draft.id, ())
         .acting_as(&admin)
         .await
         .assert_redirect_to("/admin/posts");
@@ -761,8 +758,14 @@ async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> la
         .map(ToString::to_string)
         .chain(["not-a-key".to_owned()])
         .collect();
-    let deleted = PostResource::new().destroy_many(&admin, &keys, true).await?;
-    assert_eq!(deleted, 2, "the published post and the bad keys are skipped");
+    let outcome = PostResource::new()
+        .run_bulk_action(&admin, "delete", &keys, Map::new(), &[], true)
+        .await?;
+    assert_eq!(
+        (outcome.total, outcome.succeeded, outcome.failed),
+        (5, 2, 0),
+        "the published post and the bad keys are skipped"
+    );
     events.assert_dispatched_times::<Deleted<Post>>(2);
     app.assert_database_has("posts", json!({ "id": published.id })).await;
     app.assert_database_missing("posts", json!({ "id": drafts[1].id }))
@@ -777,18 +780,16 @@ async fn authors_cannot_delete_each_others_drafts(app: Application) -> laravel::
     let draft = create!(Post::factory() { user: &bob }).await?;
 
     app.halogen()
-        .destroy::<PostResource>(draft.id)
+        .call_action::<PostResource, DeleteAction>(draft.id, ())
         .acting_as(&ann)
         .from("/admin/posts")
-        .follow_redirects()
         .await
-        .assert_halogen()
-        .assert_notified(Status::Danger, "You can only delete your own posts.");
+        .assert_forbidden();
 
     let panel = app.halogen();
     for request in [
-        panel.destroy_many::<PostResource>([draft.id]),
-        panel.destroy_all::<PostResource>(),
+        panel.call_bulk_action::<PostResource, DeleteBulkAction>([draft.id], ()),
+        panel.call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(()),
     ] {
         request
             .acting_as(&ann)
@@ -909,7 +910,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     app.assert_database_has("categories", json!({ "id": news.id, "name": "Latest news" }))
         .await;
     app.halogen()
-        .destroy::<CategoryResource>("news")
+        .call_action::<CategoryResource, DeleteAction>("news", ())
         .acting_as(&admin)
         .await
         .assert_redirect_to("/admin/categories");
@@ -919,8 +920,10 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     let first = Category::create().name("First").slug("first").await?;
     Category::create().name("Second").slug("second").await?;
     let keys = ["first", "second", "missing", &first.id.to_string()].map(str::to_owned);
-    let deleted = CategoryResource::new().destroy_many(&admin, &keys, true).await?;
-    assert_eq!(deleted, 2, "records are found by slug, not by id");
+    let outcome = CategoryResource::new()
+        .run_bulk_action(&admin, "delete", &keys, Map::new(), &[], true)
+        .await?;
+    assert_eq!(outcome.succeeded, 2, "records are found by slug, not by id");
     Ok(())
 }
 
@@ -969,7 +972,10 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
 
     let response = app
         .halogen()
-        .destroy_many::<PostResource>([published.id, drafts[0].id, drafts[1].id, drafts[1].id, 424242])
+        .call_bulk_action::<PostResource, DeleteBulkAction>(
+            [published.id, drafts[0].id, drafts[1].id, drafts[1].id, 424242],
+            (),
+        )
         .acting_as(&admin)
         .from("/admin/posts?page=2")
         .await;
@@ -980,7 +986,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .with_cookies_from(&response)
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 2, skipped 2.")
+        .assert_notified(Status::Warning, "Deleted 2, skipped 2.")
         .assert_can_see_table_records([published.id])
         .assert_can_not_see_table_records([drafts[0].id]);
     app.assert_database_has("posts", json!({ "id": published.id })).await;
@@ -991,7 +997,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
     let rust = create!(Post::factory() { user: &admin, title: "Rust traps" }).await?;
     let laravel = create!(Post::factory() { user: &admin, title: "Laravel" }).await?;
     let response = app
-        .post("/admin/posts/bulk-deletions?search=rust&sort=-title&page=3")
+        .post("/admin/posts/bulk-actions/delete?search=rust&sort=-title&page=3")
         .acting_as(&admin)
         .from("/admin/posts")
         .json(json!({ "all": true, "keys": [laravel.id.to_string()] }))
@@ -1003,23 +1009,28 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .with_cookies_from(&response)
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 1, skipped 1.")
+        .assert_notified(Status::Warning, "Deleted 1, skipped 1.")
         .assert_can_not_see_table_records([rust.id])
         .assert_can_see_table_records([laravel.id, published.id]);
 
     app.halogen()
-        .destroy_many::<PostResource>([published.id])
+        .call_bulk_action::<PostResource, DeleteBulkAction>([published.id], ())
         .acting_as(&admin)
         .from("/admin/posts")
         .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Danger, "Deleted 0, skipped 1.");
-    app.post("/admin/missing/bulk-deletions")
-        .acting_as(&admin)
-        .json(json!({ "keys": [] }))
-        .await
-        .assert_not_found();
+    for url in [
+        "/admin/missing/bulk-actions/delete",
+        "/admin/posts/bulk-actions/archive",
+    ] {
+        app.post(url)
+            .acting_as(&admin)
+            .json(json!({ "keys": [] }))
+            .await
+            .assert_not_found();
+    }
     Ok(())
 }
 
@@ -1045,13 +1056,13 @@ async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> l
     let published = create!(Post::factory().published() { user: &admin }).await?;
 
     app.halogen()
-        .destroy_all::<PostResource>()
+        .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
         .acting_as(&admin)
         .from("/admin/posts")
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 105, skipped 1.")
+        .assert_notified(Status::Warning, "Deleted 105, skipped 1.")
         .assert_count_table_records(1)
         .assert_can_see_table_records([published.id]);
     Ok(())
@@ -1181,7 +1192,7 @@ async fn all_matching_records_of_a_cursor_table_are_bulk_deleted(app: Applicatio
 
     app.halogen()
         .query([("cursor", cursor)])
-        .destroy_all::<CategoryResource>()
+        .call_bulk_action_on_matching::<CategoryResource, DeleteBulkAction>(())
         .acting_as(&admin)
         .from("/admin/categories")
         .follow_redirects()
@@ -1201,7 +1212,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
 
     app.halogen()
         .filter("user_id", bob.id)
-        .destroy_all::<PostResource>()
+        .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
         .acting_as(&bob)
         .from("/admin/posts")
         .follow_redirects()
@@ -1211,13 +1222,16 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
         .assert_count_table_records(2);
 
     app.halogen()
-        .destroy_many::<PostResource>(["abc".to_owned(), "4.2".to_owned(), anns[0].id.to_string()])
+        .call_bulk_action::<PostResource, DeleteBulkAction>(
+            ["abc".to_owned(), "4.2".to_owned(), anns[0].id.to_string()],
+            (),
+        )
         .acting_as(&ann)
         .from("/admin/posts")
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 1, skipped 2.")
+        .assert_notified(Status::Warning, "Deleted 1, skipped 2.")
         .assert_can_not_see_table_records([anns[0].id])
         .assert_can_see_table_records([anns[1].id]);
     app.assert_database_missing("posts", json!({ "id": anns[0].id })).await;
@@ -1231,7 +1245,7 @@ async fn bulk_deletions_of_all_records_need_view_any(app: Application) -> larave
     Category::create().name("News").slug("news").await?;
 
     app.halogen()
-        .destroy_all::<CategoryResource>()
+        .call_bulk_action_on_matching::<CategoryResource, DeleteBulkAction>(())
         .acting_as(&outsider)
         .await
         .assert_forbidden();
@@ -1244,7 +1258,7 @@ async fn bulk_deletions_are_capped(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
 
     app.halogen()
-        .destroy_many::<UserResource>(1..=1001)
+        .call_bulk_action::<UserResource, DeleteBulkAction>(1..=1001, ())
         .acting_as(&admin)
         .await
         .assert_unprocessable();
@@ -1272,13 +1286,13 @@ async fn a_failing_delete_is_skipped_and_the_rest_go_through(app: Application) -
     .await?;
 
     app.halogen()
-        .destroy_many::<CategoryResource>([&locked.slug, &open.slug])
+        .call_bulk_action::<CategoryResource, DeleteBulkAction>([&locked.slug, &open.slug], ())
         .acting_as(&admin)
         .from("/admin/categories")
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 1, skipped 1.")
+        .assert_notified(Status::Warning, "Deleted 1, skipped 1.")
         .assert_can_see_table_records(["locked"])
         .assert_can_not_see_table_records(["open"]);
     app.assert_database_has("categories", json!({ "slug": "locked" })).await;
@@ -1400,7 +1414,7 @@ async fn a_delete_from_the_list_keeps_its_search_filters_and_page(app: Applicati
 
     let delete = |post: &Post, from: &str| {
         app.halogen()
-            .destroy::<PostResource>(post.id)
+            .call_action::<PostResource, DeleteAction>(post.id, ())
             .acting_as(&admin)
             .from(from)
     };

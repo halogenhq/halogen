@@ -1,10 +1,10 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{BelongsTo, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Changes, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::str::Str;
 use laravel::time::{Timestamp, civil};
 
-use crate::models::User;
+use crate::models::{Comment, User};
 
 /// The slug is never a form field: the hooks keep it in sync with the title.
 #[model(hooks)]
@@ -42,11 +42,21 @@ pub struct Post {
     /// Always `false`: the post form declines sponsored posts.
     #[default]
     pub sponsored: bool,
+    /// What the post cost to write, in US dollars, which only admins see.
+    pub cost: Option<f64>,
+    /// Where an imported post was first published. Only an import sets it: the post form shows it
+    /// disabled.
+    pub canonical_url: Option<String>,
+    pub category_id: Option<i64>,
+    /// A child of the post's category, among which the post form offers the category's.
+    pub subcategory_id: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
     #[belongs_to]
     pub user: BelongsTo<User>,
+    #[has_many]
+    pub comments: HasMany<Comment>,
 }
 
 halogen::columns!(Post);
@@ -95,6 +105,29 @@ impl PostPolicy {
         } else {
             Access::deny("You can only edit your own posts.")
         }
+    }
+
+    pub fn publish(user: &User, post: &Post) -> Access {
+        if post.user_id == user.id {
+            Access::allow()
+        } else {
+            Access::deny("You can only publish your own posts.")
+        }
+    }
+
+    /// Only admins see what posts cost: the posts table leaves the column out for anyone else.
+    pub fn view_cost(user: &User) -> bool {
+        user.is_admin()
+    }
+
+    /// `@contributor.test` users neither see nor set whether a post is featured.
+    pub fn feature(user: &User) -> bool {
+        !user.is_contributor()
+    }
+
+    /// `@contributor.test` users see a post's reviewer, but can't choose one.
+    pub fn assign_reviewer(user: &User) -> bool {
+        !user.is_contributor()
     }
 
     pub fn delete(user: &User, post: &Post) -> Access {

@@ -1,15 +1,17 @@
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::TextEntry;
 use halogen::form::{
     Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
     Toggle, field,
 };
-use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{Breakpoint, IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::{Color, Icon};
 use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
 
+use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
 use crate::jobs::NotePostSaved;
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Category, Post, PostPolicy, User};
 
 /// The most drafts one user may hold. A create past it halts with a toast.
 pub const MAX_DRAFTS: u64 = 20;
@@ -75,7 +77,9 @@ impl PostResource {
                 .hidden_on(Operation::Edit),
             // Authors reach only their own user, so they can choose only themselves, but keep a
             // reviewer that an editor chose.
-            Select::relationship(Post::reviewer_id, User::name).label("Reviewer"),
+            Select::relationship(Post::reviewer_id, User::name)
+                .label("Reviewer")
+                .editable_by(PostPolicy::assign_reviewer),
             TextInput::new(Post::title).required().max_length(255),
             Grid::new()
                 .columns(Breakpoints {
@@ -107,7 +111,9 @@ impl PostResource {
                 .max_value(600)
                 .suffix("min")
                 .helper_text("In minutes."),
-            Checkbox::new(Post::featured).helper_text("Pin the post to the top of the home page."),
+            Checkbox::new(Post::featured)
+                .helper_text("Pin the post to the top of the home page.")
+                .visible_to(PostPolicy::feature),
             Radio::new(Post::visibility)
                 .options([
                     ("public", "Public"),
@@ -126,7 +132,17 @@ impl PostResource {
                 .helper_text("The blog doesn't take sponsored posts.")
                 .hidden_on(Operation::Edit),
             halogen::form::DatePicker::new(Post::starts_on).min_date(laravel::time::civil::date(2020, 1, 1)),
-            Hidden::new(Post::source).default("panel"),
+            // Where the post comes from: the panel, or an import, whose address the edit page shows.
+            Grid::new().columns(1).schema((
+                Hidden::new(Post::source).default("panel"),
+                TextInput::new(Post::canonical_url)
+                    .label("Canonical URL")
+                    .url()
+                    .disabled()
+                    .hint("Set on import")
+                    .hint_icon(Icon::Lock)
+                    .hidden_on(Operation::Create),
+            )),
             TextEntry::new(Post::created_at)
                 .label("Created")
                 .hidden_on(Operation::Create),
@@ -136,6 +152,17 @@ impl PostResource {
             .label("Words")
             .hidden_on(Operation::Create),
         ))
+        .components((Grid::new()
+            .columns(Breakpoints {
+                md: Some(2),
+                ..Breakpoints::default()
+            })
+            .schema((
+                Select::relationship(Post::category_id, Category::name).label("Category"),
+                Select::new(Post::subcategory_id)
+                    .label("Subcategory")
+                    .options_from(Post::category_id, subcategories),
+            )),))
     }
 
     /// The policy sees a post as it was before the write, so it can't stop a user from writing
@@ -149,7 +176,10 @@ impl PostResource {
         table
             .columns((
                 TextColumn::new(Post::id).label("ID").sortable().toggleable(),
-                TextColumn::new(Post::title).sortable().searchable(),
+                TextColumn::new(Post::title)
+                    .description(Post::canonical_url)
+                    .sortable()
+                    .searchable(),
                 TextColumn::new(Post::slug).toggleable(),
                 IconColumn::new(Post::published).boolean(),
                 TextColumn::new(Post::published_at).date_time(),
@@ -159,13 +189,57 @@ impl PostResource {
                     .sortable()
                     .toggleable(),
             ))
+            .columns((
+                TextColumn::new(Post::status).badge().labels(STATUSES).toggleable(),
+                TextColumn::new(Post::reading_time)
+                    .numeric(0)
+                    .suffix(" min")
+                    .visible_from(Breakpoint::Md)
+                    .toggleable_hidden_by_default(),
+                TextColumn::new(Post::cost)
+                    .money("USD")
+                    .placeholder("Not costed")
+                    .visible_when(PostPolicy::view_cost),
+            ))
+            .columns((
+                TextColumn::relationship(Post::user, User::name)
+                    .label("Author")
+                    .sortable()
+                    .searchable(),
+                TextColumn::count(Post::comments).label("Comments").numeric(0),
+            ))
             .filters((
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::published_at).name("scheduled"),
                 SelectFilter::relationship(Post::user_id, User::name).label("Author"),
             ))
             .cursor_paginate()
+            .searchable([Post::id])
     }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Publish>().group(
+            ActionGroup::new()
+                .add::<ChangeAuthor>()
+                .add_url(open_original())
+                .add::<EditAction>()
+                .add::<DeleteAction>(),
+        )
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<PublishSelected>().add::<DeleteBulkAction>()
+    }
+}
+
+/// The children of the post's category, which its subcategory is one of.
+async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<Item = (i64, String)>> {
+    let children = Category::query()
+        .filter(Category::parent_id.eq(category))
+        .order_by(Category::name.asc())
+        .get()
+        .await?;
+    Ok(children.into_iter().map(|child| (child.id, child.name)))
 }
 
 async fn unique_slug(post: &Post) -> laravel::Result<()> {

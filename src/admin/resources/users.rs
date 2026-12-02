@@ -1,4 +1,5 @@
 use halogen::Icon;
+use halogen::action::{BulkActionGroup, BulkActions, DeleteBulkAction};
 use halogen::form::{Form, Operation, TextInput};
 use halogen::table::{Table, TernaryFilter, TextColumn};
 use laravel::db::Builder;
@@ -22,6 +23,11 @@ impl UserResource {
                 .required_on(Operation::Create)
                 .min_length(8),
             TextInput::new(User::recovery_code).password().max_length(64),
+            // Checked only when filled, so that a save without it keeps working.
+            TextInput::virtual_field("password_confirmation")
+                .label("Confirm password")
+                .password()
+                .same(User::password),
         ))
     }
 
@@ -36,5 +42,10 @@ impl UserResource {
             .filters([TernaryFilter::new(User::email_verified_at)
                 .name("verified")
                 .label("Email verified")])
+    }
+
+    /// The selection's actions in one "Bulk actions" menu.
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.group(BulkActionGroup::new().add::<DeleteBulkAction>())
     }
 }
