@@ -234,5 +234,6 @@ export {
     ComboboxChip,
     ComboboxChipsInput,
     ComboboxValue,
+    ComboboxTrigger,
     useComboboxAnchor,
 };
