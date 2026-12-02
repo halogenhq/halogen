@@ -1013,9 +1013,9 @@ async fn radios_describe_their_options_and_write_booleans(app: Application) -> l
     assert_eq!(comments["label"], "Comments");
     assert_eq!(comments["boolean"], true);
     assert_eq!(comments["default"], true);
-    assert_eq!(
-        comments["options"],
-        json!([{ "value": "true", "label": "Yes" }, { "value": "false", "label": "No" }])
+    assert!(
+        comments.get("options").is_none(),
+        "the renderer labels `true` and `false` in the page's locale"
     );
 
     app.halogen()
