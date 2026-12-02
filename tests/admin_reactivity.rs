@@ -164,3 +164,67 @@ async fn a_create_requires_a_field_by_the_default_of_a_field_it_leaves_out(app: 
         .assert_redirect_to("/admin/announcements");
     Ok(())
 }
+
+#[laravel::test]
+async fn an_update_disables_a_field_by_the_stored_value_of_a_field_it_leaves_out(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let announcement = Announcement::create().title("For everyone").await?;
+    let update = |input| {
+        app.halogen()
+            .update::<AnnouncementResource>(announcement.id, input)
+            .acting_as(&admin)
+    };
+
+    // `title` is required on both pages, so the smallest valid update sends it with `team`.
+    update(json!({ "title": "Still for everyone", "team": "Ops" }))
+        .await
+        .assert_redirect_to("/admin/announcements");
+    let everyone = Announcement::find_or_fail(announcement.id).await?;
+    assert_eq!(everyone.title, "Still for everyone");
+    assert_eq!(everyone.audience, "everyone", "the stored audience isn't written back");
+    assert_eq!(
+        everyone.team, None,
+        "the stored audience disables the team, so it isn't written"
+    );
+
+    update(json!({ "title": "For Ops", "audience": "team", "team": "Ops" }))
+        .await
+        .assert_redirect_to("/admin/announcements");
+    let ops = Announcement::find_or_fail(announcement.id).await?;
+    assert_eq!((ops.audience.as_str(), ops.team.as_deref()), ("team", Some("Ops")));
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_update_requires_a_field_by_the_stored_value_of_a_field_it_leaves_out(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let announcement = Announcement::create().title("Pinned").pinned(true).await?;
+    let update = |input| {
+        app.halogen()
+            .update::<AnnouncementResource>(announcement.id, input)
+            .acting_as(&admin)
+    };
+
+    update(json!({ "title": "Renamed" }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["pinned_until"]);
+    assert_eq!(Announcement::find_or_fail(announcement.id).await?.title, "Pinned");
+
+    update(json!({ "title": "Renamed", "pinned_until": "2026-12-31T00:00:00Z" }))
+        .await
+        .assert_redirect_to("/admin/announcements");
+    let renamed = Announcement::find_or_fail(announcement.id).await?;
+    assert!(renamed.pinned, "the stored value isn't written back, and stays");
+    assert_eq!(renamed.title, "Renamed");
+
+    update(json!({ "title": "Unpinned", "pinned": false }))
+        .await
+        .assert_redirect_to("/admin/announcements");
+    assert!(!Announcement::find_or_fail(announcement.id).await?.pinned);
+    Ok(())
+}
