@@ -2,6 +2,7 @@ import { formDataToObject, type FormDataConvertible } from '@inertiajs/core';
 import { cn } from 'cn';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
+import * as radio from '@/components/fields/radio';
 import * as select from '@/components/fields/select';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
@@ -124,6 +125,8 @@ function BuiltinField({
             return <toggle.ToggleField component={component} value={value} error={error} />;
         case 'DateTimePicker':
             return <dateTimePicker.DateTimePickerField component={component} value={value} error={error} />;
+        case 'Radio':
+            return <radio.RadioField component={component} value={value} error={error} />;
         default:
             return unreachable(component);
     }
@@ -162,6 +165,8 @@ function transform(component: BuiltinComponent, value: FormDataConvertible) {
             return toggle.transform(component, value);
         case 'DateTimePicker':
             return dateTimePicker.transform(component, value);
+        case 'Radio':
+            return radio.transform(component, value);
         default:
             return unreachable(component);
     }
