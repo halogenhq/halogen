@@ -56,7 +56,7 @@ describe('FormRenderer', () => {
         fireEvent.change(screen.getByLabelText('Published at'), { target: { value: '2026-12-02T10:30:15' } });
         fireEvent.click(screen.getByRole('switch'));
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello' } });
-        const { values } = resolveForm(store.current.fields, store.current.values);
+        const { values } = resolveForm(store.current.fields, store.current.values, 'create');
         expect(values).toEqual({ title: 'Hello', published: false });
     });
 
@@ -91,6 +91,61 @@ describe('FormRenderer', () => {
         expect(code.getAttribute('aria-describedby')).toBe('code-error');
         expect(code).toHaveProperty('disabled', true);
         expect(document.getElementById('code-error')?.textContent).toBe("This field's conditions never settle.");
+    });
+
+    it('shows disabled and read-only fields, which submit nothing, and describes a field by its hint', () => {
+        const schema = [
+            { component: 'TextInput', name: 'code', label: 'Code', required: false, readOnly: true, hint: 'Fixed' },
+            { component: 'Toggle', name: 'pinned', label: 'Pinned', required: false, readOnly: true },
+            { component: 'Textarea', name: 'notes', label: 'Notes', required: false, disabledOn: ['edit'] },
+            { component: 'TextInput', name: 'title', label: 'Title', required: false, hiddenLabel: true },
+        ] as AnyComponent[];
+        const store = renderForm({ code: 'A1', pinned: true, notes: 'n', title: 'T' }, schema);
+        const code = screen.getByLabelText('Code');
+        expect([code.hasAttribute('readonly'), code.hasAttribute('disabled')]).toEqual([true, false]);
+        expect(code.getAttribute('aria-describedby')).toBe('code-hint');
+        expect(document.getElementById('code-hint')?.textContent).toBe('Fixed');
+        expect(screen.getByRole('switch').hasAttribute('data-disabled')).toBe(true);
+        expect(screen.getByLabelText('Notes')).toHaveProperty('disabled', true);
+        expect(screen.getByText('Title').className).toContain('sr-only');
+        expect(resolveForm(store.current.fields, store.current.values, 'edit').values).toEqual({ title: 'T' });
+    });
+
+    it('focuses the field with autofocus when the page opens', () => {
+        const schema = [
+            { component: 'TextInput', name: 'title', label: 'Title', required: false },
+            { component: 'TextInput', name: 'code', label: 'Code', required: false, autofocus: true },
+        ] as AnyComponent[];
+        renderForm(undefined, schema);
+        expect(document.activeElement).toBe(screen.getByLabelText('Code'));
+    });
+
+    it('derives a slug from the title until the user edits the slug', () => {
+        const schema = [
+            { component: 'TextInput', name: 'title', label: 'Title', required: false },
+            {
+                component: 'TextInput',
+                name: 'slug',
+                label: 'Slug',
+                required: false,
+                deriveFrom: { field: 'title', using: 'slug' },
+            },
+        ] as AnyComponent[];
+        const store = renderForm(undefined, schema);
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello World' } });
+        expect(store.current.values.slug).toBe('hello-world');
+        fireEvent.change(screen.getByLabelText('Slug'), { target: { value: 'hi' } });
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello again' } });
+        expect(store.current.values).toEqual({ title: 'Hello again', slug: 'hi' });
+
+        cleanup();
+        const edited = renderForm({ title: 'News', slug: 'latest' }, schema);
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Old news' } });
+        expect(edited.current.values.slug).toBe('latest');
+        cleanup();
+        const derived = renderForm({ title: 'News', slug: 'news' }, schema);
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Old news' } });
+        expect(derived.current.values.slug).toBe('old-news');
     });
 
     it("shows an entry's value from the record, which the form never submits", () => {

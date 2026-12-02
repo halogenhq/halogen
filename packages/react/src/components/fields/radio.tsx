@@ -1,13 +1,6 @@
+import { FieldHeading } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
-import {
-    Field,
-    FieldContent,
-    FieldDescription,
-    FieldError,
-    FieldLabel,
-    FieldLegend,
-    FieldSet,
-} from '@/components/ui/field';
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
@@ -20,7 +13,7 @@ import type { FieldProps, Radio } from '@/types';
  */
 export function RadioField(props: FieldProps<Radio>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, label, required, helperText, inline, boolean } = component;
+    const { name, required, helperText, inline, boolean } = component;
     const t = useTranslator();
     const options =
         component.options ??
@@ -34,9 +27,7 @@ export function RadioField(props: FieldProps<Radio>) {
 
     return (
         <FieldSet data-invalid={!!error}>
-            <FieldLegend id={`${id}-legend`} variant="label">
-                {label}
-            </FieldLegend>
+            <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <RadioGroup
                 id={id}
                 name={name}
