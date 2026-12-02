@@ -1,8 +1,9 @@
-use app::admin::resources::PostResource;
-use app::models::{Post, User};
+use app::admin::resources::{CommentResource, PostResource};
+use app::models::{Comment, Post, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 
 #[laravel::test]
 async fn the_mine_toggle_keeps_the_users_own_posts(app: Application) -> laravel::Result<()> {
@@ -72,5 +73,50 @@ async fn a_repeated_filter_key_keeps_the_records_of_each_value(app: Application)
         .assert_halogen()
         .assert_can_see_table_records([review.id])
         .assert_can_not_see_table_records([draft.id, published.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_date_filter_keeps_the_records_of_a_range_of_days(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &admin }).await?;
+    let mut comments = Vec::new();
+    for (body, at) in [
+        ("Before", "2026-01-31T23:59:59Z"),
+        ("First day", "2026-02-01T00:00:00Z"),
+        ("Last day", "2026-02-28T23:59:59.5Z"),
+        ("After", "2026-03-01T00:00:00Z"),
+    ] {
+        let mut comment = Comment::create().post_id(post.id).body(body).await?;
+        let at: Timestamp = at.parse().expect("a timestamp");
+        comment.update().created_at(at).await?;
+        comments.push(comment.id);
+    }
+    let [before, first, last, after] = comments[..] else {
+        unreachable!("four comments")
+    };
+    let filtered = |range: &str| {
+        app.halogen()
+            .filter("created_at", range)
+            .index::<CommentResource>()
+            .acting_as(&admin)
+    };
+
+    // The timestamps compare as timestamps, from the first instant of a day to the last of another.
+    filtered("2026-02-01..2026-02-28")
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([first, last])
+        .assert_can_not_see_table_records([before, after]);
+    filtered("2026-02-01..")
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([first, last, after])
+        .assert_can_not_see_table_records([before]);
+    filtered("..2026-01-31")
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([before])
+        .assert_can_not_see_table_records([first, last, after]);
     Ok(())
 }
