@@ -101,6 +101,17 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     }
 }
 
+/// Registers Halogen's commands, `halogen:install` and `make:halogen-resource`, without a panel. Add
+/// it to a new application's providers to run `halogen:install`, which scaffolds the panel. The
+/// panel registers the same commands, so this provider is optional once the panel is registered.
+pub struct HalogenServiceProvider;
+
+impl ServiceProvider for HalogenServiceProvider {
+    fn register(&self, app: &mut Registrar) {
+        app.discover(env!("CARGO_CRATE_NAME"));
+    }
+}
+
 impl<U> Clone for Panel<U> {
     fn clone(&self) -> Self {
         Self {

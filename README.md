@@ -32,16 +32,37 @@ Add Halogen to your application:
 cargo add halogen@0.1
 ```
 
-The panel lives in two new modules, `admin` and `policies`. Declare them in `src/lib.rs`, next to the skeleton's modules:
+Halogen's commands come with a service provider. Register it in `src/app.rs`, with a `with_providers` call at the end of the builder in `configure`:
 
 ```rust
-pub mod admin;
-pub mod policies;
+pub fn configure() -> ApplicationBuilder {
+    Application::configure()
+        // .with_migrations(..), .with_auth(..), .with_routing(..) and .with_middleware(..)
+        // stay as they are.
+        .with_providers(|providers| {
+            providers.add(halogen::HalogenServiceProvider);
+        })
+}
 ```
+
+`HalogenServiceProvider` registers `halogen:install` and `make:halogen-resource`, and nothing else. Now install the panel:
+
+```shell
+laravel halogen:install
+```
+
+The command creates the panel and its policy, and registers the panel:
+
+- `src/policies/admin.rs` holds `AdminPolicy`, which `src/policies/mod.rs` exports.
+- `src/admin/mod.rs` holds the panel, and `src/admin/resources/mod.rs` its resources, none yet.
+- `src/lib.rs` declares the `admin` and `policies` modules.
+- `src/app.rs` imports `crate::admin` and adds `providers.add(admin::panel());` to `with_providers`.
+
+It leaves the files that exist as they are, so running it again changes nothing. When it can't edit a file safely, it prints the code to add instead. You can keep `HalogenServiceProvider` registered: the panel registers the same commands, so the two don't conflict.
 
 ## The panel and its policy
 
-Only the users that a policy allows may enter the panel, so start with that policy. Create `src/policies/admin.rs`:
+Only the users that a policy allows may enter the panel. `halogen:install` wrote this one in `src/policies/admin.rs`:
 
 ```rust
 use laravel::auth::policy;
@@ -50,6 +71,8 @@ use crate::models::User;
 
 pub struct AdminPolicy;
 
+/// Lets every user with a verified email address into the panel. Before you deploy, replace it
+/// with your own rule, such as an `is_admin` column.
 #[policy]
 impl AdminPolicy {
     pub fn view_panel(user: &User) -> bool {
@@ -58,17 +81,9 @@ impl AdminPolicy {
 }
 ```
 
-This example lets in every user with a verified email address, which is enough to try the panel. Before you deploy, replace it with your own rule, such as an `is_admin` column on your users.
+It lets in every user with a verified email address, which is enough to try the panel. If your `User` model has no `email_verified_at` column, it lets in every user instead. Before you deploy, replace it with your own rule, such as an `is_admin` column on your users.
 
-Re-export it from `src/policies/mod.rs`:
-
-```rust
-mod admin;
-
-pub use admin::AdminPolicy;
-```
-
-Then create the panel in `src/admin/mod.rs`. A panel is a [service provider](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) that mounts its pages, its login page and its assets at `/admin`:
+The panel is in `src/admin/mod.rs`. A panel is a [service provider](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) that mounts its pages, its login page and its assets at `/admin`:
 
 ```rust
 pub mod resources;
@@ -80,23 +95,6 @@ use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
-}
-```
-
-Create an empty `src/admin/resources/mod.rs` for now; [your first resource](#your-first-resource) goes there.
-
-Finally, register the panel in `src/app.rs`. Add `use crate::admin;` to the imports and a `with_providers` call to the builder in `configure`:
-
-```rust
-use crate::admin;
-
-pub fn configure() -> ApplicationBuilder {
-    Application::configure()
-        // .with_migrations(..), .with_auth(..), .with_routing(..) and .with_middleware(..)
-        // stay as they are.
-        .with_providers(|providers| {
-            providers.add(admin::panel());
-        })
 }
 ```
 
@@ -114,54 +112,42 @@ The panel brings its own routes and middleware, so don't add it to your `web` ro
 
 ## Your first resource
 
-A resource gives a model a list page, a create page and an edit page. Let's manage users.
+A resource gives a model a list page, a create page and an edit page. Let's manage users:
 
-First, bind the model's typed columns to Halogen's builders. Add this line below the `User` struct in `src/models/user.rs`:
-
-```rust
-halogen::columns!(User);
+```shell
+laravel make:halogen-resource User --generate
 ```
 
-Every model you build a resource for needs this line once.
+The command reads the `User` struct in `src/models/user.rs` and:
 
-Next, decide who may do what with users. A resource's policy needs four methods: `view_any` for the list, `create`, `update` for the edit page and its writes, and `delete`. Add this policy to `src/models/user.rs`, with `policy` added to the file's `laravel::auth` import (`use laravel::auth::{Authenticatable, RememberToken, policy};`):
+- adds `halogen::columns!(User);` below the struct, which binds the model's typed columns to Halogen's builders. Every model with a resource needs this line once.
+- writes `UserPolicy` in `src/policies/user.rs`, unless the model has a policy already, and exports it from `src/policies/mod.rs`.
+- writes `UserResource` in `src/admin/resources/users.rs`, exports it from `src/admin/resources/mod.rs`, and adds it to the panel in `src/admin/mod.rs`.
+
+With `--generate`, the resource gets a form field, a table column and a filter for each column that Halogen can show, chosen from its Rust type: `String` gets a `TextInput` and a searchable `TextColumn`, `bool` a `Toggle`, a `BooleanColumn` and a `TernaryFilter`, a `Timestamp` a `DateTimePicker` and a `DateColumn`, and a `*_id` column named after another model, such as `user_id`, a `Select::relationship` and a `SelectFilter`. The password gets a password input that the create page requires, and the remember token is left out. Without `--generate`, the form and the table start empty. The command never overwrites a resource unless you pass `--force`.
+
+### The policy
+
+A resource's policy needs four methods: `view_any` for the list, `create`, `update` for the edit page and its writes, and `delete`. The generated `UserPolicy` lets every panel user do everything, so narrow it. For example, stop users from deleting themselves:
 
 ```rust
-pub struct UserPolicy;
-
-#[policy]
-impl UserPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn create(_user: &User) -> bool {
-        true
-    }
-
-    pub fn update(_user: &User, _record: &User) -> bool {
-        true
-    }
-
-    pub fn delete(user: &User, record: &User) -> bool {
-        user.id != record.id
-    }
+pub fn delete(user: &User, record: &User) -> bool {
+    user.id != record.id
 }
 ```
 
-A method may also return `laravel::auth::Access`, as in `Access::deny("You can't delete yourself.")`, and the panel shows the message. Re-export the policy from `src/models/mod.rs`:
+A method may also return `laravel::auth::Access`, as in `Access::deny("You can't delete yourself.")`, and the panel shows the message.
 
-```rust
-pub use user::{User, UserFactory, UserPolicy};
-```
+### The resource
 
-Now write the resource in `src/admin/resources/users.rs`:
+The generated resource is a starting point to edit. Here is `src/admin/resources/users.rs` with an icon, length limits, a unique email, a minimum password length and a filter on verified users:
 
 ```rust
 use halogen::form::{Form, Operation, TextInput};
 use halogen::table::{DateColumn, Table, TernaryFilter, TextColumn};
 
-use crate::models::{User, UserPolicy};
+use crate::models::User;
+use crate::policies::UserPolicy;
 
 #[halogen::resource(model = User, policy = UserPolicy, navigation_icon = "users", record_title_attribute = "name")]
 impl UserResource {
@@ -202,22 +188,6 @@ The macro takes these arguments:
 | `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "user", "users", "Users". |
 | `navigation_icon` | None. See [the icons v0.1 knows](#customisation-limits). |
 | `record_title_attribute` | None. The column that names a record in titles and messages, such as `name`. |
-
-Export the resource from `src/admin/resources/mod.rs`:
-
-```rust
-mod users;
-
-pub use users::UserResource;
-```
-
-And add it to the panel in `src/admin/mod.rs`:
-
-```rust
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).resource(resources::UserResource::new())
-}
-```
 
 ## Running the panel
 

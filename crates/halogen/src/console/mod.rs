@@ -1,4 +1,5 @@
-//! The `make:halogen-resource` command, which the panel's service provider registers.
+//! The `halogen:install` and `make:halogen-resource` commands, which `HalogenServiceProvider` and
+//! the panel register.
 
 mod edit;
 mod install;
