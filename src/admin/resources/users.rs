@@ -1,11 +1,17 @@
 use halogen::Icon;
 use halogen::form::{Form, Operation, TextInput};
 use halogen::table::{Table, TernaryFilter, TextColumn};
+use laravel::db::Builder;
 
 use crate::models::{User, UserPolicy};
 
 #[halogen::resource(model = User, policy = UserPolicy, navigation_icon = Icon::Users, record_title_attribute = "name")]
 impl UserResource {
+    /// Authors see only themselves, among the users and as the options of a post's author.
+    fn query(query: Builder<User>, user: &User) -> Builder<User> {
+        query.when(user.is_author(), |query| query.filter(User::id.eq(user.id)))
+    }
+
     fn form(form: Form<User>) -> Form<User> {
         form.components((
             TextInput::new(User::name).required().max_length(255),

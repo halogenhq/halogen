@@ -49,8 +49,8 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     edit.equals("record.name", "Tess").missing("record.api_token");
     assert_eq!(
         attributes(edit.prop("record")),
-        ["email", "id", "name"],
-        "the form's fields, without the passwords"
+        ["email", "id", "name", "version"],
+        "the form's fields, without the passwords, and the record's version"
     );
 
     let post = create!(Post::factory() { user: &admin, title: "Hello", body: "Long text" }).await?;
@@ -131,8 +131,8 @@ async fn the_list_tells_what_the_user_may_do_to_each_record(app: Application) ->
         .acting_as(&ann)
         .await
         .assert_halogen()
-        .equals(&format!("can.{}", ann.id), ["update"])
-        .equals(&format!("can.{}", bob.id), ["update", "delete"])
+        .equals(&format!("can.{}", ann.id), ["view", "update"])
+        .equals(&format!("can.{}", bob.id), ["view", "update", "delete"])
         .equals(&format!("can.{}", locked.id), ["delete"]);
 
     let draft = create!(Post::factory() { user: &ann }).await?;
@@ -144,8 +144,8 @@ async fn the_list_tells_what_the_user_may_do_to_each_record(app: Application) ->
         .acting_as(&ann)
         .await
         .assert_halogen();
-    page.equals(&format!("can.{}", draft.id), ["update", "delete"])
-        .equals(&format!("can.{}", published.id), ["update"])
+    page.equals(&format!("can.{}", draft.id), ["view", "update", "delete"])
+        .equals(&format!("can.{}", published.id), ["view", "update"])
         .equals(&format!("can.{}", bobs.id), Vec::<&str>::new());
     assert_eq!(
         page.prop("can").and_then(Value::as_object).map(|can| can.len()),

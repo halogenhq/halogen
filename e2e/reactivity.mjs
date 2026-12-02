@@ -98,7 +98,7 @@ try {
     requests = null;
 
     // A field hidden after it was filled submits nothing.
-    await publishedAt().fill('2026-12-02T10:30:00');
+    await publishedAt().fill('2026-12-02T10:30');
     await published().click();
     await publishedAt().waitFor({ state: 'hidden' });
     const draft = await submit();
@@ -131,7 +131,7 @@ try {
     // A shown field submits its value.
     await startPost('Reactive post');
     await published().click();
-    await publishedAt().fill('2026-12-02T10:30:00');
+    await publishedAt().fill('2026-12-02T10:30');
     const live = await submit();
     check(
         live.published === true && typeof live.published_at === 'string' && live.published_at.endsWith('Z'),

@@ -11,6 +11,8 @@ use crate::models::User;
 pub struct Post {
     pub id: i64,
     pub user_id: i64,
+    /// The user who reviews the post, among those the user resource's scope gives the writer.
+    pub reviewer_id: Option<i64>,
     pub title: String,
     pub slug: String,
     pub body: Option<String>,
@@ -35,6 +37,11 @@ pub struct Post {
     /// `import` otherwise.
     #[default]
     pub source: String,
+    #[default]
+    pub comments_enabled: bool,
+    /// Always `false`: the post form declines sponsored posts.
+    #[default]
+    pub sponsored: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -74,6 +81,12 @@ impl PostPolicy {
         } else {
             Access::allow()
         }
+    }
+
+    /// Anyone may read a published post, and their own drafts. The View page is read-only, so a
+    /// published post of someone else opens there rather than on the edit page.
+    pub fn view(user: &User, post: &Post) -> bool {
+        post.published || post.user_id == user.id
     }
 
     pub fn update(user: &User, post: &Post) -> Access {
