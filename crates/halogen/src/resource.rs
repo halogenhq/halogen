@@ -156,9 +156,10 @@ pub trait Resource<U>: Send + Sync + 'static {
     ) -> BoxFuture<'a, Update>;
     /// Runs the record action named `action`, one of the rows' or of the edit or View page's
     /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches [`ActionRan`](crate::events::ActionRan). An unknown action is a
-    /// `404`, as is a key outside the query scope, and an action that the record doesn't offer the
-    /// user is a `403` (see [`RecordAction::authorize`](crate::action::RecordAction::authorize)). The
-    /// action runs in a transaction when `database_transactions` is set.
+    /// `404`, as is a key outside the query scope, an action that the record doesn't offer the user
+    /// is a `403` (see [`RecordAction::authorize`](crate::action::RecordAction::authorize)), and a
+    /// run over the action's rate limit is a `429`. The action runs in a transaction when
+    /// `database_transactions` is set.
     fn run_action<'a>(
         &'a self,
         user: &'a U,
@@ -172,9 +173,10 @@ pub trait Resource<U>: Send + Sync + 'static {
     /// modal's `input`, loading them [`BULK_CHUNK`](crate::action::BULK_CHUNK) at a time. Each record
     /// gets its own check of the action, transaction and
     /// [`BulkActionRan`](crate::events::BulkActionRan), so that a record whose run fails leaves the
-    /// others written. An unknown action is a `404`, and invalid input a `422`. Invalid keys, keys
-    /// outside the query scope, records that the action doesn't allow and records whose run fails
-    /// are counted in the outcome rather than failing the run.
+    /// others written. An unknown action is a `404`, a run over the action's rate limit a `429`, and
+    /// invalid input a `422`. Invalid keys, keys outside the query scope, records that the action
+    /// doesn't allow and records whose run fails are counted in the outcome rather than failing the
+    /// run.
     fn run_bulk_action<'a>(
         &'a self,
         user: &'a U,

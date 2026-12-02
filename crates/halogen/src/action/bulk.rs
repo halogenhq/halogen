@@ -3,12 +3,14 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
+use laravel::rate_limit::Limit;
 use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
 use super::definition::RecordFn;
-use super::{ActionDefinition, ActionName, Input, check_modal, validate};
+use super::{ActionDefinition, ActionName, Input, check_modal, throttle, validate};
 use crate::form::Form;
+use crate::http::PanelUser;
 use crate::resource::{BoxFuture, ModelResource};
 use crate::schema;
 
@@ -125,6 +127,7 @@ impl<R: ModelResource> BulkActions<R> {
             schema: definition.to_schema(A::NAME),
             visible: definition.visible,
             disabled: definition.disabled,
+            rate_limit: definition.rate_limit,
             runner: Box::new(Typed::<A, R> {
                 form: definition.form,
                 action: PhantomData,
@@ -169,6 +172,7 @@ pub struct BulkRecordAction<R: ModelResource> {
     schema: schema::Action,
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
+    rate_limit: Option<Limit>,
     runner: Box<dyn BulkRunner<R>>,
 }
 
@@ -193,6 +197,14 @@ impl<R: ModelResource> BulkRecordAction<R> {
             action: self,
             input: self.runner.prepare(user, input).await?,
         })
+    }
+}
+
+impl<R: ModelResource<User: PanelUser>> BulkRecordAction<R> {
+    /// Counts a run by `user` on the selected records of the resource `slug`, whichever they are,
+    /// against the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
+    pub async fn throttle(&self, user: &R::User, slug: &str) -> laravel::Result<()> {
+        throttle(self.rate_limit, user, &format!("{slug}|{}", self.name())).await
     }
 }
 

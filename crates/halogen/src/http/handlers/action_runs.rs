@@ -15,7 +15,8 @@ use crate::{ActionResult, Notification, Panel};
 /// one. An error of the action's own `handle`, such as `laravel::abort_with(409, "..")`, shows its
 /// message as a danger toast on the page instead. An unknown action or record stays a `404`, and
 /// invalid input a `422` with the fields' errors, as is a modal's relationship select that chooses a
-/// record outside the related resource's scope.
+/// record outside the related resource's scope. A run over the action's rate limit is a `429` with
+/// the toast that tells when to try again.
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -43,6 +44,7 @@ pub async fn store<U: PanelUser>(
                     StatusCode::FORBIDDEN,
                     StatusCode::NOT_FOUND,
                     StatusCode::UNPROCESSABLE_ENTITY,
+                    StatusCode::TOO_MANY_REQUESTS,
                 ]
                 .contains(&error.status()) =>
         {

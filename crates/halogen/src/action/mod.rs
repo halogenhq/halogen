@@ -85,6 +85,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
+use laravel::rate_limit::{self, Limit};
 use serde_json::{Map, Value};
 
 use self::builtin::assert_not_builtin;
@@ -98,9 +99,11 @@ pub(crate) use self::relationships::{Run, check_relationships, unrelated_selects
 pub use self::url::UrlAction;
 use self::url::{UrlFn, safe_url};
 use crate::form::{Form, Operation};
+use crate::http::PanelUser;
 use crate::resource::{BoxFuture, ModelResource};
 pub use crate::schema::ModalWidth;
-use crate::{Notification, schema};
+use crate::schema::Status;
+use crate::{Notification, Panel, schema};
 
 /// The definition of the action `A` of the resource `R`.
 pub type Definition<A, R> = ActionDefinition<<R as ModelResource>::Model, <A as Action<R>>::Input>;
@@ -294,6 +297,7 @@ pub struct RecordAction<R: ModelResource> {
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
     authorization_tooltip: bool,
+    rate_limit: Option<Limit>,
     kind: Kind<R>,
 }
 
@@ -335,6 +339,7 @@ impl<R: ModelResource> RecordAction<R> {
             visible: definition.visible,
             disabled: definition.disabled,
             authorization_tooltip: definition.authorization_tooltip,
+            rate_limit: definition.rate_limit,
             kind: Kind::Run(runner, definition.url),
         }
     }
@@ -353,6 +358,7 @@ impl<R: ModelResource> RecordAction<R> {
             visible: action.visible,
             disabled: None,
             authorization_tooltip: false,
+            rate_limit: None,
             kind: Kind::Url(url),
         }
     }
@@ -449,6 +455,35 @@ impl<R: ModelResource> RecordAction<R> {
     fn is_disabled(&self, record: &R::Model) -> bool {
         self.disabled.as_ref().is_some_and(|disabled| disabled(record))
     }
+}
+
+impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
+    /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
+    /// the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
+    pub async fn throttle(&self, user: &R::User, slug: &str, key: &str) -> laravel::Result<()> {
+        throttle(self.rate_limit, user, &format!("{slug}|{}|{key}", self.name())).await
+    }
+}
+
+/// Counts a run of an action by `user` against its `limit`, under the panel, the user and `scope`,
+/// which names the resource, the action and its records. A run over the limit is
+/// [`TooManyAttempts`](rate_limit::TooManyAttempts), a `429`, and flashes a danger toast that tells
+/// when to try again, which the page shows without leaving.
+async fn throttle<U: PanelUser>(limit: Option<Limit>, user: &U, scope: &str) -> laravel::Result<()> {
+    let Some(limit) = limit else {
+        return Ok(());
+    };
+    let (panel, actor) = crate::events::origin(user)?;
+    let Err(too_many) = rate_limit::attempt(&format!("halogen.action:{panel}|{scope}|{actor}"), limit).await? else {
+        return Ok(());
+    };
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    let seconds = too_many.retry_after().as_millis().div_ceil(1000).max(1);
+    Notification::new(panel.trans("actions.throttled.title", &[]))
+        .body(panel.trans("actions.throttled.body", &[("seconds", &seconds)]))
+        .status(Status::Danger)
+        .send()?;
+    Err(too_many.into())
 }
 
 /// The typed half of a [`RecordAction`]: the action's own `authorize` and `handle`.

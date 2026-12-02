@@ -40,6 +40,8 @@
     "actions.confirm": "Confirm",
     "actions.submit": "Submit",
     "actions.modal.confirmation": "Are you sure you would like to do this?",
+    "actions.throttled.title": "Too many attempts",
+    "actions.throttled.body": "Please try again in :seconds seconds.",
 
     "values.true": "Yes",
     "values.false": "No",

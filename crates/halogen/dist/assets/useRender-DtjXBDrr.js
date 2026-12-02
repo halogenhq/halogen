@@ -1,1 +1,0 @@
-import{c as e}from"./button-C55OZmXA.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};

@@ -1,0 +1,1 @@
+import{c as e}from"./button-DwJAGU4W.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};
