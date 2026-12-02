@@ -39,6 +39,8 @@
     "actions.confirm": "Xác nhận",
     "actions.submit": "Gửi",
     "actions.modal.confirmation": "Bạn có chắc muốn làm việc này không?",
+    "actions.throttled.title": "Thử quá nhiều lần",
+    "actions.throttled.body": "Vui lòng thử lại sau :seconds giây.",
 
     "values.true": "Có",
     "values.false": "Không",

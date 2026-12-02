@@ -5,8 +5,8 @@ use laravel::time::Timestamp;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
-/// Publishes the selected drafts at once. A post that is already published, or that the user may not
-/// publish, is skipped.
+/// Publishes the selected drafts at once, at most ten times a minute. A post that is already
+/// published, or that the user may not publish, is skipped.
 #[derive(Action)]
 pub struct PublishSelected;
 
@@ -19,6 +19,7 @@ impl BulkAction<PostResource> for PublishSelected {
             .requires_confirmation()
             .modal_description("Readers see the selected drafts at once.")
             .deselect_records_after_completion()
+            .rate_limit(10)
             .visible(|post| !post.published)
     }
 
