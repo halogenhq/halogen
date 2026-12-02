@@ -1,7 +1,5 @@
-use std::marker::PhantomData;
-
 use super::select::Select;
-use crate::form::{Field, FormValue};
+use crate::form::FormValue;
 use crate::model_column::ModelColumn;
 
 impl<M> Select<M> {
@@ -14,10 +12,6 @@ impl<M> Select<M> {
         K::Value: FormValue,
         T: ModelColumn<R>,
     {
-        Self {
-            field: Field::new(key.name(), <K::Value as FormValue>::NULLABLE),
-            relationship: Some(title.name()),
-            model: PhantomData,
-        }
+        Self::for_column::<K::Value>(key.name(), Some(title.name()))
     }
 }
