@@ -43,3 +43,37 @@ impl<M> Textarea<M> {
 
 field!(Textarea);
 text_rules!(Textarea);
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::form::FormComponent;
+    use crate::model_column::fixtures::Post;
+
+    #[test]
+    fn a_textarea_sends_its_length_hints_and_whether_the_column_is_nullable() {
+        let body = Textarea::new(Post::BODY)
+            .min_length(3)
+            .max_length(5_000)
+            .placeholder("Say something");
+        assert_eq!(
+            serde_json::to_value(FormComponent::<Post>::to_schema(&body)).unwrap(),
+            json!({
+                "component": "Textarea",
+                "name": "body",
+                "label": "Body",
+                "required": false,
+                "placeholder": "Say something",
+                "nullable": true,
+                "maxLength": 5_000,
+                "minLength": 3,
+            })
+        );
+
+        let title = Textarea::new(Post::TITLE).default("Untitled");
+        assert!(!title.field.is_nullable());
+        assert_eq!(title.field.default_value(), Some(&json!("Untitled")));
+    }
+}
