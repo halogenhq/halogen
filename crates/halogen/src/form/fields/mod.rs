@@ -3,6 +3,7 @@
 pub mod checkbox;
 pub mod date_time_picker;
 pub mod number_input;
+pub mod radio;
 pub mod relation;
 pub mod select;
 pub mod text_input;

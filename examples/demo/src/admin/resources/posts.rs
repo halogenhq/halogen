@@ -1,4 +1,4 @@
-use halogen::form::{Checkbox, DateTimePicker, Form, NumberInput, Operation, Select, TextInput, Textarea, Toggle};
+use halogen::form::{Checkbox, DateTimePicker, Form, NumberInput, Operation, Radio, Select, TextInput, Textarea, Toggle};
 use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
 
@@ -38,6 +38,14 @@ impl PostResource {
                 .max(600)
                 .helper_text("In minutes."),
             Checkbox::new(Post::featured).helper_text("Pin the post to the top of the home page."),
+            Radio::new(Post::visibility)
+                .options([
+                    ("public", "Public"),
+                    ("members", "Members only"),
+                    ("private", "Private"),
+                ])
+                .default("public")
+                .inline(),
         ))
     }
 

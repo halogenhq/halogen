@@ -629,3 +629,77 @@ async fn checkboxes_write_booleans_and_reject_anything_else(app: Application) ->
     assert!(!Post::find_or_fail(post.id).await?.featured);
     Ok(())
 }
+
+#[laravel::test]
+async fn radios_write_one_of_their_options(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let visibility = create.form_field("visibility");
+    assert_eq!(visibility["component"], "Radio");
+    assert_eq!(
+        visibility["options"],
+        json!([
+            { "value": "public", "label": "Public" },
+            { "value": "members", "label": "Members only" },
+            { "value": "private", "label": "Private" },
+        ])
+    );
+    assert_eq!(visibility["inline"], true);
+    assert_eq!(visibility["default"], "public");
+    assert!(visibility.get("nullable").is_none());
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Open" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Open")).await?.expect("created");
+    assert_eq!(post.visibility, "public");
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Members", "visibility": "members" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Members")).await?.expect("created");
+    assert_eq!(post.visibility, "members");
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.visibility", "members");
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    for invalid in [json!("secret"), json!(null), json!(["private"])] {
+        let rejected = app
+            .halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Members", "visibility": invalid }))
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await;
+        rejected.assert_redirect_back_with_errors(&["visibility"]);
+        app.halogen()
+            .edit::<PostResource>(post.id)
+            .acting_as(&author)
+            .with_cookies_from(&rejected)
+            .await
+            .assert_halogen()
+            .has("errors.visibility");
+    }
+    assert_eq!(Post::find_or_fail(post.id).await?.visibility, "members");
+
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Members", "visibility": "private" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(post.id).await?.visibility, "private");
+    Ok(())
+}

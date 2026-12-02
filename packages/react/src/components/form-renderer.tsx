@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as checkbox from '@/components/fields/checkbox';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import * as numberInput from '@/components/fields/number-input';
+import * as radio from '@/components/fields/radio';
 import * as select from '@/components/fields/select';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
@@ -130,6 +131,8 @@ function BuiltinField({
             return <numberInput.NumberInputField component={component} value={value} error={error} />;
         case 'Checkbox':
             return <checkbox.CheckboxField component={component} value={value} error={error} />;
+        case 'Radio':
+            return <radio.RadioField component={component} value={value} error={error} />;
         default:
             return unreachable(component);
     }
@@ -172,6 +175,8 @@ function transform(component: BuiltinComponent, value: FormDataConvertible) {
             return numberInput.transform(component, value);
         case 'Checkbox':
             return checkbox.transform(component, value);
+        case 'Radio':
+            return radio.transform(component, value);
         default:
             return unreachable(component);
     }
