@@ -840,3 +840,24 @@ async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) 
         .await;
     Ok(())
 }
+
+#[laravel::test]
+async fn the_versioned_entry_loads_hashed_chunks(app: Application) {
+    let html = app.get("/admin/login").await.text();
+    let start = html.find("/vendor/halogen/app.js?id=").expect("a versioned app.js");
+    let entry = &html[start..start + html[start..].find('"').expect("a closing quote")];
+
+    let facade = app.get(entry).await;
+    facade
+        .assert_ok()
+        .assert_header_contains("content-type", "javascript")
+        .assert_header_contains("cache-control", "immutable");
+    let body = facade.text();
+    let start = body.find("assets/app-").expect("app.js imports the hashed shell chunk");
+    let chunk = &body[start..start + body[start..].find(".js").expect("a .js chunk") + 3];
+
+    app.get(format!("/vendor/halogen/{chunk}"))
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "javascript");
+}
