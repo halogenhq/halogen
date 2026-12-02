@@ -1,8 +1,10 @@
 use app::admin::resources::{CategoryResource, PostResource, UserResource};
 use app::models::{Category, Post, User};
+use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 #[laravel::test]
 async fn guests_are_sent_to_the_admin_login(app: Application) {
@@ -84,8 +86,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     let page = visit.assert_halogen();
     page.component("Halogen/Resources/Index")
         .resource("users")
-        .equals("panel.navigation.0.slug", "users")
-        .equals("panel.navigation.0.v", 1)
+        .equals("panel.navigation.0.items.0.url", "/admin/users")
         .equals("panel.loginField", "email")
         .equals("resource.v", 1)
         .equals("auth.user.id", user.id)
@@ -99,6 +100,77 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
         .header("x-inertia-version", "stale")
         .await
         .assert_status(409);
+    Ok(())
+}
+
+#[laravel::test]
+async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Result<()> {
+    fn keys<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
+        match value {
+            Value::Object(map) => {
+                for (key, value) in map {
+                    found.push(key);
+                    keys(value, found);
+                }
+            }
+            Value::Array(values) => values.iter().for_each(|value| keys(value, found)),
+            _ => {}
+        }
+    }
+
+    let admin = User::factory().create().await?;
+    let dashboard = app.get("/admin").acting_as(&admin).await;
+    let page = dashboard.assert_inertia();
+    let shared = &page.page().metadata.shared_props;
+    assert!(shared.contains(&"panel".to_owned()), "{shared:?}");
+    for prop in shared {
+        let mut found = Vec::new();
+        keys(page.prop(prop).unwrap(), &mut found);
+        assert!(
+            !found.contains(&"form") && !found.contains(&"table"),
+            "{prop}: {found:?}"
+        );
+    }
+    page.equals("panel.brandName", "Admin")
+        .has_count("panel.navigation", 1)
+        .has_count("panel.navigation.0.items", 4)
+        .equals("panel.navigation.0.items.0.label", "Users")
+        .equals("panel.navigation.0.items.0.icon", "users")
+        .missing("panel.navigation.0.label");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let index = app.halogen().index::<UserResource>().acting_as(&admin).await;
+    let page = index.assert_halogen();
+    let once = &page.page().metadata.once_props;
+    let (key, state) = once.first().expect("the schema is a once prop");
+    assert!(key.starts_with("halogen.schema.users."), "{key}");
+    assert_eq!(state.prop, "resource");
+
+    let create = app
+        .halogen()
+        .create::<UserResource>()
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &page.page().version)
+        .header("x-inertia-except-once-props", key)
+        .await;
+    let create = create.assert_halogen();
+    create.component("Halogen/Resources/Create").missing("resource");
+    assert!(create.page().metadata.once_props.contains_key(key));
+
+    app.halogen()
+        .create::<UserResource>()
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &page.page().version)
+        .header("x-inertia-except-once-props", "halogen.schema.users.stale")
+        .await
+        .assert_halogen()
+        .resource("users");
     Ok(())
 }
 
@@ -278,7 +350,7 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast("error", "You can't delete yourself.");
+        .toast(Status::Danger, "You can't delete yourself.");
     app.assert_database_has("users", json!({ "id": admin.id })).await;
 
     let deleted = app.halogen().destroy::<UserResource>(other.id).acting_as(&admin).await;
@@ -289,7 +361,7 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         .with_cookies_from(&deleted)
         .await
         .assert_halogen()
-        .toast("success", "Deleted.")
+        .toast(Status::Success, "Deleted.")
         .missing_record(other.id);
     app.assert_database_missing("users", json!({ "id": other.id })).await;
     app.halogen()
@@ -361,7 +433,7 @@ async fn creates_are_authorized_by_the_policy(app: Application) -> laravel::Resu
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .toast("error", "You can't create users.");
+        .toast(Status::Danger, "You can't create users.");
     app.assert_database_missing("users", json!({ "email": "new@example.com" }))
         .await;
     Ok(())
@@ -391,7 +463,7 @@ async fn updates_are_authorized_by_the_policy(app: Application) -> laravel::Resu
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .toast("error", "This user is locked.");
+        .toast(Status::Danger, "This user is locked.");
     app.assert_database_has(
         "users",
         json!({ "id": locked.id, "name": "Locked", "email": "kept@locked.test" }),
@@ -464,9 +536,10 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .resource("posts")
         .has_column("title")
         .form_has_field("user_id")
-        .equals("panel.navigation.1.slug", "posts")
-        .equals("panel.navigation.1.navigationLabel", "Posts")
-        .equals("panel.navigation.1.navigationIcon", "newspaper")
+        .equals("panel.navigation.0.items.1.label", "Posts")
+        .equals("panel.navigation.0.items.1.url", "/admin/posts")
+        .equals("panel.navigation.0.items.1.icon", "newspaper")
+        .equals("panel.navigation.0.items.1.activePattern", "/admin/posts*")
         .equals("resource.modelLabel", "post")
         .equals("resource.pluralModelLabel", "posts")
         .equals("resource.recordTitleAttribute", "title")
@@ -521,7 +594,7 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
         .await
         .assert_halogen()
         .resource("posts")
-        .toast("success", "Created.");
+        .toast(Status::Success, "Created.");
 
     let post = Post::first_where(Post::title.eq("Hello World"))
         .await?
@@ -591,7 +664,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast("success", "Saved.");
+        .toast(Status::Success, "Saved.");
     let updated = Post::find_or_fail(post.id).await?;
     assert_eq!(updated.slug, "new-title", "the updating hook rewrites the slug");
     assert_eq!(updated.body.as_deref(), Some("Kept"), "a missing field keeps its value");
@@ -629,7 +702,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .toast("error", "You can only edit your own posts.");
+        .toast(Status::Danger, "You can only edit your own posts.");
     app.assert_database_has("posts", json!({ "id": post.id, "title": "New title" }))
         .await;
     app.halogen()
@@ -662,7 +735,7 @@ async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> la
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .toast("error", "Unpublish the post before deleting it.")
+        .toast(Status::Danger, "Unpublish the post before deleting it.")
         .has_record(published.id);
     app.halogen()
         .destroy::<PostResource>(draft.id)
@@ -700,7 +773,7 @@ async fn authors_cannot_delete_each_others_drafts(app: Application) -> laravel::
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast("error", "You can only delete your own posts.");
+        .toast(Status::Danger, "You can only delete your own posts.");
 
     let panel = app.halogen();
     for request in [
@@ -713,7 +786,7 @@ async fn authors_cannot_delete_each_others_drafts(app: Application) -> laravel::
             .follow_redirects()
             .await
             .assert_halogen()
-            .toast("error", "Deleted 0, skipped 1.");
+            .toast(Status::Danger, "Deleted 0, skipped 1.");
     }
     app.assert_database_has("posts", json!({ "id": draft.id })).await;
     Ok(())
@@ -897,7 +970,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .with_cookies_from(&response)
         .await
         .assert_halogen()
-        .toast("success", "Deleted 2, skipped 2.")
+        .toast(Status::Success, "Deleted 2, skipped 2.")
         .has_record(published.id)
         .missing_record(drafts[0].id);
     app.assert_database_has("posts", json!({ "id": published.id })).await;
@@ -920,7 +993,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .with_cookies_from(&response)
         .await
         .assert_halogen()
-        .toast("success", "Deleted 1, skipped 1.")
+        .toast(Status::Success, "Deleted 1, skipped 1.")
         .missing_record(rust.id)
         .has_record(laravel.id)
         .has_record(published.id);
@@ -932,7 +1005,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast("error", "Deleted 0, skipped 1.");
+        .toast(Status::Danger, "Deleted 0, skipped 1.");
     app.post("/admin/missing/bulk-deletions")
         .acting_as(&admin)
         .json(json!({ "keys": [] }))
@@ -969,7 +1042,7 @@ async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> l
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast("success", "Deleted 105, skipped 1.")
+        .toast(Status::Success, "Deleted 105, skipped 1.")
         .has_count("records.data", 1)
         .has_record(published.id);
     Ok(())
@@ -1105,7 +1178,7 @@ async fn all_matching_records_of_a_cursor_table_are_bulk_deleted(app: Applicatio
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast("success", "Deleted 105.")
+        .toast(Status::Success, "Deleted 105.")
         .has_count("records.data", 0);
     Ok(())
 }
@@ -1125,7 +1198,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast("success", "Deleted 2.")
+        .toast(Status::Success, "Deleted 2.")
         .has_count("records.data", 2);
 
     app.halogen()
@@ -1135,7 +1208,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast("success", "Deleted 1, skipped 2.")
+        .toast(Status::Success, "Deleted 1, skipped 2.")
         .missing_record(anns[0].id)
         .has_record(anns[1].id);
     app.assert_database_missing("posts", json!({ "id": anns[0].id })).await;
@@ -1196,7 +1269,7 @@ async fn a_failing_delete_is_skipped_and_the_rest_go_through(app: Application) -
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast("success", "Deleted 1, skipped 1.")
+        .toast(Status::Success, "Deleted 1, skipped 1.")
         .has_record("locked")
         .missing_record("open");
     app.assert_database_has("categories", json!({ "slug": "locked" })).await;
