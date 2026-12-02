@@ -1,4 +1,4 @@
-use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle};
+use halogen::form::{DateTimePicker, Form, Grid, Operation, Section, Select, TextInput, Textarea, Toggle};
 use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
 
@@ -21,17 +21,24 @@ impl PostResource {
                 .required()
                 .hidden_on(Operation::Edit),
             TextInput::new(Post::title).required().max_length(255),
-            Select::new(Post::status).options(STATUSES).default("draft"),
-            Select::new(Post::tags).options(TAGS).multiple().searchable(),
+            Grid::new().columns(2).schema((
+                Select::new(Post::status).options(STATUSES).default("draft"),
+                Select::new(Post::tags).options(TAGS).multiple().searchable(),
+            )),
             Textarea::new(Post::body)
                 .max_length(5_000)
                 .rows(6)
                 .autosize()
                 .column_span_full(),
-            Toggle::new(Post::published)
-                .on_label("Visible on the site")
-                .off_label("Hidden"),
-            DateTimePicker::new(Post::published_at),
+            Section::new("Publishing")
+                .description("When readers see the post.")
+                .collapsible()
+                .schema((
+                    Toggle::new(Post::published)
+                        .on_label("Visible on the site")
+                        .off_label("Hidden"),
+                    DateTimePicker::new(Post::published_at),
+                )),
             DateTimePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
         ))
     }
