@@ -2,22 +2,23 @@
 
 mod expr;
 mod field;
-pub mod fields;
+mod fields;
 mod input;
-pub mod layouts;
-pub mod rules;
+mod layouts;
+mod rules;
 
 pub use expr::{Condition, FieldRef, field};
 pub use field::Field;
 pub(crate) use field::field;
 pub use fields::checkbox::Checkbox;
-pub use fields::date_picker::DatePicker;
+pub use fields::date_picker::{CalendarDate, DatePicker};
 pub use fields::date_time_picker::DateTimePicker;
 pub use fields::hidden::Hidden;
 pub use fields::number_input::NumberInput;
-pub use fields::password::Password;
+pub use fields::password::{Hashed, Password};
 pub use fields::placeholder::Placeholder;
 pub use fields::radio::Radio;
+pub use fields::relation::{OPTIONS_LIMIT, option_of};
 pub use fields::select::Select;
 pub use fields::text_input::TextInput;
 pub use fields::textarea::Textarea;
@@ -25,7 +26,7 @@ pub use fields::toggle::Toggle;
 pub use input::{FormInput, FormValue, List};
 pub use layouts::grid::Grid;
 pub use layouts::section::Section;
-use serde_json::{Map, Value};
+pub use rules::SchemaError;
 
 use crate::schema;
 pub use crate::schema::Operation;
@@ -77,10 +78,6 @@ impl<M: 'static> Form<M> {
         self
     }
 
-    pub fn components(&self) -> &[Box<dyn FormComponent<M>>] {
-        &self.components
-    }
-
     /// Every field of the form, in order, including those inside layouts.
     pub fn fields(&self) -> impl Iterator<Item = &Field> {
         self.components.iter().flat_map(|component| component.fields())
@@ -94,19 +91,14 @@ impl<M: 'static> Form<M> {
             .collect()
     }
 
-    /// Keeps the input that `operation` writes: the values of the fields it doesn't hide, and that no
-    /// condition hides or disables, except the blank ones of fields that are only written when
-    /// filled, such as a password. The conditions see the values the page starts with for the fields
-    /// that the input leaves out: on create, their `default`, which the create also writes, and on
-    /// edit, their value in `record`, the JSON of the record being edited, which isn't written back.
-    /// Each value is the one its field writes (see [`Field::dehydrate_state`]). Fails with a `422`
-    /// when the fields' conditions never settle.
-    pub fn dehydrate(
+    /// The input that `operation` writes, as [`resolve`](Self::resolve) keeps it.
+    #[cfg(test)]
+    pub(crate) fn dehydrate(
         &self,
         operation: Operation,
-        input: Map<String, Value>,
-        record: Option<&Map<String, Value>>,
-    ) -> laravel::Result<Map<String, Value>> {
+        input: serde_json::Map<String, serde_json::Value>,
+        record: Option<&serde_json::Map<String, serde_json::Value>>,
+    ) -> laravel::Result<serde_json::Map<String, serde_json::Value>> {
         Ok(self.resolve(operation, input, record)?.1)
     }
 
@@ -191,7 +183,7 @@ tuples!(tuple_components);
 #[cfg(test)]
 mod tests {
     use laravel::validation::Rule;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
     use crate::model_column::fixtures::Post;

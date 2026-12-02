@@ -179,21 +179,18 @@ macro_rules! text_rules {
 pub(crate) use text_rules;
 
 impl<M: 'static> Form<M> {
-    /// The rules that validate `operation`'s input: those of every field the page shows, labelled
-    /// as the form labels the field. `unique` builds the `unique` rule of a column, such as
-    /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the resource can, because
-    /// `halogen` builds without a database. On edit it must ignore the record being edited, so that
-    /// the record can keep its own value.
-    ///
-    /// The fields' conditions, such as `visible_when`, depend on the input, so these rules leave
-    /// them out: [`validate`](Self::validate) applies them.
-    pub fn rules<R: Into<Rule>>(&self, operation: Operation, unique: impl FnMut(&'static str) -> R) -> Rules {
+    /// `operation`'s rules without the fields' conditions.
+    #[cfg(test)]
+    pub(crate) fn rules<R: Into<Rule>>(&self, operation: Operation, unique: impl FnMut(&'static str) -> R) -> Rules {
         self.extend_rules(Rules::new(), operation, &FieldStates::default(), unique)
     }
 
-    /// `rules`, followed by the form's rules for `operation`, as [`rules`](Self::rules), over the
-    /// fields' `states`: a field that a condition hides or disables has none, and one that
-    /// `required_when` requires is required.
+    /// `rules`, followed by the rules of every field that `operation`'s page shows, labelled as the
+    /// form labels the field, over the fields' `states`: a field that a condition hides or disables
+    /// has none, and one that `required_when` requires is required. `unique` builds the `unique`
+    /// rule of a column, such as `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the
+    /// resource can, because `halogen` builds without a database. On edit it must ignore the record
+    /// being edited, so that the record can keep its own value.
     pub(crate) fn extend_rules<R: Into<Rule>>(
         &self,
         rules: Rules,
@@ -222,14 +219,9 @@ impl<M: 'static> Form<M> {
             })
     }
 
-    /// Validates `operation`'s input and returns what it writes (see [`dehydrate`](Self::dehydrate)).
-    /// The fields' conditions are evaluated as the browser evaluates them, over the values the page
-    /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
-    /// its value in `record`, the JSON of the record being edited. A field that a condition hides or
-    /// disables is neither validated nor written, and `required_when` requires a value. The errors
-    /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
-    /// JSON request with the errors.
-    pub async fn validate<R: Into<Rule>>(
+    /// Validates `operation`'s input, with the fields' conditions, and returns what it writes.
+    #[cfg(test)]
+    pub(crate) async fn validate<R: Into<Rule>>(
         &self,
         operation: Operation,
         input: Map<String, Value>,

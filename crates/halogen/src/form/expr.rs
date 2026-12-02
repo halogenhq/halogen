@@ -107,10 +107,6 @@ impl<M> Condition<M> {
         })
     }
 
-    pub fn expr(&self) -> &Expr {
-        &self.expr
-    }
-
     fn from_expr(expr: Expr) -> Self {
         Self {
             expr,

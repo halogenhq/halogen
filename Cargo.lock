@@ -1043,9 +1043,7 @@ dependencies = [
  "halogen",
  "laravel-rust",
  "mimalloc",
- "serde",
  "serde_json",
- "tracing",
 ]
 
 [[package]]

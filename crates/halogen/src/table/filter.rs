@@ -38,7 +38,6 @@ impl Filter {
     }
 
     /// Sets a prop only this filter type knows about.
-    #[allow(dead_code, reason = "for filter types with props of their own")]
     pub(crate) fn prop(&mut self, key: &str, value: impl Into<Value>) {
         self.props.insert(key.to_owned(), value.into());
     }

@@ -117,10 +117,6 @@ impl<M, V> Radio<M, V> {
         self
     }
 
-    pub fn is_inline(&self) -> bool {
-        self.inline
-    }
-
     fn to_builtin(&self) -> schema::Radio {
         schema::Radio {
             field: self.field.base(),
@@ -214,9 +210,8 @@ mod tests {
     #[test]
     fn inline_lays_the_options_out_in_a_row() {
         let radio = visibility().inline();
-        assert!(radio.is_inline());
         assert_eq!(schema(radio)["inline"], true);
-        assert!(!visibility().is_inline());
+        assert!(!visibility().inline);
     }
 
     #[test]

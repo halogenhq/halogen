@@ -196,7 +196,7 @@ pub struct FormInput {
 
 impl FormInput {
     /// Keeps only the fields in `writable`. Every other key is dropped.
-    pub fn new(mut values: Map<String, Value>, writable: &[&str]) -> Self {
+    fn new(mut values: Map<String, Value>, writable: &[&str]) -> Self {
         values.retain(|field, _| writable.contains(&field.as_str()));
         Self {
             values,
@@ -206,11 +206,20 @@ impl FormInput {
 
     /// Validates `input` and keeps what `operation` writes.
     ///
-    /// The input is the one [`Form::validate`] checks, with `record`, the JSON of the record an edit
-    /// changes, for the conditions of the fields it leaves out. The rules are `rules`, then the
-    /// form's own (see [`Form::rules`], which `unique` is for), with the fields' conditions applied.
-    /// On create, a field whose column is in `required_on_create` is also required, because the
-    /// insert would fail without it.
+    /// The fields' conditions are evaluated as the browser evaluates them, over the values the page
+    /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
+    /// its value in `record`, the JSON of the record being edited. A field that a condition hides or
+    /// disables is neither validated nor written, and `required_when` requires a value. A blank
+    /// value of a field that is only written when filled, such as a password, isn't written, and
+    /// every other value is the one its field writes (see [`Field::dehydrate_state`](crate::form::Field::dehydrate_state)).
+    ///
+    /// The rules are `rules`, then those of every field the page shows, labelled as the form labels
+    /// the field. `unique` builds the `unique` rule of a column, such as
+    /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the resource can, because
+    /// `halogen` builds without a database. On create, a field whose column is in
+    /// `required_on_create` is also required, because the insert would fail without it. The errors
+    /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
+    /// JSON request with the errors.
     pub async fn validate<M: 'static, R: Into<Rule>>(
         form: &Form<M>,
         operation: Operation,

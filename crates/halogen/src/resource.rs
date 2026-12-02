@@ -35,7 +35,7 @@ pub trait Resource<U>: Send + Sync + 'static {
     fn relationships(&self) -> Vec<(&'static str, TypeId)>;
 
     /// The options of the relationship select on `field`: at most
-    /// [`OPTIONS_LIMIT`](crate::form::fields::relation::OPTIONS_LIMIT) related records whose title
+    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) related records whose title
     /// contains `search`, ordered by title. None when `field` isn't a relationship select.
     fn relationship_options<'a>(
         &'a self,
@@ -269,10 +269,9 @@ impl TableQuery {
 }
 
 type CheckFn<U> = dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Access> + Send + Sync;
-type CheckRecordFn<U, R> = dyn for<'a> Fn(&'a U, &'a R) -> BoxFuture<'a, Access> + Send + Sync;
 
-/// A boxed `#[policy]` method without a record, such as `PostPolicy::create`.
-pub struct BoxAbility<U>(Arc<CheckFn<U>>);
+/// A boxed `#[policy]` method without a record, such as the panel's access rule.
+pub(crate) struct BoxAbility<U>(Arc<CheckFn<U>>);
 
 impl<U: Send + Sync + 'static> BoxAbility<U> {
     pub fn new<F, M>(ability: F) -> Self
@@ -289,31 +288,6 @@ impl<U: Send + Sync + 'static> BoxAbility<U> {
 }
 
 impl<U> Clone for BoxAbility<U> {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
-    }
-}
-
-/// A boxed `#[policy]` method that takes a record, such as `PostPolicy::update`.
-pub struct BoxRecordAbility<U, R>(Arc<CheckRecordFn<U, R>>);
-
-impl<U: Send + Sync + 'static, R: Send + Sync + 'static> BoxRecordAbility<U, R> {
-    pub fn new<F, M>(ability: F) -> Self
-    where
-        F: for<'a> Ability<U, &'a R, M> + 'static,
-        M: 'static,
-    {
-        Self(Arc::new(move |user, record| {
-            Box::pin(ability.check(Some(user), record))
-        }))
-    }
-
-    pub fn check<'a>(&'a self, user: &'a U, record: &'a R) -> BoxFuture<'a, Access> {
-        (self.0)(user, record)
-    }
-}
-
-impl<U, R> Clone for BoxRecordAbility<U, R> {
     fn clone(&self) -> Self {
         Self(self.0.clone())
     }

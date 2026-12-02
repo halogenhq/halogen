@@ -16,7 +16,7 @@ macro_rules! model {
     ($model:ident { $($column:ident: $ty:ty),* $(,)? }) => {
         pub struct $model;
 
-        #[allow(dead_code, non_upper_case_globals)]
+        #[expect(non_upper_case_globals, reason = "a column's constant is named after its field")]
         impl $model {
             $(pub const $column: support::Column<$model, $ty> = support::Column::new(stringify!($column));)*
         }

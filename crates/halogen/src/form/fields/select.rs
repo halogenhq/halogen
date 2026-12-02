@@ -145,15 +145,6 @@ impl<M, V> Select<M, V> {
         self
     }
 
-    pub fn is_searchable(&self) -> bool {
-        self.searchable
-    }
-
-    /// Whether the user chooses several options: the column is a list.
-    pub fn is_multiple(&self) -> bool {
-        self.multiple
-    }
-
     fn to_builtin(&self) -> schema::Select {
         schema::Select {
             field: self.field.base(),
@@ -300,15 +291,14 @@ mod tests {
     #[test]
     fn a_list_column_is_multiple() {
         let select = tags();
-        assert!(select.is_multiple() && select.is_searchable());
         assert_eq!(select.field.default_value(), Some(&json!([])));
         let schema = schema(select);
         assert_eq!(schema["multiple"], true);
         assert_eq!(schema["searchable"], true);
         assert_eq!(schema["default"], json!([]));
-        assert!(!Select::<Post, _>::new(PRIORITY).is_multiple());
-        assert!(Select::<Post, _>::new(Column::<Option<Json<Vec<i64>>>>("ids", PhantomData)).is_multiple());
-        assert!(Select::<Post, _>::new(Column::<Vec<i64>>("ids", PhantomData)).is_multiple());
+        assert!(!Select::<Post, _>::new(PRIORITY).multiple);
+        assert!(Select::<Post, _>::new(Column::<Option<Json<Vec<i64>>>>("ids", PhantomData)).multiple);
+        assert!(Select::<Post, _>::new(Column::<Vec<i64>>("ids", PhantomData)).multiple);
     }
 
     #[test]
