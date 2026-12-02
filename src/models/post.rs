@@ -27,6 +27,9 @@ pub struct Post {
     pub expires_on: Option<civil::Date>,
     /// Minutes.
     pub reading_time: Option<i32>,
+    /// One of `public`, `members` and `private`: the post form's radio options.
+    #[default]
+    pub visibility: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
