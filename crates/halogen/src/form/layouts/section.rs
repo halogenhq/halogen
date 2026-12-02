@@ -1,10 +1,10 @@
 use super::{children_entries, children_fields, children_schema};
 use crate::entries::Entry;
 use crate::form::{Field, FormComponent, IntoComponents};
-use crate::schema::{self, ColumnSpan};
+use crate::schema::{self, Breakpoints, ColumnSpan};
 
-/// A titled group of components, laid out like the form's, that the user can collapse when it is
-/// `collapsible`.
+/// A titled group of components, laid out in the form's columns, that the user can collapse when
+/// it is `collapsible`.
 ///
 /// ```ignore
 /// Section::new("Publishing")
@@ -12,29 +12,34 @@ use crate::schema::{self, ColumnSpan};
 ///     .collapsible()
 ///     .schema((Toggle::new(Post::published), DateTimePicker::new(Post::published_at)))
 /// ```
-pub struct Section<M> {
+///
+/// It holds its components as boxed `C`s: [`dyn FormComponent<M>`](FormComponent) in a `Form<M>`,
+/// which Rust infers from the form, so that another kind of schema can reuse it with its own trait.
+pub struct Section<C: ?Sized> {
     heading: String,
     description: Option<String>,
     collapsible: bool,
     collapsed: bool,
-    column_span: Option<ColumnSpan>,
-    components: Vec<Box<dyn FormComponent<M>>>,
+    column_span: Breakpoints<ColumnSpan>,
+    column_start: Breakpoints<u8>,
+    components: Vec<Box<C>>,
 }
 
-impl<M: 'static> Section<M> {
+impl<C: ?Sized> Section<C> {
     pub fn new(heading: impl Into<String>) -> Self {
         Self {
             heading: heading.into(),
             description: None,
             collapsible: false,
             collapsed: false,
-            column_span: None,
+            column_span: Breakpoints::default(),
+            column_start: Breakpoints::default(),
             components: Vec::new(),
         }
     }
 
     /// Adds components after the ones the section already has, as [`Form::components`](crate::form::Form::components) does.
-    pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
+    pub fn schema<K>(mut self, components: impl IntoComponents<C, K>) -> Self {
         self.components.extend(components.into_components());
         self
     }
@@ -59,20 +64,28 @@ impl<M: 'static> Section<M> {
         self
     }
 
-    /// Sets how many of its parent's grid columns the section spans.
-    pub fn column_span(mut self, span: u8) -> Self {
-        self.column_span = Some(ColumnSpan::Columns(span));
+    /// Sets how many of its parent's grid columns the section spans: a number from the `sm`
+    /// breakpoint up, or [`Breakpoints`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+        self.column_span = span.into();
         self
     }
 
-    /// Spans every column of its parent's grid.
+    /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Some(ColumnSpan::Full);
+        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self
+    }
+
+    /// Starts the section at a column of its parent's grid: a number from the `sm` breakpoint up,
+    /// or [`Breakpoints`] of them.
+    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+        self.column_start = start.into();
         self
     }
 }
 
-impl<M: 'static> FormComponent<M> for Section<M> {
+impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         schema::Section {
             heading: self.heading.clone(),
@@ -80,6 +93,7 @@ impl<M: 'static> FormComponent<M> for Section<M> {
             collapsible: self.collapsible,
             collapsed: self.collapsed,
             column_span: self.column_span,
+            column_start: self.column_start,
             children: children_schema(&self.components),
         }
         .into()
@@ -132,10 +146,21 @@ mod tests {
 
     #[test]
     fn a_plain_section_leaves_its_options_out() {
-        let section = Section::<Post>::new("Details").column_span(1);
+        let section = Section::<dyn FormComponent<Post>>::new("Details")
+            .column_span(1)
+            .column_start(Breakpoints {
+                md: Some(2),
+                ..Breakpoints::default()
+            });
         assert_eq!(
             serde_json::to_value(section.to_schema()).unwrap(),
-            json!({ "component": "Section", "heading": "Details", "columnSpan": 1, "children": [] })
+            json!({
+                "component": "Section",
+                "heading": "Details",
+                "columnSpan": { "sm": 1 },
+                "columnStart": { "md": 2 },
+                "children": [],
+            })
         );
         assert!(section.fields().is_empty());
     }

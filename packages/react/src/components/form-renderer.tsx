@@ -17,6 +17,7 @@ import {
     isEntry,
     isLayout,
     type AnyComponent,
+    type Breakpoints,
     type ColumnSpan,
     type FieldComponent,
     type LayoutComponent,
@@ -29,10 +30,14 @@ type Props = {
     resourceUrl: string;
     /** The labels of the records that the record's relationship selects have chosen, by field. */
     optionLabels?: Record<string, string>;
+    /** The form's `columns`, two from the `sm` breakpoint up unless set. */
+    columns?: Breakpoints<number>;
 };
 
-/** What every component of the form renders with, inside layouts or not. */
-type Context = Required<Props>;
+/** What every component of the form renders with, inside layouts or not: its columns at each breakpoint. */
+type Context = Required<Omit<Props, 'columns'>> & { columns: grid.Responsive<number> };
+
+const formColumns: Breakpoints<number> = { sm: 2 };
 
 const settled: FieldState = { hidden: false, required: false, disabled: false };
 
@@ -43,20 +48,19 @@ const settled: FieldState = { hidden: false, required: false, disabled: false };
  * validate it. Layouts nest components in their `children`, whose fields the form submits as its own. Entries show
  * the record's value under their name, and submit nothing.
  */
-export function FormRenderer({ store, resourceUrl, optionLabels = {} }: Props) {
+export function FormRenderer({ store, resourceUrl, optionLabels = {}, columns = formColumns }: Props) {
+    const context = { store, resourceUrl, optionLabels, columns: grid.gridColumns(columns) };
     return (
-        <grid.GridLayout columns={2}>
-            <Items
-                components={store.components}
-                columns={2}
-                fallback="full"
-                context={{ store, resourceUrl, optionLabels }}
-            />
+        <grid.GridLayout columns={context.columns}>
+            <Items components={store.components} columns={context.columns} fallback="full" context={context} />
         </grid.GridLayout>
     );
 }
 
-/** The components of a grid of `columns` columns. Each spans its `columnSpan`, or else `fallback`. */
+/**
+ * The components of a grid of `columns` columns at each breakpoint. Each spans its `columnSpan`, or else `fallback`,
+ * from its `columnStart`.
+ */
 function Items({
     components,
     columns,
@@ -64,7 +68,7 @@ function Items({
     context,
 }: {
     components: AnyComponent[];
-    columns: number;
+    columns: grid.Responsive<number>;
     fallback: ColumnSpan;
     context: Context;
 }) {
@@ -72,12 +76,12 @@ function Items({
     return shownComponents(components, operation).map((component, index) => {
         if (!isBuiltin(component)) {
             return (
-                <div key={index} className="sm:col-span-full">
+                <div key={index} className="col-span-full">
                     <UnknownComponent name={component.component} />
                 </div>
             );
         }
-        const span = grid.columnSpan(component.columnSpan ?? fallback, columns);
+        const span = grid.gridItem(columns, component, fallback);
         if (isLayout(component)) {
             return (
                 <div key={`layout-${index}`} className={cn('min-w-0', span.className)} style={span.style}>
@@ -112,7 +116,7 @@ function Items({
     });
 }
 
-/** A section's components are laid out like the form's, and a grid's take one of its columns each by default. */
+/** A section's components are laid out in the form's columns, and a grid's take one of its columns each by default. */
 function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
     const { operation, errors } = context.store;
     switch (component.component) {
@@ -122,17 +126,24 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                     component={component}
                     invalid={shownFields(component.children, operation).some(({ name }) => errors[name])}
                 >
-                    <grid.GridLayout columns={2}>
-                        <Items components={component.children} columns={2} fallback="full" context={context} />
+                    <grid.GridLayout columns={context.columns}>
+                        <Items
+                            components={component.children}
+                            columns={context.columns}
+                            fallback="full"
+                            context={context}
+                        />
                     </grid.GridLayout>
                 </section.SectionLayout>
             );
-        case 'Grid':
+        case 'Grid': {
+            const columns = grid.gridColumns(component.columns);
             return (
-                <grid.GridLayout columns={component.columns}>
-                    <Items components={component.children} columns={component.columns} fallback={1} context={context} />
+                <grid.GridLayout columns={columns}>
+                    <Items components={component.children} columns={columns} fallback={1} context={context} />
                 </grid.GridLayout>
             );
+        }
         default:
             return unreachable(component);
     }

@@ -1,68 +1,86 @@
-use super::{children_entries, children_fields, children_schema};
+use super::{at_least_one, children_entries, children_fields, children_schema};
 use crate::entries::Entry;
 use crate::form::{Field, FormComponent, IntoComponents};
-use crate::schema::{self, ColumnSpan};
+use crate::schema::{self, Breakpoints, ColumnSpan};
 
-/// Lays out its components in columns, two unless set with [`columns`](Self::columns), on screens
-/// wide enough for them. Each component spans one column unless it sets its `column_span`.
+/// Lays out its components in columns: two from the `sm` breakpoint up unless set with
+/// [`columns`](Self::columns), and one below the first breakpoint that sets them. Each component
+/// spans one column unless it sets its `column_span`.
 ///
 /// ```ignore
-/// Grid::new().columns(3).schema((
-///     TextInput::new(Post::title).column_span(2),
-///     Select::new(Post::status),
-/// ))
+/// Grid::new()
+///     .columns(Breakpoints { md: Some(2), xl: Some(3), ..Breakpoints::default() })
+///     .schema((
+///         TextInput::new(Post::title).column_span(Breakpoints { xl: Some(2), ..Breakpoints::default() }),
+///         Select::new(Post::status),
+///     ))
 /// ```
-pub struct Grid<M> {
-    columns: u8,
-    column_span: Option<ColumnSpan>,
-    components: Vec<Box<dyn FormComponent<M>>>,
+///
+/// It holds its components as boxed `C`s: [`dyn FormComponent<M>`](FormComponent) in a `Form<M>`,
+/// which Rust infers from the form, so that another kind of schema can reuse it with its own trait.
+pub struct Grid<C: ?Sized> {
+    columns: Breakpoints<u8>,
+    column_span: Breakpoints<ColumnSpan>,
+    column_start: Breakpoints<u8>,
+    components: Vec<Box<C>>,
 }
 
-impl<M: 'static> Grid<M> {
+impl<C: ?Sized> Grid<C> {
     pub fn new() -> Self {
         Self {
-            columns: 2,
-            column_span: None,
+            columns: 2.into(),
+            column_span: Breakpoints::default(),
+            column_start: Breakpoints::default(),
             components: Vec::new(),
         }
     }
 
     /// Adds components after the ones the grid already has, as [`Form::components`](crate::form::Form::components) does.
-    pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
+    pub fn schema<K>(mut self, components: impl IntoComponents<C, K>) -> Self {
         self.components.extend(components.into_components());
         self
     }
 
-    /// Sets the number of columns, at least one.
-    pub fn columns(mut self, columns: u8) -> Self {
-        self.columns = columns.max(1);
+    /// Sets the number of columns: a number from the `sm` breakpoint up, or [`Breakpoints`] of
+    /// them. Each is at least one.
+    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+        self.columns = at_least_one(columns.into());
         self
     }
 
-    /// Sets how many of its parent's grid columns the grid spans.
-    pub fn column_span(mut self, span: u8) -> Self {
-        self.column_span = Some(ColumnSpan::Columns(span));
+    /// Sets how many of its parent's grid columns the grid spans: a number from the `sm`
+    /// breakpoint up, or [`Breakpoints`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+        self.column_span = span.into();
         self
     }
 
-    /// Spans every column of its parent's grid.
+    /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Some(ColumnSpan::Full);
+        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self
+    }
+
+    /// Starts the grid at a column of its parent's grid: a number from the `sm` breakpoint up, or
+    /// [`Breakpoints`] of them.
+    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+        self.column_start = start.into();
         self
     }
 }
 
-impl<M: 'static> Default for Grid<M> {
+impl<C: ?Sized> Default for Grid<C> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<M: 'static> FormComponent<M> for Grid<M> {
+impl<M: 'static> FormComponent<M> for Grid<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         schema::Grid {
             columns: self.columns,
             column_span: self.column_span,
+            column_start: self.column_start,
             children: children_schema(&self.components),
         }
         .into()
@@ -86,11 +104,16 @@ mod tests {
     use crate::form::{Form, Operation, TextInput, Textarea, Toggle};
     use crate::model_column::fixtures::Post;
 
+    type PostGrid = Grid<dyn FormComponent<Post>>;
+
     #[test]
     fn a_grid_lays_out_nested_components_in_its_columns() {
         let form = Form::<Post>::new().components((Grid::new().columns(3).schema((
             TextInput::new(Post::TITLE).required().column_span(2),
-            Toggle::new(Post::PUBLISHED),
+            Toggle::new(Post::PUBLISHED).column_start(Breakpoints {
+                lg: Some(3),
+                ..Breakpoints::default()
+            }),
             Section::new("More").schema([Textarea::new(Post::BODY)]),
         )),));
         assert_eq!(form.writable(Operation::Edit), ["title", "published", "body"]);
@@ -99,20 +122,46 @@ mod tests {
         let schema = serde_json::to_value(form.to_schema()).unwrap();
         let grid = &schema["components"][0];
         assert_eq!(grid["component"], json!("Grid"));
-        assert_eq!(grid["columns"], json!(3));
-        assert!(grid.get("columnSpan").is_none());
-        assert_eq!(grid["children"][0]["columnSpan"], json!(2));
+        assert_eq!(grid["columns"], json!({ "sm": 3 }));
+        assert!(grid.get("columnSpan").is_none() && grid.get("columnStart").is_none());
+        assert_eq!(grid["children"][0]["columnSpan"], json!({ "sm": 2 }));
+        assert_eq!(grid["children"][1]["columnStart"], json!({ "lg": 3 }));
         assert_eq!(grid["children"][2]["children"][0]["name"], json!("body"));
     }
 
     #[test]
-    fn a_grid_has_two_columns_unless_set_and_at_least_one() {
-        let columns = |grid: Grid<Post>| serde_json::to_value(grid.to_schema()).unwrap()["columns"].clone();
-        assert_eq!(columns(Grid::new()), json!(2));
-        assert_eq!(columns(Grid::new().columns(0)), json!(1));
+    fn a_grid_has_two_columns_from_sm_unless_set_and_at_least_one() {
+        let schema = |grid: PostGrid| serde_json::to_value(grid.to_schema()).unwrap();
+        assert_eq!(schema(Grid::new())["columns"], json!({ "sm": 2 }));
+        assert_eq!(schema(Grid::new().columns(0))["columns"], json!({ "sm": 1 }));
+        let responsive = Grid::new().columns(Breakpoints {
+            md: Some(2),
+            xl: Some(0),
+            ..Breakpoints::default()
+        });
+        assert_eq!(schema(responsive)["columns"], json!({ "md": 2, "xl": 1 }));
+    }
+
+    #[test]
+    fn a_grid_spans_and_starts_at_its_parents_columns_by_breakpoint() {
+        let schema = |grid: PostGrid| serde_json::to_value(grid.to_schema()).unwrap();
         assert_eq!(
-            serde_json::to_value(Grid::<Post>::new().column_span_full().to_schema()).unwrap()["columnSpan"],
-            json!("full")
+            schema(Grid::new().column_span_full())["columnSpan"],
+            json!({ "default": "full" })
         );
+        let placed = Grid::new()
+            .column_span(Breakpoints {
+                md: Some(ColumnSpan::Columns(2)),
+                lg: Some(ColumnSpan::Full),
+                ..Breakpoints::default()
+            })
+            .column_start(2);
+        assert_eq!(schema(placed)["columnSpan"], json!({ "md": 2, "lg": "full" }));
+        let numbers = Grid::new().column_span(Breakpoints {
+            md: Some(2),
+            ..Breakpoints::default()
+        });
+        assert_eq!(schema(numbers)["columnSpan"], json!({ "md": 2 }));
+        assert_eq!(schema(Grid::new().column_start(2))["columnStart"], json!({ "sm": 2 }));
     }
 }

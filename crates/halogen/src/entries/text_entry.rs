@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use super::Entry;
 use crate::form::{Field, FormComponent};
 use crate::model_column::{ModelColumn, label_for};
-use crate::schema::{self, ColumnSpan, Operation};
+use crate::schema::{self, Breakpoints, ColumnSpan, Operation};
 
 /// Read-only text under a label: the record's value of a column, or a state computed from the
 /// record. It writes nothing, so it is never validated or dehydrated. An instant shows in the
@@ -22,7 +22,8 @@ pub struct TextEntry<M> {
     hidden_on: Vec<Operation>,
     placeholder: Option<String>,
     helper_text: Option<String>,
-    column_span: Option<ColumnSpan>,
+    column_span: Breakpoints<ColumnSpan>,
+    column_start: Breakpoints<u8>,
     state: Option<State<M>>,
 }
 
@@ -54,7 +55,8 @@ impl<M> TextEntry<M> {
             hidden_on: Vec::new(),
             placeholder: None,
             helper_text: None,
-            column_span: None,
+            column_span: Breakpoints::default(),
+            column_start: Breakpoints::default(),
             state,
         }
     }
@@ -85,15 +87,23 @@ impl<M> TextEntry<M> {
         self
     }
 
-    /// Sets how many grid columns the entry spans.
-    pub fn column_span(mut self, span: u8) -> Self {
-        self.column_span = Some(ColumnSpan::Columns(span));
+    /// Sets how many grid columns the entry spans: a number from the `sm` breakpoint up, or
+    /// [`Breakpoints`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+        self.column_span = span.into();
         self
     }
 
-    /// Spans every grid column.
+    /// Spans every grid column, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Some(ColumnSpan::Full);
+        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self
+    }
+
+    /// Starts the entry at a grid column: a number from the `sm` breakpoint up, or [`Breakpoints`]
+    /// of them.
+    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+        self.column_start = start.into();
         self
     }
 }
@@ -124,6 +134,7 @@ impl<M: 'static> FormComponent<M> for TextEntry<M> {
             placeholder: self.placeholder.clone(),
             helper_text: self.helper_text.clone(),
             column_span: self.column_span,
+            column_start: self.column_start,
         }
         .into()
     }
@@ -150,7 +161,8 @@ mod tests {
         let created = TextEntry::<Post>::new(Post::CREATED_AT)
             .hidden_on(Operation::Create)
             .placeholder("Not saved yet")
-            .column_span_full();
+            .column_span_full()
+            .column_start(2);
         assert_eq!(
             serde_json::to_value(created.to_schema()).unwrap(),
             json!({
@@ -159,7 +171,8 @@ mod tests {
                 "label": "Created at",
                 "hiddenOn": ["create"],
                 "placeholder": "Not saved yet",
-                "columnSpan": "full",
+                "columnSpan": { "default": "full" },
+                "columnStart": { "sm": 2 },
             })
         );
         let words = TextEntry::<Post>::state("word_count", |_| 3).label("Words");

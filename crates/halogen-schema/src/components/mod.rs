@@ -44,6 +44,7 @@ macro_rules! builtin_column {
     };
 }
 
+mod breakpoints;
 mod checkbox;
 mod column;
 mod date_picker;
@@ -62,6 +63,7 @@ mod text_input;
 mod textarea;
 mod toggle;
 
+pub use breakpoints::Breakpoints;
 pub use checkbox::Checkbox;
 pub use column::{ColumnBase, ValueColor};
 pub use date_picker::DatePicker;

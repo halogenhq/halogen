@@ -70,6 +70,7 @@ fn generate() -> String {
         Operation,
         BuiltinComponent,
         FieldBase,
+        Breakpoints<u8>,
         ColumnSpan,
         TextInput,
         TextInputType,

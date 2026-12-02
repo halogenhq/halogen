@@ -5,7 +5,7 @@ use super::Operation;
 use super::expr::{FieldState, fields_read};
 use super::rules::FieldRules;
 use crate::model_column::label_for;
-use crate::schema::{ColumnSpan, Expr, FieldBase};
+use crate::schema::{Breakpoints, ColumnSpan, Expr, FieldBase};
 
 /// What every form field shares: the column it writes, its label, visibility and conditions, and
 /// the rules that validate its input. The write path reads it to know which columns a form may write.
@@ -16,7 +16,8 @@ pub struct Field {
     hidden_on: Vec<Operation>,
     placeholder: Option<String>,
     helper_text: Option<String>,
-    column_span: Option<ColumnSpan>,
+    column_span: Breakpoints<ColumnSpan>,
+    column_start: Breakpoints<u8>,
     nullable: bool,
     default: Option<Value>,
     rules: FieldRules,
@@ -37,7 +38,8 @@ impl Field {
             hidden_on: Vec::new(),
             placeholder: None,
             helper_text: None,
-            column_span: None,
+            column_span: Breakpoints::default(),
+            column_start: Breakpoints::default(),
             nullable,
             default: None,
             rules: FieldRules::default(),
@@ -137,6 +139,7 @@ impl Field {
             placeholder: self.placeholder.clone(),
             helper_text: self.helper_text.clone(),
             column_span: self.column_span,
+            column_start: self.column_start,
             default: self.default.clone(),
             visible_when: self.visible_when.clone(),
             hidden_when: self.hidden_when.clone(),
@@ -199,8 +202,12 @@ impl Field {
         self.helper_text = Some(helper_text);
     }
 
-    pub(crate) fn set_column_span(&mut self, span: ColumnSpan) {
-        self.column_span = Some(span);
+    pub(crate) fn set_column_span(&mut self, span: Breakpoints<ColumnSpan>) {
+        self.column_span = span;
+    }
+
+    pub(crate) fn set_column_start(&mut self, start: Breakpoints<u8>) {
+        self.column_start = start;
     }
 
     pub(crate) fn set_default(&mut self, value: Value) {
@@ -320,16 +327,27 @@ macro_rules! field {
                 self
             }
 
-            /// Sets how many grid columns the field spans.
-            pub fn column_span(mut self, span: u8) -> Self {
-                self.field
-                    .set_column_span($crate::schema::ColumnSpan::Columns(span));
+            /// Sets how many grid columns the field spans: a number from the `sm` breakpoint up, or
+            /// [`Breakpoints`](crate::schema::Breakpoints) of numbers or `ColumnSpan`s.
+            pub fn column_span(
+                mut self,
+                span: impl Into<$crate::schema::Breakpoints<$crate::schema::ColumnSpan>>,
+            ) -> Self {
+                self.field.set_column_span(span.into());
                 self
             }
 
-            /// Spans every grid column.
+            /// Spans every grid column, on every screen.
             pub fn column_span_full(mut self) -> Self {
-                self.field.set_column_span($crate::schema::ColumnSpan::Full);
+                self.field
+                    .set_column_span($crate::schema::Breakpoints::all($crate::schema::ColumnSpan::Full));
+                self
+            }
+
+            /// Starts the field at a grid column: a number from the `sm` breakpoint up, or
+            /// [`Breakpoints`](crate::schema::Breakpoints) of them.
+            pub fn column_start(mut self, start: impl Into<$crate::schema::Breakpoints<u8>>) -> Self {
+                self.field.set_column_start(start.into());
                 self
             }
 
