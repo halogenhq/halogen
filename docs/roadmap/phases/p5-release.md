@@ -1,7 +1,7 @@
 # P5: Generator, install command, docs, release 0.1.0
 
 - **Milestone:** M1
-- **Status:** done (2026-12-02). v0.1.0 is prepared and awaits the maintainer's publish.
+- **Status:** done (2026-12-02). The local `v0.1.0` tag marks milestone M1. It is not a release: nothing is published until the release gate (D8).
 - **Depends on:** P3, P4
 - **Effort:** 4–6 d
 - **Branch:** `phase/P5`
@@ -33,11 +33,11 @@
 - **Do:** cover install, panel and policy, the first resource, fields and columns available in v0.1, customisation limits, the versioning policy (caret on laravel-rust, schema `v`), and contributing (Node only for `packages/react`).
 - **Acceptance:** a newcomer follows only the README and gets a working panel. Verify this by running the steps in a scratch copy of the skeleton.
 
-## Wave 2: release preparation (maintainer publishes): done
+## Wave 2: release preparation: done
 
 - Bump to `0.1.0`.
 - Write `CHANGELOG.md`.
 - Run `cargo package` for schema, macros and halogen, in that order. It must pass with `--locked`.
 - Tag `v0.1.0` locally.
 - Prepare `@halogenhq/react` `0.1.0` with `npm pack --dry-run`.
-- Do **not** publish or push. The maintainer publishes, in the order schema → macros → halogen, and makes the announcement.
+- Do **not** publish or push. D8 later moved publishing behind the release gate, so this step stopped at the local tag. When the gate opens, the crates publish in the order schema → macros → halogen.

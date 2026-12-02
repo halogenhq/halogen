@@ -77,15 +77,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         columns: table_columns,
         relationships: table_relationships,
     } = bound_columns(model, table);
-    let create = write(
-        quote!(create),
-        quote!({
-            let create: <ResourceModel as ::laravel::model::Model>::Create =
-                ::core::convert::From::from(::laravel::model::CreateBuilder::new());
-            create
-        }),
-        &columns,
-    );
+    let create = write(quote!(create), quote!(ResourceModel::create()), &columns);
     let update = write(quote!(update), quote!(record.update()), &columns);
     // The record a relationship chooses must exist, so that a bad key is a field error rather than
     // a foreign key violation or an orphan row.
@@ -128,6 +120,19 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
+    let index_schema = if table_relationships.is_empty() {
+        quote! {
+            let _ = related;
+            ::core::result::Result::Ok(::halogen::Resource::<#user>::schema(self))
+        }
+    } else {
+        quote! {
+            let mut schema = ::halogen::Resource::<#user>::schema(self);
+            #(#filter_relationship_options)*
+            ::core::result::Result::Ok(schema)
+        }
+    };
+
     // A select and a filter on one column share its relationship, which the panel authorizes once.
     let mut all_relationships: Vec<&Relationship> = relationships.iter().collect();
     for relationship in &table_relationships {
@@ -149,7 +154,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 let records = #related::query()
                     .when_some(search, |query, term| query.filter(title.contains(term)))
                     .order_by(title.asc())
-                    .limit(::halogen::form::fields::relation::OPTIONS_LIMIT)
+                    .limit(::halogen::form::OPTIONS_LIMIT)
                     .get()
                     .await?;
                 let key = <#related as ::laravel::model::Model>::META.key.name();
@@ -157,7 +162,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     .iter()
                     .map(|record| {
                         let record = ::halogen::json::to_value(record)?;
-                        ::core::result::Result::Ok(::halogen::form::fields::relation::option_of(
+                        ::core::result::Result::Ok(::halogen::form::option_of(
                             &record,
                             key,
                             ::laravel::model::Column::name(&title),
@@ -180,7 +185,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 };
                 let key = <#related as ::laravel::model::Model>::META.key.name();
                 return ::core::result::Result::Ok(::core::option::Option::Some(
-                    ::halogen::form::fields::relation::option_of(
+                    ::halogen::form::option_of(
                         &::halogen::json::to_value(&record)?,
                         key,
                         ::laravel::model::Column::name(&#related::#title),
@@ -738,13 +743,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     &'a self,
                     related: &'a [&'a str],
                 ) -> ::halogen::BoxFuture<'a, ::halogen::schema::Resource> {
-                    ::std::boxed::Box::pin(async move {
-                        let _ = related;
-                        #[allow(unused_mut)]
-                        let mut schema = ::halogen::Resource::<#user>::schema(self);
-                        #(#filter_relationship_options)*
-                        ::core::result::Result::Ok(schema)
-                    })
+                    ::std::boxed::Box::pin(async move { #index_schema })
                 }
 
                 fn matching_keys<'a>(

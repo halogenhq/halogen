@@ -43,6 +43,7 @@ void createInertiaApp({
     withApp(app) {
         return (
             <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+                {/* The primitive, not `ui/tooltip`'s provider, which would pull `cn` into the shell chunk. */}
                 <Tooltip.Provider delay={0}>
                     {app}
                     <Toaster richColors />

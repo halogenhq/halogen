@@ -1,15 +1,15 @@
 //! Form fields, one module per field type.
 
-pub mod checkbox;
-pub mod date_picker;
-pub mod date_time_picker;
-pub mod hidden;
-pub mod number_input;
-pub mod password;
-pub mod placeholder;
-pub mod radio;
-pub mod relation;
-pub mod select;
-pub mod text_input;
-pub mod textarea;
-pub mod toggle;
+pub(super) mod checkbox;
+pub(super) mod date_picker;
+pub(super) mod date_time_picker;
+pub(super) mod hidden;
+pub(super) mod number_input;
+pub(super) mod password;
+pub(super) mod placeholder;
+pub(super) mod radio;
+pub(super) mod relation;
+pub(super) mod select;
+pub(super) mod text_input;
+pub(super) mod textarea;
+pub(super) mod toggle;

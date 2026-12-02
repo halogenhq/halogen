@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        laravel: [minimum, latest, main]
+        laravel: [minimum, latest, 0.x]
     services:
       postgres:
         image: postgres:18-alpine
@@ -48,8 +48,8 @@ jobs:
       - name: Use the latest laravel-rust
         if: matrix.laravel == 'latest'
         run: cargo update -p laravel-rust
-      - name: Use laravel-rust from the framework's default branch
-        if: matrix.laravel == 'main'
+      - name: Use laravel-rust from the framework's 0.x branch
+        if: matrix.laravel == '0.x'
         run: |
           printf '\n[patch.crates-io]\nlaravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }\n' >> Cargo.toml
           cargo update -p laravel-rust

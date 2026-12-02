@@ -19,6 +19,7 @@ Read the framework docs first: `packages.md`, `routing.md`, `middleware.md`, `in
 ```rust
 impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     fn register(&self, app: &mut Registrar) {
+        app.discover(env!("CARGO_CRATE_NAME"));                             // #[command] functions
         app.views().namespace("halogen", laravel::embed!("resources/views")); // view "halogen::app"
         app.routing().assets("halogen", ASSETS);                            // served at /vendor/halogen/*
         app.instance(self.clone());                                         // handlers take Inject<Panel<U>>
@@ -55,7 +56,8 @@ MiddlewareGroup::new()
 - `inertia::Middleware` for the panel:
   - `root_view` → `page.view("halogen::app").render()`;
   - `version` → `Some(laravel::url::vendor_asset("halogen", "app.js"))`. Never leave it `None`: the default is the host's Vite hash.
-  - `share` → `props! { panel => …, auth => … }`;
+  - `share` → `props! { panel, auth => … }`: the typed `schema::Panel` with the navigation the user may see, and `auth.user` as the typed `schema::PanelUser`, never the serialized model;
+  - `configure` → `config.encrypt_history(..)`, on unless `Panel::without_history_encryption()`; `auth::logout` calls `inertia::clear_history()`;
   - `error_page` → `Some("Halogen/Error")`.
 - Call `.without_ssr()` on every `inertia::render`: SSR belongs to the host.
 - Flash a toast with `inertia::flash("toast", json!({ "type": "success" | "error", "message": … }))?`, then redirect.
@@ -89,7 +91,7 @@ MiddlewareGroup::new()
   - Check access, then `auth.login(&user).remember(r)`.
   - Throttle with `rate_limit::check/hit/clear(key, Limit::per_minute(5))`.
   - Return `InvalidInput::new().with(field, msg)` with `.into()`.
-- **Policies are function items.** Erase them with `BoxAbility::new(Policy::fn)` / `BoxRecordAbility::new(Policy::fn)`; these work for sync and async methods. Then call `.check(user[, record]).await?.authorize()?` (403 with the policy's message) or `.allowed()`.
+- **Policies are function items** that implement `laravel::auth::Ability`, sync or async. The resource macro calls them directly; the panel's access rule is erased into the crate-private `BoxAbility`. Call `.check(Some(user), record).await?.authorize()?` (403 with the policy's message) or `.allowed()`.
 - **Guests on JSON or app-login routes:** delegate to `laravel::auth::Authenticate.handle(request, next)`. `auth::unauthenticated()` is not public.
 
 ## Config, commands, migrations

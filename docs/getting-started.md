@@ -1,6 +1,6 @@
 # Getting started
 
-This guide picks up where the [README](../README.md) leaves off. You have a Laravel for Rust application with Halogen installed, a panel at `/admin` behind `AdminPolicy::view_panel`, and a `UserResource`. Now you'll add the posts of a blog: a model with a relationship to its author, a policy that gives each author their own posts, and a resource that uses every field type in Halogen 0.1.
+This guide picks up where the [README](../README.md) leaves off. You have a Laravel for Rust application with Halogen installed, a panel at `/admin` behind `AdminPolicy::view_panel`, and a `UserResource`. Now you'll add the posts of a blog: a model with a relationship to its author, a policy that gives each author their own posts, and a resource with a relationship, a choice of options, a section that shows a field only when another is on, and a filtered table.
 
 - [The posts table and model](#the-posts-table-and-model)
 - [Who may do what](#who-may-do-what)
@@ -108,7 +108,7 @@ impl PostPolicy {
 }
 ```
 
-Each author may edit and delete only their own posts, and must unpublish a post before deleting it. The panel follows the policy everywhere: it hides "New post" from a user who can't create, leaves the sidebar link out for a user who can't `view_any`, and shows a denial's message when a user tries anyway. A bulk delete skips the records that `delete` denies and says how many it deleted.
+Each author may edit and delete only their own posts, and must unpublish a post before deleting it. The panel follows the policy everywhere: it hides "New post" from a user who can't create, hides a row's edit and delete items when the user can't update or delete that post, leaves the sidebar link out for a user who can't `view_any`, and shows a denial's message when a user tries anyway. A bulk delete skips the records that `delete` denies and says how many it deleted.
 
 Declare the module in `src/models/mod.rs`, exporting the model and its policy:
 
@@ -131,7 +131,7 @@ laravel migrate
 Create `src/admin/resources/posts.rs` and start with the form:
 
 ```rust
-use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle};
+use halogen::form::{DateTimePicker, Form, Operation, Section, Select, TextInput, Textarea, Toggle, field};
 use halogen::table::{BadgeColumn, BooleanColumn, Color, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
 
@@ -150,8 +150,10 @@ impl PostResource {
             TextInput::new(Post::title).required().max_length(255),
             Select::new(Post::status).options(STATUSES).default("draft"),
             Textarea::new(Post::body).max_length(5_000).rows(6).autosize().column_span_full(),
-            Toggle::new(Post::published).on_label("Visible on the site").off_label("Hidden"),
-            DateTimePicker::new(Post::published_at),
+            Section::new("Publishing").description("When readers see the post.").schema((
+                Toggle::new(Post::published).on_label("Visible on the site").off_label("Hidden"),
+                DateTimePicker::new(Post::published_at).visible_when(field(Post::published).is_true()),
+            )),
         ))
     }
 }
@@ -163,6 +165,8 @@ A few things happen here:
 - `hidden_on(Operation::Edit)` hides the author on the edit page. A hidden field is neither validated nor written there, so an edit can't change a post's author.
 - `Select::new(Post::status).options(STATUSES)` allows only those values, on the server as well as in the browser. `options` panics at boot if a value doesn't fit the column's type, so a typo fails fast.
 - `Textarea::new(Post::body)` writes `NULL` when it's left empty, because `body` is an `Option<String>`.
+- `Section::new("Publishing")` groups the last two fields under a heading. A layout writes nothing itself: its fields are validated and written as the form's.
+- `visible_when(field(Post::published).is_true())` shows the publication date only while the toggle is on. The browser evaluates the condition as the user edits the form, and the server evaluates it again on submit, so a date sent for an unpublished post is neither validated nor written.
 - `DateTimePicker::new(Post::published_at)` shows the instant in the browser's time zone and stores it in UTC.
 
 ## Rules that need the user
@@ -237,7 +241,7 @@ Knowing the path of a request helps when something doesn't behave as you expect:
 2. `Authenticate` sends a guest to the panel's login page, and a logged-in user whom `AdminPolicy::view_panel` denies gets a 403.
 3. The resource's handler checks the policy, as described above.
 4. A write validates the input against the form's fields and your `rules`, then calls the model's setter for each field the page doesn't hide. Your model's hooks and events run as they do for any other write.
-5. The response is an Inertia page whose props hold the resource's schema, with its `v` version, and the records. The React bundle embedded in the `halogen` crate renders it.
+5. The response is an Inertia page whose props hold the resource's schema, with its `v` version, and the records. Each record holds only what the page shows: its route key, its `record_title_attribute`, and the table's columns or the form's fields, without password values. The React bundle embedded in the `halogen` crate renders it, and the browser keeps the page encrypted in its history, over HTTPS or on `localhost`, so that it can't be restored after logging out.
 
 ## Labels and URLs
 

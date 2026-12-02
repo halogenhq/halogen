@@ -97,6 +97,23 @@ help: the following other types implement trait `Model`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `support::Category`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
+error[E0599]: no associated function or constant named `create` found for type `_` in the current scope
+  --> tests/ui/model_that_is_not_a_model.rs:11:1
+   |
+11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `_`
+   |
+   = help: items from traits can only be used if the trait is in scope
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: the following traits which provide `create` are implemented but not in scope; perhaps you want to import one of them
+   |
+ 1 + use laravel::workflow::erased_store::ErasedStore;
+   |
+ 1 + use laravel::workflow::store::Store;
+   |
+ 1 + use regex_syntax::hir::interval::Interval;
+   |
+
 error[E0277]: the trait bound `Draft: Model` is not satisfied
   --> tests/ui/model_that_is_not_a_model.rs:11:29
    |

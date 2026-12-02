@@ -2,6 +2,7 @@ import { Form, Link, usePage } from '@inertiajs/react';
 import { FormRenderer, transformFormData } from '@/components/form-renderer';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
+import { recordKey } from '@/lib/record';
 import type { Resource, ResourceRecord } from '@/types';
 
 type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: Record<string, string> };
@@ -10,7 +11,7 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
     const operation = record ? 'edit' : 'create';
-    const action = record ? `${base}/${String(record[resource.recordRouteKeyName])}` : base;
+    const action = record ? `${base}/${recordKey(resource, record)}` : base;
     const { components } = resource.form;
 
     return (

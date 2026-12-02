@@ -1,8 +1,8 @@
 //! Layout components, which arrange the components they hold. A layout writes no column itself:
 //! its fields are validated and written as the form's.
 
-pub mod grid;
-pub mod section;
+pub(super) mod grid;
+pub(super) mod section;
 
 use crate::form::{Field, FormComponent};
 use crate::schema;

@@ -1,9 +1,9 @@
 //! The list page of a resource, built from columns and filters bound to typed model columns.
 
 mod column;
-pub mod columns;
+mod columns;
 mod filter;
-pub mod filters;
+mod filters;
 mod pagination;
 
 pub use column::Column;
@@ -111,16 +111,12 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    pub fn iter_columns(&self) -> impl Iterator<Item = &Column> {
+    fn iter_columns(&self) -> impl Iterator<Item = &Column> {
         self.columns.iter().map(|column| column.column())
     }
 
-    pub fn iter_filters(&self) -> impl Iterator<Item = &Filter> {
-        self.filters.iter().map(|filter| filter.filter())
-    }
-
     /// The filter that reads `filter[name]`.
-    pub fn filter_named(&self, name: &str) -> Option<&dyn TableFilter<M>> {
+    fn filter_named(&self, name: &str) -> Option<&dyn TableFilter<M>> {
         self.filters
             .iter()
             .find(|filter| filter.filter().name() == name)
@@ -302,7 +298,11 @@ mod tests {
         assert_eq!(table.sortable_columns(), ["id", "title", "created_at"]);
         assert_eq!(table.searchable_columns(), ["title", "body"]);
         assert_eq!(
-            table.iter_filters().map(Filter::column).collect::<Vec<_>>(),
+            table
+                .filters
+                .iter()
+                .map(|filter| filter.filter().column())
+                .collect::<Vec<_>>(),
             ["published_at", "published", "title"]
         );
     }

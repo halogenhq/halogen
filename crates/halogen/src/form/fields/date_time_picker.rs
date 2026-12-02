@@ -42,10 +42,6 @@ impl<M> DateTimePicker<M> {
         self
     }
 
-    pub fn is_without_time(&self) -> bool {
-        self.without_time
-    }
-
     fn to_builtin(&self) -> schema::DateTimePicker {
         schema::DateTimePicker {
             field: self.field.base(),
@@ -80,7 +76,7 @@ mod tests {
     #[test]
     fn a_date_column_picks_a_date_only() {
         let expires = DateTimePicker::new(Post::EXPIRES_ON);
-        assert!(expires.is_without_time() && expires.field.is_nullable());
+        assert!(expires.without_time && expires.field.is_nullable());
         assert_eq!(schema(expires)["withoutTime"], json!(true));
 
         let published = schema(DateTimePicker::new(Post::PUBLISHED_AT));
