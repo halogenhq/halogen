@@ -30,12 +30,11 @@
 - **Do:** cover install, panel and policy, the first resource, fields and columns available in v0.1, customisation limits, the versioning policy (caret on laravel-rust, schema `v`), and contributing (Node only for `packages/react`).
 - **Acceptance:** a newcomer follows only the README and gets a working panel. Verify this by running the steps in a scratch copy of the skeleton.
 
-## Wave 2: release (maintainer + 1 agent)
+## Wave 2: release preparation (maintainer publishes)
 
 - Bump to `0.1.0`.
 - Write `CHANGELOG.md`.
-- Run `cargo package` for each crate.
-- Publish in order: schema, macros, halogen.
-- Tag `v0.1.0`.
-- Optionally publish `@halogenhq/react` as `0.1.0` to npm (types and the eject base).
-- Post the announcement (maintainer).
+- Run `cargo package` for schema, macros and halogen, in that order. It must pass with `--locked`.
+- Tag `v0.1.0` locally.
+- Prepare `@halogenhq/react` `0.1.0` with `npm pack --dry-run`.
+- Do **not** publish or push. The maintainer publishes, in the order schema → macros → halogen, and makes the announcement.

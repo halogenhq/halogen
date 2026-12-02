@@ -158,7 +158,7 @@ Commit with clear imperative messages on branch ${plan.phaseBranch}-${task.id.to
     `Integrate wave ${w + 1} of Halogen phase ${P} into branch ${plan.phaseBranch}.
 ${RULES}
 You are in a fresh git worktree. Run: git switch ${plan.phaseBranch}
-Merge these lane branches with --no-ff, in this order, skipping any marked not done:
+Merge these lane branches with --no-ff, in this order. Merge a lane even if done=false when it has commits and its checks pass (it may only be blocked by file ownership); skip only lanes with no commits or failing checks, and list every gap they report:
 ${finished.map((r) => `- ${r.branch} (done=${r.done}): ${r.notes}`).join('\n')}
 Resolve conflicts respecting each lane's owned files; append-only files keep every lane's lines.
 Then rebuild crates/halogen/dist if packages/react changed, and run the integration checks:

@@ -5,10 +5,11 @@
 - **Depends on:** P5
 - **Effort:** 3 d
 - **Branch:** `phase/P6`
-- **Mode:** fan-out using the P3 lane template
+- **Mode:** wave 1 is T6.0 alone; wave 2 fans out using the P3 lane template
 
 | Task | Component | Column type bound | Status |
 |---|---|---|---|
+| T6.0 | Split the built-in component types in `crates/halogen-schema` into one module per component (`src/components/<name>.rs`, re-exported). Each later lane can then own its schema struct alongside its builder and React file. P3 lanes were blocked editing one shared `lib.rs`. | none | todo |
 | T6.1 | `NumberInput` (`min`, `max`, `step`, integer vs decimal) | numeric types | todo |
 | T6.2 | `Checkbox` | `bool` | todo |
 | T6.3 | `Radio` (options, inline) | `T: Serialize + DeserializeOwned` | todo |
