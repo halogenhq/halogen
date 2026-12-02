@@ -1,7 +1,8 @@
 use laravel::auth::{Access, policy};
+use laravel::db::Json;
 use laravel::model::{BelongsTo, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::str::Str;
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, civil};
 
 use crate::models::User;
 
@@ -16,6 +17,12 @@ pub struct Post {
     #[default]
     pub published: bool,
     pub published_at: Option<Timestamp>,
+    /// One of `draft`, `review` and `published`: the post form's options.
+    #[default]
+    pub status: String,
+    #[default]
+    pub tags: Json<Vec<String>>,
+    pub expires_on: Option<civil::Date>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
