@@ -109,6 +109,9 @@ The panel brings its own routes and middleware, so don't add it to your `web` ro
 | `.brand_name("Acme")` | Names the panel in the sidebar and the page titles. It defaults to "Admin". |
 | `.without_login()` | Sends guests to your application's own login page, the handler marked `#[laravel::auth::page(login)]`, instead of the panel's. |
 | `.without_history_encryption()` | Keeps the panel's pages unencrypted in the browser's history. They are encrypted by default, so that a page's records can't be restored from the history after logging out. Browsers encrypt only over HTTPS or on `localhost`, so turn it off for a panel served over plain HTTP. |
+| `.translations("vi", include_str!("../../resources/lang/halogen/vi.json"))` | Adds a locale's messages, or rewords some of Halogen's. The file is a JSON object over the keys of Halogen's `en` catalog, [`crates/halogen/resources/lang/en.json`](crates/halogen/resources/lang/en.json), such as `{ "resources.created": "Đã tạo." }`; a key it leaves out keeps its English message, and a misspelt key fails at boot. A plural message has a form per CLDR category (`key.one`, `key.other`, …), and `layout.direction` sets `<html dir>`. |
+| `.locale("vi")` | Shows the panel in a locale whose messages you added. It defaults to `en`, and `<html lang dir>` follows it. |
+| `.locale_using(\|request, user\| ..)` | Picks each request's locale, such as from the user's settings or the `Accept-Language` header. A locale without messages, or `None`, falls back to `.locale(..)`, and `vi-VN` takes `vi`'s messages. |
 | `.resource(UserResource::new())` | Adds a resource, in the order the sidebar lists them. |
 
 ## Your first resource
