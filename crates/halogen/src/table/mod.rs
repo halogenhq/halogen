@@ -19,7 +19,7 @@ pub use pagination::{MAX_PER_PAGE, PER_PAGE_OPTIONS, PaginationMode};
 use serde_json::{Map, Value};
 
 use crate::form::{list, tuples};
-use crate::schema;
+use crate::{ModelColumn, TableQuery, schema};
 
 /// A column of a `Table<M>`.
 #[diagnostic::on_unimplemented(
@@ -87,6 +87,35 @@ pub struct Table<M> {
     columns: Vec<Box<dyn TableColumn<M>>>,
     filters: Vec<Box<dyn TableFilter<M>>>,
     pagination_mode: PaginationMode,
+    default_sort: Option<(&'static str, SortDirection)>,
+    record_url: RowLink<M>,
+    create_another: bool,
+}
+
+/// The direction of a sort.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortDirection {
+    Asc,
+    Desc,
+}
+
+/// Where a row of the list leads, which [`Table::record_url_of`] tells.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RecordUrl {
+    /// The record's edit page, or its View page when the user may view but not update it.
+    Page,
+    /// The URL that [`Table::record_url`] gives the record.
+    Url(String),
+    /// Nowhere: the row isn't a link.
+    Disabled,
+}
+
+type BoxRecordUrl<M> = Box<dyn Fn(&M) -> Option<String> + Send + Sync>;
+
+enum RowLink<M> {
+    Page,
+    Custom(BoxRecordUrl<M>),
+    Disabled,
 }
 
 impl<M: 'static> Table<M> {
@@ -95,6 +124,9 @@ impl<M: 'static> Table<M> {
             columns: Vec::new(),
             filters: Vec::new(),
             pagination_mode: PaginationMode::Default,
+            default_sort: None,
+            record_url: RowLink::Page,
+            create_another: true,
         }
     }
 
@@ -108,6 +140,48 @@ impl<M: 'static> Table<M> {
     /// Adds filters after the ones the table already has.
     pub fn filters<K>(mut self, filters: impl IntoFilters<M, K>) -> Self {
         self.filters.extend(filters.into_filters());
+        self
+    }
+
+    /// Sorts the list by `column` while its query asks for no sort, and shows the sort in the header.
+    /// The table may then be sorted by `column`, whether or not one of its columns is `sortable()`.
+    pub fn default_sort<C: ModelColumn<M>>(mut self, column: C, direction: SortDirection) -> Self {
+        self.default_sort = Some((column.name(), direction));
+        self
+    }
+
+    /// Links each row to the URL that `url` gives its record, rather than to the record's edit or
+    /// View page. A row whose URL is `None`, or neither relative nor `http(s)`, isn't a link.
+    ///
+    /// ```ignore
+    /// table.record_url(|post: &Post| post.published.then(|| format!("/blog/{}", post.slug)))
+    /// ```
+    pub fn record_url<R: Into<Option<String>>>(mut self, url: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
+        self.record_url = RowLink::Custom(Box::new(move |record| url(record).into()));
+        self
+    }
+
+    /// Leaves the rows unlinked. Their actions still lead to the record's pages.
+    pub fn without_record_url(mut self) -> Self {
+        self.record_url = RowLink::Disabled;
+        self
+    }
+
+    /// Where the row of `record` leads.
+    pub fn record_url_of(&self, record: &M) -> RecordUrl {
+        match &self.record_url {
+            RowLink::Page => RecordUrl::Page,
+            RowLink::Custom(url) => match url(record) {
+                Some(url) if is_link(&url) => RecordUrl::Url(url),
+                _ => RecordUrl::Disabled,
+            },
+            RowLink::Disabled => RecordUrl::Disabled,
+        }
+    }
+
+    /// Leaves "Create & create another" off the create page.
+    pub fn without_create_another(mut self) -> Self {
+        self.create_another = false;
         self
     }
 
@@ -131,12 +205,19 @@ impl<M: 'static> Table<M> {
             .collect()
     }
 
-    /// The columns the table may be sorted by.
+    /// The columns the table may be sorted by: its sortable columns and its default sort's.
     pub fn sortable_columns(&self) -> Vec<&'static str> {
-        self.iter_columns()
+        let mut columns: Vec<_> = self
+            .iter_columns()
             .filter(|column| column.is_sortable())
             .map(Column::name)
-            .collect()
+            .collect();
+        if let Some((column, _)) = self.default_sort
+            && !columns.contains(&column)
+        {
+            columns.push(column);
+        }
+        columns
     }
 
     /// The constraints that the `filter[..]` values of a query string ask for. Unknown filters and
@@ -170,8 +251,37 @@ impl<M: 'static> Table<M> {
         schema::Table {
             columns: self.columns.iter().map(|column| column.to_schema()).collect(),
             filters: self.filters.iter().map(|filter| filter.to_schema()).collect(),
+            default_sort: self.default_sort.map(|(column, direction)| schema::DefaultSort {
+                column: column.into(),
+                descending: direction == SortDirection::Desc,
+            }),
+            create_another: self.create_another,
             ..schema::Table::default()
         }
+    }
+}
+
+/// Whether a record URL is safe to link: relative, or `http(s)`. A URL with any other scheme, such
+/// as `javascript:`, could run script in the panel.
+fn is_link(url: &str) -> bool {
+    match url.find([':', '/', '?', '#']) {
+        Some(end) if url[end..].starts_with(':') => {
+            let scheme = &url[..end];
+            scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
+        }
+        _ => true,
+    }
+}
+
+impl TableQuery {
+    /// The query, sorted as `table`, a table's schema, sorts by default when it asks for no sort,
+    /// so that the list is sorted and its header shows the sort.
+    pub fn with_default_sort(mut self, table: &schema::Table) -> Self {
+        if let (None, Some(sort)) = (&self.sort, &table.default_sort) {
+            self.sort = Some(sort.column.clone());
+            self.descending = sort.descending;
+        }
+        self
     }
 }
 
@@ -345,6 +455,75 @@ mod tests {
         assert_eq!(schema["filters"][0]["options"], json!({ "7": "Ann" }));
         assert_eq!(schema["filters"][1]["options"], json!({ "1": "One" }));
         assert!(schema["filters"][2].get("options").is_none());
+    }
+
+    #[test]
+    fn a_default_sort_sorts_a_query_that_asks_for_none() {
+        let scheduled = table().default_sort(Post::PUBLISHED_AT, SortDirection::Desc);
+        assert_eq!(
+            scheduled.sortable_columns(),
+            ["id", "title", "created_at", "published_at"]
+        );
+        let schema = scheduled.to_schema();
+        assert_eq!(
+            serde_json::to_value(&schema).unwrap()["defaultSort"],
+            json!({ "column": "published_at", "descending": true })
+        );
+
+        let query = TableQuery::parse("search=x").with_default_sort(&schema);
+        assert_eq!((query.sort.as_deref(), query.descending), (Some("published_at"), true));
+        let query = TableQuery::parse("sort=title").with_default_sort(&schema);
+        assert_eq!((query.sort.as_deref(), query.descending), (Some("title"), false));
+
+        let sorted = table().default_sort(Post::TITLE, SortDirection::Asc);
+        assert_eq!(sorted.sortable_columns(), ["id", "title", "created_at"]);
+        let query = TableQuery::parse("").with_default_sort(&sorted.to_schema());
+        assert_eq!((query.sort.as_deref(), query.descending), (Some("title"), false));
+        assert_eq!(TableQuery::parse("").with_default_sort(&table().to_schema()).sort, None);
+    }
+
+    #[test]
+    fn rows_link_to_their_page_unless_the_table_says_otherwise() {
+        assert_eq!(table().record_url_of(&Post), RecordUrl::Page);
+        assert_eq!(table().without_record_url().record_url_of(&Post), RecordUrl::Disabled);
+        assert_eq!(
+            table().record_url(|_| "/blog/hello".to_owned()).record_url_of(&Post),
+            RecordUrl::Url("/blog/hello".into())
+        );
+        assert_eq!(table().record_url(|_| None).record_url_of(&Post), RecordUrl::Disabled);
+    }
+
+    #[test]
+    fn record_urls_are_relative_or_http() {
+        for url in [
+            "/blog/1",
+            "blog/1",
+            "?page=2",
+            "#top",
+            "https://example.com",
+            "HTTP://example.com/a:b",
+            "/a:b",
+        ] {
+            assert!(is_link(url), "{url}");
+        }
+        for url in [
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            " javascript:x",
+            "java\tscript:x",
+            "data:text/html,x",
+            "mailto:a@b.c",
+        ] {
+            assert!(!is_link(url), "{url}");
+            let table = table().record_url(move |_| url.to_owned());
+            assert_eq!(table.record_url_of(&Post), RecordUrl::Disabled, "{url}");
+        }
+    }
+
+    #[test]
+    fn create_another_is_on_unless_turned_off() {
+        assert!(table().to_schema().create_another);
+        assert!(!table().without_create_another().to_schema().create_another);
     }
 
     #[test]

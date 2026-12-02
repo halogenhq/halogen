@@ -700,13 +700,26 @@ headerActions: Array<ActionItem>,
 /**
  * Refreshes the records as they change.
  */
-live?: Live | null, };
+live?: Live | null,
+/**
+ * The sort of a list whose query asks for none.
+ */
+defaultSort?: DefaultSort | null,
+/**
+ * Whether the create page offers "Create & create another".
+ */
+createAnother?: boolean, };
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and
  * with `auto` it refreshes at once.
  */
 export type Live = { auto?: boolean, };
+
+/**
+ * The column a table is sorted by when its query asks for no sort, and the direction.
+ */
+export type DefaultSort = { column: string, descending: boolean, };
 
 /**
  * A table column. `component` names the renderer, for example `TextColumn`, and the remaining
