@@ -24,6 +24,8 @@ jobs:
         working-directory: packages/react
       - run: npm run types:check
         working-directory: packages/react
+      - run: npm test
+        working-directory: packages/react
       - run: npm run build
         working-directory: packages/react
       - name: Check that dist matches the source
