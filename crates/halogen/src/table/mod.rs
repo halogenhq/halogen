@@ -4,6 +4,7 @@ mod column;
 pub mod columns;
 mod filter;
 pub mod filters;
+mod pagination;
 
 pub use column::Column;
 pub(crate) use column::column;
@@ -15,6 +16,7 @@ pub(crate) use filter::filter;
 pub use filter::{Constraint, Filter};
 pub use filters::select_filter::SelectFilter;
 pub use filters::ternary_filter::TernaryFilter;
+pub use pagination::{MAX_PER_PAGE, PER_PAGE_OPTIONS, PaginationMode};
 
 use crate::form::{list, tuples};
 use crate::schema;
@@ -81,6 +83,7 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 pub struct Table<M> {
     columns: Vec<Box<dyn TableColumn<M>>>,
     filters: Vec<Box<dyn TableFilter<M>>>,
+    pagination_mode: PaginationMode,
 }
 
 impl<M: 'static> Table<M> {
@@ -88,6 +91,7 @@ impl<M: 'static> Table<M> {
         Self {
             columns: Vec::new(),
             filters: Vec::new(),
+            pagination_mode: PaginationMode::Default,
         }
     }
 
