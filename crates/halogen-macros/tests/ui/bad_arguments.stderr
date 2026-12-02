@@ -6,11 +6,17 @@ error: missing `policy`: expected `#[halogen::resource(model = Post, policy = Po
   |
   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error: unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, `navigation_label`, `navigation_icon` or `record_title_attribute`
+error: unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, `navigation_label`, `navigation_icon`, `record_title_attribute` or `without_projection`
   --> tests/ui/bad_arguments.rs:18:56
    |
 18 | #[halogen::resource(model = Post, policy = PostPolicy, label = "Post")]
    |                                                        ^^^^^
+
+error: `without_projection` takes no value
+  --> tests/ui/bad_arguments.rs:29:56
+   |
+29 | #[halogen::resource(model = Post, policy = PostPolicy, without_projection = true)]
+   |                                                        ^^^^^^^^^^^^^^^^^^
 
 warning: unused import: `halogen::form::Form`
  --> tests/ui/bad_arguments.rs:3:5
