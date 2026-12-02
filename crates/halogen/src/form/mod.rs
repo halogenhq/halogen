@@ -96,11 +96,18 @@ impl<M: 'static> Form<M> {
 
     /// Keeps the input that `operation` writes: the values of the fields it doesn't hide, and that no
     /// condition hides or disables, except the blank ones of fields that are only written when
-    /// filled, such as a password. On create, a field that the input leaves out has its `default`,
-    /// which the conditions see as the create page does. Each value is the one its field writes
-    /// (see [`Field::dehydrate_state`]). Fails with a `422` when the fields' conditions never settle.
-    pub fn dehydrate(&self, operation: Operation, input: Map<String, Value>) -> laravel::Result<Map<String, Value>> {
-        Ok(self.resolve(operation, input)?.1)
+    /// filled, such as a password. The conditions see the values the page starts with for the fields
+    /// that the input leaves out: on create, their `default`, which the create also writes, and on
+    /// edit, their value in `record`, the JSON of the record being edited, which isn't written back.
+    /// Each value is the one its field writes (see [`Field::dehydrate_state`]). Fails with a `422`
+    /// when the fields' conditions never settle.
+    pub fn dehydrate(
+        &self,
+        operation: Operation,
+        input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+    ) -> laravel::Result<Map<String, Value>> {
+        Ok(self.resolve(operation, input, record)?.1)
     }
 
     pub fn to_schema(&self) -> schema::Form {
@@ -252,20 +259,23 @@ mod tests {
         };
         let form = form();
         assert_eq!(
-            Value::Object(form.dehydrate(Operation::Create, input(json!("hunter22"))).unwrap()),
+            Value::Object(
+                form.dehydrate(Operation::Create, input(json!("hunter22")), None)
+                    .unwrap()
+            ),
             json!({ "title": "", "body": null, "secret": "hunter22", "published": false })
         );
         for blank in [json!(""), json!("  "), Value::Null] {
             assert!(
                 !form
-                    .dehydrate(Operation::Create, input(blank))
+                    .dehydrate(Operation::Create, input(blank), None)
                     .unwrap()
                     .contains_key("secret")
             );
         }
         assert!(
             !form
-                .dehydrate(Operation::Edit, input(json!("hunter22")))
+                .dehydrate(Operation::Edit, input(json!("hunter22")), None)
                 .unwrap()
                 .contains_key("secret")
         );

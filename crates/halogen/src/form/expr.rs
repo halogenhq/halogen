@@ -383,7 +383,7 @@ mod tests {
     }
 
     fn resolve(form: &Form<Post>, input: Value) -> FieldStates {
-        form.resolve(Operation::Create, values(input)).unwrap().0
+        form.resolve(Operation::Create, values(input), None).unwrap().0
     }
 
     #[test]
@@ -420,7 +420,7 @@ mod tests {
         // Hidden while filled, then shown once it submits nothing: rather than keep whichever
         // state the last round left, the server rejects the input, as the browser leaves the field out.
         let unsettled = |form: &Form<Post>, input| {
-            let error = form.resolve(Operation::Create, values(input)).unwrap_err();
+            let error = form.resolve(Operation::Create, values(input), None).unwrap_err();
             assert_eq!(error.status(), laravel::http::StatusCode::UNPROCESSABLE_ENTITY);
             let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
             invalid.errors().clone().into_iter().collect::<Vec<_>>()

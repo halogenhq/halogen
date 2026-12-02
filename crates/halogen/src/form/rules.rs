@@ -222,9 +222,10 @@ impl<M: 'static> Form<M> {
             })
     }
 
-    /// Validates `operation`'s input and returns what it writes (see [`dehydrate`](Self::dehydrate)):
-    /// on create, a field that the input leaves out has its `default`, and the fields' conditions
-    /// are evaluated over those values as the browser evaluates them. A field that one hides or
+    /// Validates `operation`'s input and returns what it writes (see [`dehydrate`](Self::dehydrate)).
+    /// The fields' conditions are evaluated as the browser evaluates them, over the values the page
+    /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
+    /// its value in `record`, the JSON of the record being edited. A field that a condition hides or
     /// disables is neither validated nor written, and `required_when` requires a value. The errors
     /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
     /// JSON request with the errors.
@@ -232,9 +233,10 @@ impl<M: 'static> Form<M> {
         &self,
         operation: Operation,
         input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
-        let (states, input) = self.resolve(operation, input)?;
+        let (states, input) = self.resolve(operation, input, record)?;
         self.extend_rules(Rules::new(), operation, &states, unique)
             .validate(&input)
             .await?;
@@ -242,23 +244,28 @@ impl<M: 'static> Form<M> {
     }
 
     /// The states of the fields that `operation`'s page shows, and the values it writes, over
-    /// `input`. On create, a field that the input leaves out has its `default` first, as the create
-    /// page starts with it, so that its conditions and the other fields' see the value the create
-    /// writes. Fails with a `422` on the fields whose conditions never settle.
+    /// `input`. The conditions see the values the page starts with for the fields that the input
+    /// leaves out: on create, their `default`, which the create also writes, and on edit, their
+    /// value in `record`, which the edit doesn't write back. Fails with a `422` on the fields whose
+    /// conditions never settle.
     pub(crate) fn resolve(
         &self,
         operation: Operation,
-        mut input: Map<String, Value>,
+        input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
-        if operation == Operation::Create {
-            for field in &fields {
-                if let Some(default) = field.default_value() {
-                    input.entry(field.name()).or_insert_with(|| default.clone());
-                }
+        let mut values = input.clone();
+        for field in &fields {
+            let start = match operation {
+                Operation::Create => field.default_value(),
+                Operation::Edit => record.and_then(|record| record.get(field.name())),
+            };
+            if let Some(start) = start {
+                values.entry(field.name()).or_insert_with(|| start.clone());
             }
         }
-        let states = FieldStates::resolve(&fields, &input).map_err(|unsettled| {
+        let states = FieldStates::resolve(&fields, &values).map_err(|unsettled| {
             let mut errors = InvalidInput::new();
             for name in unsettled {
                 let label = fields
@@ -270,7 +277,11 @@ impl<M: 'static> Form<M> {
             }
             laravel::Error::from(errors)
         })?;
-        let values = input
+        let written = match operation {
+            Operation::Create => values,
+            Operation::Edit => input,
+        };
+        let values = written
             .into_iter()
             .filter_map(|(key, value)| {
                 let field = fields
@@ -506,7 +517,7 @@ mod tests {
     }
 
     fn validated(form: &Form<Post>, operation: Operation, value: Value) -> Result<Value, Vec<String>> {
-        match ready(form.validate(operation, input(value), no_unique)) {
+        match ready(form.validate(operation, input(value), None, no_unique)) {
             Ok(written) => Ok(Value::Object(written)),
             Err(error) => Err(error
                 .downcast_ref::<InvalidInput>()
@@ -646,6 +657,68 @@ mod tests {
     }
 
     #[test]
+    fn an_edit_applies_the_records_values_before_the_conditions() {
+        let form = Form::<Post>::new().schema((
+            Select::new(Post::BODY)
+                .options([("open", "Open"), ("locked", "Locked")])
+                .default("open"),
+            TextInput::new(Post::TITLE).disabled_when(field(Post::BODY).eq("locked")),
+            Toggle::new(Post::PUBLISHED),
+            DateTimePicker::new(Post::PUBLISHED_AT).required_when(field(Post::PUBLISHED).is_true()),
+        ));
+        let edit = |value, record| match ready(form.validate(
+            Operation::Edit,
+            input(value),
+            Some(&input(record)),
+            no_unique,
+        )) {
+            Ok(written) => Ok(Value::Object(written)),
+            Err(error) => Err(error
+                .downcast_ref::<InvalidInput>()
+                .expect("an error bag")
+                .errors()
+                .keys()
+                .cloned()
+                .collect::<Vec<_>>()),
+        };
+        let locked = json!({ "body": "locked", "title": "Kept", "published": false, "published_at": null });
+        assert_eq!(
+            edit(json!({ "title": "Sneaked in" }), locked.clone()),
+            Ok(json!({})),
+            "the stored value locks the title, and isn't written back"
+        );
+        assert_eq!(
+            edit(json!({ "body": "open", "title": "Hello" }), locked),
+            Ok(json!({ "body": "open", "title": "Hello" })),
+            "a submitted value wins over the stored one"
+        );
+        let published = json!({ "body": "open", "title": "Live", "published": true, "published_at": null });
+        assert_eq!(
+            edit(json!({ "title": "Live" }), published.clone()),
+            Err(vec!["published_at".to_owned()])
+        );
+        assert_eq!(
+            edit(
+                json!({ "title": "Live", "published_at": "2026-12-02T10:00:00Z" }),
+                published
+            ),
+            Ok(json!({ "title": "Live", "published_at": "2026-12-02T10:00:00Z" }))
+        );
+        assert_eq!(
+            ready(form.validate(
+                Operation::Create,
+                Map::new(),
+                Some(&input(json!({ "body": "locked" }))),
+                no_unique
+            ))
+            .map(Value::Object)
+            .unwrap(),
+            json!({ "body": "open", "published": false }),
+            "a create starts from the defaults"
+        );
+    }
+
+    #[test]
     fn a_create_with_conditions_that_never_settle_is_rejected() {
         let form = Form::<Post>::new().schema((
             Select::new(Post::BODY).options([("a", "A")]).default("a"),
@@ -738,10 +811,11 @@ mod tests {
     fn validating_returns_the_written_input_or_a_422() {
         fn is_send<T: Send>(_: T) {}
         let form = form();
-        is_send(form.validate(Operation::Edit, Map::new(), |_| Rule::alpha()));
+        is_send(form.validate(Operation::Edit, Map::new(), None, |_| Rule::alpha()));
         let written = ready(form.validate(
             Operation::Create,
             input(json!({ "title": "Hello", "secret": "hunter22", "id": 7 })),
+            None,
             no_unique,
         ))
         .unwrap();
@@ -753,12 +827,14 @@ mod tests {
         let edited = ready(form.validate(
             Operation::Edit,
             input(json!({ "title": "Hello", "secret": "" })),
+            None,
             no_unique,
         ))
         .unwrap();
         assert_eq!(Value::Object(edited), json!({ "title": "Hello" }));
 
-        let error = ready(form.validate(Operation::Create, input(json!({ "title": "" })), no_unique)).unwrap_err();
+        let error =
+            ready(form.validate(Operation::Create, input(json!({ "title": "" })), None, no_unique)).unwrap_err();
         assert_eq!(error.status(), StatusCode::UNPROCESSABLE_ENTITY);
         let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
         assert_eq!(

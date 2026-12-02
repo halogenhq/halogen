@@ -115,9 +115,13 @@ mod tests {
     fn a_blank_password_is_not_written() {
         let form = Form::<Post>::new().schema([Password::new(Post::SECRET).visible_on(Operation::Edit)]);
         let input = |value: Value| [("secret".to_owned(), value)].into_iter().collect();
-        assert!(form.dehydrate(Operation::Edit, input(json!(" "))).unwrap().is_empty());
+        assert!(
+            form.dehydrate(Operation::Edit, input(json!(" ")), None)
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(
-            form.dehydrate(Operation::Edit, input(json!("hunter22"))).unwrap()["secret"],
+            form.dehydrate(Operation::Edit, input(json!("hunter22")), None).unwrap()["secret"],
             json!("hunter22")
         );
     }

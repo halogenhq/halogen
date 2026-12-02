@@ -149,7 +149,7 @@ mod tests {
         let Value::Object(input) = json!({ name: value }) else {
             unreachable!()
         };
-        let mut future = pin!(form.validate(Operation::Edit, input, |_| Rule::required()));
+        let mut future = pin!(form.validate(Operation::Edit, input, None, |_| Rule::required()));
         match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
             Poll::Ready(result) => result.is_ok(),
             Poll::Pending => unreachable!("validation without database rules never waits"),

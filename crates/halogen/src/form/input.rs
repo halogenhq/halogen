@@ -206,19 +206,21 @@ impl FormInput {
 
     /// Validates `input` and keeps what `operation` writes.
     ///
-    /// The input is the one [`Form::validate`] checks, and the rules are `rules`, then the form's
-    /// own (see [`Form::rules`], which `unique` is for), with the fields' conditions applied to the
-    /// input. On create, a field whose column is in `required_on_create` is also required, because
-    /// the insert would fail without it.
+    /// The input is the one [`Form::validate`] checks, with `record`, the JSON of the record an edit
+    /// changes, for the conditions of the fields it leaves out. The rules are `rules`, then the
+    /// form's own (see [`Form::rules`], which `unique` is for), with the fields' conditions applied.
+    /// On create, a field whose column is in `required_on_create` is also required, because the
+    /// insert would fail without it.
     pub async fn validate<M: 'static, R: Into<Rule>>(
         form: &Form<M>,
         operation: Operation,
         input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
         rules: Rules,
         required_on_create: &[&str],
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Self> {
-        let (states, input) = form.resolve(operation, input)?;
+        let (states, input) = form.resolve(operation, input, record)?;
         let rules = form
             .fields()
             .filter(|field| {

@@ -99,14 +99,17 @@ mod tests {
             unreachable!()
         };
         assert_eq!(
-            form.dehydrate(Operation::Edit, input).unwrap()["published_at"],
+            form.dehydrate(Operation::Edit, input, None).unwrap()["published_at"],
             json!("2026-12-02T00:00:00Z")
         );
         for kept in [json!(null), json!("2026-12-02T10:00:00Z"), json!("soon")] {
             let Value::Object(input) = json!({ "published_at": kept.clone() }) else {
                 unreachable!()
             };
-            assert_eq!(form.dehydrate(Operation::Edit, input).unwrap()["published_at"], kept);
+            assert_eq!(
+                form.dehydrate(Operation::Edit, input, None).unwrap()["published_at"],
+                kept
+            );
         }
 
         let Value::Object(input) = json!({ "expires_on": "2026-12-02" }) else {
@@ -114,7 +117,7 @@ mod tests {
         };
         let dates = Form::<Post>::new().schema((DateTimePicker::new(Post::EXPIRES_ON).without_time(),));
         assert_eq!(
-            dates.dehydrate(Operation::Edit, input).unwrap()["expires_on"],
+            dates.dehydrate(Operation::Edit, input, None).unwrap()["expires_on"],
             json!("2026-12-02")
         );
     }
