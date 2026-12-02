@@ -16,13 +16,8 @@ pub struct AssertableHalogenPage {
 }
 
 impl AssertableHalogenPage {
-    pub fn new(page: AssertablePage) -> Self {
+    pub(super) fn new(page: AssertablePage) -> Self {
         Self { page }
-    }
-
-    /// The Inertia page underneath.
-    pub fn inertia(&self) -> &AssertablePage {
-        &self.page
     }
 
     /// Assert the page component, such as `Halogen/Resources/Index`. Unlike `AssertablePage`'s, it
@@ -125,11 +120,6 @@ impl AssertableHalogenPage {
         self
     }
 
-    /// The prop at the given path, such as `records.next_cursor`.
-    pub fn prop(&self, path: &str) -> Option<&Value> {
-        self.page.prop(path)
-    }
-
     /// Assert that the prop exists.
     #[track_caller]
     pub fn has(&self, path: &str) -> &Self {
@@ -155,13 +145,6 @@ impl AssertableHalogenPage {
     #[track_caller]
     pub fn equals(&self, path: &str, expected: impl Serialize) -> &Self {
         self.page.equals(path, expected);
-        self
-    }
-
-    /// Assert the page's flash data at the given path.
-    #[track_caller]
-    pub fn flash(&self, path: &str, expected: impl Serialize) -> &Self {
-        self.page.flash(path, expected);
         self
     }
 
