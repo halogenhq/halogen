@@ -12,7 +12,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | `packages/react` | `@halogenhq/react`, the renderer: `pages/`, `layouts/`, `components/` (`ui/` is shadcn), `hooks/`, `types/`. It builds into `crates/halogen/dist`. |
 | `examples/demo` | A Laravel for Rust host app for feature and E2E tests |
 | `docs/roadmap` | Roadmap, phase specs (`phases/*.md`) and decisions (`decisions.md`) |
-| `docs/spike` | Verified research: week-0 framework constraints, S4 typed writes |
+| `docs/spike` | The S4 typed-writes spike, which the resource macro's write path is built on |
 | `.claude/references` | Local clones of the latest reference repos (gitignored) |
 
 ## Commands
@@ -71,6 +71,10 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
 
 - Idiomatic, lean Rust at `max_width = 120`. Write a comment only for a non-obvious *why*.
 - No speculative abstractions. Files are cohesive and read top-down.
+- Keep the tree clean (D36):
+  - In the same change, delete code, tests, docs and dependencies that are dead, unused, redundant, incorrect or superseded.
+  - Nothing is published before launch, so there are no compatibility aliases, shims, deprecated paths or "kept for now" leftovers.
+  - Never leave commented-out code or TODO stubs.
 - Write HTTP feature tests in the demo app and unit tests for pure logic. Don't test the framework itself. Any async feature (write events, broadcasts, queued work) ships with its fake-based assertion in `halogen::testing` in the same change (D35).
 
 ## Working on the repo

@@ -5,7 +5,7 @@
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (reserved keys, cache tags, row structs)
 
 - **Milestone:** M2 (redo)
-- **Depends on:** R1 (shares `handle_inertia_requests.rs` and `resources.rs`)
+- **Depends on:** R5, which runs after R1 (R1 shares `handle_inertia_requests.rs` and `resources.rs`)
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|

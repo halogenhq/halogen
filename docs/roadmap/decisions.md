@@ -204,6 +204,15 @@ P7 T7.3 waits for R4's form store.
 
 Each async feature (write events, broadcasts, queued actions, workflows) adds an assertion to `halogen::testing`, built on the framework's fakes, in the same change. Hosts then test async behaviour deterministically in CI, without Reverb, workers or sleeps.
 
+### D36: No legacy before launch
+
+The tree only holds code that is correct and in use. Nothing is published before launch (D8), so:
+- a change deletes whatever it supersedes;
+- there are no compatibility aliases, shims or deprecated paths;
+- dead, unused, redundant or incorrect code, tests, docs and dependencies are removed as soon as they are found.
+
+Each phase's review checks for leftovers, and R5 sweeps the whole repository once.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc
