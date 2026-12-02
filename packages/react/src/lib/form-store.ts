@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { derive } from '@/lib/derive';
 import { resolveFields, type FieldState } from '@/lib/expr';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import {
     isBuiltin,
     isContent,
@@ -61,7 +62,18 @@ export type FormStore = {
     resolveConflicts: (theirs: string[]) => void;
     /** Keeps this form's values of the conflicting fields, without saving. */
     dismissConflicts: () => void;
+    /**
+     * Validates the fields named `only` on the server, against the rules of the save to the store's `endpoint`, which
+     * it authorizes as the save but doesn't make (Precognition, D29). Their errors show as a save's, and `onValid` runs
+     * once none of them has one. A store without an `endpoint` has none.
+     */
+    validate?: (only: string[], onValid: () => void) => void;
+    /** Whether `validate` waits for the server. */
+    validating: boolean;
 };
+
+/** The route that a form store's save goes to, which `validate` asks too. */
+export type FormEndpoint = { method: 'post' | 'patch'; url: string };
 
 /** A field that both this form and a save that overtook it changed: its value here, and theirs. */
 export type FieldConflict = { field: FieldComponent; mine: FormDataConvertible; theirs: FormDataConvertible };
@@ -74,17 +86,24 @@ type Submission = {
 };
 
 /**
- * The form store of `operation`'s page over `components`, starting from `record` or the fields' defaults.
+ * The form store of `operation`'s page over `components`, starting from `record` or the fields' defaults, whose save
+ * goes to `endpoint`.
  *
  * An edit sends back the `version` of the record it started from. When another save changed the record since, the
  * server writes nothing and flashes a `conflict` with the record's current values (D24): the store merges them into
  * the form, saves again when no field conflicts, and otherwise lists the `conflicts` for the user to resolve.
  */
-export function useFormStore(components: AnyComponent[], operation: Operation, record?: ResourceRecord): FormStore {
+export function useFormStore(
+    components: AnyComponent[],
+    operation: Operation,
+    record?: ResourceRecord,
+    endpoint?: FormEndpoint,
+): FormStore {
     const fields = useMemo(() => shownFields(components, operation), [components, operation]);
     // Inertia's `FormDataType` recurses into each value's type, which never ends on a recursive JSON type such as
     // `FormDataConvertible`, so the form's own type stays loose and the store types its values.
     const form = useForm<Record<string, any>>(initialValues(fields, record));
+    const precognitive = endpoint && form.withPrecognition(endpoint.method, endpoint.url);
     const { data, errors, isDirty, processing, setData, transform } = form;
     const {
         states,
@@ -186,6 +205,18 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
             setResubmit(last.current);
         },
         dismissConflicts: () => setConflicts([]),
+        validate:
+            precognitive &&
+            ((only, onValid) => {
+                transform((values: FormStoreValues) => resolveForm(fields, values, operation).values);
+                precognitive.validate({
+                    only,
+                    onPrecognitionSuccess: () => onValid(),
+                    onForbidden: (response) =>
+                        void toast({ status: 'danger', title: (response.data as { message: string }).message }),
+                });
+            }),
+        validating: precognitive?.validating ?? false,
     };
 }
 

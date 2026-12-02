@@ -251,7 +251,7 @@ fn rules(user: &User, record: Option<&Post>) -> Rules {
 
 ### Layouts and conditions
 
-`Section` and `Grid` arrange the components they hold. A layout writes nothing itself: its fields are validated and written as the form's.
+`Section`, `Grid`, `Tabs` and `Wizard` arrange the components they hold. A layout writes nothing itself: its fields are validated and written as the form's.
 
 ```rust
 form.components((
@@ -271,6 +271,24 @@ form.components((
 ```
 
 `Section` also has `collapsed` and `column_span`, and `Grid` has `column_span`.
+
+`Tabs` show one tab's components at a time, beside the list of tabs with `vertical()`. The open tab is kept in the `?tab=` query string, by the slug of its label, and a tab whose fields fail to save shows how many errors they have:
+
+```rust
+Tabs::new()
+    .tab(Tab::new("Profile").icon(Icon::User).schema((TextInput::new(User::name).required(),)))
+    .tab(Tab::new("Recovery").icon(Icon::KeyRound).schema((TextInput::new(User::recovery_code).password(),)))
+```
+
+A `Wizard` asks for one step at a time, kept in the `?step=` query string, and submits on its last step. "Next" sends the step's fields to the form's own `store` or `update` route as a [Precognition](https://laravel.com/docs/precognition) request: the server authorizes it as the save, by the policy and the fields' `editable_by`, validates only those fields, and stops before it writes, answering `204` or `422` with the errors. Precognition requests are throttled to 60 a minute per user.
+
+```rust
+Wizard::new()
+    .step(Step::new("Post").description("Which post the comment is on.").schema((
+        Select::relationship(Comment::post_id, Post::title).required(),
+    )))
+    .step(Step::new("Comment").schema((Textarea::new(Comment::body).required(),)))
+```
 
 Every field also has `visible_when`, `hidden_when`, `required_when` and `disabled_when`. Each takes a condition on the form's values, built with `halogen::form::field`: `field(Post::published).is_true()`, `field(Post::status).eq("review")`, `field(Post::status).is_in(["draft", "review"])` or `field(Post::body).filled()`, combined with `and` and `or`. The browser evaluates the conditions as the user edits the form, without a request, and the server evaluates them again when it validates: a field that a condition hides or disables is neither validated nor written. A cycle of conditions fails when the panel boots.
 
@@ -311,7 +329,7 @@ A list with searchable columns has a search box over them, and a list without an
 
 These limits are known, and each has a planned phase in the [roadmap](docs/roadmap/README.md):
 
-- **Fields, columns and filters** are the ones listed above. File uploads, rich text and Markdown editors, repeaters, tabs and wizards, more relationship inputs, and options that depend on another field are planned. A column of your own type works with the fields that write any column, such as `Select`, once you implement `halogen::form::FormValue` for it.
+- **Fields, columns and filters** are the ones listed above. File uploads, rich text and Markdown editors, repeaters, more relationship inputs, and options that depend on another field are planned. A column of your own type works with the fields that write any column, such as `Select`, once you implement `halogen::form::FormValue` for it.
 - **No custom React components.** The bundle is prebuilt and embedded, so you can't add your own field, column or page components, nor change the theme beyond the bundle's light and dark modes. The schema is open to plugin components, but the plugin API isn't there yet.
 - **No custom actions or modals.** Rows can be edited and deleted, and lists bulk-deleted; custom row and bulk actions are planned.
 - **No View page and no relation managers.** A belongs-to relationship is a `Select::relationship`; editing has-many records from their parent is planned.

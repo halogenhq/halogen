@@ -27,6 +27,10 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     Fieldset: true,
     Group: true,
     Callout: true,
+    Tabs: true,
+    Tab: true,
+    Wizard: true,
+    Step: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {
@@ -34,7 +38,10 @@ export function isBuiltin(component: AnyComponent): component is BuiltinComponen
 }
 
 /** A built-in that lays out other components, its `children`. */
-export type LayoutComponent = Extract<BuiltinComponent, { component: 'Section' | 'Grid' | 'Fieldset' | 'Group' }>;
+export type LayoutComponent = Extract<
+    BuiltinComponent,
+    { component: 'Section' | 'Grid' | 'Fieldset' | 'Group' | 'Tabs' | 'Tab' | 'Wizard' | 'Step' }
+>;
 
 /** A built-in entry, which shows the record's value under its `name` and writes nothing. */
 export type EntryComponent = Extract<BuiltinComponent, { component: 'TextEntry' }>;
@@ -45,7 +52,16 @@ export type ContentComponent = Extract<BuiltinComponent, { component: 'Callout' 
 /** A built-in field, which writes the column `name`. */
 export type FieldComponent = Exclude<BuiltinComponent, LayoutComponent | EntryComponent | ContentComponent>;
 
-const layouts: Record<LayoutComponent['component'], true> = { Section: true, Grid: true, Fieldset: true, Group: true };
+const layouts: Record<LayoutComponent['component'], true> = {
+    Section: true,
+    Grid: true,
+    Fieldset: true,
+    Group: true,
+    Tabs: true,
+    Tab: true,
+    Wizard: true,
+    Step: true,
+};
 
 export function isLayout(component: BuiltinComponent): component is LayoutComponent {
     return Object.hasOwn(layouts, component.component);

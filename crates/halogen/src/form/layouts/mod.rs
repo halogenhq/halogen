@@ -6,6 +6,8 @@ pub(super) mod fieldset;
 pub(super) mod grid;
 pub(super) mod group;
 pub(super) mod section;
+pub(super) mod tabs;
+pub(super) mod wizard;
 
 use crate::entries::Entry;
 use crate::form::expr::{all_of, any_of};

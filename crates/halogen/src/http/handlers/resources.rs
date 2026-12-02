@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::form::FieldAccess;
 use crate::http::PanelUser;
+use crate::http::precognition::{self, Precognition};
 use crate::resource::key_segment;
 use crate::schema::{self, Operation, Status};
 use crate::{FormRecord, IndexRecords, Notification, Panel, Resource, SavedRecord, TableQuery, Update};
@@ -76,18 +77,23 @@ pub struct StoreQuery {
     another: bool,
 }
 
+/// Creates a record, or answers a Precognition request, which validates the create's input and
+/// writes nothing (D29).
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
     Query(query): Query<StoreQuery>,
     Json(input): Json<Map<String, Value>>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let related = panel.related_resources(&**resource);
     let stored = resource
         .store(&user, input, &related, panel.database_transactions)
         .await;
+    if Precognition::current().is_some() {
+        return precognition::respond(stored);
+    }
     respond(stored, panel.trans("resources.created", &[]), |saved| {
         match query.another {
             true => panel.url(&format!("/{slug}/create")),
@@ -228,14 +234,24 @@ async fn option_labels<U: PanelUser>(
     Ok(labels)
 }
 
+/// Updates a record, or answers a Precognition request, which validates the update's input and
+/// writes nothing (D29).
 pub async fn update<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
-    Json(input): Json<Map<String, Value>>,
-) -> laravel::Result<Redirect> {
+    Json(mut input): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let related = panel.related_resources(&**resource);
+    if Precognition::current().is_some() {
+        // Validating isn't saving, so a save since the page opened is no conflict yet.
+        input.remove("version");
+        let updated = resource
+            .update(&user, &key, input, &related, panel.database_transactions)
+            .await;
+        return precognition::respond(updated);
+    }
     let updated = resource
         .update(&user, &key, input, &related, panel.database_transactions)
         .await;
@@ -246,7 +262,7 @@ pub async fn update<U: PanelUser>(
         Ok(Update::Conflict(mut conflict)) => {
             resource.form_for(&user).await?.1.hide_in(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
-            return Ok(Redirect::back());
+            return Ok(Redirect::back().into_response());
         }
         Err(error) => Err(error),
     };
@@ -274,18 +290,18 @@ fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) ->
 /// `laravel::abort_with(409, "..")`, shows the error's message as a toast on the previous page rather
 /// than replacing it with an error page. A missing record stays a `404`, and invalid input a `422`
 /// with the fields' errors.
-fn respond<T>(result: laravel::Result<T>, message: String, to: impl FnOnce(T) -> String) -> laravel::Result<Redirect> {
+fn respond<T>(result: laravel::Result<T>, message: String, to: impl FnOnce(T) -> String) -> laravel::Result<Response> {
     match result {
         Ok(value) => {
             Notification::new(message).status(Status::Success).send()?;
-            Ok(Redirect::to(to(value)))
+            Ok(Redirect::to(to(value)).into_response())
         }
         Err(error)
             if error.status().is_client_error()
                 && ![StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY].contains(&error.status()) =>
         {
             Notification::new(error.to_string()).status(Status::Danger).send()?;
-            Ok(Redirect::back())
+            Ok(Redirect::back().into_response())
         }
         Err(error) => Err(error),
     }
