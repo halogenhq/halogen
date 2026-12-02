@@ -91,6 +91,20 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             ResourceModel::query()
         }),
     };
+    let record_actions = match function("record_actions") {
+        Some(actions) if actions.sig.asyncness.is_some() => {
+            return Err(syn::Error::new_spanned(
+                actions.sig.asyncness,
+                "`record_actions` lists the actions rather than running them, so it isn't `async`: \
+                 `fn record_actions(actions: Actions<Self>) -> Actions<Self>`",
+            ));
+        }
+        Some(actions) => {
+            let name = &actions.sig.ident;
+            quote!(Self::#name(::halogen::action::Actions::new()))
+        }
+        None => quote!(::halogen::action::Actions::new()),
+    };
     // Each hook runs inside the write's transaction, and its error halts the write. A hook may be
     // `async`, to query the database.
     let hook = |name: &str, arguments: TokenStream| match function(name) {
@@ -397,6 +411,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             form: ::halogen::form::Form<#model>,
             table: ::halogen::table::Table<#model>,
             labels: ::halogen::Labels,
+            record_actions: ::halogen::action::Actions<#resource>,
             #attributes_fields
         }
 
@@ -472,8 +487,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         }
                     }
                     let labels = #labels;
+                    let record_actions = #record_actions;
                     #construct
                 }
+            }
+
+            impl ::halogen::ModelResource for #resource {
+                type Model = #model;
+                type User = #user;
             }
 
             #row_impls
@@ -693,6 +714,31 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     changes,
                 })
                 .await
+            }
+
+            /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan`
+            /// with what the action changed in the form's columns. A bulk action runs each record
+            /// through it too.
+            async fn run_record_action(
+                resource: &#resource,
+                user: &#user,
+                action: &::halogen::action::RecordAction<#resource>,
+                record: &mut ResourceModel,
+                input: Map<String, Value>,
+            ) -> ::laravel::Result<::halogen::ActionResult> {
+                let before = ::core::clone::Clone::clone(&*record);
+                let result = action.run(user, record, input).await?;
+                let (panel, actor) = ::halogen::events::origin(user)?;
+                ::laravel::event::dispatch(::halogen::events::ActionRan {
+                    panel,
+                    resource: resource.labels.slug.clone(),
+                    key: key_value(record)?,
+                    actor,
+                    action: action.name().into(),
+                    changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
+                })
+                .await?;
+                ::core::result::Result::Ok(result)
             }
 
             /// The record's key, as the write events carry it.
@@ -1095,7 +1141,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         record_route_key_name: <ResourceModel as ::laravel::model::Model>::META.route_key.into(),
                         record_title_attribute: #record_title_attribute,
                         form: self.form.to_schema(),
-                        table: self.table.to_schema(),
+                        table: ::halogen::schema::Table {
+                            record_actions: self.record_actions.to_schema(),
+                            ..self.table.to_schema()
+                        },
                     }
                 }
 
@@ -1368,6 +1417,25 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         ::core::result::Result::Ok(deleted)
                     })
                 }
+
+                fn run_action<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    key: &'a str,
+                    action: &'a str,
+                    input: Map<String, Value>,
+                    database_transactions: bool,
+                ) -> ::halogen::BoxFuture<'a, ::halogen::ActionResult> {
+                    ::std::boxed::Box::pin(async move {
+                        let action = self.record_actions.find(action)?;
+                        let mut record = find(user, key).await?;
+                        action.authorize(user, &record).await?;
+                        transaction(#database_transactions, async || {
+                            run_record_action(self, user, action, &mut record, input).await
+                        })
+                        .await
+                    })
+                }
             }
         };
     })
@@ -1429,7 +1497,12 @@ impl Projection {
             rows: TokenStream::new(),
             row_impls: TokenStream::new(),
             attributes_fields: TokenStream::new(),
-            construct: quote!(Self { form, table, labels }),
+            construct: quote!(Self {
+                form,
+                table,
+                labels,
+                record_actions,
+            }),
             index_row: quote!(Value),
             index_row_of: quote!(record),
             edit_record_of: quote!(record),
@@ -1501,6 +1574,7 @@ impl Projection {
                     form,
                     table,
                     labels,
+                    record_actions,
                     index_attributes: ::std::vec::Vec::new(),
                     edit_attributes: ::std::vec::Vec::new(),
                 };

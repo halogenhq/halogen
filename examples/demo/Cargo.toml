@@ -13,4 +13,5 @@ name = "app"
 halogen = { path = "../../crates/halogen" }
 laravel-rust = { workspace = true, features = ["database-postgres"] }
 mimalloc = "0.1"
+serde.workspace = true
 serde_json.workspace = true

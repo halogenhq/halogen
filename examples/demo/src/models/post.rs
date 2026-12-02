@@ -97,6 +97,14 @@ impl PostPolicy {
         }
     }
 
+    pub fn publish(user: &User, post: &Post) -> Access {
+        if post.user_id == user.id {
+            Access::allow()
+        } else {
+            Access::deny("You can only publish your own posts.")
+        }
+    }
+
     pub fn delete(user: &User, post: &Post) -> Access {
         if post.user_id != user.id {
             Access::deny("You can only delete your own posts.")

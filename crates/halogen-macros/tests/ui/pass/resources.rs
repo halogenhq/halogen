@@ -5,9 +5,11 @@ mod models {
     pub use super::support::User;
 }
 
+use halogen::action::Actions;
 use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
 use halogen::table::{SelectFilter, Table, TextColumn};
-use halogen::{Icon, Resource};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Resource};
+use laravel::auth::Access;
 use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
@@ -176,7 +178,88 @@ impl IndirectResource {
     }
 }
 
+/// A resource with record actions, one with a modal over a derived input.
+#[halogen::resource(model = Post, policy = PostPolicy)]
+impl ActedResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<ChangeAuthor>().add::<Archive>()
+    }
+}
+
+#[derive(halogen::Action)]
+struct ChangeAuthor;
+
+#[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
+struct ChangeAuthorInput {
+    user_id: i64,
+    r#type: Option<String>,
+}
+
+impl Action<ActedResource> for ChangeAuthor {
+    type Input = ChangeAuthorInput;
+
+    fn definition(
+        definition: ActionDefinition<Post, ChangeAuthorInput>,
+    ) -> ActionDefinition<Post, ChangeAuthorInput> {
+        definition
+            .schema((
+                TextInput::new(ChangeAuthorInput::user_id).required(),
+                TextInput::new(ChangeAuthorInput::r#type),
+            ))
+            .visible(|post| !post.published)
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::update(user, post))
+    }
+
+    async fn handle(post: &mut Post, _user: &User, input: ChangeAuthorInput) -> laravel::Result<ActionResult> {
+        post.update().user_id(input.user_id).await?;
+        Ok(ActionResult::default())
+    }
+}
+
+#[derive(halogen::Action)]
+struct Archive;
+
+impl Action<ActedResource> for Archive {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
+        definition.label("Put away").requires_confirmation()
+    }
+
+    async fn authorize(_user: &User, _post: &Post) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::default())
+    }
+}
+
 fn main() {
+    let acted = Resource::<User>::schema(&ActedResource::new());
+    let actions = serde_json::to_value(&acted.table.record_actions).unwrap();
+    assert_eq!(actions[0]["name"], "change-author");
+    assert_eq!(actions[0]["label"], "Change author");
+    assert_eq!(actions[0]["schema"][1]["name"], "type");
+    assert_eq!(actions[1]["name"], "archive");
+    assert_eq!(actions[1]["label"], "Put away");
+    let Ok(input) = <ChangeAuthorInput as halogen::Input>::decode(serde_json::from_str(r#"{ "user_id": "7" }"#).unwrap())
+    else {
+        panic!("a numeric string decodes as an integer field");
+    };
+    assert_eq!((input.user_id, input.r#type), (7, None));
+
     std::panic::set_hook(Box::new(|_| {}));
     let panic = std::panic::catch_unwind(IndirectResource::new).err().expect("`new` panics");
     assert_eq!(

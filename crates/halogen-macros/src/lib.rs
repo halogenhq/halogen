@@ -1,10 +1,37 @@
 //! Procedural macros for Halogen. Use them through the `halogen` crate, as `#[halogen::resource]`.
 
+mod action;
 mod args;
 mod columns;
+mod input;
 mod resource;
 
 use proc_macro::TokenStream;
+
+/// Names an action on the wire: `#[derive(halogen::Action)] pub struct PublishSelected;` is the
+/// action `publish-selected`, its type's name in kebab case. Implement `halogen::Action<R>` for the
+/// type to make it an action of the resource `R`.
+#[proc_macro_derive(Action)]
+pub fn action(item: TokenStream) -> TokenStream {
+    action::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes a struct with named fields the input of an action's modal: `#[derive(halogen::Input,
+/// Serialize, Deserialize)]`.
+///
+/// Each field gets a typed key, an associated constant of the field's name, which the modal's
+/// fields take as their column: `TextInput::new(PublishInput::note)` for the field `note`. The
+/// modal's validated values decode into the struct with serde, after the values of the types that a
+/// form writes, such as numbers and dates, are decoded as the resource's writes decode them: a
+/// select's `"7"` is the number `7`. A value that doesn't decode is its field's error.
+#[proc_macro_derive(Input)]
+pub fn input(item: TokenStream) -> TokenStream {
+    input::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
 
 /// Turns an `impl` block with `form` and `table` functions into a panel resource for a `#[model]`.
 ///
@@ -87,6 +114,13 @@ use proc_macro::TokenStream;
 /// `after_save(record, user)`. Each returns `laravel::Result<()>` and may be `async`. An error halts
 /// the write: a client error such as `laravel::abort_with(409, "..")` shows its message as a danger
 /// toast, and with transactions, rolls the write back.
+///
+/// An optional `fn record_actions(actions: Actions<Self>) -> Actions<Self>` lists the actions on each
+/// row, as `actions.add::<Publish>()`, where `Publish` implements `halogen::Action<PostResource>`.
+/// The macro implements `halogen::ModelResource`, which types an action's record and user. A run of
+/// an action finds the record in the query scope, checks that the record offers the action to the
+/// user, runs it inside the write's transaction when the panel has one, and dispatches
+/// `halogen::events::ActionRan` with the changes to the form's columns.
 ///
 /// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules` adds rules to those of the
 /// form's fields. `user` is the acting user, and `record` the record being edited, or `None` on
