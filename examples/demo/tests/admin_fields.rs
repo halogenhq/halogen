@@ -504,3 +504,62 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
     assert_eq!(releases.parent_id, Some(news.id));
     Ok(())
 }
+
+#[laravel::test]
+async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let source = create.form_field("source");
+    assert_eq!(source["component"], "Hidden");
+    assert_eq!(source["default"], "panel");
+    let created = create.form_field("created_at");
+    assert_eq!(created["component"], "Placeholder");
+    assert_eq!(created["label"], "Created");
+    assert_eq!(created["hiddenOn"], json!(["create"]));
+
+    // A create that leaves the hidden field out writes its default.
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "From the panel" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("From the panel"))
+        .await?
+        .expect("the post was created");
+    assert_eq!(post.source, "panel");
+    let imported = create!(Post::factory() { user: &author, title: "Imported" }).await?;
+    assert_eq!(imported.source, "import");
+
+    // The edit page sends the record's value back, which keeps it.
+    app.halogen()
+        .update::<PostResource>(imported.id, json!({ "title": "Imported, edited", "source": "import" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(imported.id).await?.source, "import");
+
+    // A placeholder writes nothing, even when it is named after a column.
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            json!({ "title": "From the panel", "created_at": "2000-01-01T00:00:00Z" }),
+        )
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(post.id).await?.created_at, post.created_at);
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.source", "panel")
+        .has("record.created_at");
+    Ok(())
+}
