@@ -17,3 +17,11 @@
 ## Acceptance
 
 The demo user edit page manages that user's posts.
+
+## Additions from the parity research
+
+- Authorize the owner record (`update` on edit, `view` on View) and apply the related resource's `query` scope.
+- Give `TableQuery::parse` a namespace prefix, so P11 table widgets can reuse it.
+- Add `AttachAction`, `DetachAction`, `AssociateAction` and `DissociateAction`.
+- Show read-only managers on the View page.
+- **T9.3:** `make:halogen-relation-manager User posts --generate`.

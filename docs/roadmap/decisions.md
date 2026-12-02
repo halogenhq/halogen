@@ -167,3 +167,120 @@ Each entry gives the context, the options, the choice and the reason. Supersede 
   - The must-v1 set is Filament-parity table stakes, defined by the parity research and the phases it adds.
   - The local `v0.1.0` tag marks the M1 milestone. It is not a release, and versions will be set at release time.
 - **Reason:** a first public impression of an admin framework is set by completeness. An early partial release invites "not ready" judgments that are hard to undo.
+
+## D9: Redo before features
+
+- **Status:** decided 2026-12-02 (parity research, `docs/research/filament-parity-2026-12-02.md`)
+- **Choice:**
+  - R1–R4 run before any new feature phase.
+  - In the P6/P7/P10 run, T7.3 waits for R4's form store.
+  - T6.1 `NumberInput`, T6.5 `Password` and T6.6 `Placeholder` are superseded by R4 (TextInput on numeric columns, `revealable()`, `TextEntry`).
+- **Reason:** the shipped code has security and contract defects, and every later phase builds on those files. Under D8, fixing them now costs nothing.
+
+## D10: Vocabulary baseline is Filament 6.x
+
+- **Status:** decided 2026-12-02
+- **Choice:**
+  - Halogen uses the Filament 6.x vocabulary and never ships a name that 5.x marks `@deprecated`.
+  - Each phase spec is checked against the 6.x upgrade guide in `.claude/references/filament-6.x/docs/14-upgrade-guide.md`.
+- **Reason:** 5.x deprecations are removed in 6.x, for example BadgeColumn, BooleanColumn, Placeholder, `actions`/`bulkActions`, and Action `form`. D7 takes the vocabulary from Filament, and renaming after v1 would break schema v1.
+
+## D11: Browser payload projection
+
+- **Status:** decided 2026-12-02
+- **Choice:**
+  - Records reach the browser projected to the declared columns and fields, the route key and the title. Opt out with `without_projection`.
+  - The shared user is a typed `PanelUser`.
+- **Reason:** this is stricter than Filament, which exposes whole models. Halogen knows the columns at compile time, and an SPA stores props in page JSON and browser history.
+
+## D12: Secure defaults stricter than Filament
+
+- **Status:** decided 2026-12-02
+- **Choice:** these defaults are on, and none can be turned off in v1:
+  - authorization per record for bulk actions, and inline edits check `update`;
+  - encrypted history;
+  - an install policy that fails closed outside `local`;
+  - file-path and attachment tamper protection;
+  - formula-injection protection on exports;
+  - processing caps (500 repeater items / 500 builder items / 1,000 repeatable entries) and pagination enforcement;
+  - a TOTP window of ±1 period;
+  - dashboard filters are always validated.
+- **Reason:** this matches or exceeds 6.x. Typed builders let Halogen enforce these at compile time or at boot.
+
+## D13: Typed icons
+
+- **Status:** decided 2026-12-02
+- **Choice:** `halogen::Icon` is an enum of lucide names, generated as a ts-rs union. Icons are resolved through lucide `DynamicIcon` in code-split chunks.
+- **Reason:** it removes the silent fallback to a four-icon map and keeps the initial-load budget.
+
+## D14: Controlled form state
+
+- **Status:** decided 2026-12-02
+- **Choice:**
+  - Forms use one Inertia `useForm` store with JSON values, switching to multipart only when files are pending.
+  - Every field receives `{ value, onChange, onBlur, id, ariaDescribedBy, error, disabled }`. This is also the contract for plugin fields.
+- **Reason:** reading values back from the DOM blocks repeaters, file uploads, dirty tracking and plugin fields.
+
+## D15: Extension contract before the schema freeze
+
+- **Status:** decided 2026-12-02
+- **Choice:** P34 ships before P18:
+  - custom pages: schema pages that need no Node, and host React pages loaded as a registered ES module;
+  - custom field, column and entry components with ts-rs props.
+  
+  Zero Node stays the default.
+- **Reason:** this is the ground Filament's `feat/inertia-pages` contests. That branch rejects resource pages and cannot generate types.
+
+## D16: Release gate set (amends D8)
+
+- **Status:** decided 2026-12-02
+- **Choice:** publishing is gated on the must-v1 set listed in the roadmap README. should-v1 work goes into 1.x minors, and "later" items into the backlog.
+- **Reason:** it makes D8 concrete, and it stops scope creep from blocking the release indefinitely.
+
+## D17: Localization
+
+- **Status:** decided 2026-12-02
+- **Choice:**
+  - Halogen owns a message-key contract, with an embedded `en` catalog and host overrides, and resolves the locale per request.
+  - Other locales and RTL come in 1.x.
+  - Request a translation module upstream (U7).
+- **Reason:** laravel-rust has no translation module, and the message keys must exist before the schema freeze.
+
+## D18: Charts
+
+- **Status:** decided 2026-12-02
+- **Choice:** vendor shadcn `chart.tsx` on Recharts.
+- **Reason:** it matches the shadcn stack Halogen already uses.
+
+## D19: Soft deletes
+
+- **Status:** decided 2026-12-02
+- **Choice:** Halogen provides an opt-in, `soft_deletes = Post::deleted_at`, until upstream U6 lands. After that it delegates to the framework.
+- **Reason:** laravel-rust only has the `soft_deletes()` migration helper.
+
+## D20: Version floors
+
+- **Status:** decided 2026-12-02
+- **Choice:**
+  - Keep `laravel-rust = "0.1.2"` (caret) and revisit at publish.
+  - Raise `@inertiajs/react` to `^3.11.0`.
+- **Reason:**
+  - Nothing Halogen uses changed between 0.1.2 and 0.1.4.
+  - Inertia 3.9.1 fixed same-origin XSRF and the history-encryption IV.
+
+## D21: Relationship form
+
+- **Status:** decided 2026-12-02
+- **Choice:**
+  - Relationship fields, columns, entries and filters use the foreign-key form `(Post::user_id, User::name)`.
+  - A relation-typed overload comes only after typed relations are verified to be nameable in the driver-free crate.
+- **Reason:** it is one consistent typed form that already works.
+
+## D22: Per-viewer table state
+
+- **Status:** decided 2026-12-02
+- **Choice:**
+  - Shareable state stays in the URL: search, sort, filters, page and tab.
+  - Column visibility and the last list query live in `localStorage`.
+  - There is no server-side persistence in v1.
+- **Reason:** the URL is already the single source of table state. `localStorage` suits conveniences that belong to one viewer.

@@ -16,3 +16,21 @@
 ## Acceptance
 
 The demo tests are rewritten with the helpers, and the docs gain a "Testing" page.
+
+## Additions from the parity research
+
+Rename the helpers to Filament's assertion names (R3.3):
+
+| Before | After |
+|---|---|
+| `has_record` | `assert_can_see_table_records` |
+| `missing_record` | `assert_can_not_see_table_records` |
+| `has_column` | `assert_table_column_exists` |
+| `form_has_field` | `assert_form_field_exists` |
+| `toast` | `assert_notified(Status, ..)` |
+
+New helpers to add:
+- `assert_table_filter_exists`, `assert_form_field_hidden`, `assert_form_field_is_disabled`, `assert_has_form_errors` and `assert_has_no_form_errors`;
+- forbidden assertions per ability;
+- action helpers, after P8;
+- notification helpers, after P13.

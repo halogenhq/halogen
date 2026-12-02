@@ -20,3 +20,24 @@ Demo actions work end to end, covered by tests:
 - "Publish" (a row action with confirmation);
 - "Change author" (a modal with a relation select);
 - "Publish selected" (a bulk action).
+
+## Additions from the parity research
+
+Effort grows from 4–5 d to about 8 d, split into T8.1–T8.6. The full list is in `docs/research/filament-parity-2026-12-02.md`, section 5. In summary:
+
+- **Builders and schema:**
+  - builders target the R2 keys `record_actions`, `toolbar_actions` and `header_actions`;
+  - `Action::schema([..])` replaces `form`, with a typed `#[derive(halogen::Input)]` modal input.
+- **Action behaviour:**
+  - `.url(..)` with a scheme allow-list;
+  - modal props and `slide_over()`;
+  - `ActionGroup` and `BulkActionGroup`;
+  - `.button()`, `.link()`, `.icon_button()` and `.tooltip()`;
+  - `.disabled(..)` and authorization tooltips;
+  - availability per record.
+- **Built-in actions:**
+  - `EditAction`, `ViewAction`, `DeleteAction` and `DeleteBulkAction`;
+  - `DeleteAction` is the default header action on the Edit page;
+  - bulk actions authorize each record by default and end with a `BulkOutcome` toast;
+  - `.rate_limit(n)`.
+- **Results:** `ActionResult { notification, redirect }` uses the typed `Notification`.

@@ -23,3 +23,18 @@ Layout components nest other components. The schema uses `children` on `Componen
 ## Acceptance
 
 Each component appears in the demo `Post` form with a passing feature test and a `trybuild` bound test.
+
+## Additions from the parity research
+
+Source: `docs/research/filament-parity-2026-12-02.md`, section 5. These supersede the original rows (D9, D10).
+
+- **T6.1 `NumberInput`:** superseded by R4.2. `TextInput` binds numeric columns, with `numeric`, `integer`, `min_value`, `max_value` and `step`.
+- **T6.5 `Password`:** superseded by R4.2. Use `TextInput::password().revealable()`.
+- **T6.6 `Placeholder`:** superseded by R4.3, `TextEntry`. `Hidden` stays.
+- **T6.4 `DatePicker`:** becomes a thin alias for `DateTimePicker::new(col).without_time()`.
+- **T6.2 Checkbox:** gains `declined()`.
+- **T6.3 Radio:** gains `descriptions([(value, text)])`, `boolean()` and the shared OneOfOptions rule.
+- **T6.7 Section and Grid:** gain:
+  - `Form::columns(..)` and `Grid::columns(..)` with typed `Breakpoints { default, sm, md, lg, xl }`;
+  - a breakpoint-aware `ColumnSpan` and `column_start`;
+  - layouts generic over entries, for P33.

@@ -24,3 +24,9 @@ This is differentiator #2: visibility, required state and disabled state are eva
 - The demo `Post` form shows `published_at` only when `published` is on, with no network request while toggling (checked by E2E).
 - The server ignores a hidden field's rules.
 - The Rust evaluator and the TS evaluator agree on a shared table of test cases. The test cases are a JSON fixture used by both.
+
+## Additions from the parity research
+
+- **T7.1:** `disabled_when` also removes the field from writes (finished in T27.3). Conditions resolve against the effective values, with create defaults applied first, and a cyclic condition schema is rejected at boot. Both were fixed after the Codex review of 2026-12-02.
+- **T7.3:** runs after R4's form store. The server re-applies the parent's scope during validation, checking both `exists` and the scope.
+- `visible_when` and `derive_from` are Halogen-owned names. Filament uses JS strings for these, and Halogen deliberately doesn't copy that.
