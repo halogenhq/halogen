@@ -1,4 +1,7 @@
-use laravel::inertia::{self, Page, props};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::Arc;
+
+use laravel::inertia::{self, Page, Prop, props};
 use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
@@ -12,20 +15,25 @@ pub async fn index<U: PanelUser>(
     Params(slug): Params<String>,
     request: Request,
 ) -> laravel::Result<Page> {
-    let resource = panel.find(&slug)?;
+    let resource = Arc::clone(panel.find(&slug)?);
     let query = TableQuery::parse(request.uri().query().unwrap_or_default());
     let IndexRecords { records, can } = resource.index(&user, query.clone()).await?;
     let mut related = Vec::new();
     for (column, _) in resource.relationships() {
-        if panel.can_view_related(&user, resource, column).await? == Some(true) {
+        if panel.can_view_related(&user, &*resource, column).await? == Some(true) {
             related.push(column);
         }
     }
-    let schema = resource.index_schema(&related).await?;
-    let can_create = resource.can_create(&user).await?;
+    let schema = schema_prop(&resource.index_schema(&related).await?)?;
     Ok(inertia::render(
         "Halogen/Resources/Index",
-        props! { resource => schema, records => records, can => can, query => query, canCreate => can_create },
+        props! {
+            resource => schema,
+            records => records,
+            can => can,
+            query => query,
+            canCreate => inertia::lazy(async move || resource.can_create(&user).await),
+        },
     )
     .without_ssr())
 }
@@ -39,7 +47,8 @@ pub async fn create<U: PanelUser>(
     if !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
-    Ok(inertia::render("Halogen/Resources/Create", props! { resource => resource.schema() }).without_ssr())
+    let schema = schema_prop(&resource.schema())?;
+    Ok(inertia::render("Halogen/Resources/Create", props! { resource => schema }).without_ssr())
 }
 
 pub async fn store<U: PanelUser>(
@@ -60,17 +69,28 @@ pub async fn edit<U: PanelUser>(
     let resource = panel.find(&slug)?;
     let EditRecord { record, can } = resource.show(&user, &key).await?;
     let schema = resource.schema();
-    let option_labels = option_labels(&panel, &user, resource, &schema, &record).await?;
+    let option_labels = option_labels(&panel, &user, &**resource, &schema, &record).await?;
     Ok(inertia::render(
         "Halogen/Resources/Edit",
         props! {
-            resource => schema,
+            resource => schema_prop(&schema)?,
             record => record,
             optionLabels => option_labels,
             can => json!({ "delete": can.contains(&"delete") }),
         },
     )
     .without_ssr())
+}
+
+/// The resource's schema as a prop that the browser keeps. Its key changes with its content, so a
+/// visit from a page that shows the same schema, such as from the list to the create page, doesn't
+/// send it again, and a changed schema, such as a filter's new options, is always sent.
+fn schema_prop(schema: &schema::Resource) -> laravel::Result<Prop> {
+    let json = serde_json::to_value(schema)?;
+    let mut hasher = DefaultHasher::new();
+    json.to_string().hash(&mut hasher);
+    let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());
+    Ok(inertia::lazy(async move || json).once_as(key))
 }
 
 /// The labels of the related records that the record's relationship selects have chosen, keyed by

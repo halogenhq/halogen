@@ -74,11 +74,10 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         laravel::url::to(&format!("{}{path}", self.path))
     }
 
-    pub(crate) fn find(&self, slug: &str) -> laravel::Result<&dyn Resource<U>> {
+    pub(crate) fn find(&self, slug: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
         self.resources
             .iter()
             .find(|r| r.slug() == slug)
-            .map(|r| &**r)
             .ok_or_else(|| laravel::abort(404))
     }
 
