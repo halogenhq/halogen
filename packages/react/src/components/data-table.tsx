@@ -23,7 +23,7 @@ import {
     Trash2Icon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { DataTablePagination, isCursorPaginator, type CursorPaginator } from '@/components/data-table-pagination';
+import { DataTablePagination, isCursorPaginator } from '@/components/data-table-pagination';
 import { TableFilters } from '@/components/filters/table-filters';
 import {
     AlertDialog,
@@ -36,12 +36,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { ColumnCell } from '@/components/columns/column-cell';
-import {
-    DataTableBulkBar,
-    SelectPageCheckbox,
-    SelectRowCheckbox,
-    useBulkSelection,
-} from '@/components/data-table-bulk-bar';
+import { DataTableBulkBar, SelectPageCheckbox, SelectRowCheckbox } from '@/components/data-table-bulk-bar';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -53,7 +48,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
+import { useBulkSelection } from '@/hooks/use-bulk-selection';
+import type { Records, Resource, ResourceRecord, TableQuery } from '@/types';
 
 const features = tableFeatures({
     rowSortingFeature,
@@ -63,11 +59,7 @@ const features = tableFeatures({
 });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
 
-type Props = {
-    resource: Resource;
-    records: Paginator<ResourceRecord> | CursorPaginator<ResourceRecord>;
-    query: TableQuery;
-};
+type Props = { resource: Resource; records: Records; query: TableQuery };
 type Params = Record<string, string | number | undefined>;
 
 export function DataTable({ resource, records, query }: Props) {

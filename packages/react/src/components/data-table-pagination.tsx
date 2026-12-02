@@ -1,18 +1,10 @@
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { Paginator } from '@/types';
+import type { CursorPaginator, Paginator } from '@/types';
 
 /** The page sizes of the selector, as `halogen::table::PER_PAGE_OPTIONS`. The server caps any size at 100. */
 export const PER_PAGE_OPTIONS = [10, 25, 50, 100];
-
-/** The JSON of Laravel for Rust's `CursorPaginator`, which a table with `cursor_paginate()` sends. */
-export type CursorPaginator<T> = {
-    data: T[];
-    per_page: number;
-    next_cursor: string | null;
-    prev_cursor: string | null;
-};
 
 /** The query-string changes of a page visit. `undefined` drops a parameter. */
 export type PaginationChanges = { page?: number; per_page?: number; cursor?: string };

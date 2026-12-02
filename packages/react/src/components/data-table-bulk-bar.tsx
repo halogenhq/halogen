@@ -1,8 +1,6 @@
 import { router } from '@inertiajs/react';
-import { functionalUpdate, type RowSelectionState, type Updater } from '@tanstack/react-table';
 import { Trash2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { CursorPaginator } from '@/components/data-table-pagination';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -15,7 +13,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import type { Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
+import type { BulkSelection } from '@/hooks/use-bulk-selection';
+import type { Records, Resource, TableQuery } from '@/types';
 
 /** The parts of a TanStack table and row with `rowSelectionFeature` that selection needs. */
 type SelectableTable = {
@@ -25,33 +24,6 @@ type SelectableTable = {
     toggleAllPageRowsSelected: (value?: boolean) => void;
 };
 type SelectableRow = { getIsSelected: () => boolean; toggleSelected: (value?: boolean) => void };
-
-export type BulkSelection = ReturnType<typeof useBulkSelection>;
-
-/**
- * The selected rows, kept across pages, and whether every record the search and filters match is selected.
- * A new search or filter clears both, and deselecting any row leaves "all matching".
- */
-export function useBulkSelection(query: TableQuery) {
-    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-    const [allMatching, setAllMatching] = useState(false);
-    const scope = JSON.stringify([query.search, query.filters]);
-
-    const clear = () => {
-        setRowSelection({});
-        setAllMatching(false);
-    };
-
-    useEffect(clear, [scope]);
-
-    const onRowSelectionChange = (updater: Updater<RowSelectionState>) => {
-        const next = functionalUpdate(updater, rowSelection);
-        if (Object.keys(rowSelection).some((id) => !next[id])) setAllMatching(false);
-        setRowSelection(next);
-    };
-
-    return { rowSelection, onRowSelectionChange, allMatching, setAllMatching, clear };
-}
 
 export function SelectPageCheckbox({ table }: { table: SelectableTable }) {
     const all = table.getIsAllPageRowsSelected();
@@ -79,7 +51,7 @@ type Props = {
     table: SelectableTable;
     selection: BulkSelection;
     resource: Resource;
-    records: Paginator<ResourceRecord> | CursorPaginator<ResourceRecord>;
+    records: Records;
     query: TableQuery;
     base: string;
 };

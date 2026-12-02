@@ -1,14 +1,13 @@
 import { Link, usePage } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
-import type { CursorPaginator } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
-import type { Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
+import type { Records, Resource, TableQuery } from '@/types';
 
 type Props = {
     resource: Resource;
-    records: Paginator<ResourceRecord> | CursorPaginator<ResourceRecord>;
+    records: Records;
     query: TableQuery;
     canCreate: boolean;
 };
