@@ -1,5 +1,5 @@
 use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle};
-use halogen::table::{BooleanColumn, DateColumn, Table, TernaryFilter, TextColumn};
+use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
 
 use crate::models::{Post, PostPolicy, User};
@@ -33,12 +33,17 @@ impl PostResource {
                 TextColumn::new(Post::title).sortable().searchable(),
                 TextColumn::new(Post::slug).toggleable(),
                 BooleanColumn::new(Post::published),
-                DateColumn::new(Post::published_at).sortable(),
+                DateColumn::new(Post::published_at),
+                DateColumn::new(Post::created_at)
+                    .label("Created")
+                    .sortable()
+                    .toggleable(),
             ))
             .filters((
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::published_at).name("scheduled"),
-                halogen::table::SelectFilter::relationship(Post::user_id, User::name).label("Author"),
+                SelectFilter::relationship(Post::user_id, User::name).label("Author"),
             ))
+            .cursor_paginate()
     }
 }

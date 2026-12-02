@@ -21,8 +21,13 @@ pub struct CategoryPolicy;
 
 #[policy]
 impl CategoryPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
+    /// `@posts-only.test` gives the demo a concrete denial of the list to test against.
+    pub fn view_any(user: &User) -> Access {
+        if user.email.ends_with("@posts-only.test") {
+            Access::deny("You can only manage posts.")
+        } else {
+            Access::allow()
+        }
     }
 
     pub fn create(user: &User) -> Access {
