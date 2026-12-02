@@ -119,11 +119,11 @@ ${RULES}
 2. Check each phase's dependencies are done (README status column). If not, list blockers and stop.
 3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}).
 4. Collect every task not marked done${only ? ` whose id is in ${JSON.stringify(only)}` : ''}.
-5. Order the tasks into waves as the specs say; independent tasks of different phases share a wave. Then pack each wave into lanes, one agent each. Every agent pays a fixed cost to read context, build and merge, so:
-   - group small or closely related tasks (same crate, module or component family, under about a day of work);
-   - keep large or risky tasks alone;
-   - balance the lanes;
-   - aim for 3-5 lanes per wave, at most 6.
+5. Order the tasks into as few waves as possible: start a new wave only when a task depends on another task's result or must own a file that an earlier task owns. Independent tasks of different phases share a wave. Then pack each wave into as few lanes as do the work in parallel, one agent each. Every agent pays a fixed cost to read context, build, run the checks and merge, so:
+   - never give a small task (under about half a day) its own lane: add it to a lane that owns related files, or to the lightest lane of its wave;
+   - group closely related tasks (same crate, module or component family) in one lane, up to about two days of work;
+   - keep only a large or risky task alone;
+   - use at most 4 lanes per wave; 1 or 2 is right for a small wave.
    Lanes in a wave must not own the same files. Copy each task's text verbatim into the lane's instructions.
 6. Warm the build seed (incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in it run CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then remove the worktree. A failure here is not a blocker.
 Return the plan, with every phase's acceptance criteria in "acceptance". Implement nothing.`,
