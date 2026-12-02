@@ -1,9 +1,11 @@
 use halogen::Icon;
 use halogen::action::{BulkActionGroup, BulkActions, DeleteBulkAction};
 use halogen::form::{Form, Operation, Tab, Tabs, TextInput};
+use halogen::relation_manager::RelationManagers;
 use halogen::table::{Table, TernaryFilter, TextColumn};
 use laravel::db::Builder;
 
+use crate::admin::relation_managers::{PostsRelationManager, ReviewedPostsRelationManager};
 use crate::models::{User, UserPolicy};
 
 #[halogen::resource(model = User, policy = UserPolicy, navigation_icon = Icon::Users, record_title_attribute = "name")]
@@ -55,5 +57,12 @@ impl UserResource {
     /// The selection's actions in one "Bulk actions" menu.
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.group(BulkActionGroup::new().add::<DeleteBulkAction>())
+    }
+
+    /// The user's posts and reviews, in tabs under the form.
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers
+            .add::<PostsRelationManager>()
+            .add::<ReviewedPostsRelationManager>()
     }
 }
