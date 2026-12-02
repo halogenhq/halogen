@@ -141,6 +141,20 @@ pub struct Table {
     /// Refreshes the records as they change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<Live>,
+    /// The sort of a list whose query asks for none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_sort: Option<DefaultSort>,
+    /// Whether the create page offers "Create & create another".
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub create_another: bool,
+}
+
+/// The column a table is sorted by when its query asks for no sort, and the direction.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct DefaultSort {
+    pub column: String,
+    pub descending: bool,
 }
 
 /// How a page refreshes what it shows when records change: by default it offers a refresh, and
@@ -252,6 +266,11 @@ mod tests {
                 toolbar_actions: vec![],
                 header_actions: vec![],
                 live: None,
+                default_sort: Some(DefaultSort {
+                    column: "created_at".into(),
+                    descending: true,
+                }),
+                create_another: true,
             },
         }
     }
@@ -270,6 +289,11 @@ mod tests {
         assert_eq!(json["table"]["headerActions"], json!([]));
         assert!(json["table"]["recordActions"][0].get("icon").is_none());
         assert!(json["table"].get("live").is_none());
+        assert_eq!(
+            json["table"]["defaultSort"],
+            json!({ "column": "created_at", "descending": true })
+        );
+        assert_eq!(json["table"]["createAnother"], json!(true));
         assert!(json.get("navigationIcon").is_none());
     }
 

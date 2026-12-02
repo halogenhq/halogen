@@ -213,6 +213,8 @@ Only `title` is searchable and only `title` and `created_at` are sortable: the l
 
 For a table that grows large, add `.cursor_paginate()` after `.filters(..)`. It pages with previous and next only, after a cursor, so deep pages stay fast and the table is never counted. A cursor can't point past a `NULL`, so in a cursor-paginated table only make columns that never hold `NULL` sortable.
 
+`.default_sort(Post::created_at, SortDirection::Desc)` sorts a list whose URL asks for no sort, and the header shows its arrow. Each row links to the post's edit page, or to its View page for a user who may only view it, and prefetches that page as the pointer passes over it. Link rows elsewhere with `.record_url(|post: &Post| format!("/blog/{}", post.slug))`, which accepts only relative and `http(s)` URLs, or not at all with `.without_record_url()`. The create page offers "Create & create another", which saves and returns to a blank form; `.without_create_another()` leaves it out. Elsewhere in your app, `PostResource::url(ResourcePage::Edit(&post.id))` gives a page's URL, with the key typed as the post's route key.
+
 ## Registering the resource
 
 Export the resource from `src/admin/resources/mod.rs`:

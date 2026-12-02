@@ -89,6 +89,7 @@ fn generate() -> String {
         Grid,
         Table,
         Live,
+        DefaultSort,
         Column,
         BuiltinColumn,
         ColumnBase,

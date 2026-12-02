@@ -22,7 +22,7 @@ import {
     SearchIcon,
     Trash2Icon,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DataTablePagination, isCursorPaginator } from '@/components/data-table-pagination';
 import { TableFilters } from '@/components/filters/table-filters';
 import {
@@ -49,9 +49,18 @@ import {
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
-import { resourceCacheTag } from '@/lib/cache-tags';
+import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tags';
 import { recordKey, recordTitle, recordUrl } from '@/lib/record';
-import type { RecordAbilities, RecordAbility, Records, Resource, ResourceRecord, TableQuery } from '@/types';
+import type {
+    Column,
+    RecordAbilities,
+    RecordAbility,
+    RecordUrls,
+    Records,
+    Resource,
+    ResourceRecord,
+    TableQuery,
+} from '@/types';
 
 const features = tableFeatures({
     rowSortingFeature,
@@ -61,14 +70,40 @@ const features = tableFeatures({
 });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
 
-type Props = { resource: Resource; records: Records; can: RecordAbilities; query: TableQuery };
+type Props = {
+    resource: Resource;
+    records: Records;
+    can: RecordAbilities;
+    recordUrls?: RecordUrls;
+    query: TableQuery;
+};
 type Params = Record<string, string | number | undefined>;
 
-export function DataTable({ resource, records, can, query }: Props) {
+/** Prefetching on hover costs a request per row the pointer crosses, so a long page prefetches on mousedown only. */
+const HOVER_PREFETCH_MAX_ROWS = 50;
+
+const NO_RECORD_URLS: RecordUrls = {};
+
+export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS, query }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
     const key = (record: ResourceRecord) => recordKey(resource, record);
     const allows = (record: ResourceRecord, ability: RecordAbility) => can[key(record)]?.includes(ability) ?? false;
+    // A row leads where the table's `record_url` says, or else to the record's edit page, or its View page when
+    // the user may only view it.
+    const rowTarget = (record: ResourceRecord): RowTarget | null => {
+        const rowKey = key(record);
+        if (Object.hasOwn(recordUrls, rowKey)) {
+            const url = recordUrls[rowKey];
+            return url === null ? null : { url, cacheTags: linkCacheTags(panel.path, url) };
+        }
+        const cacheTags = [resourceCacheTag(resource.slug), recordCacheTag(resource.slug, rowKey)];
+        if (allows(record, 'update')) return { url: `${recordUrl(base, resource, record)}/edit`, cacheTags };
+        if (allows(record, 'view')) return { url: recordUrl(base, resource, record), cacheTags };
+        return null;
+    };
+    const linkedColumns = resource.table.columns.filter(isLinkable).map((column) => column.name);
+    const prefetch = records.per_page > HOVER_PREFETCH_MAX_ROWS ? 'click' : true;
     const selectable = records.data.some((record) => allows(record, 'delete'));
     const [search, setSearch] = useState(query.search ?? '');
     const [deleting, setDeleting] = useState<ResourceRecord | null>(null);
@@ -87,12 +122,12 @@ export function DataTable({ resource, records, can, query }: Props) {
         const data = Object.fromEntries(
             Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
         );
-        // The schema and `canCreate` don't change with the query; the abilities belong to the records.
+        // The schema and `canCreate` don't change with the query; the abilities and URLs belong to the records.
         router.get(base, data, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
-            only: ['records', 'can', 'query'],
+            only: ['records', 'can', 'recordUrls', 'query'],
         });
     };
 
@@ -121,9 +156,27 @@ export function DataTable({ resource, records, can, query }: Props) {
                         header: column.label,
                         enableSorting: column.sortable,
                         enableHiding: column.toggleable,
-                        cell: (info) => (
-                            <ColumnCell column={column} value={info.getValue()} record={info.row.original} />
-                        ),
+                        cell: (info) => {
+                            const content = (
+                                <ColumnCell column={column} value={info.getValue()} record={info.row.original} />
+                            );
+                            const target = rowTarget(info.row.original);
+                            if (!target || !isLinkable(column)) return content;
+                            // Each cell links, so that the whole row is a target, but only the first takes the focus.
+                            const first = info.table
+                                .getVisibleLeafColumns()
+                                .find((visible) => linkedColumns.includes(visible.id));
+                            return (
+                                <RowLink
+                                    target={target}
+                                    panelPath={panel.path}
+                                    prefetch={prefetch}
+                                    focusable={first?.id === column.name}
+                                >
+                                    {content}
+                                </RowLink>
+                            );
+                        },
                     }),
                 ),
                 helper.display({
@@ -165,7 +218,7 @@ export function DataTable({ resource, records, can, query }: Props) {
                     },
                 }),
             ]),
-        [resource, base, can, selectable],
+        [resource, base, can, recordUrls, selectable, prefetch],
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
@@ -184,6 +237,9 @@ export function DataTable({ resource, records, can, query }: Props) {
         manualSorting: true,
         manualPagination: true,
         enableMultiSort: false,
+        // With a default sort, a list the user stops sorting is sorted by default again, so the toggle only
+        // flips the direction.
+        enableSortingRemoval: !resource.table.defaultSort,
         rowCount: cursored ? undefined : records.total,
         state: { sorting, pagination, columnVisibility, rowSelection: selection.rowSelection },
         onSortingChange: (updater) => {
@@ -338,6 +394,52 @@ export function DataTable({ resource, records, can, query }: Props) {
                 </AlertDialogContent>
             </AlertDialog>
         </div>
+    );
+}
+
+/** Whether a cell may be a link: one with its own button, such as a copyable text's, can't hold one. */
+function isLinkable(column: Column) {
+    return column.copyable !== true;
+}
+
+/** Where a row leads, and the cache tags of its prefetch. */
+type RowTarget = { url: string; cacheTags: string[] };
+
+type RowLinkProps = {
+    target: RowTarget;
+    panelPath: string;
+    prefetch: true | 'click';
+    focusable: boolean;
+    children: ReactNode;
+};
+
+/**
+ * A cell's content as a link to its row's URL, filling the cell. A URL into the panel is an Inertia link that
+ * prefetches; any other is a plain link, since it may lead to a page that isn't Inertia's.
+ */
+function RowLink({ target, panelPath, prefetch, focusable, children }: RowLinkProps) {
+    const className = '-m-2 block p-2';
+    const tabIndex = focusable ? undefined : -1;
+    const url = new URL(target.url, window.location.href);
+    const inPanel =
+        url.origin === window.location.origin &&
+        (url.pathname === panelPath || url.pathname.startsWith(`${panelPath}/`));
+    if (!inPanel)
+        return (
+            <a href={target.url} className={className} tabIndex={tabIndex}>
+                {children}
+            </a>
+        );
+    return (
+        <Link
+            href={target.url}
+            prefetch={prefetch}
+            cacheTags={target.cacheTags}
+            className={className}
+            tabIndex={tabIndex}
+        >
+            {children}
+        </Link>
     );
 }
 

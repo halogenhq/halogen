@@ -9,19 +9,28 @@ import type { Resource, ResourceRecord } from '@/types';
 
 type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: Record<string, string> };
 
+/** The name of the submit button that creates the record and returns to a blank create form. */
+const ANOTHER = 'another';
+
 /** The create form, or with a `record`, the edit form, which submits the form store's values as JSON. */
 export function ResourceForm({ resource, record, optionLabels }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
     const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record);
+    const invalidateCacheTags = resourceCacheTag(resource.slug);
 
     return (
         <form
             onSubmit={(event) => {
                 event.preventDefault();
-                store.submit(record ? 'patch' : 'post', record ? recordUrl(base, resource, record) : base, {
-                    invalidateCacheTags: resourceCacheTag(resource.slug),
-                });
+                if (record) {
+                    store.submit('patch', recordUrl(base, resource, record), { invalidateCacheTags });
+                } else if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === ANOTHER) {
+                    // The server returns to this page, whose form then starts over blank unless the save failed.
+                    store.submit('post', `${base}?_another=1`, { invalidateCacheTags, preserveState: 'errors' });
+                } else {
+                    store.submit('post', base, { invalidateCacheTags });
+                }
             }}
             className="max-w-2xl rounded-lg border bg-card p-6"
         >
@@ -31,6 +40,11 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
                     <Button type="submit" disabled={store.processing}>
                         {record ? 'Save changes' : 'Create'}
                     </Button>
+                    {!record && resource.table.createAnother && (
+                        <Button type="submit" name={ANOTHER} variant="outline" disabled={store.processing}>
+                            Create &amp; create another
+                        </Button>
+                    )}
                     <Button variant="outline" render={<Link href={base} />}>
                         Cancel
                     </Button>

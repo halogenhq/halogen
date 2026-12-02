@@ -8,6 +8,11 @@ export function resourceCacheTag(slug: string): string {
     return `halogen:${slug}`;
 }
 
+/** The cache tag of a record's pages, which a write to the record alone may invalidate. */
+export function recordCacheTag(slug: string, key: string): string {
+    return `${resourceCacheTag(slug)}:${key}`;
+}
+
 /** The cache tags of a prefetched link: its resource's when the URL leads into one of the panel's resources. */
 export function linkCacheTags(panelPath: string, url: string): string[] {
     if (!url.startsWith(`${panelPath}/`)) return [];

@@ -1,16 +1,19 @@
 //! Models and a policy for the resources under test, as a host app declares them.
 
-use laravel::auth::{Access, policy};
+use laravel::auth::{Access, Authenticatable, RememberToken, policy};
 use laravel::hash::PasswordHash;
 use laravel::model::{BelongsTo, model};
 use laravel::time::Timestamp;
 
 #[model]
+#[derive(Authenticatable)]
 pub struct User {
     pub id: i64,
     pub name: String,
     #[serde(skip)]
     pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
