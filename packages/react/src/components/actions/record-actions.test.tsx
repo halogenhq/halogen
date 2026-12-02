@@ -155,6 +155,21 @@ describe('RecordActions', () => {
         expect(items[0].getAttribute('href')).toBe('/admin/posts/1/edit');
     });
 
+    it('shows a disabled page action as a disabled button, in a row or a menu', async () => {
+        const disabled = { disabled: true, tooltip: 'Locked.', url: '/admin/posts/1/edit' };
+        renderActions([edit, { group: [{ ...edit, name: 'view', label: 'View' }] }], {
+            edit: disabled,
+            view: disabled,
+        });
+        const button = screen.getByRole('button', { name: 'Edit' });
+        expect(button.getAttribute('href')).toBeNull();
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
+        const [item] = await screen.findAllByRole('menuitem');
+        expect(item.getAttribute('href')).toBeNull();
+        expect(item.getAttribute('aria-disabled')).toBe('true');
+    });
+
     it('asks to confirm the built-in Delete of the record by its title', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         renderActions([destroy], { delete: {} });

@@ -5,7 +5,7 @@ use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::action::{BulkOutcome, Run, check_relationships};
+use crate::action::BulkOutcome;
 use crate::http::PanelUser;
 use crate::schema::{ActionItem, BuiltinActionName, Status};
 use crate::{Notification, Panel, TableQuery};
@@ -41,8 +41,6 @@ pub async fn store<U: PanelUser>(
 ) -> laravel::Result<Redirect> {
     let resource = panel.find(&slug)?;
     let (run, request) = input.into_parts();
-    let related = panel.related_resources(&**resource);
-    check_relationships(&**resource, &user, Run::Bulk, &action, &run.input, &related).await?;
     let keys = if run.all {
         let query = TableQuery::parse(request.uri().query().unwrap_or_default());
         let keys = resource.matching_keys(&user, query, MAX_BULK_RECORDS + 1).await?;
@@ -56,8 +54,9 @@ pub async fn store<U: PanelUser>(
     } else {
         run.keys.into_iter().collect::<BTreeSet<_>>().into_iter().collect()
     };
+    let related = panel.related_resources(&**resource);
     let outcome = resource
-        .run_bulk_action(&user, &action, &keys, run.input, panel.database_transactions)
+        .run_bulk_action(&user, &action, &keys, run.input, &related, panel.database_transactions)
         .await?;
     let label = resource
         .schema()

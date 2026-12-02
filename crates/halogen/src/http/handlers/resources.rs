@@ -155,19 +155,21 @@ async fn record_page<U: PanelUser>(
     .without_ssr())
 }
 
-/// The resource's schema, with its form as `user` may see it, and what they may do with its fields.
+/// The resource's schema, with its form and its table's actions as `user` may see them, and what
+/// they may do with its fields.
 async fn form_schema<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
 ) -> laravel::Result<(schema::Resource, FieldAccess)> {
     let (form, access) = resource.form_for(user).await?;
-    Ok((
-        schema::Resource {
-            form,
-            ..resource.schema()
-        },
-        access,
-    ))
+    let actions = resource.table_actions_for(user).await?;
+    let mut schema = schema::Resource {
+        form,
+        ..resource.schema()
+    };
+    schema.table.record_actions = actions.record_actions;
+    schema.table.toolbar_actions = actions.toolbar_actions;
+    Ok((schema, access))
 }
 
 /// Leaves the values of the fields that the user may not see out of `record`.

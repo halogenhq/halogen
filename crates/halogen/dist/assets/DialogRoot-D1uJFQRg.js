@@ -1,0 +1,1 @@
+import{Ot as e}from"./CompositeItem-BUQE9Jyd.js";import{s as t}from"./DialogTitle-q-j4TR8U.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

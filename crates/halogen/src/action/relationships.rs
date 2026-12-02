@@ -39,59 +39,71 @@ pub(crate) fn unrelated_selects(schema: &schema::Resource) -> Vec<String> {
         .collect()
 }
 
-/// Which of a table's actions a run is of: a record's, or the selected records'.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Run {
-    Record,
-    Bulk,
+/// What a run checks the relationship selects of its action's modal against: the resource that runs
+/// the action, and the related resources by column, as the panel finds them.
+pub struct Relationships<'a, U> {
+    resource: Option<&'a dyn Resource<U>>,
+    related: &'a [(&'a str, &'a dyn Resource<U>)],
 }
 
-/// Checks that each relationship select of the modal of `resource`'s `run` action named `action` chooses,
-/// in `input`, a record that the form's select on its column may choose: one of the related
-/// resource's query scope for `user`, where `related` holds the related resources by column. Any
-/// other value is a `422` with the `exists` rule's message. An unknown action is left to the run,
-/// which finds none.
-pub(crate) async fn check_relationships<U: 'static>(
-    resource: &dyn Resource<U>,
-    user: &U,
-    run: Run,
-    action: &str,
-    input: &Map<String, Value>,
-    related: &[(&str, &dyn Resource<U>)],
-) -> laravel::Result<()> {
-    let schema = resource.schema();
-    let items = match run {
-        Run::Record => &schema.table.record_actions,
-        Run::Bulk => &schema.table.toolbar_actions,
-    };
-    let Some(action) = actions(items).find(|candidate| candidate.name == action) else {
-        return Ok(());
-    };
-    let mut errors = InvalidInput::new();
-    for select in relationship_selects(action.schema.as_deref().unwrap_or_default()) {
-        let Some((_, related)) = related.iter().find(|(column, _)| *column == select.name) else {
-            continue;
-        };
-        let values = match input.get(select.name) {
-            None | Some(Value::Null) => continue,
-            Some(Value::Array(values)) => values.iter().collect(),
-            Some(value) => vec![value],
-        };
-        for value in values {
-            if resource
-                .relationship_option(user, select.name, *related, value)
-                .await?
-                .is_none()
-            {
-                errors.add(
-                    select.name,
-                    format!("The selected {} is invalid.", attribute(select.label)),
-                );
-                break;
-            }
+impl<'a, U: 'static> Relationships<'a, U> {
+    pub fn new(resource: &'a dyn Resource<U>, related: &'a [(&'a str, &'a dyn Resource<U>)]) -> Self {
+        Self {
+            resource: Some(resource),
+            related,
         }
     }
-    if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+
+    /// No resource to check against, for the actions of unit tests, whose modals have no
+    /// relationship select.
+    #[cfg(test)]
+    pub(crate) fn none() -> Self {
+        Self {
+            resource: None,
+            related: &[],
+        }
+    }
+
+    /// Checks that each relationship select of `modal` chooses, in `values`, a record that the
+    /// form's select on its column may choose: one of the related resource's query scope for `user`.
+    /// `values` is the input that the action receives, after its fields' defaults and
+    /// `dehydrate_state`, so that neither can choose another record. Any other value is a `422`
+    /// with the `exists` rule's message.
+    pub(crate) async fn check(
+        &self,
+        user: &U,
+        modal: &[Component],
+        values: &Map<String, Value>,
+    ) -> laravel::Result<()> {
+        let mut errors = InvalidInput::new();
+        for select in relationship_selects(modal) {
+            let (Some(resource), Some((_, related))) = (
+                self.resource,
+                self.related.iter().find(|(column, _)| *column == select.name),
+            ) else {
+                continue;
+            };
+            let values = match values.get(select.name) {
+                None | Some(Value::Null) => continue,
+                Some(Value::Array(values)) => values.iter().collect(),
+                Some(value) => vec![value],
+            };
+            for value in values {
+                if resource
+                    .relationship_option(user, select.name, *related, value)
+                    .await?
+                    .is_none()
+                {
+                    errors.add(
+                        select.name,
+                        format!("The selected {} is invalid.", attribute(select.label)),
+                    );
+                    break;
+                }
+            }
+        }
+        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+    }
 }
 
 /// The actions of `items`, in groups or not.

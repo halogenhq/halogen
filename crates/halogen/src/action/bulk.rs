@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
 use super::definition::RecordFn;
-use super::{ActionDefinition, ActionName, Input, check_modal, throttle, validate};
+use super::{ActionDefinition, ActionName, Input, Relationships, check_modal, modal_for, throttle, validate};
 use crate::form::Form;
 use crate::http::PanelUser;
 use crate::resource::{BoxFuture, ModelResource};
@@ -115,30 +115,28 @@ impl<R: ModelResource> BulkActions<R> {
     /// When the resource has a bulk action of the same name, and when the action's modal can't be
     /// submitted, as [`Actions::add`](super::Actions::add) checks.
     pub fn add<A: BulkAction<R>>(mut self) -> Self {
-        assert_not_builtin::<A>(A::NAME);
         assert!(
             self.actions.iter().all(|action| action.name() != A::NAME),
             "the bulk action `{}` is added twice",
             A::NAME,
         );
-        let definition = A::definition(ActionDefinition::new());
-        check_modal(A::NAME, definition.form.as_ref());
-        self.actions.push(BulkRecordAction {
-            schema: definition.to_schema(A::NAME),
-            visible: definition.visible,
-            disabled: definition.disabled,
-            rate_limit: definition.rate_limit,
-            runner: Box::new(Typed::<A, R> {
-                form: definition.form,
-                action: PhantomData,
-            }),
-        });
+        self.actions.push(BulkRecordAction::new::<A>());
         self
     }
 
-    /// The actions as the table's `toolbarActions`.
+    /// The actions as the table's `toolbarActions`, with every field of their modals.
     pub fn to_schema(&self) -> Vec<schema::ActionItem> {
         self.actions.iter().map(|action| action.schema.clone().into()).collect()
+    }
+
+    /// The actions as `user` sees them, as [`Actions::to_schema_for`](super::Actions::to_schema_for)
+    /// tells.
+    pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
+        let mut items = Vec::with_capacity(self.actions.len());
+        for action in &self.actions {
+            items.push(action.schema_for(user).await?.into());
+        }
+        Ok(items)
     }
 
     /// The bulk action named `name`. An unknown name is a `404`.
@@ -177,9 +175,32 @@ pub struct BulkRecordAction<R: ModelResource> {
 }
 
 impl<R: ModelResource> BulkRecordAction<R> {
+    fn new<A: BulkAction<R>>() -> Self {
+        assert_not_builtin::<A>(A::NAME);
+        let definition = A::definition(ActionDefinition::new());
+        check_modal(A::NAME, definition.form.as_ref());
+        Self {
+            schema: definition.to_schema(A::NAME),
+            visible: definition.visible,
+            disabled: definition.disabled,
+            rate_limit: definition.rate_limit,
+            runner: Box::new(Typed::<A, R> {
+                form: definition.form,
+                action: PhantomData,
+            }),
+        }
+    }
+
     /// The action's wire name, such as `publish-selected`.
     pub fn name(&self) -> &str {
         &self.schema.name
+    }
+
+    /// The action's schema, with its modal as `user` may see it.
+    async fn schema_for(&self, user: &R::User) -> laravel::Result<schema::Action> {
+        let mut schema = self.schema.clone();
+        schema.schema = self.runner.modal_for(user).await?;
+        Ok(schema)
     }
 
     /// Whether `user` may run the action on `record`: its `visible` closure shows it, its
@@ -190,12 +211,17 @@ impl<R: ModelResource> BulkRecordAction<R> {
         Ok(shown && self.runner.authorize(user, record).await?.allowed())
     }
 
-    /// Validates `input` against the action's modal, once for every record that the run then runs
-    /// on.
-    pub async fn prepare(&self, user: &R::User, input: Map<String, Value>) -> laravel::Result<BulkRun<'_, R>> {
+    /// Validates `input` against the action's modal, and checks its relationship selects against
+    /// `relationships`, once for every record that the run then runs on.
+    pub async fn prepare(
+        &self,
+        user: &R::User,
+        input: Map<String, Value>,
+        relationships: &Relationships<'_, R::User>,
+    ) -> laravel::Result<BulkRun<'_, R>> {
         Ok(BulkRun {
             action: self,
-            input: self.runner.prepare(user, input).await?,
+            input: self.runner.prepare(user, input, relationships).await?,
         })
     }
 }
@@ -235,8 +261,14 @@ impl<R: ModelResource> BulkRun<'_, R> {
 trait BulkRunner<R: ModelResource>: Send + Sync {
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access>;
 
-    fn prepare<'a>(&'a self, user: &'a R::User, input: Map<String, Value>)
-    -> BoxFuture<'a, Box<dyn Any + Send + Sync>>;
+    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
+
+    fn prepare<'a>(
+        &'a self,
+        user: &'a R::User,
+        input: Map<String, Value>,
+        relationships: &'a Relationships<'a, R::User>,
+    ) -> BoxFuture<'a, Box<dyn Any + Send + Sync>>;
 
     fn run<'a>(
         &'a self,
@@ -256,13 +288,18 @@ impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R> for Typed<A, R> {
         Box::pin(A::authorize(user, record))
     }
 
+    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
+        Box::pin(modal_for(self.form.as_ref(), user))
+    }
+
     fn prepare<'a>(
         &'a self,
         user: &'a R::User,
         input: Map<String, Value>,
+        relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, Box<dyn Any + Send + Sync>> {
         Box::pin(async move {
-            let input: A::Input = validate(self.form.as_ref(), user, input).await?;
+            let input: A::Input = validate(self.form.as_ref(), user, input, relationships).await?;
             Ok(Box::new(input) as Box<dyn Any + Send + Sync>)
         })
     }

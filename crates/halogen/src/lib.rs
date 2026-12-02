@@ -28,7 +28,8 @@ pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, ModelResource, RecordAbility, RecordPage, Resource,
-    SavedRecord, TableQuery, Update, decode_key, edit_attributes, index_attributes, parse_key, version_token,
+    SavedRecord, TableActions, TableQuery, Update, decode_key, edit_attributes, index_attributes, parse_key,
+    version_token,
 };
 pub use resource_url::ResourcePage;
 pub use table::HasLabel;

@@ -51,7 +51,7 @@ export function ActionTrigger({ action, state, view: fallback, running, onRun, b
         </>
     );
     const trigger =
-        state.url && !action.inModal ? (
+        state.url && !state.disabled && !action.inModal ? (
             <Button {...props} nativeButton={false} render={link(state.url, action, panel.path)}>
                 {content}
             </Button>
@@ -96,7 +96,7 @@ export function ActionMenuItem({ action, state, running, onRun }: MenuItemProps)
         </>
     );
     const variant = action.color === 'danger' ? 'destructive' : 'default';
-    if (state.url && !action.inModal)
+    if (state.url && !state.disabled && !action.inModal)
         return (
             <DropdownMenuItem variant={variant} render={link(state.url, action, panel.path)}>
                 {content}

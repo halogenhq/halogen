@@ -212,14 +212,6 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     _ => return ::core::option::Option::None,
                 })
             }
-
-            /// The record of `find`, locked until the transaction ends.
-            async fn find_locked(user: &#user, key: &str) -> ::laravel::Result<ResourceModel> {
-                let key = ::halogen::parse_key::<RouteKey>(key)?;
-                first(by_route_key(user, key).lock_for_update())
-                    .await?
-                    .ok_or_else(|| ::laravel::abort(404))
-            }
         }
     });
     let assert_no_version_field = version_check.then(|| {
@@ -424,7 +416,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             // save comes between the check and the write. The locked row is authorized again, since
             // a save that came first may have taken it out of the user's reach.
             if let ::core::option::Option::Some(version) = &version {
-                record = find_locked(user, key).await?;
+                record = find_locked(user, key).await?.ok_or_else(|| ::laravel::abort(404))?;
                 check_record(#update_ability, user, &record).await?.authorize()?;
                 let theirs = edit_record(self, &record)?;
                 let current = version_of(&record, &theirs);
@@ -849,9 +841,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 action: &::halogen::action::RecordAction<#resource>,
                 record: &mut ResourceModel,
                 input: Map<String, Value>,
+                relationships: &::halogen::action::Relationships<'_, #user>,
             ) -> ::laravel::Result<::halogen::ActionResult> {
                 let before = ::core::clone::Clone::clone(&*record);
-                let result = action.run(user, record, input).await?;
+                let result = action.run(user, record, input, relationships).await?;
                 let (panel, actor) = ::halogen::events::origin(user)?;
                 ::laravel::event::dispatch(::halogen::events::ActionRan {
                     panel,
@@ -1043,7 +1036,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 };
                 ::core::result::Result::Ok(::halogen::FormRecord {
                     record,
-                    header_actions: actions.to_schema(),
+                    header_actions: actions.to_schema_for(user).await?,
                     action_states: actions.states(user, model).await?,
                 })
             }
@@ -1079,6 +1072,18 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             async fn find(user: &#user, key: &str) -> ::laravel::Result<ResourceModel> {
                 let key = ::halogen::parse_key::<RouteKey>(key)?;
                 find_by_route_key(user, key).await?.ok_or_else(|| ::laravel::abort(404))
+            }
+
+            /// The record of `find`, locked until the transaction ends. None when the key doesn't
+            /// parse, or no record of the user's scope has it.
+            async fn find_locked(
+                user: &#user,
+                key: &str,
+            ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
+                let ::core::result::Result::Ok(key) = ::halogen::parse_key::<RouteKey>(key) else {
+                    return ::core::result::Result::Ok(::core::option::Option::None);
+                };
+                first(by_route_key(user, key).lock_for_update()).await
             }
 
             async fn find_by_key(
@@ -1321,6 +1326,18 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     ::std::boxed::Box::pin(self.form.schema_for(user))
                 }
 
+                fn table_actions_for<'a>(
+                    &'a self,
+                    user: &'a #user,
+                ) -> ::halogen::BoxFuture<'a, ::halogen::TableActions> {
+                    ::std::boxed::Box::pin(async move {
+                        ::core::result::Result::Ok(::halogen::TableActions {
+                            record_actions: self.record_actions.to_schema_for(user).await?,
+                            toolbar_actions: self.toolbar_actions.to_schema_for(user).await?,
+                        })
+                    })
+                }
+
                 fn model(&self) -> ::core::any::TypeId {
                     ::core::any::TypeId::of::<ResourceModel>()
                 }
@@ -1432,10 +1449,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ) -> ::halogen::BoxFuture<'a, ::halogen::schema::Resource> {
                     ::std::boxed::Box::pin(async move {
                         let table = self.table.visible_to(user).await?;
+                        let actions = ::halogen::Resource::<#user>::table_actions_for(self, user).await?;
                         let mut schema = ::halogen::Resource::<#user>::schema(self);
                         schema.table = ::halogen::schema::Table {
-                            record_actions: self.record_actions.to_schema(),
-                            toolbar_actions: self.toolbar_actions.to_schema(),
+                            record_actions: actions.record_actions,
+                            toolbar_actions: actions.toolbar_actions,
                             ..table.to_schema()
                         };
                         #filter_relationship_options
@@ -1575,32 +1593,44 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     action: &'a str,
                     keys: &'a [::std::string::String],
                     input: Map<String, Value>,
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::action::BulkOutcome> {
                     ::std::boxed::Box::pin(async move {
                         let bulk_action = self.toolbar_actions.find(action)?;
                         bulk_action.throttle(user, &self.labels.slug).await?;
-                        let run = bulk_action.prepare(user, input).await?;
+                        let relationships = ::halogen::action::Relationships::new(self, related);
+                        let run = bulk_action.prepare(user, input, &relationships).await?;
                         let enabled = #database_transactions;
-                        let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                        let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
                         let mut outcome = ::halogen::action::BulkOutcome::new(keys.len());
                         for chunk in keys.chunks(::halogen::action::BULK_CHUNK) {
                             let keys: ::std::vec::Vec<RouteKey> =
                                 chunk.iter().filter_map(|key| ::halogen::parse_key(key).ok()).collect();
-                            let records = scoped(user).filter(column(route_key).is_in(keys)).get().await?;
-                            for mut record in records {
+                            let records = scoped(user).filter(column(route_key_name).is_in(keys)).get().await?;
+                            for record in records {
                                 if !run.allows(user, &record).await? {
                                     continue;
                                 }
-                                // A run that fails, such as a delete that a foreign key restricts,
-                                // rolls its record back, so that the summary still tells what the
-                                // others did.
+                                let key = route_key(&to_json(&record)?)?;
+                                // The record is read again, locked, and checked again inside its
+                                // transaction, as a record action's is. A run that fails, such as a
+                                // delete that a foreign key restricts, rolls its record back, so
+                                // that the summary still tells what the others did.
                                 let ran = transaction(enabled, async || {
-                                    run_bulk_record(self, user, &run, &mut record).await
+                                    let ::core::option::Option::Some(mut record) = find_locked(user, &key).await? else {
+                                        return ::core::result::Result::Ok(false);
+                                    };
+                                    if !run.allows(user, &record).await? {
+                                        return ::core::result::Result::Ok(false);
+                                    }
+                                    run_bulk_record(self, user, &run, &mut record).await?;
+                                    ::core::result::Result::Ok(true)
                                 })
                                 .await;
                                 match ran {
-                                    ::core::result::Result::Ok(()) => outcome.succeeded += 1,
+                                    ::core::result::Result::Ok(true) => outcome.succeeded += 1,
+                                    ::core::result::Result::Ok(false) => {}
                                     ::core::result::Result::Err(_) => outcome.failed += 1,
                                 }
                             }
@@ -1615,6 +1645,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     key: &'a str,
                     action: &'a str,
                     input: Map<String, Value>,
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::ActionResult> {
                     ::std::boxed::Box::pin(async move {
@@ -1624,11 +1655,16 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             .find(action)
                             .or_else(|_| self.edit_actions.find(action))
                             .or_else(|_| self.view_actions.find(action))?;
-                        let mut record = find(user, key).await?;
-                        action.authorize(user, &record).await?;
+                        action.authorize(user, &find(user, key).await?).await?;
                         action.throttle(user, &self.labels.slug, key).await?;
+                        let relationships = ::halogen::action::Relationships::new(self, related);
                         transaction(#database_transactions, async || {
-                            run_record_action(self, user, action, &mut record, input).await
+                            // Inside the run's transaction, the row stays locked until it ends, and
+                            // the locked row is authorized again, since a run that came first, such
+                            // as a change of author, may have taken it out of the user's reach.
+                            let mut record = find_locked(user, key).await?.ok_or_else(|| ::laravel::abort(404))?;
+                            action.authorize(user, &record).await?;
+                            run_record_action(self, user, action, &mut record, input, &relationships).await
                         })
                         .await
                     })

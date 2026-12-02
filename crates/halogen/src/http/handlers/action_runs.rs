@@ -1,7 +1,6 @@
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use crate::action::{Run, check_relationships};
 use crate::http::PanelUser;
 use crate::schema::Status;
 use crate::{ActionResult, Notification, Panel};
@@ -26,9 +25,8 @@ pub async fn store<U: PanelUser>(
     let input: Map<String, Value> = request.json()?;
     let resource = panel.find(&slug)?;
     let related = panel.related_resources(&**resource);
-    check_relationships(&**resource, &user, Run::Record, &action, &input, &related).await?;
     let ran = resource
-        .run_action(&user, &key, &action, input, panel.database_transactions)
+        .run_action(&user, &key, &action, input, &related, panel.database_transactions)
         .await;
     match ran {
         Ok(ActionResult { notification, redirect }) => {

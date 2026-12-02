@@ -95,7 +95,8 @@ pub use self::definition::ActionDefinition;
 use self::definition::RecordFn;
 pub use self::group::ActionGroup;
 pub use self::input::{Input, InputField, Normalize, decode_input};
-pub(crate) use self::relationships::{Run, check_relationships, unrelated_selects};
+pub use self::relationships::Relationships;
+pub(crate) use self::relationships::unrelated_selects;
 pub use self::url::UrlAction;
 use self::url::{UrlFn, safe_url};
 use crate::form::{Form, Operation};
@@ -233,7 +234,7 @@ impl<R: ModelResource> Actions<R> {
         self
     }
 
-    /// The actions as the table's `recordActions`.
+    /// The actions as the table's `recordActions`, with every field of their modals.
     pub fn to_schema(&self) -> Vec<schema::ActionItem> {
         self.entries
             .iter()
@@ -242,6 +243,26 @@ impl<R: ModelResource> Actions<R> {
                 Entry::Group(group) => schema::ActionItem::Group(group.to_schema()),
             })
             .collect()
+    }
+
+    /// The actions as `user` sees them, which the pages receive: their modals without the fields that
+    /// `visible_to` hides from the user, and with those that `editable_by` keeps them from changing
+    /// read-only.
+    pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
+        let mut items = Vec::with_capacity(self.entries.len());
+        for entry in &self.entries {
+            items.push(match entry {
+                Entry::Action(action) => action.schema_for(user).await?.into(),
+                Entry::Group(group) => {
+                    let mut schema = group.to_schema();
+                    for (action, action_schema) in group.actions.iter().zip(&mut schema.group) {
+                        *action_schema = action.schema_for(user).await?;
+                    }
+                    schema::ActionItem::Group(schema)
+                }
+            });
+        }
+        Ok(items)
     }
 
     /// The action named `name`, which runs on the server. A name that no such action has, such as a
@@ -368,6 +389,15 @@ impl<R: ModelResource> RecordAction<R> {
         &self.schema.name
     }
 
+    /// The action's schema, with its modal as `user` may see it.
+    async fn schema_for(&self, user: &R::User) -> laravel::Result<schema::Action> {
+        let mut schema = self.schema.clone();
+        if let Kind::Run(runner, _) = &self.kind {
+            schema.schema = runner.modal_for(user).await?;
+        }
+        Ok(schema)
+    }
+
     /// Whether `record` offers the action to `user`: hidden when its `visible` closure says so, or
     /// when `authorize` denies, unless the action shows the denial as a tooltip; disabled when its
     /// `disabled` closure says so. A URL action is hidden on the records that it gives no URL that
@@ -400,25 +430,28 @@ impl<R: ModelResource> RecordAction<R> {
     }
 
     /// What the action is on `record` for `user`, as the page receives it: `None` when the record
-    /// hides it, and the URL of a URL action or of a built-in action that opens a page.
+    /// hides it, and the URL of a URL action or of a built-in action that opens a page. A disabled
+    /// action has no URL, so that its trigger can't open the page.
     pub async fn record_state(
         &self,
         user: &R::User,
         record: &R::Model,
     ) -> laravel::Result<Option<schema::RecordActionState>> {
-        let mut state = match self.state(user, record).await? {
-            ActionState::Hidden => return Ok(None),
-            ActionState::Enabled => schema::RecordActionState::default(),
-            ActionState::Disabled { tooltip } => schema::RecordActionState {
+        Ok(match self.state(user, record).await? {
+            ActionState::Hidden => None,
+            ActionState::Disabled { tooltip } => Some(schema::RecordActionState {
                 disabled: true,
                 tooltip,
                 url: None,
-            },
-        };
-        if let Kind::Url(url) | Kind::Run(_, Some(url)) = &self.kind {
-            state.url = safe_url(url, record);
-        }
-        Ok(Some(state))
+            }),
+            ActionState::Enabled => Some(schema::RecordActionState {
+                url: match &self.kind {
+                    Kind::Url(url) | Kind::Run(_, Some(url)) => safe_url(url, record),
+                    Kind::Run(_, None) => None,
+                },
+                ..schema::RecordActionState::default()
+            }),
+        })
     }
 
     /// Checks that `record` offers the action to `user`. A request for an action that the record
@@ -434,16 +467,18 @@ impl<R: ModelResource> RecordAction<R> {
         runner.authorize(user, record).await?.authorize()
     }
 
-    /// Validates `input` against the action's modal, decodes it into the action's input and runs
-    /// the action on `record`. Call [`authorize`](Self::authorize) first.
+    /// Validates `input` against the action's modal, checks its relationship selects against
+    /// `relationships`, decodes it into the action's input and runs the action on `record`. Call
+    /// [`authorize`](Self::authorize) first.
     pub async fn run(
         &self,
         user: &R::User,
         record: &mut R::Model,
         input: Map<String, Value>,
+        relationships: &Relationships<'_, R::User>,
     ) -> laravel::Result<ActionResult> {
         match &self.kind {
-            Kind::Run(runner, _) => runner.run(user, record, input).await,
+            Kind::Run(runner, _) => runner.run(user, record, input, relationships).await,
             Kind::Url(_) => Err(laravel::abort(404)),
         }
     }
@@ -490,11 +525,14 @@ async fn throttle<U: PanelUser>(limit: Option<Limit>, user: &U, scope: &str) -> 
 trait Runner<R: ModelResource>: Send + Sync {
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access>;
 
+    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
+
     fn run<'a>(
         &'a self,
         user: &'a R::User,
         record: &'a mut R::Model,
         input: Map<String, Value>,
+        relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, ActionResult>;
 }
 
@@ -508,14 +546,19 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
         Box::pin(A::authorize(user, record))
     }
 
+    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
+        Box::pin(modal_for(self.form.as_ref(), user))
+    }
+
     fn run<'a>(
         &'a self,
         user: &'a R::User,
         record: &'a mut R::Model,
         input: Map<String, Value>,
+        relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
-            let input = validate::<A::Input, _>(self.form.as_ref(), user, input).await?;
+            let input = validate::<A::Input, _>(self.form.as_ref(), user, input, relationships).await?;
             A::handle(record, user, input).await
         })
     }
@@ -542,12 +585,25 @@ fn check_modal<I: 'static>(name: &str, form: Option<&Form<I>>) {
     }
 }
 
-/// Validates `input` against the modal's `form`, as a create form validates `user`'s input, and
-/// decodes what the form writes into the action's input. Without a modal, the input is empty.
+/// The fields of the modal `form` as `user` may see them (see [`Form::schema_for`]).
+async fn modal_for<I: 'static, U: Send + Sync + 'static>(
+    form: Option<&Form<I>>,
+    user: &U,
+) -> laravel::Result<Option<Vec<schema::Component>>> {
+    match form {
+        Some(form) => Ok(Some(form.schema_for(user).await?.0.components)),
+        None => Ok(None),
+    }
+}
+
+/// Validates `input` against the modal's `form`, as a create form validates `user`'s input, checks
+/// that its relationship selects choose records that `relationships` offer, and decodes what the
+/// form writes into the action's input. Without a modal, the input is empty.
 async fn validate<I: Input, U: Send + Sync + 'static>(
     form: Option<&Form<I>>,
     user: &U,
     input: Map<String, Value>,
+    relationships: &Relationships<'_, U>,
 ) -> laravel::Result<I> {
     let Some(form) = form else {
         return I::decode(Map::new());
@@ -562,6 +618,7 @@ async fn validate<I: Input, U: Send + Sync + 'static>(
     )
     .validate(&values)
     .await?;
+    relationships.check(user, &form.to_schema().components, &values).await?;
     I::decode(values)
 }
 
@@ -760,12 +817,18 @@ mod tests {
         let publish = actions.find("publish").unwrap();
         let mut record = note("mine");
         for invalid in [json!({ "note": "far too long" }), json!({})] {
-            let error = ready(publish.run(&(), &mut record, input(invalid))).unwrap_err();
+            let error = ready(publish.run(&(), &mut record, input(invalid), &Relationships::none())).unwrap_err();
             assert_eq!(error.status().as_u16(), 422);
         }
         assert_eq!(record.title, "mine");
 
-        ready(publish.run(&(), &mut record, input(json!({ "note": "Done", "extra": 1 })))).unwrap();
+        ready(publish.run(
+            &(),
+            &mut record,
+            input(json!({ "note": "Done", "extra": 1 })),
+            &Relationships::none(),
+        ))
+        .unwrap();
         assert_eq!(record.title, "Done");
     }
 
@@ -897,8 +960,39 @@ mod tests {
         );
 
         let edit = actions.find("edit").unwrap();
-        let result = ready(edit.run(&(), &mut note("mine"), Map::new())).unwrap();
+        let result = ready(edit.run(&(), &mut note("mine"), Map::new(), &Relationships::none())).unwrap();
         assert_eq!(result.redirect.as_deref(), Some("/notes/mine/edit"));
+    }
+
+    #[test]
+    fn a_modal_shows_each_user_the_fields_they_may_see_and_change() {
+        fn nobody(_: &()) -> bool {
+            false
+        }
+        let hidden = Actions::<Notes>::new().add_with::<Publish>(|definition| {
+            definition.schema((TextInput::new(PublishInput::NOTE).visible_to(nobody),))
+        });
+        assert_eq!(
+            serde_json::to_value(hidden.to_schema()).unwrap()[0]["schema"][0]["name"],
+            json!("note")
+        );
+        let schema = serde_json::to_value(ready(hidden.to_schema_for(&())).unwrap()).unwrap();
+        assert_eq!(schema[0]["schema"], json!([]));
+
+        let locked = Actions::<Notes>::new().group(ActionGroup::new().add_with::<Publish>(|definition| {
+            definition.schema((TextInput::new(PublishInput::NOTE).editable_by(nobody),))
+        }));
+        let schema = serde_json::to_value(ready(locked.to_schema_for(&())).unwrap()).unwrap();
+        assert_eq!(schema[0]["group"][0]["schema"][0]["readOnly"], json!(true));
+    }
+
+    #[test]
+    fn a_disabled_page_action_has_no_url() {
+        let actions = Actions::<Notes>::new()
+            .add_with::<EditAction>(|definition| definition.disabled(|note| note.title == "locked"));
+        let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
+        assert_eq!(states("mine"), json!({ "edit": { "url": "/notes/mine/edit" } }));
+        assert_eq!(states("locked"), json!({ "edit": { "disabled": true } }));
     }
 
     #[test]
@@ -1006,10 +1100,12 @@ mod tests {
     fn a_bulk_run_validates_its_input_once_and_runs_on_each_record() {
         let actions = bulk_actions();
         let rename = actions.find("rename-selected").unwrap();
-        let error = ready(rename.prepare(&(), Map::new())).err().unwrap();
+        let error = ready(rename.prepare(&(), Map::new(), &Relationships::none()))
+            .err()
+            .unwrap();
         assert_eq!(error.status().as_u16(), 422);
 
-        let run = ready(rename.prepare(&(), input(json!({ "title": "Done" })))).unwrap();
+        let run = ready(rename.prepare(&(), input(json!({ "title": "Done" })), &Relationships::none())).unwrap();
         let mut notes = [note("a"), note("b")];
         for note in &mut notes {
             ready(run.run(&(), note)).unwrap();
