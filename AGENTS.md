@@ -38,30 +38,33 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
 
 ## Conventions
 
-`docs/roadmap/decisions.md` holds the full tables with sources (D6, D7). In short:
+`docs/roadmap/decisions.md` is the source of truth (D6, D7, D10, D23). In short:
 
-- **Best of each, Rust-first (D23).** Filament is a coverage and naming reference, not a spec to copy. Where Rust, laravel-rust or the SPA allow a better design, use it and say why in the spec.
-- **Vocabulary from Filament, form from Rust and Laravel for Rust.**
-  - Types are named after Filament concepts (`Panel`, `Resource`, `TextInput`).
-  - Builder modifiers are Filament method names in snake_case (`max_length`, `hidden_on`).
-  - Constructors are `new`, never `make`.
-  - Arguments are typed, never Filament strings (`hidden_on(Operation::Edit)`, `TextInput::new(Post::title)`).
-  - Predicates start with `is_`, `has_`, `can_` or `should_`. Opt-outs start with `without_`. Boxed trait objects start with `Box`.
+- **Design:**
+  - Take the best of each source and design Rust-first.
+  - Filament is a coverage and naming reference, not a spec to copy. When Rust, laravel-rust or the SPA allow a better design, use it and say why in the spec.
+- **Names:**
+  - Reuse Filament 6.x names for shared concepts (`Panel`, `Resource`, `TextInput`, `max_length`, `hidden_on`), and never a name Filament deprecated.
+  - Write them in Rust form: constructors are `new`; arguments are typed (`TextInput::new(Post::title)`, `hidden_on(Operation::Edit)`); no `get_`.
+  - Predicates start with `is_`, `has_`, `can_` or `should_`; opt-outs start with `without_`; boxed trait objects start with `Box`.
 - **HTTP:**
-  - Handler actions are `index`, `show`, `create`, `store`, `edit`, `update` and `destroy`; auth handlers are `show_login`, `login` and `logout`.
+  - Handler actions are `index`, `show`, `create`, `store`, `edit`, `update`, `destroy`; auth handlers are `show_login`, `login`, `logout`.
   - Middleware uses the framework's names (`HandleInertiaRequests`, `Authenticate`, `RedirectIfAuthenticated`).
   - URLs follow Laravel resource routes with kebab-case segments.
   - Package commands are `make:halogen-*` and `halogen:*`.
 - **JSON:**
-  - Schema and props are camelCase with Filament property names (`modelLabel`, `recordTitleAttribute`, `recordRouteKeyName`).
+  - Schema and props are camelCase, with Filament property names.
   - Record attributes keep their column names, and framework JSON (the paginator) is left as is.
-  - The query string is snake_case: `search`, `sort=-col`, `filter[x]`, `page`, `per_page`.
+  - Query strings are snake_case: `search`, `sort=-col`, `filter[x]`, `page`, `per_page`.
 - **Frontend:**
   - Inertia components and page files are PascalCase (`Halogen/Resources/Index` → `pages/Resources/Index.tsx`).
-  - Components, layouts, hooks and lib files are kebab-case, with named exports; pages and layouts default-export.
+  - Components, layouts, hooks and lib files are kebab-case with named exports; pages and layouts are default exports.
   - Types live in `types/`, with `global.d.ts` and the generated `schema.gen.ts`.
-  - Flash messages use `inertia::flash("toast", { type, message })`.
-- **Repo:** Markdown file names are lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE` and `SKILL`. Branch names are lowercase. Commit subjects are imperative.
+  - Flash messages use `inertia::flash("toast", ..)`.
+- **Repo:**
+  - Markdown file names are lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE` and `SKILL`.
+  - Branch names are lowercase.
+  - Commit subjects are imperative.
 
 ## Code style
 
