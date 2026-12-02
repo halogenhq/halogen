@@ -4,15 +4,15 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 
 You declare resources in Rust with fluent builders bound to your models' typed columns, so a field on a column that doesn't exist, or a `Toggle` on a text column, is a compile error. The builders produce a versioned JSON schema that travels to the browser as Inertia props, and a prebuilt React bundle embedded in the crate renders it. Your app needs no Node, no Vite config and no frontend code for the panel.
 
-> **Status:** 0.1 is the first public release. It covers CRUD resources with six field types, tables with search, sort, filters, pagination and bulk delete, and a login page. Read [what v0.1 doesn't do](#customisation-limits) before you build on it, and expect breaking changes before 1.0.
+> **Status:** in development, and not yet published. It covers CRUD resources with typed fields, layouts and field conditions, tables with search, sort, filters, pagination and bulk delete, a login page and test helpers. Nothing goes to crates.io or npm until every phase that 1.0 needs is done (see the [roadmap](docs/roadmap/README.md)), and until then any change may break your code. Read [what Halogen doesn't do yet](#what-halogen-doesnt-do-yet) before you build on it.
 
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [The panel and its policy](#the-panel-and-its-policy)
 - [Your first resource](#your-first-resource)
 - [Running the panel](#running-the-panel)
-- [Fields, columns and filters in v0.1](#fields-columns-and-filters-in-v01)
-- [Customisation limits](#customisation-limits)
+- [Fields, layouts, columns and filters](#fields-layouts-columns-and-filters)
+- [What Halogen doesn't do yet](#what-halogen-doesnt-do-yet)
 - [Versioning](#versioning)
 - [Contributing](#contributing)
 
@@ -26,10 +26,10 @@ For a longer walkthrough that adds a second resource with a relationship, filter
 
 ## Installation
 
-Add Halogen to your application:
+Halogen isn't on crates.io yet, so add it to your application from its repository:
 
 ```shell
-cargo add halogen@0.1
+cargo add halogen --git https://github.com/halogenhq/halogen
 ```
 
 Halogen's commands come with a service provider. Register it in `src/app.rs`, with a `with_providers` call at the end of the builder in `configure`:
@@ -108,6 +108,7 @@ The panel brings its own routes and middleware, so don't add it to your `web` ro
 | `.path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
 | `.brand("Acme")` | Names the panel in the sidebar and the page titles. It defaults to "Admin". |
 | `.without_login()` | Sends guests to your application's own login page, the handler marked `#[laravel::auth::page(login)]`, instead of the panel's. |
+| `.without_history_encryption()` | Keeps the panel's pages unencrypted in the browser's history. They are encrypted by default, so that a page's records can't be restored from the history after logging out. Browsers encrypt only over HTTPS or on `localhost`, so turn it off for a panel served over plain HTTP. |
 | `.resource(UserResource::new())` | Adds a resource, in the order the sidebar lists them. |
 
 ## Your first resource
@@ -178,6 +179,8 @@ impl UserResource {
 
 `#[halogen::resource]` declares `pub struct UserResource` and implements the list, create, edit and delete endpoints for it. Each endpoint checks the policy, and only the table's sortable and searchable columns may be sorted and searched. Writes go through the model's own setters, so your model hooks and events run, and the password field writes through `PasswordHash`, which hashes it. A blank password on the edit page keeps the current one.
 
+The pages send the browser only the attributes they show: the record's route key, its `record_title_attribute`, and the table's columns or the form's fields. Password values are never sent. Attributes your model's serialization skips, such as `#[serde(skip)]` fields, stay out too.
+
 The macro takes these arguments:
 
 | Argument | Default |
@@ -186,8 +189,9 @@ The macro takes these arguments:
 | `user` | The panel's user model, `crate::models::User`. |
 | `slug` | The plural of the model's name in kebab-case, as in `users` or `blog-posts`. It is the resource's URL segment. |
 | `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "user", "users", "Users". |
-| `navigation_icon` | None. See [the icons v0.1 knows](#customisation-limits). |
+| `navigation_icon` | None. See [the icons Halogen knows](#what-halogen-doesnt-do-yet). |
 | `record_title_attribute` | None. The column that names a record in titles and messages, such as `name`. |
+| `without_projection` | Off. Sends the pages whole records, as the model serializes them, rather than only the attributes they show. |
 
 ## Running the panel
 
@@ -203,7 +207,7 @@ Visit `http://127.0.0.1:8000/admin`. The panel sends you to its login page; log 
 
 To serve the application without Vite, or on another port, run `laravel serve --port 8001` instead of `laravel dev`. The panel's assets come from the crate, so it works without building your frontend.
 
-## Fields, columns and filters in v0.1
+## Fields, layouts, columns and filters
 
 Every builder takes a typed column, such as `Post::title`, never a string. A field accepts only the column types it can edit, so `Toggle::new(Post::title)` doesn't compile.
 
@@ -211,14 +215,21 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 
 | Field | Column types | Modifiers of its own |
 |---|---|---|
-| `TextInput` | `String`, `Option<String>`, `PasswordHash` | `email`, `password`, `numeric`, `integer`, `tel`, `url`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex` |
+| `TextInput` | `String`, `Option<String>`, `PasswordHash` | `email`, `password`, `tel`, `url`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex` |
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex` |
-| `Toggle` | `bool` | `default`, `on_label`, `off_label` |
-| `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>` | `options`, `default`, `multiple`, `searchable` |
+| `NumberInput` | An integer or a float, or an `Option` of one | `min`, `max`, `step`, `integer`, `default` |
+| `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>`, where it chooses several options | `options`, `default`, `searchable` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key column. The second column labels the options and is searched. | `searchable` |
-| `DateTimePicker` | `Timestamp`, `civil::Date`, or an `Option` of one | `without_time` |
+| `Radio` | Any column a form can write, except a list | `options`, `default`, `inline` |
+| `Toggle` | `bool` | `default`, `on_label`, `off_label` |
+| `Checkbox` | `bool` | `default`, `accepted` |
+| `DateTimePicker` | `Timestamp` or `Option<Timestamp>` | |
+| `DatePicker` | `civil::Date` or `Option<civil::Date>` | `default`, `min_date`, `max_date` |
+| `Hidden` | Any column a form can write | `default` |
 
 Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and panics with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex` and the input types are also checked in the browser.
+
+A `Hidden` field's value comes from the browser like any other input, so a user can change it. Don't use it for what users may not choose, such as the author of a post: check that with `rules`.
 
 A resource may add rules that need the acting user or the record, with a `rules` function next to `form` and `table`:
 
@@ -227,6 +238,31 @@ fn rules(user: &User, record: Option<&Post>) -> Rules {
     Rules::new().field("user_id", [Rule::one_of([user.id.to_string()])])
 }
 ```
+
+### Layouts and conditions
+
+`Section` and `Grid` arrange the components they hold. A layout writes nothing itself: its fields are validated and written as the form's.
+
+```rust
+form.schema((
+    TextInput::new(Post::title).required(),
+    Grid::new().columns(2).schema((
+        Select::new(Post::status).options(STATUSES).default("draft"),
+        Select::new(Post::tags).options(TAGS).searchable(),
+    )),
+    Section::new("Publishing")
+        .description("When readers see the post.")
+        .collapsible()
+        .schema((
+            Toggle::new(Post::published),
+            DateTimePicker::new(Post::published_at).visible_when(field(Post::published).is_true()),
+        )),
+))
+```
+
+`Section` also has `collapsed` and `column_span`, and `Grid` has `column_span`.
+
+Every field also has `visible_when`, `hidden_when`, `required_when` and `disabled_when`. Each takes a condition on the form's values, built with `halogen::form::field`: `field(Post::published).is_true()`, `field(Post::status).eq("review")`, `field(Post::status).is_in(["draft", "review"])` or `field(Post::body).filled()`, combined with `and` and `or`. The browser evaluates the conditions as the user edits the form, without a request, and the server evaluates them again when it validates: a field that a condition hides or disables is neither validated nor written. A cycle of conditions fails when the panel boots.
 
 ### Table columns
 
@@ -253,29 +289,28 @@ Tables page by number, with a total, and offer 10, 25, 50 or 100 rows per page. 
 
 A list with searchable columns has a search box over them, and every list has a bulk delete that checks the policy's `delete` for each selected record.
 
-## Customisation limits
+## What Halogen doesn't do yet
 
-Halogen 0.1 is deliberately small. These limits are known, and most have a planned phase in the [roadmap](docs/roadmap/README.md):
+These limits are known, and each has a planned phase in the [roadmap](docs/roadmap/README.md):
 
-- **Fields, columns and filters** are the ones listed above. Number, checkbox, radio, hidden fields and layout sections come in 0.2. Until then, edit numbers with `TextInput::new(..).numeric()` or a `Select`, and a custom column type by implementing `halogen::form::FormValue` for it.
-- **No custom React components.** The bundle is prebuilt and embedded, so you can't add your own field, column or page components, nor change the theme beyond the bundle's light and dark modes. The schema is open to plugin components, but the plugin API comes in 1.0.
-- **No reactive forms.** A field can't show, hide or change with another field's value until 0.2.
-- **No custom actions or modals.** Rows can be edited and deleted, and lists bulk-deleted; custom row and bulk actions come in 0.2.
-- **No relation managers.** A belongs-to relationship is a `Select::relationship`; editing has-many records from their parent comes in 0.2.
-- **The dashboard is empty.** Widgets, global search and notifications come in 0.3.
-- **One panel per application, for one user model,** behind your session guard. The panel's login page covers login and logout only; password reset, profiles and MFA come in 0.3, and until then you can use `.without_login()` with your application's own login page.
+- **Fields, columns and filters** are the ones listed above. File uploads, rich text and Markdown editors, repeaters, tabs and wizards, more relationship inputs, and options that depend on another field are planned. A column of your own type works with the fields that write any column, such as `Select`, once you implement `halogen::form::FormValue` for it.
+- **No custom React components.** The bundle is prebuilt and embedded, so you can't add your own field, column or page components, nor change the theme beyond the bundle's light and dark modes. The schema is open to plugin components, but the plugin API isn't there yet.
+- **No custom actions or modals.** Rows can be edited and deleted, and lists bulk-deleted; custom row and bulk actions are planned.
+- **No View page and no relation managers.** A belongs-to relationship is a `Select::relationship`; editing has-many records from their parent is planned.
+- **The dashboard is empty.** Widgets, global search and notifications are planned.
+- **One panel per application, for one user model,** behind your session guard. The panel's login page covers login and logout only; password reset, profiles and MFA are planned, and until then you can use `.without_login()` with your application's own login page.
 - **Navigation icons** are limited to `users`, `file-text`, `shield` and `tag`. Any other name shows the `file-text` icon.
 - **Labels are English** and derived from your model and column names, unless you set them with `label` and the macro's label arguments.
 
 ## Versioning
 
-Halogen follows [Semantic Versioning](https://semver.org). Before 1.0, a minor release (0.1 to 0.2) may break your code, and a patch release (0.1.0 to 0.1.1) doesn't. Depend on `halogen = "0.1"`.
+Halogen will follow [Semantic Versioning](https://semver.org) from its first release: before 1.0, a minor release may break your code, and a patch release doesn't. Nothing is published before that release, and its version is set when it happens.
 
 **Laravel for Rust.** Halogen depends on `laravel-rust` with a caret requirement, `0.1.2`, so it works with every 0.1 release from 0.1.2 on, and Cargo resolves the same `laravel-rust` for your application and for Halogen. CI tests the minimum version, the latest release and the framework's `0.x` branch. A new minor release of Laravel for Rust, 0.2, needs a new Halogen minor release.
 
 **The schema.** The JSON that the builders produce carries a version, `v`, on every resource. It is `1` today, and `halogen-schema` refuses to read any other version. `v` changes only when the shape of the schema breaks, not with every Halogen release. The React bundle ships inside the `halogen` crate, so the two always match in your application; `v` matters for renderers released on their own, such as `@halogenhq/react` on npm. The schema freezes at `v1` for Halogen 1.0, so that plugin components keep working across later major releases.
 
-The three crates, `halogen`, `halogen-macros` and `halogen-schema`, are released together with the same version. Depend on `halogen` only.
+The three crates, `halogen`, `halogen-macros` and `halogen-schema`, will be released together with the same version. Depend on `halogen` only.
 
 ## Contributing
 
@@ -286,7 +321,8 @@ The repository is a Cargo workspace:
 - `crates/halogen`: the panel, the builders, the handlers and middleware, and the embedded bundle in `dist/`, which is committed.
 - `packages/react`: `@halogenhq/react`, the React renderer, which builds into `crates/halogen/dist`.
 - `examples/demo`: a Laravel for Rust application that mounts the panel, used by the integration and end-to-end tests.
-- `docs/roadmap`: the roadmap and the specification of each phase.
+- `docs/roadmap`: the roadmap, the specification of each phase, and the decisions behind them.
+- `docs/spike`: the records of the spikes that settled a design, such as the typed write path.
 
 Rust work needs only Rust and PostgreSQL. The demo's tests read `DATABASE_URL` and create their own database per test:
 
