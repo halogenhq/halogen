@@ -1,1 +1,1 @@
-import{s as e}from"../app-D1q4yEyn.js";var t={name:`disc-2`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}],[`circle`,{cx:`12`,cy:`12`,r:`4`,key:`4exip2`}],[`path`,{d:`M12 12h.01`,key:`1mp3jc`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
+import{t as e}from"../icon-runtime.js";var t={name:`disc-2`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}],[`circle`,{cx:`12`,cy:`12`,r:`4`,key:`4exip2`}],[`path`,{d:`M12 12h.01`,key:`1mp3jc`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

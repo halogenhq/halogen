@@ -1,1 +1,1 @@
-import{s as e}from"../app-D1q4yEyn.js";var t={name:`square`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`,key:`afitv7`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
+import{t as e}from"../icon-runtime.js";var t={name:`square`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`,key:`afitv7`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
