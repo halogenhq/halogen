@@ -43,7 +43,7 @@ impl Resource<'_> {
                 .model
                 .fields
                 .iter()
-                .filter(|f| !f.hidden && !f.is_relation && f.name != "deleted_at")
+                .filter(|f| (!f.hidden || f.kind == Kind::Password) && !f.is_relation && f.name != "deleted_at")
             {
                 let name = &field.name;
                 let column = format!("{model}::{name}");
@@ -52,6 +52,16 @@ impl Resource<'_> {
                 } else {
                     ".required()"
                 };
+                // A create can't leave a required password out, so the form asks for one there.
+                if field.kind == Kind::Password {
+                    if !required.is_empty() {
+                        form_imports.extend(["Operation", "TextInput"]);
+                        fields.push(format!(
+                            "TextInput::new({column}).password().required_on(Operation::Create)"
+                        ));
+                    }
+                    continue;
+                }
                 let writable = !MANAGED.contains(&name.as_str());
                 if let Some(relation) = self.relations.iter().find(|r| &r.column == name) {
                     let related = &relation.model;
@@ -241,7 +251,7 @@ mod tests {
             generate: true,
             relations: &relations,
         };
-        let expected = r#"use halogen::form::{DateTimePicker, Form, Select, TextInput, Toggle};
+        let expected = r#"use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Toggle};
 use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 
 use crate::models::{Tag, TagPolicy, User};
@@ -255,6 +265,7 @@ impl TagResource {
             TextInput::new(Tag::description),
             Toggle::new(Tag::featured),
             DateTimePicker::new(Tag::published_at),
+            TextInput::new(Tag::secret).password().required_on(Operation::Create),
         ))
     }
 
