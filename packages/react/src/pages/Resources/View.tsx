@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { FormRenderer } from '@/components/form-renderer';
+import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { useFormStore } from '@/lib/form-store';
 import { translator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
@@ -9,6 +10,7 @@ import type {
     LayoutProps,
     OptionLabels,
     RecordActionState,
+    RelationManagerTab,
     Resource,
     ResourceRecord,
     SharedData,
@@ -21,20 +23,27 @@ type Props = {
     /** The header's actions, the built-in Edit, and what each is on the record. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;
+    /** The tabs of the record's relation managers, which only show the related records here. */
+    relationManagers: RelationManagerTab[];
 };
 
 /** The record's form, read-only: every field shows its value, disabled, and nothing submits. */
-export default function View({ resource, record, optionLabels }: Props) {
+export default function View({ resource, record, optionLabels, relationManagers }: Props) {
     const { panel } = usePage().props;
     const store = useFormStore(resource.form.components, 'view', record);
     return (
-        <div className="max-w-2xl rounded-lg border bg-card p-6">
-            <FormRenderer
-                store={store}
-                resourceUrl={`${panel.path}/${resource.slug}`}
-                optionLabels={optionLabels}
-                columns={resource.form.columns}
-            />
+        <div className="flex flex-col gap-8">
+            <div className="max-w-2xl rounded-lg border bg-card p-6">
+                <FormRenderer
+                    store={store}
+                    resourceUrl={`${panel.path}/${resource.slug}`}
+                    optionLabels={optionLabels}
+                    columns={resource.form.columns}
+                />
+            </div>
+            {relationManagers.length > 0 && (
+                <RelationManagers tabs={relationManagers} resource={resource} record={record} readOnly />
+            )}
         </div>
     );
 }

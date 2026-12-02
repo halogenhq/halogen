@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
-import type { Panel, PanelUser, RecordActionState, SelectOption } from './schema.gen';
+import type { Icon, Panel, PanelUser, RecordActionState, Resource, SelectOption } from './schema.gen';
 
 export * from './components';
 export * from './schema.gen';
@@ -102,6 +102,21 @@ export type RecordUrls = Record<string, string | null>;
  * show an action that it has no state for.
  */
 export type RecordActionStates = Record<string, Record<string, RecordActionState>>;
+
+/** A relation manager's tab under a record's edit and View pages, which their `relationManagers` prop lists. */
+export type RelationManagerTab = { name: string; label: string; icon?: Icon };
+
+/**
+ * A relation manager's table, the page's prop `relationManager:{name}`: the manager's schema, with the header actions
+ * that the user may run, and a page of the owner's related records, with what the user may do to each.
+ */
+export type RelationManagerTable = {
+    resource: Resource;
+    records: Records;
+    can: RecordAbilities;
+    recordActions: RecordActionStates;
+    query: TableQuery;
+};
 
 /**
  * The names of the bulk actions that each record of the list page allows, by route key. A record without any can't be

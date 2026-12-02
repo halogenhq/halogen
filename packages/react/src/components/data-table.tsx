@@ -15,7 +15,7 @@ import {
 } from '@tanstack/react-table';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CircleHelpIcon, Columns3Icon, SearchIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useActionRunner } from '@/components/actions/action-runner';
+import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { DataTableEmpty } from '@/components/data-table-empty';
@@ -66,6 +66,19 @@ const features = tableFeatures({
 });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
 
+/**
+ * A table that another page embeds, such as a relation manager's under a record's edit page. Its state lives in the
+ * page's query string under `namespace`, as `posts[page]`, its visits reload the page's prop `prop` alone, and its
+ * rows link nowhere: their actions run under `recordUrl`, through `runnerFor`'s runner, which also renders their
+ * modal.
+ */
+export type EmbeddedTable = {
+    namespace: string;
+    prop: string;
+    recordUrl: (record: ResourceRecord) => string;
+    runnerFor: (record: ResourceRecord) => ActionRunner;
+};
+
 type Props = {
     resource: Resource;
     records: Records;
@@ -77,6 +90,7 @@ type Props = {
     /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
     tabCounts?: Record<string, number> | null;
     canCreate?: boolean;
+    embedded?: EmbeddedTable;
 };
 type Params = Record<string, FilterValue | number | undefined>;
 
@@ -123,6 +137,7 @@ export function DataTable({
     query,
     tabCounts,
     canCreate = false,
+    embedded,
 }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -130,8 +145,9 @@ export function DataTable({
     const key = (record: ResourceRecord) => recordKey(resource, record);
     const allows = (record: ResourceRecord, ability: RecordAbility) => can[key(record)]?.includes(ability) ?? false;
     // A row leads where the table's `record_url` says, or else to the record's edit page, or its View page when
-    // the user may only view it.
+    // the user may only view it. An embedded table's rows open their actions instead.
     const rowTarget = (record: ResourceRecord): RowTarget | null => {
+        if (embedded) return null;
         const rowKey = key(record);
         if (Object.hasOwn(recordUrls, rowKey)) {
             const url = recordUrls[rowKey];
@@ -156,21 +172,23 @@ export function DataTable({
     const tab = typeof tabValue === 'string' ? tabValue : tabs[0]?.name;
     const optionsUrl = base;
     const labels = useFilterLabels(resource.table.filters, filters, optionsUrl);
-    const visibilityKey = `halogen:columns:${panel.path}/${resource.slug}`;
+    const visibilityKey = `halogen:columns:${panel.path}/${resource.slug}${embedded ? `:${embedded.namespace}` : ''}`;
     const [columnVisibility, setColumnVisibility] = useState(() =>
         storedVisibility(visibilityKey, resource.table.columns),
     );
     const schemaColumns = new Map(resource.table.columns.map((column) => [column.name, column]));
     const selection = useBulkSelection(query);
     const tableElement = useRef<HTMLTableElement>(null);
-    const runner = useActionRunner(resource.slug, base);
+    const listRunner = useActionRunner(resource.slug, base);
+    const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? listRunner;
 
     // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
+    // An embedded table is one prop of its page, which holds all of them.
     const visitOptions = {
         preserveState: true,
         preserveScroll: true,
         replace: true,
-        only: [...RECORD_PROPS, 'query'],
+        only: embedded ? [embedded.prop] : [...RECORD_PROPS, 'query'],
         onStart: () => setLoading(true),
         onFinish: () => setLoading(false),
     };
@@ -194,7 +212,10 @@ export function DataTable({
         const data = Object.fromEntries(
             Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
         );
-        router.get(base, cleared ? { ...data, 'filter[]': '' } : data, visitOptions);
+        const state = cleared ? { ...data, 'filter[]': '' } : data;
+        if (embedded)
+            router.get(withoutNamespace(embedded.namespace), namespaced(embedded.namespace, state), visitOptions);
+        else router.get(base, state, visitOptions);
     };
 
     const changeFilter = (name: string, value: FilterValue | undefined) => {
@@ -228,14 +249,19 @@ export function DataTable({
 
     // A list that polls reloads its records alone, so its query, and with it the selection, stays.
     const polling = resource.table.pollingInterval;
-    usePoll(polling ?? 0, { only: [...RECORD_PROPS, 'tabCounts'] }, { autoStart: !!polling });
+    usePoll(
+        polling ?? 0,
+        { only: embedded ? [embedded.prop] : [...RECORD_PROPS, 'tabCounts'] },
+        { autoStart: !!polling },
+    );
 
     // The browser remembers the list's last query, which a visit from another page to the list without one, such as
     // from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its address
-    // shows what the address says.
+    // shows what the address says. An embedded table's state is its page's, which the page's address holds.
     const listKey = `halogen:list:${panel.path}/${resource.slug}`;
     const restored = useRef(false);
     useEffect(() => {
+        if (embedded) return;
         const current = window.location.search.slice(1);
         if (!restored.current) {
             restored.current = true;
@@ -301,14 +327,14 @@ export function DataTable({
                             states={recordActions[key(row.original)] ?? NO_STATES}
                             resource={resource}
                             record={row.original}
-                            recordUrl={recordUrl(base, resource, row.original)}
-                            runner={runner}
+                            recordUrl={embedded?.recordUrl(row.original) ?? recordUrl(base, resource, row.original)}
+                            runner={runnerFor(row.original)}
                             view="link"
                         />
                     ),
                 }),
             ]),
-        [resource, base, can, recordUrls, recordActions, runner.running, selectable, prefetch, t],
+        [resource, base, can, recordUrls, recordActions, listRunner.running, embedded, selectable, prefetch, t],
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
@@ -422,7 +448,7 @@ export function DataTable({
                 records={records}
                 query={query}
                 base={base}
-                runner={runner}
+                runner={listRunner}
                 onDeselected={() => tableElement.current?.caption?.focus()}
             />
 
@@ -502,7 +528,7 @@ export function DataTable({
                                     <DataTableEmpty
                                         resource={resource}
                                         narrowed={narrowed}
-                                        createUrl={canCreate ? `${base}/create` : null}
+                                        createUrl={canCreate && !embedded ? `${base}/create` : null}
                                         onReset={reset}
                                     />
                                 </TableCell>
@@ -514,7 +540,7 @@ export function DataTable({
 
             <DataTablePagination records={records} options={resource.table.paginationPageOptions} onChange={visit} />
 
-            {runner.modal}
+            {!embedded && listRunner.modal}
         </div>
     );
 }
@@ -531,6 +557,25 @@ function SkeletonRows({ rows, columns, label }: { rows: number; columns: number;
             ))}
         </TableRow>
     ));
+}
+
+/** The page's address without the query string keys of the table under `namespace`, which a visit then sets. */
+function withoutNamespace(namespace: string) {
+    const url = new URL(window.location.href);
+    const kept = new URLSearchParams([...url.searchParams].filter(([key]) => !key.startsWith(`${namespace}[`)));
+    const query = kept.toString();
+    return query ? `${url.pathname}?${query}` : url.pathname;
+}
+
+/** A table's query string keys under `namespace`: `page` is `posts[page]`, and `filter[status]` `posts[filter][status]`. */
+function namespaced(namespace: string, params: Params) {
+    return Object.fromEntries(
+        Object.entries(params).map(([key, value]) => {
+            const bracket = key.indexOf('[');
+            const [name, rest] = bracket < 0 ? [key, ''] : [key.slice(0, bracket), key.slice(bracket)];
+            return [`${namespace}[${name}]${rest}`, value];
+        }),
+    );
 }
 
 /** Whether a filter filters the list while its query string sets no filter. */

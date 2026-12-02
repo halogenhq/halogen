@@ -1,24 +1,36 @@
-import { EyeIcon, PencilIcon, Trash2Icon, type LucideIcon } from 'lucide-react';
+import { EyeIcon, LinkIcon, PencilIcon, PlusIcon, Trash2Icon, UnlinkIcon, type LucideIcon } from 'lucide-react';
 import { Icon } from '@/components/icon';
 import type { MessageKey, Translator } from '@/lib/i18n';
 import type { Action, BuiltinActionName } from '@/types';
-
-const BUILTIN_NAMES: Record<BuiltinActionName, true> = { edit: true, view: true, delete: true };
 
 /** The built-in actions' labels, in the panel's words, on a record and on the selected records. */
 const LABELS: Record<BuiltinActionName, MessageKey> = {
     edit: 'actions.edit',
     view: 'actions.view',
     delete: 'actions.delete',
+    create: 'actions.create',
+    attach: 'actions.attach',
+    detach: 'actions.detach',
+    associate: 'actions.associate',
+    dissociate: 'actions.dissociate',
 };
 const BULK_LABELS: Partial<Record<BuiltinActionName, MessageKey>> = { delete: 'table.selection.delete' };
 
 /** The built-in actions' icons, which the renderer always shows, so they aren't loaded as icon chunks. */
-const ICONS: Record<BuiltinActionName, LucideIcon> = { edit: PencilIcon, view: EyeIcon, delete: Trash2Icon };
+const ICONS: Record<BuiltinActionName, LucideIcon> = {
+    edit: PencilIcon,
+    view: EyeIcon,
+    delete: Trash2Icon,
+    create: PlusIcon,
+    attach: LinkIcon,
+    detach: UnlinkIcon,
+    associate: LinkIcon,
+    dissociate: UnlinkIcon,
+};
 
 /** The name of a built-in action, such as `delete`, or `undefined` for one of the host's. */
 export function builtinName(action: Action): BuiltinActionName | undefined {
-    return Object.hasOwn(BUILTIN_NAMES, action.name) ? (action.name as BuiltinActionName) : undefined;
+    return Object.hasOwn(LABELS, action.name) ? (action.name as BuiltinActionName) : undefined;
 }
 
 /** An action's label: the server's, or a built-in action's in the panel's own words. */
