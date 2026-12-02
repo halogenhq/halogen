@@ -36,8 +36,9 @@ impl<'a, U> TestPanel<'a, U> {
         self
     }
 
-    /// Adds a query string to the requests, such as `[("search", "rust"), ("filter[published]", "1")]`
-    /// for the list page, or for the bulk delete of every record that the list matches.
+    /// Adds a query string to the requests, such as `[("per_page", 25), ("page", 2)]` for the list
+    /// page. [`search`](Self::search), [`sort`](Self::sort) and [`filter`](Self::filter) add the
+    /// table's own keys.
     pub fn query<K: AsRef<str>, V: Display>(mut self, pairs: impl IntoIterator<Item = (K, V)>) -> Self {
         let mut query = form_urlencoded::Serializer::new(std::mem::take(&mut self.query));
         for (key, value) in pairs {
@@ -45,6 +46,22 @@ impl<'a, U> TestPanel<'a, U> {
         }
         self.query = query.finish();
         self
+    }
+
+    /// Searches the table, as its search box does: `?search=…`.
+    pub fn search(self, search: &str) -> Self {
+        self.query([("search", search)])
+    }
+
+    /// Sorts the table by a column, as clicking its header does: `sort("title")` sorts ascending,
+    /// and `sort("-title")` descending, as the query string spells it.
+    pub fn sort(self, column: &str) -> Self {
+        self.query([("sort", column)])
+    }
+
+    /// Sets the table's filter `name`, as the filters form does: `?filter[name]=value`.
+    pub fn filter(self, name: &str, value: impl Display) -> Self {
+        self.query([(format!("filter[{name}]"), value)])
     }
 
     /// The URL of the resource's list page, such as `/admin/posts`, with the query string.
@@ -105,15 +122,15 @@ impl<'a, U> TestPanel<'a, U> {
         self.bulk_deletion::<R>(json!({ "keys": keys }))
     }
 
-    /// Deletes every record that the list matches with the [query](Self::query)'s search and
-    /// filters, as the table's "select all" does.
+    /// Deletes every record that the list matches with the [`search`](Self::search) and
+    /// [`filter`](Self::filter)s, as the table's "select all" does.
     #[track_caller]
     pub fn destroy_all<R: Resource<U> + Default>(&self) -> TestRequest {
         self.bulk_deletion::<R>(json!({ "all": true }))
     }
 
     /// Fetches the options of the relationship select on `field`, filtered by the
-    /// [query](Self::query)'s `search`.
+    /// [`search`](Self::search).
     #[track_caller]
     pub fn options<R: Resource<U> + Default>(&self, field: &str) -> TestRequest {
         self.app.get(self.url::<R>(&format!("/fields/{field}/options")))

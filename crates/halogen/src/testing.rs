@@ -5,7 +5,7 @@
 //!
 //! ```ignore
 //! use app::admin::resources::PostResource;
-//! use app::models::User;
+//! use app::models::{Post, User};
 //! use halogen::Status;
 //! use halogen::testing::prelude::*;
 //! use laravel::testing::prelude::*;
@@ -13,14 +13,17 @@
 //! #[laravel::test]
 //! async fn posts_are_listed(app: Application) -> laravel::Result<()> {
 //!     let admin = User::factory().create().await?;
+//!     let post = Post::factory().for_(Post::user, &admin).create().await?;
 //!
 //!     app.halogen()
+//!         .search(&post.title)
 //!         .index::<PostResource>()
 //!         .acting_as(&admin)
 //!         .await
 //!         .assert_halogen()
 //!         .resource("posts")
-//!         .has_column("title");
+//!         .assert_table_column_exists("title")
+//!         .assert_can_see_table_records([post.id]);
 //!
 //!     app.halogen()
 //!         .store::<PostResource>(json!({ "user_id": admin.id, "title": "Hello" }))
@@ -28,7 +31,7 @@
 //!         .follow_redirects()
 //!         .await
 //!         .assert_halogen()
-//!         .toast(Status::Success, "Created.");
+//!         .assert_notified(Status::Success, "Created.");
 //!     Ok(())
 //! }
 //! ```
