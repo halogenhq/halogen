@@ -129,6 +129,14 @@ impl<'a, U> TestPanel<'a, U> {
         self.app.get(self.url::<R>(&format!("/fields/{field}/options")))
     }
 
+    /// Fetches the options of the relationship filter named `filter`, filtered by the
+    /// [`search`](Self::search), or the options of the related records whose keys
+    /// `query([("values[]", key)])` names.
+    #[track_caller]
+    pub fn filter_options<R: Resource<U> + Default>(&self, filter: &str) -> TestRequest {
+        self.app.get(self.url::<R>(&format!("/filters/{filter}/options")))
+    }
+
     /// Runs the action `A` on the record whose route key is `key`, with the `input` its modal
     /// collects, as the row's action does: `call_action::<PostResource, Publish>(post.id, ())`. The
     /// built-in actions run as any other, such as `call_action::<PostResource, DeleteAction>(post.id,

@@ -266,6 +266,8 @@ let options = app
 assert_eq!(options, json!([{ "value": ann.id.to_string(), "label": "Ann" }]));
 ```
 
+`filter_options` fetches those of a relationship filter, filtered by `search`, or the options of the related records whose keys `query([("values[]", key)])` names, which the list shows on its chips.
+
 ## Write events
 
 Each create, update and delete dispatches `RecordCreated`, `RecordUpdated` or `RecordDeleted` from `halogen::events`, each run of an action `ActionRan`, and each record that a bulk action runs on `BulkActionRan`. Record them with the framework's event fake, and assert on them with `assert_write_event`:
@@ -318,6 +320,7 @@ app.halogen()
 | `call_bulk_action::<PostResource, PublishSelected>(keys, input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "keys": [...], "input": {...} }` |
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "all": true, "input": {...} }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
+| `filter_options::<PostResource>(filter)` | `GET /admin/posts/filters/{filter}/options` |
 
 `search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.
 

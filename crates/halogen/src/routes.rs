@@ -8,7 +8,7 @@ use laravel::session::StartSession;
 
 use crate::Panel;
 use crate::http::PanelUser;
-use crate::http::handlers::{action_runs, auth, bulk_action_runs, dashboard, field_options, resources};
+use crate::http::handlers::{action_runs, auth, bulk_action_runs, dashboard, field_options, filter_options, resources};
 use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated, SetLocale};
 use crate::http::precognition::HandlePrecognitiveRequests;
 
@@ -57,6 +57,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .middleware(HandlePrecognitiveRequests);
                 route.post("/{resource}/{key}/actions/{action}", action_runs::store::<U>);
                 route.get("/{resource}/fields/{field}/options", field_options::index::<U>);
+                route.get("/{resource}/filters/{filter}/options", filter_options::index::<U>);
                 route.fallback(async || laravel::abort(404));
             });
         });
