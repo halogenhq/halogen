@@ -4,7 +4,7 @@
 - **Effort:** 6 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
-- **Milestone:** M2
+- **Milestone:** M3
 - **Depends on:** R3, P22, S5 (decides the relationship form, D21)
 - **Priority:** must-v1 (relationship columns, formatting, authorized visibility, search fixes); should-v1 (the rest)
 

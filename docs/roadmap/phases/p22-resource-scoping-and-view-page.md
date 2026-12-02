@@ -4,7 +4,7 @@
 - **Effort:** 11.5 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T22.4, T22.5)
 
-- **Milestone:** M2
+- **Milestone:** M3
 - **Depends on:** R1, R2, R4 (T22.4's merge dialog uses the R4.1 form store)
 - **Priority:** must-v1. T22.4 and T22.5 are freeze-critical: they fix wire keys and the event contract before P18.
 - **Goal:** the resource boundary Filament calls `getEloquentQuery` (`F5/docs/03-resources/01-overview.md:537-548, 666`), a read-only record page behind a `view` policy, transactional writes with hooks, stale-write protection and typed write events (D24, D25).

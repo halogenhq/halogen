@@ -4,7 +4,7 @@
 - **Effort:** 6 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
-- **Milestone:** M2
+- **Milestone:** M3
 - **Depends on:** R4, P27; T32.2 also depends on P22 and S5
 - **Priority:** must-v1 (Repeater on a JSON column); should-v1 (has-many Repeater, Builder)
 

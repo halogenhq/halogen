@@ -4,7 +4,7 @@
 - **Effort:** 6 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
-- **Milestone:** M2
+- **Milestone:** M3
 - **Depends on:** P27, P22 (query scope for options)
 - **Priority:** must-v1 (BelongsToMany select); should-v1 (the rest)
 

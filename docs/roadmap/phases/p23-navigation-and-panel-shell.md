@@ -4,7 +4,7 @@
 - **Effort:** 6 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
-- **Milestone:** M2
+- **Milestone:** M3
 - **Depends on:** R2, R4
 - **Priority:** must-v1 for groups and the server-side theme (the theme may slip to should-v1 if the gate slips); should-v1 for the rest
 

@@ -43,9 +43,10 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
 - **Design:**
   - Take the best of each source and design Rust-first.
   - Filament is a coverage and naming reference, not a spec to copy. When Rust, laravel-rust or the SPA allow a better design, use it and say why in the spec.
+  - On the frontend, reach for Inertia 3 primitives (optimistic visits, cache tags, `optional` with `<WhenVisible>`, remembered forms, live props, Precognition) before hand-rolling an equivalent (D33).
 - **Names:**
   - Reuse Filament 6.x names for shared concepts (`Panel`, `Resource`, `TextInput`, `max_length`, `hidden_on`), and never a name Filament deprecated.
-  - Write them in Rust form: constructors are `new`; arguments are typed (`TextInput::new(Post::title)`, `hidden_on(Operation::Edit)`); no `get_`.
+  - Write them in Rust form: constructors are `new`; arguments are typed (`TextInput::new(Post::title)`, `hidden_on(Operation::Edit)`); actions are types, not strings (`call_action::<Publish>()`, D26); no `get_`.
   - Predicates start with `is_`, `has_`, `can_` or `should_`; opt-outs start with `without_`; boxed trait objects start with `Box`.
 - **HTTP:**
   - Handler actions are `index`, `show`, `create`, `store`, `edit`, `update`, `destroy`; auth handlers are `show_login`, `login`, `logout`.
@@ -70,7 +71,7 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
 
 - Idiomatic, lean Rust at `max_width = 120`. Write a comment only for a non-obvious *why*.
 - No speculative abstractions. Files are cohesive and read top-down.
-- Write HTTP feature tests in the demo app and unit tests for pure logic. Don't test the framework itself.
+- Write HTTP feature tests in the demo app and unit tests for pure logic. Don't test the framework itself. Any async feature (write events, broadcasts, queued work) ships with its fake-based assertion in `halogen::testing` in the same change (D35).
 
 ## Working on the repo
 

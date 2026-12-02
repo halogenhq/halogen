@@ -4,7 +4,7 @@
 - **Effort:** 5 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
-- **Milestone:** M2
+- **Milestone:** M3
 - **Depends on:** P22 (View page), R4 (TextEntry), P24 (shared formatter)
 - **Priority:** must-v1 (TextEntry, IconEntry, relationship entries, common entry API); should-v1 (the rest)
 

@@ -4,7 +4,7 @@
 - **Effort:** 4 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
-- **Milestone:** M2
+- **Milestone:** M3
 - **Depends on:** R4, P6 (T6.7), P27 (`editable_by`)
 - **Priority:** must-v1 (Tabs); should-v1 (the rest)
 
