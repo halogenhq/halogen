@@ -13,6 +13,8 @@ pub use fields::date_time_picker::DateTimePicker;
 pub use fields::number_input::NumberInput;
 pub use fields::radio::Radio;
 pub use fields::password::Password;
+pub use fields::hidden::Hidden;
+pub use fields::placeholder::Placeholder;
 pub use fields::select::Select;
 pub use fields::text_input::TextInput;
 pub use fields::textarea::Textarea;

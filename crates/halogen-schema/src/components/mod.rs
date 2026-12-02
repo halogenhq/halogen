@@ -35,6 +35,8 @@ mod field;
 mod number_input;
 mod radio;
 mod password;
+mod hidden;
+mod placeholder;
 mod select;
 mod text_input;
 mod textarea;
@@ -47,6 +49,8 @@ pub use field::{ColumnSpan, FieldBase};
 pub use number_input::NumberInput;
 pub use radio::Radio;
 pub use password::Password;
+pub use hidden::Hidden;
+pub use placeholder::Placeholder;
 pub use select::{Relationship, Select, SelectOption};
 pub use text_input::{InputMode, TextInput, TextInputType};
 pub use textarea::Textarea;
@@ -71,6 +75,8 @@ pub enum BuiltinComponent {
     Radio(Radio),
     DatePicker(DatePicker),
     Password(Password),
+    Hidden(Hidden),
+    Placeholder(Placeholder),
 }
 
 impl From<BuiltinComponent> for Component {
