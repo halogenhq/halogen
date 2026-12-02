@@ -64,6 +64,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     assert_eq!(
         attributes(index.prop("records.data.0")),
         [
+            "comments_count",
             "created_at",
             "id",
             "published",
@@ -71,7 +72,8 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
             "reading_time",
             "slug",
             "status",
-            "title"
+            "title",
+            "user__name"
         ]
     );
 

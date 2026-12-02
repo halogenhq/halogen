@@ -1,10 +1,10 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{BelongsTo, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Changes, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::str::Str;
 use laravel::time::{Timestamp, civil};
 
-use crate::models::User;
+use crate::models::{Comment, User};
 
 /// The slug is never a form field: the hooks keep it in sync with the title.
 #[model(hooks)]
@@ -52,6 +52,8 @@ pub struct Post {
 
     #[belongs_to]
     pub user: BelongsTo<User>,
+    #[has_many]
+    pub comments: HasMany<Comment>,
 }
 
 halogen::columns!(Post);

@@ -187,6 +187,13 @@ impl PostResource {
                     .placeholder("Not costed")
                     .visible_when(PostPolicy::view_cost),
             ))
+            .columns((
+                TextColumn::relationship(Post::user, User::name)
+                    .label("Author")
+                    .sortable()
+                    .searchable(),
+                TextColumn::count(Post::comments).label("Comments").numeric(0),
+            ))
             .filters((
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::published_at).name("scheduled"),
