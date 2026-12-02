@@ -1422,7 +1422,16 @@ export type Filter = { component: string, name: string, label: string, } & ({ [k
  * ID, which the server derives from the action's type, such as `publish-selected` for
  * `PublishSelected`.
  */
-export type Action = { name: string, label: string, icon?: Icon | null, color?: Color | null, requiresConfirmation: boolean,
+export type Action = { name: string, label: string, icon?: Icon | null, color?: Color | null,
+/**
+ * How the trigger shows, when not as its place shows actions: a link in a table's rows, a
+ * button in a page's header, an item in a group's menu.
+ */
+view?: ActionView | null,
+/**
+ * The trigger's tooltip. An icon button shows its label there unless this sets another.
+ */
+tooltip?: string | null, requiresConfirmation: boolean,
 /**
  * The components of the modal that collects the action's input before it runs.
  */
@@ -1430,7 +1439,36 @@ schema?: Array<Component> | null,
 /**
  * The page the action opens instead of running on the server.
  */
-url?: string | null, modalHeading?: string | null, modalDescription?: string | null, modalSubmitActionLabel?: string | null,
+url?: string | null,
+/**
+ * Whether the action's URL opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * The modal's heading, which defaults to the action's label.
+ */
+modalHeading?: string | null,
+/**
+ * The text under the heading, which a confirmation defaults to asking whether to go on.
+ */
+modalDescription?: string | null,
+/**
+ * The label of the button that runs the action: "Confirm" for a confirmation, "Submit" otherwise.
+ */
+modalSubmitActionLabel?: string | null,
+/**
+ * The icon beside the heading, which a confirmation defaults to a warning sign.
+ */
+modalIcon?: Icon | null,
+/**
+ * How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
+ * fields.
+ */
+modalWidth?: ModalWidth | null,
+/**
+ * Whether the modal slides over from the side of the page, rather than opening in its middle.
+ */
+slideOver?: boolean,
 /**
  * Whether the action runs on the queue, reporting its progress, rather than during the request.
  */
@@ -1441,14 +1479,51 @@ queued?: boolean,
 keyBindings?: Array<string>, };
 
 /**
- * Actions shown together in one dropdown menu.
+ * How an action's trigger shows, as Filament's `button()`, `link()` and `iconButton()` set it.
  */
-export type ActionGroup = { group: Array<Action>, };
+export type ActionView = "button" | "link" | "iconButton";
+
+/**
+ * How wide a modal is at most, by Tailwind's names for the sizes, as Filament's `Width` names them.
+ */
+export type ModalWidth = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | "6xl" | "7xl" | "full";
+
+/**
+ * Actions shown together in one dropdown menu, whose trigger is an icon button unless `view` sets
+ * another.
+ */
+export type ActionGroup = { group: Array<Action>,
+/**
+ * The trigger's label, which defaults to "Open actions".
+ */
+label?: string | null,
+/**
+ * The trigger's icon, which defaults to an ellipsis.
+ */
+icon?: Icon | null, color?: Color | null, view?: ActionView | null, tooltip?: string | null, };
 
 /**
  * An entry of a list of actions: an action, or a group of them.
  */
 export type ActionItem = Action | ActionGroup;
+
+/**
+ * What an action is on one record, which the page receives per record beside the schema. A record
+ * that hides an action has no state for it.
+ */
+export type RecordActionState = {
+/**
+ * Whether the record shows the action disabled.
+ */
+disabled?: boolean,
+/**
+ * Why the action is disabled, such as the policy's denial.
+ */
+tooltip?: string | null,
+/**
+ * The page that a URL action opens for the record.
+ */
+url?: string | null, };
 
 /**
  * A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and

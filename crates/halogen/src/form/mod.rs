@@ -23,6 +23,7 @@ pub use input::{FormInput, FormValue, List};
 pub use layouts::grid::Grid;
 pub use layouts::section::Section;
 pub use rules::SchemaError;
+pub(crate) use rules::attribute;
 
 use std::any::Any;
 

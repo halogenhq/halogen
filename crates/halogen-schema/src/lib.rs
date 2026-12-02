@@ -22,7 +22,7 @@ mod notification;
 #[cfg(test)]
 mod typescript;
 
-pub use action::{Action, ActionGroup, ActionItem};
+pub use action::{Action, ActionGroup, ActionItem, ActionView, ModalWidth, RecordActionState};
 pub use color::Color;
 pub use components::*;
 pub use expr::Expr;

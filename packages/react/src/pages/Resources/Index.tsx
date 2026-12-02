@@ -3,19 +3,38 @@ import { PlusIcon } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { Button } from '@/components/ui/button';
 import { translator } from '@/lib/i18n';
-import type { LayoutProps, RecordAbilities, RecordUrls, Records, Resource, SharedData, TableQuery } from '@/types';
+import type {
+    LayoutProps,
+    RecordAbilities,
+    RecordActionStates,
+    RecordUrls,
+    Records,
+    Resource,
+    SharedData,
+    TableQuery,
+} from '@/types';
 
 type Props = {
     resource: Resource;
     records: Records;
     can: RecordAbilities;
     recordUrls?: RecordUrls;
+    recordActions?: RecordActionStates;
     query: TableQuery;
     canCreate: boolean;
 };
 
-export default function Index({ resource, records, can, recordUrls, query }: Props) {
-    return <DataTable resource={resource} records={records} can={can} recordUrls={recordUrls} query={query} />;
+export default function Index({ resource, records, can, recordUrls, recordActions, query }: Props) {
+    return (
+        <DataTable
+            resource={resource}
+            records={records}
+            can={can}
+            recordUrls={recordUrls}
+            recordActions={recordActions}
+            query={query}
+        />
+    );
 }
 
 Index.layout = (props: Props & SharedData): LayoutProps => {
