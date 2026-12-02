@@ -1,33 +1,36 @@
-import type { FormDataConvertible } from '@inertiajs/core';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { descriptionId, errorId } from '@/lib/form-store';
 import type { DatePicker, FieldProps } from '@/types';
 
-/** A calendar date, which is the same `YYYY-MM-DD` in the browser and on the wire, whatever the time zone. */
-export function DatePickerField({ component, value, error }: FieldProps<DatePicker>) {
+/**
+ * A calendar date, which is the same `YYYY-MM-DD` in the browser and on the wire, whatever the time zone. An empty
+ * input is `null`.
+ */
+export function DatePickerField(props: FieldProps<DatePicker>) {
+    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, label, required, helperText, minDate, maxDate } = component;
 
     return (
         <Field data-invalid={!!error}>
-            <FieldLabel htmlFor={name}>{label}</FieldLabel>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
             <Input
-                id={name}
+                id={id}
                 name={name}
                 type="date"
                 required={required}
+                disabled={disabled}
                 min={minDate ?? undefined}
                 max={maxDate ?? undefined}
-                defaultValue={typeof value === 'string' ? value.slice(0, 10) : ''}
+                value={typeof value === 'string' ? value.slice(0, 10) : ''}
+                onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
+                onBlur={onBlur}
                 aria-invalid={!!error}
+                aria-describedby={ariaDescribedBy}
                 className="dark:scheme-dark"
             />
-            {helperText && <FieldDescription>{helperText}</FieldDescription>}
-            <FieldError>{error}</FieldError>
+            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );
-}
-
-/** An empty input sends `null`. */
-export function transform(_component: DatePicker, value: FormDataConvertible) {
-    return typeof value === 'string' && value !== '' ? value : null;
 }

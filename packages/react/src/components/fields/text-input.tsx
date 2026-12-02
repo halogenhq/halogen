@@ -1,34 +1,39 @@
-import type { FormDataConvertible } from '@inertiajs/core';
+import type { ChangeEvent } from 'react';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
+import { descriptionId, errorId, textValue } from '@/lib/form-store';
 import type { FieldProps, TextInput } from '@/types';
 
-export function TextInputField({ component, value, error }: FieldProps<TextInput>) {
+export function TextInputField(props: FieldProps<TextInput>) {
+    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, label, required, placeholder, helperText, maxLength, minLength, pattern, inputMode } = component;
     const { prefix, suffix } = component;
-    const password = component.type === 'password';
-    const props = {
-        id: name,
+    const input = {
+        id,
         name,
         type: component.type ?? 'text',
         required,
+        disabled,
         placeholder: placeholder ?? undefined,
         maxLength: maxLength ?? undefined,
         minLength: minLength ?? undefined,
         pattern: pattern ?? undefined,
         inputMode: inputMode ?? undefined,
-        defaultValue: password ? undefined : String(value ?? ''),
-        autoComplete: password ? 'new-password' : undefined,
+        value: value == null ? '' : String(value),
+        onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(textValue(component, event.target.value)),
+        onBlur,
+        autoComplete: component.type === 'password' ? 'new-password' : undefined,
         'aria-invalid': !!error,
+        'aria-describedby': ariaDescribedBy,
     };
 
     return (
         <Field data-invalid={!!error}>
-            <FieldLabel htmlFor={name}>{label}</FieldLabel>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
             {prefix || suffix ? (
                 <InputGroup>
-                    <InputGroupInput {...props} />
+                    <InputGroupInput {...input} />
                     {prefix && (
                         <InputGroupAddon align="inline-start">
                             <InputGroupText>{prefix}</InputGroupText>
@@ -41,15 +46,10 @@ export function TextInputField({ component, value, error }: FieldProps<TextInput
                     )}
                 </InputGroup>
             ) : (
-                <Input {...props} />
+                <Input {...input} />
             )}
-            {helperText && <FieldDescription>{helperText}</FieldDescription>}
-            <FieldError>{error}</FieldError>
+            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );
-}
-
-/** An empty input of a nullable column sends `null`, so that clearing it stores no value. */
-export function transform(component: TextInput, value: FormDataConvertible) {
-    return component.nullable && value === '' ? null : value;
 }
