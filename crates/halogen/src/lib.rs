@@ -2,6 +2,7 @@
 
 mod console;
 pub mod entries;
+pub mod events;
 pub mod form;
 mod http;
 mod model_column;
@@ -20,8 +21,8 @@ pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Tern
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
-    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Resource, SavedRecord, TableQuery, decode_key,
-    edit_attributes, index_attributes, parse_key,
+    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Resource, SavedRecord, TableQuery, Update, decode_key,
+    edit_attributes, index_attributes, parse_key, version_token,
 };
 pub use resource_url::ResourcePage;
 

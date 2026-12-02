@@ -1,6 +1,7 @@
 use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::future::Future;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -114,13 +115,16 @@ pub trait Resource<U>: Send + Sync + 'static {
         input: Map<String, Value>,
         database_transactions: bool,
     ) -> BoxFuture<'a, SavedRecord>;
+    /// Updates the record from `input`. When the input carries the `version` that the edit page's
+    /// record had, and the record's version has changed since, another save overtook it: nothing is
+    /// written, and the result is the [`Update::Conflict`] to merge (D24).
     fn update<'a>(
         &'a self,
         user: &'a U,
         key: &'a str,
         input: Map<String, Value>,
         database_transactions: bool,
-    ) -> BoxFuture<'a, SavedRecord>;
+    ) -> BoxFuture<'a, Update>;
     fn destroy<'a>(&'a self, user: &'a U, key: &'a str, database_transactions: bool) -> BoxFuture<'a, ()>;
 
     /// Deletes the records one by one, so that each gets its own policy check, hooks, events and
@@ -162,6 +166,31 @@ pub struct SavedRecord {
     pub key: String,
     /// What the user may now do to the record.
     pub can: Abilities,
+}
+
+/// What [`Resource::update`] did.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Update {
+    /// It saved the record.
+    Saved(SavedRecord),
+    /// It wrote nothing, because another save changed the record since the version that the input
+    /// carries. The conflict holds the record's current values of the fields the edit page shows,
+    /// and its current version.
+    Conflict(schema::Conflict),
+}
+
+/// The version token of a record (D24), which its edit and View pages receive as `version` and a
+/// save sends back: the value of its version column or of its `updated_at`, when the model has one
+/// and it holds a value, or else a hash of `projected`, the record as the edit page receives it.
+///
+/// The hash changes only when a column of the form's fields does, so a save can't tell that another
+/// save changed a column the form doesn't show.
+pub fn version_token(column: Option<Value>, projected: &Value) -> Value {
+    column.unwrap_or_else(|| {
+        let mut hasher = DefaultHasher::new();
+        projected.to_string().hash(&mut hasher);
+        Value::String(format!("{:016x}", hasher.finish()))
+    })
 }
 
 /// The attributes that the list page receives of each record: its route key, its title and the
@@ -467,6 +496,23 @@ mod tests {
             ))
             .to_schema();
         assert_eq!(edit_attributes(&schema), ["id"]);
+    }
+
+    #[test]
+    fn a_record_without_a_version_column_is_versioned_by_the_hash_of_its_projection() {
+        use serde_json::json;
+        let record = json!({ "id": 1, "title": "Hello", "body": null });
+        let version = version_token(None, &record);
+        assert!(version.as_str().is_some_and(|hash| hash.len() == 16), "{version}");
+        assert_eq!(version_token(None, &record.clone()), version);
+        assert_ne!(
+            version_token(None, &json!({ "id": 1, "title": "Hi", "body": null })),
+            version
+        );
+
+        let updated_at = json!("2026-12-02T10:00:00Z");
+        assert_eq!(version_token(Some(updated_at.clone()), &record), updated_at);
+        assert_eq!(version_token(Some(json!(4)), &record), json!(4));
     }
 
     #[test]

@@ -8,6 +8,7 @@ use halogen::{Color, Icon};
 use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
 
+use crate::jobs::NotePostSaved;
 use crate::models::{Post, PostPolicy, User};
 
 /// The most drafts one user may hold. A create past it halts with a toast.
@@ -58,9 +59,12 @@ impl PostResource {
     }
 
     /// The model's hooks derive the slug from the title as they write, so only the saved post
-    /// tells whether it's taken. The panel's transaction rolls the write back when it is.
+    /// tells whether it's taken. The panel's transaction rolls the write back when it is, and
+    /// with it the audit log's entry and the job that a save starts.
     async fn after_save(post: &Post, _user: &User) -> laravel::Result<()> {
-        unique_slug(post).await
+        unique_slug(post).await?;
+        NotePostSaved { post_id: post.id }.dispatch().await?;
+        Ok(())
     }
 
     fn form(form: Form<Post>) -> Form<Post> {

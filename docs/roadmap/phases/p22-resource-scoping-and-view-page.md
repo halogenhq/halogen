@@ -47,6 +47,11 @@
   - fields both users changed open a shadcn dialog with "keep mine" or "take theirs" per field;
   - the resubmit carries the new version.
 - **Documented limit:** the hash fallback misses changes to unprojected columns.
+- **As built:**
+  - An integer version column is declared with `version = Post::lock_version` rather than found by name. A macro can't tell whether the model has a `version` field, and a column found at run time has no typed setter, so nothing could increment it through the instance write. The declared column is type-checked, and each save increments it.
+  - `Conflict` already lives in `halogen-schema`'s `flash.rs` (R2.1), so there is no `components/conflict.rs`. `Resource::update` returns `Update::{Saved, Conflict}`.
+  - A save without a `version` isn't checked, which leaves API clients and tests as they were. The check runs before validation, so a stale save gets the conflict rather than field errors. The lock holds only inside the panel's transaction.
+  - The dialog is built on `ui/alert-dialog`, since the conflict must be resolved before the save goes on.
 
 **T22.5 notes**
 - **Events:** `halogen::events::{RecordCreated, RecordUpdated, RecordDeleted, ActionRan, BulkActionRan}`. They are non-generic, so plugins can listen to them. Each carries:
@@ -58,6 +63,11 @@
 - **Instance writes stay the only write path.** Bulk query writes, `insert` and `upsert` fire no events (`LR/docs/models.md:1638-1642`). `destroy_many` already writes per instance (`crates/halogen-macros/src/resource.rs:726-750`).
 - **Test kit (D35):** `halogen::testing::assert_write_event::<RecordUpdated>(..)` over the framework's event fake.
 - **Not in core:** audit storage and the timeline UI (D34).
+- **As built:**
+  - The type paths are `laravel::hash::PasswordHash` and `laravel::crypt::Encrypted<T>` (laravel-rust 0.1.2), with their `Option`s. A column the model doesn't serialize is masked too, and a `null` stays `null`.
+  - `ActionRan` and `BulkActionRan` are left to P8, which dispatches them and knows an action's identity (D26).
+  - `key` and `actor` are JSON values, the record's key and the user's `auth_id()`. `panel` is the panel's path, which `Authenticate` adds to the context as `halogen::events::PANEL` beside `ACTOR`. An update that changes no column of the form dispatches nothing.
+  - The events derive `Event` and `Queueable`, so a plugin's listener may be queued.
 
 **Acceptance**
 - A demo `query` hook limits authors to their own posts on index, edit, bulk delete and options. Out-of-scope keys return 404 (feature tests).

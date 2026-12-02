@@ -17,6 +17,9 @@ pub struct Announcement {
     #[default]
     pub pinned: bool,
     pub pinned_until: Option<Timestamp>,
+    /// Counts the saves, so that a save from a page that an earlier save overtook is a conflict.
+    #[default]
+    pub lock_version: i64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
