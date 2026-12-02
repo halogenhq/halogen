@@ -52,6 +52,13 @@ impl<M> TernaryFilter<M> {
         self.filter.prop("falseLabel", label.into());
         self
     }
+
+    /// Keeps the `true`, or set, values while the query string sets none of the table's filters, as
+    /// when the list first opens, or the `false`, or null, ones with `default(false)`.
+    pub fn default(mut self, value: bool) -> Self {
+        self.filter.prop("default", if value { "1" } else { "0" });
+        self
+    }
 }
 
 filter!(TernaryFilter);
@@ -93,7 +100,8 @@ mod tests {
             .name("scheduled")
             .placeholder("Any post")
             .true_label("Scheduled")
-            .false_label("Draft");
+            .false_label("Draft")
+            .default(false);
         assert_eq!(
             serde_json::to_value(filter.to_schema()).unwrap(),
             json!({
@@ -103,6 +111,7 @@ mod tests {
                 "placeholder": "Any post",
                 "trueLabel": "Scheduled",
                 "falseLabel": "Draft",
+                "default": "0",
             })
         );
     }

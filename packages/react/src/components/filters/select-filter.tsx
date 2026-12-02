@@ -1,13 +1,15 @@
-import { FilterSelect, type FilterOption, type FilterProps } from '@/components/filters/filter-select';
-import type { Filter } from '@/types';
+import { FilterCombobox } from '@/components/filters/filter-combobox';
+import { FilterSelect, selectOptions, type FilterProps } from '@/components/filters/filter-select';
+import { useTranslator } from '@/lib/i18n';
 
-/** One of the filter's `options`, which the server sends as labels keyed by value. */
+/**
+ * One of the filter's `options`, which the server sends as labels keyed by value, or several of them when it is
+ * `multiple`. A `searchable` one, or a relationship filter whose options the page doesn't carry, searches them.
+ */
 export function SelectFilter(props: FilterProps) {
-    return <FilterSelect {...props} options={selectOptions(props.filter)} />;
-}
-
-function selectOptions(filter: Filter): FilterOption[] {
-    const options = filter.options;
-    if (!options || typeof options !== 'object' || Array.isArray(options)) return [];
-    return Object.entries(options).map(([value, label]) => ({ value, label: String(label) }));
+    const t = useTranslator();
+    const { filter } = props;
+    if (filter.searchable === true || (filter.relationship !== undefined && filter.options === undefined))
+        return <FilterCombobox {...props} />;
+    return <FilterSelect {...props} options={selectOptions(filter, t)} />;
 }

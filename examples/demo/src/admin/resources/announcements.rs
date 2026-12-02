@@ -1,5 +1,5 @@
 use halogen::form::{DateTimePicker, Form, Radio, RuleKind, TextInput, Toggle, field};
-use halogen::table::{IconColumn, SortDirection, Table, TextColumn};
+use halogen::table::{IconColumn, SortDirection, Tab, Table, TextColumn};
 use halogen::{Color, Icon};
 
 use crate::models::{Announcement, AnnouncementPolicy};
@@ -60,5 +60,12 @@ impl AnnouncementResource {
                     .sortable(),
             ))
             .default_sort(Announcement::created_at, SortDirection::Desc)
+            .tabs([
+                Tab::new("all"),
+                Tab::new("pinned")
+                    .icon(Icon::Pin)
+                    .filter(Announcement::pinned, true)
+                    .badge_count(),
+            ])
     }
 }

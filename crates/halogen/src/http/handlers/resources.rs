@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
@@ -10,6 +11,7 @@ use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::resource::key_segment;
 use crate::schema::{self, Operation, Status};
+use crate::table::{FilterValue, TAB};
 use crate::{FormRecord, IndexRecords, Notification, Panel, Resource, SavedRecord, TableQuery, Update};
 
 pub async fn index<U: PanelUser>(
@@ -31,7 +33,24 @@ pub async fn index<U: PanelUser>(
         form: resource.form_for(&user).await?.0,
         ..resource.index_schema(&user, &related).await?
     };
-    let query = TableQuery::parse(request.uri().query().unwrap_or_default()).with_default_sort(&schema.table);
+    let query_string = request.uri().query().unwrap_or_default();
+    let query = TableQuery::parse(query_string).with_defaults(&schema.table, query_string);
+    let counted: Vec<String> = schema
+        .table
+        .tabs
+        .iter()
+        .filter(|tab| tab.badge_count)
+        .map(|tab| tab.name.clone())
+        .collect();
+    // The fewest records a page offers, as counting reads one page of each tab.
+    let per_page = schema.table.pagination_page_options.iter().min().copied();
+    let tab_counts = match counted.is_empty() {
+        true => inertia::null(),
+        false => {
+            let (resource, user) = (Arc::clone(&resource), user.clone());
+            inertia::defer(async move || tab_counts(&*resource, &user, counted, per_page).await)
+        }
+    };
     let IndexRecords {
         records,
         can,
@@ -49,10 +68,34 @@ pub async fn index<U: PanelUser>(
             recordActions => record_actions,
             bulkActions => bulk_actions,
             query => query,
+            tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
         },
     )
     .without_ssr())
+}
+
+/// How many records each of `tabs` keeps, by name, which their badges show. A table that doesn't
+/// count its records, because it pages without a total, has none.
+async fn tab_counts<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    tabs: Vec<String>,
+    per_page: Option<u64>,
+) -> laravel::Result<BTreeMap<String, u64>> {
+    let mut counts = BTreeMap::new();
+    for tab in tabs {
+        let query = TableQuery {
+            per_page,
+            filters: BTreeMap::from([(TAB.to_owned(), FilterValue::One(tab.clone()))]),
+            ..TableQuery::default()
+        };
+        let records = resource.index(user, query).await?.records;
+        if let Some(total) = records.get("total").and_then(Value::as_u64) {
+            counts.insert(tab, total);
+        }
+    }
+    Ok(counts)
 }
 
 pub async fn create<U: PanelUser>(

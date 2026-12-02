@@ -44,6 +44,13 @@ impl<M> QueryFilter<M> {
         self.filter.prop("toggle", true);
         self
     }
+
+    /// Turns the filter on while the query string sets none of the table's filters, as when the
+    /// list first opens.
+    pub fn default(mut self) -> Self {
+        self.filter.prop("default", "1");
+        self
+    }
 }
 
 impl<M: 'static> TableFilter<M> for QueryFilter<M> {
@@ -71,10 +78,10 @@ mod tests {
 
     #[test]
     fn a_query_filter_is_a_checkbox_or_a_toggle_on_no_column() {
-        let filter = QueryFilter::<Post>::new("mine").label("My posts").toggle();
+        let filter = QueryFilter::<Post>::new("mine").label("My posts").toggle().default();
         assert_eq!(
             serde_json::to_value(filter.to_schema()).unwrap(),
-            json!({ "component": "QueryFilter", "name": "mine", "label": "My posts", "toggle": true })
+            json!({ "component": "QueryFilter", "name": "mine", "label": "My posts", "toggle": true, "default": "1" })
         );
         assert_eq!(filter.filter().column(), None);
         let schema = serde_json::to_value(QueryFilter::<Post>::new("mine").to_schema()).unwrap();

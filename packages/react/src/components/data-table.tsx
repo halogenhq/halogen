@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { cn } from 'cn';
 import {
     columnVisibilityFeature,
@@ -18,7 +18,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { isPanelUrl } from '@/components/actions/action-trigger';
+import { DataTableEmpty } from '@/components/data-table-empty';
 import { DataTablePagination, isCursorPaginator, recordsTotal } from '@/components/data-table-pagination';
+import { DataTableTabs } from '@/components/data-table-tabs';
+import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { TableFilters } from '@/components/filters/table-filters';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { DataTableBulkBar, SelectPageCheckbox, SelectRowCheckbox } from '@/components/data-table-bulk-bar';
@@ -30,9 +33,11 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
+import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
 import { recordKey, recordUrl } from '@/lib/record';
@@ -41,6 +46,7 @@ import type {
     Breakpoint,
     BulkActionNames,
     Column,
+    Filter,
     FilterValue,
     RecordAbilities,
     RecordAbility,
@@ -68,8 +74,20 @@ type Props = {
     recordActions?: RecordActionStates;
     bulkActions?: BulkActionNames;
     query: TableQuery;
+    /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
+    tabCounts?: Record<string, number> | null;
+    canCreate?: boolean;
 };
 type Params = Record<string, FilterValue | number | undefined>;
+
+/** The props that change with the list's query: its records, and what they allow. */
+const RECORD_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions'];
+
+/** The filter key under which the query carries the open tab, which the query string names `tab`. */
+const TAB = 'tab';
+
+/** The rows a list that is loading its first records shows. */
+const SKELETON_ROWS = 5;
 
 /** Prefetching on hover costs a request per row the pointer crosses, so a long page prefetches on mousedown only. */
 const HOVER_PREFETCH_MAX_ROWS = 50;
@@ -103,6 +121,8 @@ export function DataTable({
     recordActions = NO_RECORD_ACTIONS,
     bulkActions = NO_BULK_ACTIONS,
     query,
+    tabCounts,
+    canCreate = false,
 }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -128,6 +148,14 @@ export function DataTable({
     const isSelectable = (record: ResourceRecord) => Object.hasOwn(bulkActions, key(record));
     const selectable = records.data.some(isSelectable);
     const [search, setSearch] = useState(query.search ?? '');
+    // The search the list was last visited with, which the input follows when a visit changes it.
+    const searched = useRef(query.search ?? '');
+    const [loading, setLoading] = useState(false);
+    const { [TAB]: tabValue, ...filters } = query.filters;
+    const tabs = resource.table.tabs ?? [];
+    const tab = typeof tabValue === 'string' ? tabValue : tabs[0]?.name;
+    const optionsUrl = base;
+    const labels = useFilterLabels(resource.table.filters, filters, optionsUrl);
     const visibilityKey = `halogen:columns:${panel.path}/${resource.slug}`;
     const [columnVisibility, setColumnVisibility] = useState(() =>
         storedVisibility(visibilityKey, resource.table.columns),
@@ -137,32 +165,89 @@ export function DataTable({
     const tableElement = useRef<HTMLTableElement>(null);
     const runner = useActionRunner(resource.slug, base);
 
-    const visit = (changes: Params) => {
+    // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
+    const visitOptions = {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        only: [...RECORD_PROPS, 'query'],
+        onStart: () => setLoading(true),
+        onFinish: () => setLoading(false),
+    };
+
+    /**
+     * Visits the list with `changes` to its query string, filtered by `next`. A list whose filters the user cleared
+     * sends an empty `filter[]`, as the filters' defaults would filter it otherwise; `defaults` sends none, to filter
+     * it by them again.
+     */
+    const visit = (changes: Params, next = filters, defaults = false) => {
+        const cleared = !defaults && !Object.keys(next).length && resource.table.filters.some(hasDefault);
         const params: Params = {
             search: query.search ?? undefined,
             sort: query.sort ? `${query.descending ? '-' : ''}${query.sort}` : undefined,
             page: query.page ?? undefined,
             per_page: query.perPage ?? undefined,
-            ...Object.fromEntries(Object.entries(query.filters).map(([name, value]) => [`filter[${name}]`, value])),
+            tab: tabs.length ? tab : undefined,
+            ...Object.fromEntries(Object.entries(next).map(([name, value]) => [`filter[${name}]`, value])),
             ...changes,
         };
         const data = Object.fromEntries(
             Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
         );
-        // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
-        router.get(base, data, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            only: ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions', 'query'],
-        });
+        router.get(base, cleared ? { ...data, 'filter[]': '' } : data, visitOptions);
+    };
+
+    const changeFilter = (name: string, value: FilterValue | undefined) => {
+        const next = { ...filters };
+        if (value === undefined) delete next[name];
+        else next[name] = value;
+        visit({ page: undefined }, next);
+    };
+
+    const reset = () => {
+        searched.current = '';
+        setSearch('');
+        visit({ search: undefined, page: undefined }, {}, true);
     };
 
     useEffect(() => {
-        if (search === (query.search ?? '')) return;
-        const timer = setTimeout(() => visit({ search, page: undefined }), 300);
+        const current = query.search ?? '';
+        if (current === searched.current) return;
+        searched.current = current;
+        setSearch(current);
+    }, [query.search]);
+
+    useEffect(() => {
+        if (search === searched.current) return;
+        const timer = setTimeout(() => {
+            searched.current = search;
+            visit({ search, page: undefined });
+        }, 300);
         return () => clearTimeout(timer);
     }, [search]);
+
+    // A list that polls reloads its records alone, so its query, and with it the selection, stays.
+    const polling = resource.table.pollingInterval;
+    usePoll(polling ?? 0, { only: [...RECORD_PROPS, 'tabCounts'] }, { autoStart: !!polling });
+
+    // The browser remembers the list's last query, which a visit from another page to the list without one, such as
+    // from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its address
+    // shows what the address says.
+    const listKey = `halogen:list:${panel.path}/${resource.slug}`;
+    const restored = useRef(false);
+    useEffect(() => {
+        const current = window.location.search.slice(1);
+        if (!restored.current) {
+            restored.current = true;
+            const loaded = isDocumentLoad();
+            const stored = readStorage(listKey);
+            if (current === '' && stored && !loaded) {
+                router.visit(`${base}?${stored}`, visitOptions);
+                return;
+            }
+        }
+        writeStorage(listKey, current);
+    }, [query]);
 
     const columns = useMemo(
         () =>
@@ -262,8 +347,20 @@ export function DataTable({
         onRowSelectionChange: selection.onRowSelectionChange,
     });
 
+    const narrowed = !!query.search || Object.keys(filters).length > 0;
+    const visibleColumns = table.getVisibleLeafColumns().length;
+
     return (
         <div className="flex flex-col gap-4">
+            {tabs.length > 0 && tab !== undefined && (
+                <DataTableTabs
+                    tabs={tabs}
+                    value={tab}
+                    counts={tabCounts ?? undefined}
+                    label={resource.navigationLabel}
+                    onChange={(name) => visit({ tab: name, page: undefined })}
+                />
+            )}
             <div className="flex flex-wrap items-center gap-2">
                 {resource.table.searchable && (
                     <div className="relative w-full max-w-sm">
@@ -280,8 +377,12 @@ export function DataTable({
                 )}
                 <TableFilters
                     filters={resource.table.filters}
-                    values={query.filters}
-                    onChange={(name, value) => visit({ [`filter[${name}]`]: value, page: undefined })}
+                    layout={resource.table.filtersLayout}
+                    values={filters}
+                    labels={labels}
+                    optionsUrl={optionsUrl}
+                    onChange={changeFilter}
+                    onReset={reset}
                 />
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto" />}>
@@ -305,6 +406,14 @@ export function DataTable({
                 </DropdownMenu>
             </div>
 
+            <FilterIndicators
+                filters={resource.table.filters}
+                values={filters}
+                labels={labels}
+                onRemove={(name) => changeFilter(name, undefined)}
+                onReset={reset}
+            />
+
             {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
             <DataTableBulkBar
                 table={table}
@@ -318,7 +427,7 @@ export function DataTable({
             />
 
             <div className="overflow-hidden rounded-lg border">
-                <Table ref={tableElement}>
+                <Table ref={tableElement} aria-busy={loading}>
                     {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
                     <caption tabIndex={-1} className="sr-only">
                         {resource.navigationLabel}
@@ -362,7 +471,13 @@ export function DataTable({
                         ))}
                     </TableHeader>
                     <TableBody>
-                        {table.getRowModel().rows.length ? (
+                        {loading ? (
+                            <SkeletonRows
+                                rows={records.data.length || SKELETON_ROWS}
+                                columns={visibleColumns}
+                                label={t('table.loading', { label: resource.pluralModelLabel })}
+                            />
+                        ) : table.getRowModel().rows.length ? (
                             table.getRowModel().rows.map((row) => (
                                 <TableRow key={row.id} data-record-row="">
                                     {row.getVisibleCells().map((cell) => (
@@ -382,12 +497,14 @@ export function DataTable({
                                 </TableRow>
                             ))
                         ) : (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={table.getVisibleLeafColumns().length}
-                                    className="h-24 text-center text-muted-foreground"
-                                >
-                                    {t('table.empty', { label: resource.pluralModelLabel })}
+                            <TableRow className="hover:bg-transparent">
+                                <TableCell colSpan={visibleColumns} className="whitespace-normal">
+                                    <DataTableEmpty
+                                        resource={resource}
+                                        narrowed={narrowed}
+                                        createUrl={canCreate ? `${base}/create` : null}
+                                        onReset={reset}
+                                    />
                                 </TableCell>
                             </TableRow>
                         )}
@@ -400,6 +517,56 @@ export function DataTable({
             {runner.modal}
         </div>
     );
+}
+
+/** Rows of placeholders in the place of the records, while a visit loads the list's next ones. */
+function SkeletonRows({ rows, columns, label }: { rows: number; columns: number; label: string }) {
+    return Array.from({ length: rows }, (_, row) => (
+        <TableRow key={row} aria-hidden={row > 0 ? true : undefined} className="hover:bg-transparent">
+            {Array.from({ length: columns }, (_, column) => (
+                <TableCell key={column}>
+                    <Skeleton className="h-4 w-full max-w-48" />
+                    {row === 0 && column === 0 && <span className="sr-only">{label}</span>}
+                </TableCell>
+            ))}
+        </TableRow>
+    ));
+}
+
+/** Whether a filter filters the list while its query string sets no filter. */
+function hasDefault(filter: Filter) {
+    return filter.default !== undefined;
+}
+
+/** Whether no list has rendered since the browser loaded the document. */
+let firstList = true;
+
+/**
+ * Whether the list renders as the page that the browser loaded, rather than after a visit from another page. Only
+ * the first list that renders after the load can be.
+ */
+function isDocumentLoad() {
+    const [load] = performance.getEntriesByType('navigation');
+    const loaded = firstList && load?.name === window.location.href;
+    firstList = false;
+    return loaded;
+}
+
+/** The query string that the browser remembers for a list, which storage may not offer, as in a private window. */
+function readStorage(key: string) {
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+function writeStorage(key: string, value: string) {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        // The list then opens without its last query.
+    }
 }
 
 /** The classes of a column's header and cells: its alignment, and from which breakpoint it shows. */

@@ -45,6 +45,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
    - `action-modals.mjs` covers the posts' record actions: the row menu, the Change author modal with its relationship select, Publish's confirming modal and the focus after each, after `migrate:fresh --seed`.
    - `tabs-and-wizard.mjs` covers the User form's tabs, kept in the URL and marked by a failed save, and the comment wizard, whose steps the server validates over Precognition before the next opens, after `migrate:fresh --seed`.
    - `locale.mjs` covers a Vietnamese browser: `<html lang dir>`, the Vietnamese pages and the demo's `vi` toast override, and a visit after switching to English, after `migrate:fresh --seed`. It creates an announcement, so run it after `table-defaults.mjs`.
+   - `list-states.mjs` covers the Announcements tabs with their badge, the list query that the browser remembers across an edit, the Comments empty states, its post filter that searches the server with its chip, and a poll that keeps the selection, after `migrate:fresh --seed` and `examples/demo/e2e/list-states.sql`. It renames an announcement.
 
    Run one with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/<name>.mjs`.
 6. Stop only the server you started.

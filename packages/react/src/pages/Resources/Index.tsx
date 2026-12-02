@@ -23,10 +23,21 @@ type Props = {
     recordActions?: RecordActionStates;
     bulkActions?: BulkActionNames;
     query: TableQuery;
+    tabCounts?: Record<string, number> | null;
     canCreate: boolean;
 };
 
-export default function Index({ resource, records, can, recordUrls, recordActions, bulkActions, query }: Props) {
+export default function Index({
+    resource,
+    records,
+    can,
+    recordUrls,
+    recordActions,
+    bulkActions,
+    query,
+    tabCounts,
+    canCreate,
+}: Props) {
     return (
         <DataTable
             resource={resource}
@@ -36,6 +47,8 @@ export default function Index({ resource, records, can, recordUrls, recordAction
             recordActions={recordActions}
             bulkActions={bulkActions}
             query={query}
+            tabCounts={tabCounts}
+            canCreate={canCreate}
         />
     );
 }

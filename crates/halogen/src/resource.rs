@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 use crate::action::{ActionResult, BulkOutcome};
 use crate::form::FieldAccess;
 use crate::schema::{self, Icon};
-use crate::table::{FilterValue, MAX_FILTER_VALUES};
+use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
@@ -453,8 +453,8 @@ pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
     }
 }
 
-/// A table's search, sort, filters and page, read from a query string such as
-/// `?search=ann&sort=-name&filter[verified]=1&filter[status][]=draft&filter[status][]=review&page=2`.
+/// A table's search, sort, filters, tab and page, read from a query string such as
+/// `?search=ann&sort=-name&filter[verified]=1&filter[status][]=draft&filter[status][]=review&tab=mine&page=2`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableQuery {
@@ -464,7 +464,7 @@ pub struct TableQuery {
     pub page: Option<u64>,
     pub per_page: Option<u64>,
     /// The filters' values, by filter name: one for `filter[name]`, and a list for a repeated
-    /// `filter[name][]`, of at most [`MAX_FILTER_VALUES`] values.
+    /// `filter[name][]`, of at most [`MAX_FILTER_VALUES`] values, and the open tab under [`TAB`].
     pub filters: BTreeMap<String, FilterValue>,
 }
 
@@ -484,6 +484,9 @@ impl TableQuery {
                 }
                 "page" => table.page = value.parse().ok(),
                 "per_page" => table.per_page = value.parse().ok(),
+                TAB => {
+                    table.filters.insert(TAB.to_owned(), value.into());
+                }
                 key => {
                     let Some(name) = key.strip_prefix("filter[") else {
                         continue;

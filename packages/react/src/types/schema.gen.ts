@@ -1811,7 +1811,43 @@ maxSelectableRecords: number,
 /**
  * Whether the list leaves out the offer to select every matching record.
  */
-selectCurrentPageOnly?: boolean, };
+selectCurrentPageOnly?: boolean,
+/**
+ * The tabs above the list, each of which keeps the records it matches. The `tab` query string
+ * names the open one, and the first is open without it.
+ */
+tabs?: Array<TableTab>,
+/**
+ * Where the filters show. Without a layout, up to three show above the table, and more in a
+ * popover.
+ */
+filtersLayout?: FiltersLayout | null,
+/**
+ * What the list says when it has no records at all, rather than none that match.
+ */
+emptyStateHeading?: string | null, emptyStateDescription?: string | null, emptyStateIcon?: Icon | null,
+/**
+ * How often the list reloads its records, in milliseconds.
+ */
+pollingInterval?: number | null, };
+
+/**
+ * A tab above a list, which keeps the records that its filters match.
+ */
+export type TableTab = {
+/**
+ * The tab's value in the `tab` query string.
+ */
+name: string, label: string, icon?: Icon | null,
+/**
+ * Whether the tab shows how many records it keeps, which the list page's `tabCounts` holds.
+ */
+badgeCount?: boolean, };
+
+/**
+ * Where a table shows its filters.
+ */
+export type FiltersLayout = "dropdown" | "aboveContent";
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and
