@@ -244,7 +244,7 @@ impl PostResource {
 }
 
 /// The children of the post's category, which its subcategory is one of.
-async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<Item = (i64, String)>> {
+pub async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<Item = (i64, String)>> {
     let children = Category::query()
         .filter(Category::parent_id.eq(category))
         .order_by(Category::name.asc())

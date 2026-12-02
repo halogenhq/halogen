@@ -315,7 +315,7 @@ pub mod links {
             return Err(laravel::abort(404));
         }
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
-        let search = search(&request);
+        let search = query_value(&request, "search");
         Ok(Json(manager.linkable(&user, &action, search.as_deref()).await?))
     }
 
@@ -344,17 +344,18 @@ pub mod links {
     }
 }
 
-/// The `search` of a request's query string, when it has one.
-fn search(request: &Request) -> Option<String> {
+/// The value of `name` in a request's query string, such as its `search`, when it has one.
+fn query_value(request: &Request, name: &str) -> Option<String> {
     form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-        .find(|(name, _)| name == "search")
+        .find(|(key, _)| key == name)
         .map(|(_, value)| value.trim().to_owned())
         .filter(|value| !value.is_empty())
 }
 
-/// The options of a relationship select of a manager's form,
-/// `GET .../relations/{relation}/fields/{field}/options?search=..`, as a resource's form's are (see
-/// `field_options::index`).
+/// The options of a select of a manager's form that loads them,
+/// `GET .../relations/{relation}/fields/{field}/options`, as a resource's form's are (see
+/// `field_options::index`): a relationship select's for its `?search=..`, and those of a select whose
+/// options depend on another field's for that field's `?parent=..`.
 pub mod field_options {
     use super::*;
 
@@ -366,16 +367,24 @@ pub mod field_options {
     ) -> laravel::Result<Json<Vec<schema::SelectOption>>> {
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
         let (_, access) = manager.form_for(&user).await?;
-        if access.is_hidden(&field) || access.is_read_only(&field) {
+        if access.is_hidden(&field) {
             return Err(laravel::abort(403));
         }
         if !manager.relationships().iter().any(|(name, _)| *name == field) {
-            return Err(laravel::abort(404));
+            let parent = query_value(&request, "parent").map_or(Value::Null, Value::String);
+            return match manager.dependent_options(&field, parent).await? {
+                Some(options) => Ok(Json(options)),
+                None => Err(laravel::abort(404)),
+            };
+        }
+        // A read-only select shows its choice from the modal's option labels and never searches.
+        if access.is_read_only(&field) {
+            return Err(laravel::abort(403));
         }
         let Some(related) = panel.related(&user, &*manager, &field).await? else {
             return Err(laravel::abort(403));
         };
-        let search = search(&request);
+        let search = query_value(&request, "search");
         Ok(Json(
             manager
                 .relationship_options(&user, &field, related, search.as_deref())

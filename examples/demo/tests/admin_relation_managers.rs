@@ -4,7 +4,7 @@
 
 use app::admin::relation_managers::{PostsRelationManager, ReviewedPostsRelationManager, TagsRelationManager};
 use app::admin::resources::{PostResource, UserResource};
-use app::models::{Post, Tag, User};
+use app::models::{Category, Post, Tag, User};
 use halogen::Status;
 use halogen::action::{AssociateAction, AttachAction, DeleteAction, DetachAction, DissociateAction};
 use halogen::events::ActionRan;
@@ -429,5 +429,32 @@ async fn a_tag_the_user_may_not_update_is_neither_attached_nor_detached(app: App
         .collect();
     assert_eq!(linked, ["Rust"], "the join table is unchanged");
     events.assert_not_dispatched::<ActionRan>();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_managers_select_loads_the_options_of_another_fields_value(app: Application) -> laravel::Result<()> {
+    let owner = user("filer@example.test").await?;
+    let news = Category::create().name("News").slug("news").await?;
+    let releases = Category::create()
+        .name("Releases")
+        .slug("releases")
+        .parent_id(news.id)
+        .await?;
+    let options = |field: &str, parent: i64| {
+        app.get(format!(
+            "/admin/users/{}/relations/posts/fields/{field}/options?parent={parent}",
+            owner.id
+        ))
+        .acting_as(&owner)
+    };
+
+    let found = options("subcategory_id", news.id).await.json();
+    assert_eq!(
+        found,
+        json!([{ "value": releases.id.to_string(), "label": "Releases" }])
+    );
+    assert_eq!(options("subcategory_id", releases.id).await.json(), json!([]));
+    options("status", news.id).await.assert_status(404);
     Ok(())
 }
