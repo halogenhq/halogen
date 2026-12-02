@@ -34,6 +34,7 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes. CI f
 ## Framework rules
 
 - Never guess Laravel for Rust APIs from Laravel PHP. Get the docs for the resolved version with `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh` (`documentation.md` is the TOC). Source and rustdoc are under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-0.1.*/`.
+- Latest reference repos are cloned in `.claude/references/` (gitignored): Filament 5.x, 6.x and `feat/inertia-pages`, laravel-rust-framework 0.x, the Laravel React starter kit, Inertia 3.x, shadcn/ui, TanStack Table, Refine and React-Admin. Read and grep them before designing a feature. Refresh them with `git -C <dir> pull --depth 1`.
 - Never rely on remembered facts about external tools. Before using a version, API or feature of any dependency or reference project (Filament, npm packages, crates), verify it from primary sources: registries, GitHub, and the official docs for the latest version.
 - Never use `#[doc(hidden)]` or `__`-prefixed framework items.
 - `laravel-rust` is a caret dependency (`0.1.2`). CI tests the minimum version, the latest release and the `0.x` branch.
