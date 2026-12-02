@@ -83,7 +83,7 @@ mod tests {
     use super::*;
     use crate::components::field::field;
     use crate::tests::round_trip;
-    use crate::{BuiltinComponent, ColumnSpan, Component, Operation};
+    use crate::{Breakpoints, BuiltinComponent, ColumnSpan, Component, Operation};
 
     #[test]
     fn round_trips_and_converts_into_an_open_component() {
@@ -91,7 +91,7 @@ mod tests {
             field: FieldBase {
                 required: true,
                 hidden_on: vec![Operation::Edit],
-                column_span: Some(ColumnSpan::Full),
+                column_span: Breakpoints::all(ColumnSpan::Full),
                 ..field("password")
             },
             input_type: Some(TextInputType::Password),
@@ -105,7 +105,7 @@ mod tests {
             "label": "Label",
             "required": true,
             "hiddenOn": ["edit"],
-            "columnSpan": "full",
+            "columnSpan": { "default": "full" },
             "type": "password",
             "revealable": true,
             "maxLength": 72,

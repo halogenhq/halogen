@@ -100,7 +100,12 @@ export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabe
 /**
  * The create and edit form of a resource.
  */
-export type Form = { components: Array<Component>, };
+export type Form = {
+/**
+ * The columns that the form lays its components out in. Each spans all of them unless it sets
+ * its `columnSpan`.
+ */
+columns: Breakpoints<number>, components: Array<Component>, };
 
 /**
  * A form component, such as a field or a layout.
@@ -136,7 +141,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -159,7 +172,17 @@ requiredWhen?: Expr | null,
 disabledWhen?: Expr | null, };
 
 /**
- * How many grid columns a field spans: a number, or `"full"` for every column.
+ * A value that follows the width of the screen. Each value holds from its breakpoint up, until the
+ * next one sets another: `default` below `sm`, then Tailwind's `sm` (40rem), `md` (48rem), `lg`
+ * (64rem) and `xl` (80rem).
+ *
+ * A plain value converts into one that holds from `sm` up, which is how a grid of `columns(3)`
+ * keeps one column on phones.
+ */
+export type Breakpoints<T> = { default?: T, sm?: T, md?: T, lg?: T, xl?: T, };
+
+/**
+ * How many grid columns a component spans: a number, or `"full"` for every column.
  */
 export type ColumnSpan = number | "full";
 
@@ -220,7 +243,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -276,7 +307,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -329,7 +368,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -400,7 +447,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -451,7 +506,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -492,7 +555,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -550,7 +621,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -589,7 +668,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -623,7 +710,15 @@ name: string, label: string, hiddenOn?: Array<Operation>,
 /**
  * Text shown when the entry has no value, as on the create page.
  */
-placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
 
 /**
  * A titled group of components, which the user can collapse when it is `collapsible`. Its
@@ -641,17 +736,26 @@ collapsed?: boolean,
 /**
  * How many of its parent's grid columns the section spans. It defaults to all of them.
  */
-columnSpan?: ColumnSpan | null, children: Array<Component>, };
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the section starts at.
+ */
+columnStart?: Breakpoints<number>, children: Array<Component>, };
 
 /**
- * Lays out components in `columns` columns, on screens wide enough for them. Each component
- * spans one column unless it sets its `columnSpan`.
+ * Lays out components in as many columns as `columns` sets for the width of the screen, and in one
+ * column below its first breakpoint. Each component spans one column unless it sets its
+ * `columnSpan`.
  */
-export type Grid = { columns: number,
+export type Grid = { columns: Breakpoints<number>,
 /**
  * How many of its parent's grid columns the grid spans. It defaults to all of them.
  */
-columnSpan?: ColumnSpan | null, children: Array<Component>, };
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the grid starts at.
+ */
+columnStart?: Breakpoints<number>, children: Array<Component>, };
 
 /**
  * The list page of a resource.

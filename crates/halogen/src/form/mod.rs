@@ -28,7 +28,7 @@ use serde_json::{Map, Value};
 
 use crate::entries::Entry;
 use crate::schema;
-pub use crate::schema::Operation;
+pub use crate::schema::{Breakpoints, ColumnSpan, Operation};
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
 #[diagnostic::on_unimplemented(
@@ -71,18 +71,34 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 /// ))
 /// ```
 pub struct Form<M> {
+    columns: Breakpoints<u8>,
     components: Vec<Box<dyn FormComponent<M>>>,
 }
 
 impl<M: 'static> Form<M> {
     pub fn new() -> Self {
-        Self { components: Vec::new() }
+        Self {
+            columns: 2.into(),
+            components: Vec::new(),
+        }
     }
 
     /// Adds components after the ones the form already has. Pass a tuple to mix component types, or
     /// an array or `Vec` of one type.
-    pub fn components<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
+    pub fn components<K>(mut self, components: impl IntoComponents<dyn FormComponent<M>, K>) -> Self {
         self.components.extend(components.into_components());
+        self
+    }
+
+    /// Sets the columns that the form lays its components out in: two from the `sm` breakpoint up
+    /// unless set, and one below the first breakpoint that sets them. Each component spans all of
+    /// them unless it sets its `column_span`.
+    ///
+    /// ```ignore
+    /// form.columns(Breakpoints { md: Some(2), xl: Some(3), ..Breakpoints::default() })
+    /// ```
+    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+        self.columns = layouts::at_least_one(columns.into());
         self
     }
 
@@ -128,6 +144,7 @@ impl<M: 'static> Form<M> {
 
     pub fn to_schema(&self) -> schema::Form {
         schema::Form {
+            columns: self.columns,
             components: self.components.iter().map(|component| component.to_schema()).collect(),
         }
     }
@@ -139,15 +156,16 @@ impl<M: 'static> Default for Form<M> {
     }
 }
 
-/// Components that [`Form::components`] accepts: a tuple of components, or an array, `Vec` or iterator of
-/// one component type. `K` tells the two apart; Rust infers it.
+/// Components that [`Form::components`] and a layout's `schema` accept as boxed `C`s, such as
+/// `dyn FormComponent<M>`: a tuple of components, or an array, `Vec` or iterator of one component
+/// type. `K` tells the two apart; Rust infers it.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of form components for this model",
     label = "expected a tuple, array or `Vec` of fields bound to this form's model",
     note = "write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`"
 )]
-pub trait IntoComponents<M, K> {
-    fn into_components(self) -> Vec<Box<dyn FormComponent<M>>>;
+pub trait IntoComponents<C: ?Sized, K> {
+    fn into_components(self) -> Vec<Box<C>>;
 }
 
 /// Markers that tell the two shapes of a component list apart.
@@ -158,7 +176,9 @@ pub(crate) mod list {
     pub enum Tuple {}
 }
 
-impl<M: 'static, I: IntoIterator<Item = C>, C: FormComponent<M>> IntoComponents<M, (list::Iter, C)> for I {
+impl<M: 'static, I: IntoIterator<Item = C>, C: FormComponent<M>> IntoComponents<dyn FormComponent<M>, (list::Iter, C)>
+    for I
+{
     fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
         self.into_iter()
             .map(|component| Box::new(component) as Box<dyn FormComponent<M>>)
@@ -168,7 +188,9 @@ impl<M: 'static, I: IntoIterator<Item = C>, C: FormComponent<M>> IntoComponents<
 
 macro_rules! tuple_components {
     ($($c:ident),+) => {
-        impl<M: 'static, $($c: FormComponent<M>),+> IntoComponents<M, (list::Tuple, $($c),+)> for ($($c,)+) {
+        impl<M: 'static, $($c: FormComponent<M>),+> IntoComponents<dyn FormComponent<M>, (list::Tuple, $($c),+)>
+            for ($($c,)+)
+        {
             fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;
@@ -242,12 +264,12 @@ mod tests {
             })
         );
         assert_eq!(schema["components"][1]["label"], json!("Content"));
-        assert_eq!(schema["components"][1]["columnSpan"], json!("full"));
+        assert_eq!(schema["components"][1]["columnSpan"], json!({ "default": "full" }));
         assert_eq!(schema["components"][1]["nullable"], json!(true));
         assert_eq!(schema["components"][2]["type"], json!("password"));
         assert_eq!(schema["components"][2]["hiddenOn"], json!(["edit"]));
         assert_eq!(schema["components"][3]["component"], json!("Toggle"));
-        assert_eq!(schema["components"][3]["columnSpan"], json!(1));
+        assert_eq!(schema["components"][3]["columnSpan"], json!({ "sm": 1 }));
         assert_eq!(schema["components"][4]["label"], json!("Published at"));
         assert_eq!(
             schema["components"][5]["relationship"],
@@ -316,5 +338,17 @@ mod tests {
                 Box::new(TextInput::new(Post::TITLE)) as Box<dyn FormComponent<Post>>
             ]);
         assert_eq!(form.writable(Operation::Edit), ["published", "title"]);
+    }
+
+    #[test]
+    fn a_form_has_two_columns_from_sm_unless_set() {
+        let columns = |form: Form<Post>| serde_json::to_value(form.to_schema()).unwrap()["columns"].clone();
+        assert_eq!(columns(Form::new()), json!({ "sm": 2 }));
+        let responsive = Form::new().columns(Breakpoints {
+            default: Some(0),
+            lg: Some(3),
+            ..Breakpoints::default()
+        });
+        assert_eq!(columns(responsive), json!({ "default": 1, "lg": 3 }));
     }
 }

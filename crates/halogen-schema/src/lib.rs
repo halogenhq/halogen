@@ -90,6 +90,9 @@ pub struct Resource {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Form {
+    /// The columns that the form lays its components out in. Each spans all of them unless it sets
+    /// its `columnSpan`.
+    pub columns: Breakpoints<u8>,
     pub components: Vec<Component>,
 }
 
@@ -229,6 +232,7 @@ mod tests {
             record_route_key_name: "id".into(),
             record_title_attribute: Some("name".into()),
             form: Form {
+                columns: 2.into(),
                 components: vec![Component {
                     component: "TextInput".into(),
                     props: props(json!({
@@ -281,6 +285,7 @@ mod tests {
         assert_eq!(json["v"], json!(1));
         assert_eq!(json["pluralModelLabel"], json!("users"));
         assert_eq!(json["recordTitleAttribute"], json!("name"));
+        assert_eq!(json["form"]["columns"], json!({ "sm": 2 }));
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
         assert_eq!(json["table"]["columns"][0]["format"], json!("since"));
