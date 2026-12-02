@@ -19,12 +19,14 @@ pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
     Abilities, BoxFuture, EditRecord, IndexRecords, Labels, Resource, TableQuery, decode_key, edit_attributes,
-    index_attributes, parse_key, project,
+    index_attributes, parse_key,
 };
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.
 pub mod json {
+    /// For the row structs' `#[derive(Serialize)]`, as `#[serde(crate = "::halogen::json::serde")]`.
+    pub use serde;
     pub use serde::de::DeserializeOwned;
     pub use serde_json::{Map, to_value};
 
