@@ -176,7 +176,12 @@ async fn the_records_that_a_save_links_are_in_its_changes(app: Application) -> l
         .assert_redirect();
     assert_write_event::<RecordUpdated>(&events, |event| {
         event.key == json!(post.id)
-            && event.changes == [change("tags", json!([rust.id.to_string()]), json!([react.id.to_string()]))]
+            && event.changes
+                == [change(
+                    "tags",
+                    json!([rust.id.to_string()]),
+                    json!([react.id.to_string()]),
+                )]
     });
     Ok(())
 }

@@ -209,7 +209,10 @@ async fn a_relation_managers_steps_validate_without_writing(app: Application) ->
     let events = event::fake();
 
     // The create modal's steps, on the manager's `store` route.
-    assert_invalid(&step(posts.store(json!({ "title": "" })), &owner, "title").await, &["title"]);
+    assert_invalid(
+        &step(posts.store(json!({ "title": "" })), &owner, "title").await,
+        &["title"],
+    );
     assert_valid(&step(posts.store(json!({ "title": "Draft" })), &owner, "title").await);
 
     // The edit modal's steps, on its `update` route, where an older version is no conflict yet.
