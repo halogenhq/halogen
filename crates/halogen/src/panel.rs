@@ -124,7 +124,11 @@ impl<U> Clone for Panel<U> {
     }
 }
 
-/// A panel access rule that lets in every logged-in user.
+/// A panel access rule that lets in every logged-in user, for development only.
+///
+/// Every account that can log in reaches the panel, including one that anybody can register.
+/// Before you deploy, pass a policy method that decides who may use the panel instead, such as
+/// `AdminPolicy::view_panel` checking an `is_admin` column.
 pub fn any_user<U>(_user: &U) -> bool {
     true
 }
