@@ -5,8 +5,6 @@ use crate::models::{Category, Post, User};
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
-    // User::factory().count(10).create().await?;
-
     let user = create!(User::factory() {
         name: "Test User",
         email: "test@example.com",
