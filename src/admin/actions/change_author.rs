@@ -8,7 +8,7 @@ use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
 /// Hands a post over to another writer, chosen among the users that the post form's author select
-/// offers.
+/// offers, at most five times a minute for each post.
 #[derive(Action)]
 pub struct ChangeAuthor;
 
@@ -31,6 +31,7 @@ impl Action<PostResource> for ChangeAuthor {
             .modal_submit_action_label("Change author")
             .modal_icon(Icon::UserPen)
             .modal_width(ModalWidth::Medium)
+            .rate_limit(5)
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
