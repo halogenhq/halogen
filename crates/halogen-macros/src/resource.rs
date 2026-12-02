@@ -148,26 +148,6 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             let version = input.remove("version");
         }
     });
-    let check_version = version_check.then(|| {
-        quote! {
-            // Inside the write's transaction, the row stays locked until it ends, so that no other
-            // save comes between the check and the write.
-            if let ::core::option::Option::Some(version) = &version {
-                record = find_locked(user, key).await?;
-                let theirs = edit_record(self, &record)?;
-                let current = version_of(&record, &theirs);
-                if current != *version {
-                    let Value::Object(theirs) = theirs else {
-                        return ::core::result::Result::Err(::laravel::abort(500));
-                    };
-                    return ::core::result::Result::Ok(::halogen::Update::Conflict(::halogen::schema::Conflict {
-                        theirs,
-                        version: current,
-                    }));
-                }
-            }
-        }
-    });
     let version_fns = version_check.then(|| {
         quote! {
             /// The record's version token (D24), from its version column or `updated_at`, or else
@@ -368,6 +348,36 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     } else {
         (update_ability.clone(), quote!(update))
     };
+    // A save that sends a version always runs in a transaction, even with the panel's transactions
+    // off, since the row's lock lasts only until the transaction ends: without one, two saves from
+    // the same version could both pass the check.
+    let update_transactions = if version_check {
+        quote!(#database_transactions || version.is_some())
+    } else {
+        database_transactions.clone()
+    };
+    let check_version = version_check.then(|| {
+        quote! {
+            // Inside the write's transaction, the row stays locked until it ends, so that no other
+            // save comes between the check and the write. The locked row is authorized again, since
+            // a save that came first may have taken it out of the user's reach.
+            if let ::core::option::Option::Some(version) = &version {
+                record = find_locked(user, key).await?;
+                check_record(#update_ability, user, &record).await?.authorize()?;
+                let theirs = edit_record(self, &record)?;
+                let current = version_of(&record, &theirs);
+                if current != *version {
+                    let Value::Object(theirs) = theirs else {
+                        return ::core::result::Result::Err(::laravel::abort(500));
+                    };
+                    return ::core::result::Result::Ok(::halogen::Update::Conflict(::halogen::schema::Conflict {
+                        theirs,
+                        version: current,
+                    }));
+                }
+            }
+        }
+    });
 
     Ok(quote! {
         #block
@@ -1257,7 +1267,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         #take_version
                         let mut record = find(user, key).await?;
                         check_record(#update_ability, user, &record).await?.authorize()?;
-                        transaction(#database_transactions, async || {
+                        transaction(#update_transactions, async || {
                             #check_version
                             let form = validate(
                                 &self.form,

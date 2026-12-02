@@ -87,6 +87,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// write back. A resource overrides it with `#[halogen::resource(.., database_transactions = false)]`.
     ///
     /// A model event's listeners still run after the commit, unless marked `#[listener(at_dispatch)]`.
+    ///
+    /// An update that carries the edit page's version runs in a transaction either way, since the
+    /// version check locks the row until the write ends.
     pub fn database_transactions(mut self) -> Self {
         self.database_transactions = true;
         self

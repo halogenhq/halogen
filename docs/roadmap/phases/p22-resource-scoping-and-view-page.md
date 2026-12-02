@@ -50,7 +50,8 @@
 - **As built:**
   - An integer version column is declared with `version = Post::lock_version` rather than found by name. A macro can't tell whether the model has a `version` field, and a column found at run time has no typed setter, so nothing could increment it through the instance write. The declared column is type-checked, and each save increments it.
   - `Conflict` already lives in `halogen-schema`'s `flash.rs` (R2.1), so there is no `components/conflict.rs`. `Resource::update` returns `Update::{Saved, Conflict}`.
-  - A save without a `version` isn't checked, which leaves API clients and tests as they were. The check runs before validation, so a stale save gets the conflict rather than field errors. The lock holds only inside the panel's transaction.
+  - A save without a `version` isn't checked, which leaves API clients and tests as they were. The check runs before validation, so a stale save gets the conflict rather than field errors.
+  - A save that sends a version runs in a transaction even when the panel's transactions are off, since the row lock lasts only until the transaction ends. The locked row is authorized again before the check, since a save that came first may have taken it out of the user's reach.
   - The dialog is built on `ui/alert-dialog`, since the conflict must be resolved before the save goes on.
 
 **T22.5 notes**
