@@ -426,7 +426,7 @@ impl Error for SchemaError {}
 
 /// How messages name a field: its label, lowercased as Filament does, except for an acronym such
 /// as "ID".
-fn attribute(label: &str) -> String {
+pub(super) fn attribute(label: &str) -> String {
     let mut chars = label.chars();
     match (chars.next(), chars.next()) {
         (Some(first), second) if !second.is_some_and(char::is_uppercase) => {

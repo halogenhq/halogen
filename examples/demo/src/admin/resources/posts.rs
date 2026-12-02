@@ -73,6 +73,9 @@ impl PostResource {
                 .label("Author")
                 .required()
                 .hidden_on(Operation::Edit),
+            // Authors reach only their own user, so they can choose only themselves, but keep a
+            // reviewer that an editor chose.
+            Select::relationship(Post::reviewer_id, User::name).label("Reviewer"),
             TextInput::new(Post::title).required().max_length(255),
             Grid::new()
                 .columns(Breakpoints {

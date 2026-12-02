@@ -25,7 +25,9 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// those models' resources, which the panel authorizes.
 ///
 /// Every method that reads records reads only those of the resource's query scope, its optional
-/// `query` function: a key outside it is a `404`, as a key that no record has.
+/// `query` function: a key outside it is a `404`, as a key that no record has. A write's
+/// relationship select may only choose a record of the related model's resource's scope (see
+/// [`update`](Resource::update)).
 ///
 /// The writes take whether the panel wraps them in a database transaction, as
 /// [`Panel::database_transactions`](crate::Panel::database_transactions) sets it. A resource may
@@ -109,20 +111,30 @@ pub trait Resource<U>: Send + Sync + 'static {
     fn view_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
     /// The record of the edit page.
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
+    /// Creates a record from `input`. `related` holds the resources of the relationships' related
+    /// models, by foreign key column, as for [`update`](Self::update).
     fn store<'a>(
         &'a self,
         user: &'a U,
         input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, SavedRecord>;
     /// Updates the record from `input`. When the input carries the `version` that the edit page's
     /// record had, and the record's version has changed since, another save overtook it: nothing is
     /// written, and the result is the [`Update::Conflict`] to merge (D24).
+    ///
+    /// A relationship select whose column is in `related`, with the related model's resource, may
+    /// only choose a record of that resource's query scope for the user, whether or not the user
+    /// may list its records: any other value is a field error, and nothing is written. An update
+    /// may keep the value the record holds. Any other relationship select only needs its record to
+    /// exist.
     fn update<'a>(
         &'a self,
         user: &'a U,
         key: &'a str,
         input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, Update>;
     fn destroy<'a>(&'a self, user: &'a U, key: &'a str, database_transactions: bool) -> BoxFuture<'a, ()>;

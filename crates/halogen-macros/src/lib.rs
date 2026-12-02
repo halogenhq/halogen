@@ -44,8 +44,12 @@ use proc_macro::TokenStream;
 /// - Writes through the model's own setters, one per form field, so model hooks and events run.
 ///   Each field's column must be written as `Post::field`, as the first argument of the field's
 ///   constructor.
-/// - The fields' rules, with `unique` on the model's table and connection, and `exists` for each
-///   `Select::relationship(Post::user_id, User::name)` on the related model's key.
+/// - The fields' rules, with `unique` on the model's table and connection, and for each
+///   `Select::relationship(Post::user_id, User::name)`, `exists` on the related model's key. When
+///   the panel has a resource for the related model, the chosen record must also be in that
+///   resource's `query` scope for the user, whether or not the user may list it: a create or update
+///   that writes any other is a field error with the `exists` message, and writes nothing. A null
+///   value isn't checked, nor on an update the value that the record already holds.
 ///
 /// Arguments:
 ///
@@ -74,8 +78,9 @@ use proc_macro::TokenStream;
 /// columns (D25). An update that changes none dispatches nothing.
 ///
 /// An optional `fn query(query: Builder<Post>, user: &User) -> Builder<Post>` scopes every read:
-/// the list, its bulk delete, the View and edit pages, the writes, and the options of the
-/// relationships whose related model this resource manages. A record outside it is a `404`.
+/// the list, its bulk delete, the View and edit pages and the writes, where a record outside it is
+/// a `404`. It also bounds the relationships whose related model this resource manages: the options
+/// they offer, and the records their selects may write.
 ///
 /// Optional hooks run inside the write, and its transaction when the panel has one: `before_create(user)`,
 /// `after_create(record, user)`, and on an update `before_save(record, user)` and

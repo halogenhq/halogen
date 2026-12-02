@@ -217,6 +217,17 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
+    // A relationship select may only choose a record of the related model's resource's scope, which
+    // its title column labels.
+    let scoped_relationships = relationships.iter().map(|Relationship { key, related, title }| {
+        quote_spanned!(related.span()=>
+            (
+                ::laravel::model::Column::name(&ResourceModel::#key),
+                ::laravel::model::Column::name(&#related::#title),
+            )
+        )
+    });
+
     // Each relationship filter offers the records of the related model's resource that the user may
     // see, labelled by the title column, and no options to the users who may see none.
     let filter_relationship_options = table_relationships.iter().map(|Relationship { key, related, title }| {
@@ -1008,6 +1019,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 user: &#user,
                 record: ::core::option::Option<&ResourceModel>,
                 input: Map<String, Value>,
+                related: &[(&str, &dyn ::halogen::Resource<#user>)],
             ) -> ::laravel::Result<::halogen::form::FormInput> {
                 let rules = #rules #(#exists)*;
                 let unique = |column: &'static str| -> ::laravel::validation::Rule {
@@ -1028,8 +1040,20 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     },
                     ::core::option::Option::None => ::core::option::Option::None,
                 };
-                ::halogen::form::FormInput::validate(form, operation, input, stored.as_ref(), rules, &required(), unique)
-                    .await
+                let input = ::halogen::form::FormInput::validate(
+                    form,
+                    operation,
+                    input,
+                    stored.as_ref(),
+                    rules,
+                    &required(),
+                    unique,
+                )
+                .await?;
+                input
+                    .check_relationships(form, user, &[#(#scoped_relationships),*], related, stored.as_ref())
+                    .await?;
+                ::core::result::Result::Ok(input)
             }
 
             fn column(name: &str) -> ::laravel::db::Expr {
@@ -1225,6 +1249,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     &'a self,
                     user: &'a #user,
                     input: Map<String, Value>,
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::SavedRecord> {
                     ::std::boxed::Box::pin(async move {
@@ -1236,6 +1261,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                                 user,
                                 ::core::option::Option::None,
                                 input,
+                                related,
                             )
                             .await?;
                             #before_create
@@ -1261,6 +1287,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     user: &'a #user,
                     key: &'a str,
                     input: Map<String, Value>,
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::Update> {
                     ::std::boxed::Box::pin(async move {
@@ -1275,6 +1302,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                                 user,
                                 ::core::option::Option::Some(&record),
                                 input,
+                                related,
                             )
                             .await?;
                             #before_save

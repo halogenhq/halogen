@@ -184,6 +184,20 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
+    /// The resources of the related models of `resource`'s relationships that the panel has, by
+    /// foreign key column, whatever the user may see of them: their query scopes bound the records
+    /// a write may choose.
+    pub(crate) fn related_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
+        resource
+            .relationships()
+            .into_iter()
+            .filter_map(|(field, model)| {
+                let related = self.resources.iter().find(|r| r.model() == model)?;
+                Some((field, &**related))
+            })
+            .collect()
+    }
+
     /// The resource of the related model of `resource`'s relationship on `field`, when the panel
     /// has one whose policy allows `user` to `view_any`. None otherwise, and when `field` isn't a
     /// relationship of `resource`.
@@ -193,11 +207,12 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         resource: &dyn Resource<U>,
         field: &str,
     ) -> laravel::Result<Option<&dyn Resource<U>>> {
-        let Some((_, model)) = resource.relationships().into_iter().find(|(name, _)| *name == field) else {
-            return Ok(None);
-        };
-        match self.resources.iter().find(|r| r.model() == model) {
-            Some(related) if related.can_view_any(user).await? => Ok(Some(&**related)),
+        let related = self
+            .related_resources(resource)
+            .into_iter()
+            .find(|(name, _)| *name == field);
+        match related {
+            Some((_, related)) if related.can_view_any(user).await? => Ok(Some(related)),
             _ => Ok(None),
         }
     }

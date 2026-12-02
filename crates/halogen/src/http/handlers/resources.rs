@@ -73,9 +73,10 @@ pub async fn store<U: PanelUser>(
     Query(query): Query<StoreQuery>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Redirect> {
-    let stored = panel
-        .find(&slug)?
-        .store(&user, input, panel.database_transactions)
+    let resource = panel.find(&slug)?;
+    let related = panel.related_resources(&**resource);
+    let stored = resource
+        .store(&user, input, &related, panel.database_transactions)
         .await;
     respond(stored, panel.trans("resources.created", &[]), |saved| {
         match query.another {
@@ -183,9 +184,10 @@ pub async fn update<U: PanelUser>(
     Params((slug, key)): Params<(String, String)>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Redirect> {
-    let updated = panel
-        .find(&slug)?
-        .update(&user, &key, input, panel.database_transactions)
+    let resource = panel.find(&slug)?;
+    let related = panel.related_resources(&**resource);
+    let updated = resource
+        .update(&user, &key, input, &related, panel.database_transactions)
         .await;
     // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a
     // version or location change, and any other status that isn't a page opens its error modal.

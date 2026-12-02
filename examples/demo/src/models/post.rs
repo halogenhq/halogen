@@ -11,6 +11,8 @@ use crate::models::User;
 pub struct Post {
     pub id: i64,
     pub user_id: i64,
+    /// The user who reviews the post, among those the user resource's scope gives the writer.
+    pub reviewer_id: Option<i64>,
     pub title: String,
     pub slug: String,
     pub body: Option<String>,

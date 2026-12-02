@@ -266,3 +266,94 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
     assert_eq!(Post::find_or_fail(published.id).await?.title, "Out");
     Ok(())
 }
+
+#[laravel::test]
+async fn a_relationship_select_writes_only_a_record_of_the_related_resources_scope(
+    app: Application,
+) -> laravel::Result<()> {
+    let ann = create!(User::factory() { name: "Ann Author", email: "ann@author.test" }).await?;
+    let bob = create!(User::factory() { name: "Bob Editor" }).await?;
+    let anns = create!(Post::factory() { user: &ann, title: "Mine" }).await?;
+
+    // Ann reaches only her own user, so Bob, who exists, is no reviewer she may choose.
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": ann.id, "title": "Reviewed by Bob", "reviewer_id": bob.id }))
+        .acting_as(&ann)
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("reviewer_id", "The selected reviewer is invalid.")]);
+    app.assert_database_missing("posts", json!({ "title": "Reviewed by Bob" }))
+        .await;
+    app.halogen()
+        .update::<PostResource>(anns.id, json!({ "title": "Edited", "reviewer_id": bob.id.to_string() }))
+        .acting_as(&ann)
+        .submitted_from(&app.halogen().edit_url::<PostResource>(anns.id))
+        .await
+        .assert_redirect_back_with_errors(&["reviewer_id"]);
+    let reloaded = Post::find_or_fail(anns.id).await?;
+    assert_eq!((reloaded.title.as_str(), reloaded.reviewer_id), ("Mine", None));
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": ann.id, "title": "Reviewed by Ann", "reviewer_id": ann.id }))
+        .acting_as(&ann)
+        .await
+        .assert_redirect_contains("/edit");
+    app.assert_database_has("posts", json!({ "title": "Reviewed by Ann", "reviewer_id": ann.id }))
+        .await;
+
+    // An editor reaches every user.
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": bob.id, "title": "Reviewed by Ann too", "reviewer_id": ann.id }))
+        .acting_as(&bob)
+        .await
+        .assert_redirect_contains("/edit");
+    let bobs = Post::first_where(Post::title.eq("Reviewed by Ann too"))
+        .await?
+        .expect("created");
+    assert_eq!(bobs.reviewer_id, Some(ann.id));
+    let edit = app.halogen().edit_url::<PostResource>(bobs.id);
+    app.halogen()
+        .update::<PostResource>(bobs.id, json!({ "title": "Reviewed by Bob", "reviewer_id": bob.id }))
+        .acting_as(&bob)
+        .await
+        .assert_redirect_to(&edit);
+    assert_eq!(Post::find_or_fail(bobs.id).await?.reviewer_id, Some(bob.id));
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_update_keeps_a_relationship_outside_the_users_scope(app: Application) -> laravel::Result<()> {
+    let ann = create!(User::factory() { email: "ann@author.test" }).await?;
+    let bob = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &ann, title: "Mine", reviewer_id: Some(bob.id) }).await?;
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+
+    // The edit page sends back the reviewer an editor chose, which Ann can't choose herself.
+    for reviewer in [json!(bob.id), json!(bob.id.to_string())] {
+        app.halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Edited", "reviewer_id": reviewer }))
+            .acting_as(&ann)
+            .await
+            .assert_redirect_to(&edit);
+    }
+    let reloaded = Post::find_or_fail(post.id).await?;
+    assert_eq!(
+        (reloaded.title.as_str(), reloaded.reviewer_id),
+        ("Edited", Some(bob.id))
+    );
+
+    // Once cleared, the reviewer is no longer hers to keep.
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Edited", "reviewer_id": null }))
+        .acting_as(&ann)
+        .await
+        .assert_redirect_to(&edit);
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Edited", "reviewer_id": bob.id }))
+        .acting_as(&ann)
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["reviewer_id"]);
+    assert_eq!(Post::find_or_fail(post.id).await?.reviewer_id, None);
+    Ok(())
+}

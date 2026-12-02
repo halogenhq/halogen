@@ -28,7 +28,11 @@
   - The transaction wraps validate → `before_*` → write → `after_*` for creates and updates, and each delete, one transaction per record in a bulk delete. The policy check and the lookup run before it; T22.4's `lock_for_update` re-read goes inside.
   - Hooks are `before_create(user)`, `after_create(record, user)`, `before_save(record, user)` and `after_save(record, user)`, returning `laravel::Result<()>`, sync or `async`. `before_save` sees the record as stored.
   - An error halts the write. A client error other than `404` and `422`, such as `laravel::abort_with(409, "..")`, redirects back with its message as a danger toast, as a policy denial does. `InvalidInput` shows field errors; a server error stays an error page.
-  - Relationship options and filter options now come from the related model's resource (`Resource::record_options` and `record_option`), so they keep to its `query`. The `exists` rule of a relationship select still checks the whole related table; scoping it to the related resource is a follow-up.
+  - Relationship options and filter options come from the related model's resource (`Resource::record_options` and `record_option`), so they keep to its `query`.
+  - So do the writes. On create and update, the value a relationship select writes must be a record that the related model's resource returns for the user through `record_option`, whether or not the user may `view_any` it: the scope is the boundary, and `view_any` only hides the options. Any other value is a `422` on the field, with the `exists` rule's message and the field's label, and nothing is written.
+    - Only the values the operation writes are checked, after the fields' rules and before the `before_*` hooks, inside the write's transaction. A null value isn't checked, nor on update the value the record already holds, so a record that already points outside the user's scope stays editable.
+    - The handlers pass the related resources to `Resource::store` and `update`, by foreign key, as they pass them to `index_schema`. They come from `Panel::related_resources`, which finds them without the user's `view_any`.
+    - A related model without a resource in the panel has no scope, so the `exists` rule alone checks the value.
   - The list's `can` carries `view` (T22.2), so the table can link a row the user may view but not update to its View page.
 
 **T22.4 notes**
