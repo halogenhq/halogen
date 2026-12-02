@@ -315,11 +315,15 @@ An `ImageColumn` compiles only once `alt` describes its images or `decorative` s
 
 | Filter | Column types | Modifiers of its own |
 |---|---|---|
-| `TernaryFilter` | `bool` or `Option<bool>` on its value, any other `Option` on whether it is set | `placeholder`, `true_label`, `false_label` |
-| `SelectFilter` | The columns a `Select` can write | `options`, `placeholder` |
-| `SelectFilter::relationship(Post::user_id, User::name)` | A foreign key column | `placeholder` |
+| `TernaryFilter` | `bool` or `Option<bool>` on its value, any other `Option` on whether it is set | `placeholder`, `true_label`, `false_label`, `default(true)` |
+| `SelectFilter` | The columns a `Select` can write | `options`, `placeholder`, `multiple`, `searchable`, `has_empty_option`, `empty_option_label`, `default(value)` |
+| `SelectFilter::relationship(Post::user_id, User::name)` | A foreign key column | as `SelectFilter`, and `preload`: a searchable one searches the related records on the server as the user types |
+| `DateFilter` | `Timestamp`, `civil::Date`, or an `Option` of one | none: it keeps the records from one day, until another, or both, as `filter[created_at]=2026-01-01..2026-01-31` |
+| `QueryFilter::new("mine")` | None: the resource's `#[filter("mine")]` method | `toggle`, `default()` |
 
-Every filter also has `name`, the key it reads as `filter[name]` in the URL, and `label`.
+Every filter also has `name`, the key it reads as `filter[name]` in the URL, and `label`. A filter's `default` filters the list while its URL sets no filter, as when it first opens. Up to three filters show above the table, and more in a Filters popover, unless `.filters_layout(FiltersLayout::AboveContent)` or `FiltersLayout::Dropdown` says where. Each active filter shows a chip that removes it, beside a Reset.
+
+`.tabs([Tab::new("all"), Tab::new("published").filter(Post::published, true).badge_count()])` puts tabs above the list, read from `?tab=`; the first is open without one, and `badge_count` counts a tab's records in a table that pages by number. `.empty_state_heading(..)`, `.empty_state_description(..)` and `.empty_state_icon(..)` set what a list without records says beside its create button, and a search or filter that matches nothing offers a Reset instead. `.poll(Duration::from_secs(30))` reloads the records while the list is open, keeping the selection. The browser remembers each list's last search, filters, tab and page, which a visit back to the list without them, such as from the sidebar or after a save, returns to.
 
 Tables page by number, with a total, and offer 10, 25, 50 or 100 rows per page. Call `.cursor_paginate()` on the table for previous and next pages only, which stay fast on large tables and never count the rows. In a cursor-paginated table, make only columns that never hold `NULL` sortable.
 
