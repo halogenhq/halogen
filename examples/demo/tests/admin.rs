@@ -209,11 +209,15 @@ async fn users_are_listed_with_search_sort_filter_and_pages(app: Application) ->
     let ann = create!(User::factory() { name: "Ann", email: "ann@example.com" }).await?;
     create!(User::factory() { name: "Annie", email: "annie@example.com" }).await?;
     let anna = create!(User::factory().unverified() { name: "Anna", email: "anna@example.com" }).await?;
+    // Between "Anna" and "Ann" by name, so that "Ann" is on the second page of ten.
+    for n in 0..9 {
+        create!(User::factory() { name: format!("Ann {n}"), email: format!("ann{n}@example.com") }).await?;
+    }
 
     app.halogen()
         .search("ann")
         .sort("-name")
-        .query([("per_page", "2"), ("page", "1")])
+        .query([("page", "1")])
         .index::<UserResource>()
         .acting_as(&admin)
         .await
@@ -223,7 +227,7 @@ async fn users_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .assert_table_filter_exists("verified")
         .assert_can_see_table_records([anna.id])
         .assert_can_not_see_table_records([ann.id, admin.id])
-        .assert_count_table_records(3)
+        .assert_count_table_records(12)
         .equals("records.data.0.name", "Annie")
         .equals("records.data.1.name", "Anna")
         .missing("records.data.0.password")
@@ -1035,9 +1039,16 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
-async fn pages_hold_ten_records_unless_asked_and_at_most_a_hundred(app: Application) -> laravel::Result<()> {
+async fn pages_hold_ten_records_unless_asked_for_an_offered_size(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
-    for (asked, per_page) in [(None, 10), (Some(25), 25), (Some(500), 100), (Some(0), 1)] {
+    for (asked, per_page) in [
+        (None, 10),
+        (Some(25), 25),
+        (Some(100), 100),
+        (Some(7), 10),
+        (Some(500), 10),
+        (Some(0), 10),
+    ] {
         app.halogen()
             .query(asked.map(|asked| ("per_page", asked)))
             .index::<UserResource>()
@@ -1074,10 +1085,16 @@ async fn cursor_paginated_tables_page_by_cursor(app: Application) -> laravel::Re
     for (name, slug) in [("Beta", "beta"), ("Alpha", "alpha"), ("Gamma", "gamma")] {
         Category::create().name(name).slug(slug).await?;
     }
+    // Between "Beta" and "Gamma" by name, so that "Gamma" is on the second page of ten.
+    for n in 1..=8 {
+        Category::create()
+            .name(format!("Delta {n}"))
+            .slug(format!("delta-{n}"))
+            .await?;
+    }
     let page = |cursor: Option<String>| {
         app.halogen()
             .sort("name")
-            .query([("per_page", "2")])
             .query(cursor.map(|cursor| ("cursor", cursor)))
             .index::<CategoryResource>()
             .acting_as(&admin)
@@ -1088,7 +1105,7 @@ async fn cursor_paginated_tables_page_by_cursor(app: Application) -> laravel::Re
 
     let first = page(None).await.assert_halogen();
     first
-        .has_count("records.data", 2)
+        .has_count("records.data", 10)
         .assert_can_see_table_records(["alpha", "beta"])
         .equals("records.data.0.name", "Alpha")
         .equals("records.prev_cursor", json!(null))
@@ -1103,7 +1120,7 @@ async fn cursor_paginated_tables_page_by_cursor(app: Application) -> laravel::Re
     page(cursor(&second, "records.prev_cursor"))
         .await
         .assert_halogen()
-        .has_count("records.data", 2)
+        .has_count("records.data", 10)
         .equals("records.data.0.name", "Alpha");
     Ok(())
 }
@@ -1177,12 +1194,7 @@ async fn all_matching_records_of_a_cursor_table_are_bulk_deleted(app: Applicatio
             .slug(format!("category-{n}"))
             .await?;
     }
-    let first = app
-        .halogen()
-        .query([("per_page", "2")])
-        .index::<CategoryResource>()
-        .acting_as(&admin)
-        .await;
+    let first = app.halogen().index::<CategoryResource>().acting_as(&admin).await;
     let cursor = first
         .assert_halogen()
         .prop("records.next_cursor")
@@ -1257,11 +1269,17 @@ async fn bulk_deletions_of_all_records_need_view_any(app: Application) -> larave
 async fn bulk_deletions_are_capped(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
 
+    let other = User::factory().create().await?;
+
     app.halogen()
-        .call_bulk_action::<UserResource, DeleteBulkAction>(1..=1001, ())
+        .call_bulk_action::<UserResource, DeleteBulkAction>((1_000_001..=1_001_000).chain([other.id]), ())
         .acting_as(&admin)
+        .from("/admin/users")
+        .follow_redirects()
         .await
-        .assert_unprocessable();
+        .assert_halogen()
+        .assert_notified(Status::Danger, "Select at most 1000 records at once.");
+    app.assert_database_has("users", json!({ "id": other.id })).await;
     Ok(())
 }
 
@@ -1302,26 +1320,10 @@ async fn a_failing_delete_is_skipped_and_the_rest_go_through(app: Application) -
 }
 
 #[laravel::test]
-async fn a_page_past_the_last_shows_the_last_page(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    User::factory().count(11).create().await?;
-
-    app.halogen()
-        .query([("page", 9)])
-        .index::<UserResource>()
-        .acting_as(&admin)
-        .await
-        .assert_halogen()
-        .equals("records.current_page", 2)
-        .has_count("records.data", 2);
-    Ok(())
-}
-
-#[laravel::test]
 async fn records_that_sort_alike_appear_on_exactly_one_page(app: Application) -> laravel::Result<()> {
     let admin = create!(User::factory() { name: "Same" }).await?;
     let mut expected = vec![admin.id];
-    for _ in 0..4 {
+    for _ in 0..24 {
         expected.push(create!(User::factory() { name: "Same" }).await?.id);
     }
     let ids = |page: &AssertableHalogenPage| -> Vec<i64> {
@@ -1338,7 +1340,6 @@ async fn records_that_sort_alike_appear_on_exactly_one_page(app: Application) ->
         let response = app
             .halogen()
             .sort("name")
-            .query([("per_page", "2")])
             .query([("page", page)])
             .index::<UserResource>()
             .acting_as(&admin)
@@ -1349,7 +1350,7 @@ async fn records_that_sort_alike_appear_on_exactly_one_page(app: Application) ->
     assert_eq!(seen, expected);
 
     let mut expected = Vec::new();
-    for _ in 0..5 {
+    for _ in 0..25 {
         expected.push(create!(Post::factory() { user: &admin, title: "Same" }).await?.id);
     }
     let mut seen = Vec::new();
@@ -1358,7 +1359,6 @@ async fn records_that_sort_alike_appear_on_exactly_one_page(app: Application) ->
         let page = app
             .halogen()
             .sort("-title")
-            .query([("per_page", "2")])
             .query([("cursor", &cursor)])
             .index::<PostResource>()
             .acting_as(&admin)

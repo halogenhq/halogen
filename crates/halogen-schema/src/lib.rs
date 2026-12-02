@@ -156,6 +156,19 @@ pub struct Table {
     /// search input.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub searchable: bool,
+    /// The page sizes that the per-page selector offers, the only ones a request may ask for.
+    #[serde(default)]
+    pub pagination_page_options: Vec<u64>,
+    /// The page size of a request that asks for none, or for one that isn't offered.
+    #[serde(default)]
+    pub default_pagination_page_option: u64,
+    /// The most records that a bulk action runs on. The list offers to select every matching
+    /// record only when they are no more.
+    #[serde(default)]
+    pub max_selectable_records: u64,
+    /// Whether the list leaves out the offer to select every matching record.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub select_current_page_only: bool,
 }
 
 /// The column a table is sorted by when its query asks for no sort, and the direction.
@@ -294,6 +307,10 @@ mod tests {
                 }),
                 create_another: true,
                 searchable: true,
+                pagination_page_options: vec![10, 25, 50],
+                default_pagination_page_option: 25,
+                max_selectable_records: 1000,
+                select_current_page_only: true,
             },
         }
     }
@@ -320,6 +337,10 @@ mod tests {
         );
         assert_eq!(json["table"]["createAnother"], json!(true));
         assert_eq!(json["table"]["searchable"], json!(true));
+        assert_eq!(json["table"]["paginationPageOptions"], json!([10, 25, 50]));
+        assert_eq!(json["table"]["defaultPaginationPageOption"], json!(25));
+        assert_eq!(json["table"]["maxSelectableRecords"], json!(1000));
+        assert_eq!(json["table"]["selectCurrentPageOnly"], json!(true));
         assert!(
             serde_json::to_value(Table::default())
                 .unwrap()

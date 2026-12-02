@@ -113,20 +113,24 @@ async fn the_list_sorts_by_the_authors_name(app: Application) -> laravel::Result
 #[laravel::test]
 async fn the_cursor_pages_through_posts_sorted_by_author(app: Application) -> laravel::Result<()> {
     let editor = create!(User::factory() { name: "Eve Editor", email: "eve@example.test" }).await?;
-    for (name, title) in [("Carol", "By Carol"), ("Alice", "By Alice"), ("Bob", "By Bob")] {
+    // Alice's nine posts and Bob's fill the first page of ten.
+    for (name, title, posts) in [("Carol", "By Carol", 1), ("Alice", "By Alice", 9), ("Bob", "By Bob", 1)] {
         let author = create!(User::factory() { name: name }).await?;
-        create!(Post::factory() { user: &author, title: title }).await?;
+        for _ in 0..posts {
+            create!(Post::factory() { user: &author, title: title }).await?;
+        }
     }
 
     let first = app
         .halogen()
         .sort("user__name")
-        .query([("per_page", "2")])
         .index::<PostResource>()
         .acting_as(&editor)
         .await
         .assert_halogen();
-    assert_eq!(titles(&first), ["By Alice", "By Bob"]);
+    let mut expected = vec!["By Alice"; 9];
+    expected.push("By Bob");
+    assert_eq!(titles(&first), expected);
     let cursor = first
         .prop("records.next_cursor")
         .and_then(Value::as_str)
@@ -135,7 +139,7 @@ async fn the_cursor_pages_through_posts_sorted_by_author(app: Application) -> la
     let second = app
         .halogen()
         .sort("user__name")
-        .query([("per_page", "2"), ("cursor", cursor.as_str())])
+        .query([("cursor", cursor.as_str())])
         .index::<PostResource>()
         .acting_as(&editor)
         .await

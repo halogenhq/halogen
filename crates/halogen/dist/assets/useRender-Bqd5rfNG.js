@@ -1,1 +1,0 @@
-import{c as e}from"./button-CvSt1Pmn.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};

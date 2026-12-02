@@ -15,6 +15,7 @@ use serde_json::{Map, Value};
 use crate::action::{ActionResult, BulkOutcome};
 use crate::form::FieldAccess;
 use crate::schema::{self, Icon};
+use crate::table::{FilterValue, MAX_FILTER_VALUES};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
@@ -453,7 +454,7 @@ pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
 }
 
 /// A table's search, sort, filters and page, read from a query string such as
-/// `?search=ann&sort=-name&filter[verified]=1&page=2`.
+/// `?search=ann&sort=-name&filter[verified]=1&filter[status][]=draft&filter[status][]=review&page=2`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableQuery {
@@ -462,7 +463,9 @@ pub struct TableQuery {
     pub descending: bool,
     pub page: Option<u64>,
     pub per_page: Option<u64>,
-    pub filters: BTreeMap<String, String>,
+    /// The filters' values, by filter name: one for `filter[name]`, and a list for a repeated
+    /// `filter[name][]`, of at most [`MAX_FILTER_VALUES`] values.
+    pub filters: BTreeMap<String, FilterValue>,
 }
 
 impl TableQuery {
@@ -482,8 +485,21 @@ impl TableQuery {
                 "page" => table.page = value.parse().ok(),
                 "per_page" => table.per_page = value.parse().ok(),
                 key => {
-                    if let Some(column) = key.strip_prefix("filter[").and_then(|k| k.strip_suffix(']')) {
-                        table.filters.insert(column.to_owned(), value.to_owned());
+                    let Some(name) = key.strip_prefix("filter[") else {
+                        continue;
+                    };
+                    if let Some(name) = name.strip_suffix("][]") {
+                        let entry = table.filters.entry(name.to_owned());
+                        let values = entry.or_insert_with(|| FilterValue::Many(Vec::new()));
+                        match values {
+                            FilterValue::Many(values) if values.len() < MAX_FILTER_VALUES => {
+                                values.push(value.to_owned());
+                            }
+                            FilterValue::Many(_) => {}
+                            one => *one = FilterValue::Many(vec![value.to_owned()]),
+                        }
+                    } else if let Some(name) = name.strip_suffix(']') {
+                        table.filters.insert(name.to_owned(), value.into());
                     }
                 }
             }
@@ -658,6 +674,19 @@ mod tests {
         assert!(query.descending);
         assert_eq!(query.page, Some(2));
         assert_eq!(query.per_page, None);
-        assert_eq!(query.filters.get("verified").map(String::as_str), Some("1"));
+        assert_eq!(query.filters.get("verified"), Some(&"1".into()));
+    }
+
+    #[test]
+    fn a_repeated_filter_key_holds_a_list() {
+        let query = TableQuery::parse(
+            "filter%5Bstatus%5D%5B%5D=draft&filter[status][]=&filter[status][]=published&filter[mine]=1&filter[x]=1&filter[x][]=2",
+        );
+        assert_eq!(query.filters["status"], ["draft", "published"].into());
+        assert_eq!(query.filters["mine"], "1".into());
+        assert_eq!(query.filters["x"], ["2"].into());
+
+        let many = "filter[id][]=1&".repeat(MAX_FILTER_VALUES + 5);
+        assert_eq!(TableQuery::parse(&many).filters["id"].values().len(), MAX_FILTER_VALUES);
     }
 }

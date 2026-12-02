@@ -4,7 +4,9 @@ use halogen::form::{
     Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
     Toggle, field,
 };
-use halogen::table::{Breakpoint, IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{
+    Breakpoint, FilterValue, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn,
+};
 use halogen::{Color, Icon};
 use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
@@ -29,6 +31,12 @@ impl PostResource {
     /// Authors reach only their own posts: anyone else's is a 404 to them.
     fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
         query.when(user.is_author(), |query| query.filter(Post::user_id.eq(user.id)))
+    }
+
+    /// The "My posts" toggle: the posts the user wrote.
+    #[filter("mine")]
+    fn mine(query: Builder<Post>, user: &User, _value: &FilterValue) -> Builder<Post> {
+        query.filter(Post::user_id.eq(user.id))
     }
 
     async fn before_create(user: &User) -> laravel::Result<()> {
@@ -212,6 +220,8 @@ impl PostResource {
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::published_at).name("scheduled"),
                 SelectFilter::relationship(Post::user_id, User::name).label("Author"),
+                SelectFilter::new(Post::status).options(STATUSES),
+                QueryFilter::new("mine").label("My posts").toggle(),
             ))
             .cursor_paginate()
             .searchable([Post::id])

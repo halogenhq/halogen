@@ -1113,7 +1113,24 @@ createAnother?: boolean,
  * Whether the table can be searched: it has a column to search in. Otherwise the page shows no
  * search input.
  */
-searchable?: boolean, };
+searchable?: boolean,
+/**
+ * The page sizes that the per-page selector offers, the only ones a request may ask for.
+ */
+paginationPageOptions: Array<number>,
+/**
+ * The page size of a request that asks for none, or for one that isn't offered.
+ */
+defaultPaginationPageOption: number,
+/**
+ * The most records that a bulk action runs on. The list offers to select every matching
+ * record only when they are no more.
+ */
+maxSelectableRecords: number,
+/**
+ * Whether the list leaves out the offer to select every matching record.
+ */
+selectCurrentPageOnly?: boolean, };
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and
