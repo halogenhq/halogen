@@ -1,6 +1,6 @@
 # P27: Field behaviour, field authorization and validation
 
-- **Status:** review
+- **Status:** done
 - **Effort:** 5 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 

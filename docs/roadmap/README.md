@@ -75,15 +75,15 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [R5](phases/r5-clean-tree-sweep.md) | Clean-tree sweep: dead, redundant, incorrect or superseded code, deps and docs (D36) | M2 | R1 | done |
 | [S5](phases/s5-typed-relations-spike.md) | Typed relations spike: decides the relationship form (D21) | M2 | R2 | done |
 | [P6](phases/p6-more-fields.md) | Remaining fields and layout | M3 | P5, R4 | done |
-| [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3 | P5, R4 (T7.3) | review |
-| [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3 | P7, R2, P22 | review |
+| [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3 | P5, R4 (T7.3) | done |
+| [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3 | P7, R2, P22 | done |
 | [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3 | P8, P22 | todo |
 | [P10](phases/p10-test-helpers.md) | Test helpers | M3 | P5, R3 | in progress |
 | [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3 | R1, R2, R4 | done |
 | [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3 | R2, R4 | todo |
-| [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3 | R3, P22, S5 | review |
+| [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3 | R3, P22, S5 | done |
 | [P25](phases/p25-table-filters-and-pagination.md) | Table filters, pagination and list states | M3 | R3 | todo |
-| [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3 | R4 | review |
+| [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3 | R4 | done |
 | [P28](phases/p28-relationship-and-choice-inputs.md) | Relationship and choice inputs | M3 | R4, P22 | todo |
 | [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3 | R4, P27 | todo |
 | [P30](phases/p30-file-upload.md) | FileUpload | M3 | R4, P22 | todo |

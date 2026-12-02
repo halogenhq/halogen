@@ -1,7 +1,7 @@
 # P8: Actions and modals
 
 - **Milestone:** M3
-- **Status:** review
+- **Status:** done
 - **Depends on:** P7, R2, P22 (write events and typed URLs)
 - **Effort:** about 10 d
 

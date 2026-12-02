@@ -1,6 +1,6 @@
 # P24: Table columns and search
 
-- **Status:** review
+- **Status:** done
 - **Effort:** 6 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 

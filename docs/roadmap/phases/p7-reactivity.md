@@ -1,7 +1,7 @@
 # P7: Field conditions and dependent options
 
 - **Milestone:** M3
-- **Status:** review
+- **Status:** done
 - **Depends on:** P5; T7.3 also depends on R4
 
 Visibility, required and disabled state are evaluated in the browser without a server round trip. The server evaluates the same expressions when validating. Filament expresses this with JavaScript strings (`hiddenJs`) that its server ignores. Halogen uses one typed expression on both sides (D23), so `visible_when`, `required_when`, `disabled_when` and `derive_from` are Halogen's own names.
