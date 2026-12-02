@@ -1,0 +1,39 @@
+use halogen::form::{DateTimePicker, Form, Radio, TextInput, Toggle, field};
+use halogen::table::{BooleanColumn, DateColumn, Table, TextColumn};
+
+use crate::models::{Announcement, AnnouncementPolicy};
+
+#[halogen::resource(model = Announcement, policy = AnnouncementPolicy, navigation_icon = "megaphone", record_title_attribute = "title")]
+impl AnnouncementResource {
+    /// The create page starts with the defaults of `audience` and `pinned`, which disable `team`
+    /// and require `pinned_until`. A create that leaves them out gets the same defaults, so the
+    /// same conditions hold.
+    fn form(form: Form<Announcement>) -> Form<Announcement> {
+        form.schema((
+            TextInput::new(Announcement::title).required().max_length(255),
+            Radio::new(Announcement::audience)
+                .options([("everyone", "Everyone"), ("team", "One team")])
+                .default("everyone")
+                .inline(),
+            TextInput::new(Announcement::team)
+                .max_length(255)
+                .required_when(field(Announcement::audience).eq("team"))
+                .disabled_when(field(Announcement::audience).eq("everyone")),
+            Toggle::new(Announcement::pinned)
+                .default(true)
+                .on_label("Pinned to the top"),
+            DateTimePicker::new(Announcement::pinned_until)
+                .required_when(field(Announcement::pinned).is_true())
+                .helper_text("When the announcement stops being pinned."),
+        ))
+    }
+
+    fn table(table: Table<Announcement>) -> Table<Announcement> {
+        table.columns((
+            TextColumn::new(Announcement::title).sortable().searchable(),
+            TextColumn::new(Announcement::team),
+            BooleanColumn::new(Announcement::pinned),
+            DateColumn::new(Announcement::pinned_until),
+        ))
+    }
+}

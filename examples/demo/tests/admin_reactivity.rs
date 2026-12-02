@@ -1,5 +1,5 @@
-use app::admin::resources::PostResource;
-use app::models::{Post, User};
+use app::admin::resources::{AnnouncementResource, PostResource};
+use app::models::{Announcement, Post, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -102,5 +102,65 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
     let republished = Post::find_or_fail(post.id).await?;
     assert!(republished.published);
     assert_eq!(republished.published_at, None, "a shown field writes its value");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_create_disables_a_field_by_the_default_of_a_field_it_leaves_out(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+
+    app.halogen()
+        .store::<AnnouncementResource>(json!({ "title": "For everyone", "team": "Ops", "pinned": false }))
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/admin/announcements");
+    let everyone = Announcement::first_where(Announcement::title.eq("For everyone"))
+        .await?
+        .expect("the announcement was created");
+    assert_eq!(everyone.audience, "everyone", "the audience has its default");
+    assert_eq!(
+        everyone.team, None,
+        "the default disables the team, so it isn't written"
+    );
+
+    app.halogen()
+        .store::<AnnouncementResource>(
+            json!({ "title": "For Ops", "audience": "team", "team": "Ops", "pinned": false }),
+        )
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/admin/announcements");
+    let ops = Announcement::first_where(Announcement::title.eq("For Ops"))
+        .await?
+        .expect("the announcement was created");
+    assert_eq!(ops.team.as_deref(), Some("Ops"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_create_requires_a_field_by_the_default_of_a_field_it_leaves_out(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let store = |input| app.halogen().store::<AnnouncementResource>(input).acting_as(&admin);
+
+    store(json!({ "title": "Pinned" }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["pinned_until"]);
+    app.assert_database_missing("announcements", json!({ "title": "Pinned" }))
+        .await;
+
+    store(json!({ "title": "Pinned", "pinned_until": "2026-12-31T00:00:00Z" }))
+        .await
+        .assert_redirect_to("/admin/announcements");
+    let pinned = Announcement::first_where(Announcement::title.eq("Pinned"))
+        .await?
+        .expect("the announcement was created");
+    assert!(pinned.pinned, "the toggle has its default");
+    let until: Timestamp = "2026-12-31T00:00:00Z".parse().expect("a valid timestamp");
+    assert_eq!(pinned.pinned_until, Some(until));
+
+    store(json!({ "title": "Unpinned", "pinned": false }))
+        .await
+        .assert_redirect_to("/admin/announcements");
     Ok(())
 }
