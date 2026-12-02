@@ -1,7 +1,7 @@
 # P5: Generator, install command, docs, release 0.1.0
 
 - **Milestone:** M1
-- **Status:** in progress
+- **Status:** done (2026-12-02). v0.1.0 is prepared and awaits the maintainer's publish.
 - **Depends on:** P3, P4
 - **Effort:** 4–6 d
 - **Branch:** `phase/P5`
@@ -21,7 +21,7 @@
   - Never overwrite without `--force`.
 - **Acceptance:** run in `examples/demo` for a new `Tag` model, the generated resource compiles and passes a smoke test.
 
-### T5.2 `halogen:install` (lane B): todo
+### T5.2 `halogen:install` (lane B): done
 
 - **Owns:** `crates/halogen/src/console/install.rs`
 - **Do:** scaffold `src/admin/mod.rs` (the panel), `src/policies/admin.rs` (`AdminPolicy::view_panel`), and the provider line in `src/app.rs`, or print the exact snippet when the file can't be edited safely. The command is idempotent.
@@ -33,7 +33,7 @@
 - **Do:** cover install, panel and policy, the first resource, fields and columns available in v0.1, customisation limits, the versioning policy (caret on laravel-rust, schema `v`), and contributing (Node only for `packages/react`).
 - **Acceptance:** a newcomer follows only the README and gets a working panel. Verify this by running the steps in a scratch copy of the skeleton.
 
-## Wave 2: release preparation (maintainer publishes)
+## Wave 2: release preparation (maintainer publishes): done
 
 - Bump to `0.1.0`.
 - Write `CHANGELOG.md`.

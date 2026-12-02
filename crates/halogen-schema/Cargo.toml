@@ -1,6 +1,6 @@
 [package]
 name = "halogen-schema"
-description = "Versioned UI schema types for the Halogen admin panel. Under development; not ready for use."
+description = "Versioned UI schema types for the Halogen admin panel."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true

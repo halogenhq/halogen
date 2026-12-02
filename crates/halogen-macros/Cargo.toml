@@ -1,6 +1,6 @@
 [package]
 name = "halogen-macros"
-description = "Procedural macros for the Halogen admin panel. Under development; not ready for use."
+description = "Procedural macros for the Halogen admin panel."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
