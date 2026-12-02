@@ -127,8 +127,6 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
         case 'Toggle':
         case 'Checkbox':
             return value === true;
-        case 'DatePicker':
-            return typeof value === 'string' && value !== '' ? value.slice(0, 10) : null;
         case 'DateTimePicker':
             return typeof value === 'string' && value !== '' ? value : null;
         case 'Hidden':

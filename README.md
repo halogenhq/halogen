@@ -220,11 +220,11 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex` |
 | `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>`, where it chooses several options | `options`, `default`, `searchable` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key column. The second column labels the options and is searched. | `searchable` |
-| `Radio` | Any column a form can write, except a list | `options`, `default`, `inline` |
+| `Radio` | Any column a form can write, except a list | `options`, `descriptions`, `default`, `inline`; on a `bool` column, `boolean` |
 | `Toggle` | `bool` | `default`, `on_icon`, `off_icon`, `on_color`, `off_color`, `inline` |
-| `Checkbox` | `bool` | `default`, `accepted` |
-| `DateTimePicker` | `Timestamp` or `Option<Timestamp>` | |
-| `DatePicker` | `civil::Date` or `Option<civil::Date>` | `default`, `min_date`, `max_date` |
+| `Checkbox` | `bool` | `default`, `accepted`, `declined` |
+| `DateTimePicker` | `Timestamp` or `civil::Date`, or an `Option` of one | `without_time`, `default`, `min_date`, `max_date` |
+| `DatePicker` | As `DateTimePicker`, which it is: `DatePicker::new(col)` is `DateTimePicker::new(col).without_time()` | As `DateTimePicker` |
 | `Hidden` | Any column a form can write | `default` |
 
 Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and panics with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex` and the input types are also checked in the browser.

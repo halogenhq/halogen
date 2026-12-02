@@ -725,7 +725,8 @@ async fn date_pickers_write_dates_within_their_bounds(app: Application) -> larav
         .await
         .assert_halogen();
     let starts = create.form_field("starts_on");
-    assert_eq!(starts["component"], "DatePicker");
+    assert_eq!(starts["component"], "DateTimePicker");
+    assert_eq!(starts["withoutTime"], true);
     assert_eq!(starts["minDate"], "2020-01-01");
     assert_eq!(starts["required"], false);
 
@@ -990,5 +991,115 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
     }
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!((post.status.as_str(), post.published), ("review", true));
+    Ok(())
+}
+
+#[laravel::test]
+async fn radios_describe_their_options_and_write_booleans(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    assert_eq!(
+        create.form_field("visibility")["descriptions"],
+        json!({ "members": "Readers who are signed in.", "private": "Only you." })
+    );
+    let comments = create.form_field("comments_enabled");
+    assert_eq!(comments["component"], "Radio");
+    assert_eq!(comments["label"], "Comments");
+    assert_eq!(comments["boolean"], true);
+    assert_eq!(comments["default"], true);
+    assert_eq!(
+        comments["options"],
+        json!([{ "value": "true", "label": "Yes" }, { "value": "false", "label": "No" }])
+    );
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Open" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_contains("/edit");
+    app.assert_database_has("posts", json!({ "title": "Open", "comments_enabled": true }))
+        .await;
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Closed", "comments_enabled": false }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_contains("/edit");
+    let post = Post::first_where(Post::title.eq("Closed")).await?.expect("created");
+    assert!(!post.comments_enabled);
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.comments_enabled", false);
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    for invalid in [json!("maybe"), json!("true"), json!(1), json!(null)] {
+        app.halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Closed", "comments_enabled": invalid }))
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await
+            .assert_redirect_back_with_errors(&["comments_enabled"]);
+    }
+    assert!(!Post::find_or_fail(post.id).await?.comments_enabled);
+
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Closed", "comments_enabled": true }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+    assert!(Post::find_or_fail(post.id).await?.comments_enabled);
+    Ok(())
+}
+
+#[laravel::test]
+async fn declined_checkboxes_must_be_left_unchecked(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let sponsored = create.form_field("sponsored");
+    assert_eq!(sponsored["component"], "Checkbox");
+    assert_eq!(sponsored["default"], false);
+    assert_eq!(sponsored["hiddenOn"], json!(["edit"]));
+    assert!(sponsored.get("accepted").is_none());
+
+    let create_url = app.halogen().create_url::<PostResource>();
+    let rejected = app
+        .halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Sponsored", "sponsored": true }))
+        .acting_as(&author)
+        .submitted_from(&create_url)
+        .await;
+    rejected
+        .assert_redirect_back_with_errors(&["sponsored"])
+        .assert_invalid_messages(&[("sponsored", "must be declined")]);
+    app.assert_database_missing("posts", json!({ "title": "Sponsored" }))
+        .await;
+
+    for (title, input) in [("Unsponsored", json!(false)), ("Left out", Value::Null)] {
+        let mut post = json!({ "user_id": author.id, "title": title });
+        if !input.is_null() {
+            post["sponsored"] = input;
+        }
+        app.halogen()
+            .store::<PostResource>(post)
+            .acting_as(&author)
+            .await
+            .assert_redirect_contains("/edit");
+        app.assert_database_has("posts", json!({ "title": title, "sponsored": false }))
+            .await;
+    }
     Ok(())
 }

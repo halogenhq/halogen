@@ -11,6 +11,7 @@ use crate::schema;
 pub struct Checkbox<M> {
     field: Field,
     accepted: bool,
+    declined: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -25,6 +26,7 @@ impl<M> Checkbox<M> {
         Self {
             field,
             accepted: false,
+            declined: false,
             model: PhantomData,
         }
     }
@@ -37,10 +39,40 @@ impl<M> Checkbox<M> {
 
     /// Requires the box to be checked, both in the browser and through the `accepted` rule, such as
     /// for agreeing to terms.
+    ///
+    /// # Panics
+    ///
+    /// When the box is [`declined`](Self::declined), so that the panel fails to boot.
+    #[track_caller]
     pub fn accepted(mut self) -> Self {
+        let name = self.field.name();
+        assert!(
+            !self.declined,
+            "the `{name}` checkbox can't be both accepted and declined"
+        );
         if !self.accepted {
             self.accepted = true;
             self.field.rules_mut().add(Rule::accepted());
+        }
+        self
+    }
+
+    /// Requires the box to be left unchecked, through the `declined` rule. The browser has no
+    /// constraint for that, so only the server checks it.
+    ///
+    /// # Panics
+    ///
+    /// When the box is [`accepted`](Self::accepted), so that the panel fails to boot.
+    #[track_caller]
+    pub fn declined(mut self) -> Self {
+        let name = self.field.name();
+        assert!(
+            !self.accepted,
+            "the `{name}` checkbox can't be both accepted and declined"
+        );
+        if !self.declined {
+            self.declined = true;
+            self.field.rules_mut().add(Rule::declined());
         }
         self
     }
@@ -57,10 +89,14 @@ field!(Checkbox);
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    use laravel::validation::ValidationError;
+    use serde_json::{Value, json};
 
     use super::*;
-    use crate::form::FormComponent;
+    use crate::form::{Form, FormComponent, Operation};
     use crate::model_column::fixtures::Post;
 
     #[test]
@@ -84,5 +120,38 @@ mod tests {
         assert_eq!(rules, [format!("{:?}", Rule::accepted())]);
         let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&terms)).unwrap();
         assert_eq!(schema["accepted"], json!(true));
+    }
+
+    #[test]
+    fn a_declined_checkbox_must_be_unchecked() {
+        let declined = Checkbox::new(Post::PUBLISHED).declined().declined();
+        let rules: Vec<_> = declined.field.rules().iter().map(|rule| format!("{rule:?}")).collect();
+        assert_eq!(rules, [format!("{:?}", Rule::declined())]);
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&declined)).unwrap();
+        assert!(schema.get("accepted").is_none());
+
+        let form = Form::<Post>::new().components((declined,));
+        let errors = |value: Value| {
+            let Value::Object(input) = json!({ "published": value }) else {
+                unreachable!()
+            };
+            let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+            let mut validation = pin!(rules.validate(&input));
+            match validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+                Poll::Ready(Ok(_)) => Vec::new(),
+                Poll::Ready(Err(ValidationError::Invalid(invalid))) => {
+                    invalid.errors().values().flatten().cloned().collect()
+                }
+                outcome => panic!("validation didn't run: {outcome:?}"),
+            }
+        };
+        assert!(errors(json!(false)).is_empty());
+        assert_eq!(errors(json!(true)), ["The published field must be declined."]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `published` checkbox can't be both accepted and declined")]
+    fn a_checkbox_is_either_accepted_or_declined() {
+        let _ = Checkbox::new(Post::PUBLISHED).accepted().declined();
     }
 }

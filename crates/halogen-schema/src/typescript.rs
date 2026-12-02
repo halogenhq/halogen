@@ -82,7 +82,6 @@ fn generate() -> String {
         DateTimePicker,
         Checkbox,
         Radio,
-        DatePicker,
         Hidden,
         TextEntry,
         Section,

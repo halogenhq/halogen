@@ -35,6 +35,11 @@ pub struct Post {
     /// `import` otherwise.
     #[default]
     pub source: String,
+    #[default]
+    pub comments_enabled: bool,
+    /// Always `false`: the post form declines sponsored posts.
+    #[default]
+    pub sponsored: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

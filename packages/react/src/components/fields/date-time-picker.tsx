@@ -6,15 +6,15 @@ import type { DateTimePicker, FieldProps } from '@/types';
 
 /**
  * An instant shows in the browser's local time, next to the name of its time zone at that time, and is an ISO
- * string in UTC in the store. A date without a time is the same `YYYY-MM-DD` on both sides, and an empty input is
- * `null`.
+ * string in UTC in the store. A date without a time, which is what a date picker writes, is the same `YYYY-MM-DD` on
+ * both sides, and an empty input is `null`. An instant's bounds are the start and the end of their dates in UTC.
  *
  * The store keeps the record's own value until the user changes the input, so that saving another field keeps the
  * stored precision.
  */
 export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, label, required, helperText, withoutTime } = component;
+    const { name, label, required, helperText, withoutTime, minDate, maxDate } = component;
     const wire = typeof value === 'string' ? value : '';
     const show = (instant: string) => (withoutTime ? date(instant) : local(instant));
     const [input, setInput] = useState(() => show(wire));
@@ -37,6 +37,8 @@ export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
                     name={name}
                     type={withoutTime ? 'date' : 'datetime-local'}
                     step={withoutTime ? undefined : 1}
+                    min={minDate ? (withoutTime ? minDate : local(`${minDate}T00:00:00Z`)) : undefined}
+                    max={maxDate ? (withoutTime ? maxDate : local(`${maxDate}T23:59:59Z`)) : undefined}
                     required={required}
                     disabled={disabled}
                     value={input}
