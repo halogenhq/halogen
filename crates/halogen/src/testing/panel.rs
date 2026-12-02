@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use crate::action::{Action, ActionName, BulkAction};
+use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, RELATION, prop_name};
 use crate::resource::key_segment;
 use crate::{ModelResource, Resource};
 
@@ -177,6 +178,29 @@ impl<'a, U> TestPanel<'a, U> {
         self.bulk_action::<R, A>(json!({ "all": true, "input": input_map(A::NAME, input) }))
     }
 
+    /// Requests to the relation manager `M` on the edit page of the record of `R` whose route key is
+    /// `key`: `relation_manager::<UserResource, PostsRelationManager>(user.id)`.
+    pub fn relation_manager<R, M>(&self, key: impl Display) -> TestRelationManager<'a, U>
+    where
+        R: Resource<U> + Default,
+        M: ManagesRelation<U> + Default,
+    {
+        let relation = M::default().relationship();
+        let record = format!(
+            "{}/{}/{}",
+            self.path,
+            R::default().slug(),
+            key_segment(&key.to_string())
+        );
+        TestRelationManager {
+            app: self.app,
+            relation,
+            record,
+            query: String::new(),
+            user: PhantomData,
+        }
+    }
+
     #[track_caller]
     fn bulk_action<R: Resource<U> + Default, A: ActionName>(&self, body: Value) -> TestRequest {
         let path = format!("/bulk-actions/{}", A::NAME);
@@ -205,5 +229,170 @@ fn input_map(action: &str, input: impl Serialize) -> Map<String, Value> {
         Ok(Value::Object(input)) => input,
         Ok(_) => Map::new(),
         Err(error) => panic!("the input of `{action}` doesn't serialize: {error}"),
+    }
+}
+
+/// Requests to a relation manager of a record, such as
+/// `app.halogen().relation_manager::<UserResource, PostsRelationManager>(user.id)`, which each
+/// return the framework's `TestRequest`. The page's requests carry the manager's table state in its
+/// namespace, as `posts[search]`, which [`search`](Self::search), [`sort`](Self::sort) and
+/// [`filter`](Self::filter) add.
+pub struct TestRelationManager<'a, U> {
+    app: &'a Application,
+    relation: &'static str,
+    /// The path of the owner record, such as `/admin/users/1`.
+    record: String,
+    query: String,
+    user: PhantomData<fn() -> U>,
+}
+
+impl<U> Clone for TestRelationManager<'_, U> {
+    fn clone(&self) -> Self {
+        Self {
+            app: self.app,
+            relation: self.relation,
+            record: self.record.clone(),
+            query: self.query.clone(),
+            user: PhantomData,
+        }
+    }
+}
+
+impl<U> TestRelationManager<'_, U> {
+    /// Adds the manager's table state to the page's query string, under its namespace: `[("page", 2)]`
+    /// is `posts[page]=2`, and `[("filter[status]", "draft")]` is `posts[filter][status]=draft`.
+    pub fn query<K: AsRef<str>, V: Display>(mut self, pairs: impl IntoIterator<Item = (K, V)>) -> Self {
+        let mut query = form_urlencoded::Serializer::new(std::mem::take(&mut self.query));
+        for (key, value) in pairs {
+            let key = key.as_ref();
+            let (name, rest) = key.split_once('[').map_or((key, ""), |(name, rest)| (name, rest));
+            let rest = if rest.is_empty() {
+                String::new()
+            } else {
+                format!("[{rest}")
+            };
+            query.append_pair(&format!("{}[{name}]{rest}", self.relation), &value.to_string());
+        }
+        self.query = query.finish();
+        self
+    }
+
+    /// Searches the manager's table: `posts[search]=…`.
+    pub fn search(self, search: &str) -> Self {
+        self.query([("search", search)])
+    }
+
+    /// Sorts the manager's table, as `sort("-title")`.
+    pub fn sort(self, column: &str) -> Self {
+        self.query([("sort", column)])
+    }
+
+    /// Sets the manager's filter `name`: `posts[filter][name]=value`.
+    pub fn filter(self, name: &str, value: impl Display) -> Self {
+        self.query([(format!("filter[{name}]"), value)])
+    }
+
+    /// The edit page's prop that holds the manager's table, such as `relationManager:posts`.
+    pub fn prop(&self) -> String {
+        prop_name(self.relation)
+    }
+
+    /// The edit page's URL with the manager's tab open, `?relation=posts`, which sends its table with
+    /// the page, and with its table state.
+    pub fn page_url(&self) -> String {
+        self.page_url_with(&format!("{RELATION}={}", self.relation))
+    }
+
+    /// Visits the edit page with the manager's tab open, which sends its table with the page.
+    #[track_caller]
+    pub fn page(&self) -> TestRequest {
+        self.app.get(self.page_url())
+    }
+
+    /// Reloads the manager's table alone, as its tab's `<WhenVisible>` does: an Inertia partial reload
+    /// of the edit page, whose URL doesn't name the open tab, for the panel's asset `version`, which a
+    /// page's `page().version` holds.
+    #[track_caller]
+    pub fn reload(&self, version: &str) -> TestRequest {
+        self.app
+            .get(self.page_url_with(""))
+            .header("x-inertia", "true")
+            .header("x-inertia-version", version)
+            .header("x-inertia-partial-component", "Halogen/Resources/Edit")
+            .header("x-inertia-partial-data", self.prop())
+    }
+
+    /// Creates a related record from the form's `input`, as the create modal does.
+    #[track_caller]
+    pub fn store(&self, input: impl Serialize) -> TestRequest {
+        self.app.post(self.url("")).json(input)
+    }
+
+    /// Fetches the edit modal's record, whose route key is `key`.
+    #[track_caller]
+    pub fn edit(&self, key: impl Display) -> TestRequest {
+        self.app.get(self.url(&format!("/{}", key_segment(&key.to_string()))))
+    }
+
+    /// Updates the related record whose route key is `key` from the form's `input`.
+    #[track_caller]
+    pub fn update(&self, key: impl Display, input: impl Serialize) -> TestRequest {
+        self.app
+            .patch(self.url(&format!("/{}", key_segment(&key.to_string()))))
+            .json(input)
+    }
+
+    /// Runs the row action `A`, such as `DetachAction`, on the related record whose route key is `key`.
+    #[track_caller]
+    pub fn call_action<A: ManagerRecordAction>(&self, key: impl Display) -> TestRequest {
+        let path = format!("/{}/actions/{}", key_segment(&key.to_string()), A::ACTION.name());
+        self.app.post(self.url(&path)).json(json!({}))
+    }
+
+    /// Runs the header action `A`, `AttachAction` or `AssociateAction`, on the records whose keys are
+    /// `keys`, as its modal does.
+    #[track_caller]
+    pub fn link<A: ManagerHeaderAction>(&self, keys: impl IntoIterator<Item = impl Display>) -> TestRequest {
+        let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
+        self.app
+            .post(self.url(&format!("/actions/{}", A::ACTION.name())))
+            .json(json!({ "records": keys }))
+    }
+
+    /// Fetches the records that the header action `A` may link, whose title contains `search`.
+    #[track_caller]
+    pub fn linkable<A: ManagerHeaderAction>(&self, search: &str) -> TestRequest {
+        let search = form_urlencoded::Serializer::new(String::new())
+            .append_pair("search", search)
+            .finish();
+        self.app.get(self.url(&format!(
+            "/actions/{}/fields/{LINKED}/options?{search}",
+            A::ACTION.name()
+        )))
+    }
+
+    /// Fetches the options of the relationship select on `field` of the manager's form, whose title
+    /// contains `search`.
+    #[track_caller]
+    pub fn options(&self, field: &str, search: &str) -> TestRequest {
+        let search = form_urlencoded::Serializer::new(String::new())
+            .append_pair("search", search)
+            .finish();
+        self.app.get(self.url(&format!("/fields/{field}/options?{search}")))
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("{}/relations/{}{path}", self.record, self.relation)
+    }
+
+    fn page_url_with(&self, open: &str) -> String {
+        let query: Vec<&str> = [open, &self.query]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect();
+        match query.is_empty() {
+            true => format!("{}/edit", self.record),
+            false => format!("{}/edit?{}", self.record, query.join("&")),
+        }
     }
 }

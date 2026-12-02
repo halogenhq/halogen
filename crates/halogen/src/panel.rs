@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::fmt::Display;
 use std::sync::Arc;
 
@@ -144,7 +145,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// technology names a control by its label, so a control without one can't be told apart. And
     /// when a relationship select of an action's modal has none of the same column and title in the
     /// form, whose records it chooses among.
-    pub fn resource<R: Resource<U>>(mut self, resource: R) -> Self {
+    pub fn resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
         let schema = resource.schema();
         let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
         let unlabeled = unlabeled(&schema);
@@ -195,6 +196,11 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
+    /// The panel's resource of the model whose `TypeId` is `model`.
+    pub(crate) fn resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources.iter().find(|resource| resource.model() == model)
+    }
+
     /// The resources of the related models of `resource`'s relationships that the panel has, by
     /// foreign key column, whatever the user may see of them: their query scopes bound the records
     /// a write may choose.
@@ -240,7 +246,23 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         app.routing().routes(move |route| crate::routes::routes(route, &panel));
     }
 
+    /// Fails, naming the resource and the relation, when a relation manager manages a model that the
+    /// panel has no resource for, since that resource scopes and authorizes the manager's records.
     async fn boot(&self, _app: &Container) -> laravel::Result<()> {
+        for resource in &self.resources {
+            for manager in resource.relation_managers() {
+                let manager = manager.manager();
+                if self.resource_of(manager.related_model()).is_none() {
+                    return Err(laravel::Error::msg(format!(
+                        "the `{}` resource's relation manager of `{}` manages records of a model that the panel has \
+                         no resource for: add that model's resource, whose query scope and policy the manager's \
+                         records keep to",
+                        resource.slug(),
+                        manager.relationship(),
+                    )));
+                }
+            }
+        }
         self.translator.panel_locale(self.locale).map(drop)
     }
 }

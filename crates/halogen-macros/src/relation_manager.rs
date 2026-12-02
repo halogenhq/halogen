@@ -1,0 +1,813 @@
+use proc_macro2::{Span, TokenStream};
+use quote::{quote, quote_spanned};
+use syn::ext::IdentExt;
+use syn::meta::ParseNestedMeta;
+use syn::parse::Parser;
+use syn::visit::{self, Visit};
+use syn::{Expr, ExprLit, GenericArgument, Ident, ImplItem, ItemImpl, Lit, LitBool, LitStr, Path, PathArguments, Type};
+
+use crate::args::Args;
+use crate::resource::{self, Context, Mode};
+
+/// What a relation manager adds to a resource of its related model: the relation it manages, and
+/// the built-in actions whose code depends on the relation's kind.
+pub struct Manager {
+    /// The model that owns the related records: `User` in `User::posts`.
+    pub owner: Path,
+    /// The relation: `posts`.
+    pub relation: Ident,
+    /// The related model's column that holds the owner's key, which associating and dissociating
+    /// write: `user_id` in `foreign_key = Post::user_id`.
+    pub foreign_key: Option<Ident>,
+    /// Where `header_actions` and `record_actions` name `AttachAction`, `DetachAction`,
+    /// `AssociateAction` and `DissociateAction`, whose code only a relation of their kind compiles.
+    pub uses: Uses,
+}
+
+#[derive(Default)]
+pub struct Uses {
+    pub attach: Option<Span>,
+    pub detach: Option<Span>,
+    pub associate: Option<Span>,
+    pub dissociate: Option<Span>,
+}
+
+const USAGE: &str = "expected `#[halogen::relation_manager(relationship = User::posts)]`";
+
+pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+    let block: ItemImpl = syn::parse2(item)?;
+    let manager = resource::self_type(&block, "#[halogen::relation_manager]", "PostsRelationManager")?;
+    let model = table_model(&block, manager)?;
+    let (args, manager) = parse(args, model, &block)?;
+    resource::generate(args, block, Some(manager))
+}
+
+/// The related model, which `table(table: Table<Post>)` names.
+fn table_model(block: &ItemImpl, manager: &Ident) -> syn::Result<Path> {
+    let table = block.items.iter().find_map(|item| match item {
+        ImplItem::Fn(function) if function.sig.ident == "table" => Some(function),
+        _ => None,
+    });
+    let missing = || {
+        syn::Error::new_spanned(
+            manager,
+            "`#[halogen::relation_manager]` needs `fn table(table: Table<Post>) -> Table<Post>` in this `impl`, typed by \
+             the related model",
+        )
+    };
+    let table = table.ok_or_else(missing)?;
+    let Some(syn::FnArg::Typed(input)) = table.sig.inputs.first() else {
+        return Err(missing());
+    };
+    let Type::Path(path) = &*input.ty else {
+        return Err(missing());
+    };
+    let last = path.path.segments.last().ok_or_else(missing)?;
+    let PathArguments::AngleBracketed(arguments) = &last.arguments else {
+        return Err(missing());
+    };
+    match arguments.args.first() {
+        Some(GenericArgument::Type(Type::Path(model))) if last.ident == "Table" => Ok(model.path.clone()),
+        _ => Err(missing()),
+    }
+}
+
+fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Args, Manager)> {
+    let (mut relationship, mut user, mut version, mut foreign_key): (Option<Path>, _, Option<Path>, Option<Path>) =
+        (None, None, None, None);
+    let (mut without_projection, mut without_version_check) = (false, false);
+    let (mut icon, mut database_transactions) = (None, None);
+    let mut strings: [(&str, Option<LitStr>); 4] = [
+        ("label", None),
+        ("model_label", None),
+        ("plural_model_label", None),
+        ("record_title_attribute", None),
+    ];
+    let parser = syn::meta::parser(|meta: ParseNestedMeta| {
+        let set = |slot: &mut Option<Path>, meta: &ParseNestedMeta| -> syn::Result<()> {
+            if slot.is_some() {
+                return Err(meta.error("duplicate argument"));
+            }
+            *slot = Some(meta.value()?.parse()?);
+            Ok(())
+        };
+        for (name, slot) in [
+            ("relationship", &mut relationship),
+            ("user", &mut user),
+            ("version", &mut version),
+            ("foreign_key", &mut foreign_key),
+        ] {
+            if meta.path.is_ident(name) {
+                return set(slot, &meta);
+            }
+        }
+        if meta.path.is_ident("icon") {
+            if icon.is_some() {
+                return Err(meta.error("duplicate argument"));
+            }
+            let value: Expr = meta.value()?.parse()?;
+            if let Expr::Lit(ExprLit { lit: Lit::Str(_), .. }) = value {
+                return Err(syn::Error::new_spanned(
+                    value,
+                    "`icon` takes an `Icon`, such as `icon = Icon::Newspaper`",
+                ));
+            }
+            icon = Some(value);
+            return Ok(());
+        }
+        if meta.path.is_ident("database_transactions") {
+            let value: LitBool = meta
+                .value()?
+                .parse()
+                .map_err(|_| meta.error("`database_transactions` takes `true` or `false`"))?;
+            database_transactions = Some(value.value);
+            return Ok(());
+        }
+        for (name, flag) in [
+            ("without_projection", &mut without_projection),
+            ("without_version_check", &mut without_version_check),
+        ] {
+            if meta.path.is_ident(name) {
+                if !meta.input.is_empty() && !meta.input.peek(syn::Token![,]) {
+                    return Err(meta.error(format!("`{name}` takes no value")));
+                }
+                *flag = true;
+                return Ok(());
+            }
+        }
+        for (name, slot) in &mut strings {
+            if meta.path.is_ident(name) {
+                if slot.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                *slot = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
+        }
+        Err(meta.error(
+            "unknown argument; expected `relationship`, `user`, `label`, `icon`, `model_label`, `plural_model_label`, \
+             `record_title_attribute`, `foreign_key`, `without_projection`, `database_transactions`, `version` or \
+             `without_version_check`",
+        ))
+    });
+    parser.parse2(tokens)?;
+
+    let relationship =
+        relationship.ok_or_else(|| syn::Error::new(Span::call_site(), format!("missing `relationship`: {USAGE}")))?;
+    let mut owner = relationship.clone();
+    let relation = match owner.segments.pop().map(|pair| pair.into_value()) {
+        Some(segment) if !owner.segments.is_empty() => segment.ident,
+        _ => {
+            return Err(syn::Error::new_spanned(
+                &relationship,
+                "`relationship` is the owner model's relation method, such as `relationship = User::posts`",
+            ));
+        }
+    };
+    owner.segments.pop_punct();
+    let model_ident = &model.segments.last().expect("a path has a segment").ident;
+    let foreign_key = match foreign_key {
+        Some(column) => match &column.segments.iter().collect::<Vec<_>>()[..] {
+            [.., model, column] if model.ident == *model_ident => Some(column.ident.clone()),
+            _ => {
+                return Err(syn::Error::new_spanned(
+                    column,
+                    format!(
+                        "`foreign_key` is the column of `{model_ident}` that holds the owner's key, such as `{model_ident}::user_id`"
+                    ),
+                ));
+            }
+        },
+        None => None,
+    };
+    if let (Some(version), true) = (&version, without_version_check) {
+        return Err(syn::Error::new_spanned(
+            version,
+            "`version` names the column that versions the records, which `without_version_check` doesn't check: \
+             remove one of them",
+        ));
+    }
+
+    let uses = uses(block);
+    let [label, model_label, plural_model_label, record_title_attribute] = strings.map(|(_, value)| value);
+    for (span, name) in [
+        (uses.associate, "AssociateAction"),
+        (uses.dissociate, "DissociateAction"),
+    ] {
+        if let (Some(span), None) = (span, &foreign_key) {
+            return Err(syn::Error::new(
+                span,
+                format!(
+                    "`{name}` writes the related records' foreign key: name it, as in \
+                     `#[halogen::relation_manager(relationship = .., foreign_key = {model_ident}::user_id)]`"
+                ),
+            ));
+        }
+    }
+    for (span, name) in [(uses.attach, "AttachAction"), (uses.associate, "AssociateAction")] {
+        if let (Some(span), None) = (span, &record_title_attribute) {
+            return Err(syn::Error::new(
+                span,
+                format!(
+                    "`{name}` searches the records to link by their title: add `record_title_attribute = \"title\"`"
+                ),
+            ));
+        }
+    }
+    let args = Args {
+        model,
+        policy: None,
+        user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
+        slug: None,
+        model_label,
+        plural_model_label,
+        navigation_label: Some(label.unwrap_or_else(|| LitStr::new(&headline(&relation), relation.span()))),
+        navigation_icon: icon,
+        record_title_attribute,
+        without_projection,
+        view: false,
+        database_transactions,
+        version,
+        without_version_check,
+    };
+    Ok((
+        args,
+        Manager {
+            owner,
+            relation,
+            foreign_key,
+            uses,
+        },
+    ))
+}
+
+/// A relation's name in title case, as its tab's label: `reviewed_posts` is "Reviewed Posts".
+fn headline(relation: &Ident) -> String {
+    relation
+        .unraw()
+        .to_string()
+        .split('_')
+        .filter(|word| !word.is_empty())
+        .map(|word| {
+            let mut chars = word.chars();
+            chars
+                .next()
+                .map(|first| first.to_uppercase().chain(chars).collect::<String>())
+                .unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Where `header_actions` and `record_actions` name the actions that depend on the relation's kind.
+fn uses(block: &ItemImpl) -> Uses {
+    struct Finder(Uses);
+
+    impl<'ast> Visit<'ast> for Finder {
+        fn visit_path(&mut self, path: &'ast Path) {
+            if let Some(last) = path.segments.last() {
+                let span = Some(last.ident.span());
+                match last.ident.to_string().as_str() {
+                    "AttachAction" => self.0.attach = self.0.attach.or(span),
+                    "DetachAction" => self.0.detach = self.0.detach.or(span),
+                    "AssociateAction" => self.0.associate = self.0.associate.or(span),
+                    "DissociateAction" => self.0.dissociate = self.0.dissociate.or(span),
+                    _ => {}
+                }
+            }
+            visit::visit_path(self, path);
+        }
+    }
+
+    let mut finder = Finder(Uses::default());
+    for item in &block.items {
+        if let ImplItem::Fn(function) = item
+            && ["header_actions", "record_actions"].contains(&function.sig.ident.to_string().as_str())
+        {
+            finder.visit_block(&function.block);
+        }
+    }
+    finder.0
+}
+
+/// The labels of a relation manager: the related model's, with its tab's label as the navigation
+/// label.
+pub fn labels(args: &Args, model: &str) -> TokenStream {
+    let overrides = [
+        ("model_label", &args.model_label),
+        ("plural_model_label", &args.plural_model_label),
+        ("navigation_label", &args.navigation_label),
+    ]
+    .into_iter()
+    .filter_map(|(method, value)| {
+        let method = quote::format_ident!("{method}");
+        value.as_ref().map(|value| quote!(.#method(#value)))
+    });
+    quote!(::halogen::Labels::new(#model) #(#overrides)*)
+}
+
+/// A relation manager reaches the owner's related records that its related resource gives the user,
+/// under that resource's policy, which the panel finds by the related model.
+pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
+    let Context {
+        resource,
+        user,
+        database_transactions,
+        navigation_icon,
+        ..
+    } = *context;
+    let Manager {
+        owner,
+        relation,
+        foreign_key,
+        uses,
+    } = manager;
+    let relation_name = LitStr::new(&relation.unraw().to_string(), relation.span());
+
+    // Only a `#[belongs_to_many]` relation compiles the code of attaching and detaching, which names
+    // the relation as one: any other is one type error, at the action.
+    let many_to_many = |span: Span| {
+        quote_spanned!(span=>
+            let relation: fn(&OwnerModel) -> ::laravel::model::ManyToMany<OwnerModel, ResourceModel, _> =
+                OwnerModel::#relation;
+        )
+    };
+    let attach_fn = uses.attach.map(|span| {
+        let relation = many_to_many(span);
+        quote! {
+            /// Attaches `record` to `owner`, through the relation's join table.
+            async fn attach(owner: &OwnerModel, record: &ResourceModel) -> ::laravel::Result<()> {
+                #relation
+                relation(owner).attach(record).await
+            }
+        }
+    });
+    let detach_fn = uses.detach.map(|span| {
+        let relation = many_to_many(span);
+        quote! {
+            /// Detaches `record` from `owner`, deleting its row of the relation's join table.
+            async fn detach(owner: &OwnerModel, record: &ResourceModel) -> ::laravel::Result<()> {
+                #relation
+                relation(owner).detach(record).await?;
+                ::core::result::Result::Ok(())
+            }
+        }
+    });
+    let foreign_key_fns = foreign_key.as_ref().map(|column| {
+        quote_spanned!(column.span()=>
+            /// Sets `record`'s foreign key to `value`, the owner's key, or `null`, as the column's type
+            /// decodes it.
+            async fn set_foreign_key(record: &mut ResourceModel, value: Value) -> ::laravel::Result<()> {
+                fn decode<T: ::halogen::form::FormValue>(
+                    _: ::laravel::model::Column<ResourceModel, T>,
+                    value: Value,
+                ) -> ::core::option::Option<T::Input> {
+                    T::decode(value)
+                }
+                let value = decode(ResourceModel::#column, value).ok_or_else(|| ::laravel::abort(500))?;
+                record.update().#column(value).await?;
+                ::core::result::Result::Ok(())
+            }
+
+            /// Whether the foreign key's column holds `null`, which dissociating writes.
+            fn is_nullable_foreign_key() -> bool {
+                fn nullable<T: ::halogen::form::FormValue>(_: ::laravel::model::Column<ResourceModel, T>) -> bool {
+                    T::NULLABLE
+                }
+                nullable(ResourceModel::#column)
+            }
+        )
+    });
+    let dissociate_check = uses.dissociate.map(|_| {
+        quote! {
+            ::core::assert!(
+                is_nullable_foreign_key(),
+                "{} can't dissociate a record: its foreign key holds no NULL. Make the column an `Option`, or remove \
+                 `DissociateAction`",
+                ::core::stringify!(#resource),
+            );
+        }
+    });
+    let has_links = uses.attach.is_some() || uses.associate.is_some();
+    let linkable_fn = has_links.then(|| {
+        quote! {
+            /// The records of the related resource's scope for `user` that the owner isn't related to
+            /// yet, which the header's `AttachAction` and `AssociateAction` may link.
+            fn linkable(user: &#user, scope: Scope<'_>) -> ::laravel::db::Builder<ResourceModel> {
+                let meta = <ResourceModel as ::laravel::model::Model>::META;
+                let key = ::std::format!("{}.{}", meta.table, meta.key.name());
+                let related: ::laravel::db::Builder<ResourceModel> = scope
+                    .related
+                    .scope(user, ::halogen::relation_manager::ModelQuery::new(ResourceModel::query()))
+                    .downcast();
+                related.filter(!::laravel::db::col(&key).is_in(related_query(scope.owner).select_column(key)))
+            }
+        }
+    });
+    let link_arms = {
+        let attach = uses.attach.map(
+            |_| quote!(::halogen::relation_manager::ManagerAction::Attach => attach(scope.owner, &record).await?,),
+        );
+        let associate = uses.associate.map(|_| {
+            quote! {
+                ::halogen::relation_manager::ManagerAction::Associate => {
+                    allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                    let key = ::halogen::json::to_value(scope.owner)?
+                        [<OwnerModel as ::laravel::model::Model>::META.key.name()]
+                        .clone();
+                    set_foreign_key(&mut record, key).await?;
+                }
+            }
+        });
+        quote!(#attach #associate)
+    };
+    let title = &args.record_title_attribute;
+    let title_option = match title {
+        Some(title) => quote!(::core::option::Option::Some(#title)),
+        None => quote!(::core::option::Option::None),
+    };
+    let link = if has_links {
+        quote! {
+            ::std::boxed::Box::pin(async move {
+                let scope = self.current_scope();
+                let action = self
+                    .header_actions
+                    .iter()
+                    .find(|candidate| {
+                        candidate.name() == action && *candidate != ::halogen::relation_manager::ManagerAction::Create
+                    })
+                    .ok_or_else(|| ::laravel::abort(404))?;
+                if !scope.related.can_view_any(user).await? {
+                    return ::core::result::Result::Err(::laravel::abort(403));
+                }
+                let meta = <ResourceModel as ::laravel::model::Model>::META;
+                transaction(#database_transactions, async || {
+                    for key in keys {
+                        let record = match ::halogen::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key) {
+                            ::core::result::Result::Ok(key) => {
+                                first(linkable(user, scope).filter(column(meta.key.name()).eq(key)).lock_for_update()).await?
+                            }
+                            ::core::result::Result::Err(_) => ::core::option::Option::None,
+                        };
+                        let ::core::option::Option::Some(mut record) = record else {
+                            return ::core::result::Result::Err(
+                                ::laravel::validation::InvalidInput::new()
+                                    .with("records", "The selected record is invalid.")
+                                    .into(),
+                            );
+                        };
+                        match action {
+                            #link_arms
+                            _ => {
+                                let _ = &mut record;
+                            }
+                        }
+                    }
+                    ::core::result::Result::Ok(())
+                })
+                .await
+            })
+        }
+    } else {
+        quote! {
+            let _ = (user, action, keys, database_transactions);
+            ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
+        }
+    };
+    let linkable = if has_links {
+        quote! {
+            ::std::boxed::Box::pin(async move {
+                let scope = self.current_scope();
+                let links = self.header_actions.iter().any(|candidate| {
+                    candidate.name() == action && candidate != ::halogen::relation_manager::ManagerAction::Create
+                });
+                if !links {
+                    return ::core::result::Result::Err(::laravel::abort(404));
+                }
+                if !scope.related.can_view_any(user).await? {
+                    return ::core::result::Result::Err(::laravel::abort(403));
+                }
+                let title: &str = #title;
+                let records = linkable(user, scope)
+                    .when_some(search, |query, term| query.filter(column(title).contains(term)))
+                    .order_by(column(title).order(::laravel::db::Direction::Asc))
+                    .limit(::halogen::form::OPTIONS_LIMIT)
+                    .get()
+                    .await?;
+                options(records, title)
+            })
+        }
+    } else {
+        quote! {
+            let _ = (user, action, search);
+            ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
+        }
+    };
+    let detach_arm = uses
+        .detach
+        .map(|_| quote!(::halogen::relation_manager::ManagerAction::Detach => detach(scope.owner, &record).await?,));
+    let dissociate_arm = uses.dissociate.map(|_| {
+        quote! {
+            ::halogen::relation_manager::ManagerAction::Dissociate => {
+                allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                set_foreign_key(&mut record, Value::Null).await?;
+            }
+        }
+    });
+
+    let owner_checks = quote_spanned!(relation.span()=>
+        const _: fn() = || {
+            fn is_model<T: ::laravel::model::Model>() {}
+            is_model::<#owner>();
+            fn related<M: ::laravel::model::Model, N, R: ::laravel::model::Relation<M, Related = N>>(_: R) {}
+            related::<OwnerModel, ResourceModel, _>(OwnerModel::#relation);
+        };
+    );
+    let items = quote! {
+        type OwnerModel = #owner;
+
+        #owner_checks
+
+        impl ::halogen::relation_manager::OwnedBy<OwnerModel> for #resource {}
+
+        impl ::halogen::relation_manager::ManagesRelation<#user> for #resource {
+            fn relationship(&self) -> &'static str {
+                #relation_name
+            }
+
+            fn owner_model(&self) -> ::core::any::TypeId {
+                ::core::any::TypeId::of::<OwnerModel>()
+            }
+
+            fn related_model(&self) -> ::core::any::TypeId {
+                ::core::any::TypeId::of::<ResourceModel>()
+            }
+
+            fn label(&self) -> &str {
+                &self.labels.navigation_label
+            }
+
+            fn icon(&self) -> ::core::option::Option<::halogen::Icon> {
+                #navigation_icon
+            }
+
+            fn bind<'a>(
+                &'a self,
+                owner: ::halogen::relation_manager::Owner,
+                related: &'a dyn ::halogen::Resource<#user>,
+            ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::relation_manager::BoundRelation<#user> + 'a>> {
+                ::core::result::Result::Ok(::std::boxed::Box::new(Bound {
+                    manager: self,
+                    owner: owner.downcast()?,
+                    related,
+                }))
+            }
+        }
+
+        /// The manager bound to its owner record, a resource of the owner's related records.
+        struct Bound<'a> {
+            manager: &'a #resource,
+            owner: OwnerModel,
+            related: &'a dyn ::halogen::Resource<#user>,
+        }
+
+        impl ::core::ops::Deref for Bound<'_> {
+            type Target = #resource;
+
+            fn deref(&self) -> &#resource {
+                self.manager
+            }
+        }
+
+        impl Bound<'_> {
+            fn current_scope(&self) -> Scope<'_> {
+                Scope {
+                    owner: &self.owner,
+                    related: self.related,
+                }
+            }
+        }
+
+        /// The owner record and the related model's resource, through which a manager reaches its
+        /// records.
+        #[derive(Clone, Copy)]
+        struct Scope<'a> {
+            owner: &'a OwnerModel,
+            related: &'a dyn ::halogen::Resource<#user>,
+        }
+
+        // The relation's query: a model query for a relation through a foreign key, and the query
+        // that a `ManyToMany` derefs to for a `#[belongs_to_many]` relation, told apart as `Lookup` is.
+        struct Managed<Q>(Q);
+
+        trait ThroughJoinTable {
+            fn related_query(&self) -> ::laravel::db::Builder<ResourceModel>;
+        }
+
+        impl<J> ThroughJoinTable for Managed<::laravel::model::ManyToMany<OwnerModel, ResourceModel, J>> {
+            fn related_query(&self) -> ::laravel::db::Builder<ResourceModel> {
+                ::core::clone::Clone::clone(&*self.0)
+            }
+        }
+
+        trait ThroughForeignKey {
+            fn related_query(&self) -> ::laravel::db::Builder<ResourceModel>;
+        }
+
+        impl ThroughForeignKey for &Managed<::laravel::db::Builder<ResourceModel>> {
+            fn related_query(&self) -> ::laravel::db::Builder<ResourceModel> {
+                ::core::clone::Clone::clone(&self.0)
+            }
+        }
+
+        /// The owner's related records.
+        fn related_query(owner: &OwnerModel) -> ::laravel::db::Builder<ResourceModel> {
+            (&Managed(OwnerModel::#relation(owner))).related_query()
+        }
+
+        /// The owner's related records that the related resource gives the user.
+        fn scoped(user: &#user, scope: Scope<'_>) -> ::laravel::db::Builder<ResourceModel> {
+            scope
+                .related
+                .scope(user, ::halogen::relation_manager::ModelQuery::new(related_query(scope.owner)))
+                .downcast()
+        }
+
+        /// What the related resource's policy says of `ability` on `record`.
+        async fn allows(
+            scope: Scope<'_>,
+            user: &#user,
+            record: &ResourceModel,
+            ability: ::halogen::RecordAbility,
+        ) -> ::laravel::Result<::laravel::auth::Access> {
+            scope.related.access(user, record, ability).await
+        }
+
+        #attach_fn
+        #detach_fn
+        #foreign_key_fns
+        #linkable_fn
+
+        impl ::halogen::relation_manager::BoundRelation<#user> for Bound<'_> {
+            fn header_actions_for<'a>(
+                &'a self,
+                user: &'a #user,
+            ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::ActionItem>> {
+                ::std::boxed::Box::pin(async move {
+                    let mut items = ::std::vec::Vec::new();
+                    for action in self.header_actions.iter() {
+                        let allowed = match action {
+                            ::halogen::relation_manager::ManagerAction::Create => self.related.can_create(user).await?,
+                            _ => self.related.can_view_any(user).await?,
+                        };
+                        if allowed {
+                            items.push(::halogen::schema::ActionItem::from(
+                                action.to_header_schema(&self.labels.plural_model_label, #title_option),
+                            ));
+                        }
+                    }
+                    ::core::result::Result::Ok(items)
+                })
+            }
+
+            fn link<'a>(
+                &'a self,
+                user: &'a #user,
+                action: &'a str,
+                keys: &'a [::std::string::String],
+                database_transactions: bool,
+            ) -> ::halogen::BoxFuture<'a, ()> {
+                #link
+            }
+
+            fn linkable<'a>(
+                &'a self,
+                user: &'a #user,
+                action: &'a str,
+                search: ::core::option::Option<&'a str>,
+            ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
+                #linkable
+            }
+        }
+    };
+
+    Ok(Mode {
+        items,
+        resource_items: TokenStream::new(),
+        action_fields: quote! {
+            record_actions: ::halogen::relation_manager::RecordActions,
+            header_actions: ::halogen::relation_manager::HeaderActions,
+        },
+        construct_fields: quote!(record_actions, header_actions,),
+        table_actions_schema: quote! {
+            record_actions: resource.record_actions.to_schema(),
+        },
+        row_states: quote! {
+            let mut actions = ::std::collections::BTreeMap::new();
+            for action in resource.record_actions.iter() {
+                let allowed = match action {
+                    ::halogen::relation_manager::ManagerAction::Edit
+                    | ::halogen::relation_manager::ManagerAction::Dissociate => {
+                        allows(scope, user, model, ::halogen::RecordAbility::Update).await?.allowed()
+                    }
+                    ::halogen::relation_manager::ManagerAction::Delete => {
+                        allows(scope, user, model, ::halogen::RecordAbility::Delete).await?.allowed()
+                    }
+                    _ => true,
+                };
+                if allowed {
+                    actions.insert(
+                        ::std::string::String::from(action.name()),
+                        ::halogen::schema::RecordActionState::default(),
+                    );
+                }
+            }
+            states.insert(key.clone(), actions);
+            // A manager's table selects no records.
+            let _ = &mut bulk;
+        },
+        form_record_actions: quote! {
+            let _ = user;
+            ::core::result::Result::Ok(::halogen::FormRecord {
+                record,
+                header_actions: ::std::vec::Vec::new(),
+                action_states: ::std::collections::BTreeMap::new(),
+            })
+        },
+        can_view: quote!(
+            allows(scope, user, record, ::halogen::RecordAbility::View)
+                .await?
+                .allowed()
+        ),
+        impl_header: quote!(impl ::halogen::Resource<#user> for Bound<'_>),
+        slug: quote!(self.related.slug()),
+        schema: quote!({
+            let mut schema = resource_schema(self);
+            schema.slug = ::std::string::String::from(self.related.slug());
+            schema
+        }),
+        table_actions_for: quote! {
+            let _ = user;
+            ::std::boxed::Box::pin(async move {
+                ::core::result::Result::Ok(::halogen::TableActions {
+                    record_actions: self.record_actions.to_schema(),
+                    toolbar_actions: ::std::vec::Vec::new(),
+                })
+            })
+        },
+        can_view_any: quote!(scope.related.can_view_any(user).await),
+        can_create: quote!(scope.related.can_create(user).await),
+        authorize_view_any: quote! {
+            if !scope.related.can_view_any(user).await? {
+                return ::core::result::Result::Err(::laravel::abort(403));
+            }
+        },
+        authorize_create: quote! {
+            if !scope.related.can_create(user).await? {
+                return ::core::result::Result::Err(::laravel::abort(403));
+            }
+        },
+        run_bulk_action: quote! {
+            let _ = (scope, user, action, keys, input, related, database_transactions);
+            ::core::result::Result::Err(::laravel::abort(404))
+        },
+        // Edit runs as an update, so a row runs Delete, Detach and Dissociate here, on the record of
+        // the manager's records read again and locked inside the run's transaction.
+        run_action: quote! {
+            let _ = (input, related);
+            let action = self.record_actions.find(action)?;
+            transaction(#database_transactions, async || {
+                let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
+                match action {
+                    ::halogen::relation_manager::ManagerAction::Delete => {
+                        allows(scope, user, &record, ::halogen::RecordAbility::Delete).await?.authorize()?;
+                        delete_record(scope.related.slug(), user, record).await?;
+                    }
+                    #detach_arm
+                    #dissociate_arm
+                    _ => {
+                        let _ = &mut record;
+                        return ::core::result::Result::Err(::laravel::abort(404));
+                    }
+                }
+                ::core::result::Result::Ok(::halogen::ActionResult::default())
+            })
+            .await
+        },
+        relation_managers: quote!(&[]),
+        owner: quote! {
+            let _ = (scope, user, key, page);
+            ::core::result::Result::Err(::laravel::abort(404))
+        },
+        scope: quote! {
+            let meta = <ResourceModel as ::laravel::model::Model>::META;
+            let key = ::std::format!("{}.{}", meta.table, meta.key.name());
+            let query: ::laravel::db::Builder<ResourceModel> = query.downcast();
+            ::halogen::relation_manager::ModelQuery::new(
+                query.filter(::laravel::db::col(&key).is_in(scoped(user, scope).select_column(key))),
+            )
+        },
+        access: quote!(scope.related.access(user, record, ability).await),
+        boot_checks: quote!(#dissociate_check),
+    })
+}

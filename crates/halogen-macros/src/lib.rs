@@ -4,6 +4,7 @@ mod action;
 mod args;
 mod columns;
 mod input;
+mod relation_manager;
 mod resource;
 
 use proc_macro::TokenStream;
@@ -134,6 +135,69 @@ pub fn input(item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
     resource::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Turns an `impl` block with `form` and `table` functions, typed by a relation's related model, into
+/// a relation manager: the table of an owner record's related records under its edit and View pages.
+///
+/// ```ignore
+/// #[halogen::relation_manager(relationship = User::posts, record_title_attribute = "title")]
+/// impl PostsRelationManager {
+///     fn form(form: Form<Post>) -> Form<Post> {
+///         form.components((TextInput::new(Post::title).required(),))
+///     }
+///
+///     fn table(table: Table<Post>) -> Table<Post> {
+///         table.columns((TextColumn::new(Post::title).searchable(),))
+///     }
+/// }
+/// ```
+///
+/// The owner's resource lists it in `fn relation_managers(managers: RelationManagers<Self>) ->
+/// RelationManagers<Self>`, as `managers.add::<PostsRelationManager>()`, which only compiles for a
+/// manager of the resource's own model.
+///
+/// The macro declares `pub struct PostsRelationManager` and implements
+/// `halogen::relation_manager::ManagesRelation<User>` for it. Bound to an owner record, it is a
+/// `halogen::Resource` of the owner's related records, as a `#[halogen::resource]` of the related
+/// model is, with the same projection, search, filters, sort, pages and typed writes:
+///
+/// - Its records are the relation's, `user.posts()`, that the panel's resource of the related model
+///   gives the user through its `query` scope. A record outside them is a `404`.
+/// - The related resource's policy authorizes each read and write, and its `view_any` the tab: the
+///   panel fails to boot without a resource of the related model.
+/// - A create goes through the relation, which fills the owner's key in, and for a
+///   `#[belongs_to_many]` relation, attaches the record to the owner. A required column that a
+///   `#[belongs_to]` relation of the related model sets needn't be a form field.
+///
+/// The owner is authorized as its page is, by its resource: `update` on the edit page, and `view` on
+/// the View page, whose managers are read-only.
+///
+/// Optional functions list the table's actions: `fn header_actions(actions: HeaderActions) ->
+/// HeaderActions`, with `CreateAction` by default, and `AttachAction` and `AssociateAction`; and
+/// `fn record_actions(actions: RecordActions) -> RecordActions`, with `EditAction` and
+/// `DeleteAction` by default, and `DetachAction` and `DissociateAction`. Attaching and detaching
+/// compile only for a `#[belongs_to_many]` relation; associating and dissociating write the related
+/// records' foreign key, which `foreign_key` names, and dissociating needs it nullable.
+///
+/// Arguments:
+///
+/// - `relationship` (required): the owner model's relation method, as `User::posts` (D21).
+/// - `user`: the panel's user model, `crate::models::User` by default.
+/// - `label` and `icon`: the tab's, which default to the relation's name in title case and none.
+/// - `model_label` and `plural_model_label`, derived from the related model's name unless given.
+/// - `record_title_attribute`, which `AttachAction` and `AssociateAction` search their records by.
+/// - `foreign_key = Post::user_id`: the related model's column that holds the owner's key.
+/// - `without_projection`, `database_transactions`, `version` and `without_version_check`, as a
+///   resource's.
+///
+/// The hooks, `#[filter]` methods and `rules` of a resource apply too. A manager has no `query` of its
+/// own: its records keep to the related resource's.
+#[proc_macro_attribute]
+pub fn relation_manager(args: TokenStream, item: TokenStream) -> TokenStream {
+    relation_manager::expand(args.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
