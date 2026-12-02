@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use laravel::auth::{Ability, Access};
 use laravel::str::Str;
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -217,6 +218,15 @@ pub fn parse_key<K: DeserializeOwned>(key: &str) -> laravel::Result<K> {
         .map_err(|_| laravel::abort(404))
 }
 
+/// The characters a route key keeps in a URL path segment: RFC 3986's unreserved ones.
+const UNRESERVED: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
+
+/// A record's route key as the URL path segment that [`parse_key`] reads back, so that a key such
+/// as `a/b?c` stays one segment rather than adding a path, a query or a fragment.
+pub(crate) fn key_segment(key: &str) -> String {
+    utf8_percent_encode(key, UNRESERVED).to_string()
+}
+
 /// Decodes a record's key from its JSON value, such as a foreign key in a record, into its type.
 /// A key that a URL segment would carry as text, such as `"42"` for an `i64`, decodes too.
 pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
@@ -295,6 +305,14 @@ impl<U> Clone for BoxAbility<U> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_route_key_is_one_path_segment() {
+        assert_eq!(key_segment("42"), "42");
+        assert_eq!(key_segment("my-post_1.v2~"), "my-post_1.v2~");
+        assert_eq!(key_segment("a/b?c#d e%"), "a%2Fb%3Fc%23d%20e%25");
+        assert_eq!(key_segment("café"), "caf%C3%A9");
+    }
 
     #[test]
     fn labels_derive_from_the_model_name() {

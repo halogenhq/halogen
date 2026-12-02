@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::Resource;
+use crate::resource::key_segment;
 
 /// Requests to a panel's resources, named after the resource's actions, such as
 /// `app.halogen().edit::<PostResource>(post.id)`. Each returns the framework's `TestRequest`, to
@@ -76,7 +77,7 @@ impl<'a, U> TestPanel<'a, U> {
 
     /// The URL of the edit page of the record whose route key is `key`, such as `/admin/posts/1/edit`.
     pub fn edit_url<R: Resource<U> + Default>(&self, key: impl Display) -> String {
-        self.url::<R>(&format!("/{key}/edit"))
+        self.record_url::<R>(key, "/edit")
     }
 
     /// Visits the list page.
@@ -106,13 +107,13 @@ impl<'a, U> TestPanel<'a, U> {
     /// Updates the record whose route key is `key` from the form's `input`, as JSON.
     #[track_caller]
     pub fn update<R: Resource<U> + Default>(&self, key: impl Display, input: impl Serialize) -> TestRequest {
-        self.app.patch(self.url::<R>(&format!("/{key}"))).json(input)
+        self.app.patch(self.record_url::<R>(key, "")).json(input)
     }
 
     /// Deletes the record whose route key is `key`.
     #[track_caller]
     pub fn destroy<R: Resource<U> + Default>(&self, key: impl Display) -> TestRequest {
-        self.app.delete(self.url::<R>(&format!("/{key}")))
+        self.app.delete(self.record_url::<R>(key, ""))
     }
 
     /// Deletes the records whose route keys are `keys`, as the table's bulk delete does.
@@ -139,6 +140,10 @@ impl<'a, U> TestPanel<'a, U> {
     #[track_caller]
     fn bulk_deletion<R: Resource<U> + Default>(&self, input: serde_json::Value) -> TestRequest {
         self.app.post(self.url::<R>("/bulk-deletions")).json(input)
+    }
+
+    fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
+        self.url::<R>(&format!("/{}{path}", key_segment(&key.to_string())))
     }
 
     fn url<R: Resource<U> + Default>(&self, path: &str) -> String {

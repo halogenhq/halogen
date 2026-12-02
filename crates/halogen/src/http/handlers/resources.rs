@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
 use crate::http::PanelUser;
+use crate::resource::key_segment;
 use crate::schema::{self, Operation, Status};
 use crate::{EditRecord, IndexRecords, Notification, Panel, Resource, SavedRecord, TableQuery};
 
@@ -146,7 +147,7 @@ pub async fn destroy<U: PanelUser>(
 /// page, at its key as saved, or to the list when the user may no longer edit it.
 fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) -> String {
     if saved.can.contains(&"update") {
-        panel.url(&format!("/{slug}/{}/edit", saved.key))
+        panel.url(&format!("/{slug}/{}/edit", key_segment(&saved.key)))
     } else {
         panel.url(&format!("/{slug}"))
     }

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore } from '@/lib/form-store';
-import { recordKey } from '@/lib/record';
+import { recordUrl } from '@/lib/record';
 import type { Resource, ResourceRecord } from '@/types';
 
 type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: Record<string, string> };
@@ -19,7 +19,7 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
         <form
             onSubmit={(event) => {
                 event.preventDefault();
-                store.submit(record ? 'patch' : 'post', record ? `${base}/${recordKey(resource, record)}` : base, {
+                store.submit(record ? 'patch' : 'post', record ? recordUrl(base, resource, record) : base, {
                     invalidateCacheTags: resourceCacheTag(resource.slug),
                 });
             }}
