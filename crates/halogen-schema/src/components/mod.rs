@@ -46,43 +46,59 @@ macro_rules! builtin_column {
 
 mod alignment;
 mod breakpoints;
+mod callout;
 mod checkbox;
+mod color_picker;
 mod column;
 mod date_time_picker;
 mod field;
+mod fieldset;
 mod grid;
+mod group;
 mod hidden;
 mod icon_column;
 mod image_column;
+mod key_value;
 mod panel_user;
 mod radio;
 mod section;
 mod select;
+mod tags_input;
 mod text_column;
 mod text_entry;
 mod text_input;
 mod textarea;
+mod time_picker;
 mod toggle;
+mod toggle_buttons;
 
 pub use alignment::Alignment;
 pub use breakpoints::{Breakpoint, Breakpoints};
+pub use callout::Callout;
 pub use checkbox::Checkbox;
+pub use color_picker::ColorPicker;
 pub use column::{ColumnBase, ValueColor, ValueLabel};
 pub use date_time_picker::DateTimePicker;
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase};
+pub use fieldset::Fieldset;
 pub use grid::Grid;
+pub use group::{Group, Visibility};
 pub use hidden::Hidden;
 pub use icon_column::{IconColumn, ValueIcon};
 pub use image_column::ImageColumn;
+pub use key_value::KeyValue;
 pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use section::Section;
 pub use select::{Relationship, Select, SelectOption};
+pub use tags_input::TagsInput;
 pub use text_column::{DateFormat, NumberFormat, TextColumn};
 pub use text_entry::TextEntry;
 pub use text_input::{InputMode, TextInput, TextInputType};
 pub use textarea::Textarea;
+pub use time_picker::TimePicker;
 pub use toggle::Toggle;
+pub use toggle_buttons::ToggleButtons;
 
 #[cfg(test)]
 pub(crate) use field::field;
@@ -104,6 +120,14 @@ pub enum BuiltinComponent {
     TextEntry(TextEntry),
     Section(Section),
     Grid(Grid),
+    ToggleButtons(ToggleButtons),
+    TagsInput(TagsInput),
+    KeyValue(KeyValue),
+    ColorPicker(ColorPicker),
+    TimePicker(TimePicker),
+    Fieldset(Fieldset),
+    Group(Group),
+    Callout(Callout),
 }
 
 impl From<BuiltinComponent> for Component {

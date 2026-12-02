@@ -2,9 +2,9 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::Entry;
-use crate::form::{Field, FormComponent};
+use crate::form::{Field, FormComponent, hide_within};
 use crate::model_column::{ModelColumn, label_for};
-use crate::schema::{self, Breakpoints, ColumnSpan, Operation};
+use crate::schema::{self, Breakpoints, ColumnSpan, Operation, Visibility};
 
 /// Read-only text under a label: the record's value of a column, or a state computed from the
 /// record. It writes nothing, so it is never validated or dehydrated. An instant shows in the
@@ -141,6 +141,12 @@ impl<M: 'static> FormComponent<M> for TextEntry<M> {
 
     fn fields(&self) -> Vec<&Field> {
         Vec::new()
+    }
+
+    /// An entry writes nothing, so only the layout's pages matter: the page hides the layout itself
+    /// while its conditions hide it.
+    fn hide_with(&mut self, layout: &Visibility) {
+        hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
     }
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {

@@ -7,12 +7,13 @@ use laravel::validation::Rule;
 use serde_json::{Map, Value};
 
 use super::Operation;
-use super::expr::{FieldState, fields_read};
+use super::expr::{FieldState, any_of, fields_read};
 use super::fields::select::OptionsFrom;
+use super::layouts::hide_within;
 use super::rules::FieldRules;
 use crate::BoxFuture;
 use crate::model_column::label_for;
-use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon};
+use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, Visibility};
 
 /// The pages a field can be on.
 const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
@@ -389,21 +390,23 @@ impl Field {
 
     /// Requires the field while `expr` holds too, besides while its `required_when` does.
     pub(crate) fn add_required_when(&mut self, expr: Expr) {
-        self.required_when = Some(match self.required_when.take() {
-            Some(Expr::Or { mut exprs }) => {
-                exprs.push(expr);
-                Expr::Or { exprs }
-            }
-            Some(required) => Expr::Or {
-                exprs: vec![required, expr],
-            },
-            None => expr,
-        });
+        self.required_when = Some(any_of(self.required_when.take().into_iter().chain([expr])));
     }
 
     pub(crate) fn set_unique_where<U: 'static>(&mut self, modify: impl Fn(U) -> U + Send + Sync + 'static) {
         let modify: ModifyUnique<U> = Box::new(modify);
         self.unique_where = Some(UniqueWhere(Arc::new(modify)));
+    }
+
+    /// Hides the field wherever `layout` hides the layout that holds it: on its pages, while its
+    /// `visible_when` doesn't hold, and while its `hidden_when` does.
+    pub(crate) fn hide_with(&mut self, layout: &Visibility) {
+        hide_within(
+            &mut self.hidden_on,
+            &mut self.visible_when,
+            &mut self.hidden_when,
+            layout,
+        );
     }
 
     pub(crate) fn set_disabled_when(&mut self, expr: Expr) {
@@ -883,6 +886,10 @@ macro_rules! field {
 
             fn fields(&self) -> Vec<&$crate::form::Field> {
                 vec![&self.field]
+            }
+
+            fn hide_with(&mut self, layout: &$crate::schema::Visibility) {
+                self.field.hide_with(layout);
             }
         }
     };

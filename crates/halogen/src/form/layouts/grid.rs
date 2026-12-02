@@ -1,7 +1,7 @@
-use super::{at_least_one, children_entries, children_fields, children_schema};
+use super::{at_least_one, children_entries, children_fields, children_schema, hide_children};
 use crate::entries::Entry;
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents};
-use crate::schema::{self, Breakpoints, ColumnSpan};
+use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 
 /// Lays out its components in columns: two from the `sm` breakpoint up unless set with
 /// [`columns`](Self::columns), and one below the first breakpoint that sets them. Each component
@@ -98,6 +98,10 @@ impl<M: 'static> FormComponent<M> for Grid<dyn FormComponent<M>> {
 
     fn fields(&self) -> Vec<&Field> {
         children_fields(&self.components)
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        hide_children(&mut self.components, layout);
     }
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {

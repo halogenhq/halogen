@@ -3,16 +3,23 @@ import { cn } from 'cn';
 import { useEffect, useRef } from 'react';
 import * as textEntry from '@/components/entries/text-entry';
 import * as checkbox from '@/components/fields/checkbox';
+import * as colorPicker from '@/components/fields/color-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import * as grid from '@/components/fields/grid';
+import * as keyValue from '@/components/fields/key-value';
 import * as radio from '@/components/fields/radio';
 import * as section from '@/components/fields/section';
 import * as select from '@/components/fields/select';
+import * as tagsInput from '@/components/fields/tags-input';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
+import * as timePicker from '@/components/fields/time-picker';
 import * as toggle from '@/components/fields/toggle';
+import * as toggleButtons from '@/components/fields/toggle-buttons';
+import * as callout from '@/components/layouts/callout';
+import * as fieldset from '@/components/layouts/fieldset';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
-import type { FieldState } from '@/lib/expr';
+import { fieldState, type FieldState } from '@/lib/expr';
 import {
     descriptionId,
     errorId,
@@ -25,11 +32,13 @@ import {
 import { useTranslator } from '@/lib/i18n';
 import {
     isBuiltin,
+    isContent,
     isEntry,
     isLayout,
     type AnyComponent,
     type Breakpoints,
     type ColumnSpan,
+    type ContentComponent,
     type FieldComponent,
     type LayoutComponent,
     type Operation,
@@ -97,10 +106,28 @@ function Items({
             );
         }
         const span = grid.gridItem(columns, component, fallback);
+        // A layout or a callout that its conditions hide stays mounted, as its fields, which carry the conditions too.
         if (isLayout(component)) {
             return (
-                <div key={`layout-${index}`} className={cn('min-w-0', span.className)} style={span.style}>
+                <div
+                    key={`layout-${index}`}
+                    hidden={isHiddenByConditions(component, context.store.submitted)}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style}
+                >
                     <Layout component={component} context={context} />
+                </div>
+            );
+        }
+        if (isContent(component)) {
+            return (
+                <div
+                    key={`content-${index}`}
+                    hidden={isHiddenByConditions(component, context.store.submitted)}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style}
+                >
+                    <callout.CalloutView component={component} />
                 </div>
             );
         }
@@ -131,7 +158,10 @@ function Items({
     });
 }
 
-/** A section's components are laid out in the form's columns, and a grid's take one of its columns each by default. */
+/**
+ * A section's components are laid out in the form's columns, and those of a grid, a group or a fieldset in its own,
+ * taking one column each by default. A group has no chrome.
+ */
 function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
     const { operation, errors } = context.store;
     switch (component.component) {
@@ -151,12 +181,23 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                     </grid.GridLayout>
                 </section.SectionLayout>
             );
-        case 'Grid': {
-            const columns = grid.gridColumns(component.columns);
+        case 'Grid':
+        case 'Group': {
+            const columns = grid.gridColumns(component.columns ?? {});
             return (
                 <grid.GridLayout columns={columns}>
                     <Items components={component.children} columns={columns} fallback={1} context={context} />
                 </grid.GridLayout>
+            );
+        }
+        case 'Fieldset': {
+            const columns = grid.gridColumns(component.columns);
+            return (
+                <fieldset.FieldsetLayout component={component}>
+                    <grid.GridLayout columns={columns}>
+                        <Items components={component.children} columns={columns} fallback={1} context={context} />
+                    </grid.GridLayout>
+                </fieldset.FieldsetLayout>
             );
         }
         default:
@@ -218,9 +259,24 @@ function BuiltinField({
             return <checkbox.CheckboxField component={component} {...props} />;
         case 'Radio':
             return <radio.RadioField component={component} {...props} />;
+        case 'ToggleButtons':
+            return <toggleButtons.ToggleButtonsField component={component} {...props} />;
+        case 'TagsInput':
+            return <tagsInput.TagsInputField component={component} {...props} />;
+        case 'KeyValue':
+            return <keyValue.KeyValueField component={component} {...props} />;
+        case 'ColorPicker':
+            return <colorPicker.ColorPickerField component={component} {...props} />;
+        case 'TimePicker':
+            return <timePicker.TimePickerField component={component} {...props} />;
         default:
             return unreachable(component);
     }
+}
+
+/** Whether the conditions of a layout or a callout hide it over the values that the form submits. */
+function isHiddenByConditions(component: LayoutComponent | ContentComponent, values: FormStore['submitted']) {
+    return 'visibleWhen' in component || 'hiddenWhen' in component ? fieldState(component, values).hidden : false;
 }
 
 /** Whether the field's control shows a read-only value itself, as a text input does. */
@@ -229,6 +285,10 @@ function showsReadOnly(component: FieldComponent) {
         case 'TextInput':
         case 'Textarea':
         case 'DateTimePicker':
+        case 'TimePicker':
+        case 'ColorPicker':
+        case 'TagsInput':
+        case 'KeyValue':
             return true;
         default:
             return false;

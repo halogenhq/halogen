@@ -197,7 +197,7 @@ field!(Radio<V>);
 
 /// An option's value as its text, and as the browser sends it: a string or a number as that text,
 /// and a boolean as itself.
-fn choice(value: Value) -> Option<(String, Value)> {
+pub(super) fn choice(value: Value) -> Option<(String, Value)> {
     match value {
         Value::Bool(boolean) => Some((boolean.to_string(), Value::Bool(boolean))),
         value => as_text(value).map(|text| (text.clone(), Value::String(text))),

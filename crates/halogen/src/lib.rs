@@ -22,7 +22,7 @@ pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
 pub use model_column::{
     Boolean, DateTime, HasRelation, HasUniqueRule, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text,
-    TextInputValue,
+    TextInputValue, TextList, TextMap, Time,
 };
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};

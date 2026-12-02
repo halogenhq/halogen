@@ -1,6 +1,8 @@
 //! The write path of a form: which values an operation may write, and how each decodes into its
 //! column's type. `#[halogen::resource]` calls the model's typed setter with each decoded value.
 
+use std::collections::BTreeMap;
+
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule, Rules};
@@ -141,6 +143,40 @@ pub(crate) fn is_date(text: &str) -> bool {
                 byte.is_ascii_digit()
             }
         })
+}
+
+/// A time of day, sent as `HH:MM` or `HH:MM:SS`. No time zone applies to it.
+impl FormValue for civil::Time {
+    type Input = civil::Time;
+
+    fn decode(value: Value) -> Option<civil::Time> {
+        match value {
+            Value::String(text) if is_time(&text) => text.parse().ok(),
+            _ => None,
+        }
+    }
+}
+
+/// Whether `text` is a time of day as `HH:MM` or `HH:MM:SS`, with nothing after it.
+fn is_time(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    matches!(bytes.len(), 5 | 8)
+        && bytes.iter().enumerate().all(|(i, byte)| {
+            if i == 2 || i == 5 {
+                *byte == b':'
+            } else {
+                byte.is_ascii_digit()
+            }
+        })
+}
+
+/// A JSON column that holds text by key, sent as a JSON object of strings.
+impl FormValue for Json<BTreeMap<String, String>> {
+    type Input = Json<BTreeMap<String, String>>;
+
+    fn decode(value: Value) -> Option<Self::Input> {
+        deserialize(value).map(Json)
+    }
 }
 
 /// `null` clears the column.
@@ -429,5 +465,39 @@ mod tests {
         assert_eq!(<Option<Json<Vec<String>>>>::decode(Value::Null), Some(None));
         const { assert!(<Option<Json<Vec<i64>>> as FormValue>::LIST) };
         const { assert!(!<Option<String> as FormValue>::LIST) };
+    }
+
+    #[test]
+    fn a_time_is_only_a_time_of_day() {
+        assert_eq!(civil::Time::decode(json!("14:30")), Some(civil::time(14, 30, 0, 0)));
+        assert_eq!(civil::Time::decode(json!("09:05:07")), Some(civil::time(9, 5, 7, 0)));
+        for invalid in [
+            json!("9:05"),
+            json!("14:30:00.5"),
+            json!("24:00"),
+            json!("2026-12-02T14:30:00"),
+            json!(1430),
+        ] {
+            assert_eq!(civil::Time::decode(invalid.clone()), None, "{invalid}");
+        }
+        assert_eq!(<Option<civil::Time>>::decode(Value::Null), Some(None));
+    }
+
+    #[test]
+    fn text_by_key_decodes_from_an_object_of_strings() {
+        assert_eq!(
+            <Json<BTreeMap<String, String>>>::decode(json!({ "venue": "Hall A", "floor": "2" })),
+            Some(Json(BTreeMap::from([
+                ("floor".to_owned(), "2".to_owned()),
+                ("venue".to_owned(), "Hall A".to_owned()),
+            ])))
+        );
+        for invalid in [json!({ "floor": 2 }), json!(["a"]), json!("a")] {
+            assert_eq!(
+                <Json<BTreeMap<String, String>>>::decode(invalid.clone()),
+                None,
+                "{invalid}"
+            );
+        }
     }
 }

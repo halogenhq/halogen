@@ -7,6 +7,7 @@
 //! `TextColumn::count(Post::comments)` reach the related model through [`HasRelation`].
 
 use std::any::TypeId;
+use std::collections::BTreeMap;
 
 use laravel::hash::PasswordHash;
 use laravel::time::{Timestamp, civil};
@@ -241,11 +242,12 @@ pub trait Searchable {}
 impl Searchable for String {}
 impl Searchable for Option<String> {}
 
-/// A column type that `Toggle`, `Checkbox`, `Radio::boolean` and `IconColumn::boolean` can show.
+/// A column type that `Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and
+/// `IconColumn::boolean` can show.
 #[diagnostic::on_unimplemented(
     message = "a boolean component can't show a column of type `{Self}`",
     label = "this column isn't `bool`",
-    note = "`Toggle`, `Checkbox`, `Radio::boolean` and `IconColumn::boolean` take a `bool` column"
+    note = "`Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and `IconColumn::boolean` take a `bool` column"
 )]
 pub trait Boolean {}
 
@@ -279,6 +281,57 @@ impl DateTime for civil::Date {
 impl<T: DateTime> DateTime for Option<T> {
     const NULLABLE: bool = true;
     const WITHOUT_TIME: bool = T::WITHOUT_TIME;
+}
+
+/// A column type that `TimePicker` can edit: a time of day, without a date or a time zone.
+#[diagnostic::on_unimplemented(
+    message = "a time picker can't edit a column of type `{Self}`",
+    label = "this column isn't a `civil::Time`",
+    note = "`TimePicker` takes a `civil::Time` or `Option<civil::Time>` column; use `DateTimePicker` for `Timestamp` and `civil::Date`"
+)]
+pub trait Time {
+    /// Whether the column takes `null`, which an empty input then writes.
+    const NULLABLE: bool;
+}
+
+impl Time for civil::Time {
+    const NULLABLE: bool = false;
+}
+
+impl Time for Option<civil::Time> {
+    const NULLABLE: bool = true;
+}
+
+/// A column type that holds a list of text, such as `Json<Vec<String>>`, which `TagsInput::new`
+/// writes a tag per item into.
+#[diagnostic::on_unimplemented(
+    message = "a tags input can't write a column of type `{Self}`",
+    label = "this column isn't a list of text",
+    note = "`TagsInput::new` takes a `Json<Vec<String>>` or `Vec<String>` column, or an `Option` of one; on a text column, `TagsInput::separated(column, \",\")` joins the tags"
+)]
+pub trait TextList {}
+
+impl TextList for Json<Vec<String>> {}
+impl TextList for Vec<String> {}
+impl<T: TextList> TextList for Option<T> {}
+
+/// A column type that holds text by key in a JSON object, which `KeyValue` edits a row per key of.
+#[diagnostic::on_unimplemented(
+    message = "a key-value field can't edit a column of type `{Self}`",
+    label = "this column isn't a JSON object of text",
+    note = "`KeyValue` takes a `Json<BTreeMap<String, String>>` column, or an `Option` of one"
+)]
+pub trait TextMap {
+    /// Whether the column takes `null`.
+    const NULLABLE: bool;
+}
+
+impl TextMap for Json<BTreeMap<String, String>> {
+    const NULLABLE: bool = false;
+}
+
+impl TextMap for Option<Json<BTreeMap<String, String>>> {
+    const NULLABLE: bool = true;
 }
 
 /// A number column, an integer or a float or an `Option` of one, which number modifiers such as
@@ -365,6 +418,7 @@ pub(crate) fn label_for(name: &str) -> String {
 /// and its `comments`.
 #[cfg(test)]
 pub(crate) mod fixtures {
+    use std::collections::BTreeMap;
     use std::marker::PhantomData;
 
     use laravel::hash::PasswordHash;
@@ -433,6 +487,9 @@ pub(crate) mod fixtures {
         pub const CREATED_AT: Column<Timestamp> = Column("created_at", PhantomData);
         pub const EXPIRES_ON: Column<Option<civil::Date>> = Column("expires_on", PhantomData);
         pub const TAGS: Column<Json<Vec<String>>> = Column("tags", PhantomData);
+        pub const STARTS_AT: Column<civil::Time> = Column("starts_at", PhantomData);
+        pub const ENDS_AT: Column<Option<civil::Time>> = Column("ends_at", PhantomData);
+        pub const DETAILS: Column<Json<BTreeMap<String, String>>> = Column("details", PhantomData);
     }
 }
 

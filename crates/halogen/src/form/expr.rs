@@ -75,24 +75,12 @@ pub struct Condition<M> {
 impl<M> Condition<M> {
     /// Both conditions hold.
     pub fn and(self, other: Self) -> Self {
-        let operands = |expr| match expr {
-            Expr::And { exprs } => exprs,
-            expr => vec![expr],
-        };
-        let mut exprs = operands(self.expr);
-        exprs.extend(operands(other.expr));
-        Self::from_expr(Expr::And { exprs })
+        Self::from_expr(all_of([self.expr, other.expr]))
     }
 
     /// At least one of the conditions holds.
     pub fn or(self, other: Self) -> Self {
-        let operands = |expr| match expr {
-            Expr::Or { exprs } => exprs,
-            expr => vec![expr],
-        };
-        let mut exprs = operands(self.expr);
-        exprs.extend(operands(other.expr));
-        Self::from_expr(Expr::Or { exprs })
+        Self::from_expr(any_of([self.expr, other.expr]))
     }
 
     /// The condition doesn't hold.
@@ -112,6 +100,36 @@ impl<M> Condition<M> {
             expr,
             model: PhantomData,
         }
+    }
+}
+
+/// Every one of `exprs` holds: the one expression, or an `And` of their operands.
+pub(crate) fn all_of(exprs: impl IntoIterator<Item = Expr>) -> Expr {
+    let mut operands: Vec<Expr> = exprs
+        .into_iter()
+        .flat_map(|expr| match expr {
+            Expr::And { exprs } => exprs,
+            expr => vec![expr],
+        })
+        .collect();
+    match operands.len() {
+        1 => operands.remove(0),
+        _ => Expr::And { exprs: operands },
+    }
+}
+
+/// At least one of `exprs` holds: the one expression, or an `Or` of their operands.
+pub(crate) fn any_of(exprs: impl IntoIterator<Item = Expr>) -> Expr {
+    let mut operands: Vec<Expr> = exprs
+        .into_iter()
+        .flat_map(|expr| match expr {
+            Expr::Or { exprs } => exprs,
+            expr => vec![expr],
+        })
+        .collect();
+    match operands.len() {
+        1 => operands.remove(0),
+        _ => Expr::Or { exprs: operands },
     }
 }
 
