@@ -218,8 +218,7 @@ impl FormInput {
         required_on_create: &[&str],
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Self> {
-        let states = form.resolve(operation, &input);
-        let input = form.prepare(operation, input);
+        let (states, input) = form.resolve(operation, input)?;
         let rules = form
             .fields()
             .filter(|field| {

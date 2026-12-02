@@ -166,24 +166,29 @@ pub(crate) struct FieldStates {
 }
 
 impl FieldStates {
-    /// Evaluates the conditions of `fields`, those a page shows, over `input`. A field that a
+    /// Evaluates the conditions of `fields`, those a page shows, over `values`. A field that a
     /// condition hides or disables submits nothing, which can change the other fields' conditions,
     /// so this repeats until no field's state changes, as the browser does before it submits.
-    /// Conditions that never settle stop after one round per field, as they do in the browser.
-    pub(crate) fn resolve(fields: &[&Field], input: &Map<String, Value>) -> Self {
+    ///
+    /// Conditions that read one another in a cycle may never settle (see [`condition_cycle`]): when
+    /// a round per field, and one more, leave some field's state still changing, this fails with
+    /// the fields whose state the last round changed, in form order, rather than pick one of the
+    /// states they alternate between.
+    pub(crate) fn resolve(fields: &[&Field], values: &Map<String, Value>) -> Result<Self, Vec<&'static str>> {
         let mut states = Self::default();
         if !fields.iter().any(|field| field.has_conditions()) {
-            return states;
+            return Ok(states);
         }
         let values_without = |excluded: &HashSet<&str>| -> Map<String, Value> {
             fields
                 .iter()
                 .filter(|field| !excluded.contains(field.name()))
-                .filter_map(|field| Some((field.name().to_owned(), input.get(field.name())?.clone())))
+                .filter_map(|field| Some((field.name().to_owned(), values.get(field.name())?.clone())))
                 .collect()
         };
-        let mut values = values_without(&states.excluded);
+        let mut changed = Vec::new();
         for _ in 0..=fields.len() {
+            let values = values_without(&states.excluded);
             let mut excluded = HashSet::new();
             states.required.clear();
             for field in fields {
@@ -196,12 +201,18 @@ impl FieldStates {
                 }
             }
             if excluded == states.excluded {
-                break;
+                return Ok(states);
             }
+            changed = excluded.symmetric_difference(&states.excluded).copied().collect();
             states.excluded = excluded;
-            values = values_without(&states.excluded);
         }
-        states
+        let mut unsettled = Vec::new();
+        for field in fields {
+            if changed.contains(&field.name()) && !unsettled.contains(&field.name()) {
+                unsettled.push(field.name());
+            }
+        }
+        Err(unsettled)
     }
 
     /// Whether a condition hides or disables the field, which then submits nothing: it is neither
@@ -216,9 +227,68 @@ impl FieldStates {
     }
 }
 
+/// A cycle among the conditions that hide or disable `fields`: each field's `visible_when`,
+/// `hidden_when` or `disabled_when` reads the next one's value, and the last one's reads the
+/// first's. Such conditions may never settle, since hiding or disabling a field changes the value
+/// that decides it. `required_when` can't take part: requiring a field doesn't change its value.
+pub(crate) fn condition_cycle(fields: &[&Field]) -> Option<Vec<&'static str>> {
+    let mut reads: Vec<(&'static str, Vec<&'static str>)> = Vec::new();
+    for field in fields {
+        let read = field
+            .excluded_by()
+            .into_iter()
+            .filter_map(|name| fields.iter().map(|field| field.name()).find(|field| *field == name));
+        match reads.iter_mut().find(|(name, _)| *name == field.name()) {
+            Some((_, names)) => names.extend(read),
+            None => reads.push((field.name(), read.collect())),
+        }
+    }
+    let mut done = HashSet::new();
+    let mut path = Vec::new();
+    reads
+        .iter()
+        .find_map(|(name, _)| cycle_from(name, &reads, &mut done, &mut path))
+}
+
+/// The first cycle that the fields `name` reads, directly or not, lead back into, after `path`.
+fn cycle_from(
+    name: &'static str,
+    reads: &[(&'static str, Vec<&'static str>)],
+    done: &mut HashSet<&'static str>,
+    path: &mut Vec<&'static str>,
+) -> Option<Vec<&'static str>> {
+    if let Some(start) = path.iter().position(|field| *field == name) {
+        return Some(path[start..].to_vec());
+    }
+    if done.contains(name) {
+        return None;
+    }
+    path.push(name);
+    let (_, read) = reads.iter().find(|(field, _)| *field == name)?;
+    if let Some(cycle) = read.iter().find_map(|next| cycle_from(next, reads, done, path)) {
+        return Some(cycle);
+    }
+    path.pop();
+    done.insert(name);
+    None
+}
+
+/// Adds the names of the fields that `expr` reads to `names`.
+pub(crate) fn fields_read<'a>(expr: &'a Expr, names: &mut Vec<&'a str>) {
+    match expr {
+        Expr::IsTrue { field } | Expr::Eq { field, .. } | Expr::IsIn { field, .. } | Expr::Filled { field } => {
+            names.push(field);
+        }
+        Expr::And { exprs } | Expr::Or { exprs } => exprs.iter().for_each(|expr| fields_read(expr, names)),
+        Expr::Not { expr } => fields_read(expr, names),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+
+    use laravel::validation::InvalidInput;
 
     use super::*;
     use crate::form::{DateTimePicker, Form, FormComponent, Operation, Select, TextInput, Toggle};
@@ -313,7 +383,7 @@ mod tests {
     }
 
     fn resolve(form: &Form<Post>, input: Value) -> FieldStates {
-        form.resolve(Operation::Create, &values(input))
+        form.resolve(Operation::Create, values(input)).unwrap().0
     }
 
     #[test]
@@ -345,13 +415,158 @@ mod tests {
     }
 
     #[test]
-    fn conditions_that_never_settle_stop() {
+    fn conditions_that_never_settle_fail() {
         let form = Form::<Post>::new().schema((TextInput::new(Post::TITLE).hidden_when(field(Post::TITLE).filled()),));
-        // Hidden while filled, then shown once it submits nothing: after one round per field, the
-        // browser keeps the state of the last round, and so does the server.
-        let states = resolve(&form, json!({ "title": "a" }));
-        assert!(!states.is_excluded("title"));
+        // Hidden while filled, then shown once it submits nothing: rather than keep whichever
+        // state the last round left, the server rejects the input, as the browser leaves the field out.
+        let unsettled = |form: &Form<Post>, input| {
+            let error = form.resolve(Operation::Create, values(input)).unwrap_err();
+            assert_eq!(error.status(), laravel::http::StatusCode::UNPROCESSABLE_ENTITY);
+            let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
+            invalid.errors().clone().into_iter().collect::<Vec<_>>()
+        };
+        assert_eq!(
+            unsettled(&form, json!({ "title": "a" })),
+            [(
+                "title".to_owned(),
+                vec!["The title field's conditions never settle.".to_owned()]
+            )]
+        );
+        assert!(
+            !resolve(&form, json!({})).is_excluded("title"),
+            "an empty title settles as shown"
+        );
+
+        let mutual = Form::<Post>::new().schema((
+            TextInput::new(Post::TITLE).hidden_when(field(Post::BODY).filled()),
+            TextInput::new(Post::BODY).visible_when(field(Post::TITLE).filled()),
+            TextInput::new(Post::SECRET).disabled_when(field(Post::TITLE).filled()),
+        ));
+        let fields = unsettled(&mutual, json!({ "title": "a", "body": "b", "secret": "c" }));
+        assert_eq!(
+            fields.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(),
+            ["body", "secret"],
+            "the fields whose state the last round changed"
+        );
+
         let plain = Form::<Post>::new().schema((Select::new(Post::ID),));
         assert!(!resolve(&plain, json!({ "id": null })).is_excluded("id"));
+    }
+
+    #[test]
+    fn a_cycle_among_conditions_is_found() {
+        let cycle = |form: Form<Post>| condition_cycle(&form.fields().collect::<Vec<_>>());
+        assert_eq!(
+            cycle(Form::new().schema((TextInput::new(Post::TITLE).disabled_when(field(Post::TITLE).filled()),))),
+            Some(vec!["title"])
+        );
+        assert_eq!(
+            cycle(
+                Form::new().schema((
+                    Toggle::new(Post::PUBLISHED),
+                    TextInput::new(Post::TITLE)
+                        .hidden_when(field(Post::PUBLISHED).is_true().and(field(Post::SECRET).filled())),
+                    TextInput::new(Post::BODY).visible_when(field(Post::TITLE).filled()),
+                    TextInput::new(Post::SECRET).disabled_when(!field(Post::BODY).eq("x")),
+                ))
+            ),
+            Some(vec!["title", "secret", "body"])
+        );
+        assert_eq!(
+            cycle(
+                Form::new().schema((
+                    Toggle::new(Post::PUBLISHED).disabled_when(field(Post::TITLE).eq("locked")),
+                    DateTimePicker::new(Post::PUBLISHED_AT).visible_when(field(Post::PUBLISHED).is_true()),
+                    TextInput::new(Post::TITLE)
+                        .required_when(field(Post::TITLE).filled().or(field(Post::PUBLISHED_AT).filled()))
+                        .visible_when(field(Post::FEATURED).filled()),
+                ))
+            ),
+            None,
+            "required_when doesn't change a value, and a name that isn't a field reads as null"
+        );
+    }
+
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct FieldCase {
+        name: String,
+        visible_when: Option<Expr>,
+        hidden_when: Option<Expr>,
+        required_when: Option<Expr>,
+        disabled_when: Option<Expr>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct StateCase {
+        name: String,
+        fields: Vec<FieldCase>,
+        values: Map<String, Value>,
+        excluded: Option<Vec<String>>,
+        required: Option<Vec<String>>,
+        unsettled: Option<Vec<String>>,
+    }
+
+    /// The cases that the Rust and the TypeScript resolvers share.
+    #[test]
+    fn resolves_every_shared_case() {
+        #[derive(serde::Deserialize)]
+        struct Fixture {
+            cases: Vec<StateCase>,
+        }
+        let fixture: Fixture =
+            serde_json::from_str(include_str!("../../../halogen-schema/fixtures/field-state-cases.json")).unwrap();
+        for case in fixture.cases {
+            let fields: Vec<Field> = case
+                .fields
+                .into_iter()
+                .map(|spec| {
+                    let mut field = Field::new(spec.name.leak(), true);
+                    if let Some(expr) = spec.visible_when {
+                        field.set_visible_when(expr);
+                    }
+                    if let Some(expr) = spec.hidden_when {
+                        field.set_hidden_when(expr);
+                    }
+                    if let Some(expr) = spec.required_when {
+                        field.set_required_when(expr);
+                    }
+                    if let Some(expr) = spec.disabled_when {
+                        field.set_disabled_when(expr);
+                    }
+                    field
+                })
+                .collect();
+            let fields: Vec<&Field> = fields.iter().collect();
+            let names = |filter: &dyn Fn(&str) -> bool| -> Vec<String> {
+                fields
+                    .iter()
+                    .map(|field| field.name())
+                    .filter(|name| filter(name))
+                    .map(str::to_owned)
+                    .collect()
+            };
+            match FieldStates::resolve(&fields, &case.values) {
+                Ok(states) => {
+                    assert_eq!(case.unsettled, None, "{}", case.name);
+                    assert_eq!(
+                        Some(names(&|name| states.is_excluded(name))),
+                        case.excluded,
+                        "{}",
+                        case.name
+                    );
+                    assert_eq!(
+                        Some(names(&|name| states.is_required(name))),
+                        case.required,
+                        "{}",
+                        case.name
+                    );
+                }
+                Err(unsettled) => {
+                    let unsettled: Vec<String> = unsettled.into_iter().map(str::to_owned).collect();
+                    assert_eq!(Some(unsettled), case.unsettled, "{}", case.name);
+                }
+            }
+        }
     }
 }

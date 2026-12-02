@@ -2,7 +2,7 @@ use laravel::validation::Rule;
 use serde_json::{Map, Value};
 
 use super::Operation;
-use super::expr::FieldState;
+use super::expr::{FieldState, fields_read};
 use super::rules::FieldRules;
 use crate::model_column::label_for;
 use crate::schema::{ColumnSpan, Expr, FieldBase};
@@ -148,6 +148,18 @@ impl Field {
     /// Whether the field has any condition, which the server then evaluates on the input.
     pub(crate) fn has_conditions(&self) -> bool {
         self.is_conditional() || self.required_when.is_some()
+    }
+
+    /// The fields whose values the conditions that can hide or disable this field read.
+    pub(crate) fn excluded_by(&self) -> Vec<&str> {
+        let mut names = Vec::new();
+        for expr in [&self.visible_when, &self.hidden_when, &self.disabled_when]
+            .into_iter()
+            .flatten()
+        {
+            fields_read(expr, &mut names);
+        }
+        names
     }
 
     /// What the field's conditions make of it over the form's `values`.
