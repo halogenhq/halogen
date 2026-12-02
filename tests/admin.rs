@@ -1358,7 +1358,7 @@ mod nullable_sort {
     #[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "category-trees")]
     impl CategoryTreeResource {
         fn form(form: Form<Category>) -> Form<Category> {
-            form.schema((
+            form.components((
                 TextInput::new(Category::name).required(),
                 TextInput::new(Category::slug).required(),
             ))
