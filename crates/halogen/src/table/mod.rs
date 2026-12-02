@@ -8,16 +8,18 @@ mod pagination;
 
 pub use column::Column;
 pub(crate) use column::column;
-pub use columns::badge_column::BadgeColumn;
 pub use columns::Color;
+pub use columns::badge_column::BadgeColumn;
 pub use columns::boolean_column::BooleanColumn;
 pub use columns::date_column::DateColumn;
 pub use columns::text_column::TextColumn;
 pub(crate) use filter::filter;
 pub use filter::{Constraint, Filter};
-pub use filters::select_filter::SelectFilter;
+pub use filters::select_filter::{MAX_RELATIONSHIP_OPTIONS, SelectFilter, option_text};
 pub use filters::ternary_filter::TernaryFilter;
 pub use pagination::{MAX_PER_PAGE, PER_PAGE_OPTIONS, PaginationMode};
+
+use serde_json::{Map, Value};
 
 use crate::form::{list, tuples};
 use crate::schema;
@@ -151,6 +153,21 @@ impl<M: 'static> Table<M> {
             .into_iter()
             .filter_map(|(name, value)| self.filter_named(name.as_ref())?.constraint(value.as_ref()))
             .collect()
+    }
+
+    /// Gives each relationship filter on `column` in `schema`, this table's schema, the related
+    /// records as its `options`, labels keyed by value. `#[halogen::resource]` loads them, because
+    /// `halogen` builds without a database driver.
+    pub fn fill_relationship_options(&self, schema: &mut schema::Table, column: &str, options: Map<String, Value>) {
+        for (filter, filter_schema) in self.filters.iter().zip(&mut schema.filters) {
+            let props = &mut filter_schema.props;
+            if filter.filter().column() == column
+                && props.contains_key("relationship")
+                && !props.contains_key("options")
+            {
+                props.insert("options".into(), Value::Object(options.clone()));
+            }
+        }
     }
 
     pub fn to_schema(&self) -> schema::Table {
@@ -311,6 +328,22 @@ mod tests {
             [Constraint::IsNotNull("published_at")]
         );
         assert!(table().constraints([("scheduled", "maybe")]).is_empty());
+    }
+
+    #[test]
+    fn relationship_filters_get_their_options() {
+        let table = Table::<Post>::new().filters((
+            SelectFilter::relationship(Post::ID, Post::TITLE).name("author"),
+            SelectFilter::new(Post::ID).options([(1, "One")]),
+            TernaryFilter::new(Post::PUBLISHED),
+        ));
+        let mut schema = table.to_schema();
+        let options = Map::from_iter([("7".to_owned(), json!("Ann"))]);
+        table.fill_relationship_options(&mut schema, "id", options);
+        let schema = serde_json::to_value(schema).unwrap();
+        assert_eq!(schema["filters"][0]["options"], json!({ "7": "Ann" }));
+        assert_eq!(schema["filters"][1]["options"], json!({ "1": "One" }));
+        assert!(schema["filters"][2].get("options").is_none());
     }
 
     #[test]

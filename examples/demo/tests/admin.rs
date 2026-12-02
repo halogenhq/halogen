@@ -453,7 +453,8 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .equals("resource.pluralModelLabel", "posts")
         .equals("resource.recordTitleAttribute", "title")
         .equals("resource.form.components.0.name", "user_id")
-        .equals("records.total", 2)
+        .has_count("records.data", 2)
+        .missing("records.total")
         .equals("records.data.0.title", "Rust traps")
         .equals("records.data.0.slug", "rust-traps")
         .equals("records.data.1.title", "Rust tips");
@@ -462,14 +463,14 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .equals("records.total", 1)
+        .has_count("records.data", 1)
         .equals("records.data.0.title", "Rust tips");
 
     app.get("/admin/posts?filter%5Bscheduled%5D=0&sort=slug")
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .equals("records.total", 2)
+        .has_count("records.data", 2)
         .equals("records.data.0.title", "Rust traps");
     Ok(())
 }
@@ -953,7 +954,7 @@ async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> l
             "toast",
             json!({ "type": "success", "message": "Deleted 105, skipped 1." }),
         )
-        .equals("records.total", 1)
+        .has_count("records.data", 1)
         .equals("records.data.0.id", published.id);
     Ok(())
 }
@@ -1021,14 +1022,22 @@ async fn posts_are_filtered_by_their_author(app: Application) -> laravel::Result
         .equals("resource.table.filters.2.name", "user_id")
         .equals("resource.table.filters.2.label", "Author")
         .equals("resource.table.filters.2.relationship.titleAttribute", "name")
-        .equals("records.total", 1)
+        .equals(
+            &format!("resource.table.filters.2.options.{}", ann.id),
+            ann.name.as_str(),
+        )
+        .equals(
+            &format!("resource.table.filters.2.options.{}", bob.id),
+            bob.name.as_str(),
+        )
+        .has_count("records.data", 1)
         .equals("records.data.0.title", "By Bob");
 
     app.get("/admin/posts?filter%5Buser_id%5D=nobody")
         .acting_as(&ann)
         .await
         .assert_inertia()
-        .equals("records.total", 2);
+        .has_count("records.data", 2);
     Ok(())
 }
 
@@ -1051,4 +1060,259 @@ async fn the_versioned_entry_loads_hashed_chunks(app: Application) {
         .await
         .assert_ok()
         .assert_header_contains("content-type", "javascript");
+}
+
+#[laravel::test]
+async fn all_matching_records_of_a_cursor_table_are_bulk_deleted(app: Application) -> laravel::Result<()> {
+    use app::models::Category;
+
+    let admin = User::factory().create().await?;
+    for n in 0..105 {
+        Category::create()
+            .name(format!("Category {n}"))
+            .slug(format!("category-{n}"))
+            .await?;
+    }
+    let first = app.get("/admin/categories?per_page=2").acting_as(&admin).await;
+    let cursor = first
+        .assert_inertia()
+        .prop("records.next_cursor")
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let response = app
+        .post(format!("/admin/categories/bulk-deletions?cursor={cursor}"))
+        .acting_as(&admin)
+        .from("/admin/categories")
+        .json(json!({ "all": true }))
+        .await;
+    app.get("/admin/categories")
+        .acting_as(&admin)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .flash("toast", json!({ "type": "success", "message": "Deleted 105." }))
+        .has_count("records.data", 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application) -> laravel::Result<()> {
+    use app::models::Post;
+
+    let ann = User::factory().create().await?;
+    let bob = User::factory().create().await?;
+    let anns = Post::factory().for_(Post::user, &ann).count(2).create().await?;
+    Post::factory().for_(Post::user, &bob).count(2).create().await?;
+
+    let response = app
+        .post(format!("/admin/posts/bulk-deletions?filter%5Buser_id%5D={}", bob.id))
+        .acting_as(&ann)
+        .from("/admin/posts")
+        .json(json!({ "all": true }))
+        .await;
+    app.get("/admin/posts")
+        .acting_as(&ann)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .flash("toast", json!({ "type": "success", "message": "Deleted 2." }))
+        .has_count("records.data", 2);
+
+    let response = app
+        .post("/admin/posts/bulk-deletions")
+        .acting_as(&ann)
+        .from("/admin/posts")
+        .json(json!({ "keys": ["abc", "4.2", anns[0].id.to_string()] }))
+        .await;
+    app.get("/admin/posts")
+        .acting_as(&ann)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .flash(
+            "toast",
+            json!({ "type": "success", "message": "Deleted 1, skipped 2." }),
+        );
+    app.assert_database_missing("posts", json!({ "id": anns[0].id })).await;
+    app.assert_database_has("posts", json!({ "id": anns[1].id })).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn bulk_deletions_of_all_records_need_view_any(app: Application) -> laravel::Result<()> {
+    use app::models::Category;
+
+    let admin = User::factory().create().await?;
+    let outsider = create!(User::factory() { email: "outsider@posts-only.test" }).await?;
+    Category::create().name("News").slug("news").await?;
+    let _ = admin;
+
+    app.post("/admin/categories/bulk-deletions")
+        .acting_as(&outsider)
+        .json(json!({ "all": true }))
+        .await
+        .assert_forbidden();
+    app.assert_database_has("categories", json!({ "slug": "news" })).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn bulk_deletions_are_capped(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let keys: Vec<String> = (1..=1001).map(|key| key.to_string()).collect();
+
+    app.post("/admin/users/bulk-deletions")
+        .acting_as(&admin)
+        .json(json!({ "keys": keys }))
+        .await
+        .assert_unprocessable();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failing_delete_is_skipped_and_the_rest_go_through(app: Application) -> laravel::Result<()> {
+    use app::models::Category;
+    use laravel::db;
+
+    let admin = User::factory().create().await?;
+    let locked = Category::create().name("Locked").slug("locked").await?;
+    let open = Category::create().name("Open").slug("open").await?;
+    db::query!(
+        "CREATE FUNCTION keep_locked_categories() RETURNS trigger AS $$
+         BEGIN
+             IF OLD.slug = 'locked' THEN RAISE EXCEPTION 'locked'; END IF;
+             RETURN OLD;
+         END;
+         $$ LANGUAGE plpgsql;
+         CREATE TRIGGER keep_locked_categories BEFORE DELETE ON categories
+             FOR EACH ROW EXECUTE FUNCTION keep_locked_categories();"
+    )
+    .unprepared()
+    .await?;
+
+    let response = app
+        .post("/admin/categories/bulk-deletions")
+        .acting_as(&admin)
+        .from("/admin/categories")
+        .json(json!({ "keys": [locked.slug, open.slug] }))
+        .await;
+    app.get("/admin/categories")
+        .acting_as(&admin)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .flash(
+            "toast",
+            json!({ "type": "success", "message": "Deleted 1, skipped 1." }),
+        );
+    app.assert_database_has("categories", json!({ "slug": "locked" })).await;
+    app.assert_database_missing("categories", json!({ "slug": "open" }))
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_page_past_the_last_shows_the_last_page(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    User::factory().count(11).create().await?;
+
+    app.get("/admin/users?page=9")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("records.current_page", 2)
+        .has_count("records.data", 2);
+    Ok(())
+}
+
+#[laravel::test]
+async fn records_that_sort_alike_appear_on_exactly_one_page(app: Application) -> laravel::Result<()> {
+    use app::models::Post;
+
+    let admin = create!(User::factory() { name: "Same" }).await?;
+    let mut expected = vec![admin.id];
+    for _ in 0..4 {
+        expected.push(create!(User::factory() { name: "Same" }).await?.id);
+    }
+
+    let mut seen = Vec::new();
+    for page in 1..=3 {
+        let response = app
+            .get(format!("/admin/users?sort=name&per_page=2&page={page}"))
+            .acting_as(&admin)
+            .await;
+        let records = response.assert_inertia().prop("records.data").unwrap().clone();
+        seen.extend(
+            records
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|user| user["id"].as_i64().unwrap()),
+        );
+    }
+    seen.sort();
+    assert_eq!(seen, expected);
+
+    let mut expected = Vec::new();
+    for _ in 0..5 {
+        expected.push(create!(Post::factory() { user: &admin, title: "Same" }).await?.id);
+    }
+    let mut seen = Vec::new();
+    let mut cursor = String::new();
+    loop {
+        let response = app
+            .get(format!("/admin/posts?sort=-title&per_page=2&cursor={cursor}"))
+            .acting_as(&admin)
+            .await;
+        let page = response.assert_inertia();
+        let records = page.prop("records.data").unwrap().clone();
+        seen.extend(
+            records
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|post| post["id"].as_i64().unwrap()),
+        );
+        match page.prop("records.next_cursor").and_then(|next| next.as_str()) {
+            Some(next) => cursor = next.to_owned(),
+            None => break,
+        }
+    }
+    seen.sort();
+    assert_eq!(seen, expected);
+    Ok(())
+}
+
+mod nullable_sort {
+    use app::models::{Category, CategoryPolicy, User};
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    #[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "category-trees")]
+    impl CategoryTreeResource {
+        fn form(form: Form<Category>) -> Form<Category> {
+            form.schema((
+                TextInput::new(Category::name).required(),
+                TextInput::new(Category::slug).required(),
+            ))
+        }
+
+        fn table(table: Table<Category>) -> Table<Category> {
+            table
+                .columns((
+                    TextColumn::new(Category::name),
+                    TextColumn::new(Category::parent_id).sortable(),
+                ))
+                .cursor_paginate()
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "CategoryTreeResource can't sort by `parent_id`")]
+    fn cursor_tables_refuse_to_sort_by_a_nullable_column() {
+        CategoryTreeResource::new();
+    }
 }

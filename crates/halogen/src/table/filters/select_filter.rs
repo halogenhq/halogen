@@ -8,6 +8,9 @@ use crate::model_column::ModelColumn;
 use crate::schema;
 use crate::table::{Constraint, Filter, TableFilter, filter};
 
+/// The most records a relationship filter offers. It lists the first ones by title.
+pub const MAX_RELATIONSHIP_OPTIONS: u64 = 1000;
+
 /// Filters on a column equal to the chosen value. It takes the columns that a form's `Select` can
 /// write, and decodes the query-string value as the column's type, so that `filter[user_id]=3`
 /// compares `user_id` with the number 3.
@@ -41,6 +44,9 @@ impl<M> SelectFilter<M> {
     /// A select over the records of a related model: `key` is this model's foreign key column, and
     /// `title` the related model's column that labels each option, as in
     /// `SelectFilter::relationship(Post::user_id, User::name)`. The filter is named after `key`.
+    ///
+    /// The list page offers the first [`MAX_RELATIONSHIP_OPTIONS`] related records, ordered by
+    /// `title`.
     pub fn relationship<R, K, T>(key: K, title: T) -> Self
     where
         K: ModelColumn<M>,
@@ -77,6 +83,16 @@ impl<M> SelectFilter<M> {
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
         self.filter.prop("placeholder", placeholder.into());
         self
+    }
+}
+
+/// A JSON value as an option's value or label: text as it is, and numbers and booleans as they
+/// print. Anything else, such as `null`, has no text.
+pub fn option_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(text) => Some(text.clone()),
+        Value::Number(_) | Value::Bool(_) => Some(value.to_string()),
+        _ => None,
     }
 }
 
@@ -158,6 +174,14 @@ mod tests {
     fn a_nullable_column_filters_on_its_value() {
         let filter = SelectFilter::<Post>::new(Post::BODY);
         assert_eq!(filter.constraint("x"), Some(Constraint::Equals("body", json!("x"))));
+    }
+
+    #[test]
+    fn option_text_is_text_numbers_and_booleans() {
+        assert_eq!(option_text(&json!("Ann")).as_deref(), Some("Ann"));
+        assert_eq!(option_text(&json!(42)).as_deref(), Some("42"));
+        assert_eq!(option_text(&json!(true)).as_deref(), Some("true"));
+        assert_eq!(option_text(&Value::Null), None);
     }
 
     #[test]

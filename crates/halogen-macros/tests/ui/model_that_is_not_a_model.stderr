@@ -57,7 +57,7 @@ error[E0034]: multiple applicable items in scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1
    |
 11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `paginate` found
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `cursor_paginate` found
    |
    = note: candidate #1 is defined in an impl for the type `laravel::db::Builder<M>`
    = note: candidate #2 is defined in an impl for the type `laravel::db::Builder`
@@ -67,7 +67,7 @@ error[E0034]: multiple applicable items in scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1
    |
 11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `cursor_paginate` found
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `paginate` found
    |
    = note: candidate #1 is defined in an impl for the type `laravel::db::Builder<M>`
    = note: candidate #2 is defined in an impl for the type `laravel::db::Builder`
@@ -144,6 +144,16 @@ help: the following traits which provide `query` are implemented but not in scop
    |
  1 + use laravel::model::Relation;
    |
+
+error[E0034]: multiple applicable items in scope
+  --> tests/ui/model_that_is_not_a_model.rs:11:1
+   |
+11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `get` found
+   |
+   = note: candidate #1 is defined in an impl for the type `laravel::db::Builder`
+   = note: candidate #2 is defined in an impl for the type `laravel::db::Builder<M>`
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `Draft: Model` is not satisfied
   --> tests/ui/model_that_is_not_a_model.rs:11:1
