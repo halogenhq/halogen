@@ -207,6 +207,7 @@ function BuiltinField({
                     {...props}
                     optionsUrl={resourceUrl}
                     optionLabel={optionLabels[name]}
+                    parentValue={component.optionsFrom ? store.values[component.optionsFrom] : undefined}
                 />
             );
         case 'Toggle':

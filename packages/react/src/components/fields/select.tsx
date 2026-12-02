@@ -1,5 +1,6 @@
+import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
-import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
     Combobox,
     ComboboxChip,
@@ -21,10 +22,11 @@ import { useTranslator } from '@/lib/i18n';
 import type { FieldProps, Select, SelectOption } from '@/types';
 
 /**
- * The props of a select beside the field contract: where a relationship select searches its options, and the
- * label of the record it starts with, which the edit page preloads.
+ * The props of a select beside the field contract: the resource's URL, under which a relationship select searches its
+ * options and a dependent select loads them, the label of the record that a relationship select starts with, which
+ * the edit page preloads, and the value of the field that a dependent select's options depend on.
  */
-type Props = FieldProps<Select> & { optionsUrl: string; optionLabel?: string };
+type Props = FieldProps<Select> & { optionsUrl: string; optionLabel?: string; parentValue?: FormDataConvertible };
 
 /** What every kind of select renders with. */
 type Choice = {
@@ -42,35 +44,37 @@ type Choice = {
 
 /**
  * A select whose value is the chosen option's, or `null` for no choice. A multiple select's value is a list, so
- * that clearing it writes `[]`.
+ * that clearing it writes `[]`. A select whose options depend on another field loads them for that field's value.
  */
 export function SelectField(props: Props) {
-    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled, optionsUrl, optionLabel } = props;
-    const { name, required, placeholder, helperText, searchable, multiple, relationship } = component;
+    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue } =
+        props;
+    const { name, required, placeholder, helperText, searchable, multiple, relationship, optionsFrom } = component;
+    const url = `${props.optionsUrl}/fields/${encodeURIComponent(name)}/options`;
+    const dependent = useDependentOptions(optionsFrom ? url : null, toKey(parentValue), value, onChange);
+    const t = useTranslator();
     const choice: Choice = {
         name,
         id,
-        options: component.options ?? [],
+        options: dependent?.options ?? component.options ?? [],
         required,
         clearable: !!component.nullable && !required,
-        disabled,
+        disabled: disabled || !!dependent?.loading,
         placeholder: placeholder ?? undefined,
         invalid: !!error,
         describedBy: ariaDescribedBy,
         onBlur,
     };
-    const single = { choice, value: toKey(value), onChange: (key: string | null) => onChange(key) };
-    const list = { choice, value: toList(value), onChange: (keys: string[]) => onChange(keys) };
+    // Until its options first load, a dependent select shows no choice rather than the bare value.
+    const shown = dependent && !dependent.loaded ? null : value;
+    const single = { choice, value: toKey(shown), onChange: (key: string | null) => onChange(key) };
+    const list = { choice, value: toList(shown), onChange: (keys: string[]) => onChange(keys) };
 
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
             {relationship ? (
-                <RelationshipSingle
-                    {...single}
-                    label={optionLabel}
-                    url={`${optionsUrl}/fields/${encodeURIComponent(name)}/options`}
-                />
+                <RelationshipSingle {...single} label={optionLabel} url={url} />
             ) : multiple ? (
                 searchable ? (
                     <SearchableMultiple {...list} />
@@ -83,9 +87,93 @@ export function SelectField(props: Props) {
                 <PlainSingle {...single} />
             )}
             {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            {dependent?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );
+}
+
+/** How long a dependent select waits for its parent's value to settle before it loads the options. */
+const DEBOUNCE_MS = 250;
+
+type DependentOptions = { options: SelectOption[]; loading: boolean; loaded: boolean; failed: boolean };
+
+/**
+ * The options of a dependent select, from the field-options endpoint at `url` for the value of its parent: at once for
+ * the value the form starts with, and a moment after the parent changes, which drops the choices that the new options
+ * don't include. A parent without a value has no options. `null` for a select whose options don't depend on a field.
+ */
+function useDependentOptions(
+    url: string | null,
+    parent: string | null,
+    value: FormDataConvertible,
+    onChange: (value: FormDataConvertible) => void,
+): DependentOptions | null {
+    const [state, setState] = useState<DependentOptions>({
+        options: [],
+        loading: parent !== null,
+        loaded: parent === null,
+        failed: false,
+    });
+    // The choice the form starts with stands until the parent changes, as the server keeps it alongside its parent.
+    const initial = useRef(parent);
+    const changed = useRef(false);
+    const latest = useRef({ value, onChange });
+    useEffect(() => {
+        latest.current = { value, onChange };
+    });
+
+    useEffect(() => {
+        if (url === null) return;
+        changed.current ||= parent !== initial.current;
+        const settle = (options: SelectOption[], failed = false) => {
+            setState({ options, loading: false, loaded: true, failed });
+            if (!changed.current || failed) return;
+            const kept = offered(latest.current.value, options);
+            if (kept !== latest.current.value) latest.current.onChange(kept);
+        };
+        if (parent === null) {
+            settle([]);
+            return;
+        }
+        setState((state) => ({ ...state, loading: true }));
+        const controller = new AbortController();
+        const timer = setTimeout(
+            async () => {
+                try {
+                    // Inertia's client, which sends the XSRF token and runs the app's request handlers.
+                    const response = await http.getClient().request({
+                        method: 'get',
+                        url,
+                        params: { parent },
+                        headers: { Accept: 'application/json' },
+                        signal: controller.signal,
+                    });
+                    settle(JSON.parse(response.data) as SelectOption[]);
+                } catch {
+                    if (!controller.signal.aborted) settle([], true);
+                }
+            },
+            changed.current ? DEBOUNCE_MS : 0,
+        );
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [url, parent]);
+
+    return url === null ? null : state;
+}
+
+/** The choices of `value` among `options`: the value itself when it chooses none other, or else without the others. */
+function offered(value: FormDataConvertible, options: SelectOption[]): FormDataConvertible {
+    const isOffered = (key: string) => options.some((option) => option.value === key);
+    if (Array.isArray(value)) {
+        const kept = value.filter((key) => isOffered(String(key)));
+        return kept.length === value.length ? value : kept;
+    }
+    const key = toKey(value);
+    return key === null || isOffered(key) ? value : null;
 }
 
 /** The option key of a value: its string, or `null` for none. */
