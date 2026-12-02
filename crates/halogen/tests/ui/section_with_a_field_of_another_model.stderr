@@ -1,0 +1,55 @@
+error[E0277]: `halogen::form::TextInput<Comment>` isn't a component of a `Form<Post>`
+  --> tests/ui/section_with_a_field_of_another_model.rs:11:71
+   |
+11 |         Section::new("Details").schema((Toggle::new(Post::published), TextInput::new(Comment::body))),
+   |                                 ------                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Post`
+   |                                 |
+   |                                 required by a bound introduced by this call
+   |
+   = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<Post>` is not implemented for `halogen::form::TextInput<Comment>`
+      but trait `FormComponent<Comment>` is implemented for it
+  --> src/form/field.rs
+   |
+   |         impl<M: 'static $(, $v: 'static)?> $crate::form::FormComponent<M> for $ty<M $(, $v)?> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: src/form/fields/text_input.rs
+   |
+   | field!(TextInput);
+   | ----------------- in this macro invocation
+   = help: for that trait implementation, expected `Comment`, found `Post`
+   = note: required for `(halogen::form::Toggle<Post>, halogen::form::TextInput<Comment>)` to implement `IntoComponents<Post, (form::list::Tuple, halogen::form::Toggle<Post>, halogen::form::TextInput<Comment>)>`
+note: required by a bound in `halogen::form::Section::<M>::schema`
+  --> src/form/layouts/section.rs
+   |
+   | impl<M: 'static> Section<M> {
+...
+   |     pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
+   |                                                 ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Section::<M>::schema`
+   = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `halogen::form::Grid<Comment>` isn't a component of a `Form<Post>`
+  --> tests/ui/section_with_a_field_of_another_model.rs:13:40
+   |
+13 |     let _ = Form::<Post>::new().schema([Grid::new().columns(3).schema([TextInput::new(Comment::body)])]);
+   |                                 ------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Post`
+   |                                 |
+   |                                 required by a bound introduced by this call
+   |
+   = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<Post>` is not implemented for `halogen::form::Grid<Comment>`
+      but trait `FormComponent<Comment>` is implemented for it
+  --> src/form/layouts/grid.rs
+   |
+   | impl<M: 'static> FormComponent<M> for Grid<M> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `Comment`, found `Post`
+   = note: required for `[halogen::form::Grid<Comment>; 1]` to implement `IntoComponents<Post, (form::list::Iter, halogen::form::Grid<Comment>)>`
+note: required by a bound in `halogen::form::Form::<M>::schema`
+  --> src/form/mod.rs
+   |
+   | impl<M: 'static> Form<M> {
+...
+   |     pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
+   |                                                 ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::schema`

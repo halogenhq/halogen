@@ -3,6 +3,7 @@
 mod field;
 pub mod fields;
 mod input;
+pub mod layouts;
 pub mod rules;
 
 pub use field::Field;
@@ -13,6 +14,8 @@ pub use fields::text_input::TextInput;
 pub use fields::textarea::Textarea;
 pub use fields::toggle::Toggle;
 pub use input::{FormInput, FormValue, List};
+pub use layouts::grid::Grid;
+pub use layouts::section::Section;
 use serde_json::{Map, Value};
 
 use crate::schema;

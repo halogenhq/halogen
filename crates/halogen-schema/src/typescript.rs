@@ -71,6 +71,8 @@ fn generate() -> String {
         Relationship,
         Toggle,
         DateTimePicker,
+        Section,
+        Grid,
         Table,
         Column,
         Filter,

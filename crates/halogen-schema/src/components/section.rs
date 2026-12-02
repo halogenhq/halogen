@@ -1,0 +1,88 @@
+use serde::{Deserialize, Serialize};
+
+#[cfg(test)]
+use ts_rs::TS;
+
+use super::{ColumnSpan, is_false};
+use crate::Component;
+
+/// A titled group of components, which the user can collapse when it is `collapsible`. Its
+/// components are laid out like the form's.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Section {
+    pub heading: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Whether the user can collapse the section.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub collapsible: bool,
+    /// Whether a collapsible section starts collapsed.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub collapsed: bool,
+    /// How many of its parent's grid columns the section spans. It defaults to all of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column_span: Option<ColumnSpan>,
+    pub children: Vec<Component>,
+}
+
+builtin!(Section);
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::components::field::field;
+    use crate::tests::round_trip;
+    use crate::{BuiltinComponent, TextInput, Toggle};
+
+    #[test]
+    fn round_trips_with_its_children() {
+        let section = BuiltinComponent::Section(Section {
+            heading: "Publishing".into(),
+            description: Some("When readers see the post.".into()),
+            collapsible: true,
+            collapsed: true,
+            column_span: None,
+            children: vec![
+                TextInput {
+                    field: field("slug"),
+                    ..TextInput::default()
+                }
+                .into(),
+                Toggle {
+                    field: field("published"),
+                    ..Toggle::default()
+                }
+                .into(),
+            ],
+        });
+        let json = round_trip(section.clone());
+        assert_eq!(
+            json,
+            json!({
+                "component": "Section",
+                "heading": "Publishing",
+                "description": "When readers see the post.",
+                "collapsible": true,
+                "collapsed": true,
+                "children": [
+                    { "component": "TextInput", "name": "slug", "label": "Label", "required": false },
+                    { "component": "Toggle", "name": "published", "label": "Label", "required": false },
+                ],
+            })
+        );
+        assert_eq!(serde_json::to_value(Component::from(section)).unwrap(), json);
+
+        let plain = round_trip(BuiltinComponent::Section(Section {
+            heading: "Details".into(),
+            ..Section::default()
+        }));
+        assert_eq!(
+            plain,
+            json!({ "component": "Section", "heading": "Details", "children": [] })
+        );
+    }
+}
