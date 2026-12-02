@@ -840,3 +840,31 @@ async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) 
         .await;
     Ok(())
 }
+
+#[laravel::test]
+async fn posts_are_filtered_by_their_author(app: Application) -> laravel::Result<()> {
+    use app::models::Post;
+
+    let ann = User::factory().create().await?;
+    let bob = User::factory().create().await?;
+    create!(Post::factory() { user: &ann, title: "By Ann" }).await?;
+    create!(Post::factory() { user: &bob, title: "By Bob" }).await?;
+
+    app.get(format!("/admin/posts?filter%5Buser_id%5D={}", bob.id))
+        .acting_as(&ann)
+        .await
+        .assert_inertia()
+        .equals("resource.table.filters.2.component", "SelectFilter")
+        .equals("resource.table.filters.2.name", "user_id")
+        .equals("resource.table.filters.2.label", "Author")
+        .equals("resource.table.filters.2.relationship.titleAttribute", "name")
+        .equals("records.total", 1)
+        .equals("records.data.0.title", "By Bob");
+
+    app.get("/admin/posts?filter%5Buser_id%5D=nobody")
+        .acting_as(&ann)
+        .await
+        .assert_inertia()
+        .equals("records.total", 2);
+    Ok(())
+}
