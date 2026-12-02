@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 mod action;
+mod color;
 mod components;
 mod expr;
 mod flash;
@@ -22,6 +23,7 @@ mod notification;
 mod typescript;
 
 pub use action::{Action, ActionGroup, ActionItem};
+pub use color::Color;
 pub use components::*;
 pub use expr::Expr;
 pub use flash::{Conflict, Flash};
@@ -152,6 +154,9 @@ pub struct Live {
 
 /// A table column. `component` names the renderer, for example `TextColumn`, and the remaining
 /// keys are its props.
+///
+/// The model is open so that plugins can add columns. Halogen's own are a [`BuiltinColumn`], with
+/// typed props, which converts into this.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -223,13 +228,13 @@ mod tests {
             },
             table: Table {
                 columns: vec![Column {
-                    component: "DateColumn".into(),
+                    component: "TextColumn".into(),
                     name: "created_at".into(),
                     label: "Created at".into(),
                     sortable: true,
                     searchable: false,
                     toggleable: true,
-                    props: props(json!({ "since": true })),
+                    props: props(json!({ "format": "since" })),
                 }],
                 filters: vec![Filter {
                     component: "TernaryFilter".into(),
@@ -259,7 +264,7 @@ mod tests {
         assert_eq!(json["recordTitleAttribute"], json!("name"));
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
-        assert_eq!(json["table"]["columns"][0]["since"], json!(true));
+        assert_eq!(json["table"]["columns"][0]["format"], json!("since"));
         assert_eq!(json["table"]["recordActions"][0]["requiresConfirmation"], json!(true));
         assert_eq!(json["table"]["toolbarActions"], json!([]));
         assert_eq!(json["table"]["headerActions"], json!([]));

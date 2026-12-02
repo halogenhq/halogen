@@ -13,7 +13,7 @@ help: the following other types implement trait `Searchable`
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `String`
   | impl Searchable for Option<String> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
-note: required by a bound in `TextColumn::<M, V>::searchable`
+note: required by a bound in `halogen::table::TextColumn::<M, V>::searchable`
  --> src/table/columns/text_column.rs
   |
   | impl<M, V> TextColumn<M, V> {

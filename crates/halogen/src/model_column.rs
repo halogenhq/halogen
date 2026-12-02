@@ -77,17 +77,18 @@ pub trait Searchable {}
 impl Searchable for String {}
 impl Searchable for Option<String> {}
 
-/// A column type that `Toggle`, `Checkbox` and `BooleanColumn` can show.
+/// A column type that `Toggle`, `Checkbox` and `IconColumn::boolean` can show.
 #[diagnostic::on_unimplemented(
     message = "a boolean component can't show a column of type `{Self}`",
     label = "this column isn't `bool`",
-    note = "`Toggle`, `Checkbox` and `BooleanColumn` take a `bool` column"
+    note = "`Toggle`, `Checkbox` and `IconColumn::boolean` take a `bool` column"
 )]
 pub trait Boolean {}
 
 impl Boolean for bool {}
 
-/// A column type that `DateTimePicker` and `DateColumn` can show: an instant, or a calendar date.
+/// A column type that `DateTimePicker` and `TextColumn::date_time` can show: an instant, or a calendar
+/// date.
 #[diagnostic::on_unimplemented(
     message = "a date component can't show a column of type `{Self}`",
     label = "this column isn't a `Timestamp` or a `Date`",

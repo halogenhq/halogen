@@ -8,10 +8,7 @@ mod pagination;
 
 pub use column::Column;
 pub(crate) use column::column;
-pub use columns::Color;
-pub use columns::badge_column::BadgeColumn;
-pub use columns::boolean_column::BooleanColumn;
-pub use columns::date_column::DateColumn;
+pub use columns::icon_column::IconColumn;
 pub use columns::text_column::TextColumn;
 pub(crate) use filter::filter;
 pub use filter::{Constraint, Filter};
@@ -80,7 +77,10 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 ///
 /// ```ignore
 /// Table::new()
-///     .columns((TextColumn::new(User::name).sortable().searchable(), DateColumn::new(User::created_at)))
+///     .columns((
+///         TextColumn::new(User::name).sortable().searchable(),
+///         TextColumn::new(User::created_at).date_time(),
+///     ))
 ///     .filters([TernaryFilter::new(User::email_verified_at).name("verified")])
 /// ```
 pub struct Table<M> {
@@ -186,7 +186,7 @@ impl<M: 'static> Default for Table<M> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of table columns for this model",
     label = "expected a tuple, array or `Vec` of columns bound to this table's model",
-    note = "write the columns as a tuple to mix types: `(TextColumn::new(Post::title), BooleanColumn::new(Post::published))`"
+    note = "write the columns as a tuple to mix types: `(TextColumn::new(Post::title), IconColumn::new(Post::published).boolean())`"
 )]
 pub trait IntoColumns<M, K> {
     fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>>;
@@ -255,9 +255,9 @@ mod tests {
             .columns((
                 TextColumn::new(Post::ID).label("ID").sortable(),
                 TextColumn::new(Post::TITLE).sortable().searchable(),
-                BadgeColumn::new(Post::BODY).searchable().toggleable(),
-                BooleanColumn::new(Post::PUBLISHED),
-                DateColumn::new(Post::CREATED_AT).sortable().toggleable(),
+                TextColumn::new(Post::BODY).badge().searchable().toggleable(),
+                IconColumn::new(Post::PUBLISHED).boolean(),
+                TextColumn::new(Post::CREATED_AT).date_time().sortable().toggleable(),
             ))
             .filters((
                 TernaryFilter::new(Post::PUBLISHED_AT).name("scheduled"),
@@ -280,8 +280,10 @@ mod tests {
                 "toggleable": false,
             })
         );
-        assert_eq!(schema["columns"][2]["component"], json!("BadgeColumn"));
-        assert_eq!(schema["columns"][3]["component"], json!("BooleanColumn"));
+        assert_eq!(schema["columns"][2]["component"], json!("TextColumn"));
+        assert_eq!(schema["columns"][2]["badge"], json!(true));
+        assert_eq!(schema["columns"][3]["component"], json!("IconColumn"));
+        assert_eq!(schema["columns"][4]["format"], json!("dateTime"));
         assert_eq!(schema["columns"][4]["label"], json!("Created at"));
         assert_eq!(
             schema["filters"][0],

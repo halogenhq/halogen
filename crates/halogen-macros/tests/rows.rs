@@ -8,7 +8,7 @@ mod models {
 }
 
 use halogen::form::{Form, Placeholder, Select, TextInput, Textarea};
-use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use serde_json::{Value, json};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
@@ -25,10 +25,12 @@ impl PostResource {
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((DateColumn::new(Post::published_at),)).filters((
-            TernaryFilter::new(Post::published),
-            SelectFilter::relationship(Post::user_id, User::name),
-        ))
+        table
+            .columns((TextColumn::new(Post::published_at).date_time(),))
+            .filters((
+                TernaryFilter::new(Post::published),
+                SelectFilter::relationship(Post::user_id, User::name),
+            ))
     }
 }
 
@@ -69,7 +71,7 @@ impl IndirectColumnResource {
 
     fn table(table: Table<Post>) -> Table<Post> {
         let published = Post::published;
-        table.columns((BooleanColumn::new(published),))
+        table.columns((IconColumn::new(published).boolean(),))
     }
 }
 

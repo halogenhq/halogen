@@ -13,7 +13,7 @@ pub mod testing;
 
 pub use halogen_macros::resource;
 pub use halogen_schema as schema;
-pub use halogen_schema::{Icon, Status};
+pub use halogen_schema::{Color, Icon, Status};
 pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Ternary, Text};
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};

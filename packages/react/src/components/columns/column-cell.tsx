@@ -1,32 +1,32 @@
-import type { ComponentType } from 'react';
+import { IconColumnCell } from '@/components/columns/icon-column';
 import { TextColumnCell } from '@/components/columns/text-column';
-import type { Column, ResourceRecord } from '@/types';
+import type { BuiltinColumn, Column, ResourceRecord } from '@/types';
 
 /** The props of a cell in `components/columns`: its column's schema, the record's value and the record. */
-export type ColumnCellProps = { column: Column; value: unknown; record: ResourceRecord };
-
-const modules = import.meta.glob<Record<string, ComponentType<ColumnCellProps>>>('./*-column.tsx', {
-    eager: true,
-});
+export type ColumnCellProps<C> = { column: C; value: unknown; record: ResourceRecord };
 
 /**
- * Each `components/columns/<name>-column.tsx` renders the column whose `component` is its PascalCase file
- * name, through its `<Name>Cell` export: `badge-column.tsx` renders `BadgeColumn` with `BadgeColumnCell`.
+ * Any column a table holds: a built-in, or one that no built-in renders, such as a plugin's, whose props are
+ * untyped JSON.
  */
-const cells = new Map(
-    Object.entries(modules).flatMap(([path, module]) => {
-        const component = path
-            .replace(/^\.\/|\.tsx$/g, '')
-            .split('-')
-            .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-            .join('');
-        const cell = module[`${component}Cell`];
-        return cell ? [[component, cell] as const] : [];
-    }),
-);
+type AnyColumn = BuiltinColumn | Column;
 
-/** Renders a cell with its column's component, or as text when no built-in renders it. */
-export function ColumnCell(props: ColumnCellProps) {
-    const Cell = cells.get(props.column.component) ?? TextColumnCell;
-    return <Cell {...props} />;
+const builtins: Record<BuiltinColumn['component'], true> = { TextColumn: true, IconColumn: true };
+
+function isBuiltin(column: AnyColumn): column is BuiltinColumn {
+    return Object.hasOwn(builtins, column.component);
+}
+
+/** Renders a cell with its column's built-in, or as text when no built-in renders it. */
+export function ColumnCell({ column, ...cell }: ColumnCellProps<AnyColumn>) {
+    if (!isBuiltin(column)) {
+        const { name, label, sortable, searchable, toggleable } = column;
+        return <TextColumnCell column={{ name, label, sortable, searchable, toggleable }} {...cell} />;
+    }
+    switch (column.component) {
+        case 'TextColumn':
+            return <TextColumnCell column={column} {...cell} />;
+        case 'IconColumn':
+            return <IconColumnCell column={column} {...cell} />;
+    }
 }
