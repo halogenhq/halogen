@@ -107,8 +107,11 @@ fn generate() -> String {
         ImageColumn,
         Filter,
         Action,
+        ActionView,
+        ModalWidth,
         ActionGroup,
         ActionItem,
+        RecordActionState,
         Expr,
         Value
     );

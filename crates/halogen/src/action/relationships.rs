@@ -1,0 +1,172 @@
+//! The relationship selects of action modals. A modal's select, such as
+//! `Select::relationship(ChangeAuthorInput::user_id, User::name)`, chooses among the records that
+//! the resource's form offers on the column of the same name and title: it searches them through the
+//! form's options, and the run checks its value as a save checks the form's, so that the related
+//! resource's query scope and policy bound both alike. An action's input isn't a model, so the
+//! related model is the one of the form's relationship on that column.
+
+use laravel::validation::InvalidInput;
+use serde_json::{Map, Value};
+
+use crate::Resource;
+use crate::form::attribute;
+use crate::schema::{self, ActionItem, Component};
+
+/// A relationship select of a form or a modal.
+struct RelationshipSelect<'a> {
+    name: &'a str,
+    title: &'a str,
+    label: &'a str,
+}
+
+/// The relationship selects of `schema`'s action modals that its form has no relationship select of
+/// the same column and title for, such as "the action `change-author`'s `user_id`".
+pub(crate) fn unrelated_selects(schema: &schema::Resource) -> Vec<String> {
+    let form = relationship_selects(&schema.form.components);
+    actions(&schema.table.record_actions)
+        .flat_map(|action| {
+            relationship_selects(action.schema.as_deref().unwrap_or_default())
+                .into_iter()
+                .filter(|select| {
+                    !form
+                        .iter()
+                        .any(|field| field.name == select.name && field.title == select.title)
+                })
+                .map(|select| format!("the action `{}`'s `{}`", action.name, select.name))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// Checks that each relationship select of the modal of `resource`'s action named `action` chooses,
+/// in `input`, a record that the form's select on its column may choose: one of the related
+/// resource's query scope for `user`, where `related` holds the related resources by column. Any
+/// other value is a `422` with the `exists` rule's message. An unknown action is left to the run,
+/// which finds none.
+pub(crate) async fn check_relationships<U: 'static>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    action: &str,
+    input: &Map<String, Value>,
+    related: &[(&str, &dyn Resource<U>)],
+) -> laravel::Result<()> {
+    let schema = resource.schema();
+    let Some(action) = actions(&schema.table.record_actions).find(|candidate| candidate.name == action) else {
+        return Ok(());
+    };
+    let mut errors = InvalidInput::new();
+    for select in relationship_selects(action.schema.as_deref().unwrap_or_default()) {
+        let Some((_, related)) = related.iter().find(|(column, _)| *column == select.name) else {
+            continue;
+        };
+        let values = match input.get(select.name) {
+            None | Some(Value::Null) => continue,
+            Some(Value::Array(values)) => values.iter().collect(),
+            Some(value) => vec![value],
+        };
+        for value in values {
+            if resource
+                .relationship_option(user, select.name, *related, value)
+                .await?
+                .is_none()
+            {
+                errors.add(
+                    select.name,
+                    format!("The selected {} is invalid.", attribute(select.label)),
+                );
+                break;
+            }
+        }
+    }
+    if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+}
+
+/// The actions of `items`, in groups or not.
+fn actions(items: &[ActionItem]) -> impl Iterator<Item = &schema::Action> {
+    items.iter().flat_map(|item| match item {
+        ActionItem::Action(action) => std::slice::from_ref(&**action),
+        ActionItem::Group(group) => &group.group[..],
+    })
+}
+
+/// The relationship selects of `components`, inside layouts or not.
+fn relationship_selects(components: &[Component]) -> Vec<RelationshipSelect<'_>> {
+    let mut selects = Vec::new();
+    for component in components {
+        collect(&component.component, &component.props, &mut selects);
+    }
+    selects
+}
+
+fn collect<'a>(component: &'a str, props: &'a Map<String, Value>, selects: &mut Vec<RelationshipSelect<'a>>) {
+    let title = props
+        .get("relationship")
+        .and_then(|relationship| relationship.get("titleAttribute"))
+        .and_then(Value::as_str);
+    if let (true, Some(Value::String(name)), Some(title)) = (component == "Select", props.get("name"), title) {
+        let label = props.get("label").and_then(Value::as_str).unwrap_or(name);
+        selects.push(RelationshipSelect { name, title, label });
+    }
+    for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
+        if let (Some(Value::String(component)), Some(props)) = (child.get("component"), child.as_object()) {
+            collect(component, props, selects);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::form::{Form, Section, Select, TextInput};
+    use crate::model_column::fixtures::Post;
+
+    fn select(name: &str, title: &str) -> Component {
+        Component {
+            component: "Select".into(),
+            props: serde_json::from_value(serde_json::json!({
+                "name": name,
+                "label": "Author",
+                "relationship": { "titleAttribute": title },
+            }))
+            .unwrap(),
+        }
+    }
+
+    fn resource(modal: Vec<Component>) -> schema::Resource {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            Section::new("People").schema((Select::relationship(Post::ID, Post::TITLE),)),
+        ));
+        let mut schema = schema::Resource {
+            form: form.to_schema(),
+            ..schema::Resource::default()
+        };
+        schema.table.record_actions = vec![
+            schema::ActionItem::from(schema::Action {
+                name: "publish".into(),
+                ..schema::Action::default()
+            }),
+            schema::ActionItem::Group(schema::ActionGroup {
+                group: vec![schema::Action {
+                    name: "change-author".into(),
+                    schema: Some(modal),
+                    ..schema::Action::default()
+                }],
+                ..schema::ActionGroup::default()
+            }),
+        ];
+        schema
+    }
+
+    #[test]
+    fn a_modal_select_chooses_among_the_forms_records_on_its_column() {
+        assert!(unrelated_selects(&resource(vec![select("id", "title")])).is_empty());
+        assert_eq!(
+            unrelated_selects(&resource(vec![select("id", "slug"), select("user_id", "title")])),
+            [
+                "the action `change-author`'s `id`",
+                "the action `change-author`'s `user_id`"
+            ]
+        );
+    }
+}

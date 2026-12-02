@@ -1,6 +1,7 @@
+use super::modal::Modal;
+use super::trigger::{Trigger, trigger_methods};
 use crate::form::{Form, FormComponent, IntoComponents};
 use crate::schema;
-use crate::{Color, Icon};
 
 /// A closure that decides something about a record, such as whether it shows the action.
 pub(super) type RecordFn<M> = dyn Fn(&M) -> bool + Send + Sync;
@@ -13,13 +14,13 @@ pub(super) type RecordFn<M> = dyn Fn(&M) -> bool + Send + Sync;
 ///     .label("Publish")
 ///     .icon(Icon::Send)
 ///     .requires_confirmation()
+///     .modal_description("Readers see the post at once.")
 ///     .visible(|post: &Post| !post.published)
 /// ```
 pub struct ActionDefinition<M, I = ()> {
-    label: Option<String>,
-    icon: Option<Icon>,
-    color: Option<Color>,
+    trigger: Trigger,
     requires_confirmation: bool,
+    pub(super) modal: Modal,
     pub(super) form: Option<Form<I>>,
     pub(super) visible: Option<Box<RecordFn<M>>>,
     pub(super) disabled: Option<Box<RecordFn<M>>>,
@@ -30,10 +31,9 @@ impl<M, I: 'static> ActionDefinition<M, I> {
     /// The definition that an action's `definition` builds on.
     pub(super) fn new() -> Self {
         Self {
-            label: None,
-            icon: None,
-            color: None,
+            trigger: Trigger::default(),
             requires_confirmation: false,
+            modal: Modal::default(),
             form: None,
             visible: None,
             disabled: None,
@@ -41,22 +41,7 @@ impl<M, I: 'static> ActionDefinition<M, I> {
         }
     }
 
-    /// The action's label, which defaults to its name as a sentence: "Publish selected" for
-    /// `PublishSelected`.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
-        self
-    }
-
-    pub fn icon(mut self, icon: Icon) -> Self {
-        self.icon = Some(icon);
-        self
-    }
-
-    pub fn color(mut self, color: Color) -> Self {
-        self.color = Some(color);
-        self
-    }
+    trigger_methods!();
 
     /// Asks the user to confirm before the action runs.
     pub fn requires_confirmation(mut self) -> Self {
@@ -67,6 +52,11 @@ impl<M, I: 'static> ActionDefinition<M, I> {
     /// The fields of the modal that collects the action's input before it runs, bound to the
     /// input's typed keys, as in `TextInput::new(PublishInput::note)`. Pass a tuple to mix field
     /// types. The input is validated by the fields' rules, as a create form's.
+    ///
+    /// A relationship select, such as `Select::relationship(ChangeAuthorInput::user_id, User::name)`,
+    /// chooses among the records that the resource's form offers on the column of the same name and
+    /// title, so that the related resource's query scope and policy bound both alike. The panel
+    /// fails to boot when the form has no such select.
     pub fn schema<K>(mut self, components: impl IntoComponents<dyn FormComponent<I>, K>) -> Self {
         self.form = Some(Form::new().components(components));
         self
@@ -95,15 +85,19 @@ impl<M, I: 'static> ActionDefinition<M, I> {
 
     /// The action's schema, named `name`.
     pub(super) fn to_schema(&self, name: &str) -> schema::Action {
-        schema::Action {
+        let mut action = schema::Action {
             name: name.to_owned(),
-            label: self.label.clone().unwrap_or_else(|| default_label(name)),
-            icon: self.icon,
-            color: self.color,
+            label: self.trigger.label.clone().unwrap_or_else(|| default_label(name)),
+            icon: self.trigger.icon,
+            color: self.trigger.color,
+            view: self.trigger.view,
+            tooltip: self.trigger.tooltip.clone(),
             requires_confirmation: self.requires_confirmation,
             schema: self.form.as_ref().map(|form| form.to_schema().components),
             ..schema::Action::default()
-        }
+        };
+        self.modal.apply(&mut action);
+        action
     }
 }
 
@@ -123,6 +117,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::{Color, Icon};
 
     #[test]
     fn the_label_defaults_to_the_name_as_a_sentence() {
@@ -148,5 +143,21 @@ mod tests {
                 "requiresConfirmation": true,
             })
         );
+    }
+
+    #[test]
+    fn an_action_shows_as_a_button_a_link_or_an_icon() {
+        let view = |definition: ActionDefinition<()>| serde_json::to_value(definition.to_schema("publish")).unwrap();
+        assert_eq!(view(ActionDefinition::new().button())["view"], json!("button"));
+        assert_eq!(view(ActionDefinition::new().link())["view"], json!("link"));
+        let icon = view(
+            ActionDefinition::new()
+                .icon(Icon::Send)
+                .icon_button()
+                .tooltip("Publish now"),
+        );
+        assert_eq!(icon["view"], json!("iconButton"));
+        assert_eq!(icon["label"], json!("Publish"));
+        assert_eq!(icon["tooltip"], json!("Publish now"));
     }
 }
