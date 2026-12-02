@@ -34,12 +34,13 @@ pub trait FormValue: Send + 'static {
     fn decode(value: Value) -> Option<Self::Input>;
 }
 
-/// A column type that holds a list, which a multiple select writes: a JSON column such as
-/// `Json<Vec<String>>`, or a `Vec`, or an `Option` of one.
+/// A column type that holds a list: a JSON column such as `Json<Vec<String>>`, or a `Vec`, or an
+/// `Option` of one. A multiple select writes it, `TextColumn::list` shows its items one per line and
+/// `ImageColumn::stacked` overlaps its images.
 #[diagnostic::on_unimplemented(
-    message = "a multiple select can't write a column of type `{Self}`",
+    message = "a list modifier can't take a column of type `{Self}`",
     label = "this column isn't a list",
-    note = "a multiple select writes a list column, such as `Json<Vec<String>>`; drop `multiple()` to choose one value"
+    note = "`Select::multiple`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value"
 )]
 pub trait List: FormValue {}
 

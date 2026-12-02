@@ -82,6 +82,8 @@
     "table.copy": "Copy :label",
     "table.copied": "Copied to the clipboard",
     "table.copy_failed": "Could not copy to the clipboard",
+    "table.list.more.one": "and :count more",
+    "table.list.more.other": "and :count more",
     "table.delete.heading": "Delete :title?",
     "table.delete.description": "This :label will be permanently deleted.",
     "table.pagination.results.one": "Showing :count result",

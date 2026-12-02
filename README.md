@@ -275,12 +275,20 @@ Every field also has `visible_when`, `hidden_when`, `required_when` and `disable
 
 | Column | Column types | Modifiers of its own |
 |---|---|---|
-| `TextColumn` | Any | `searchable` (text columns only), `limit`, `copyable`, `badge`, `color`, `colors([(Status::Draft, Color::Gray)])` |
+| `TextColumn` | Any | `searchable` (text columns only), `limit`, `copyable`, `badge`, `color`, `colors([(Status::Draft, Color::Gray)])`, `labels([("review", "In review")])`, `prefix`, `suffix`, `placeholder`, `default`, `description(Post::slug)`, `icon`, `wrap`, `line_clamp`, `tooltip` |
+| `TextColumn` | An integer or a float, or an `Option` of one | also `numeric(2)`, `money("EUR")` |
 | `TextColumn` | `Timestamp`, `civil::Date`, or an `Option` of one | also `date`, `date_time`, `time`, `since` |
+| `TextColumn` | A list such as `Json<Vec<String>>` | also `list`, `limit_list(3)` |
+| `TextColumn::computed("word_count", \|post: &Post\| ..)` | What the closure returns | as `TextColumn`, and `sortable_by([Post::body])` rather than `sortable` and `searchable` |
 | `IconColumn` | Any | `icons([(Status::Draft, Icon::Pencil)])`, `colors` |
 | `IconColumn` | `bool` | also `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
+| `ImageColumn` | An image's URL, a `String`, or a list of them such as `Json<Vec<String>>`, or an `Option` of one | `alt("Cover")` or `decorative()`, which it needs; `circular`, `size(32)`, `default_url`; on a list, `stacked`, `limit(3)` |
 
-Every column also has `label`, `sortable` and `toggleable`, which lets users hide it. `colors` and `icons` take values of the column's own type, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins. A `TextColumn` shows a timestamp as it is stored until `date_time` or one of its siblings formats it in the viewer's locale and time zone. `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
+Every column also has `label`, `sortable`, `toggleable`, which lets users hide it, `toggleable_hidden_by_default`, `alignment(Alignment::End)`, `width("8rem")`, `visible_from(Breakpoint::Md)`, `header_tooltip`, `hidden` and `visible_when`. `colors`, `icons` and `labels` take values of the column's own type, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins; a type that implements `halogen::HasLabel` gives its labels with `Status::labels()`. A `TextColumn` shows a timestamp as it is stored until `date_time` or one of its siblings formats it in the viewer's locale and time zone, and a number until `numeric` or `money` does, aligned at the end. The browser remembers which columns each user hid, per panel and resource. `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
+
+An `ImageColumn` compiles only once `alt` describes its images or `decorative` says that they add nothing the row doesn't say, so every image has a text alternative.
+
+`visible_when(PostPolicy::view_cost)` shows a column only to the users whom a policy method allows, and `hidden()` to nobody. A column the user may not see leaves the page: the schema, the records and the table's search, sorts and filters on its column.
 
 ### Filters and pagination
 

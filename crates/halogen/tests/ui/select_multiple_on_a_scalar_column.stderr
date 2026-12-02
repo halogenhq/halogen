@@ -1,11 +1,11 @@
-error[E0277]: a multiple select can't write a column of type `String`
+error[E0277]: a list modifier can't take a column of type `String`
  --> tests/ui/select_multiple_on_a_scalar_column.rs:9:34
   |
 9 |         Select::new(Post::title).multiple(),
   |                                  ^^^^^^^^ this column isn't a list
   |
   = help: the trait `List` is not implemented for `String`
-  = note: a multiple select writes a list column, such as `Json<Vec<String>>`; drop `multiple()` to choose one value
+  = note: `Select::multiple`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value
 help: the following other types implement trait `List`
  --> src/form/input.rs
   |
@@ -25,14 +25,14 @@ note: required by a bound in `halogen::form::Select::<M, V>::multiple`
   |         V: List,
   |            ^^^^ required by this bound in `Select::<M, V>::multiple`
 
-error[E0277]: a multiple select can't write a column of type `String`
+error[E0277]: a list modifier can't take a column of type `String`
   --> tests/ui/select_multiple_on_a_scalar_column.rs:10:65
    |
 10 |         Select::new(Post::status).options([("draft", "Draft")]).multiple(),
    |                                                                 ^^^^^^^^ this column isn't a list
    |
    = help: the trait `List` is not implemented for `String`
-   = note: a multiple select writes a list column, such as `Json<Vec<String>>`; drop `multiple()` to choose one value
+   = note: `Select::multiple`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value
 help: the following other types implement trait `List`
   --> src/form/input.rs
    |
@@ -53,14 +53,14 @@ note: required by a bound in `halogen::form::Select::<M, V>::multiple`
    |         V: List,
    |            ^^^^ required by this bound in `Select::<M, V>::multiple`
 
-error[E0277]: a multiple select can't write a column of type `i64`
+error[E0277]: a list modifier can't take a column of type `i64`
   --> tests/ui/select_multiple_on_a_scalar_column.rs:11:53
    |
 11 |         Select::relationship(Post::id, Post::title).multiple(),
    |                                                     ^^^^^^^^ this column isn't a list
    |
    = help: the trait `List` is not implemented for `i64`
-   = note: a multiple select writes a list column, such as `Json<Vec<String>>`; drop `multiple()` to choose one value
+   = note: `Select::multiple`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value
 help: the following other types implement trait `List`
   --> src/form/input.rs
    |
