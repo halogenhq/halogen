@@ -1,6 +1,6 @@
 # R3: Table and testing vocabulary
 
-- **Status:** review
+- **Status:** done
 - **Effort:** 3 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 

@@ -1,6 +1,6 @@
 # S5: Typed relations spike
 
-- **Status:** review
+- **Status:** done
 - **Effort:** 0.5 d
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
