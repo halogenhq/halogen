@@ -56,7 +56,7 @@ try {
     await sidebarLink('Posts').locator('svg path').first().waitFor({ state: 'attached' });
     check(scripts.includes('/vendor/halogen/assets/icons/newspaper.js'), 'the Posts icon loads as its own chunk');
 
-    // A search keystroke reloads only the records, their abilities and URLs, and the query.
+    // A search keystroke reloads only the records, their abilities, URLs and actions, and the query.
     await page.goto(`${base}/admin/posts`);
     await page.getByLabel('Search').waitFor();
     const searched = page.waitForRequest((request) => isInertia(request) && request.url().includes('search='));
@@ -65,8 +65,8 @@ try {
     const headers = request.headers();
     check(
         headers['x-inertia-partial-component'] === 'Halogen/Resources/Index' &&
-            headers['x-inertia-partial-data'] === 'records,can,recordUrls,query',
-        `the search asks for only records, can, recordUrls and query: ${headers['x-inertia-partial-data']}`,
+            headers['x-inertia-partial-data'] === 'records,can,recordUrls,recordActions,bulkActions,query',
+        `the search asks for only records, can, recordUrls, recordActions, bulkActions and query: ${headers['x-inertia-partial-data']}`,
     );
     const { props } = await (await request.response()).json();
     check(
