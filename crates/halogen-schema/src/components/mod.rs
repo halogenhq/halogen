@@ -30,6 +30,7 @@ macro_rules! builtin {
 
 mod date_time_picker;
 mod field;
+mod password;
 mod select;
 mod text_input;
 mod textarea;
@@ -37,6 +38,7 @@ mod toggle;
 
 pub use date_time_picker::DateTimePicker;
 pub use field::{ColumnSpan, FieldBase};
+pub use password::Password;
 pub use select::{Relationship, Select, SelectOption};
 pub use text_input::{InputMode, TextInput, TextInputType};
 pub use textarea::Textarea;
@@ -56,6 +58,7 @@ pub enum BuiltinComponent {
     Select(Select),
     Toggle(Toggle),
     DateTimePicker(DateTimePicker),
+    Password(Password),
 }
 
 impl From<BuiltinComponent> for Component {
