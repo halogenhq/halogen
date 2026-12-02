@@ -23,7 +23,7 @@ import {
     Trash2Icon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { DataTablePagination } from '@/components/data-table-pagination';
+import { DataTablePagination, isCursorPaginator, type CursorPaginator } from '@/components/data-table-pagination';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -63,7 +63,11 @@ const features = tableFeatures({
 });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
 
-type Props = { resource: Resource; records: Paginator<ResourceRecord>; query: TableQuery };
+type Props = {
+    resource: Resource;
+    records: Paginator<ResourceRecord> | CursorPaginator<ResourceRecord>;
+    query: TableQuery;
+};
 type Params = Record<string, string | number | undefined>;
 
 export function DataTable({ resource, records, query }: Props) {
@@ -150,7 +154,11 @@ export function DataTable({ resource, records, query }: Props) {
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
-    const pagination: PaginationState = { pageIndex: records.current_page - 1, pageSize: records.per_page };
+    const cursored = isCursorPaginator(records);
+    const pagination: PaginationState = {
+        pageIndex: cursored ? 0 : records.current_page - 1,
+        pageSize: records.per_page,
+    };
 
     const table = useTable({
         features,
@@ -160,7 +168,7 @@ export function DataTable({ resource, records, query }: Props) {
         manualSorting: true,
         manualPagination: true,
         enableMultiSort: false,
-        rowCount: records.total,
+        rowCount: cursored ? undefined : records.total,
         state: { sorting, pagination, columnVisibility, rowSelection: selection.rowSelection },
         onSortingChange: (updater) => {
             const [next] = functionalUpdate(updater, sorting);

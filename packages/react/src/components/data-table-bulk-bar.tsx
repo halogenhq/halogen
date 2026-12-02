@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { functionalUpdate, type RowSelectionState, type Updater } from '@tanstack/react-table';
 import { Trash2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type { CursorPaginator } from '@/components/data-table-pagination';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -78,7 +79,7 @@ type Props = {
     table: SelectableTable;
     selection: BulkSelection;
     resource: Resource;
-    records: Paginator<ResourceRecord>;
+    records: Paginator<ResourceRecord> | CursorPaginator<ResourceRecord>;
     query: TableQuery;
     base: string;
 };
@@ -91,7 +92,7 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
     const [confirming, setConfirming] = useState(false);
     const { allMatching, setAllMatching, clear } = selection;
     const selected = table.getSelectedRowIds();
-    const total = typeof records.total === 'number' ? records.total : null;
+    const total = 'total' in records && typeof records.total === 'number' ? records.total : null;
     const count = allMatching && total !== null ? total : selected.length;
     const label = (n: number) => `${n} ${n === 1 ? resource.modelLabel : resource.pluralModelLabel}`;
 

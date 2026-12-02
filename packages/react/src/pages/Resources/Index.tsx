@@ -1,11 +1,17 @@
 import { Link, usePage } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
+import type { CursorPaginator } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import type { Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
 
-type Props = { resource: Resource; records: Paginator<ResourceRecord>; query: TableQuery; canCreate: boolean };
+type Props = {
+    resource: Resource;
+    records: Paginator<ResourceRecord> | CursorPaginator<ResourceRecord>;
+    query: TableQuery;
+    canCreate: boolean;
+};
 
 export default function Index({ resource, records, query, canCreate }: Props) {
     const { panel } = usePage().props;
