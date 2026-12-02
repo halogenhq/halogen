@@ -1,7 +1,7 @@
 # R5: Clean-tree sweep
 
 - **Milestone:** M2 (redo)
-- **Status:** review
+- **Status:** done
 - **Depends on:** R1
 - **Effort:** 1–2 d
 
