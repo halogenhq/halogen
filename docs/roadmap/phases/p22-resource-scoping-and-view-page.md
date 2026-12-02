@@ -1,6 +1,6 @@
 # P22: Resource scoping, View page and write lifecycle
 
-- **Status:** review
+- **Status:** done
 - **Effort:** 11.5 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T22.4, T22.5)
 

@@ -1,7 +1,7 @@
 # P6: Remaining fields and layout
 
 - **Milestone:** M3
-- **Status:** review
+- **Status:** done
 - **Depends on:** P5; T6.8–T6.10 also depend on R4
 
 T6.1, T6.5 and T6.6 were planned as separate components. The parity research (D9, D10) replaced them: Filament has no `NumberInput` or `Password` class, and it deprecated `Placeholder`. R4 builds the replacements instead.
