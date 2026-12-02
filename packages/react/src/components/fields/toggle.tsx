@@ -1,40 +1,37 @@
-import type { FormDataConvertible } from '@inertiajs/core';
-import { useState } from 'react';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
+import { descriptionId, errorId } from '@/lib/form-store';
 import type { FieldProps, Toggle } from '@/types';
 
 /** A switch with its label inline, beside it, and the label of its current state, if it has one. */
-export function ToggleField({ component, value, error }: FieldProps<Toggle>) {
+export function ToggleField(props: FieldProps<Toggle>) {
+    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, label, helperText, onLabel, offLabel } = component;
-    const [on, setOn] = useState(value === true);
-    const state = on ? onLabel : offLabel;
+    const on = value === true;
+    const stateId = onLabel || offLabel ? `${id}-state` : undefined;
 
     return (
         <Field orientation="horizontal" data-invalid={!!error}>
             <Switch
-                id={name}
+                id={id}
                 name={name}
                 checked={on}
-                onCheckedChange={setOn}
+                onCheckedChange={(checked) => onChange(checked)}
+                onBlur={onBlur}
+                disabled={disabled}
                 aria-invalid={!!error}
-                aria-describedby={onLabel || offLabel ? `${name}-state` : undefined}
+                aria-describedby={[stateId, ariaDescribedBy].filter(Boolean).join(' ') || undefined}
             />
             <FieldContent>
-                <FieldLabel htmlFor={name}>{label}</FieldLabel>
-                {(onLabel || offLabel) && (
-                    <span id={`${name}-state`} aria-live="polite" className="text-sm text-muted-foreground">
-                        {state}
+                <FieldLabel htmlFor={id}>{label}</FieldLabel>
+                {stateId && (
+                    <span id={stateId} aria-live="polite" className="text-sm text-muted-foreground">
+                        {on ? onLabel : offLabel}
                     </span>
                 )}
-                {helperText && <FieldDescription>{helperText}</FieldDescription>}
-                <FieldError>{error}</FieldError>
+                {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+                <FieldError id={errorId(id)}>{error}</FieldError>
             </FieldContent>
         </Field>
     );
-}
-
-/** An off switch submits nothing, so the field always sends a boolean. */
-export function transform(_component: Toggle, value: FormDataConvertible) {
-    return value === 'on' || value === true;
 }

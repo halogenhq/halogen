@@ -1,13 +1,13 @@
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
-import type { FieldProps, Placeholder } from '@/types';
+import type { Placeholder } from '@/types';
 
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 /**
  * Read-only text under its label: the `content`, or else the record's value of the attribute the placeholder is
- * named after, with an instant in the viewer's locale and time zone. It has no input, so it submits nothing.
+ * named after, with an instant in the viewer's locale and time zone. It has no input and no value in the form store.
  */
-export function PlaceholderField({ component, value }: FieldProps<Placeholder>) {
+export function PlaceholderField({ component, value }: { component: Placeholder; value: unknown }) {
     const { name, label, helperText, content } = component;
 
     return (
@@ -17,11 +17,6 @@ export function PlaceholderField({ component, value }: FieldProps<Placeholder>) 
             {helperText && <FieldDescription>{helperText}</FieldDescription>}
         </Field>
     );
-}
-
-/** A placeholder writes nothing. */
-export function transform(): undefined {
-    return undefined;
 }
 
 function display(value: unknown): string {

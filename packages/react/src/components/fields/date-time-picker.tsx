@@ -1,42 +1,59 @@
-import type { FormDataConvertible } from '@inertiajs/core';
 import { useState } from 'react';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { descriptionId, errorId } from '@/lib/form-store';
 import type { DateTimePicker, FieldProps } from '@/types';
 
 /**
- * An instant shows in the browser's local time, next to the name of its time zone at that time, and
- * goes back as an ISO string in UTC. A date without a time is the same `YYYY-MM-DD` on both sides.
+ * An instant shows in the browser's local time, next to the name of its time zone at that time, and is an ISO
+ * string in UTC in the store. A date without a time is the same `YYYY-MM-DD` on both sides, and an empty input is
+ * `null`.
  *
- * The visible input has no name: a hidden input carries the wire value, which stays the record's own
- * while the user doesn't change the input, so that saving another field keeps the stored precision.
+ * The store keeps the record's own value until the user changes the input, so that saving another field keeps the
+ * stored precision.
  */
-export function DateTimePickerField({ component, value, error }: FieldProps<DateTimePicker>) {
+export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
+    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, label, required, helperText, withoutTime } = component;
-    const original = typeof value === 'string' ? value : '';
-    const initial = withoutTime ? date(original) : local(original);
-    const [input, setInput] = useState(initial);
-    const wire = input === initial ? (initial === '' ? '' : original) : toWire(input, !!withoutTime);
+    const wire = typeof value === 'string' ? value : '';
+    const show = (instant: string) => (withoutTime ? date(instant) : local(instant));
+    const [input, setInput] = useState(() => show(wire));
+    const [shown, setShown] = useState(wire);
     const zone = withoutTime ? null : timeZone(input);
+    const zoneId = zone ? `${id}-time-zone` : undefined;
+
+    // A value that the input didn't write, such as a reset one, replaces what it shows.
+    if (shown !== wire) {
+        setShown(wire);
+        setInput(show(wire));
+    }
 
     return (
         <Field data-invalid={!!error}>
-            <FieldLabel htmlFor={name}>{label}</FieldLabel>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
             <div className="flex items-center gap-2">
                 <Input
-                    id={name}
+                    id={id}
+                    name={name}
                     type={withoutTime ? 'date' : 'datetime-local'}
                     step={withoutTime ? undefined : 1}
                     required={required}
+                    disabled={disabled}
                     value={input}
-                    onChange={(event) => setInput(event.target.value)}
+                    onChange={(event) => {
+                        const next = toWire(event.target.value, !!withoutTime);
+                        setInput(event.target.value);
+                        setShown(next);
+                        onChange(next === '' ? null : next);
+                    }}
+                    onBlur={onBlur}
                     aria-invalid={!!error}
-                    aria-describedby={zone ? `${name}-time-zone` : undefined}
+                    aria-describedby={[zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined}
                     className="dark:scheme-dark"
                 />
                 {zone && (
                     <span
-                        id={`${name}-time-zone`}
+                        id={zoneId}
                         title={zone.name}
                         className="shrink-0 text-sm whitespace-nowrap text-muted-foreground"
                     >
@@ -44,16 +61,10 @@ export function DateTimePickerField({ component, value, error }: FieldProps<Date
                     </span>
                 )}
             </div>
-            <input type="hidden" name={name} value={wire} />
-            {helperText && <FieldDescription>{helperText}</FieldDescription>}
-            <FieldError>{error}</FieldError>
+            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );
-}
-
-/** An empty input sends `null`. */
-export function transform(_component: DateTimePicker, value: FormDataConvertible) {
-    return typeof value === 'string' && value !== '' ? value : null;
 }
 
 /** The wire value of what the input shows: the date itself, or the local time as an instant in UTC. */

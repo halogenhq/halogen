@@ -1,3 +1,4 @@
+import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
 import type { Panel, PanelUser } from './schema.gen';
 
@@ -7,13 +8,19 @@ export * from './schema.gen';
 export type ResourceRecord = Record<string, unknown>;
 
 /**
- * The props of a field in `components/fields`: its built-in's props, the value it starts with (the record's,
- * or the field's `default` on the create page) and the field's error.
+ * The props of a field in `components/fields`, which a plugin's field also takes: its built-in's props, its value in
+ * the form store and the `onChange` that writes it, the id of its control, the ids that describe the control (its
+ * helper text and its error), its error, and whether conditions disable it.
  */
 export type FieldProps<C> = {
     component: C;
-    value: unknown;
+    value: FormDataConvertible;
+    onChange: (value: FormDataConvertible) => void;
+    onBlur?: () => void;
+    id: string;
+    ariaDescribedBy?: string;
     error?: string;
+    disabled: boolean;
 };
 
 export type Paginator<T> = {
