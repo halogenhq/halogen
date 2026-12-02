@@ -1,0 +1,21 @@
+# P24: Table columns and search
+
+- **Status:** todo
+- **Effort:** 6 d
+- **Source:** `docs/research/filament-parity-2026-12-02.md`
+
+- **Milestone:** M2
+- **Depends on:** R3, P22
+- **Priority:** must-v1 (relationship columns, formatting, authorized visibility, search fixes); should-v1 (the rest)
+
+| Task | Scope | Owns | Status |
+|---|---|---|---|
+| T24.1 | **Relationship columns.** `TextColumn::relationship(Post::user_id, User::name)`, with the same FK form as `Select::relationship`; the relation-typed form is deferred until generic naming is verified. The macro eager-loads with `with()` (`LR/crates/database/src/model/relation.rs:669`) and projects `user_id__name`; sort and search go through join or `has`. **Aggregates:** `TextColumn::count(Post::comments)`, `.exists`, `.sum` and `.avg`, mapped to laravel-rust `with_count` and friends (`relation.rs:689-811`). | `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/table/columns/text_column.rs` | todo |
+| T24.2 | **Formatting:**<br>- `.numeric(decimals)` and `.money(currency)` on numeric `V`, rendered with Intl on the client;<br>- `.prefix` and `.suffix`;<br>- `.labels(..)` and a `halogen::HasLabel` trait for enum `V`;<br>- `.placeholder` and `.default`;<br>- `.description(col)`, `.icon`, `.color`, `.wrap`, `.line_clamp`;<br>- `.list().limit_list(n)`;<br>- `.tooltip` and `.header_tooltip`;<br>- `.alignment(Alignment::End)` (default for numeric);<br>- `.width`;<br>- `.visible_from(Breakpoint::Md)`.<br>Source: `F5/packages/tables/docs/02-columns/02-text.md`. | `crates/halogen/src/table/columns/**`, `packages/react/src/components/columns/**`, `packages/react/src/lib/format.ts` (new, shared with P33) | todo |
+| T24.3 | **Visibility and extra columns:**<br>- `.hidden()` and `.visible_when(PostPolicy::view_cost)`, evaluated per request; a hidden column leaves the schema, the projection and the search, sort and filter whitelists;<br>- `toggleable_hidden_by_default()`, with visibility persisted per panel and resource in localStorage (try/catch);<br>- `IconColumn::icons([(value, Icon)])`;<br>- `ImageColumn` for URL strings (`circular`, `size`, `default_url`, `stacked().limit(n)`);<br>- `TextColumn::computed("full_name", \|p\| ..)` with `.sortable_by([..])`. | `crates/halogen/src/table/{column,mod}.rs`, `crates/halogen/src/table/columns/{icon_column,image_column}.rs`, `packages/react/src/components/data-table.tsx` | todo |
+| T24.4 | **Search:**<br>- the schema carries whether anything is searchable, and the input is hidden otherwise (`packages/react/src/components/data-table.tsx:183-192`);<br>- whitespace term splitting with `Table::split_search_terms(false)` (`F5/packages/tables/docs/02-columns/01-overview.md:543-571`);<br>- `Table::searchable([Post::id])` with exact decoded matches for non-text columns. | `crates/halogen-macros/src/resource.rs` (`filtered`), `crates/halogen-schema/src/components/table.rs` | todo |
+
+**Acceptance**
+- The demo posts table shows the author's name (sortable and searchable), a comment count, money formatting, and a cost column visible only to admins (feature test that it is absent from props for others).
+- A table with no searchable column renders no search box.
+- "rust release" matches records containing both words.

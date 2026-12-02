@@ -1,22 +1,26 @@
 # P8: Actions and modals
 
-- **Milestone:** M2
+- **Milestone:** M3
 - **Status:** todo
-- **Depends on:** P7
-- **Effort:** 4–5 d
-- **Branch:** `phase/P8`
-- **Mode:** two lanes
+- **Depends on:** P7, R2
+- **Effort:** about 8 d
 
-## Tasks
+Builders target the R2 schema keys `record_actions`, `toolbar_actions` and `header_actions`, which use the Filament 6.x names (D10). The full source list is in `docs/research/filament-parity-2026-12-02.md`, section 5.
 
 | Task | Scope | Status |
 |---|---|---|
-| T8.1 | The action API. `Action::new("publish")` takes a label, icon, color, `requires_confirmation()`, an optional `form([...])` for modal input, `visible(\|record\| …)`, an authorization ability, and an async handler `\|record, input\| …`. Kinds: header actions on the list and edit pages, row actions, bulk actions (`BulkAction`, which replaces the T4.3 special case with the same module pattern). Routes go to a resource module `http/handlers/action_runs.rs` with action `store`. | todo |
-| T8.2 | React side: a modal with an embedded form renderer, confirmation dialog, loading state, toast result, and redirect or refresh. | todo |
+| T8.1 | Action API:<br>- `Action::new("publish")` with label, icon, color and `requires_confirmation()`;<br>- `Action::schema([..])` for modal input, typed through `#[derive(halogen::Input)]`;<br>- `.visible(..)` and `.disabled(..)` per record;<br>- authorization through a policy ability, with authorization tooltips;<br>- an async handler returning `ActionResult { notification, redirect }`;<br>- routes go to `http/handlers/action_runs.rs` (`store`). | todo |
+| T8.2 | Modals:<br>- props: `modal_heading`, `modal_description`, `modal_submit_action_label`, `modal_icon`, `modal_width`;<br>- `slide_over()`;<br>- a confirmation dialog;<br>- loading and result states. | todo |
+| T8.3 | Presentation and grouping:<br>- `.button()`, `.link()`, `.icon_button()` and `.tooltip()`;<br>- `ActionGroup` and `BulkActionGroup`, so the row menu becomes schema-driven;<br>- `.url(..)` with a scheme allow-list, and `open_url_in_new_tab()`. | todo |
+| T8.4 | Bulk actions:<br>- `BulkAction` authorizes each record by default;<br>- results come back as a `BulkOutcome` summary toast;<br>- records are processed in chunks;<br>- `deselect_records_after_completion()`. | todo |
+| T8.5 | Built-in actions:<br>- `EditAction`, `ViewAction` (`in_modal()`), `DeleteAction` and `DeleteBulkAction`;<br>- `DeleteAction` is the default header action on the Edit page;<br>- per-record availability is sent as `recordActions: { [key]: [..] }`. | todo |
+| T8.6 | `.rate_limit(n)` through the framework limiter. `halogen::Color` moves up from `table::columns`. | todo |
 
 ## Acceptance
 
-Demo actions work end to end, covered by tests:
-- "Publish" (a row action with confirmation);
-- "Change author" (a modal with a relation select);
-- "Publish selected" (a bulk action).
+- Demo actions work end to end:
+  - "Publish", a row action with confirmation;
+  - "Change author", a modal with a relationship select;
+  - "Publish selected", a bulk action with one record denied.
+- An action is hidden on records where its policy denies, and a forced request gets 403.
+- A rate-limited action returns 429 with a toast.

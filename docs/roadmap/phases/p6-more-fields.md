@@ -1,25 +1,27 @@
-# P6: Remaining field types and layout
+# P6: Remaining fields and layout
 
-- **Milestone:** M2
-- **Status:** todo
-- **Depends on:** P5
-- **Effort:** 3 d
-- **Branch:** `phase/P6`
-- **Mode:** wave 1 is T6.0 alone; wave 2 fans out using the P3 lane template
+- **Milestone:** M3
+- **Status:** in progress
+- **Depends on:** P5; T6.8–T6.10 also depend on R4
 
-| Task | Component | Column type bound | Status |
+T6.1, T6.5 and T6.6 were planned as separate components. The parity research (D9, D10) replaced them: Filament has no `NumberInput` or `Password` class, and it deprecated `Placeholder`. R4 builds the replacements instead.
+
+| Task | Scope | Owns | Status |
 |---|---|---|---|
-| T6.0 | Split the built-in component types in `crates/halogen-schema` into one module per component (`src/components/<name>.rs`, re-exported). Each later lane can then own its schema struct alongside its builder and React file. P3 lanes were blocked editing one shared `lib.rs`. | none | todo |
-| T6.1 | `NumberInput` (`min`, `max`, `step`, integer vs decimal) | numeric types | todo |
-| T6.2 | `Checkbox` | `bool` | todo |
-| T6.3 | `Radio` (options, inline) | `T: Serialize + DeserializeOwned` | todo |
-| T6.4 | `DatePicker` (date only, `Date` type) | `Date` | todo |
-| T6.5 | `Password` (`revealable`, hashed on save, `hidden_on(Edit)` by default) | text | todo |
-| T6.6 | `Hidden`, `Placeholder` (read-only text) | any or none | todo |
-| T6.7 | Layout: `Section` (heading, description, collapsible), `Grid` (`columns(n)`, `column_span`) | none | todo |
-
-Layout components nest other components. The schema uses `children` on `Component`, which P1 reserved.
+| T6.0 | Split the built-in schema types into one module per component (`crates/halogen-schema/src/components/<name>.rs`) | `crates/halogen-schema/src/**` | review |
+| T6.1 | Numeric input: superseded by R4.2 (`TextInput` on numeric columns, `numeric`, `integer`, `min_value`, `max_value`, `step`) | — | superseded |
+| T6.2 | `Checkbox` on `bool` columns | `form/fields/checkbox.rs`, `fields/checkbox.tsx` | review |
+| T6.3 | `Radio` with options and inline layout | `form/fields/radio.rs`, `fields/radio.tsx` | review |
+| T6.4 | `DatePicker` for date columns | `form/fields/date_picker.rs`, `fields/date-picker.tsx` | review |
+| T6.5 | Password: superseded by R4.2 (`TextInput::password().revealable()`) | — | superseded |
+| T6.6 | `Hidden` stays; `Placeholder` is superseded by R4.3 (`TextEntry`) | `form/fields/hidden.rs` | review |
+| T6.7 | `Section` (heading, description, collapsible) and `Grid` (`columns`, `column_span`), nesting child components | `form/layout/**`, `components/layout/**` | review |
+| T6.8 | Choice details:<br>- `Checkbox::declined()`;<br>- `Radio::descriptions([(value, text)])` and `boolean()`;<br>- a shared one-of-options rule for `Select` and `Radio` | `form/fields/{checkbox,radio,select}.rs`, their `.tsx` files | todo |
+| T6.9 | `DatePicker` becomes a thin alias for `DateTimePicker::new(col).without_time()`, with one renderer | `form/fields/{date_picker,date_time_picker}.rs`, `fields/date-picker.tsx` | todo |
+| T6.10 | Responsive layout:<br>- typed `Breakpoints { default, sm, md, lg, xl }` for `Form::columns` and `Grid::columns`;<br>- a breakpoint-aware `ColumnSpan` and `column_start`;<br>- layouts generic over entries, so P33 can reuse them | `form/layout/**`, `form-renderer.tsx` | todo |
 
 ## Acceptance
 
-Each component appears in the demo `Post` form with a passing feature test and a `trybuild` bound test.
+- Every component is used in the demo `Post` form and has a feature test.
+- Each type bound has a `trybuild` test.
+- At the `md` breakpoint and above, a `Grid::columns(Breakpoints { md: 2, .. })` renders two columns (E2E).
