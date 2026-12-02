@@ -15,7 +15,7 @@ Status legend: `todo` · `in progress` · `review` · `done` · `blocked`
 
 If a milestone slips, cut scope from the bottom of its phase list rather than move the date.
 
-**Progress:** M1 (v0.1.0) was finished on 2026-12-02 and tagged `v0.1.0` locally. It is waiting for the maintainer to publish to crates.io and npm.
+**Progress:** M1 was finished on 2026-12-02 and tagged `v0.1.0` locally. That tag is a milestone marker, not a release. Per D8, nothing is published until the must-v1 parity set is complete.
 
 ## Phases
 

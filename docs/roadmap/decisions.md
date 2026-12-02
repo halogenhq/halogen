@@ -159,3 +159,11 @@ Each entry gives the context, the options, the choice and the reason. Supersede 
     - columns are typed `Model::field` constants, not strings.
   - **No `get_` prefix:** Filament's `getSlug()` becomes `slug()`.
   - **Package commands use the package prefix**, as Laravel packages do (`make:filament-resource`, `make:livewire`): `make:halogen-resource` and `halogen:install`. They replace `make:admin-resource`, which reads like an app command and could collide with one.
+
+## D8: Public release gate
+
+- **Status:** decided 2026-12-02, at the maintainer's direction.
+- **Choice:** nothing is published (crates.io, npm) or pushed until the must-v1 feature set is complete and verified.
+  - The must-v1 set is Filament-parity table stakes, defined by the parity research and the phases it adds.
+  - The local `v0.1.0` tag marks the M1 milestone. It is not a release, and versions will be set at release time.
+- **Reason:** a first public impression of an admin framework is set by completeness. An early partial release invites "not ready" judgments that are hard to undo.
