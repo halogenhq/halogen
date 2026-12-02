@@ -111,7 +111,7 @@ assert_eq!(title["maxLength"], 255);
 
 ## Writing records
 
-`store`, `update` and `destroy` send what the panel's forms send: the form's input as JSON. A successful create or save redirects to the record's edit page, or when the policy no longer lets the user update the record, to its View page if they may view it and to the list page otherwise. A write that the policy denies, or that a resource hook halts with a client error, redirects back with a danger toast. A delete redirects to the list page:
+`store`, `update` and `destroy` send what the panel's forms send: the form's input as JSON. A successful create or save redirects to the record's edit page, or when the policy no longer lets the user update the record, to its View page if they may view it and to the list page otherwise. A write that the policy denies, or that a resource hook halts with a client error, redirects back with a danger toast. A delete redirects to the list page, with the search, filters and page it had when the request comes from it (`.from("/admin/posts?page=2")`):
 
 ```rust
 app.halogen()

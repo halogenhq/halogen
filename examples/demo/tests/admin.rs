@@ -1391,3 +1391,34 @@ mod nullable_sort {
         CategoryTreeResource::new();
     }
 }
+
+#[laravel::test]
+async fn a_delete_from_the_list_keeps_its_search_filters_and_page(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let posts = Post::factory().for_(Post::user, &admin).count(4).create().await?;
+    let list = "/admin/posts?search=a&filter%5Bpublished%5D=0&page=2";
+
+    let delete = |post: &Post, from: &str| {
+        app.halogen()
+            .destroy::<PostResource>(post.id)
+            .acting_as(&admin)
+            .from(from)
+    };
+    delete(&posts[0], list).await.assert_redirect_to(list);
+    delete(&posts[1], &format!("http://localhost{list}"))
+        .await
+        .assert_redirect_to(list);
+    // The redirect stays on the panel's own list, whatever origin the `Referer` names.
+    delete(&posts[2], &format!("https://elsewhere.test{list}"))
+        .await
+        .assert_redirect_to(list);
+
+    // From the record's own page, the list starts afresh rather than going back to the deleted record.
+    delete(&posts[3], &app.halogen().edit_url::<PostResource>(posts[3].id))
+        .await
+        .assert_redirect_to("/admin/posts");
+    for post in &posts {
+        app.assert_database_missing("posts", json!({ "id": post.id })).await;
+    }
+    Ok(())
+}
