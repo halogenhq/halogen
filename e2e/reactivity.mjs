@@ -63,7 +63,7 @@ async function send() {
     const request = page.waitForRequest(
         (request) => request.method() === 'POST' && new URL(request.url()).pathname === '/admin/posts',
     );
-    await page.getByRole('button', { name: 'Create post' }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
     return JSON.parse((await request).postData() ?? '{}');
 }
 
