@@ -1,0 +1,1 @@
+import{c as e}from"./button-B4Ndrgw0.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};
