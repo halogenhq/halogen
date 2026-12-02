@@ -1,4 +1,4 @@
-error[E0277]: a table search can't look in a column of type `i64`
+error[E0277]: a search can't look in a column of type `i64`
  --> tests/ui/searchable_text_column_on_an_i64_column.rs:8:69
   |
 8 |     let _ = Table::<Post>::new().columns([TextColumn::new(Post::id).searchable()]);

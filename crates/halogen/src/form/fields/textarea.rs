@@ -8,6 +8,8 @@ use crate::schema;
 /// A multi-line text input, bound to a text column.
 pub struct Textarea<M> {
     field: Field,
+    rows: Option<u32>,
+    autosize: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -19,6 +21,8 @@ impl<M> Textarea<M> {
     {
         Self {
             field: Field::new(column.name(), <C::Value as Text>::NULLABLE),
+            rows: None,
+            autosize: false,
             model: PhantomData,
         }
     }
@@ -30,6 +34,19 @@ impl<M> Textarea<M> {
         self
     }
 
+    /// Shows `rows` lines of text. With [`autosize`](Self::autosize), it is the height the input
+    /// starts at.
+    pub fn rows(mut self, rows: u32) -> Self {
+        self.rows = Some(rows);
+        self
+    }
+
+    /// Grows the input with its text, so that it never scrolls.
+    pub fn autosize(mut self) -> Self {
+        self.autosize = true;
+        self
+    }
+
     fn to_builtin(&self) -> schema::Textarea {
         let rules = self.field.field_rules();
         schema::Textarea {
@@ -37,6 +54,8 @@ impl<M> Textarea<M> {
             nullable: self.field.is_nullable(),
             max_length: rules.max_length_hint(),
             min_length: rules.min_length_hint(),
+            rows: self.rows,
+            autosize: self.autosize,
         }
     }
 }
@@ -75,5 +94,16 @@ mod tests {
         let title = Textarea::new(Post::TITLE).default("Untitled");
         assert!(!title.field.is_nullable());
         assert_eq!(title.field.default_value(), Some(&json!("Untitled")));
+    }
+
+    #[test]
+    fn a_textarea_sends_its_rows_and_whether_it_grows() {
+        let body = serde_json::to_value(FormComponent::<Post>::to_schema(
+            &Textarea::new(Post::BODY).rows(6).autosize(),
+        ))
+        .unwrap();
+        assert_eq!((&body["rows"], &body["autosize"]), (&json!(6), &json!(true)));
+        let plain = serde_json::to_value(FormComponent::<Post>::to_schema(&Textarea::new(Post::BODY))).unwrap();
+        assert_eq!((plain.get("rows"), plain.get("autosize")), (None, None));
     }
 }

@@ -20,6 +20,7 @@ pub struct Field {
     default: Option<Value>,
     rules: FieldRules,
     dehydrated_when_filled: bool,
+    dehydrate_using: Option<fn(Value) -> Value>,
 }
 
 impl Field {
@@ -36,6 +37,7 @@ impl Field {
             default: None,
             rules: FieldRules::default(),
             dehydrated_when_filled: false,
+            dehydrate_using: None,
         }
     }
 
@@ -81,6 +83,15 @@ impl Field {
     /// password, keeps the record's value when its input is blank.
     pub fn is_dehydrated(&self, value: &Value) -> bool {
         !self.dehydrated_when_filled || !is_blank(value)
+    }
+
+    /// The value the field validates and writes for the input `value`, such as midnight UTC for the
+    /// date of a timestamp picked without its time.
+    pub fn dehydrate_state(&self, value: Value) -> Value {
+        match self.dehydrate_using {
+            Some(dehydrate) => dehydrate(value),
+            None => value,
+        }
     }
 
     /// The rules that validate the field's input on both pages: `required` first when both require
@@ -153,6 +164,10 @@ impl Field {
     pub(crate) fn dehydrate_when_filled(&mut self) {
         self.dehydrated_when_filled = true;
     }
+
+    pub(crate) fn dehydrate_using(&mut self, dehydrate: fn(Value) -> Value) {
+        self.dehydrate_using = Some(dehydrate);
+    }
 }
 
 /// `null`, a string of only whitespace, or an empty list, as Laravel's `blank()` sees it.
@@ -166,11 +181,11 @@ fn is_blank(value: &Value) -> bool {
 }
 
 /// Gives a field type the modifiers every field has, and makes it a [`FormComponent`](super::FormComponent).
-/// The type must be `$ty<M>` with a `field: Field` member and a `to_builtin` method that returns its
-/// typed schema, such as `schema::TextInput`.
+/// The type must be `$ty<M>`, or `$ty<M, V>` when written `field!($ty<V>)`, with a `field: Field`
+/// member and a `to_builtin` method that returns its typed schema, such as `schema::TextInput`.
 macro_rules! field {
-    ($ty:ident) => {
-        impl<M> $ty<M> {
+    ($ty:ident $(<$v:ident>)?) => {
+        impl<M $(, $v)?> $ty<M $(, $v)?> {
             /// Sets the label. It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<String>) -> Self {
                 self.field.set_label(label.into());
@@ -235,7 +250,7 @@ macro_rules! field {
             }
         }
 
-        impl<M: 'static> $crate::form::FormComponent<M> for $ty<M> {
+        impl<M: 'static $(, $v: 'static)?> $crate::form::FormComponent<M> for $ty<M $(, $v)?> {
             fn to_schema(&self) -> $crate::schema::Component {
                 self.to_builtin().into()
             }

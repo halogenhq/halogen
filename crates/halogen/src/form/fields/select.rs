@@ -5,43 +5,40 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::form::{Field, FormValue, field};
+use crate::form::{Field, FormValue, List, field};
 use crate::model_column::ModelColumn;
-use crate::schema;
+use crate::schema::{self, SelectOption};
 
-/// A choice among options, bound to any column that a form can write (see [`FormValue`]) and whose
-/// type serializes. On a list column, such as `Vec<String>` stored as JSON, it chooses several.
+/// A choice among options, bound to a column of type `V` that a form can write (see [`FormValue`])
+/// and that serializes. On a list column, such as `Json<Vec<String>>`, it chooses several.
 ///
 /// ```ignore
 /// Select::new(Post::status).options([("draft", "Draft"), ("published", "Published")]).required()
+/// Select::new(Post::tags).options([("rust", "Rust"), ("php", "PHP")]).multiple().searchable()
 /// ```
-pub struct Select<M> {
+pub struct Select<M, V> {
     pub(super) field: Field,
     pub(super) relationship: Option<&'static str>,
-    options: Vec<(String, String)>,
+    options: Vec<SelectOption>,
     searchable: bool,
-    /// Whether the column's type decodes from the input, for checking the options.
-    accepts: fn(Value) -> bool,
-    list: bool,
-    pub(super) model: PhantomData<fn() -> M>,
+    multiple: bool,
+    model: PhantomData<fn() -> (M, V)>,
 }
 
-impl<M> Select<M> {
+impl<M, V: FormValue> Select<M, V> {
     pub fn new<C>(column: C) -> Self
     where
-        C: ModelColumn<M>,
-        C::Value: FormValue + Serialize + DeserializeOwned,
+        C: ModelColumn<M, Value = V>,
+        V: Serialize + DeserializeOwned,
     {
-        Self::for_column::<C::Value>(column.name(), None)
+        Self::for_column(column.name(), None)
     }
 
-    /// A select that writes the column `name`, of type `V`, and chooses a record of a related model
-    /// when `relationship` names the column that labels it.
-    pub(super) fn for_column<V: FormValue>(name: &'static str, relationship: Option<&'static str>) -> Self {
-        let accepts = |value| V::decode(value).is_some();
-        let list = accepts(Value::Array(Vec::new()));
+    /// A select that writes the column `name`, and chooses a record of a related model when
+    /// `relationship` names the column that labels it.
+    pub(super) fn for_column(name: &'static str, relationship: Option<&'static str>) -> Self {
         let mut field = Field::new(name, V::NULLABLE);
-        if list {
+        if V::LIST {
             field.set_default(Value::Array(Vec::new()));
         }
         Self {
@@ -49,8 +46,7 @@ impl<M> Select<M> {
             relationship,
             options: Vec::new(),
             searchable: false,
-            accepts,
-            list,
+            multiple: V::LIST,
             model: PhantomData,
         }
     }
@@ -61,61 +57,91 @@ impl<M> Select<M> {
     ///
     /// # Panics
     ///
-    /// When the options are already set, or when a value isn't one the column takes or repeats
-    /// another, so that the panel fails to boot.
+    /// When the options are already set, when the select is a relationship's, or when a value isn't
+    /// one the column takes or repeats another, so that the panel fails to boot.
     #[track_caller]
-    pub fn options<V: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (V, L)>) -> Self {
+    pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.field.name();
+        assert!(
+            self.relationship.is_none(),
+            "the `{name}` select gets its options from its relationship"
+        );
         assert!(
             self.options.is_empty(),
             "the options of the `{name}` select are already set"
         );
         for (value, label) in options {
-            let key = match serde_json::to_value(value) {
-                Ok(Value::String(text)) => text,
-                Ok(Value::Number(number)) => number.to_string(),
-                _ => panic!("an option of the `{name}` select must serialize to a string or a number"),
+            let value = serde_json::to_value(value)
+                .ok()
+                .and_then(as_text)
+                .unwrap_or_else(|| panic!("an option of the `{name}` select must serialize to a string or a number"));
+            // The browser sends the option's value as text, so that is what the column must decode.
+            let input = Value::String(value.clone());
+            let input = if self.multiple {
+                Value::Array(vec![input])
+            } else {
+                input
             };
-            // The browser sends the option's key, so that is what the column must decode.
-            let input = Value::String(key.clone());
-            let input = if self.list { Value::Array(vec![input]) } else { input };
             assert!(
-                (self.accepts)(input),
-                "the option `{key}` of the `{name}` select isn't a value of its column"
+                V::decode(input).is_some(),
+                "the option `{value}` of the `{name}` select isn't a value of its column"
             );
             assert!(
-                self.options.iter().all(|(other, _)| *other != key),
-                "the `{name}` select has two options with the value `{key}`"
+                self.options.iter().all(|option| option.value != value),
+                "the `{name}` select has two options with the value `{value}`"
             );
-            self.options.push((key, label.into()));
+            self.options.push(SelectOption {
+                value,
+                label: label.into(),
+            });
         }
         let rule = OneOfOptions {
-            values: self.options.iter().map(|(value, _)| value.clone()).collect(),
-            list: self.list,
+            values: self.options.iter().map(|option| option.value.clone()).collect(),
+            list: self.multiple,
         };
         self.field.rules_mut().add(Rule::custom(rule));
         self
     }
 
-    /// Lets the user filter the options by typing.
-    pub fn searchable(mut self) -> Self {
-        self.searchable = true;
-        self
-    }
-
-    /// Lets the user choose several options. The column must be a list, such as `Vec<String>`
-    /// stored as JSON, and a select on a list column chooses several even without it.
+    /// Sets the option the create page starts with, which a create also writes when the input leaves
+    /// the field out, such as `"draft"`; on a list column, the options, such as `["rust"]`. A
+    /// required column needs one, unless the field is required on create.
     ///
     /// # Panics
     ///
-    /// When the column isn't a list, so that the panel fails to boot.
+    /// When the value isn't one the column takes, so that the panel fails to boot.
     #[track_caller]
-    pub fn multiple(self) -> Self {
-        assert!(
-            self.list,
-            "the `{}` select can't be multiple: its column isn't a list, such as `Vec<String>`",
-            self.field.name()
-        );
+    pub fn default<O: Serialize>(mut self, value: O) -> Self {
+        let name = self.field.name();
+        let value = match serde_json::to_value(value) {
+            Ok(Value::Array(items)) if self.multiple => items
+                .into_iter()
+                .map(|item| as_text(item).map(Value::String))
+                .collect::<Option<_>>()
+                .map(Value::Array),
+            Ok(value) if !self.multiple => as_text(value).map(Value::String),
+            _ => None,
+        }
+        .filter(|value| V::decode(value.clone()).is_some())
+        .unwrap_or_else(|| panic!("the default of the `{name}` select isn't a value of its column"));
+        self.field.set_default(value);
+        self
+    }
+
+    /// Lets the user choose several options. The column must be a list, such as `Json<Vec<String>>`,
+    /// which a select on such a column always writes, so this states it where the form is read.
+    pub fn multiple(self) -> Self
+    where
+        V: List,
+    {
+        self
+    }
+}
+
+impl<M, V> Select<M, V> {
+    /// Lets the user filter the options by typing.
+    pub fn searchable(mut self) -> Self {
+        self.searchable = true;
         self
     }
 
@@ -123,51 +149,33 @@ impl<M> Select<M> {
         self.searchable
     }
 
+    /// Whether the user chooses several options: the column is a list.
     pub fn is_multiple(&self) -> bool {
-        self.list
+        self.multiple
     }
 
-    /// The typed `schema::Select`, plus the props it has no key for: the options in their declared
-    /// order rather than sorted, `searchable` and `multiple`.
-    fn to_builtin(&self) -> schema::Component {
-        let mut component = schema::Component::from(schema::Select {
+    fn to_builtin(&self) -> schema::Select {
+        schema::Select {
             field: self.field.base(),
-            options: Default::default(),
+            nullable: self.field.is_nullable(),
+            options: self.options.clone(),
+            searchable: self.searchable,
+            multiple: self.multiple,
             relationship: self.relationship.map(|title| schema::Relationship {
                 title_attribute: title.into(),
             }),
-        });
-        let props = &mut component.props;
-        if !self.options.is_empty() {
-            // An object keeps its keys in insertion order, as Inertia needs serde_json to.
-            let options = self
-                .options
-                .iter()
-                .map(|(value, label)| (value.clone(), Value::String(label.clone())))
-                .collect();
-            props.insert("options".into(), Value::Object(options));
         }
-        if self.searchable {
-            props.insert("searchable".into(), Value::Bool(true));
-        }
-        if self.list {
-            props.insert("multiple".into(), Value::Bool(true));
-        }
-        component
     }
 }
 
-field!(Select);
+field!(Select<V>);
 
-/// A list, which a multiple select writes into a JSON column: each item decodes as `T`.
-impl<T: FormValue> FormValue for Vec<T> {
-    type Input = Vec<T::Input>;
-
-    fn decode(value: Value) -> Option<Self::Input> {
-        match value {
-            Value::Array(items) => items.into_iter().map(T::decode).collect(),
-            _ => None,
-        }
+/// A value as the browser sends it: a string, or a number as text.
+fn as_text(value: Value) -> Option<String> {
+    match value {
+        Value::String(text) => Some(text),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
     }
 }
 
@@ -213,6 +221,7 @@ mod tests {
     use laravel::validation::ValidationError;
     use serde::Deserialize;
     use serde_json::{Map, json};
+    use sqlx::types::Json;
 
     use super::*;
     use crate::form::{Form, FormComponent, Operation};
@@ -245,20 +254,19 @@ mod tests {
 
     const STATUS: Column<Status> = Column("status", PhantomData);
     const PRIORITY: Column<Option<i64>> = Column("priority", PhantomData);
-    const TAGS: Column<Vec<String>> = Column("tags", PhantomData);
 
-    fn status() -> Select<Post> {
+    fn status() -> Select<Post, Status> {
         Select::new(STATUS).options([(Status::Published, "Published"), (Status::Draft, "Draft")])
     }
 
-    fn tags() -> Select<Post> {
-        Select::new(TAGS)
+    fn tags() -> Select<Post, Json<Vec<String>>> {
+        Select::new(Post::TAGS)
             .options([("rust", "Rust"), ("php", "PHP"), ("go", "Go")])
             .multiple()
             .searchable()
     }
 
-    fn schema(select: Select<Post>) -> Value {
+    fn schema<V: 'static>(select: Select<Post, V>) -> Value {
         serde_json::to_value(FormComponent::<Post>::to_schema(&select)).unwrap()
     }
 
@@ -268,12 +276,25 @@ mod tests {
         assert_eq!(schema["component"], "Select");
         assert_eq!(schema["required"], true);
         assert_eq!(
-            serde_json::to_string(&schema["options"]).unwrap(),
-            r#"{"published":"Published","draft":"Draft"}"#
+            schema["options"],
+            json!([{ "value": "published", "label": "Published" }, { "value": "draft", "label": "Draft" }])
         );
         assert!(schema.get("multiple").is_none());
         assert!(schema.get("searchable").is_none());
         assert!(schema.get("relationship").is_none());
+    }
+
+    #[test]
+    fn number_options_keep_their_order_too() {
+        let select = Select::new(PRIORITY).options([(3, "Urgent"), (2, "High"), (1, "Low")]);
+        assert_eq!(
+            schema(select)["options"],
+            json!([
+                { "value": "3", "label": "Urgent" },
+                { "value": "2", "label": "High" },
+                { "value": "1", "label": "Low" },
+            ])
+        );
     }
 
     #[test]
@@ -285,32 +306,27 @@ mod tests {
         assert_eq!(schema["multiple"], true);
         assert_eq!(schema["searchable"], true);
         assert_eq!(schema["default"], json!([]));
-        assert!(!Select::<Post>::new(PRIORITY).is_multiple());
-        assert!(Select::<Post>::new(Column::<Option<Vec<i64>>>("ids", PhantomData)).is_multiple());
-    }
-
-    #[test]
-    fn number_options_are_keyed_by_their_text() {
-        let select = Select::new(PRIORITY).options([(1, "Low"), (2, "High")]);
-        assert_eq!(schema(select)["options"], json!({ "1": "Low", "2": "High" }));
+        assert!(!Select::<Post, _>::new(PRIORITY).is_multiple());
+        assert!(Select::<Post, _>::new(Column::<Option<Json<Vec<i64>>>>("ids", PhantomData)).is_multiple());
+        assert!(Select::<Post, _>::new(Column::<Vec<i64>>("ids", PhantomData)).is_multiple());
     }
 
     #[test]
     #[should_panic(expected = "the option `archived` of the `status` select isn't a value of its column")]
     fn an_option_must_be_a_value_of_the_column() {
-        let _ = Select::<Post>::new(STATUS).options([("draft", "Draft"), ("archived", "Archived")]);
+        let _ = Select::<Post, _>::new(STATUS).options([("draft", "Draft"), ("archived", "Archived")]);
     }
 
     #[test]
     #[should_panic(expected = "the option `x` of the `priority` select isn't a value of its column")]
     fn a_number_column_takes_number_options() {
-        let _ = Select::<Post>::new(PRIORITY).options([("x", "X")]);
+        let _ = Select::<Post, _>::new(PRIORITY).options([("x", "X")]);
     }
 
     #[test]
     #[should_panic(expected = "the `status` select has two options with the value `draft`")]
     fn options_are_unique() {
-        let _ = Select::<Post>::new(STATUS).options([("draft", "Draft"), ("draft", "Again")]);
+        let _ = Select::<Post, _>::new(STATUS).options([("draft", "Draft"), ("draft", "Again")]);
     }
 
     #[test]
@@ -320,9 +336,24 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the `status` select can't be multiple: its column isn't a list")]
-    fn only_a_list_column_is_multiple() {
-        let _ = status().multiple();
+    fn a_default_is_a_value_of_the_column() {
+        assert_eq!(schema(status().default(Status::Draft))["default"], json!("draft"));
+        assert_eq!(schema(Select::new(PRIORITY).default(2))["default"], json!("2"));
+        assert_eq!(schema(tags().default(["rust"]))["default"], json!(["rust"]));
+        assert_eq!(schema(Select::new(PRIORITY))["nullable"], json!(true));
+        assert!(schema(status()).get("nullable").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "the default of the `tags` select isn't a value of its column")]
+    fn a_list_default_is_a_list() {
+        let _ = tags().default("rust");
+    }
+
+    #[test]
+    #[should_panic(expected = "the `id` select gets its options from its relationship")]
+    fn a_relationship_has_no_static_options() {
+        let _ = Select::<Post, _>::relationship(Post::ID, Post::TITLE).options([(1, "One")]);
     }
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -333,7 +364,7 @@ mod tests {
         }
     }
 
-    fn errors(select: Select<Post>, value: Value) -> Vec<String> {
+    fn errors<V: 'static>(select: Select<Post, V>, value: Value) -> Vec<String> {
         let form = Form::<Post>::new().schema((select,));
         let mut input = Map::new();
         input.insert(form.fields().next().unwrap().name().into(), value);
@@ -372,15 +403,5 @@ mod tests {
         );
         assert_eq!(errors(tags(), json!("rust")).len(), 1);
         assert_eq!(errors(tags().required(), json!([])), ["The tags field is required."]);
-    }
-
-    #[test]
-    fn lists_decode_item_by_item() {
-        assert_eq!(<Vec<i64>>::decode(json!(["1", 2])), Some(vec![1, 2]));
-        assert_eq!(<Vec<String>>::decode(json!([])), Some(vec![]));
-        assert_eq!(<Vec<i64>>::decode(json!(["x"])), None);
-        assert_eq!(<Vec<String>>::decode(json!("a")), None);
-        assert_eq!(<Option<Vec<String>>>::decode(json!(null)), Some(None));
-        assert_eq!(<Status>::decode(json!("draft")), Some(Status::Draft));
     }
 }

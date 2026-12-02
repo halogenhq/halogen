@@ -12,7 +12,7 @@ pub use fields::select::Select;
 pub use fields::text_input::TextInput;
 pub use fields::textarea::Textarea;
 pub use fields::toggle::Toggle;
-pub use input::{FormInput, FormValue};
+pub use input::{FormInput, FormValue, List};
 use serde_json::{Map, Value};
 
 use crate::schema;
@@ -83,13 +83,19 @@ impl<M: 'static> Form<M> {
     }
 
     /// Keeps the input that `operation` writes: the values of the fields it doesn't hide, except the
-    /// blank ones of fields that are only written when filled, such as a password.
-    pub fn dehydrate(&self, operation: Operation, mut input: Map<String, Value>) -> Map<String, Value> {
-        input.retain(|key, value| {
-            self.fields()
-                .any(|field| field.name() == key && !field.is_hidden_on(operation) && field.is_dehydrated(value))
-        });
+    /// blank ones of fields that are only written when filled, such as a password. Each value is the
+    /// one its field writes (see [`Field::dehydrate_state`]).
+    pub fn dehydrate(&self, operation: Operation, input: Map<String, Value>) -> Map<String, Value> {
         input
+            .into_iter()
+            .filter_map(|(key, value)| {
+                let field = self.fields().find(|field| {
+                    field.name() == key && !field.is_hidden_on(operation) && field.is_dehydrated(&value)
+                })?;
+                let value = field.dehydrate_state(value);
+                Some((key, value))
+            })
+            .collect()
     }
 
     pub fn to_schema(&self) -> schema::Form {

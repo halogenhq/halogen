@@ -2,10 +2,11 @@
 //! column's type. `#[halogen::resource]` calls the model's typed setter with each decoded value.
 
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
+use sqlx::types::Json;
 
 use super::{Form, Operation};
 
@@ -22,9 +23,22 @@ pub trait FormValue: Send + 'static {
     /// Whether the column takes `null`: it is an `Option`.
     const NULLABLE: bool = false;
 
+    /// Whether the column holds a list, such as `Json<Vec<String>>`, which a multiple select writes.
+    /// A list type also implements [`List`].
+    const LIST: bool = false;
+
     /// `None` when the value isn't a valid input for the column.
     fn decode(value: Value) -> Option<Self::Input>;
 }
+
+/// A column type that holds a list, which a multiple select writes: a JSON column such as
+/// `Json<Vec<String>>`, or a `Vec`, or an `Option` of one.
+#[diagnostic::on_unimplemented(
+    message = "a multiple select can't write a column of type `{Self}`",
+    label = "this column isn't a list",
+    note = "a multiple select writes a list column, such as `Json<Vec<String>>`; drop `multiple()` to choose one value"
+)]
+pub trait List: FormValue {}
 
 fn deserialize<T: DeserializeOwned>(value: Value) -> Option<T> {
     serde_json::from_value(value).ok()
@@ -101,11 +115,38 @@ impl FormValue for PasswordHash {
     }
 }
 
+/// A calendar date, sent as `YYYY-MM-DD`. No time zone applies to it.
+impl FormValue for civil::Date {
+    type Input = civil::Date;
+
+    fn decode(value: Value) -> Option<civil::Date> {
+        match value {
+            Value::String(text) if is_date(&text) => text.parse().ok(),
+            _ => None,
+        }
+    }
+}
+
+/// Whether `text` is a date as `YYYY-MM-DD`, with nothing after it.
+pub(crate) fn is_date(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() == 10
+        && bytes.iter().enumerate().all(|(i, byte)| {
+            if i == 4 || i == 7 {
+                *byte == b'-'
+            } else {
+                byte.is_ascii_digit()
+            }
+        })
+}
+
 /// `null` clears the column.
 impl<T: FormValue> FormValue for Option<T> {
     type Input = Option<T::Input>;
 
     const NULLABLE: bool = true;
+
+    const LIST: bool = T::LIST;
 
     fn decode(value: Value) -> Option<Self::Input> {
         match value {
@@ -114,6 +155,35 @@ impl<T: FormValue> FormValue for Option<T> {
         }
     }
 }
+
+/// A list sent as a JSON array, each item decoded as `T`.
+impl<T: FormValue> FormValue for Vec<T> {
+    type Input = Vec<T::Input>;
+
+    const LIST: bool = true;
+
+    fn decode(value: Value) -> Option<Self::Input> {
+        match value {
+            Value::Array(items) => items.into_iter().map(T::decode).collect(),
+            _ => None,
+        }
+    }
+}
+
+/// A JSON column that holds a list, as laravel-rust stores one.
+impl<T: FormValue> FormValue for Json<Vec<T>> {
+    type Input = Json<Vec<T::Input>>;
+
+    const LIST: bool = true;
+
+    fn decode(value: Value) -> Option<Self::Input> {
+        Vec::<T>::decode(value).map(Json)
+    }
+}
+
+impl<T: FormValue> List for Vec<T> {}
+impl<T: FormValue> List for Json<Vec<T>> {}
+impl<T: List> List for Option<T> {}
 
 /// The input of one create or update: only the values the form lets the operation write, decoded
 /// field by field. A value that doesn't decode is a field error, reported by [`finish`](Self::finish)
@@ -261,5 +331,34 @@ mod tests {
             let mut form = input(json!({ "at": raw }), &["at"]);
             assert_eq!(form.take::<Option<Timestamp>>("at").is_some(), decodes, "{raw}");
         }
+    }
+
+    #[test]
+    fn a_date_is_only_a_calendar_date() {
+        assert_eq!(civil::Date::decode(json!("2026-12-02")), Some(civil::date(2026, 12, 2)));
+        for invalid in [
+            json!("2026-12-02T00:00:00Z"),
+            json!("2026-12-2"),
+            json!("2026-13-01"),
+            json!(20261202),
+        ] {
+            assert_eq!(civil::Date::decode(invalid.clone()), None, "{invalid}");
+        }
+        assert_eq!(<Option<civil::Date>>::decode(Value::Null), Some(None));
+    }
+
+    #[test]
+    fn lists_decode_item_by_item() {
+        assert_eq!(<Vec<i64>>::decode(json!(["1", 2])), Some(vec![1, 2]));
+        assert_eq!(<Vec<String>>::decode(json!([])), Some(vec![]));
+        assert_eq!(<Vec<i64>>::decode(json!(["x"])), None);
+        assert_eq!(<Vec<String>>::decode(json!("a")), None);
+        assert_eq!(
+            <Json<Vec<String>>>::decode(json!(["rust", "go"])),
+            Some(Json(vec!["rust".to_owned(), "go".to_owned()]))
+        );
+        assert_eq!(<Option<Json<Vec<String>>>>::decode(Value::Null), Some(None));
+        const { assert!(<Option<Json<Vec<i64>>> as FormValue>::LIST) };
+        const { assert!(!<Option<String> as FormValue>::LIST) };
     }
 }

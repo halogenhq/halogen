@@ -8,6 +8,8 @@ use crate::schema;
 /// writes `false`.
 pub struct Toggle<M> {
     field: Field,
+    on_label: Option<String>,
+    off_label: Option<String>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -21,6 +23,8 @@ impl<M> Toggle<M> {
         field.set_default(false.into());
         Self {
             field,
+            on_label: None,
+            off_label: None,
             model: PhantomData,
         }
     }
@@ -31,9 +35,23 @@ impl<M> Toggle<M> {
         self
     }
 
+    /// Shows `label` beside the switch while it is on, such as "Published".
+    pub fn on_label(mut self, label: impl Into<String>) -> Self {
+        self.on_label = Some(label.into());
+        self
+    }
+
+    /// Shows `label` beside the switch while it is off, such as "Draft".
+    pub fn off_label(mut self, label: impl Into<String>) -> Self {
+        self.off_label = Some(label.into());
+        self
+    }
+
     fn to_builtin(&self) -> schema::Toggle {
         schema::Toggle {
             field: self.field.base(),
+            on_label: self.on_label.clone(),
+            off_label: self.off_label.clone(),
         }
     }
 }
@@ -59,6 +77,16 @@ mod tests {
         assert_eq!(
             serde_json::to_value(FormComponent::<Post>::to_schema(&on)).unwrap(),
             json!({ "component": "Toggle", "name": "published", "label": "Live", "required": false, "default": true })
+        );
+    }
+
+    #[test]
+    fn a_toggle_names_its_states() {
+        let toggle = Toggle::new(Post::PUBLISHED).on_label("Published").off_label("Draft");
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&toggle)).unwrap();
+        assert_eq!(
+            (&schema["onLabel"], &schema["offLabel"]),
+            (&json!("Published"), &json!("Draft"))
         );
     }
 }

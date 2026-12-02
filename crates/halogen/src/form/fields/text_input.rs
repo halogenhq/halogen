@@ -11,6 +11,8 @@ use crate::schema::{self, InputMode, TextInputType};
 pub struct TextInput<M> {
     field: Field,
     input_type: Option<TextInputType>,
+    prefix: Option<String>,
+    suffix: Option<String>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -26,6 +28,8 @@ impl<M> TextInput<M> {
         Self {
             field: Field::new(column.name(), <C::Value as Text>::NULLABLE),
             input_type: None,
+            prefix: None,
+            suffix: None,
             model: PhantomData,
         }
     }
@@ -73,6 +77,18 @@ impl<M> TextInput<M> {
         self
     }
 
+    /// Shows text before the input, such as `https://` or a currency sign. It isn't part of the value.
+    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
+        self.prefix = Some(prefix.into());
+        self
+    }
+
+    /// Shows text after the input, such as a unit. It isn't part of the value.
+    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
+        self.suffix = Some(suffix.into());
+        self
+    }
+
     /// Sets the value the create page starts with, which a create also writes when the input leaves
     /// the field out. A required column needs one, unless the field is required on create.
     pub fn default(mut self, value: impl Into<String>) -> Self {
@@ -90,6 +106,8 @@ impl<M> TextInput<M> {
             min_length: rules.min_length_hint(),
             pattern: rules.pattern_hint(),
             input_mode: rules.input_mode_hint(),
+            prefix: self.prefix.clone(),
+            suffix: self.suffix.clone(),
         }
     }
 }
@@ -147,5 +165,14 @@ mod tests {
         assert_eq!((&title["maxLength"], &title["minLength"]), (&json!(255), &json!(3)));
         assert_eq!(title.get("nullable"), None);
         assert_eq!(schema(TextInput::new(Post::BODY))["nullable"], json!(true));
+    }
+
+    #[test]
+    fn affixes_are_shown_around_the_input() {
+        let url = schema(TextInput::new(Post::TITLE).url().prefix("https://").suffix(".com"));
+        assert_eq!((&url["prefix"], &url["suffix"]), (&json!("https://"), &json!(".com")));
+        let plain = schema(TextInput::new(Post::TITLE));
+        assert_eq!((plain.get("prefix"), plain.get("suffix")), (None, None));
+        assert!(rules(TextInput::new(Post::TITLE).prefix("$")).is_empty());
     }
 }

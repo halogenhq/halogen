@@ -1,0 +1,24 @@
+error[E0277]: a search can't look in a column of type `Option<i64>`
+  --> tests/ui/select_relationship_titled_by_a_non_text_column.rs:11:45
+   |
+11 |         Select::relationship(Post::user_id, User::age),
+   |         --------------------                ^^^^^^^^^ this column isn't text
+   |         |
+   |         required by a bound introduced by this call
+   |
+   = help: the trait `Searchable` is not implemented for `Option<i64>`
+   = note: search matches text with `LIKE`, so only `String` and `Option<String>` columns are searchable
+help: the trait `Searchable` is implemented for `Option<String>`
+  --> src/model_column.rs
+   |
+   | impl Searchable for Option<String> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `relation::<impl halogen::form::Select<M, V>>::relationship`
+  --> src/form/fields/relation.rs
+   |
+   | impl<M, V: FormValue> Select<M, V> {
+...
+   |     pub fn relationship<R, K, T>(key: K, title: T) -> Self
+...
+   |         T::Value: Searchable,
+   |                   ^^^^^^^^^^ required by this bound in `relation::<impl Select<M, V>>::relationship`

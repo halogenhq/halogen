@@ -11,8 +11,8 @@ help: the trait `FormComponent<Post>` is not implemented for `halogen::form::Tex
       but trait `FormComponent<Comment>` is implemented for it
  --> src/form/field.rs
   |
-  |         impl<M: 'static> $crate::form::FormComponent<M> for $ty<M> {
-  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |         impl<M: 'static $(, $v: 'static)?> $crate::form::FormComponent<M> for $ty<M $(, $v)?> {
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
  ::: src/form/fields/text_input.rs
   |
