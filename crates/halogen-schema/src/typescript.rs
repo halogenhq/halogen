@@ -55,6 +55,7 @@ fn generate() -> String {
     }
     declare!(
         Panel,
+        PanelUser,
         Resource,
         Form,
         Component,
