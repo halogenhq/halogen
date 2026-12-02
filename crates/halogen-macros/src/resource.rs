@@ -305,6 +305,12 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             type RouteKey = <ResourceModel as ::laravel::routing::RouteModel>::Key;
 
             impl #resource {
+                /// The URL of one of the resource's pages, as in
+                /// `PostResource::url(ResourcePage::Edit(&post.id))`.
+                pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
+                    page.url::<#user>(&#labels.slug)
+                }
+
                 /// Builds the form and table. Panics when a form field's column isn't written as
                 /// `Model::field`, because the resource couldn't save it, when a unique field's
                 /// column can't be looked up, when a create could leave a required column
@@ -439,20 +445,22 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         if page.current_page() > page.last_page() {
                             page = numbered_page(&builder, per_page, ::core::option::Option::Some(page.last_page())).await?;
                         }
-                        let (rows, can) = rows(user, page.items(), row).await?;
+                        let (rows, can, record_urls) = rows(user, table, page.items(), row).await?;
                         let mut rows = rows.into_iter();
                         ::core::result::Result::Ok(::halogen::IndexRecords {
                             records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
                             can,
+                            record_urls,
                         })
                     }
                     ::halogen::table::PaginationMode::Cursor => {
                         let page = cursor_page(builder, per_page).await?;
-                        let (rows, can) = rows(user, page.items(), row).await?;
+                        let (rows, can, record_urls) = rows(user, table, page.items(), row).await?;
                         let mut rows = rows.into_iter();
                         ::core::result::Result::Ok(::halogen::IndexRecords {
                             records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
                             can,
+                            record_urls,
                         })
                     }
                 }
@@ -473,23 +481,37 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 builder.cursor_paginate(per_page).await
             }
 
-            /// The rows of a page's records, and what the user may do to each, by route key.
+            /// The rows of a page's records, what the user may do to each, and where the rows that
+            /// the table gives a URL of their own lead, by route key.
             async fn rows(
                 user: &#user,
+                table: &::halogen::table::Table<ResourceModel>,
                 records: &[ResourceModel],
                 row: impl Fn(Value) -> #index_row,
             ) -> ::laravel::Result<(
                 ::std::vec::Vec<#index_row>,
                 ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
+                ::std::collections::BTreeMap<::std::string::String, ::core::option::Option<::std::string::String>>,
             )> {
                 let mut rows = ::std::vec::Vec::with_capacity(records.len());
                 let mut can = ::std::collections::BTreeMap::new();
+                let mut urls = ::std::collections::BTreeMap::new();
                 for model in records {
                     let record = to_json(model)?;
-                    can.insert(route_key(&record)?, abilities(user, model).await?);
+                    let key = route_key(&record)?;
+                    match table.record_url_of(model) {
+                        ::halogen::table::RecordUrl::Page => {}
+                        ::halogen::table::RecordUrl::Url(url) => {
+                            urls.insert(key.clone(), ::core::option::Option::Some(url));
+                        }
+                        ::halogen::table::RecordUrl::Disabled => {
+                            urls.insert(key.clone(), ::core::option::Option::None);
+                        }
+                    }
+                    can.insert(key, abilities(user, model).await?);
                     rows.push(row(record));
                 }
-                ::core::result::Result::Ok((rows, can))
+                ::core::result::Result::Ok((rows, can, urls))
             }
 
             /// What the user may do to the record: `view`, `update` and `delete`, as the policy allows.

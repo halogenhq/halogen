@@ -17,21 +17,26 @@ pub async fn index<U: PanelUser>(
     request: Request,
 ) -> laravel::Result<Page> {
     let resource = Arc::clone(panel.find(&slug)?);
-    let query = TableQuery::parse(request.uri().query().unwrap_or_default());
-    let IndexRecords { records, can } = resource.index(&user, query.clone()).await?;
     let mut related = Vec::new();
     for (column, _) in resource.relationships() {
         if let Some(resource) = panel.related(&user, &*resource, column).await? {
             related.push((column, resource));
         }
     }
-    let schema = schema_prop(&resource.index_schema(&user, &related).await?)?;
+    let schema = resource.index_schema(&user, &related).await?;
+    let query = TableQuery::parse(request.uri().query().unwrap_or_default()).with_default_sort(&schema.table);
+    let IndexRecords {
+        records,
+        can,
+        record_urls,
+    } = resource.index(&user, query.clone()).await?;
     Ok(inertia::render(
         "Halogen/Resources/Index",
         props! {
-            resource => schema,
+            resource => schema_prop(&schema)?,
             records => records,
             can => can,
+            recordUrls => record_urls,
             query => query,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
         },
@@ -52,17 +57,30 @@ pub async fn create<U: PanelUser>(
     Ok(inertia::render("Halogen/Resources/Create", props! { resource => schema }).without_ssr())
 }
 
+/// The query string of a create: `_another=1` returns to a blank create form, as "Create & create
+/// another" asks.
+#[laravel::query]
+pub struct StoreQuery {
+    #[serde(rename = "_another")]
+    #[default]
+    another: bool,
+}
+
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
+    Query(query): Query<StoreQuery>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Redirect> {
     let stored = panel
         .find(&slug)?
         .store(&user, input, panel.database_transactions)
         .await;
-    respond(stored, "Created.", |saved| saved_url(&panel, &slug, &saved))
+    respond(stored, "Created.", |saved| match query.another {
+        true => panel.url(&format!("/{slug}/create")),
+        false => saved_url(&panel, &slug, &saved),
+    })
 }
 
 /// The View page: the record's form, read-only, under the policy's `view`, or its `update` when the

@@ -30,8 +30,7 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
             Self::Index => url::route(resources::index::<U>, slug),
             Self::Create => url::route(resources::create::<U>, slug),
             Self::Edit(key) => url::route(resources::edit::<U>, (slug, key)),
-            // The View page is at the record's own URL, which `update` takes its writes at.
-            Self::View(key) => url::route(resources::update::<U>, (slug, key)),
+            Self::View(key) => url::route(resources::show::<U>, (slug, key)),
         }
     }
 }
