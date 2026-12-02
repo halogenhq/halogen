@@ -1,6 +1,6 @@
 # S5: Typed relations spike
 
-- **Status:** todo
+- **Status:** review
 - **Effort:** 0.5 d
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
@@ -12,7 +12,7 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| S5.1 | Name `laravel::model::Relation<M>` and `R::Related` in generic, driver-free Halogen code (`REG/laravel-rust-database-0.1.4/src/model/relation.rs:121-123`), using only public items: no `__relation` (`relation.rs:205`) and no `#[doc(hidden)]` item (AGENTS.md). Prototype three forms:<br>- `TextColumn::count(Post::comments)`;<br>- `RelationManager::new(User::posts)`;<br>- `SelectFilter::relationship(Post::user, User::name)`, where `User::name` must be a column of `R::Related`.<br>Look up the related resource by the related model, not by the foreign-key string. The foreign-key name isn't public, so the foreign-key form stays wherever a column is written (`Select::relationship`). Record the result in the write-up. | `docs/spike/s5-typed-relations.md` (new), `docs/spike/s5/**` (throwaway crate) | todo |
+| S5.1 | Name `laravel::model::Relation<M>` and `R::Related` in generic, driver-free Halogen code (`REG/laravel-rust-database-0.1.4/src/model/relation.rs:121-123`), using only public items: no `__relation` (`relation.rs:205`) and no `#[doc(hidden)]` item (AGENTS.md). Prototype three forms:<br>- `TextColumn::count(Post::comments)`;<br>- `RelationManager::new(User::posts)`;<br>- `SelectFilter::relationship(Post::user, User::name)`, where `User::name` must be a column of `R::Related`.<br>Look up the related resource by the related model, not by the foreign-key string. The foreign-key name isn't public, so the foreign-key form stays wherever a column is written (`Select::relationship`). Record the result in the write-up. | `docs/spike/s5-typed-relations.md` (new), `docs/spike/s5/**` (throwaway crate) | done |
 
 **Acceptance**
 - A trybuild pass case compiles each of the three forms against the demo models.
