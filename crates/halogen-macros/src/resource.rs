@@ -79,11 +79,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     } = bound_columns(model, table);
     let create = write(
         quote!(create),
-        quote!({
-            let create: <ResourceModel as ::laravel::model::Model>::Create =
-                ::core::convert::From::from(::laravel::model::CreateBuilder::new());
-            create
-        }),
+        quote!(ResourceModel::create()),
         &columns,
     );
     let update = write(quote!(update), quote!(record.update()), &columns);
