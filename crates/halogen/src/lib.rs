@@ -1,5 +1,6 @@
 //! Halogen: a type-safe admin panel framework for Laravel for Rust.
 
+mod console;
 pub mod form;
 mod http;
 mod model_column;
