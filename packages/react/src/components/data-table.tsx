@@ -86,7 +86,13 @@ export function DataTable({ resource, records, can, query }: Props) {
         const data = Object.fromEntries(
             Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
         );
-        router.get(base, data, { preserveState: true, preserveScroll: true, replace: true });
+        // The schema and `canCreate` don't change with the query; the abilities belong to the records.
+        router.get(base, data, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            only: ['records', 'can', 'query'],
+        });
     };
 
     useEffect(() => {

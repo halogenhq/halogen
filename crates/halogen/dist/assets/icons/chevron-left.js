@@ -1,1 +1,1 @@
-import{n as e}from"../rolldown-runtime-BLXQ4ufn.js";import{s as t}from"../app-mXgsbJRg.js";var n=e({__iconData:()=>r,default:()=>i}),r={name:`chevron-left`,size:24,node:[[`path`,{d:`m15 18-6-6 6-6`,key:`1wnfg3`}]]};r.node;var i=t(r);export{n,i as t};
+import{n as e}from"../rolldown-runtime-BLXQ4ufn.js";import{s as t}from"../app-CYM9UQDh.js";var n=e({__iconData:()=>r,default:()=>i}),r={name:`chevron-left`,size:24,node:[[`path`,{d:`m15 18-6-6 6-6`,key:`1wnfg3`}]]};r.node;var i=t(r);export{n,i as t};
