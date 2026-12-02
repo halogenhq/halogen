@@ -80,6 +80,7 @@
     "table.columns": "Cột",
     "table.actions.label": "Thao tác",
     "table.actions.open": "Mở thao tác",
+    "table.actions.open_bulk": "Thao tác hàng loạt",
     "table.empty": "Không tìm thấy :label nào.",
     "table.filters.all": "Tất cả",
     "table.copy": "Sao chép :label",

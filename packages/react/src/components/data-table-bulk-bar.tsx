@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
+import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
@@ -8,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
-import type { Action, Records, Resource, TableQuery } from '@/types';
+import type { Action, Records, RecordActionState, Resource, TableQuery } from '@/types';
 
 /** The parts of a TanStack table and row with `rowSelectionFeature` that selection needs. */
 type SelectableTable = {
@@ -55,7 +56,7 @@ type Props = {
     onDeselected: () => void;
 };
 
-const NO_STATE = {};
+const NO_STATE: RecordActionState = {};
 
 /**
  * The selection's count and the table's bulk actions, with the banner that extends a selected page to every matching
@@ -90,7 +91,7 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
         const url = `${base}/bulk-actions/${encodeURIComponent(action.name)}`;
         return allMatching && params.size ? `${url}?${params}` : url;
     };
-    const run = (action: Action, trigger: HTMLElement) => {
+    const run = (action: Action, trigger: HTMLElement | null) => {
         const options: RunOptions = {
             selection: allMatching ? { all: true } : { keys: selected },
             onSuccess: () => {
@@ -117,19 +118,28 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
                     {t('actions.clear')}
                 </Button>
                 <div className="ml-auto flex flex-wrap items-center gap-2">
-                    {resource.table.toolbarActions.map(
-                        (item) =>
-                            !('group' in item) && (
-                                <ActionTrigger
-                                    key={item.name}
-                                    action={item}
-                                    state={NO_STATE}
-                                    view="button"
-                                    bulk
-                                    running={runner.running === url(item)}
-                                    onRun={(trigger) => run(item, trigger)}
-                                />
-                            ),
+                    {resource.table.toolbarActions.map((item, index) =>
+                        'group' in item ? (
+                            <ActionGroupMenu
+                                key={index}
+                                group={item}
+                                actions={item.group}
+                                states={Object.fromEntries(item.group.map((action) => [action.name, NO_STATE]))}
+                                running={item.group.find((action) => runner.running === url(action))?.name}
+                                onRun={run}
+                                bulk
+                            />
+                        ) : (
+                            <ActionTrigger
+                                key={item.name}
+                                action={item}
+                                state={NO_STATE}
+                                view="button"
+                                bulk
+                                running={runner.running === url(item)}
+                                onRun={(trigger) => run(item, trigger)}
+                            />
+                        ),
                     )}
                 </div>
             </div>

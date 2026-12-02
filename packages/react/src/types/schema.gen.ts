@@ -1517,16 +1517,16 @@ export type BuiltinActionName = "edit" | "view" | "delete";
 export type ModalWidth = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | "6xl" | "7xl" | "full";
 
 /**
- * Actions shown together in one dropdown menu, whose trigger is an icon button unless `view` sets
- * another.
+ * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
+ * actions a button, unless `view` sets another.
  */
 export type ActionGroup = { group: Array<Action>,
 /**
- * The trigger's label, which defaults to "Open actions".
+ * The trigger's label, which defaults to "Open actions", or for bulk actions "Bulk actions".
  */
 label?: string | null,
 /**
- * The trigger's icon, which defaults to an ellipsis.
+ * The trigger's icon, which defaults to an ellipsis on an icon button.
  */
 icon?: Icon | null, color?: Color | null, view?: ActionView | null, tooltip?: string | null, };
 

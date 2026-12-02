@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
 use super::definition::RecordFn;
+use super::trigger::{Trigger, trigger_methods};
 use super::{ActionDefinition, ActionName, Input, Relationships, check_modal, modal_for, throttle, validate};
 use crate::form::Form;
 use crate::http::PanelUser;
@@ -98,14 +99,20 @@ impl BulkOutcome {
     }
 }
 
-/// The bulk actions of the resource `R`, which the table offers on its selected records.
+/// The bulk actions of the resource `R`, which the table offers on its selected records, in the
+/// order the table shows them: actions, and groups of them in a dropdown menu.
 pub struct BulkActions<R: ModelResource> {
-    actions: Vec<BulkRecordAction<R>>,
+    entries: Vec<BulkEntry<R>>,
+}
+
+enum BulkEntry<R: ModelResource> {
+    Action(Box<BulkRecordAction<R>>),
+    Group(BulkActionGroup<R>),
 }
 
 impl<R: ModelResource> BulkActions<R> {
     pub fn new() -> Self {
-        Self { actions: Vec::new() }
+        Self { entries: Vec::new() }
     }
 
     /// Adds the bulk action `A`.
@@ -115,34 +122,58 @@ impl<R: ModelResource> BulkActions<R> {
     /// When the resource has a bulk action of the same name, and when the action's modal can't be
     /// submitted, as [`Actions::add`](super::Actions::add) checks.
     pub fn add<A: BulkAction<R>>(mut self) -> Self {
-        assert!(
-            self.actions.iter().all(|action| action.name() != A::NAME),
-            "the bulk action `{}` is added twice",
-            A::NAME,
-        );
-        self.actions.push(BulkRecordAction::new::<A>());
+        assert_new_bulk(self.actions(), A::NAME);
+        self.entries
+            .push(BulkEntry::Action(Box::new(BulkRecordAction::new::<A>())));
+        self
+    }
+
+    /// Adds `group`, whose actions show in one dropdown menu.
+    ///
+    /// # Panics
+    ///
+    /// When the resource has a bulk action of the same name as one of the group's.
+    pub fn group(mut self, group: BulkActionGroup<R>) -> Self {
+        for action in &group.actions {
+            assert_new_bulk(self.actions(), action.name());
+        }
+        self.entries.push(BulkEntry::Group(group));
         self
     }
 
     /// The actions as the table's `toolbarActions`, with every field of their modals.
     pub fn to_schema(&self) -> Vec<schema::ActionItem> {
-        self.actions.iter().map(|action| action.schema.clone().into()).collect()
+        self.entries
+            .iter()
+            .map(|entry| match entry {
+                BulkEntry::Action(action) => action.schema.clone().into(),
+                BulkEntry::Group(group) => schema::ActionItem::Group(group.to_schema()),
+            })
+            .collect()
     }
 
     /// The actions as `user` sees them, as [`Actions::to_schema_for`](super::Actions::to_schema_for)
     /// tells.
     pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
-        let mut items = Vec::with_capacity(self.actions.len());
-        for action in &self.actions {
-            items.push(action.schema_for(user).await?.into());
+        let mut items = Vec::with_capacity(self.entries.len());
+        for entry in &self.entries {
+            items.push(match entry {
+                BulkEntry::Action(action) => action.schema_for(user).await?.into(),
+                BulkEntry::Group(group) => {
+                    let mut schema = group.to_schema();
+                    for (action, action_schema) in group.actions.iter().zip(&mut schema.group) {
+                        *action_schema = action.schema_for(user).await?;
+                    }
+                    schema::ActionItem::Group(schema)
+                }
+            });
         }
         Ok(items)
     }
 
-    /// The bulk action named `name`. An unknown name is a `404`.
+    /// The bulk action named `name`, in a group or not. An unknown name is a `404`.
     pub fn find(&self, name: &str) -> laravel::Result<&BulkRecordAction<R>> {
-        self.actions
-            .iter()
+        self.actions()
             .find(|action| action.name() == name)
             .ok_or_else(|| laravel::abort(404))
     }
@@ -150,12 +181,79 @@ impl<R: ModelResource> BulkActions<R> {
     /// The names of the bulk actions that `record` allows `user` to run on it.
     pub async fn allowed(&self, user: &R::User, record: &R::Model) -> laravel::Result<Vec<String>> {
         let mut names = Vec::new();
-        for action in &self.actions {
+        for action in self.actions() {
             if action.allows(user, record).await? {
                 names.push(action.name().to_owned());
             }
         }
         Ok(names)
+    }
+
+    /// Every bulk action, in groups or not.
+    fn actions(&self) -> impl Iterator<Item = &BulkRecordAction<R>> {
+        self.entries.iter().flat_map(|entry| match entry {
+            BulkEntry::Action(action) => std::slice::from_ref(&**action),
+            BulkEntry::Group(group) => &group.actions[..],
+        })
+    }
+}
+
+/// Asserts that no bulk action of `actions` is named `name`, so that each name finds one action.
+fn assert_new_bulk<'a, R: ModelResource>(mut actions: impl Iterator<Item = &'a BulkRecordAction<R>>, name: &str) {
+    assert!(
+        actions.all(|action| action.name() != name),
+        "the bulk action `{name}` is added twice",
+    );
+}
+
+/// Bulk actions shown together in one dropdown menu of the table's selection, whose trigger is a
+/// "Bulk actions" button unless its [`label`](Self::label), [`icon`](Self::icon) or view says
+/// otherwise.
+///
+/// ```ignore
+/// actions.group(BulkActionGroup::new().add::<PublishSelected>().add::<DeleteBulkAction>())
+/// ```
+pub struct BulkActionGroup<R: ModelResource> {
+    trigger: Trigger,
+    actions: Vec<BulkRecordAction<R>>,
+}
+
+impl<R: ModelResource> BulkActionGroup<R> {
+    pub fn new() -> Self {
+        Self {
+            trigger: Trigger::default(),
+            actions: Vec::new(),
+        }
+    }
+
+    trigger_methods!();
+
+    /// Adds the bulk action `A` to the menu.
+    ///
+    /// # Panics
+    ///
+    /// As [`BulkActions::add`] does.
+    pub fn add<A: BulkAction<R>>(mut self) -> Self {
+        assert_new_bulk(self.actions.iter(), A::NAME);
+        self.actions.push(BulkRecordAction::new::<A>());
+        self
+    }
+
+    fn to_schema(&self) -> schema::ActionGroup {
+        schema::ActionGroup {
+            group: self.actions.iter().map(|action| action.schema.clone()).collect(),
+            label: self.trigger.label.clone(),
+            icon: self.trigger.icon,
+            color: self.trigger.color,
+            view: self.trigger.view,
+            tooltip: self.trigger.tooltip.clone(),
+        }
+    }
+}
+
+impl<R: ModelResource> Default for BulkActionGroup<R> {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

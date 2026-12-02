@@ -75,20 +75,20 @@ export function ActionTrigger({ action, state, view: fallback, running, onRun, b
     );
 }
 
-type MenuItemProps = Omit<TriggerProps, 'view' | 'onRun' | 'bulk'> & {
+type MenuItemProps = Omit<TriggerProps, 'view' | 'onRun'> & {
     /** Runs the action, or opens its modal. The menu closes, so the focus returns to its trigger. */
     onRun: () => void;
 };
 
 /** An action in a group's menu. A disabled one shows why under its label. */
-export function ActionMenuItem({ action, state, running, onRun }: MenuItemProps) {
+export function ActionMenuItem({ action, state, running, onRun, bulk }: MenuItemProps) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const content = (
         <>
             {running ? <LoaderCircleIcon className="animate-spin" /> : <ActionIcon action={action} />}
             <span className="flex flex-col">
-                {actionLabel(action, t)}
+                {actionLabel(action, t, bulk)}
                 {state.disabled && state.tooltip && (
                     <span className="text-xs text-muted-foreground">{state.tooltip}</span>
                 )}

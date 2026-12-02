@@ -58,7 +58,8 @@
 //! `modal_*` methods and [`slide_over`](ActionDefinition::slide_over) shape.
 //!
 //! The table's selected records run [`BulkAction`]s, which the resource lists in
-//! `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>`.
+//! `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>`, and [`BulkActionGroup`]
+//! shows several in one dropdown menu.
 //!
 //! Halogen's own actions are types too: [`EditAction`], [`ViewAction`] and [`DeleteAction`] on a
 //! record, and [`DeleteBulkAction`] on the selected ones. A resource without `record_actions` shows
@@ -90,7 +91,7 @@ use serde_json::{Map, Value};
 
 use self::builtin::assert_not_builtin;
 pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, ViewAction};
-pub use self::bulk::{BULK_CHUNK, BulkAction, BulkActions, BulkOutcome, BulkRecordAction, BulkRun};
+pub use self::bulk::{BULK_CHUNK, BulkAction, BulkActionGroup, BulkActions, BulkOutcome, BulkRecordAction, BulkRun};
 pub use self::definition::ActionDefinition;
 use self::definition::RecordFn;
 pub use self::group::ActionGroup;
@@ -1069,6 +1070,33 @@ mod tests {
         assert_eq!(schema[1]["name"], json!("delete"));
         assert_eq!(schema[1]["label"], json!("Delete"));
         assert_eq!(schema[1]["deselectRecordsAfterCompletion"], json!(true));
+    }
+
+    #[test]
+    fn a_bulk_action_group_shows_its_actions_in_one_menu() {
+        let actions = BulkActions::<Notes>::new().group(
+            BulkActionGroup::new()
+                .label("More")
+                .add::<RenameSelected>()
+                .add::<DeleteBulkAction>(),
+        );
+        let schema = serde_json::to_value(actions.to_schema()).unwrap();
+        assert_eq!(schema[0]["label"], json!("More"));
+        assert_eq!(schema[0]["group"][0]["name"], json!("rename-selected"));
+        assert_eq!(schema[0]["group"][1]["name"], json!("delete"));
+        assert!(actions.find("rename-selected").is_ok());
+        assert_eq!(
+            ready(actions.allowed(&(), &note("mine"))).unwrap(),
+            ["rename-selected", "delete"]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the bulk action `delete` is added twice")]
+    fn a_grouped_bulk_action_is_added_once() {
+        let _ = BulkActions::<Notes>::new()
+            .add::<DeleteBulkAction>()
+            .group(BulkActionGroup::new().add::<DeleteBulkAction>());
     }
 
     #[test]

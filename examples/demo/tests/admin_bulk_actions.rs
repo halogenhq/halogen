@@ -38,6 +38,31 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
 }
 
 #[laravel::test]
+async fn a_bulk_action_group_offers_its_actions_in_one_menu(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let bob = User::factory().create().await?;
+
+    app.halogen()
+        .index::<UserResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .missing("resource.table.toolbarActions.0.name")
+        .equals("resource.table.toolbarActions.0.group.0.name", "delete")
+        .equals(&format!("bulkActions.{}", bob.id), ["delete"]);
+    app.halogen()
+        .call_bulk_action::<UserResource, DeleteBulkAction>([bob.id], ())
+        .acting_as(&admin)
+        .from("/admin/users")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Deleted 1.");
+    app.assert_database_missing("users", json!({ "id": bob.id })).await;
+    Ok(())
+}
+
+#[laravel::test]
 async fn publish_selected_skips_the_posts_it_does_not_allow(app: Application) -> laravel::Result<()> {
     let ann = User::factory().create().await?;
     let bob = User::factory().create().await?;
@@ -179,7 +204,13 @@ async fn the_rows_offer_edit_and_delete_where_the_policy_allows(app: Application
         .await
         .assert_halogen()
         .equals("resource.table.recordActions.0.group.0.name", "edit")
-        .equals("resource.table.recordActions.0.group.1.name", "delete")
+        .equals("resource.table.recordActions.0.group.1.name", "delete");
+    // One without its own bulk actions offers Delete on the selection.
+    app.halogen()
+        .index::<CategoryResource>()
+        .acting_as(&ann)
+        .await
+        .assert_halogen()
         .equals("resource.table.toolbarActions.0.name", "delete");
     Ok(())
 }

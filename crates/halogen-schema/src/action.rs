@@ -136,16 +136,16 @@ pub enum ModalWidth {
     Full,
 }
 
-/// Actions shown together in one dropdown menu, whose trigger is an icon button unless `view` sets
-/// another.
+/// Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
+/// actions a button, unless `view` sets another.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct ActionGroup {
     pub group: Vec<Action>,
-    /// The trigger's label, which defaults to "Open actions".
+    /// The trigger's label, which defaults to "Open actions", or for bulk actions "Bulk actions".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    /// The trigger's icon, which defaults to an ellipsis.
+    /// The trigger's icon, which defaults to an ellipsis on an icon button.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

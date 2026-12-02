@@ -63,10 +63,11 @@ pub async fn store<U: PanelUser>(
         .table
         .toolbar_actions
         .into_iter()
-        .find_map(|item| match item {
-            ActionItem::Action(candidate) if candidate.name == action => Some(candidate.label),
-            _ => None,
+        .flat_map(|item| match item {
+            ActionItem::Action(candidate) => vec![*candidate],
+            ActionItem::Group(group) => group.group,
         })
+        .find_map(|candidate| (candidate.name == action).then_some(candidate.label))
         .unwrap_or_default();
     summary(&panel, &action, &label, outcome).send()?;
     Ok(Redirect::back())

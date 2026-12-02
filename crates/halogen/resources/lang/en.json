@@ -82,6 +82,7 @@
     "table.columns": "Columns",
     "table.actions.label": "Actions",
     "table.actions.open": "Open actions",
+    "table.actions.open_bulk": "Bulk actions",
     "table.empty": "No :label found.",
     "table.filters.all": "All",
     "table.filters.indicator": ":label: :value",

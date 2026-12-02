@@ -1,4 +1,5 @@
 use halogen::Icon;
+use halogen::action::{BulkActionGroup, BulkActions, DeleteBulkAction};
 use halogen::form::{Form, Operation, TextInput};
 use halogen::table::{Table, TernaryFilter, TextColumn};
 use laravel::db::Builder;
@@ -41,5 +42,10 @@ impl UserResource {
             .filters([TernaryFilter::new(User::email_verified_at)
                 .name("verified")
                 .label("Email verified")])
+    }
+
+    /// The selection's actions in one "Bulk actions" menu.
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.group(BulkActionGroup::new().add::<DeleteBulkAction>())
     }
 }

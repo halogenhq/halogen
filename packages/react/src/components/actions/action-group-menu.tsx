@@ -25,20 +25,22 @@ type Props = {
     running?: string;
     /** Runs an action, or opens its modal, which returns the focus to the menu's trigger. */
     onRun: (action: Action, trigger: HTMLElement | null) => void;
+    /** Whether the actions run on the selected records: the menu is then a "Bulk actions" button. */
+    bulk?: boolean;
 };
 
 /**
- * A group's actions in a dropdown menu. Its trigger is an icon button named "Open actions" unless the group sets its
- * label, icon or view. The built-in Delete is set apart from the actions before it. A menu with nothing to offer
- * isn't shown.
+ * A group's actions in a dropdown menu. Its trigger is an icon button named "Open actions", or for bulk actions a
+ * "Bulk actions" button, unless the group sets its label, icon or view. The built-in Delete is set apart from the
+ * actions before it. A menu with nothing to offer isn't shown.
  */
-export function ActionGroupMenu({ group, actions, states, running, onRun }: Props) {
+export function ActionGroupMenu({ group, actions, states, running, onRun, bulk }: Props) {
     const t = useTranslator();
     const trigger = useRef<HTMLButtonElement>(null);
     if (actions.length === 0) return null;
 
-    const view = group.view ?? 'iconButton';
-    const label = group.label ?? t('table.actions.open');
+    const view = group.view ?? (bulk ? 'button' : 'iconButton');
+    const label = group.label ?? t(bulk ? 'table.actions.open_bulk' : 'table.actions.open');
     const icon = group.icon ? <Icon name={group.icon} /> : view === 'iconButton' && <MoreHorizontalIcon />;
     const button = (
         <Button
@@ -73,6 +75,7 @@ export function ActionGroupMenu({ group, actions, states, running, onRun }: Prop
                             action={action}
                             state={states[action.name]}
                             running={running === action.name}
+                            bulk={bulk}
                             onRun={() => onRun(action, trigger.current)}
                         />
                     </Fragment>

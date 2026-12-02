@@ -2,6 +2,7 @@
 import { http, router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import type { Action, ActionItem, RecordActionState, Resource } from '@/types';
@@ -168,6 +169,24 @@ describe('RecordActions', () => {
         const [item] = await screen.findAllByRole('menuitem');
         expect(item.getAttribute('href')).toBeNull();
         expect(item.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('shows a bulk group as a "Bulk actions" button, with the labels of actions on the selection', async () => {
+        const onRun = vi.fn();
+        render(
+            <ActionGroupMenu
+                group={{ group: [destroy] }}
+                actions={[destroy]}
+                states={{ delete: {} }}
+                onRun={onRun}
+                bulk
+            />,
+        );
+        await openMenu(screen.getByRole('button', { name: 'Bulk actions' }));
+        const [item] = await screen.findAllByRole('menuitem');
+        expect(item.textContent).toBe('Delete selected');
+        fireEvent.click(item);
+        expect(onRun).toHaveBeenCalledWith(destroy, expect.anything());
     });
 
     it('asks to confirm the built-in Delete of the record by its title', async () => {
