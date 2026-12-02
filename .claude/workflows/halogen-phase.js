@@ -19,10 +19,8 @@ const only = (args && args.tasks) || null
 const base = (args && args.base) || 'main'
 
 const REPO = '/Users/ngoquocdat/Workspaces/halogen'
-const ENV = [
-  `export CARGO_TARGET_DIR=${REPO}/target`,
-  'export DATABASE_URL=${HALOGEN_DATABASE_URL:-postgres://ngoquocdat@127.0.0.1/halogen_demo}',
-].join(' && ')
+// Each worktree keeps its own target dir: trybuild deadlocks when parallel lanes share one.
+const ENV = 'export DATABASE_URL=${HALOGEN_DATABASE_URL:-postgres://ngoquocdat@127.0.0.1/halogen_demo}'
 const RULES = `
 Ground rules (also in AGENTS.md, which you must follow):
 - Repository: ${REPO}. Before any cargo or npm command run: ${ENV}
