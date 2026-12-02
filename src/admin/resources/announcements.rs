@@ -10,7 +10,7 @@ impl AnnouncementResource {
     /// and require `pinned_until`. A create that leaves them out gets the same defaults, so the
     /// same conditions hold.
     fn form(form: Form<Announcement>) -> Form<Announcement> {
-        form.schema((
+        form.components((
             TextInput::new(Announcement::title).required().max_length(255),
             Radio::new(Announcement::audience)
                 .options([("everyone", "Everyone"), ("team", "One team")])
