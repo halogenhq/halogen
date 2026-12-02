@@ -42,6 +42,9 @@ pub struct Post {
     /// Always `false`: the post form declines sponsored posts.
     #[default]
     pub sponsored: bool,
+    /// Where an imported post was first published. Only an import sets it: the post form shows it
+    /// disabled.
+    pub canonical_url: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -95,6 +98,16 @@ impl PostPolicy {
         } else {
             Access::deny("You can only edit your own posts.")
         }
+    }
+
+    /// `@contributor.test` users neither see nor set whether a post is featured.
+    pub fn feature(user: &User) -> bool {
+        !user.is_contributor()
+    }
+
+    /// `@contributor.test` users see a post's reviewer, but can't choose one.
+    pub fn assign_reviewer(user: &User) -> bool {
+        !user.is_contributor()
     }
 
     pub fn delete(user: &User, post: &Post) -> Access {
