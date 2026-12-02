@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Panel } from './schema.gen';
+import type { Panel, PanelUser } from './schema.gen';
 
 export * from './components';
 export * from './schema.gen';
@@ -46,11 +46,15 @@ export type TableQuery = {
     filters: Record<string, string>;
 };
 
-export type User = { id: number | string; name?: string; email?: string };
+/** What the user may do to a record, as the `can` props name it. */
+export type RecordAbility = 'update' | 'delete';
+
+/** What the user may do to each record of the list page, by route key. */
+export type RecordAbilities = Record<string, RecordAbility[]>;
 
 export type SharedData = {
     panel: Panel;
-    auth: { user: User | null };
+    auth: { user: PanelUser | null };
 };
 
 export type FlashToast = { type: 'success' | 'error'; message: string };

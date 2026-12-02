@@ -59,6 +59,7 @@ pub async fn login<U: PanelUser>(
 
 pub async fn logout<U: PanelUser>(panel: Inject<Panel<U>>, auth: Auth<U>) -> laravel::Result<Redirect> {
     auth.logout().await?;
+    inertia::clear_history()?;
     Ok(Redirect::to(if panel.login {
         panel.url("/login")
     } else {

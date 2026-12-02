@@ -1,7 +1,7 @@
 use laravel::http::Request;
-use laravel::inertia::{self, Props, RootPage, props};
+use laravel::inertia::{self, Config, Props, RootPage, props};
 use laravel::view::Html;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::http::PanelUser;
 use crate::{Panel, schema};
@@ -33,13 +33,34 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             login_field: U::LOGIN_FIELD.into(),
             navigation,
         };
+        let user = user.as_ref().map(panel_user).transpose()?;
         Ok(props! {
             panel,
             auth => json!({ "user": user }),
         })
     }
 
+    fn configure(&self, config: Config) -> Config {
+        config.encrypt_history(self.0.encrypt_history)
+    }
+
     fn error_page(&self) -> Option<&str> {
         Some("Halogen/Error")
     }
+}
+
+/// The user's `name`, or else their login, and their `email` and `avatar_url` attributes when the
+/// model has them.
+fn panel_user<U: PanelUser>(user: &U) -> laravel::Result<schema::PanelUser> {
+    let attributes = serde_json::to_value(user)?;
+    let text = |key: &str| attributes.get(key).and_then(Value::as_str).map(str::to_owned);
+    let id = serde_json::to_value(user.auth_id())?;
+    Ok(schema::PanelUser {
+        name: text("name")
+            .or_else(|| text(U::LOGIN_FIELD))
+            .unwrap_or_else(|| id.to_string()),
+        id,
+        email: text("email"),
+        avatar_url: text("avatar_url"),
+    })
 }

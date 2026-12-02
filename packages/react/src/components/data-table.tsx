@@ -49,7 +49,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
-import type { Records, Resource, ResourceRecord, TableQuery } from '@/types';
+import type { RecordAbilities, RecordAbility, Records, Resource, ResourceRecord, TableQuery } from '@/types';
 
 const features = tableFeatures({
     rowSortingFeature,
@@ -59,12 +59,15 @@ const features = tableFeatures({
 });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
 
-type Props = { resource: Resource; records: Records; query: TableQuery };
+type Props = { resource: Resource; records: Records; can: RecordAbilities; query: TableQuery };
 type Params = Record<string, string | number | undefined>;
 
-export function DataTable({ resource, records, query }: Props) {
+export function DataTable({ resource, records, can, query }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
+    const key = (record: ResourceRecord) => String(record[resource.recordRouteKeyName]);
+    const allows = (record: ResourceRecord, ability: RecordAbility) => can[key(record)]?.includes(ability) ?? false;
+    const selectable = records.data.some((record) => allows(record, 'delete'));
     const [search, setSearch] = useState(query.search ?? '');
     const [deleting, setDeleting] = useState<ResourceRecord | null>(null);
     const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
@@ -94,12 +97,16 @@ export function DataTable({ resource, records, query }: Props) {
     const columns = useMemo(
         () =>
             helper.columns([
-                helper.display({
-                    id: 'select',
-                    enableHiding: false,
-                    header: ({ table }) => <SelectPageCheckbox table={table} />,
-                    cell: ({ row }) => <SelectRowCheckbox row={row} />,
-                }),
+                ...(selectable
+                    ? [
+                          helper.display({
+                              id: 'select',
+                              enableHiding: false,
+                              header: ({ table }) => <SelectPageCheckbox table={table} />,
+                              cell: ({ row }) => row.getCanSelect() && <SelectRowCheckbox row={row} />,
+                          }),
+                      ]
+                    : []),
                 ...resource.table.columns.map((column) =>
                     helper.accessor((row) => row[column.name], {
                         id: column.name,
@@ -114,35 +121,41 @@ export function DataTable({ resource, records, query }: Props) {
                 helper.display({
                     id: 'actions',
                     enableHiding: false,
-                    cell: ({ row }) => (
-                        <DropdownMenu>
-                            <DropdownMenuTrigger
-                                render={<Button variant="ghost" size="icon-sm" aria-label="Open actions" />}
-                            >
-                                <MoreHorizontalIcon />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem
-                                    render={
-                                        <Link
-                                            href={`${base}/${String(row.original[resource.recordRouteKeyName])}/edit`}
-                                        />
-                                    }
+                    cell: ({ row }) => {
+                        const editable = allows(row.original, 'update');
+                        const deletable = allows(row.original, 'delete');
+                        if (!editable && !deletable) return null;
+                        return (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger
+                                    render={<Button variant="ghost" size="icon-sm" aria-label="Open actions" />}
                                 >
-                                    <PencilIcon />
-                                    Edit
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem variant="destructive" onClick={() => setDeleting(row.original)}>
-                                    <Trash2Icon />
-                                    Delete
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    ),
+                                    <MoreHorizontalIcon />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    {editable && (
+                                        <DropdownMenuItem render={<Link href={`${base}/${key(row.original)}/edit`} />}>
+                                            <PencilIcon />
+                                            Edit
+                                        </DropdownMenuItem>
+                                    )}
+                                    {editable && deletable && <DropdownMenuSeparator />}
+                                    {deletable && (
+                                        <DropdownMenuItem
+                                            variant="destructive"
+                                            onClick={() => setDeleting(row.original)}
+                                        >
+                                            <Trash2Icon />
+                                            Delete
+                                        </DropdownMenuItem>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        );
+                    },
                 }),
             ]),
-        [resource, base],
+        [resource, base, can, selectable],
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
@@ -156,7 +169,8 @@ export function DataTable({ resource, records, query }: Props) {
         features,
         columns,
         data: records.data,
-        getRowId: (row) => String(row[resource.recordRouteKeyName]),
+        getRowId: key,
+        enableRowSelection: (row) => allows(row.original, 'delete'),
         manualSorting: true,
         manualPagination: true,
         enableMultiSort: false,
@@ -217,14 +231,16 @@ export function DataTable({ resource, records, query }: Props) {
                 </DropdownMenu>
             </div>
 
-            <DataTableBulkBar
-                table={table}
-                selection={selection}
-                resource={resource}
-                records={records}
-                query={query}
-                base={base}
-            />
+            {selectable && (
+                <DataTableBulkBar
+                    table={table}
+                    selection={selection}
+                    resource={resource}
+                    records={records}
+                    query={query}
+                    base={base}
+                />
+            )}
 
             <div className="overflow-hidden rounded-lg border">
                 <Table>
@@ -301,7 +317,7 @@ export function DataTable({ resource, records, query }: Props) {
                             variant="destructive"
                             onClick={() => {
                                 if (deleting)
-                                    router.delete(`${base}/${String(deleting[resource.recordRouteKeyName])}`, {
+                                    router.delete(`${base}/${key(deleting)}`, {
                                         preserveScroll: true,
                                     });
                                 setDeleting(null);

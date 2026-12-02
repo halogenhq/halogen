@@ -15,6 +15,7 @@ pub struct Panel<U> {
     pub(crate) path: &'static str,
     pub(crate) brand: &'static str,
     pub(crate) login: bool,
+    pub(crate) encrypt_history: bool,
     pub(crate) access: BoxAbility<U>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
 }
@@ -31,6 +32,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             path: "/admin",
             brand: "Admin",
             login: true,
+            encrypt_history: true,
             access: BoxAbility::new(access),
             resources: Vec::new(),
         }
@@ -50,6 +52,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// instead of the panel's.
     pub fn without_login(mut self) -> Self {
         self.login = false;
+        self
+    }
+
+    /// Keeps the panel's pages unencrypted in the browser's history. By default they are encrypted,
+    /// so that the records a page showed can't be restored from the history after logging out. The
+    /// browser encrypts only in a secure context, over HTTPS or on `localhost`, so turn encryption
+    /// off for a panel served over plain HTTP.
+    pub fn without_history_encryption(mut self) -> Self {
+        self.encrypt_history = false;
         self
     }
 
@@ -118,6 +129,7 @@ impl<U> Clone for Panel<U> {
             path: self.path,
             brand: self.brand,
             login: self.login,
+            encrypt_history: self.encrypt_history,
             access: self.access.clone(),
             resources: self.resources.clone(),
         }

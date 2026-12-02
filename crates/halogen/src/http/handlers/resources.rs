@@ -58,12 +58,17 @@ pub async fn edit<U: PanelUser>(
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let EditRecord { record, .. } = resource.show(&user, &key).await?;
+    let EditRecord { record, can } = resource.show(&user, &key).await?;
     let schema = resource.schema();
     let option_labels = option_labels(&panel, &user, resource, &schema, &record).await?;
     Ok(inertia::render(
         "Halogen/Resources/Edit",
-        props! { resource => schema, record => record, optionLabels => option_labels },
+        props! {
+            resource => schema,
+            record => record,
+            optionLabels => option_labels,
+            can => json!({ "delete": can.contains(&"delete") }),
+        },
     )
     .without_ssr())
 }
