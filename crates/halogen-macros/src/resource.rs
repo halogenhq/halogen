@@ -209,7 +209,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     let Projection {
         rows: row_structs,
         row_impls,
-        edit_attributes_field,
+        attributes_fields,
         construct,
         index_row,
         index_row_of,
@@ -252,7 +252,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             form: ::halogen::form::Form<#model>,
             table: ::halogen::table::Table<#model>,
             labels: ::halogen::Labels,
-            #edit_attributes_field
+            #attributes_fields
         }
 
         impl ::core::default::Default for #resource {
@@ -373,13 +373,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 builder
             }
 
-            /// The page of records that a table's search, filters, sort and page select. A page
+            /// The page of records that the table's search, filters, sort and page select. A page
             /// past the last one, which a bulk delete can leave behind, shows the last page.
             async fn paginate(
-                table: &::halogen::table::Table<ResourceModel>,
+                resource: &#resource,
                 query: ::halogen::TableQuery,
                 user: &#user,
             ) -> ::laravel::Result<::halogen::IndexRecords> {
+                let table = &resource.table;
+                let row = |record: Value| #index_row_of;
                 let mut builder = filtered(table, &query);
                 let sortable = table.sortable_columns();
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
@@ -407,7 +409,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         if page.current_page() > page.last_page() {
                             page = numbered_page(&builder, per_page, ::core::option::Option::Some(page.last_page())).await?;
                         }
-                        let (rows, can) = rows(user, page.items()).await?;
+                        let (rows, can) = rows(user, page.items(), row).await?;
                         let mut rows = rows.into_iter();
                         ::core::result::Result::Ok(::halogen::IndexRecords {
                             records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
@@ -416,7 +418,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     }
                     ::halogen::table::PaginationMode::Cursor => {
                         let page = cursor_page(builder, per_page).await?;
-                        let (rows, can) = rows(user, page.items()).await?;
+                        let (rows, can) = rows(user, page.items(), row).await?;
                         let mut rows = rows.into_iter();
                         ::core::result::Result::Ok(::halogen::IndexRecords {
                             records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
@@ -445,6 +447,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             async fn rows(
                 user: &#user,
                 records: &[ResourceModel],
+                row: impl Fn(Value) -> #index_row,
             ) -> ::laravel::Result<(
                 ::std::vec::Vec<#index_row>,
                 ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
@@ -456,7 +459,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     let record = to_json(model)?;
                     let key = ::halogen::table::option_text(&record[route_key]).ok_or_else(|| ::laravel::abort(500))?;
                     can.insert(key, abilities(user, model).await?);
-                    rows.push(#index_row_of);
+                    rows.push(row(record));
                 }
                 ::core::result::Result::Ok((rows, can))
             }
@@ -743,7 +746,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ) -> ::halogen::BoxFuture<'a, ::halogen::IndexRecords> {
                     ::std::boxed::Box::pin(async move {
                         check(#view_any, user).await?.authorize()?;
-                        paginate(&self.table, query, user).await
+                        paginate(self, query, user).await
                     })
                 }
 
@@ -900,13 +903,13 @@ struct Projection {
     rows: TokenStream,
     /// Their constructors and `Serialize` impls, which name the model as `ResourceModel`.
     row_impls: TokenStream,
-    /// The resource's field of the attributes that the edit page shows.
-    edit_attributes_field: TokenStream,
+    /// The resource's fields of the attributes that the list and edit pages show.
+    attributes_fields: TokenStream,
     /// The end of `new`, which builds the resource from `form`, `table` and `labels`.
     construct: TokenStream,
     /// The type of a list row.
     index_row: TokenStream,
-    /// The list row of `record`, the record as its model serializes it.
+    /// The list row of `record`, the record as its model serializes it, in `paginate`.
     index_row_of: TokenStream,
     /// The edit page's record of `record`, as a `Value`.
     edit_record_of: TokenStream,
@@ -918,7 +921,7 @@ impl Projection {
         Self {
             rows: TokenStream::new(),
             row_impls: TokenStream::new(),
-            edit_attributes_field: TokenStream::new(),
+            attributes_fields: TokenStream::new(),
             construct: quote!(Self { form, table, labels }),
             index_row: quote!(Value),
             index_row_of: quote!(record),
@@ -929,9 +932,9 @@ impl Projection {
     /// D11: each page receives a struct of the attributes it shows, so that a column the resource
     /// doesn't declare can't reach it, because the struct has no field for it. The values are the
     /// record's as its model serializes it, so the model's `#[serde(skip)]` and custom serializers
-    /// still keep secrets out. The list row is exact. The edit page's record also leaves out, at
-    /// run time, the fields that the built form shows no value of: passwords, whose inputs start
-    /// blank, and placeholders with content of their own.
+    /// still keep secrets out. Each struct also leaves out, at run time, the fields that the built
+    /// table or form shows no value of: a column that `table()` adds in a branch that didn't run,
+    /// passwords, whose inputs start blank, and placeholders with content of their own.
     fn rows(
         args: &Args,
         resource: &Ident,
@@ -980,7 +983,6 @@ impl Projection {
             &index_row,
             &format!("A row of `{resource}`'s list page: the record's route key, its title and the table's columns."),
             &index,
-            false,
         );
         let (edit_struct, edit_impl) = row(
             &edit_record,
@@ -989,25 +991,29 @@ impl Projection {
                  fields and placeholders show."
             ),
             &edit,
-            true,
         );
         let index_keys = index.iter().map(|field| &field.key);
         let edit_keys = edit.iter().map(|field| &field.key);
         Ok(Self {
             rows: quote!(#index_struct #edit_struct),
             row_impls: quote!(#index_impl #edit_impl),
-            edit_attributes_field: quote!(edit_attributes: ::std::vec::Vec<::std::string::String>,),
+            attributes_fields: quote! {
+                index_attributes: ::std::vec::Vec<::std::string::String>,
+                edit_attributes: ::std::vec::Vec<::std::string::String>,
+            },
             construct: quote! {
                 let mut resource = Self {
                     form,
                     table,
                     labels,
+                    index_attributes: ::std::vec::Vec::new(),
                     edit_attributes: ::std::vec::Vec::new(),
                 };
                 let schema = ::halogen::Resource::<#user>::schema(&resource);
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                resource.index_attributes = ::halogen::index_attributes(&schema);
                 let index_keys: &[&str] = &[#(#index_keys),*];
-                for name in ::halogen::index_attributes(&schema) {
+                for name in &resource.index_attributes {
                     ::core::assert!(
                         name == route_key || index_keys.contains(&name.as_str()),
                         "{} can't show `{name}` on the list page: write its column as `{}::{name}` in `table()`",
@@ -1029,7 +1035,7 @@ impl Projection {
                 resource
             },
             index_row: quote!(#index_row),
-            index_row_of: quote!(#index_row::new(record)),
+            index_row_of: quote!(#index_row::new(record, &resource.index_attributes)),
             edit_record_of: quote!(::halogen::json::to_value(#edit_record::new(record, &self.edit_attributes))?),
         })
     }
@@ -1052,13 +1058,13 @@ impl RowField {
 }
 
 /// A row struct, and its constructor and `Serialize` impl, which name the model as `ResourceModel`.
-/// A `narrowed` row keeps only the attributes that `names` names.
+/// The row keeps only the attributes that `names` names.
 ///
 /// The impl is written out rather than derived: its keys are the record's, a column's
 /// `Column::name` and the model's route key name, which only the compiled model knows. A derive
 /// would also need Halogen to re-export all of `serde`, and compiler errors in the host would then
 /// spell `Option` as `std::option::Option`.
-fn row(name: &Ident, doc: &str, fields: &[RowField], narrowed: bool) -> (TokenStream, TokenStream) {
+fn row(name: &Ident, doc: &str, fields: &[RowField]) -> (TokenStream, TokenStream) {
     let mut route_key = format_ident!("route_key");
     while fields.iter().any(|field| field.ident.unraw() == route_key) {
         route_key = format_ident!("{route_key}_");
@@ -1072,27 +1078,16 @@ fn row(name: &Ident, doc: &str, fields: &[RowField], narrowed: bool) -> (TokenSt
             #(#idents: ::core::option::Option<::halogen::json::Value>,)*
         }
     };
-    let (names, take) = if narrowed {
-        (
-            quote!(, names: &[::std::string::String]),
-            quote!(|key: &str| names
-                .iter()
-                .any(|name| name == key)
-                .then(|| record.remove(key))
-                .flatten()),
-        )
-    } else {
-        (TokenStream::new(), quote!(|key: &str| record.remove(key)))
-    };
     let implementation = quote! {
         impl #name {
-            /// The row of `record`, the record as its model serializes it.
-            fn new(record: Value #names) -> Self {
+            /// The row of `record`, the record as its model serializes it, with the attributes
+            /// of the row's fields that `names` names.
+            fn new(record: Value, names: &[::std::string::String]) -> Self {
                 let mut record = match record {
                     Value::Object(record) => record,
                     _ => Map::new(),
                 };
-                let mut take = #take;
+                let mut take = |key: &str| names.iter().any(|name| name == key).then(|| record.remove(key)).flatten();
                 Self {
                     #route_key: take(<ResourceModel as ::laravel::model::Model>::META.route_key),
                     #(#idents: take(#keys),)*

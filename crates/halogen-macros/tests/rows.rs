@@ -75,6 +75,25 @@ impl IndirectColumnResource {
 
 const CREATED_AT: &str = "created_at";
 
+/// Whether the list shows each post's body, which it doesn't.
+const SHOWS_BODY: bool = false;
+
+#[halogen::resource(model = Post, policy = PostPolicy)]
+impl ConditionalColumnResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        let table = table.columns((TextColumn::new(Post::title),));
+        if SHOWS_BODY {
+            table.columns((TextColumn::new(Post::body),))
+        } else {
+            table
+        }
+    }
+}
+
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl IndirectPlaceholderResource {
     fn form(form: Form<Post>) -> Form<Post> {
@@ -119,8 +138,20 @@ fn every_attribute(record: &Value) -> Vec<String> {
 
 #[test]
 fn a_list_row_has_exactly_the_route_key_the_title_and_the_shown_columns() {
-    let row = serde_json::to_value(PostIndexRow::new(post())).unwrap();
+    let posts = PostResource::new();
+    let row = serde_json::to_value(PostIndexRow::new(post(), &posts.index_attributes)).unwrap();
     assert_eq!(row, json!({ "id": 1, "title": "Hello", "published_at": null }));
+
+    // The struct has no field for any other attribute, whatever the page asks for.
+    let row = serde_json::to_value(PostIndexRow::new(post(), &every_attribute(&post()))).unwrap();
+    assert_eq!(row, json!({ "id": 1, "title": "Hello", "published_at": null }));
+}
+
+#[test]
+fn a_list_row_leaves_out_a_column_that_the_built_table_does_not_show() {
+    let posts = ConditionalColumnResource::new();
+    let row = serde_json::to_value(ConditionalColumnIndexRow::new(post(), &posts.index_attributes)).unwrap();
+    assert_eq!(row, json!({ "id": 1, "title": "Hello" }));
 }
 
 #[test]
@@ -140,7 +171,7 @@ fn an_edit_record_has_no_password() {
     let user = json!({ "id": 1, "name": "Ann", "password": "$2y$12$hash" });
     let record = serde_json::to_value(UserEditRecord::new(user.clone(), &users.edit_attributes)).unwrap();
     assert_eq!(record, json!({ "id": 1, "name": "Ann" }));
-    let row = serde_json::to_value(UserIndexRow::new(user)).unwrap();
+    let row = serde_json::to_value(UserIndexRow::new(user, &users.index_attributes)).unwrap();
     assert_eq!(row, json!({ "id": 1, "name": "Ann" }));
 }
 
@@ -148,7 +179,7 @@ fn an_edit_record_has_no_password() {
 fn a_row_has_the_model_route_key() {
     let categories = CategoryResource::new();
     let category = json!({ "id": 7, "name": "News", "slug": "news", "status": "draft" });
-    let row = serde_json::to_value(CategoryIndexRow::new(category.clone())).unwrap();
+    let row = serde_json::to_value(CategoryIndexRow::new(category.clone(), &categories.index_attributes)).unwrap();
     assert_eq!(row, json!({ "slug": "news", "name": "News" }));
     let record = serde_json::to_value(CategoryEditRecord::new(category, &categories.edit_attributes)).unwrap();
     assert_eq!(record, json!({ "slug": "news", "name": "News" }));
@@ -156,7 +187,8 @@ fn a_row_has_the_model_route_key() {
 
 #[test]
 fn a_row_leaves_out_what_the_model_does_not_serialize() {
-    let row = serde_json::to_value(PostIndexRow::new(json!({ "id": 1 }))).unwrap();
+    let posts = PostResource::new();
+    let row = serde_json::to_value(PostIndexRow::new(json!({ "id": 1 }), &posts.index_attributes)).unwrap();
     assert_eq!(row, json!({ "id": 1 }));
 }
 
