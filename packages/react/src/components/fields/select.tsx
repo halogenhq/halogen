@@ -82,7 +82,8 @@ export function transform(component: Select, value: FormDataConvertible) {
     return value === '' || value === undefined ? null : value;
 }
 
-function toKey(value: unknown) {
+/** The option key of a value: its string, or `null` for none. */
+export function toKey(value: unknown) {
     return value === null || value === undefined || value === '' ? null : String(value);
 }
 

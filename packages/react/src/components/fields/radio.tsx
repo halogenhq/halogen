@@ -1,4 +1,5 @@
 import type { FormDataConvertible } from '@inertiajs/core';
+import { toKey } from '@/components/fields/select';
 import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { FieldProps, Radio } from '@/types';
@@ -42,8 +43,4 @@ export function RadioField({ component, value, error }: FieldProps<Radio>) {
 /** No checked button submits nothing, so the field sends `null`, as a select with no choice does. */
 export function transform(_component: Radio, value: FormDataConvertible) {
     return value === '' || value === undefined ? null : value;
-}
-
-function toKey(value: unknown) {
-    return value === null || value === undefined || value === '' ? null : String(value);
 }
