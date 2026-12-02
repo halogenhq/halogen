@@ -125,7 +125,7 @@ The command reads the `User` struct in `src/models/user.rs` and:
 - writes `UserPolicy` in `src/policies/user.rs`, unless the model has a policy already, and exports it from `src/policies/mod.rs`.
 - writes `UserResource` in `src/admin/resources/users.rs`, exports it from `src/admin/resources/mod.rs`, and adds it to the panel in `src/admin/mod.rs`.
 
-With `--generate`, the resource gets a form field, a table column and a filter for each column that Halogen can show, chosen from its Rust type: `String` gets a `TextInput` and a searchable `TextColumn`, `bool` a `Toggle`, a `BooleanColumn` and a `TernaryFilter`, a `Timestamp` a `DateTimePicker` and a `DateColumn`, and a `*_id` column named after another model, such as `user_id`, a `Select::relationship` and a `SelectFilter`. The password gets a password input that the create page requires, and the remember token is left out. Without `--generate`, the form and the table start empty. The command never overwrites a resource unless you pass `--force`.
+With `--generate`, the resource gets a form field, a table column and a filter for each column that Halogen can show, chosen from its Rust type: `String` gets a `TextInput` and a searchable `TextColumn`, `bool` a `Toggle`, an `IconColumn::new(..).boolean()` and a `TernaryFilter`, a `Timestamp` a `DateTimePicker` and a `TextColumn::new(..).date_time()`, and a `*_id` column named after another model, such as `user_id`, a `Select::relationship` and a `SelectFilter`. The password gets a password input that the create page requires, and the remember token is left out. Without `--generate`, the form and the table start empty. The command never overwrites a resource unless you pass `--force`.
 
 ### The policy
 
@@ -146,7 +146,7 @@ The generated resource is a starting point to edit. Here is `src/admin/resources
 ```rust
 use halogen::Icon;
 use halogen::form::{Form, Operation, TextInput};
-use halogen::table::{DateColumn, Table, TernaryFilter, TextColumn};
+use halogen::table::{Table, TernaryFilter, TextColumn};
 
 use crate::models::User;
 use crate::policies::UserPolicy;
@@ -169,7 +169,7 @@ impl UserResource {
             .columns((
                 TextColumn::new(User::name).sortable().searchable(),
                 TextColumn::new(User::email).sortable().searchable(),
-                DateColumn::new(User::created_at).sortable().toggleable(),
+                TextColumn::new(User::created_at).date_time().sortable().toggleable(),
             ))
             .filters([TernaryFilter::new(User::email_verified_at)
                 .name("verified")
@@ -269,12 +269,12 @@ Every field also has `visible_when`, `hidden_when`, `required_when` and `disable
 
 | Column | Column types | Modifiers of its own |
 |---|---|---|
-| `TextColumn` | Any | `searchable` (text columns only), `limit`, `copyable` |
-| `BadgeColumn` | Any | `searchable` (text columns only), `color`, `colors([("draft", Color::Gray)])` |
-| `BooleanColumn` | `bool` | `true_color`, `false_color` |
-| `DateColumn` | `Timestamp`, `civil::Date`, or an `Option` of one | `date`, `date_time` (the default), `time`, `since` |
+| `TextColumn` | Any | `searchable` (text columns only), `limit`, `copyable`, `badge`, `color`, `colors([(Status::Draft, Color::Gray)])` |
+| `TextColumn` | `Timestamp`, `civil::Date`, or an `Option` of one | also `date`, `date_time`, `time`, `since` |
+| `IconColumn` | Any | `icons([(Status::Draft, Icon::Pencil)])`, `colors` |
+| `IconColumn` | `bool` | also `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
 
-Every column also has `label`, `sortable` and `toggleable`, which lets users hide it. `Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
+Every column also has `label`, `sortable` and `toggleable`, which lets users hide it. `colors` and `icons` take values of the column's own type, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins. A `TextColumn` shows a timestamp as it is stored until `date_time` or one of its siblings formats it in the viewer's locale and time zone. `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
 
 ### Filters and pagination
 

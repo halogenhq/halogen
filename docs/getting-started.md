@@ -131,9 +131,9 @@ laravel migrate
 Create `src/admin/resources/posts.rs` and start with the form:
 
 ```rust
-use halogen::Icon;
 use halogen::form::{DateTimePicker, Form, Operation, Section, Select, TextInput, Textarea, Toggle, field};
-use halogen::table::{BadgeColumn, BooleanColumn, Color, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::{Color, Icon};
 use laravel::validation::{Rule, Rules};
 
 use crate::models::{Post, PostPolicy, User};
@@ -191,11 +191,12 @@ Add the list page to the resource:
         table
             .columns((
                 TextColumn::new(Post::title).sortable().searchable().limit(60),
-                BadgeColumn::new(Post::status)
+                TextColumn::new(Post::status)
+                    .badge()
                     .colors([("draft", Color::Gray), ("review", Color::Warning), ("published", Color::Success)]),
-                BooleanColumn::new(Post::published),
-                DateColumn::new(Post::published_at).since(),
-                DateColumn::new(Post::created_at).label("Created").sortable().toggleable(),
+                IconColumn::new(Post::published).boolean(),
+                TextColumn::new(Post::published_at).since(),
+                TextColumn::new(Post::created_at).date_time().label("Created").sortable().toggleable(),
             ))
             .filters((
                 TernaryFilter::new(Post::published),
@@ -205,6 +206,8 @@ Add the list page to the resource:
             ))
     }
 ```
+
+`badge()` shows the status as a badge, colored by its value: `colors` takes values of the column's own type, here `String`, so a `bool` column's would be `(true, Color::Success)`. `IconColumn::new(Post::published).boolean()` shows a check or a cross, and compiles only on a `bool` column, as `since()` and `date_time()` compile only on a timestamp or a date, which they show in the viewer's locale and time zone.
 
 Only `title` is searchable and only `title` and `created_at` are sortable: the list endpoint ignores a search or sort on any other column, whatever the URL says. A `TernaryFilter` on a `bool` filters on its value, and on any other nullable column, such as `published_at`, on whether it is set. The filters' state lives in the URL, as in `/admin/posts?filter[published]=1&sort=-created_at`, so a filtered list can be bookmarked and shared.
 
