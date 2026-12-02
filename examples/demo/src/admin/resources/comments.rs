@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use halogen::Icon;
 use halogen::form::{Form, Select, Step, Textarea, Wizard};
-use halogen::table::{SelectFilter, Table, TextColumn};
+use halogen::table::{DateFilter, SelectFilter, Table, TextColumn};
 
 use crate::models::{Comment, CommentPolicy, Post};
 
@@ -27,8 +27,8 @@ impl CommentResource {
             ),))
     }
 
-    /// The post filter searches the posts as the user types, and the list picks up new comments
-    /// every half minute.
+    /// The post filter searches the posts as the user types, the date filter keeps the comments of
+    /// a range of days, and the list picks up new comments every half minute.
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((
@@ -38,9 +38,12 @@ impl CommentResource {
                     .label("Created")
                     .sortable(),
             ))
-            .filters([SelectFilter::relationship(Comment::post_id, Post::title)
-                .label("Post")
-                .searchable()])
+            .filters((
+                SelectFilter::relationship(Comment::post_id, Post::title)
+                    .label("Post")
+                    .searchable(),
+                DateFilter::new(Comment::created_at).label("Created"),
+            ))
             .empty_state_heading("No comments yet")
             .empty_state_description("Comments show here once someone writes one.")
             .empty_state_icon(Icon::MessageSquare)

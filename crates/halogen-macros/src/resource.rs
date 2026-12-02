@@ -1448,31 +1448,74 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ::laravel::db::col(::std::format!("{}.{name}", <ResourceModel as ::laravel::model::Model>::META.table))
             }
 
-            /// The condition of a filter's constraint, or `None` for a value that isn't a boolean, a
-            /// string or a number, and for a `QueryFilter`'s, which its method applies.
+            /// The condition of a filter's constraint, or `None` for a value that its column can't
+            /// take, and for a `QueryFilter`'s, which its method applies.
             fn condition(constraint: ::halogen::table::Constraint) -> ::core::option::Option<::laravel::db::Condition> {
                 use ::halogen::table::Constraint;
                 ::core::option::Option::Some(match constraint {
                     Constraint::IsNull(name) => column(name).is_null(),
                     Constraint::IsNotNull(name) => column(name).is_not_null(),
-                    Constraint::Equals(name, value) => column(name).eq(literal(value)?),
+                    Constraint::Equals(name, value) => column(name).eq(literal(name, value)?),
                     Constraint::In(name, values) => column(name).is_in(
                         values
                             .into_iter()
-                            .map(literal)
+                            .map(|value| literal(name, value))
                             .collect::<::core::option::Option<::std::vec::Vec<_>>>()?,
                     ),
-                    Constraint::Gt(name, value) => column(name).gt(literal(value)?),
-                    Constraint::Gte(name, value) => column(name).ge(literal(value)?),
-                    Constraint::Lt(name, value) => column(name).lt(literal(value)?),
-                    Constraint::Lte(name, value) => column(name).le(literal(value)?),
-                    Constraint::Between(name, low, high) => column(name).between(literal(low)?, literal(high)?),
+                    Constraint::Gt(name, value) => column(name).gt(literal(name, value)?),
+                    Constraint::Gte(name, value) => column(name).ge(literal(name, value)?),
+                    Constraint::Lt(name, value) => column(name).lt(literal(name, value)?),
+                    Constraint::Lte(name, value) => column(name).le(literal(name, value)?),
+                    Constraint::Between(name, low, high) => {
+                        column(name).between(literal(name, low)?, literal(name, high)?)
+                    }
                     Constraint::Query(..) => return ::core::option::Option::None,
                 })
             }
 
+            /// A filter's value bound as the type of the table's column `name`, so that a date or a
+            /// timestamp compares as one rather than as text. `None` for a value that doesn't decode
+            /// as the column's type, or that is `null`. A column of a type that doesn't decode from
+            /// JSON binds the value as `untyped` does.
+            fn literal(name: &str, value: Value) -> ::core::option::Option<::laravel::db::Expr> {
+                #(
+                    if name == ::laravel::model::Column::name(&ResourceModel::#table_columns) {
+                        return (&&Filtered(ResourceModel::#table_columns)).literal(value);
+                    }
+                )*
+                let _ = name;
+                untyped(value)
+            }
+
+            // A column's type that decodes from JSON and binds, or any other, told apart as
+            // `Nullable` is.
+            struct Filtered<T>(::laravel::model::Column<ResourceModel, T>);
+
+            trait TypedLiteral {
+                fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr>;
+            }
+
+            impl<T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>>
+                TypedLiteral for &Filtered<T>
+            {
+                fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr> {
+                    let value: ::laravel::db::Value<'static> = ::halogen::json::from_value::<T>(value).ok()?.into();
+                    (!is_null(&value)).then(|| ::laravel::db::expr(value))
+                }
+            }
+
+            trait UntypedLiteral {
+                fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr>;
+            }
+
+            impl<T> UntypedLiteral for Filtered<T> {
+                fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr> {
+                    untyped(value)
+                }
+            }
+
             /// A filter's value as a bound value: a boolean, a string, or a whole or decimal number.
-            fn literal(value: Value) -> ::core::option::Option<::laravel::db::Expr> {
+            fn untyped(value: Value) -> ::core::option::Option<::laravel::db::Expr> {
                 ::core::option::Option::Some(match value {
                     Value::Bool(value) => ::laravel::db::expr(value),
                     Value::String(value) => ::laravel::db::expr(value),
