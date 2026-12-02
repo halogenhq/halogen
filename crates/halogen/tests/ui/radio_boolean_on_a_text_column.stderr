@@ -16,7 +16,7 @@ note: required by a bound in `halogen::form::Radio::<M, V>::boolean`
   |
   | impl<M, V: FormValue> Radio<M, V> {
 ...
-  |     pub fn boolean(self) -> Self
+  |     pub fn boolean(mut self) -> Self
   |     where
   |         V: Boolean,
   |            ^^^^^^^ required by this bound in `Radio::<M, V>::boolean`

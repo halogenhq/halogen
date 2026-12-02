@@ -69,7 +69,7 @@ impl<M, V: FormValue> Radio<M, V> {
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.field.name();
         assert!(
-            self.options.is_empty(),
+            self.options.is_empty() && !self.boolean,
             "the options of the `{name}` radio are already set"
         );
         for (value, label) in options {
@@ -95,23 +95,32 @@ impl<M, V: FormValue> Radio<M, V> {
                 label: label.into(),
             });
         }
-        let values = self.options.iter().map(|option| option.value.clone()).collect();
+        let values = self.values();
         self.field.rules_mut().one_of_options(values, false);
         self
     }
 
-    /// Chooses between `true` and `false` on a `bool` column, labelled "Yes" and "No". For other
-    /// labels, write `options([(true, "Open"), (false, "Closed")])`.
+    /// Chooses between `true` and `false` on a `bool` column, labelled with the panel's messages
+    /// `values.true` and `values.false`, "Yes" and "No" in English. For other labels, write
+    /// `options([(true, "Open"), (false, "Closed")])`.
     ///
     /// # Panics
     ///
     /// When the options are already set, so that the panel fails to boot.
     #[track_caller]
-    pub fn boolean(self) -> Self
+    pub fn boolean(mut self) -> Self
     where
         V: Boolean,
     {
-        self.options([(true, "Yes"), (false, "No")])
+        let name = self.field.name();
+        assert!(
+            self.options.is_empty() && !self.boolean,
+            "the options of the `{name}` radio are already set"
+        );
+        self.boolean = true;
+        let values = self.values();
+        self.field.rules_mut().one_of_options(values, false);
+        self
     }
 
     /// Sets the option the create page starts with checked, which a create also writes when the
@@ -151,7 +160,7 @@ impl<M, V> Radio<M, V> {
                 .ok()
                 .and_then(choice)
                 .map(|(value, _)| value)
-                .filter(|value| self.options.iter().any(|option| option.value == *value))
+                .filter(|value| self.values().contains(value))
                 .unwrap_or_else(|| panic!("a description of the `{name}` radio isn't for one of its options"));
             self.descriptions.insert(value, text.into());
         }
@@ -162,6 +171,14 @@ impl<M, V> Radio<M, V> {
     pub fn inline(mut self) -> Self {
         self.inline = true;
         self
+    }
+
+    /// The options' values, which a `boolean` radio without options has as `true` and `false`.
+    fn values(&self) -> Vec<String> {
+        if self.boolean && self.options.is_empty() {
+            return vec![true.to_string(), false.to_string()];
+        }
+        self.options.iter().map(|option| option.value.clone()).collect()
     }
 
     fn to_builtin(&self) -> schema::Radio {
@@ -298,12 +315,16 @@ mod tests {
 
     #[test]
     fn a_boolean_radio_sends_booleans() {
-        let radio = Radio::new(Post::PUBLISHED).boolean().default(true);
+        let radio = Radio::new(Post::PUBLISHED)
+            .boolean()
+            .descriptions([(false, "Hidden.")])
+            .default(true);
         let schema = schema(radio);
-        assert_eq!(
-            schema["options"],
-            json!([{ "value": "true", "label": "Yes" }, { "value": "false", "label": "No" }])
+        assert!(
+            schema.get("options").is_none(),
+            "the renderer labels `true` and `false` in the page's locale"
         );
+        assert_eq!(schema["descriptions"], json!({ "false": "Hidden." }));
         assert_eq!(schema["boolean"], true);
         assert_eq!(schema["default"], json!(true));
 
@@ -356,6 +377,12 @@ mod tests {
     #[should_panic(expected = "the options of the `visibility` radio are already set")]
     fn options_are_set_once() {
         let _ = visibility().options([("public", "Public")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the options of the `published` radio are already set")]
+    fn a_boolean_radio_has_its_options() {
+        let _ = Radio::new(Post::PUBLISHED).boolean().options([(true, "Open")]);
     }
 
     #[test]

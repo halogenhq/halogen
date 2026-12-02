@@ -1,9 +1,10 @@
 // Fails when a user-facing string is written outside the `en` catalog, when the server looks up a key that the
 // catalog lacks, or when the catalog has a message that nothing looks up. It reads the renderer's sources with
-// TypeScript's parser and the panel's HTTP layer with a regular expression, so it sees text, not types: a string is
-// user-facing when it is JSX text, the value of a naming attribute such as `aria-label`, or a literal that reads as
-// English words, outside a type, a comparison or a `case`. TypeScript itself checks the renderer's keys
-// (`MessageKey`), so a key counts as looked up wherever a literal spells it.
+// TypeScript's parser, and the panel's HTTP layer and builders with a regular expression, so it sees text, not types: a
+// string is user-facing when it is JSX text, the value of a naming attribute such as `aria-label`, or a literal that
+// reads as English words, outside a type, a comparison or a `case`. TypeScript itself checks the renderer's keys
+// (`MessageKey`), so a key counts as looked up wherever a literal spells it. Validation messages wait for laravel-rust's
+// translations (U7), so that a form never mixes languages, and the console speaks to the developer.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,9 @@ import ts from 'typescript';
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const catalogPath = join(root, 'crates/halogen/resources/lang/en.json');
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
-const sources = { react: join(root, 'packages/react/src'), http: join(root, 'crates/halogen/src') };
+const sources = { react: join(root, 'packages/react/src'), rust: join(root, 'crates/halogen/src') };
+// The parts of the crate whose text reaches the panel's pages: its HTTP layer, its messages and its builders' defaults.
+const panelModules = ['http', 'i18n', 'form', 'table', 'entries'];
 
 const namingAttributes = new Set([
     'aria-label',
@@ -95,8 +98,14 @@ function lintReact(file) {
 function lintRust(file) {
     // Unit tests assert on the catalog's English, so they are left out.
     const code = readFileSync(file, 'utf8').split('#[cfg(test)]')[0];
+    // An attribute that spans lines, such as a compiler diagnostic for the developer.
+    let attribute = false;
     code.split('\n').forEach((text, index) => {
-        if (/^\s*(\/\/|#\[)/.test(text)) return;
+        if (attribute || /^\s*#\[.*\($/.test(text)) {
+            attribute = !/^\s*\)\]/.test(text);
+            return;
+        }
+        if (/^\s*(\/\/|#\[)/.test(text) || /\b(Message::new|errors\.add|debug_(tuple|struct))\(/.test(text)) return;
         for (const [, key] of text.matchAll(/\btrans\(\s*"([^"]+)"/g)) {
             if (!(key in catalog)) report(file, index + 1, `no message for "${key}" in the catalog`);
         }
@@ -110,8 +119,7 @@ function lintRust(file) {
 files(sources.react, ['.ts', '.tsx'])
     .filter((file) => !/\.test\.tsx?$|schema\.gen\.ts$/.test(file))
     .forEach(lintReact);
-files(join(sources.http, 'http'), ['.rs']).forEach(lintRust);
-files(join(sources.http, 'i18n'), ['.rs']).forEach(lintRust);
+panelModules.forEach((module) => files(join(sources.rust, module), ['.rs']).forEach(lintRust));
 
 for (const key of Object.keys(catalog)) {
     if (!literals.has(key) && !literals.has(key.replace(plural, ''))) {

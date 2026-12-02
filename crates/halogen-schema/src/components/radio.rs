@@ -17,7 +17,8 @@ pub struct Radio {
     /// Whether the column takes `null`, which the renderer sends when no option is chosen.
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
-    /// The options, in the order they are shown.
+    /// The options, in the order they are shown. A `boolean` radio without options offers `true`
+    /// and `false`, which the renderer labels with the catalog's `values.true` and `values.false`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<SelectOption>,
     /// The text shown under an option's label, keyed by the option's value.

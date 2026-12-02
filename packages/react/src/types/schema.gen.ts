@@ -598,7 +598,8 @@ export type Radio = {
  */
 nullable?: boolean,
 /**
- * The options, in the order they are shown.
+ * The options, in the order they are shown. A `boolean` radio without options offers `true`
+ * and `false`, which the renderer labels with the catalog's `values.true` and `values.false`.
  */
 options?: Array<SelectOption>,
 /**

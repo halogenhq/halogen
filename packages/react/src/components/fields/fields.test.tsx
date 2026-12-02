@@ -259,15 +259,8 @@ describe('RadioField', () => {
         expect(screen.getByRole('radio', { name: 'Published' }).getAttribute('aria-checked')).toBe('true');
     });
 
-    it('writes a boolean from a boolean radio', () => {
-        const component = {
-            ...base,
-            boolean: true,
-            options: [
-                { value: 'true', label: 'Yes' },
-                { value: 'false', label: 'No' },
-            ],
-        };
+    it("writes a boolean from a boolean radio, labelled from the locale's catalog", () => {
+        const component = { ...base, boolean: true };
         const { onChange } = controlled(true, (props) => <RadioField component={component} {...props} />);
         expect(screen.getByRole('radio', { name: 'Yes' }).getAttribute('aria-checked')).toBe('true');
         fireEvent.click(screen.getByRole('radio', { name: 'No' }));
