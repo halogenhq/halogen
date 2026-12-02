@@ -64,7 +64,20 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
         setValue: (name, value) => setData((current: FormStoreValues) => ({ ...current, [name]: value })),
         submit: (method, url, options) => {
             transform((values: FormStoreValues) => resolveForm(fields, values).values);
-            form.submit(method, url, options);
+            form.submit(method, url, {
+                ...options,
+                onSuccess: (page) => {
+                    // A save that lands back on this form keeps its state, so the form starts over from the record
+                    // as saved. Its passwords, which no record carries, start empty again instead of being resent.
+                    const saved = (page.props as { record?: ResourceRecord }).record;
+                    if (saved) {
+                        const values = initialValues(fields, saved);
+                        form.setDefaults(values);
+                        form.setData(values);
+                    }
+                    return options?.onSuccess?.(page);
+                },
+            });
         },
     };
 }

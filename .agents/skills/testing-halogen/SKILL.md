@@ -36,6 +36,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
    - `posts-table.mjs` covers the Posts table, on a fresh database seeded with `examples/demo/e2e/seed.sql` after `migrate:fresh --seed`. It deletes records, so reseed before running it again.
    - `reactivity.mjs` covers the field conditions of the Post form, after `migrate:fresh --seed`.
    - `list-visits.mjs` covers the icon chunks, the table's partial reloads and cache-tag invalidation, after `migrate:fresh --seed`.
+   - `passwords.mjs` covers the User form's password input across a server error and saves, after `migrate:fresh --seed`.
 
    Run one with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/<name>.mjs`.
 6. Stop only the server you started.
