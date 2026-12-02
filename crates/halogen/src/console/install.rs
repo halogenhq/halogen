@@ -222,12 +222,7 @@ fn declare_module(source: &str, module: &str) -> Option<String> {
         .iter()
         .find(|&&i| module_name(&lines[i]).is_some_and(|name| name > module))
     {
-        // Keep the next module's attributes and doc comments with it.
-        Some(&next) => (0..next)
-            .rev()
-            .take_while(|&i| lines[i].starts_with("#[") || lines[i].starts_with("///"))
-            .last()
-            .unwrap_or(next),
+        Some(&next) => edit::attached_start(&lines, next),
         None => modules.last()? + 1,
     };
     lines.insert(at, format!("pub mod {module};"));

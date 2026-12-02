@@ -19,54 +19,89 @@ pub fn insert_after_struct(source: &str, name: &str, item: &str) -> Option<Strin
     Some(format!("{head}\n\n{item}{tail}"))
 }
 
-/// Declares `mod module;` and exports `pub use module::item;`, each in order among the others.
+/// Declares `mod module;` and exports `pub use module::item;`, each in order among the others,
+/// unless the file has them already.
 pub fn add_module(source: &str, module: &str, item: &str) -> String {
-    let declaration = format!("mod {module};");
-    let export = format!("pub use {module}::{item};");
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
-    if lines.iter().any(|line| module_name(line) == Some(module)) {
+    let declared = lines.iter().any(|line| module_name(line) == Some(module));
+    let exported = exports(&lines, module, item);
+    if declared && exported {
         return source.to_owned();
     }
 
-    let modules: Vec<usize> = (0..lines.len()).filter(|&i| module_name(&lines[i]).is_some()).collect();
-    match modules
-        .iter()
-        .find(|&&i| module_name(&lines[i]).is_some_and(|name| name > module))
-    {
-        Some(&at) => lines.insert(at, declaration),
-        None => match modules.last() {
-            Some(&last) => lines.insert(last + 1, declaration),
-            None => {
-                let at = preamble_end(&lines);
-                lines.insert(at, declaration);
-                if lines.get(at + 1).is_some_and(|line| !line.trim().is_empty()) {
-                    lines.insert(at + 1, String::new());
+    if !declared {
+        let declaration = format!("mod {module};");
+        let modules: Vec<usize> = (0..lines.len()).filter(|&i| module_name(&lines[i]).is_some()).collect();
+        match modules
+            .iter()
+            .find(|&&i| module_name(&lines[i]).is_some_and(|name| name > module))
+        {
+            Some(&at) => lines.insert(attached_start(&lines, at), declaration),
+            None => match modules.last() {
+                Some(&last) => lines.insert(last + 1, declaration),
+                None => {
+                    let at = preamble_end(&lines);
+                    lines.insert(at, declaration);
+                    if lines.get(at + 1).is_some_and(|line| !line.trim().is_empty()) {
+                        lines.insert(at + 1, String::new());
+                    }
                 }
-            }
-        },
+            },
+        }
     }
 
-    let exports: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].starts_with("pub use ")).collect();
-    match exports.iter().find(|&&i| lines[i] > export) {
-        Some(&at) => lines.insert(at, export),
-        None => match exports.last() {
-            Some(&last) => {
-                let end = (last..lines.len()).find(|&i| lines[i].contains(';')).unwrap_or(last);
-                lines.insert(end + 1, export);
-            }
-            None => {
-                let last_module = (0..lines.len())
-                    .rfind(|&i| module_name(&lines[i]).is_some())
-                    .unwrap_or(0);
-                lines.insert(last_module + 1, String::new());
-                lines.insert(last_module + 2, export);
-                if lines.get(last_module + 3).is_some_and(|line| !line.trim().is_empty()) {
-                    lines.insert(last_module + 3, String::new());
+    if !exported {
+        let export = format!("pub use {module}::{item};");
+        let exports: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].starts_with("pub use ")).collect();
+        match exports.iter().find(|&&i| lines[i] > export) {
+            Some(&at) => lines.insert(attached_start(&lines, at), export),
+            None => match exports.last() {
+                Some(&last) => {
+                    let end = (last..lines.len()).find(|&i| lines[i].contains(';')).unwrap_or(last);
+                    lines.insert(end + 1, export);
                 }
-            }
-        },
+                None => {
+                    let last_module = (0..lines.len())
+                        .rfind(|&i| module_name(&lines[i]).is_some())
+                        .unwrap_or(0);
+                    lines.insert(last_module + 1, String::new());
+                    lines.insert(last_module + 2, export);
+                    if lines.get(last_module + 3).is_some_and(|line| !line.trim().is_empty()) {
+                        lines.insert(last_module + 3, String::new());
+                    }
+                }
+            },
+        }
     }
     lines.join("\n") + "\n"
+}
+
+/// Whether a `pub use module::..;` statement, on one line or several, exports `item` or everything.
+fn exports(lines: &[String], module: &str, item: &str) -> bool {
+    let prefix = format!("pub use {module}::");
+    (0..lines.len())
+        .filter(|&i| lines[i].trim_start().starts_with(&prefix))
+        .any(|start| {
+            let end = (start..lines.len()).find(|&i| lines[i].contains(';')).unwrap_or(start);
+            let statement = lines[start..=end].join(" ");
+            let path = &statement[statement.find(&prefix).unwrap_or(0) + prefix.len()..];
+            path.contains('*')
+                || path
+                    .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                    .any(|word| word == item)
+        })
+}
+
+/// The first line of the item at `at`, above the attributes and doc comments attached to it.
+pub fn attached_start(lines: &[String], at: usize) -> usize {
+    (0..at)
+        .rev()
+        .take_while(|&i| {
+            let line = lines[i].trim_start();
+            line.starts_with("#[") || line.starts_with("///")
+        })
+        .last()
+        .unwrap_or(at)
 }
 
 /// Adds `.resource(resources::Resource::new())` to the panel: after its last `.resource(..)`, or
@@ -232,6 +267,42 @@ mod tests {
         assert_eq!(
             add_module(multiline, "tag", "TagPolicy"),
             "mod post;\nmod tag;\n\npub use post::{\n    Post, PostPolicy,\n};\npub use tag::TagPolicy;\n"
+        );
+    }
+
+    #[test]
+    fn exports_the_item_of_a_module_declared_already() {
+        assert_eq!(
+            add_module(
+                "mod admin;\nmod post;\n\npub use post::PostPolicy;\n",
+                "admin",
+                "AdminPolicy"
+            ),
+            "mod admin;\nmod post;\n\npub use admin::AdminPolicy;\npub use post::PostPolicy;\n"
+        );
+        assert_eq!(
+            add_module("mod admin;\n", "admin", "AdminPolicy"),
+            "mod admin;\n\npub use admin::AdminPolicy;\n"
+        );
+        for exported in [
+            "mod admin;\n\npub use admin::{AdminPolicy, Other};\n",
+            "mod admin;\n\npub use admin::{\n    Other,\n    AdminPolicy,\n};\n",
+            "mod admin;\n\npub use admin::*;\n",
+        ] {
+            assert_eq!(add_module(exported, "admin", "AdminPolicy"), exported);
+        }
+        assert_eq!(
+            add_module("mod admin;\n\npub use admin::AdminPolicyExt;\n", "admin", "AdminPolicy"),
+            "mod admin;\n\npub use admin::AdminPolicy;\npub use admin::AdminPolicyExt;\n"
+        );
+    }
+
+    #[test]
+    fn keeps_attributes_with_the_items_they_belong_to() {
+        let source = "mod category;\n#[path = \"custom_post.rs\"]\nmod post;\n\npub use category::Category;\n#[cfg(feature = \"posts\")]\npub use post::Post;\n";
+        assert_eq!(
+            add_module(source, "file", "File"),
+            "mod category;\nmod file;\n#[path = \"custom_post.rs\"]\nmod post;\n\npub use category::Category;\npub use file::File;\n#[cfg(feature = \"posts\")]\npub use post::Post;\n"
         );
     }
 
