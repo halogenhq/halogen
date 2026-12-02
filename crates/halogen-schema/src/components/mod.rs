@@ -42,6 +42,9 @@ pub use text_input::{InputMode, TextInput, TextInputType};
 pub use textarea::Textarea;
 pub use toggle::Toggle;
 
+#[cfg(test)]
+pub(crate) use field::field;
+
 /// A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
 /// [`Form`] carries, and the renderer tells built-ins apart by their `component`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

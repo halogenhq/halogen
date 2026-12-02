@@ -1,9 +1,12 @@
-import type { FormDataConvertible } from '@inertiajs/core';
+import { formDataToObject, type FormDataConvertible } from '@inertiajs/core';
+import { cn } from 'cn';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import * as select from '@/components/fields/select';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
+import { resolveFields, type FieldState } from '@/lib/expr';
 import {
     isBuiltin,
     type AnyComponent,
@@ -24,26 +27,73 @@ type Props = {
     optionLabels?: Record<string, string>;
 };
 
+type Data = Record<string, FormDataConvertible>;
+
+const settled: FieldState = { hidden: false, required: false, disabled: false };
+
+/**
+ * Renders the form's components and evaluates their `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen`
+ * as the user edits it, without a request. A conditionally hidden field stays mounted, so that it keeps its input,
+ * inside a disabled `fieldset`, so that, like a disabled field, it submits nothing.
+ */
 export function FormRenderer({ components, operation, record, errors, resourceUrl, optionLabels = {} }: Props) {
+    const grid = useRef<HTMLDivElement>(null);
+    const [data, setData] = useState(() => initialData(components, operation, record));
+    const { states } = useMemo(() => resolve(components, operation, data), [components, operation, data]);
+    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+    const read = () => {
+        if (!grid.current) return;
+        const next = readInputs(grid.current);
+        setData((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+    };
+    // Base UI's selects set their hidden inputs without an event, so any interaction reads the inputs again once
+    // React has rendered it. Events from popups bubble here through their portals.
+    const refresh = () => {
+        clearTimeout(timer.current);
+        timer.current = setTimeout(read);
+    };
+    useLayoutEffect(read, []);
+    useEffect(() => () => clearTimeout(timer.current), []);
+
     return (
-        <div className="grid gap-5 sm:grid-cols-2">
-            {visibleComponents(components, operation).map((component, index) =>
-                isBuiltin(component) ? (
-                    <div key={component.name} className={span(component.columnSpan)}>
+        <div
+            ref={grid}
+            className="grid gap-5 sm:grid-cols-2"
+            onChange={refresh}
+            onClick={refresh}
+            onKeyUp={refresh}
+            onPointerUp={refresh}
+        >
+            {shownComponents(components, operation).map((component, index) => {
+                if (!isBuiltin(component)) {
+                    return (
+                        <div key={index} className="sm:col-span-2">
+                            <UnknownComponent name={component.component} />
+                        </div>
+                    );
+                }
+                const state = states.get(component.name) ?? settled;
+                return (
+                    <fieldset
+                        key={component.name}
+                        hidden={state.hidden}
+                        disabled={state.hidden || state.disabled}
+                        className={cn(
+                            'min-w-0 [&:disabled_[data-slot=switch]]:cursor-not-allowed [&:disabled_[data-slot=switch]]:opacity-50',
+                            span(component.columnSpan),
+                        )}
+                    >
                         <BuiltinField
-                            component={onPage(component, operation)}
+                            component={onPage(component, operation, state.required)}
                             value={record ? record[component.name] : component.default}
                             error={errors[component.name]}
                             resourceUrl={resourceUrl}
                             optionLabel={optionLabels[component.name]}
                         />
-                    </div>
-                ) : (
-                    <div key={index} className="sm:col-span-2">
-                        <UnknownComponent name={component.component} />
-                    </div>
-                ),
-            )}
+                    </fieldset>
+                );
+            })}
         </div>
     );
 }
@@ -79,17 +129,25 @@ function BuiltinField({
     }
 }
 
-/** Applies each visible built-in's `transform` to the submitted data, so that the server receives JSON values. */
-export function transformFormData(
-    components: AnyComponent[],
-    operation: Operation,
-    data: Record<string, FormDataConvertible>,
-) {
-    const transformed = { ...data };
-    for (const component of visibleComponents(components, operation)) {
-        if (isBuiltin(component)) transformed[component.name] = transform(component, data[component.name]);
-    }
-    return transformed;
+/**
+ * Applies each shown built-in's `transform` to the submitted data, so that the server receives JSON values, and
+ * leaves out the built-ins that conditions hide or disable.
+ */
+export function transformFormData(components: AnyComponent[], operation: Operation, data: Data) {
+    return resolve(components, operation, data).values;
+}
+
+/** The fields' states over `data`, and the values the form submits with them. */
+function resolve(components: AnyComponent[], operation: Operation, data: Data) {
+    const builtins = shownComponents(components, operation).filter(isBuiltin);
+    return resolveFields(builtins, (excluded) => {
+        const values = { ...data };
+        for (const component of builtins) {
+            if (excluded.has(component.name)) delete values[component.name];
+            else values[component.name] = transform(component, data[component.name]);
+        }
+        return values;
+    });
 }
 
 function transform(component: BuiltinComponent, value: FormDataConvertible) {
@@ -109,13 +167,48 @@ function transform(component: BuiltinComponent, value: FormDataConvertible) {
     }
 }
 
-/** The built-in as `operation`'s page shows it: `required` there when `requiredOn` names the page. */
-function onPage(component: BuiltinComponent, operation: Operation): BuiltinComponent {
-    const required = component.required || (component.requiredOn ?? []).includes(operation);
+/** The values the fields start with, until the renderer reads their inputs. */
+function initialData(components: AnyComponent[], operation: Operation, record?: ResourceRecord): Data {
+    return Object.fromEntries(
+        shownComponents(components, operation)
+            .filter(isBuiltin)
+            .map((component) => [
+                component.name,
+                (record ? record[component.name] : component.default) as FormDataConvertible,
+            ]),
+    );
+}
+
+/**
+ * The data of the inputs under `root`, as the form would submit them if no input were disabled: a disabled field's
+ * value still decides its own state, which then leaves it out.
+ */
+function readInputs(root: HTMLElement) {
+    const data = new FormData();
+    for (const element of root.querySelectorAll('input[name], textarea[name], select[name]')) {
+        if (element instanceof HTMLSelectElement) {
+            for (const option of element.selectedOptions) data.append(element.name, option.value);
+        } else if (element instanceof HTMLTextAreaElement) {
+            data.append(element.name, element.value);
+        } else if (element instanceof HTMLInputElement && submits(element)) {
+            data.append(element.name, element.value);
+        }
+    }
+    return formDataToObject(data);
+}
+
+function submits(input: HTMLInputElement) {
+    if (input.type === 'checkbox' || input.type === 'radio') return input.checked;
+    return !['file', 'submit', 'button', 'image', 'reset'].includes(input.type);
+}
+
+/** The built-in as `operation`'s page shows it: `required` there when `requiredOn` names the page or `requiredWhen` holds. */
+function onPage(component: BuiltinComponent, operation: Operation, requiredWhen: boolean): BuiltinComponent {
+    const required = component.required || (component.requiredOn ?? []).includes(operation) || requiredWhen;
     return required === component.required ? component : { ...component, required };
 }
 
-function visibleComponents(components: AnyComponent[], operation: Operation) {
+function shownComponents(components: AnyComponent[], operation: Operation) {
     return components.filter(
         (component) => !(Array.isArray(component.hiddenOn) && component.hiddenOn.includes(operation)),
     );

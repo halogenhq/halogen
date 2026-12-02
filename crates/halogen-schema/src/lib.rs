@@ -178,15 +178,35 @@ pub struct Action {
     pub form: Option<Form>,
 }
 
-/// A condition on the form's values, for props such as `visibleWhen`. Reserved for P7, which
-/// defines the operators.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+/// A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and
+/// `disabledWhen` props of a field. The browser evaluates it as the user edits the form, and the
+/// server evaluates it again on the submitted values.
+///
+/// The values are the ones the form submits, so a field that submits nothing, because it is hidden
+/// or disabled, reads as `null`, and so does a name that is not a field. Every evaluator must agree
+/// with the cases in `fixtures/expr-cases.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
-#[serde(rename_all = "camelCase")]
-pub struct Expr {
-    pub op: String,
-    pub field: String,
-    pub value: Value,
+#[serde(tag = "op", rename_all = "camelCase")]
+pub enum Expr {
+    /// The value is `true`.
+    IsTrue { field: String },
+    /// The value equals `value`. Numbers compare by value, and a number equals a string that writes
+    /// it in plain decimal (`-?[0-9]+(\.[0-9]+)?`), such as `2` and `"2.0"`, since a select submits
+    /// its options as strings. Lists compare item by item and objects key by key.
+    Eq { field: String, value: Value },
+    /// The value equals one of `values`, as [`Eq`](Self::Eq) compares them. A list value, such as a
+    /// multiple select's, holds when one of its items does.
+    IsIn { field: String, values: Vec<Value> },
+    /// The value is not `null`, a string of only whitespace, an empty list or an empty object, as
+    /// Laravel's `filled` sees it. `false` and `0` are filled.
+    Filled { field: String },
+    /// Every condition holds. With none, it holds.
+    And { exprs: Vec<Expr> },
+    /// At least one condition holds. With none, it doesn't.
+    Or { exprs: Vec<Expr> },
+    /// The condition doesn't hold.
+    Not { expr: Box<Expr> },
 }
 
 #[cfg(test)]
@@ -195,6 +215,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::components::field;
 
     pub(crate) fn round_trip<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(value: T) -> Value {
         let json = serde_json::to_value(&value).unwrap();
@@ -227,7 +248,7 @@ mod tests {
                         "label": "Password",
                         "required": true,
                         "hiddenOn": ["edit"],
-                        "visibleWhen": { "op": "filled", "field": "email", "value": null },
+                        "visibleWhen": { "op": "filled", "field": "email" },
                     })),
                 }],
             },
@@ -313,14 +334,67 @@ mod tests {
             round_trip(component),
             json!({ "component": "Plugin\\ColorPicker", "swatches": 8 })
         );
-        let expr = Expr {
-            op: "eq".into(),
-            field: "status".into(),
-            value: json!("draft"),
+        let expr = Expr::And {
+            exprs: vec![
+                Expr::IsTrue {
+                    field: "published".into(),
+                },
+                Expr::Not {
+                    expr: Box::new(Expr::IsIn {
+                        field: "status".into(),
+                        values: vec![json!("draft"), json!(2)],
+                    }),
+                },
+            ],
         };
         assert_eq!(
             round_trip(expr),
-            json!({ "op": "eq", "field": "status", "value": "draft" })
+            json!({ "op": "and", "exprs": [
+                { "op": "isTrue", "field": "published" },
+                { "op": "not", "expr": { "op": "isIn", "field": "status", "values": ["draft", 2] } },
+            ] })
         );
+        let featured = round_trip(BuiltinComponent::Toggle(Toggle {
+            field: FieldBase {
+                visible_when: Some(Expr::Filled { field: "title".into() }),
+                disabled_when: Some(Expr::Eq {
+                    field: "status".into(),
+                    value: json!("archived"),
+                }),
+                ..field("featured")
+            },
+            ..Toggle::default()
+        }));
+        assert_eq!(featured["visibleWhen"], json!({ "op": "filled", "field": "title" }));
+        assert_eq!(
+            featured["disabledWhen"],
+            json!({ "op": "eq", "field": "status", "value": "archived" })
+        );
+        assert!(featured.get("hiddenWhen").is_none() && featured.get("requiredWhen").is_none());
+    }
+
+    /// The fixture that the Rust and the TypeScript evaluators share holds valid expressions.
+    #[test]
+    fn expression_fixture_holds_valid_expressions() {
+        #[derive(Deserialize)]
+        struct Fixture {
+            cases: Vec<Case>,
+        }
+        #[derive(Deserialize)]
+        struct Case {
+            name: String,
+            expr: Expr,
+        }
+        let fixture: Fixture = serde_json::from_str(include_str!("../fixtures/expr-cases.json")).unwrap();
+        assert!(!fixture.cases.is_empty());
+        for case in fixture.cases {
+            let json = serde_json::to_value(&case.expr).unwrap();
+            assert_eq!(
+                serde_json::from_value::<Expr>(json).unwrap(),
+                case.expr,
+                "{}",
+                case.name
+            );
+        }
     }
 }

@@ -6,7 +6,7 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
-use crate::Operation;
+use crate::{Expr, Operation};
 
 /// The props every built-in field has.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -32,6 +32,18 @@ pub struct FieldBase {
     /// The value the create page starts with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
+    /// Shows the field only while the condition holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible_when: Option<Expr>,
+    /// Hides the field while the condition holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden_when: Option<Expr>,
+    /// Requires a value while the condition holds, on top of `required` and `requiredOn`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required_when: Option<Expr>,
+    /// Disables the field while the condition holds. A disabled field submits nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disabled_when: Option<Expr>,
 }
 
 /// How many grid columns a field spans: a number, or `"full"` for every column.
