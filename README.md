@@ -71,17 +71,17 @@ use crate::models::User;
 
 pub struct AdminPolicy;
 
-/// Lets every user with a verified email address into the panel. Before you deploy, replace it
-/// with your own rule, such as an `is_admin` column.
+/// Lets users with a verified email address into the panel, in the local environment only.
+/// Replace it with your own rule, such as an `is_admin` column.
 #[policy]
 impl AdminPolicy {
     pub fn view_panel(user: &User) -> bool {
-        user.email_verified_at.is_some()
+        laravel::config().app.env.is_local() && user.email_verified_at.is_some()
     }
 }
 ```
 
-It lets in every user with a verified email address, which is enough to try the panel. If your `User` model has no `email_verified_at` column, it lets in every user instead. Before you deploy, replace it with your own rule, such as an `is_admin` column on your users.
+It lets in every user with a verified email address while `APP_ENV` is `local`, which is enough to try the panel, and nobody in any other environment. If your `User` model has no `email_verified_at` column, it checks only the environment. Before you deploy, replace it with your own rule, such as an `is_admin` column on your users.
 
 The panel is in `src/admin/mod.rs`. A panel is a [service provider](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) that mounts its pages, its login page and its assets at `/admin`:
 
@@ -104,7 +104,7 @@ The panel brings its own routes and middleware, so don't add it to your `web` ro
 
 | Method | Effect |
 |---|---|
-| `Panel::new(AdminPolicy::view_panel)` | Lets in the users that the policy method allows. Pass `halogen::any_user` to let in every logged-in user. |
+| `Panel::new(AdminPolicy::view_panel)` | Lets in the users that the policy method allows. During development, pass `halogen::any_user` to let in every logged-in user. |
 | `.path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
 | `.brand("Acme")` | Names the panel in the sidebar and the page titles. It defaults to "Admin". |
 | `.without_login()` | Sends guests to your application's own login page, the handler marked `#[laravel::auth::page(login)]`, instead of the panel's. |

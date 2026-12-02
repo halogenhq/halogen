@@ -102,15 +102,14 @@ impl Project<'_> {
             Ok(_) => notes.push(Note::Snippet(format!("Add `AdminPolicy` to {POLICY}"), code)),
             Err(_) => {
                 self.write(POLICY, &code)?;
-                notes.push(match verified {
-                    true => Note::Done(format!(
-                        "Created {POLICY}, which lets every user with a verified email address into the panel. \
-                         Review it before you deploy."
-                    )),
-                    false => Note::Warn(format!(
-                        "Created {POLICY}, which lets every user into the panel. Replace it with your own rule."
-                    )),
-                });
+                let who = match verified {
+                    true => "users with a verified email address",
+                    false => "every user",
+                };
+                notes.push(Note::Warn(format!(
+                    "Created {POLICY}, which lets {who} into the panel only when APP_ENV is local. \
+                     Edit `view_panel` in {POLICY} to choose who may use the panel elsewhere."
+                )));
             }
         }
 
@@ -186,13 +185,15 @@ impl Project<'_> {
 fn admin_policy(verified: bool) -> String {
     let (doc, method) = match verified {
         true => (
-            "Lets every user with a verified email address into the panel. Before you deploy, replace it\n\
-             /// with your own rule, such as an `is_admin` column.",
-            "pub fn view_panel(user: &User) -> bool {\n        user.email_verified_at.is_some()\n    }",
+            "Lets users with a verified email address into the panel, in the local environment only.\n\
+             /// Replace it with your own rule, such as an `is_admin` column.",
+            "pub fn view_panel(user: &User) -> bool {\n        \
+             laravel::config().app.env.is_local() && user.email_verified_at.is_some()\n    }",
         ),
         false => (
-            "Lets every user into the panel. Replace it with your own rule, such as an `is_admin` column.",
-            "pub fn view_panel(_user: &User) -> bool {\n        true\n    }",
+            "Lets every user into the panel, in the local environment only. Replace it with your own rule,\n\
+             /// such as an `is_admin` column.",
+            "pub fn view_panel(_user: &User) -> bool {\n        laravel::config().app.env.is_local()\n    }",
         ),
     };
     format!(
@@ -393,10 +394,18 @@ pub use app::{configure, create};
         let project = Scratch::new("fresh");
 
         let notes = scaffold(&project.0).unwrap();
-        assert!(notes.iter().all(|note| matches!(note, Note::Done(_))), "{notes:?}");
+        let warnings: Vec<&Note> = notes.iter().filter(|note| !matches!(note, Note::Done(_))).collect();
+        assert!(
+            matches!(warnings[..], [Note::Warn(warning)] if warning.contains("Edit `view_panel` in src/policies/admin.rs")),
+            "{notes:?}"
+        );
         assert_eq!(project.read(PANEL), PANEL_STUB);
         assert_eq!(project.read(RESOURCES), "");
-        assert!(project.read(POLICY).contains("user.email_verified_at.is_some()"));
+        assert!(
+            project
+                .read(POLICY)
+                .contains("laravel::config().app.env.is_local() && user.email_verified_at.is_some()")
+        );
         assert_eq!(project.read(POLICIES), "mod admin;\n\npub use admin::AdminPolicy;\n");
         assert_eq!(
             project.read(LIB),
@@ -449,9 +458,13 @@ pub use app::{configure, create};
         assert!(
             project
                 .read(POLICY)
-                .contains("pub fn view_panel(_user: &User) -> bool {\n        true\n")
+                .contains("pub fn view_panel(_user: &User) -> bool {\n        laravel::config().app.env.is_local()\n")
         );
-        assert!(notes.iter().any(|note| matches!(note, Note::Warn(_))));
+        assert!(
+            notes
+                .iter()
+                .any(|note| matches!(note, Note::Warn(warning) if warning.contains("lets every user")))
+        );
     }
 
     #[test]
