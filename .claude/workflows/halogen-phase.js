@@ -161,6 +161,7 @@ Run only the checks that cover your change, and fix failures:
 - trybuild only if you touched crates/*/tests/ui;
 - npm --prefix packages/react run check, types:check and build if packages/react changed.
 The integrator runs the full suite and E2E.
+Delete whatever your change supersedes: dead code, aliases, stale tests, docs and dependencies (D36).
 Commit on ${laneBranch}. List each finished task in tasksDone.`,
       { label: `lane:${lane.id}`, phase: 'Implement', schema: LANE_RESULT, isolation: 'worktree' },
     )
@@ -191,7 +192,7 @@ Fix integration breakage only. Commit on ${branch}.`,
 phase('Review')
 // Codex reviews through codex-plugin-cc so the review doesn't use Claude; the runner only shells out and parses.
 const specs = plan.specPaths.map((s) => s.replace(`${REPO}/`, '')).join(', ')
-const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and docs/roadmap/decisions.md. Challenge: correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md conventions; framework internals; unmet acceptance criteria: ${plan.acceptance}`
+const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and docs/roadmap/decisions.md. Challenge: correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md conventions; framework internals; dead, redundant, superseded or incorrect code, aliases or docs left behind (D36); unmet acceptance criteria: ${plan.acceptance}`
 const review = await agent(
   `Run two Codex reviews of Halogen phase(s) ${P} and return their findings. Do not review the code yourself.
 1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${branch}; cd into it.
@@ -224,7 +225,7 @@ ${RULES}
 You are in a fresh git worktree. Run: git switch ${branch}
 1. Findings. Verify each against the code; fix the real ones and reject the others with a one-line reason:
 ${review.findings.length ? JSON.stringify(review.findings, null, 2) : 'none'}
-2. Lane gaps to close when they are part of the acceptance criteria:
+2. Remove any leftovers the phase superseded (D36). Lane gaps to close when they are part of the acceptance criteria:
 ${gaps}
 3. Run the full checks: ${FULL_CHECKS}. If your changes touched packages/react or crates/halogen/src/http, run the E2E from the testing-halogen skill on a free port >= 8001.
 4. Record the status:

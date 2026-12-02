@@ -1,0 +1,33 @@
+# P40: Large-table search and counts
+
+- **Status:** todo
+- **Effort:** 6 d
+- **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
+
+- **Milestone:** 1.x
+- **Depends on:** P24, P25, P22 (query hook). T40.2 also feeds P12.
+- **Priority:** should-v1
+- **Goal:** search and pagination stay fast at tens of millions of rows. Today's search ORs `LIKE '%x%'` across columns, which can't use an index (`crates/halogen-macros/src/resource.rs:314-327`), and every page runs `COUNT(*)`.
+
+| Task | Scope | Owns | Status |
+|---|---|---|---|
+| T40.1 | **Full-text search.** `Table::search_mode(SearchMode::FullText)` through `db::search(columns, terms)`. Results are ordered by relevance when the user hasn't chosen a sort. Only Postgres, MySQL and MariaDB support it, not SQLite (`LR/docs/queries.md:475`), and the schema says when the mode isn't available. | `crates/halogen-macros/src/resource.rs` (`filtered`), `crates/halogen/src/table/search.rs` (new) | todo |
+| T40.2 | **Search-engine mode.** See the notes below. | `crates/halogen/src/table/search.rs`, `crates/halogen-macros/src/resource.rs`, `packages/react/src/components/data-table.tsx` | todo |
+| T40.3 | **`Count::Capped(n)`.** See the notes below. | `crates/halogen-macros/src/resource.rs` (`paginate`), `crates/halogen/src/table/count.rs` (new), `packages/react/src/components/data-table-pagination.tsx` | todo |
+
+**T40.2 notes**
+- **API:** `SearchMode::Engine`, available when `M: laravel::search::Searchable`.
+- **Query:** `Post::search(q).keys()` is capped at N and intersected with the policy-scoped `filtered()` query.
+- **Approximate results:** totals are labelled approximate, and past the cap the UI says "Refine your search".
+- **Packaging:** behind a Halogen cargo feature, with code generated in the host. Filament has no Scout integration (`F6/packages/tables/docs/01-overview.md:726-742`).
+
+**T40.3 notes**
+- **API:** `Table::count_strategy(Count::Exact | Count::Capped(10_000) | Count::None)`.
+- **Capped:** a key-only `LIMIT cap+1` probe, built with `Paginator::new` (`REG/laravel-rust-database-0.1.4/src/pagination/mod.rs:232`). The UI shows "10,000+".
+- **None** maps to simple pagination.
+- **The probe semantics are unverified,** so prototype them on Postgres and SQLite first.
+
+**Acceptance**
+- **FullText:** a demo `EXPLAIN` on Postgres shows the index is used.
+- **Engine mode** (with the database engine) never returns a record outside the `query` scope (feature test).
+- **Capped:** the count query on the 1M-row bench table is bounded (P38 bench harness), and the page shows "10,000+".

@@ -1,0 +1,35 @@
+# P19: Docs and agent skill
+
+- **Status:** todo
+- **Effort:** about 6 d (estimate)
+- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P19); `docs/research/rust-first-differentiators-2026-12-02.md` (agent skill, version-matched docs)
+
+- **Milestone:** M4
+- **Depends on:** P18
+- **Priority:** must-v1. T19.2 may slip to should-v1 if the gate slips.
+- **Goal:** complete docs whose examples compile, shipped inside the crate so every installed version has matching docs, and a bundled agent skill that lets coding agents translate Filament PHP into Halogen Rust.
+
+| Task | Scope | Owns | Status |
+|---|---|---|---|
+| T19.1 | **Docs.** The docs are Markdown in `crates/halogen/docs/`, absorbing today's `docs/getting-started.md` and `docs/testing.md`. Pages:<br>- installation, resources, and one page each for fields, columns, filters, actions and entries;<br>- panel configuration, security (from T36.1), testing, deployment (no asset step, nothing to cache), upgrade, version support, contributing and plugins;<br>- a positioning page against Filament 6 and its inertia-pages branch, with citations. It first compares the unaudited `laravel-rust-admin` 0.1.1 crate. P38's benchmark numbers are added when T38.2 lands.<br>Every example compiles as a doctest or under `examples/`. | `crates/halogen/docs/**`, `docs/getting-started.md`, `docs/testing.md` | todo |
+| T19.2 | **Agent skill and version-matched docs.** See the notes below. | `crates/halogen/Cargo.toml` (`include`), `crates/halogen/resources/agents/halogen/**` (new), `crates/halogen/src/console/install.rs` | todo |
+
+**T19.2 notes**
+- **Bundled docs:** the halogen crate ships its Markdown docs (`include = ["/docs"]`).
+- **Install flag:** `halogen:install --agents` writes `.agents/skills/halogen/SKILL.md` and a `docs-path.sh` that resolves the docs for the locked halogen version. This mirrors the framework's own skill (`REG/laravel-rust-0.1.4/docs/development.md:156-190`).
+- **Translation table:** the skill translates Filament PHP into Halogen:
+
+  | Filament | Halogen |
+  |---|---|
+  | `make()` | `new()` |
+  | string columns | `Post::title` |
+  | `form()` / `->form()` | `schema()` |
+  | `actions()` | `record_actions` |
+  | `callAction('x')` | `call_action::<X>()` |
+
+- **Compiled examples:** every code sample in the skill is a doctest.
+
+**Acceptance**
+- Every docs code sample compiles in CI (doctests or `examples/`), and internal links resolve.
+- The skill's doctests pass, and `halogen:install --agents` writes the skill and a `docs-path.sh` that finds the bundled docs.
+- The positioning page cites its sources for every claim about Filament.

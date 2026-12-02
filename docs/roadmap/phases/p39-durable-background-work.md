@@ -1,0 +1,39 @@
+# P39: Durable background work
+
+- **Status:** todo
+- **Effort:** 6.5 d
+- **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
+
+- **Milestone:** 1.x
+- **Depends on:** P8 (typed actions), P13, P17. P38 T38.1 is optional: it pushes progress over a live prop, and `usePoll` is the fallback.
+- **Priority:** should-v1
+- **Goal:** long bulk actions and imports run off the request, authorize every record, and survive worker restarts, using public framework APIs only. Queued and durable paths are generated per resource in the host crate, so the `halogen` crate stays driver-free.
+
+| Task | Scope | Owns | Status |
+|---|---|---|---|
+| T39.1 | **Queued actions and bulk actions.** `Action::queued()` and `BulkAction::queued()` run as chunked, re-authorized queue batches with progress and cancel. See the notes below. | `crates/halogen-macros/src/{resource,action}.rs`, `crates/halogen/src/action/queued.rs` (new), `packages/react/src/components/action-progress.tsx` (new) | todo |
+| T39.2 | **Durable imports on a host-generated workflow.** P17's batch import becomes a resumable workflow. See the notes below. | `crates/halogen-macros/src/import.rs` (new), `crates/halogen/src/import/workflow.rs` (new) | todo |
+| T39.3 | **Fake assertions (D35).** `assert_action_queued::<Publish>()` and `assert_bulk_batch(n)` over `queue::fake()`, and `run_import_workflow(..)` over the workflow test helpers. | `crates/halogen/src/testing/queue.rs` (new) | todo |
+
+**T39.1 notes**
+- **Opt-in:** synchronous stays the default, capped by D12's processing caps.
+- **Generated jobs:** the macro generates one job per resource, because a `Queueable` can't be generic (`REG/laravel-rust-queue-macros-0.1.4/src/queueable.rs:74-78`).
+- **Selection:** the selected keys are frozen at dispatch.
+- **Chunks** run as a `queue::batch`, and each chunk re-authorizes every record.
+- **Progress** comes from `find_batch`, and cancel uses `cancel_batch` (`REG/laravel-rust-queue-0.1.4/src/queue/batch.rs:498,520`).
+- **Outcome:** a `BulkOutcome` notification is sent through P13, and `BulkActionRan` is dispatched (T22.5).
+- **Input:** the action's `Input` is already `Serialize + DeserializeOwned` (P8, D26).
+- **Schema:** the `queued` key was reserved in R2.1 and is set by `.queued()`.
+
+**T39.2 notes**
+- **Workflow steps:**
+  - plan: count the rows and split them into chunks;
+  - fan out with `queue::batch`, then wait with a single `run.wait_for` per batch, because an inbox fails after 1,000 reads (`LR/docs/workflows.md:861`);
+  - finalize.
+- **Run options:** `.unique("halogen.import.{user}.{slug}")` and `.purge_when_finished()`; cancel uses `workflow::cancel`.
+- **Retry:** retrying from the failed step in the panel waits for upstream ask U9. Until then, retry is documented as the framework's CLI command.
+
+**Acceptance**
+- **Queued bulk action:** on 10k records it returns at once, and the progress toast reaches 100%. One denied record is counted as skipped. Cancel stops the remaining chunks.
+- **Resumed import:** an import whose worker is killed mid-run resumes from the pending batch, not from row 1 (workflow test helper).
+- **Test kit:** each new path has its assertion helper.
