@@ -37,7 +37,7 @@ async fn a_create_ignores_and_drops_a_hidden_field(app: Application) -> laravel:
             .acting_as(&author)
     };
 
-    store(false, "not a timestamp").await.assert_redirect_to("/admin/posts");
+    store(false, "not a timestamp").await.assert_redirect_contains("/edit");
     let draft = Post::first_where(Post::title.eq("Draft"))
         .await?
         .expect("the draft was created");
@@ -50,7 +50,7 @@ async fn a_create_ignores_and_drops_a_hidden_field(app: Application) -> laravel:
         .assert_invalid(&["published_at"]);
     store(true, "2026-12-02T10:00:00Z")
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let live = Post::first_where(Post::title.eq("Live"))
         .await?
         .expect("the post was created");
@@ -73,7 +73,7 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
         )
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     let unpublished = Post::find_or_fail(post.id).await?;
     assert!(!unpublished.published);
     assert_eq!(
@@ -89,7 +89,7 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
         .acting_as(&author)
         .submitted_from(&app.halogen().edit_url::<PostResource>(post.id))
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
 
     app.halogen()
         .update::<PostResource>(
@@ -98,7 +98,7 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
         )
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     let republished = Post::find_or_fail(post.id).await?;
     assert!(republished.published);
     assert_eq!(republished.published_at, None, "a shown field writes its value");
@@ -113,7 +113,7 @@ async fn a_create_disables_a_field_by_the_default_of_a_field_it_leaves_out(app: 
         .store::<AnnouncementResource>(json!({ "title": "For everyone", "team": "Ops", "pinned": false }))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/announcements");
+        .assert_redirect_contains("/edit");
     let everyone = Announcement::first_where(Announcement::title.eq("For everyone"))
         .await?
         .expect("the announcement was created");
@@ -129,7 +129,7 @@ async fn a_create_disables_a_field_by_the_default_of_a_field_it_leaves_out(app: 
         )
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/announcements");
+        .assert_redirect_contains("/edit");
     let ops = Announcement::first_where(Announcement::title.eq("For Ops"))
         .await?
         .expect("the announcement was created");
@@ -151,7 +151,7 @@ async fn a_create_requires_a_field_by_the_default_of_a_field_it_leaves_out(app: 
 
     store(json!({ "title": "Pinned", "pinned_until": "2026-12-31T00:00:00Z" }))
         .await
-        .assert_redirect_to("/admin/announcements");
+        .assert_redirect_contains("/edit");
     let pinned = Announcement::first_where(Announcement::title.eq("Pinned"))
         .await?
         .expect("the announcement was created");
@@ -161,7 +161,7 @@ async fn a_create_requires_a_field_by_the_default_of_a_field_it_leaves_out(app: 
 
     store(json!({ "title": "Unpinned", "pinned": false }))
         .await
-        .assert_redirect_to("/admin/announcements");
+        .assert_redirect_contains("/edit");
     Ok(())
 }
 
@@ -180,7 +180,7 @@ async fn an_update_disables_a_field_by_the_stored_value_of_a_field_it_leaves_out
     // `title` is required on both pages, so the smallest valid update sends it with `team`.
     update(json!({ "title": "Still for everyone", "team": "Ops" }))
         .await
-        .assert_redirect_to("/admin/announcements");
+        .assert_redirect_to(format!("/admin/announcements/{}/edit", announcement.id));
     let everyone = Announcement::find_or_fail(announcement.id).await?;
     assert_eq!(everyone.title, "Still for everyone");
     assert_eq!(everyone.audience, "everyone", "the stored audience isn't written back");
@@ -191,7 +191,7 @@ async fn an_update_disables_a_field_by_the_stored_value_of_a_field_it_leaves_out
 
     update(json!({ "title": "For Ops", "audience": "team", "team": "Ops" }))
         .await
-        .assert_redirect_to("/admin/announcements");
+        .assert_redirect_to(format!("/admin/announcements/{}/edit", announcement.id));
     let ops = Announcement::find_or_fail(announcement.id).await?;
     assert_eq!((ops.audience.as_str(), ops.team.as_deref()), ("team", Some("Ops")));
     Ok(())
@@ -217,14 +217,14 @@ async fn an_update_requires_a_field_by_the_stored_value_of_a_field_it_leaves_out
 
     update(json!({ "title": "Renamed", "pinned_until": "2026-12-31T00:00:00Z" }))
         .await
-        .assert_redirect_to("/admin/announcements");
+        .assert_redirect_to(format!("/admin/announcements/{}/edit", announcement.id));
     let renamed = Announcement::find_or_fail(announcement.id).await?;
     assert!(renamed.pinned, "the stored value isn't written back, and stays");
     assert_eq!(renamed.title, "Renamed");
 
     update(json!({ "title": "Unpinned", "pinned": false }))
         .await
-        .assert_redirect_to("/admin/announcements");
+        .assert_redirect_to(format!("/admin/announcements/{}/edit", announcement.id));
     assert!(!Announcement::find_or_fail(announcement.id).await?.pinned);
     Ok(())
 }
