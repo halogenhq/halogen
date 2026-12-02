@@ -49,6 +49,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
+import { recordKey, recordTitle } from '@/lib/record';
 import type { RecordAbilities, RecordAbility, Records, Resource, ResourceRecord, TableQuery } from '@/types';
 
 const features = tableFeatures({
@@ -65,7 +66,7 @@ type Params = Record<string, string | number | undefined>;
 export function DataTable({ resource, records, can, query }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
-    const key = (record: ResourceRecord) => String(record[resource.recordRouteKeyName]);
+    const key = (record: ResourceRecord) => recordKey(resource, record);
     const allows = (record: ResourceRecord, ability: RecordAbility) => can[key(record)]?.includes(ability) ?? false;
     const selectable = records.data.some((record) => allows(record, 'delete'));
     const [search, setSearch] = useState(query.search ?? '');
@@ -188,9 +189,6 @@ export function DataTable({ resource, records, can, query }: Props) {
         onRowSelectionChange: selection.onRowSelectionChange,
     });
 
-    const title = (record: ResourceRecord) =>
-        String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
-
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -305,7 +303,9 @@ export function DataTable({ resource, records, can, query }: Props) {
             <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Delete {deleting ? title(deleting) : resource.modelLabel}?</AlertDialogTitle>
+                        <AlertDialogTitle>
+                            Delete {deleting ? recordTitle(resource, deleting) : resource.modelLabel}?
+                        </AlertDialogTitle>
                         <AlertDialogDescription>
                             This {resource.modelLabel} will be permanently deleted.
                         </AlertDialogDescription>

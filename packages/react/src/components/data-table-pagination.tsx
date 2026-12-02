@@ -4,10 +4,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { CursorPaginator, Paginator } from '@/types';
 
 /** The page sizes of the selector, as `halogen::table::PER_PAGE_OPTIONS`. The server caps any size at 100. */
-export const PER_PAGE_OPTIONS = [10, 25, 50, 100];
+const PER_PAGE_OPTIONS = [10, 25, 50, 100];
 
 /** The query-string changes of a page visit. `undefined` drops a parameter. */
-export type PaginationChanges = { page?: number; per_page?: number; cursor?: string };
+type PaginationChanges = { page?: number; per_page?: number; cursor?: string };
 
 type Props<T> = {
     records: Paginator<T> | CursorPaginator<T>;
