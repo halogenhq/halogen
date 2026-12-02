@@ -27,7 +27,6 @@ pub use input::{FormInput, FormValue, List};
 pub use layouts::grid::Grid;
 pub use layouts::section::Section;
 pub use rules::SchemaError;
-use serde_json::{Map, Value};
 
 use crate::schema;
 pub use crate::schema::Operation;
@@ -92,19 +91,14 @@ impl<M: 'static> Form<M> {
             .collect()
     }
 
-    /// Keeps the input that `operation` writes: the values of the fields it doesn't hide, and that no
-    /// condition hides or disables, except the blank ones of fields that are only written when
-    /// filled, such as a password. The conditions see the values the page starts with for the fields
-    /// that the input leaves out: on create, their `default`, which the create also writes, and on
-    /// edit, their value in `record`, the JSON of the record being edited, which isn't written back.
-    /// Each value is the one its field writes (see [`Field::dehydrate_state`]). Fails with a `422`
-    /// when the fields' conditions never settle.
-    pub fn dehydrate(
+    /// The input that `operation` writes, as [`resolve`](Self::resolve) keeps it.
+    #[cfg(test)]
+    pub(crate) fn dehydrate(
         &self,
         operation: Operation,
-        input: Map<String, Value>,
-        record: Option<&Map<String, Value>>,
-    ) -> laravel::Result<Map<String, Value>> {
+        input: serde_json::Map<String, serde_json::Value>,
+        record: Option<&serde_json::Map<String, serde_json::Value>>,
+    ) -> laravel::Result<serde_json::Map<String, serde_json::Value>> {
         Ok(self.resolve(operation, input, record)?.1)
     }
 
@@ -189,7 +183,7 @@ tuples!(tuple_components);
 #[cfg(test)]
 mod tests {
     use laravel::validation::Rule;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
     use crate::model_column::fixtures::Post;
