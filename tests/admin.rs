@@ -759,7 +759,7 @@ async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> la
         .chain(["not-a-key".to_owned()])
         .collect();
     let outcome = PostResource::new()
-        .run_bulk_action(&admin, "delete", &keys, Map::new(), true)
+        .run_bulk_action(&admin, "delete", &keys, Map::new(), &[], true)
         .await?;
     assert_eq!(
         (outcome.total, outcome.succeeded, outcome.failed),
@@ -921,7 +921,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     Category::create().name("Second").slug("second").await?;
     let keys = ["first", "second", "missing", &first.id.to_string()].map(str::to_owned);
     let outcome = CategoryResource::new()
-        .run_bulk_action(&admin, "delete", &keys, Map::new(), true)
+        .run_bulk_action(&admin, "delete", &keys, Map::new(), &[], true)
         .await?;
     assert_eq!(outcome.succeeded, 2, "records are found by slug, not by id");
     Ok(())

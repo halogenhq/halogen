@@ -2,7 +2,7 @@
 //! select, the posts' row menu and the "Open original" URL action.
 
 use app::admin::actions::{ChangeAuthor, ChangeAuthorInput};
-use app::admin::resources::PostResource;
+use app::admin::resources::{PostResource, UserResource};
 use app::models::{Category, CategoryPolicy, Post, User};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
@@ -220,4 +220,128 @@ impl Action<AssignedCategoryResource> for AssignCategory {
 )]
 fn a_modal_relationship_select_without_the_forms_fails_at_boot() {
     let _ = Panel::<User>::new(any_user).resource(AssignedCategoryResource::new());
+}
+
+/// No user has this key, so no resource's scope offers it.
+const NOBODY: i64 = i64::MAX;
+
+/// Hands a post over to the user that its modal's select defaults to.
+#[derive(halogen::Action)]
+pub struct HandOverByDefault;
+
+/// Hands a post over to the user that its modal's select turns any choice into.
+#[derive(halogen::Action)]
+pub struct HandOverTransformed;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct HandOverInput {
+    pub user_id: i64,
+}
+
+#[halogen::resource(model = Post, policy = app::models::PostPolicy, user = User, slug = "handed-posts")]
+impl HandedPostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((Select::relationship(Post::user_id, User::name).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+
+    fn record_actions(actions: halogen::action::Actions<Self>) -> halogen::action::Actions<Self> {
+        actions.add::<HandOverByDefault>().add::<HandOverTransformed>()
+    }
+}
+
+async fn hand_over(post: &mut Post, input: HandOverInput) -> laravel::Result<ActionResult> {
+    post.update().user_id(input.user_id).await?;
+    Ok(ActionResult::default())
+}
+
+impl Action<HandedPostResource> for HandOverByDefault {
+    type Input = HandOverInput;
+
+    fn definition(definition: ActionDefinition<Post, HandOverInput>) -> ActionDefinition<Post, HandOverInput> {
+        definition.schema((Select::relationship(HandOverInput::user_id, User::name).default(NOBODY),))
+    }
+
+    async fn authorize(_user: &User, _post: &Post) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(post: &mut Post, _user: &User, input: HandOverInput) -> laravel::Result<ActionResult> {
+        hand_over(post, input).await
+    }
+}
+
+impl Action<HandedPostResource> for HandOverTransformed {
+    type Input = HandOverInput;
+
+    fn definition(definition: ActionDefinition<Post, HandOverInput>) -> ActionDefinition<Post, HandOverInput> {
+        definition
+            .schema((Select::relationship(HandOverInput::user_id, User::name).dehydrate_state(|_| json!(NOBODY)),))
+    }
+
+    async fn authorize(_user: &User, _post: &Post) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(post: &mut Post, _user: &User, input: HandOverInput) -> laravel::Result<ActionResult> {
+        hand_over(post, input).await
+    }
+}
+
+/// Runs `action` of `HandedPostResource` on `post` as `user`, with the users' resource as the
+/// author select's.
+async fn run_handover(
+    user: &User,
+    post: &Post,
+    action: &str,
+    input: serde_json::Value,
+) -> laravel::Result<ActionResult> {
+    let serde_json::Value::Object(input) = input else {
+        unreachable!("the input is an object")
+    };
+    let users = UserResource::new();
+    let related: [(&str, &dyn halogen::Resource<User>); 1] = [("user_id", &users)];
+    halogen::Resource::run_action(
+        &HandedPostResource::new(),
+        user,
+        &post.id.to_string(),
+        action,
+        input,
+        &related,
+        true,
+    )
+    .await
+}
+
+#[laravel::test]
+async fn a_modal_select_checks_the_value_its_default_and_dehydration_give(_app: Application) -> laravel::Result<()> {
+    let ann = User::factory().create().await?;
+    let bob = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &ann }).await?;
+
+    // The default stands in for the choice that the input leaves out, and `dehydrate_state` for the
+    // one it sends: neither is a user that the form's author select offers.
+    for (action, input) in [
+        ("hand-over-by-default", json!({})),
+        ("hand-over-transformed", json!({ "user_id": bob.id.to_string() })),
+    ] {
+        let error = run_handover(&ann, &post, action, input)
+            .await
+            .expect_err("the run fails");
+        assert_eq!(error.status().as_u16(), 422, "{action}");
+    }
+    assert_eq!(Post::find_or_fail(post.id).await?.user_id, ann.id);
+
+    run_handover(
+        &ann,
+        &post,
+        "hand-over-by-default",
+        json!({ "user_id": bob.id.to_string() }),
+    )
+    .await?;
+    assert_eq!(Post::find_or_fail(post.id).await?.user_id, bob.id);
+    Ok(())
 }
