@@ -159,10 +159,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 
     /// The locale of `request`: the one that [`locale_using`](Self::locale_using) picks, when it has
     /// messages, or else the panel's.
-    pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str>
-    where
-        U: Authenticatable,
-    {
+    pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
         if let Some(resolve) = &self.locale_resolver {
             let user = request.user::<U>().await?;
             if let Some(locale) = resolve(request, user.as_ref()).and_then(|locale| self.translator.negotiate(&locale))
