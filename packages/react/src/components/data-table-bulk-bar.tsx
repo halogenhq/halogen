@@ -11,6 +11,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { isCursorPaginator } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
@@ -64,7 +65,7 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
     const [confirming, setConfirming] = useState(false);
     const { allMatching, setAllMatching, clear } = selection;
     const selected = table.getSelectedRowIds();
-    const total = 'total' in records && typeof records.total === 'number' ? records.total : null;
+    const total = isCursorPaginator(records) ? null : records.total;
     const count = allMatching && total !== null ? total : selected.length;
     const label = (n: number) => `${n} ${n === 1 ? resource.modelLabel : resource.pluralModelLabel}`;
 
