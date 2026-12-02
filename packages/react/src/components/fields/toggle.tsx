@@ -1,6 +1,7 @@
 import { cn } from 'cn';
 import { Icon } from '@/components/icon';
-import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { FieldHeading } from '@/components/fields/field-label';
+import { Field, FieldContent, FieldDescription, FieldError } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
 import { descriptionId, errorId } from '@/lib/form-store';
 import type { Color, FieldProps, Toggle } from '@/types';
@@ -41,7 +42,7 @@ const iconColors: Record<Color, string> = {
  */
 export function ToggleField(props: FieldProps<Toggle>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, label, helperText, onIcon, offIcon } = component;
+    const { name, helperText, onIcon, offIcon } = component;
     const onColor = component.onColor ?? 'primary';
     const offColor = component.offColor ?? 'gray';
     const inline = component.inline ?? true;
@@ -86,7 +87,7 @@ export function ToggleField(props: FieldProps<Toggle>) {
     if (!inline) {
         return (
             <Field data-invalid={!!error}>
-                <FieldLabel htmlFor={id}>{label}</FieldLabel>
+                <FieldHeading component={component} id={id} />
                 {control}
                 {description}
             </Field>
@@ -96,7 +97,7 @@ export function ToggleField(props: FieldProps<Toggle>) {
         <Field orientation="horizontal" data-invalid={!!error}>
             {control}
             <FieldContent>
-                <FieldLabel htmlFor={id}>{label}</FieldLabel>
+                <FieldHeading component={component} id={id} />
                 {description}
             </FieldContent>
         </Field>

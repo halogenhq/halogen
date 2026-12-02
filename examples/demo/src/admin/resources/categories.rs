@@ -1,5 +1,5 @@
 use halogen::Icon;
-use halogen::form::{Form, Select, TextInput};
+use halogen::form::{Derive, Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, CategoryPolicy};
@@ -10,6 +10,8 @@ impl CategoryResource {
         form.components((
             TextInput::new(Category::name).required().max_length(255),
             TextInput::new(Category::slug)
+                .derive_from(Category::name, Derive::Slug)
+                .hint("Follows the name until you edit it")
                 .prefix("/categories/")
                 .required()
                 .max_length(255)

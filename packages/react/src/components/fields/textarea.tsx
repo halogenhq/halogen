@@ -1,5 +1,6 @@
 import { cn } from 'cn';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { FieldHeading } from '@/components/fields/field-label';
+import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Textarea as TextareaControl } from '@/components/ui/textarea';
 import { descriptionId, errorId, textValue } from '@/lib/form-store';
 import type { FieldProps, Textarea } from '@/types';
@@ -7,17 +8,18 @@ import type { FieldProps, Textarea } from '@/types';
 /** A textarea that shows `rows` lines, and with `autosize`, grows with its text from there. */
 export function TextareaField(props: FieldProps<Textarea>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, label, required, placeholder, helperText, maxLength, minLength, autosize } = component;
+    const { name, required, placeholder, helperText, maxLength, minLength, autosize, readOnly } = component;
     const rows = component.rows ?? 4;
 
     return (
         <Field data-invalid={!!error}>
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <FieldHeading component={component} id={id} />
             <TextareaControl
                 id={id}
                 name={name}
                 required={required}
                 disabled={disabled}
+                readOnly={readOnly ?? undefined}
                 placeholder={placeholder ?? undefined}
                 maxLength={maxLength ?? undefined}
                 minLength={minLength ?? undefined}

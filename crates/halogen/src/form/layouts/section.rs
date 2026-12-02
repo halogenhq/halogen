@@ -1,6 +1,6 @@
 use super::{children_entries, children_fields, children_schema};
 use crate::entries::Entry;
-use crate::form::{Field, FormComponent, IntoComponents};
+use crate::form::{Field, FieldAccess, FormComponent, IntoComponents};
 use crate::schema::{self, Breakpoints, ColumnSpan};
 
 /// A titled group of components, laid out in the form's columns, that the user can collapse when
@@ -85,8 +85,8 @@ impl<C: ?Sized> Section<C> {
     }
 }
 
-impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
-    fn to_schema(&self) -> schema::Component {
+impl<C: ?Sized> Section<C> {
+    fn with_children(&self, children: Vec<schema::Component>) -> schema::Component {
         schema::Section {
             heading: self.heading.clone(),
             description: self.description.clone(),
@@ -94,9 +94,19 @@ impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
             collapsed: self.collapsed,
             column_span: self.column_span,
             column_start: self.column_start,
-            children: children_schema(&self.components),
+            children,
         }
         .into()
+    }
+}
+
+impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
+    fn to_schema(&self) -> schema::Component {
+        self.with_children(children_schema(&self.components, &FieldAccess::default()).unwrap_or_default())
+    }
+
+    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
+        children_schema(&self.components, access).map(|children| self.with_children(children))
     }
 
     fn fields(&self) -> Vec<&Field> {

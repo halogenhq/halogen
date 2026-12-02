@@ -1,6 +1,7 @@
 import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core';
 import { useForm } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { derive } from '@/lib/derive';
 import { resolveFields, type FieldState } from '@/lib/expr';
 import { useTranslator } from '@/lib/i18n';
 import {
@@ -9,6 +10,7 @@ import {
     isLayout,
     type AnyComponent,
     type Conflict,
+    type FieldBase,
     type FieldComponent,
     type Operation,
     type ResourceRecord,
@@ -30,12 +32,17 @@ export type FormStore = {
     /** The built-in fields the page shows, inside layouts or not. */
     fields: FieldComponent[];
     values: FormStoreValues;
+    /** What each field's conditions make of it. A disabled or read-only field submits nothing either (see `isLocked`). */
     states: Map<string, FieldState>;
     /** The server's errors, and the error of each field whose conditions never settle. */
     errors: Record<string, string>;
     /** Whether a value differs from the one it started with, or was last saved with. */
     isDirty: boolean;
     processing: boolean;
+    /**
+     * Writes the value that the user gave a field. The fields that derive their value from it follow, as long as the
+     * user hasn't edited them.
+     */
     setValue: (name: string, value: FormDataConvertible) => void;
     submit: (method: 'post' | 'patch', url: string, options?: UseFormSubmitOptions) => void;
     /** The fields that both this form and a save that overtook it changed, which wait for the user's choice. */
@@ -64,7 +71,7 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
     // `FormDataConvertible`, so the form's own type stays loose and the store types its values.
     const form = useForm<Record<string, any>>(initialValues(fields, record));
     const { data, errors, isDirty, processing, setData, transform } = form;
-    const { states, unsettled } = useMemo(() => resolveForm(fields, data), [fields, data]);
+    const { states, unsettled } = useMemo(() => resolveForm(fields, data, operation), [fields, data, operation]);
     const t = useTranslator();
     // The form's defaults, which Inertia doesn't expose, and the version of the record they are the values of.
     const base = useRef<FormStoreValues>(data);
@@ -72,9 +79,12 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
     const [conflicts, setConflicts] = useState<FieldConflict[]>([]);
     const [resubmit, setResubmit] = useState<Submission | null>(null);
     const last = useRef<Submission | null>(null);
+    // The fields that still follow the field they derive their value from.
+    const following = useRef(followers(fields, data));
 
     const startFrom = (values: FormStoreValues, from: FormStoreValues) => {
         base.current = values;
+        following.current = followers(fields, from);
         form.setDefaults(values);
         form.setData(from);
     };
@@ -83,7 +93,7 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
         last.current = { method, url, options };
         const mine = data;
         transform((values: FormStoreValues) => {
-            const submitted = resolveForm(fields, values).values;
+            const submitted = resolveForm(fields, values, operation).values;
             return version.current === undefined ? submitted : { ...submitted, version: version.current };
         });
         form.submit(method, url, {
@@ -134,7 +144,15 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
         isDirty,
         processing,
         // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.
-        setValue: (name, value) => setData((current: FormStoreValues) => ({ ...current, [name]: value })),
+        setValue: (name, value) => {
+            following.current.delete(name);
+            const derived = fields.flatMap((field) =>
+                field.deriveFrom?.field === name && following.current.has(field.name)
+                    ? [[field.name, initialValue(field, derive(field.deriveFrom.using, value))]]
+                    : [],
+            );
+            setData((current: FormStoreValues) => ({ ...current, ...Object.fromEntries(derived), [name]: value }));
+        },
         submit,
         conflicts,
         resolveConflicts: (theirs) => {
@@ -186,15 +204,48 @@ function same(a: unknown, b: unknown) {
 }
 
 /**
- * The fields' states over `values`, and the values the form submits with them: a field that conditions hide or
- * disable submits nothing.
+ * The fields' states over `values` on `operation`'s page, and the values the form submits with them: a field that is
+ * locked there, or that conditions hide or disable, submits nothing, as the server ignores it.
  */
-export function resolveForm(fields: FieldComponent[], values: FormStoreValues) {
+export function resolveForm(fields: FieldComponent[], values: FormStoreValues, operation: Operation) {
+    const locked = fields.filter((field) => isLocked(field, operation)).map(({ name }) => name);
     return resolveFields(fields, (excluded) => {
         const submitted = { ...values };
-        for (const name of excluded) delete submitted[name];
+        for (const name of [...locked, ...excluded]) delete submitted[name];
         return submitted;
     });
+}
+
+/** Whether `operation`'s page shows the field disabled, through `disabled` or `disabledOn`. */
+export function isDisabled(field: FieldBase, operation: Operation) {
+    return field.disabled === true || (field.disabledOn ?? []).includes(operation);
+}
+
+/**
+ * Whether the user can't change the field on `operation`'s page: it is disabled there, or read-only, which a policy
+ * method also makes it for some users. It submits nothing.
+ */
+export function isLocked(field: FieldBase, operation: Operation) {
+    return isDisabled(field, operation) || field.readOnly === true;
+}
+
+/**
+ * The fields that follow the field they derive their value from over `values`: those whose value is the one they
+ * would derive, as a blank create form's are. Any other, such as a slug edited before, starts edited.
+ */
+export function followers(fields: FieldComponent[], values: FormStoreValues): Set<string> {
+    return new Set(
+        fields
+            .filter(
+                (field) =>
+                    field.deriveFrom &&
+                    same(
+                        initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field])),
+                        values[field.name],
+                    ),
+            )
+            .map(({ name }) => name),
+    );
 }
 
 /** The values the fields start with: the record's, or on the create page, the fields' defaults. */
@@ -258,6 +309,11 @@ export function numberValue(text: string): number | string | null {
 /** The id of the helper text of the field whose control is `id`. */
 export function descriptionId(id: string) {
     return `${id}-description`;
+}
+
+/** The id of the hint of the field whose control is `id`. */
+export function hintId(id: string) {
+    return `${id}-hint`;
 }
 
 /** The id of the error of the field whose control is `id`. */

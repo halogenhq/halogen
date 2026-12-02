@@ -145,7 +145,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -173,7 +199,26 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
+
+/**
+ * Where a field takes its value from while the user hasn't edited it: another field's value, as
+ * `using` turns it into this one's.
+ */
+export type DeriveFrom = {
+/**
+ * The field whose value this one follows.
+ */
+field: string, using: Derive, };
+
+/**
+ * How a field's value follows another's, in the browser.
+ */
+export type Derive = "slug" | "copy" | "lowercase";
 
 /**
  * A value that follows the width of the screen. Each value holds from its breakpoint up, until the
@@ -249,6 +294,14 @@ prefix?: string | null,
  */
 suffix?: string | null,
 /**
+ * An icon shown before the input, after the prefix.
+ */
+prefixIcon?: Icon | null,
+/**
+ * An icon shown after the input, before the suffix.
+ */
+suffixIcon?: Icon | null,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string, label: string,
@@ -259,7 +312,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -287,7 +366,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 export type TextInputType = "email" | "number" | "password";
 
@@ -323,7 +406,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -351,7 +460,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * A choice among options, or among the records of a related model.
@@ -384,7 +497,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -412,7 +551,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * One option of a [`Select`]. The value is the text the browser sends for it.
@@ -463,7 +606,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -491,7 +660,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * A date and time input, which a date picker is too. The wire carries an instant as an RFC 3339
@@ -512,6 +685,15 @@ minDate?: string | null,
  */
 maxDate?: string | null,
 /**
+ * Whether the input picks hours and minutes only, without seconds.
+ */
+withoutSeconds?: boolean,
+/**
+ * The IANA time zone, such as `Asia/Ho_Chi_Minh`, that the input shows an instant in, rather
+ * than the browser's. The wire still carries the instant in UTC.
+ */
+timezone?: string | null, prefixIcon?: Icon | null, suffixIcon?: Icon | null,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string, label: string,
@@ -522,7 +704,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -550,7 +758,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * A checkbox with its label beside it.
@@ -571,7 +783,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -599,7 +837,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * A choice of one option among radio buttons, all shown at once.
@@ -638,7 +880,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -666,7 +934,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * A field that shows nothing and writes its value: the record's own on the edit page, or its
@@ -685,7 +957,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -713,7 +1011,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * Read-only text under a label, which writes nothing. The record carries its value under its

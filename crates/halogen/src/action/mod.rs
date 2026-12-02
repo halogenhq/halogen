@@ -301,19 +301,24 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
         input: Map<String, Value>,
     ) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
-            let input = validate::<A::Input>(self.form.as_ref(), input).await?;
+            let input = validate::<A::Input, _>(self.form.as_ref(), user, input).await?;
             A::handle(record, user, input).await
         })
     }
 }
 
-/// Validates `input` against the modal's `form`, as a create form validates its input, and decodes
-/// what the form writes into the action's input. Without a modal, the input is empty.
-async fn validate<I: Input>(form: Option<&Form<I>>, input: Map<String, Value>) -> laravel::Result<I> {
+/// Validates `input` against the modal's `form`, as a create form validates `user`'s input, and
+/// decodes what the form writes into the action's input. Without a modal, the input is empty.
+async fn validate<I: Input, U: Send + Sync + 'static>(
+    form: Option<&Form<I>>,
+    user: &U,
+    input: Map<String, Value>,
+) -> laravel::Result<I> {
     let Some(form) = form else {
         return I::decode(Map::new());
     };
-    let (states, values) = form.resolve(Operation::Create, input, None)?;
+    let access = form.access(user).await?;
+    let (states, values) = form.resolve(Operation::Create, input, None, &access)?;
     form.extend_rules(
         laravel::validation::Rules::new(),
         Operation::Create,

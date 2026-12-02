@@ -1,7 +1,9 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { FieldHeading } from '@/components/fields/field-label';
+import { Icon } from '@/components/icon';
+import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
     InputGroup,
@@ -18,12 +20,13 @@ import type { FieldProps, TextInput } from '@/types';
  * A single-line input of text, a number or a password. A number input writes a JSON number, or `null` when it is
  * empty, and keeps the text as typed, such as `1.50`; an integer steps by 1 unless the field sets a step, and a
  * decimal takes any value without one. A password always starts empty, since the record never sends it, and with
- * `revealable` a button shows and hides what the user typed.
+ * `revealable` a button shows and hides what the user typed. The prefix and its icon show before the input, and the
+ * suffix's icon and the suffix after it.
  */
 export function TextInputField(props: FieldProps<TextInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, label, required, placeholder, helperText, maxLength, minLength, pattern, inputMode } = component;
-    const { prefix, suffix, minValue, maxValue, step } = component;
+    const { name, required, placeholder, helperText, maxLength, minLength, pattern, inputMode } = component;
+    const { prefix, suffix, prefixIcon, suffixIcon, minValue, maxValue, step, readOnly } = component;
     const isNumber = component.type === 'number';
     const isPassword = component.type === 'password';
     const revealable = isPassword && !!component.revealable;
@@ -37,6 +40,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
         type: isPassword && revealed ? 'text' : (component.type ?? 'text'),
         required,
         disabled,
+        readOnly: readOnly ?? undefined,
         placeholder: placeholder ?? undefined,
         maxLength: maxLength ?? undefined,
         minLength: minLength ?? undefined,
@@ -61,18 +65,20 @@ export function TextInputField(props: FieldProps<TextInput>) {
 
     return (
         <Field data-invalid={!!error}>
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
-            {prefix || suffix || revealable ? (
+            <FieldHeading component={component} id={id} />
+            {prefix || suffix || prefixIcon || suffixIcon || revealable ? (
                 // A disabled group is inactive as a whole, its prefix and suffix included.
                 <InputGroup aria-disabled={disabled || undefined}>
                     <InputGroupInput {...input} />
-                    {prefix && (
+                    {(prefix || prefixIcon) && (
                         <InputGroupAddon align="inline-start">
-                            <InputGroupText>{prefix}</InputGroupText>
+                            {prefix && <InputGroupText>{prefix}</InputGroupText>}
+                            {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" />}
                         </InputGroupAddon>
                     )}
-                    {(suffix || revealable) && (
+                    {(suffix || suffixIcon || revealable) && (
                         <InputGroupAddon align="inline-end">
+                            {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
                             {suffix && <InputGroupText>{suffix}</InputGroupText>}
                             {revealable && (
                                 <InputGroupButton

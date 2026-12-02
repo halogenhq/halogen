@@ -5,6 +5,7 @@ use serde_json::Number;
 use ts_rs::TS;
 
 use super::{FieldBase, is_false};
+use crate::Icon;
 
 /// A single-line input of text or a number. A number input's value is a JSON number, or `null` for
 /// an empty input.
@@ -52,6 +53,12 @@ pub struct TextInput {
     /// Text shown after the input, such as a unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix: Option<String>,
+    /// An icon shown before the input, after the prefix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefix_icon: Option<Icon>,
+    /// An icon shown after the input, before the suffix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suffix_icon: Option<Icon>,
 }
 
 builtin!(TextInput);
@@ -116,9 +123,11 @@ mod tests {
             field: field("price"),
             prefix: Some("$".into()),
             suffix: Some("USD".into()),
+            prefix_icon: Some(Icon::Banknote),
             ..TextInput::default()
         }));
         assert_eq!((&price["prefix"], &price["suffix"]), (&json!("$"), &json!("USD")));
+        assert_eq!(price["prefixIcon"], json!("banknote"));
     }
 
     #[test]

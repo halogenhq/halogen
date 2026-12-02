@@ -13,7 +13,8 @@ import {
     ComboboxValue,
     useComboboxAnchor,
 } from '@/components/ui/combobox';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { FieldHeading } from '@/components/fields/field-label';
+import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
@@ -45,7 +46,7 @@ type Choice = {
  */
 export function SelectField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled, optionsUrl, optionLabel } = props;
-    const { name, label, required, placeholder, helperText, searchable, multiple, relationship } = component;
+    const { name, required, placeholder, helperText, searchable, multiple, relationship } = component;
     const choice: Choice = {
         name,
         id,
@@ -63,7 +64,7 @@ export function SelectField(props: Props) {
 
     return (
         <Field data-invalid={!!error}>
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <FieldHeading component={component} id={id} />
             {relationship ? (
                 <RelationshipSingle
                     {...single}

@@ -4,9 +4,9 @@ use laravel::validation::Rule;
 use serde_json::{Number, Value};
 
 use crate::form::rules::text_rules;
-use crate::form::{Field, field};
+use crate::form::{Field, derived, field};
 use crate::model_column::{ModelColumn, Numeric, Text, TextInputValue};
-use crate::schema::{self, InputMode, TextInputType};
+use crate::schema::{self, Icon, InputMode, TextInputType};
 
 /// A single-line input, bound to a text, password hash or number column (see [`TextInputValue`]).
 ///
@@ -31,6 +31,8 @@ pub struct TextInput<M, V, S = Unmasked> {
     step: Option<Number>,
     prefix: Option<String>,
     suffix: Option<String>,
+    prefix_icon: Option<Icon>,
+    suffix_icon: Option<Icon>,
     model: PhantomData<fn() -> M>,
     value: PhantomData<fn() -> (V, S)>,
 }
@@ -70,6 +72,8 @@ impl<M, V> TextInput<M, V> {
             step: None,
             prefix: None,
             suffix: None,
+            prefix_icon: None,
+            suffix_icon: None,
             model: PhantomData,
             value: PhantomData,
         };
@@ -103,6 +107,8 @@ impl<M, V> TextInput<M, V, Unmasked> {
             step: self.step,
             prefix: self.prefix,
             suffix: self.suffix,
+            prefix_icon: self.prefix_icon,
+            suffix_icon: self.suffix_icon,
             model: PhantomData,
             value: PhantomData,
         }
@@ -212,6 +218,18 @@ impl<M, V, S> TextInput<M, V, S> {
         self
     }
 
+    /// Shows an icon before the input, after the [`prefix`](Self::prefix).
+    pub fn prefix_icon(mut self, icon: Icon) -> Self {
+        self.prefix_icon = Some(icon);
+        self
+    }
+
+    /// Shows an icon after the input, before the [`suffix`](Self::suffix).
+    pub fn suffix_icon(mut self, icon: Icon) -> Self {
+        self.suffix_icon = Some(icon);
+        self
+    }
+
     /// Sets the value the create page starts with, which a create also writes when the input leaves
     /// the field out: text, or a number in the column's number type. A required column needs one,
     /// unless the field is required on create.
@@ -242,11 +260,14 @@ impl<M, V, S> TextInput<M, V, S> {
             step: self.step.clone(),
             prefix: self.prefix.clone(),
             suffix: self.suffix.clone(),
+            prefix_icon: self.prefix_icon,
+            suffix_icon: self.suffix_icon,
         }
     }
 }
 
 field!(TextInput<V, S>);
+derived!(TextInput<V, S>);
 text_rules!(TextInput<V, S> where V: Text);
 
 /// A value that [`TextInput::default`] takes for a column of type `V`: text for a text column, and

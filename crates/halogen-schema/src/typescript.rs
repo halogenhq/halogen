@@ -70,6 +70,8 @@ fn generate() -> String {
         Operation,
         BuiltinComponent,
         FieldBase,
+        DeriveFrom,
+        Derive,
         Breakpoints<u8>,
         Breakpoint,
         Alignment,

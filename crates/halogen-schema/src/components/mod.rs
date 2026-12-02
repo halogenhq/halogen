@@ -69,7 +69,7 @@ pub use breakpoints::{Breakpoint, Breakpoints};
 pub use checkbox::Checkbox;
 pub use column::{ColumnBase, ValueColor, ValueLabel};
 pub use date_time_picker::DateTimePicker;
-pub use field::{ColumnSpan, FieldBase};
+pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase};
 pub use grid::Grid;
 pub use hidden::Hidden;
 pub use icon_column::{IconColumn, ValueIcon};

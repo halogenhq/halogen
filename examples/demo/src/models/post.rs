@@ -44,6 +44,9 @@ pub struct Post {
     pub sponsored: bool,
     /// What the post cost to write, in US dollars, which only admins see.
     pub cost: Option<f64>,
+    /// Where an imported post was first published. Only an import sets it: the post form shows it
+    /// disabled.
+    pub canonical_url: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -110,6 +113,16 @@ impl PostPolicy {
     /// Only admins see what posts cost: the posts table leaves the column out for anyone else.
     pub fn view_cost(user: &User) -> bool {
         user.is_admin()
+    }
+
+    /// `@contributor.test` users neither see nor set whether a post is featured.
+    pub fn feature(user: &User) -> bool {
+        !user.is_contributor()
+    }
+
+    /// `@contributor.test` users see a post's reviewer, but can't choose one.
+    pub fn assign_reviewer(user: &User) -> bool {
+        !user.is_contributor()
     }
 
     pub fn delete(user: &User, post: &Post) -> Access {

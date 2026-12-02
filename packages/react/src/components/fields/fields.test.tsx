@@ -234,6 +234,29 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
+    it("shows an instant in the field's time zone, without seconds when it asks", () => {
+        const component = { ...base, timezone: 'Asia/Ho_Chi_Minh', withoutSeconds: true };
+        const { onChange } = controlled('2026-12-02T03:30:15Z', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '2026-12-02T10:30');
+        expect(input.getAttribute('step')).toBe('60');
+        expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
+        fireEvent.change(input, { target: { value: '2026-12-02T11:00' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-02T04:00:00.000Z');
+    });
+
+    it("writes a wall time at the zone's offset on its date, across daylight saving", () => {
+        const component = { ...base, timezone: 'America/New_York' };
+        const { onChange } = controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: '2026-03-08T03:30:00' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-03-08T07:30:00.000Z');
+        fireEvent.change(input, { target: { value: '2026-11-01T12:00:00' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-11-01T17:00:00.000Z');
+    });
+
     it('bounds an instant by the start and the end of its dates in UTC, in local time', () => {
         const component = { ...base, minDate: '2026-01-01', maxDate: '2026-12-31' };
         controlled(null, (props) => <DateTimePickerField component={component} {...props} />);

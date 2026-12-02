@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use crate::schema::InputMode;
 
 use super::expr::{FieldStates, condition_cycle};
-use super::{Field, Form, Operation};
+use super::{Field, FieldAccess, Form, Operation};
 
 /// What validates one field: whether it is required and unique, its rules in the order they were
 /// declared, and the client hints for them, which the field's schema carries. `Rules` can't be read
@@ -279,7 +279,7 @@ impl<M: 'static> Form<M> {
         record: Option<&Map<String, Value>>,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
-        let (states, input) = self.resolve(operation, input, record)?;
+        let (states, input) = self.resolve(operation, input, record, &FieldAccess::default())?;
         self.extend_rules(Rules::new(), operation, &states, unique)
             .validate(&input)
             .await?;
@@ -289,13 +289,15 @@ impl<M: 'static> Form<M> {
     /// The states of the fields that `operation`'s page shows, and the values it writes, over
     /// `input`. The conditions see the values the page starts with for the fields that the input
     /// leaves out: on create, their `default`, which the create also writes, and on edit, their
-    /// value in `record`, which the edit doesn't write back. Fails with a `422` on the fields whose
-    /// conditions never settle.
+    /// value in `record`, which the edit doesn't write back. A field that the page shows disabled
+    /// or read-only, or that the user's `access` locks, submits nothing, whatever the input holds.
+    /// Fails with a `422` on the fields whose conditions never settle.
     pub(crate) fn resolve(
         &self,
         operation: Operation,
         input: Map<String, Value>,
         record: Option<&Map<String, Value>>,
+        access: &FieldAccess,
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
         let mut values = input.clone();
@@ -308,7 +310,8 @@ impl<M: 'static> Form<M> {
                 values.entry(field.name()).or_insert_with(|| start.clone());
             }
         }
-        let states = FieldStates::resolve(&fields, &values).map_err(|unsettled| {
+        let locked = |field: &Field| !field.is_writable_on(operation) || access.is_locked(field.name());
+        let states = FieldStates::resolve(&fields, &values, locked).map_err(|unsettled| {
             let mut errors = InvalidInput::new();
             for name in unsettled {
                 let label = fields
@@ -346,9 +349,9 @@ impl<M: 'static> Form<M> {
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
     ///   or have a `default`, so that the create page asks for a value that the INSERT would otherwise
-    ///   fail without. A field hidden on create isn't written there, and neither is one that a
-    ///   condition can hide or disable, so its `default` only states that a `creating` hook gives the
-    ///   column a value.
+    ///   fail without. A field hidden, disabled or read-only on create isn't written there, and
+    ///   neither is one that a condition or a policy method can hide or lock, so its `default` only
+    ///   states that a `creating` hook gives the column a value.
     pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
         let fields: Vec<&Field> = self.fields().collect();
         if let Some(cycle) = condition_cycle(&fields) {
@@ -357,11 +360,7 @@ impl<M: 'static> Form<M> {
         let fields: Vec<_> = fields
             .into_iter()
             .filter(|field| required.contains(&field.name()) && field.default_value().is_none())
-            .filter(|field| {
-                field.is_hidden_on(Operation::Create)
-                    || field.is_conditional()
-                    || !field.is_required_on(Operation::Create)
-            })
+            .filter(|field| field.can_be_left_out() || !field.is_required_on(Operation::Create))
             .map(Field::name)
             .collect();
         if fields.is_empty() {
