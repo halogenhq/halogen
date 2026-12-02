@@ -45,7 +45,7 @@ pub fn configure() -> ApplicationBuilder {
 }
 ```
 
-`HalogenServiceProvider` registers `halogen:install` and `make:halogen-resource`, and nothing else. Now install the panel:
+`HalogenServiceProvider` registers `halogen:install`, `make:halogen-resource` and `make:halogen-relation-manager`, and nothing else. Now install the panel:
 
 ```shell
 laravel halogen:install
@@ -197,6 +197,38 @@ The macro takes these arguments:
 | `record_title_attribute` | None. The column that names a record in titles and messages, such as `name`. |
 | `without_projection` | Off. Sends the pages whole records, as the model serializes them, rather than only the attributes they show. |
 
+### Relation managers
+
+A relation manager shows a record's related records in a tab under its edit page, such as a user's posts:
+
+```shell
+laravel make:halogen-relation-manager User posts --generate
+```
+
+The command reads the `posts` relation of `User`, writes `PostsRelationManager` in `src/admin/relation_managers/posts.rs` with a form and a table of `Post`, and adds it to `UserResource`:
+
+```rust
+#[halogen::relation_manager(relationship = User::posts, record_title_attribute = "title")]
+impl PostsRelationManager {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+
+// In UserResource:
+fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+    managers.add::<PostsRelationManager>()
+}
+```
+
+The manager's records are the user's posts that `PostResource` gives the panel user, under its `query` scope and its policy, so the panel needs a resource of the related model. The user's own `update` authorizes the tab on the edit page, where a post created through the manager is the user's. On the View page, the managers only show their records. Each tab's table loads when the tab first shows; `managers.add_with::<PostsRelationManager>(RelationManager::eager)` sends it with the page.
+
+The rows offer Edit and Delete, and the header New, unless the manager lists its own: `fn header_actions(actions: HeaderActions) -> HeaderActions` takes `CreateAction`, and for a `#[belongs_to_many]` relation `AttachAction`, and `fn record_actions(actions: RecordActions) -> RecordActions` takes `EditAction`, `DeleteAction` and `DetachAction`. A manager with `foreign_key = Post::reviewer_id` can also `AssociateAction` existing records and `DissociateAction` them, which needs a nullable foreign key.
+
 ## Running the panel
 
 Create your database tables and a user to log in with. The skeleton's seeder creates `test@example.com`, whose password is `password` and whose email is verified:
@@ -339,7 +371,7 @@ These limits are known, and each has a planned phase in the [roadmap](docs/roadm
 - **Fields, columns and filters** are the ones listed above. File uploads, rich text and Markdown editors, repeaters, more relationship inputs, and options that depend on another field are planned. A column of your own type works with the fields that write any column, such as `Select`, once you implement `halogen::form::FormValue` for it.
 - **No custom React components.** The bundle is prebuilt and embedded, so you can't add your own field, column or page components, nor change the theme beyond the bundle's light and dark modes. The schema is open to plugin components, but the plugin API isn't there yet.
 - **No custom actions or modals.** Rows can be edited and deleted, and lists bulk-deleted; custom row and bulk actions are planned.
-- **No View page and no relation managers.** A belongs-to relationship is a `Select::relationship`; editing has-many records from their parent is planned.
+- **Relation managers run their built-in actions only.** Custom row actions on a manager's records are planned.
 - **The dashboard is empty.** Widgets, global search and notifications are planned.
 - **One panel per application, for one user model,** behind your session guard. The panel's login page covers login and logout only; password reset, profiles and MFA are planned, and until then you can use `.without_login()` with your application's own login page.
 - **Labels are English** and derived from your model and column names, unless you set them with `label` and the macro's label arguments.

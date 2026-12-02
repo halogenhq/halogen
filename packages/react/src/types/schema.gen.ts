@@ -2240,10 +2240,12 @@ export type ActionView = "button" | "link" | "iconButton";
 /**
  * The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
  * `EditAction` and `ViewAction` lead to a record's pages, `DeleteAction` deletes a record, and
- * `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. Any other
- * action's name is the host's, which the renderer can't know, and which can't be one of these.
+ * `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. A
+ * relation manager's table also creates a related record (`CreateAction`), links one
+ * (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). Any
+ * other action's name is the host's, which the renderer can't know, and which can't be one of these.
  */
-export type BuiltinActionName = "edit" | "view" | "delete";
+export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate";
 
 /**
  * How wide a modal is at most, by Tailwind's names for the sizes, as Filament's `Width` names them.

@@ -24,6 +24,8 @@ export type RunOptions = {
     description?: string;
     /** Runs once the action has run without failing. */
     onSuccess?: () => void;
+    /** The page props that the page the run comes back to reloads, such as a relation manager's table alone. */
+    only?: string[];
 };
 
 /** Runs the actions of a page's records, and holds the one modal that they open. */
@@ -86,6 +88,7 @@ export function useActionRunner(slug: string, resourceUrl: string): ActionRunner
             return;
         }
         router.post(url, body(options.selection, {}), {
+            ...(options.only && { only: options.only }),
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
             onStart: () => setRunning(url),

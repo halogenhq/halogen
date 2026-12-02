@@ -268,6 +268,22 @@ assert_eq!(options, json!([{ "value": ann.id.to_string(), "label": "Ann" }]));
 
 `filter_options` fetches those of a relationship filter, filtered by `search`, or the options of the related records whose keys `query([("values[]", key)])` names, which the list shows on its chips.
 
+## Relation managers
+
+`relation_manager::<UserResource, PostsRelationManager>(key)` sends requests to a manager on the edit page of the record whose route key is `key`. `page()` visits the edit page with the manager's tab open, which sends its table with the page, under the prop that `prop()` names; `reload(version)` asks for that prop alone, as the tab's `<WhenVisible>` does. `search`, `sort`, `filter` and `query` set the table's state under the relation's name, as `posts[search]`:
+
+```rust
+let posts = app.halogen().relation_manager::<UserResource, PostsRelationManager>(owner.id);
+let page = posts.clone().search("draft").page().acting_as(&owner).await.assert_halogen();
+page.equals(&format!("{}.query.search", posts.prop()), "draft");
+
+posts.store(json!({ "title": "Hello" })).acting_as(&owner).await.assert_redirect();
+posts.call_action::<DeleteAction>(post.id).acting_as(&owner).await.assert_redirect();
+tags.link::<AttachAction>([rust.id]).acting_as(&owner).await.assert_redirect();
+```
+
+`edit(key)` fetches the edit modal's record as JSON, `update(key, input)` saves it, `linkable::<AttachAction>(search)` fetches the records that a header action may link, and `options(field, search)` the options of a relationship select of the manager's form. Every request checks the owner as its edit page does, so a user who may not update the owner gets a `403`.
+
 ## Write events
 
 Each create, update and delete dispatches `RecordCreated`, `RecordUpdated` or `RecordDeleted` from `halogen::events`, each run of an action `ActionRan`, and each record that a bulk action runs on `BulkActionRan`. Record them with the framework's event fake, and assert on them with `assert_write_event`:
@@ -321,6 +337,7 @@ app.halogen()
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "all": true, "input": {...} }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 | `filter_options::<PostResource>(filter)` | `GET /admin/posts/filters/{filter}/options` |
+| `relation_manager::<UserResource, PostsRelationManager>(key)` | A `TestRelationManager` of `/admin/users/{key}/relations/posts`: `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable` and `options` |
 
 `search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.
 

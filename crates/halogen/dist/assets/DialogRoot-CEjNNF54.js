@@ -1,0 +1,1 @@
+import{Pt as e}from"./useRender-D3JAlf3L.js";import{l as t}from"./live-region-BTTCMyV3.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

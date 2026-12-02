@@ -8,7 +8,9 @@ use laravel::session::StartSession;
 
 use crate::Panel;
 use crate::http::PanelUser;
-use crate::http::handlers::{action_runs, auth, bulk_action_runs, dashboard, field_options, filter_options, resources};
+use crate::http::handlers::{
+    action_runs, auth, bulk_action_runs, dashboard, field_options, filter_options, relation_managers, resources,
+};
 use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated, SetLocale};
 use crate::http::precognition::HandlePrecognitiveRequests;
 
@@ -56,6 +58,31 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .patch("/{resource}/{key}", resources::update::<U>)
                     .middleware(HandlePrecognitiveRequests);
                 route.post("/{resource}/{key}/actions/{action}", action_runs::store::<U>);
+                route.post("/{resource}/{key}/relations/{relation}", relation_managers::store::<U>);
+                route.get(
+                    "/{resource}/{key}/relations/{relation}/{related}",
+                    relation_managers::edit::<U>,
+                );
+                route.patch(
+                    "/{resource}/{key}/relations/{relation}/{related}",
+                    relation_managers::update::<U>,
+                );
+                route.post(
+                    "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
+                    relation_managers::actions::store::<U>,
+                );
+                route.post(
+                    "/{resource}/{key}/relations/{relation}/actions/{action}",
+                    relation_managers::links::store::<U>,
+                );
+                route.get(
+                    "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/options",
+                    relation_managers::links::index::<U>,
+                );
+                route.get(
+                    "/{resource}/{key}/relations/{relation}/fields/{field}/options",
+                    relation_managers::field_options::index::<U>,
+                );
                 route.get("/{resource}/fields/{field}/options", field_options::index::<U>);
                 route.get("/{resource}/filters/{filter}/options", filter_options::index::<U>);
                 route.fallback(async || laravel::abort(404));

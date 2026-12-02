@@ -94,20 +94,20 @@ pub(crate) fn make(base: &Path, model: &str, generate: bool, force: bool) -> Res
     Ok(notes)
 }
 
-struct Project<'a> {
-    base: &'a Path,
+pub(super) struct Project<'a> {
+    pub(super) base: &'a Path,
 }
 
 impl Project<'_> {
-    fn path(&self, file: &str) -> PathBuf {
+    pub(super) fn path(&self, file: &str) -> PathBuf {
         self.base.join(file)
     }
 
-    fn read(&self, file: &str) -> Result<String, String> {
+    pub(super) fn read(&self, file: &str) -> Result<String, String> {
         fs::read_to_string(self.path(file)).map_err(|error| format!("Can't read {file}: {error}"))
     }
 
-    fn write(&self, file: &str, contents: &str) -> Result<(), String> {
+    pub(super) fn write(&self, file: &str, contents: &str) -> Result<(), String> {
         let path = self.path(file);
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir).map_err(|error| format!("Can't create {}: {error}", dir.display()))?;
@@ -116,7 +116,13 @@ impl Project<'_> {
     }
 
     /// Adds `halogen::columns!(Model);` after the model, which the typed columns of the resource need.
-    fn ensure_columns(&self, file: &str, source: &str, model: &Model, notes: &mut Vec<Note>) -> Result<(), String> {
+    pub(super) fn ensure_columns(
+        &self,
+        file: &str,
+        source: &str,
+        model: &Model,
+        notes: &mut Vec<Note>,
+    ) -> Result<(), String> {
         if model.has_columns {
             return Ok(());
         }
@@ -135,7 +141,7 @@ impl Project<'_> {
     }
 
     /// The `*_id` columns whose prefix names a model with a text column to label its records.
-    fn relations(&self, model: &Model, notes: &mut Vec<Note>) -> Result<Vec<Relation>, String> {
+    pub(super) fn relations(&self, model: &Model, notes: &mut Vec<Note>) -> Result<Vec<Relation>, String> {
         let mut relations = Vec::new();
         let keys = model.fields.iter().filter(|f| f.kind == Kind::Integer && !f.hidden);
         for key in keys {
@@ -222,7 +228,7 @@ impl Project<'_> {
             notes.push(Note::Snippet("Then add the resource to the panel".to_owned(), call));
             return Ok(());
         };
-        let with_module = edit::add_resources_module(&source);
+        let with_module = edit::add_public_module(&source, "resources");
         match edit::add_resource(&with_module, resource) {
             Some(edited) if edited == source => {}
             Some(edited) => {
@@ -245,7 +251,7 @@ fn skipped<'a>(model: &'a Model, relations: &[Relation]) -> Vec<&'a str> {
     model
         .fields
         .iter()
-        .filter(|f| !f.hidden && !f.is_relation && !MANAGED.contains(&f.name.as_str()))
+        .filter(|f| !f.hidden && f.relation.is_none() && !MANAGED.contains(&f.name.as_str()))
         .filter(|f| match f.kind {
             Kind::Integer => !relations.iter().any(|r| r.column == f.name),
             Kind::Boolean => f.nullable,
@@ -257,7 +263,7 @@ fn skipped<'a>(model: &'a Model, relations: &[Relation]) -> Vec<&'a str> {
 }
 
 /// Formats a generated file with the project's rustfmt settings, when rustfmt is installed.
-fn rustfmt(path: &Path) {
+pub(super) fn rustfmt(path: &Path) {
     let _ = Command::new("rustfmt")
         .args(["--edition", "2024"])
         .arg(path)

@@ -81,6 +81,7 @@ function ConfirmationModal(props: ActionModalProps) {
     const text = modalText(action, options, t);
     const run = () =>
         router.post(url, body(options.selection, {}), {
+            ...(options.only && { only: options.only }),
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
             onStart: () => setProcessing(true),
@@ -186,6 +187,7 @@ function ActionForm(props: ActionFormProps) {
                     'post',
                     url,
                     {
+                        ...(options.only && { only: options.only }),
                         preserveScroll: true,
                         invalidateCacheTags: resourceCacheTag(slug),
                         onSuccess: (page) => !failed(page) && succeeded(props),

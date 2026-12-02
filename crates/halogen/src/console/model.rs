@@ -23,7 +23,16 @@ pub struct Field {
     /// A secret, or a field kept out of the model's JSON: never shown in the panel.
     pub hidden: bool,
     /// A relationship, such as `#[belongs_to] user: BelongsTo<User>`, rather than a column.
-    pub is_relation: bool,
+    pub relation: Option<Relation>,
+}
+
+/// A relationship field: its attribute, such as `has_many`, the related model, such as `Post` in
+/// `HasMany<Post>`, and the related model's column that holds its key, when the attribute names one.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Relation {
+    pub kind: String,
+    pub related: Option<String>,
+    pub foreign_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,7 +107,7 @@ impl Field {
             nullable,
             has_default: field.attrs.iter().any(|attr| attr.path().is_ident("default")),
             hidden: is_token || ident == "PasswordHash" || field.attrs.iter().any(is_serde_skip),
-            is_relation: field.attrs.iter().any(is_relation),
+            relation: field.attrs.iter().find_map(|attr| relation(attr, ty)),
             name,
         })
     }
@@ -139,10 +148,38 @@ fn is_serde_skip(attr: &Attribute) -> bool {
             .any(|token| matches!(token.to_string().as_str(), "skip" | "skip_serializing"))
 }
 
-fn is_relation(attr: &Attribute) -> bool {
-    attr.path().get_ident().is_some_and(|ident| {
-        let ident = ident.to_string();
-        ident.starts_with("belongs_to") || ident.starts_with("has_") || ident.starts_with("morph")
+/// The relationship that `attr` declares on a field of type `ty`, such as `#[has_many(foreign_key =
+/// "reviewer_id")]` on `HasMany<Post>`.
+fn relation(attr: &Attribute, ty: &Type) -> Option<Relation> {
+    let kind = attr.path().get_ident()?.to_string();
+    if !(kind.starts_with("belongs_to") || kind.starts_with("has_") || kind.starts_with("morph")) {
+        return None;
+    }
+    let mut foreign_key = None;
+    if let syn::Meta::List(_) = &attr.meta {
+        let _ = attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("foreign_key") {
+                foreign_key = Some(meta.value()?.parse::<syn::LitStr>()?.value());
+            } else if meta.input.peek(syn::Token![=]) {
+                meta.value()?.parse::<syn::Expr>()?;
+            }
+            Ok(())
+        });
+    }
+    let related = match ty {
+        Type::Path(path) => path.path.segments.last().and_then(|segment| match &segment.arguments {
+            PathArguments::AngleBracketed(args) => args.args.iter().find_map(|arg| match arg {
+                GenericArgument::Type(related) => last_ident(related),
+                _ => None,
+            }),
+            _ => None,
+        }),
+        _ => None,
+    };
+    Some(Relation {
+        kind,
+        related,
+        foreign_key,
     })
 }
 
@@ -198,7 +235,14 @@ mod tests {
         let active = field(&user, "active");
         assert_eq!((active.kind, active.has_default), (Kind::Boolean, true));
         assert_eq!(field(&user, "tags").kind, Kind::Other);
-        assert!(field(&user, "team").is_relation);
+        assert_eq!(
+            field(&user, "team").relation,
+            Some(Relation {
+                kind: "belongs_to".into(),
+                related: Some("Team".into()),
+                foreign_key: None,
+            })
+        );
     }
 
     #[test]

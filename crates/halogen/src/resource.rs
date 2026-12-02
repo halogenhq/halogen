@@ -1,4 +1,4 @@
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, BulkOutcome};
 use crate::form::FieldAccess;
+use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::{self, Icon};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
 
@@ -40,7 +41,11 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// The pages receive a projection of each record rather than the whole model: a row struct that
 /// `#[halogen::resource]` generates, of the attributes that [`index_attributes`] and
 /// [`edit_attributes`] name.
-pub trait Resource<U>: Send + Sync + 'static {
+///
+/// A relation manager bound to its owner record is a resource of the related records too (see
+/// [`BoundRelation`](crate::relation_manager::BoundRelation)): its reads keep to the owner's related
+/// records, and its policy checks are the related resource's.
+pub trait Resource<U>: Send + Sync {
     fn slug(&self) -> &str;
     fn navigation_label(&self) -> &str;
     fn navigation_icon(&self) -> Option<Icon>;
@@ -201,6 +206,28 @@ pub trait Resource<U>: Send + Sync + 'static {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, BulkOutcome>;
+
+    /// The relation managers of the edit and View pages, in the order of their tabs.
+    fn relation_managers(&self) -> &[RelationManager<U>];
+
+    /// The record whose route key is `key`, as the owner of the relation managers of `page`: one of
+    /// the user's query scope, which the policy lets them `update` on the edit page and `view` on the
+    /// View page, as the page itself requires. A key outside the scope is a `404`, and a denial a
+    /// `403`.
+    fn owner<'a>(&'a self, user: &'a U, key: &'a str, page: RecordPage) -> BoxFuture<'a, Owner>;
+
+    /// `query`, a query of the resource's model, narrowed to the user's query scope, as a relation
+    /// manager of the model reads its records.
+    fn scope(&self, user: &U, query: ModelQuery) -> ModelQuery;
+
+    /// What the policy says of `ability` on `record`, a record of the resource's model, as a relation
+    /// manager of the model checks its records. A record of another model is a `500`.
+    fn access<'a>(
+        &'a self,
+        user: &'a U,
+        record: &'a (dyn Any + Send + Sync),
+        ability: RecordAbility,
+    ) -> BoxFuture<'a, Access>;
 }
 
 /// The table's actions as one user sees them, which [`Resource::table_actions_for`] returns.
@@ -508,6 +535,14 @@ impl TableQuery {
             }
         }
         table
+    }
+
+    /// The query of the table under `namespace` in `query`, such as a relation manager's
+    /// `?posts[search]=ann&posts[page]=2&posts[filter][status][]=draft` under `posts`, which keeps
+    /// the state of several tables on one page apart (see
+    /// [`scoped_query`](crate::relation_manager::scoped_query)).
+    pub fn parse_in(query: &str, namespace: &str) -> Self {
+        Self::parse(&scoped_query(query, namespace))
     }
 }
 

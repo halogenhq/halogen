@@ -1,0 +1,28 @@
+use halogen::Icon;
+use halogen::action::{AttachAction, CreateAction, DetachAction, EditAction};
+use halogen::form::{Form, TextInput};
+use halogen::relation_manager::{HeaderActions, RecordActions};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Post, Tag};
+
+/// A post's tags, under the post's edit page, which attaches existing tags, creates new ones and
+/// detaches them, keeping the tags themselves.
+#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = "name", icon = Icon::Tags)]
+impl TagsRelationManager {
+    fn form(form: Form<Tag>) -> Form<Tag> {
+        form.components((TextInput::new(Tag::name).required().max_length(255).unique(),))
+    }
+
+    fn table(table: Table<Tag>) -> Table<Tag> {
+        table.columns((TextColumn::new(Tag::name).sortable().searchable(),))
+    }
+
+    fn header_actions(actions: HeaderActions) -> HeaderActions {
+        actions.add::<CreateAction>().add::<AttachAction>()
+    }
+
+    fn record_actions(actions: RecordActions) -> RecordActions {
+        actions.add::<EditAction>().add::<DetachAction>()
+    }
+}
