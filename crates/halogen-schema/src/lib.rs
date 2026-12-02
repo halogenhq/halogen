@@ -3,8 +3,6 @@
 //! The builders in `halogen` produce these types, they travel to the browser as Inertia props, and
 //! `@halogenhq/react` renders them from the TypeScript generated into `packages/react/src/types/schema.gen.ts`.
 
-use std::fmt;
-
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
@@ -112,12 +110,6 @@ impl Operation {
             Self::Create => "create",
             Self::Edit => "edit",
         }
-    }
-}
-
-impl fmt::Display for Operation {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
     }
 }
 
