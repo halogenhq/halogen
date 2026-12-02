@@ -1,12 +1,15 @@
+use std::fmt::Display;
 use std::sync::Arc;
 
 use laravel::auth::{Ability, Authenticatable};
-use laravel::container::Registrar;
+use laravel::container::{Container, Registrar};
 use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
+use laravel::http::Request;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::i18n::{self, Translator};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, ActionItem};
 
@@ -21,7 +24,13 @@ pub struct Panel<U> {
     pub(crate) database_transactions: bool,
     pub(crate) access: BoxAbility<U>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
+    pub(crate) locale: &'static str,
+    pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
+    pub(crate) translator: Arc<Translator>,
 }
+
+/// Picks a request's locale from the request and its logged-in user.
+pub(crate) type BoxLocaleResolver<U> = Arc<dyn Fn(&Request, Option<&U>) -> Option<String> + Send + Sync>;
 
 impl<U: Authenticatable + Serialize> Panel<U> {
     /// Creates a panel that lets in the users the `access` policy method allows, such as
@@ -39,6 +48,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             database_transactions: false,
             access: BoxAbility::new(access),
             resources: Vec::new(),
+            locale: i18n::FALLBACK,
+            locale_resolver: None,
+            translator: Arc::default(),
         }
     }
 
@@ -80,6 +92,46 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Shows the panel in `locale`, a BCP 47 tag such as `vi` or `pt-BR`. It defaults to `en`, the
+    /// locale of the messages that Halogen ships; another needs its messages from
+    /// [`translations`](Self::translations), or the panel fails to boot. `<html lang dir>` follows the
+    /// locale, and the catalog's `layout.direction` message sets the direction, `ltr` or `rtl`.
+    pub fn locale(mut self, locale: &'static str) -> Self {
+        self.locale = locale;
+        self
+    }
+
+    /// Picks each request's locale, such as from the user's settings or the `Accept-Language`
+    /// header. A request whose locale is `None`, or has no messages, gets the panel's
+    /// [`locale`](Self::locale). A tag without messages of its own takes its language's, as `vi-VN`
+    /// takes `vi`'s.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
+    ///     .locale_using(|_request, user: Option<&User>| user.map(|user| user.locale.clone()))
+    /// ```
+    pub fn locale_using<F>(mut self, resolve: F) -> Self
+    where
+        F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
+    {
+        self.locale_resolver = Some(Arc::new(resolve));
+        self
+    }
+
+    /// Adds `locale`'s messages, or rewords some of Halogen's: a JSON object from the keys of
+    /// Halogen's `en` catalog to messages, such as `{ "resources.created": "Đã tạo." }`. A key
+    /// that the object leaves out keeps its `en` message. Pass `en` to reword the English messages.
+    ///
+    /// # Panics
+    ///
+    /// When `locale` isn't a language tag, or `json` isn't an object of strings, or names a key that
+    /// Halogen has no message for, so that a misspelt key fails at boot.
+    pub fn translations(mut self, locale: &str, json: &str) -> Self {
+        Arc::make_mut(&mut self.translator).add(locale, json);
+        self
+    }
+
     /// Adds a resource.
     ///
     /// # Panics
@@ -98,6 +150,27 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         }
         self.resources.push(Arc::new(resource));
         self
+    }
+
+    /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
+    pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
+        i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
+    }
+
+    /// The locale of `request`: the one that [`locale_using`](Self::locale_using) picks, when it has
+    /// messages, or else the panel's.
+    pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str>
+    where
+        U: Authenticatable,
+    {
+        if let Some(resolve) = &self.locale_resolver {
+            let user = request.user::<U>().await?;
+            if let Some(locale) = resolve(request, user.as_ref()).and_then(|locale| self.translator.negotiate(&locale))
+            {
+                return Ok(locale);
+            }
+        }
+        Ok(self.translator.negotiate(self.locale).unwrap_or(i18n::FALLBACK))
     }
 
     pub(crate) fn url(&self, path: &str) -> String {
@@ -140,6 +213,10 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         let panel = self.clone();
         app.routing().routes(move |route| crate::routes::routes(route, &panel));
     }
+
+    async fn boot(&self, _app: &Container) -> laravel::Result<()> {
+        self.translator.panel_locale(self.locale).map(drop)
+    }
 }
 
 /// Registers Halogen's commands, `halogen:install` and `make:halogen-resource`, without a panel. Add
@@ -163,6 +240,9 @@ impl<U> Clone for Panel<U> {
             database_transactions: self.database_transactions,
             access: self.access.clone(),
             resources: self.resources.clone(),
+            locale: self.locale,
+            locale_resolver: self.locale_resolver.clone(),
+            translator: Arc::clone(&self.translator),
         }
     }
 }

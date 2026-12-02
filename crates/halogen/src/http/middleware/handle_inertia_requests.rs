@@ -1,10 +1,12 @@
+use std::sync::Arc;
+
 use laravel::http::Request;
 use laravel::inertia::{self, Config, Props, RootPage, props};
 use laravel::view::Html;
 use serde_json::{Value, json};
 
 use crate::http::PanelUser;
-use crate::{Panel, schema};
+use crate::{Panel, i18n, schema};
 
 pub struct HandleInertiaRequests<U>(pub Panel<U>);
 
@@ -23,15 +25,21 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             Some(user) => self.navigation(user).await?,
             None => Vec::new(),
         };
+        let locale = i18n::locale();
+        // The browser keeps the catalog until the locale or a message changes.
+        let catalog_key = format!("halogen.translations.{locale}.{:016x}", self.0.translator.version());
+        let (translator, catalog_locale) = (Arc::clone(&self.0.translator), locale.clone());
         let panel = schema::Panel {
             path: self.0.path.into(),
             brand_name: self.0.brand_name.into(),
             login_field: U::LOGIN_FIELD.into(),
+            locale,
             navigation,
         };
         let user = user.as_ref().map(panel_user).transpose()?;
         Ok(props! {
             panel,
+            translations => inertia::lazy(async move || translator.catalog(&catalog_locale)).once_as(catalog_key),
             auth => json!({ "user": user }),
         })
     }

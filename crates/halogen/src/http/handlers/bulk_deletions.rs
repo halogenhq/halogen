@@ -37,11 +37,9 @@ pub async fn store<U: PanelUser>(
         let query = TableQuery::parse(request.uri().query().unwrap_or_default());
         let keys = resource.matching_keys(&user, query, MAX_BULK_DELETIONS + 1).await?;
         if keys.len() as u64 > MAX_BULK_DELETIONS {
-            Notification::new(format!(
-                "Select at most {MAX_BULK_DELETIONS} records to delete at once."
-            ))
-            .status(Status::Danger)
-            .send()?;
+            Notification::new(panel.trans("bulk_deletions.too_many", &[("max", &MAX_BULK_DELETIONS)]))
+                .status(Status::Danger)
+                .send()?;
             return Ok(Redirect::back());
         }
         keys
@@ -55,25 +53,13 @@ pub async fn store<U: PanelUser>(
     } else {
         Status::Success
     };
-    Notification::new(summary(deleted, skipped)).status(status).send()?;
+    let summary = match skipped {
+        0 => panel.trans("bulk_deletions.deleted", &[("deleted", &deleted)]),
+        _ => panel.trans(
+            "bulk_deletions.deleted_and_skipped",
+            &[("deleted", &deleted), ("skipped", &skipped)],
+        ),
+    };
+    Notification::new(summary).status(status).send()?;
     Ok(Redirect::back())
-}
-
-fn summary(deleted: u64, skipped: u64) -> String {
-    match skipped {
-        0 => format!("Deleted {deleted}."),
-        _ => format!("Deleted {deleted}, skipped {skipped}."),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn summarizes_what_was_deleted_and_skipped() {
-        assert_eq!(summary(4, 0), "Deleted 4.");
-        assert_eq!(summary(4, 1), "Deleted 4, skipped 1.");
-        assert_eq!(summary(0, 2), "Deleted 0, skipped 2.");
-    }
 }

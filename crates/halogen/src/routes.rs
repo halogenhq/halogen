@@ -9,12 +9,13 @@ use laravel::session::StartSession;
 use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::{auth, bulk_deletions, dashboard, field_options, resources};
-use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated};
+use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated, SetLocale};
 
 pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let web = MiddlewareGroup::new()
         .with(EncryptCookies::default())
         .with(StartSession)
+        .with(SetLocale(panel.clone()))
         .with(PreventRequestForgery::new())
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())));
     let head = Head::new()
