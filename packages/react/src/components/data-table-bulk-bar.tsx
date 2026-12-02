@@ -4,7 +4,7 @@ import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
-import { isCursorPaginator } from '@/components/data-table-pagination';
+import { recordsTotal } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
@@ -60,7 +60,7 @@ const NO_STATE: RecordActionState = {};
 
 /**
  * The selection's count and the table's bulk actions, with the banner that extends a selected page to every matching
- * record. The server runs an action record by record, skipping those it doesn't allow, and flashes how many it ran
+ * record, unless the table selects the current page only or more records match than it may select. The server runs an action record by record, skipping those it doesn't allow, and flashes how many it ran
  * on and skipped.
  */
 export function DataTableBulkBar({ table, selection, resource, records, query, base, runner, onDeselected }: Props) {
@@ -68,7 +68,7 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
     const plural = new Intl.PluralRules(usePage().props.panel.locale);
     const { allMatching, setAllMatching, clear } = selection;
     const selected = table.getSelectedRowIds();
-    const total = isCursorPaginator(records) ? null : records.total;
+    const total = recordsTotal(records);
     const count = allMatching && total !== null ? total : selected.length;
     // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.
     const label = (count: number) =>
@@ -111,7 +111,15 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
     };
 
     const pageCount = records.data.length;
-    const canSelectAll = !allMatching && total !== null && total > pageCount && table.getIsAllPageRowsSelected();
+    // The banner offers every matching record only when a bulk action may run on that many.
+    const { selectCurrentPageOnly, maxSelectableRecords } = resource.table;
+    const canSelectAll =
+        !allMatching &&
+        !selectCurrentPageOnly &&
+        total !== null &&
+        total > pageCount &&
+        total <= maxSelectableRecords &&
+        table.getIsAllPageRowsSelected();
 
     return (
         <div className="flex flex-col gap-2">

@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { isPanelUrl } from '@/components/actions/action-trigger';
-import { DataTablePagination, isCursorPaginator } from '@/components/data-table-pagination';
+import { DataTablePagination, isCursorPaginator, recordsTotal } from '@/components/data-table-pagination';
 import { TableFilters } from '@/components/filters/table-filters';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { DataTableBulkBar, SelectPageCheckbox, SelectRowCheckbox } from '@/components/data-table-bulk-bar';
@@ -227,9 +227,8 @@ export function DataTable({
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
-    const cursored = isCursorPaginator(records);
     const pagination: PaginationState = {
-        pageIndex: cursored ? 0 : records.current_page - 1,
+        pageIndex: isCursorPaginator(records) ? 0 : records.current_page - 1,
         pageSize: records.per_page,
     };
 
@@ -245,7 +244,7 @@ export function DataTable({
         // With a default sort, a list the user stops sorting is sorted by default again, so the toggle only
         // flips the direction.
         enableSortingRemoval: !resource.table.defaultSort,
-        rowCount: cursored ? undefined : records.total,
+        rowCount: recordsTotal(records) ?? undefined,
         state: { sorting, pagination, columnVisibility, rowSelection: selection.rowSelection },
         onSortingChange: (updater) => {
             const [next] = functionalUpdate(updater, sorting);
@@ -396,7 +395,7 @@ export function DataTable({
                 </Table>
             </div>
 
-            <DataTablePagination records={records} onChange={visit} />
+            <DataTablePagination records={records} options={resource.table.paginationPageOptions} onChange={visit} />
 
             {runner.modal}
         </div>

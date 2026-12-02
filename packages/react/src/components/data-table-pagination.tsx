@@ -2,77 +2,144 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
-import type { CursorPaginator, Paginator } from '@/types';
-
-/** The page sizes of the selector, as `halogen::table::PER_PAGE_OPTIONS`. The server caps any size at 100. */
-const PER_PAGE_OPTIONS = [10, 25, 50, 100];
+import type { CursorPaginator, Paginator, PaginatorLink, Records, ResourceRecord } from '@/types';
 
 /** The query-string changes of a page visit. `undefined` drops a parameter. */
 type PaginationChanges = { page?: number; per_page?: number; cursor?: string };
 
-type Props<T> = {
-    records: Paginator<T> | CursorPaginator<T>;
+type Props = {
+    records: Records;
+    /** The page sizes that the table offers, `paginationPageOptions` in its schema. */
+    options: number[];
     onChange: (changes: PaginationChanges) => void;
 };
 
-export function isCursorPaginator<T>(records: Paginator<T> | CursorPaginator<T>): records is CursorPaginator<T> {
+export function isCursorPaginator(records: Records): records is CursorPaginator<ResourceRecord> {
     return 'next_cursor' in records;
 }
 
-export function DataTablePagination<T>({ records, onChange }: Props<T>) {
+/** The number of records across every page, which only a numbered paginator with a total knows. */
+export function recordsTotal(records: Records): number | null {
+    return 'total' in records ? records.total : null;
+}
+
+export function DataTablePagination({ records, options, onChange }: Props) {
     const t = useTranslator();
-    const sizes = [...new Set([...PER_PAGE_OPTIONS, records.per_page])].sort((a, b) => a - b);
-    const items = sizes.map((size) => ({ value: String(size), label: String(size) }));
+    const items = options.map((size) => ({ value: String(size), label: String(size) }));
 
     let summary: string;
     let previous: PaginationChanges | null;
     let next: PaginationChanges | null;
-    let position: string | null = null;
+    let numbered: Paginator<ResourceRecord> | null = null;
     if (isCursorPaginator(records)) {
         const count = records.data.length;
         summary = count ? t('table.pagination.results', { count }) : t('table.pagination.empty');
         previous = records.prev_cursor ? { cursor: records.prev_cursor } : null;
         next = records.next_cursor ? { cursor: records.next_cursor } : null;
-    } else {
+    } else if ('total' in records) {
+        numbered = records;
         summary = records.total
             ? t('table.pagination.range', { from: records.from ?? 0, to: records.to ?? 0, count: records.total })
             : t('table.pagination.empty');
         previous = records.current_page > 1 ? { page: records.current_page - 1 } : null;
         next = records.current_page < records.last_page ? { page: records.current_page + 1 } : null;
-        position = t('table.pagination.page', { page: records.current_page, pages: Math.max(records.last_page, 1) });
+    } else {
+        summary = records.from
+            ? t('table.pagination.simple_range', { from: records.from, to: records.to ?? records.from })
+            : t('table.pagination.empty');
+        previous = records.current_page > 1 ? { page: records.current_page - 1 } : null;
+        next = records.next_page_url ? { page: records.current_page + 1 } : null;
     }
 
     return (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span>{summary}</span>
             <div className="flex flex-wrap items-center gap-2">
-                <span>{t('table.pagination.per_page')}</span>
-                <Select
-                    items={items}
-                    value={String(records.per_page)}
-                    onValueChange={(value) => onChange({ per_page: Number(value), page: undefined, cursor: undefined })}
-                >
-                    <SelectTrigger aria-label={t('table.pagination.per_page')} size="sm" className="w-18">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {items.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                <Button variant="outline" size="sm" disabled={!previous} onClick={() => previous && onChange(previous)}>
-                    <ChevronLeftIcon />
-                    {t('table.pagination.previous')}
-                </Button>
-                {position && <span>{position}</span>}
-                <Button variant="outline" size="sm" disabled={!next} onClick={() => next && onChange(next)}>
-                    {t('table.pagination.next')}
-                    <ChevronRightIcon />
-                </Button>
+                {items.length > 1 && (
+                    <>
+                        <span>{t('table.pagination.per_page')}</span>
+                        <Select
+                            items={items}
+                            value={String(records.per_page)}
+                            onValueChange={(value) =>
+                                onChange({ per_page: Number(value), page: undefined, cursor: undefined })
+                            }
+                        >
+                            <SelectTrigger aria-label={t('table.pagination.per_page')} size="sm" className="w-18">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {items.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </>
+                )}
+                <nav aria-label={t('table.pagination.label')} className="flex items-center gap-1">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!previous}
+                        onClick={() => previous && onChange(previous)}
+                    >
+                        <ChevronLeftIcon />
+                        {t('table.pagination.previous')}
+                    </Button>
+                    {numbered && (
+                        <>
+                            <span className="px-1 sm:hidden">
+                                {t('table.pagination.page', {
+                                    page: numbered.current_page,
+                                    pages: Math.max(numbered.last_page, 1),
+                                })}
+                            </span>
+                            <PageLinks links={numbered.links} onChange={onChange} />
+                        </>
+                    )}
+                    <Button variant="outline" size="sm" disabled={!next} onClick={() => next && onChange(next)}>
+                        {t('table.pagination.next')}
+                        <ChevronRightIcon />
+                    </Button>
+                </nav>
             </div>
         </div>
+    );
+}
+
+/**
+ * A button for each page that the paginator's `links` list, with an ellipsis for the pages it leaves out, from `sm`
+ * up. The first and last links are the previous and next pages, which have their own buttons.
+ */
+function PageLinks({ links, onChange }: { links: PaginatorLink[]; onChange: (changes: PaginationChanges) => void }) {
+    const t = useTranslator();
+    return (
+        <ul className="hidden items-center gap-1 sm:flex">
+            {links.slice(1, -1).map((link, index) => {
+                const page = link.page;
+                return (
+                    <li key={page ?? `gap-${index}`}>
+                        {page ? (
+                            <Button
+                                variant={link.active ? 'default' : 'ghost'}
+                                size="sm"
+                                className="min-w-8"
+                                aria-label={t('table.pagination.go_to_page', { page })}
+                                aria-current={link.active ? 'page' : undefined}
+                                onClick={() => !link.active && onChange({ page })}
+                            >
+                                {page}
+                            </Button>
+                        ) : (
+                            <span aria-hidden="true" className="px-1">
+                                …
+                            </span>
+                        )}
+                    </li>
+                );
+            })}
+        </ul>
     );
 }

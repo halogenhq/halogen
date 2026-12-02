@@ -16,7 +16,7 @@ pub use filter::{Constraint, Filter, FilterValue, MAX_FILTER_VALUES};
 pub use filters::query_filter::QueryFilter;
 pub use filters::select_filter::{MAX_RELATIONSHIP_OPTIONS, SelectFilter, option_text};
 pub use filters::ternary_filter::TernaryFilter;
-pub use pagination::{MAX_PER_PAGE, PER_PAGE_OPTIONS, PaginationMode};
+pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
 
 pub use crate::model_column::{RelationKey, RelationValue};
 pub use crate::schema::{Alignment, Breakpoint};
@@ -35,6 +35,7 @@ use serde_json::{Map, Value};
 
 use crate::form::{list, tuples};
 use crate::{ModelColumn, TableQuery, schema};
+use pagination::Pagination;
 
 /// A column of a `Table<M>`.
 #[diagnostic::on_unimplemented(
@@ -140,7 +141,7 @@ pub struct Table<M> {
     searched_columns: Vec<&'static str>,
     split_search_terms: bool,
     filters: Vec<Arc<dyn TableFilter<M>>>,
-    pagination_mode: PaginationMode,
+    pagination: Pagination,
     default_sort: Option<(&'static str, SortDirection)>,
     record_url: RowLink<M>,
     create_another: bool,
@@ -192,7 +193,7 @@ impl<M: 'static> Table<M> {
             searched_columns: Vec::new(),
             split_search_terms: true,
             filters: Vec::new(),
-            pagination_mode: PaginationMode::Default,
+            pagination: Pagination::default(),
             default_sort: None,
             record_url: RowLink::Page,
             create_another: true,
@@ -260,7 +261,7 @@ impl<M: 'static> Table<M> {
             searched_columns: self.searched_columns.clone(),
             split_search_terms: self.split_search_terms,
             filters: self.filters.clone(),
-            pagination_mode: self.pagination_mode,
+            pagination: self.pagination.clone(),
             default_sort: self.default_sort,
             record_url: self.record_url.clone(),
             create_another: self.create_another,
@@ -504,6 +505,10 @@ impl<M: 'static> Table<M> {
                 }),
             create_another: self.create_another,
             searchable: !self.searchable_columns().is_empty(),
+            pagination_page_options: self.pagination_page_options().to_vec(),
+            default_pagination_page_option: self.default_per_page(),
+            max_selectable_records: self.pagination.max_selectable_records,
+            select_current_page_only: self.pagination.select_current_page_only,
             ..schema::Table::default()
         }
     }

@@ -734,45 +734,65 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 }
                 let per_page = table.per_page(query.per_page);
                 // The framework serializes the paginator, around the projected records.
-                match table.pagination_mode() {
+                let (records, (can, record_urls, record_actions, bulk_actions)) = match table.pagination_mode() {
                     ::halogen::table::PaginationMode::Default => {
-                        let mut page = numbered_page(&builder, per_page, query.page).await?;
-                        if page.current_page() > page.last_page() {
-                            page = numbered_page(&builder, per_page, ::core::option::Option::Some(page.last_page())).await?;
-                        }
-                        let (rows, can, record_urls, record_actions, bulk_actions) =
-                            rows(user, table, resource, page.items(), &shown, row).await?;
+                        let page = numbered_page(&builder, per_page, query.page).await?;
+                        let (rows, states) = rows(user, table, resource, page.items(), &shown, row).await?;
                         let mut rows = rows.into_iter();
-                        ::core::result::Result::Ok(::halogen::IndexRecords {
-                            records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
-                            can,
-                            record_urls,
-                            record_actions,
-                            bulk_actions,
-                        })
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
+                    }
+                    ::halogen::table::PaginationMode::Simple => {
+                        let page = simple_page(&builder, per_page, query.page).await?;
+                        let (rows, states) = rows(user, table, resource, page.items(), &shown, row).await?;
+                        let mut rows = rows.into_iter();
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
                     }
                     ::halogen::table::PaginationMode::Cursor => {
                         let page = cursor_page(builder, per_page).await?;
-                        let (rows, can, record_urls, record_actions, bulk_actions) =
-                            rows(user, table, resource, page.items(), &shown, row).await?;
+                        let (rows, states) = rows(user, table, resource, page.items(), &shown, row).await?;
                         let mut rows = rows.into_iter();
-                        ::core::result::Result::Ok(::halogen::IndexRecords {
-                            records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
-                            can,
-                            record_urls,
-                            record_actions,
-                            bulk_actions,
-                        })
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
                     }
-                }
+                };
+                ::core::result::Result::Ok(::halogen::IndexRecords {
+                    records,
+                    can,
+                    record_urls,
+                    record_actions,
+                    bulk_actions,
+                })
             }
 
+            /// Page `page` of the records, or the last page for a page past it. The last page's rows
+            /// are then fetched by themselves, so that the records are counted once.
             async fn numbered_page(
                 builder: &::laravel::db::Builder<ResourceModel>,
                 per_page: u64,
                 page: ::core::option::Option<u64>,
             ) -> ::laravel::Result<::laravel::pagination::Paginator<ResourceModel>> {
-                builder.paginate(per_page).page(page).await
+                let page: ::laravel::pagination::Paginator<ResourceModel> = builder.paginate(per_page).page(page).await?;
+                let (last, total) = (page.last_page(), page.total());
+                if page.current_page() <= last {
+                    return ::core::result::Result::Ok(page);
+                }
+                let items = if total == 0 {
+                    ::std::vec::Vec::new()
+                } else {
+                    ::core::clone::Clone::clone(builder)
+                        .offset((last - 1) * per_page)
+                        .limit(per_page)
+                        .get()
+                        .await?
+                };
+                ::core::result::Result::Ok(::laravel::pagination::Paginator::new(items, total, per_page, last))
+            }
+
+            async fn simple_page(
+                builder: &::laravel::db::Builder<ResourceModel>,
+                per_page: u64,
+                page: ::core::option::Option<u64>,
+            ) -> ::laravel::Result<::laravel::pagination::SimplePaginator<ResourceModel>> {
+                builder.simple_paginate(per_page).page(page).await
             }
 
             async fn cursor_page(
@@ -794,13 +814,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 row: impl Fn(&ResourceModel, Value) -> #index_row,
             ) -> ::laravel::Result<(
                 ::std::vec::Vec<#index_row>,
-                ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
-                ::std::collections::BTreeMap<::std::string::String, ::core::option::Option<::std::string::String>>,
-                ::std::collections::BTreeMap<
-                    ::std::string::String,
-                    ::std::collections::BTreeMap<::std::string::String, ::halogen::schema::RecordActionState>,
-                >,
-                ::std::collections::BTreeMap<::std::string::String, ::std::vec::Vec<::std::string::String>>,
+                (
+                    ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
+                    ::std::collections::BTreeMap<::std::string::String, ::core::option::Option<::std::string::String>>,
+                    ::std::collections::BTreeMap<
+                        ::std::string::String,
+                        ::std::collections::BTreeMap<::std::string::String, ::halogen::schema::RecordActionState>,
+                    >,
+                    ::std::collections::BTreeMap<::std::string::String, ::std::vec::Vec<::std::string::String>>,
+                ),
             )> {
                 let mut rows = ::std::vec::Vec::with_capacity(records.len());
                 let mut can = ::std::collections::BTreeMap::new();
@@ -830,7 +852,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     can.insert(key, abilities(user, model).await?);
                     rows.push(row(model, record));
                 }
-                ::core::result::Result::Ok((rows, can, urls, states, bulk))
+                ::core::result::Result::Ok((rows, (can, urls, states, bulk)))
             }
 
             /// What the user may do to the record: `view`, `update` and `delete`, as the policy allows.
