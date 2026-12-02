@@ -39,3 +39,26 @@ impl<M> Toggle<M> {
 }
 
 field!(Toggle);
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::form::FormComponent;
+    use crate::model_column::fixtures::Post;
+
+    #[test]
+    fn a_toggle_starts_off_unless_it_has_a_default() {
+        let off = Toggle::new(Post::PUBLISHED);
+        assert_eq!(off.field.default_value(), Some(&json!(false)));
+        assert!(!off.field.is_nullable());
+        assert!(off.field.rules().is_empty());
+
+        let on = Toggle::new(Post::PUBLISHED).default(true).label("Live");
+        assert_eq!(
+            serde_json::to_value(FormComponent::<Post>::to_schema(&on)).unwrap(),
+            json!({ "component": "Toggle", "name": "published", "label": "Live", "required": false, "default": true })
+        );
+    }
+}
