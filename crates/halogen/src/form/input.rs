@@ -10,6 +10,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use sqlx::types::Json;
 
+use super::fields::relation::{add_invalid_choice, attached};
 use super::{Form, Operation};
 use crate::Resource;
 use crate::http::precognition::Precognition;
@@ -37,12 +38,12 @@ pub trait FormValue: Send + 'static {
 }
 
 /// A column type that holds a list: a JSON column such as `Json<Vec<String>>`, or a `Vec`, or an
-/// `Option` of one. A multiple select writes it, `TextColumn::list` shows its items one per line and
-/// `ImageColumn::stacked` overlaps its images.
+/// `Option` of one. A multiple select and a checkbox list write it, `TextColumn::list` shows its items
+/// one per line and `ImageColumn::stacked` overlaps its images.
 #[diagnostic::on_unimplemented(
     message = "a list modifier can't take a column of type `{Self}`",
     label = "this column isn't a list",
-    note = "`Select::multiple`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value"
+    note = "`Select::multiple`, `CheckboxList::new`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value"
 )]
 pub trait List: FormValue {}
 
@@ -312,11 +313,13 @@ impl FormInput {
         Ok(input)
     }
 
-    /// Checks that each relationship select that the input writes chooses a record that the
-    /// related model's resource gives `user`, in its query scope. `relationships` names each
-    /// select's column with its related model's title column, and `related` the resources of the
-    /// related models, by column. A select without a resource in `related`, a null value, and on an
-    /// update, the value that `record` already holds, aren't checked.
+    /// Checks that each relationship field that the input writes chooses records that the related
+    /// model's resource gives `user`, in its query scope. `relationships` names each field with its
+    /// related model's title column, and `related` the resources of the related models, by field. A
+    /// field without a resource in `related`, a null value, and on an update, the value that
+    /// `record` already holds, aren't checked. A `#[belongs_to_many]` field's value is a list, whose
+    /// keys that `record` doesn't link yet are checked, and only for a user whom the resource allows
+    /// to `view_any`.
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field. It is the save's last check before it writes, so a Precognition request stops here
@@ -337,23 +340,43 @@ impl FormInput {
             ) else {
                 continue;
             };
-            let current = record.and_then(|record| record.get(field)).and_then(option_text);
-            if current.is_some_and(|current| option_text(value) == Some(current)) {
-                continue;
-            }
-            if resource.record_option(user, title, value).await?.is_none() {
-                let label = form
-                    .fields()
-                    .find(|candidate| candidate.name() == field)
-                    .map(|field| field.field_rules().attribute(&field.label()))
-                    .unwrap_or_default();
-                errors.add(field, format!("The selected {label} is invalid."));
+            let stored = record.and_then(|record| record.get(field));
+            let allowed = match value {
+                Value::Array(_) => match attached(value, stored) {
+                    Some(keys) if keys.is_empty() => true,
+                    Some(keys) if resource.can_view_any(user).await? => {
+                        let mut found = true;
+                        for key in keys {
+                            found &= resource
+                                .record_option(user, title, &Value::String(key))
+                                .await?
+                                .is_some();
+                        }
+                        found
+                    }
+                    _ => false,
+                },
+                value => {
+                    let current = stored.and_then(option_text);
+                    current.is_some_and(|current| option_text(value) == Some(current))
+                        || resource.record_option(user, title, value).await?.is_some()
+                }
+            };
+            if !allowed {
+                add_invalid_choice(&mut errors, form, field);
             }
         }
         if !errors.is_empty() {
             return Err(errors.into());
         }
         Precognition::stop()
+    }
+
+    /// The keys that the `#[belongs_to_many]` field `field` adds to those that `record`, the JSON of
+    /// the record being edited with the keys it links, holds: all of its keys on create. None when
+    /// the input doesn't write the field, or its value isn't a list of keys.
+    pub fn attached(&self, field: &str, record: Option<&Map<String, Value>>) -> Option<Vec<String>> {
+        attached(self.values.get(field)?, record.and_then(|record| record.get(field)))
     }
 
     /// The decoded value of `field`. `None` when it wasn't sent, or when it doesn't decode, which

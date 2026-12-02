@@ -8,9 +8,9 @@ import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore, type FormEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { recordUrl } from '@/lib/record';
-import { isBuiltin, isLayout, type AnyComponent, type Resource, type ResourceRecord } from '@/types';
+import { isBuiltin, isLayout, type AnyComponent, type OptionLabels, type Resource, type ResourceRecord } from '@/types';
 
-type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: Record<string, string> };
+type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: OptionLabels };
 
 /** The name of the submit button that creates the record and returns to a blank create form. */
 const ANOTHER = 'another';

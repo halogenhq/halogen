@@ -1,6 +1,7 @@
 //! Form fields, one module per field type.
 
 pub(super) mod checkbox;
+pub(super) mod checkbox_list;
 pub(super) mod color_picker;
 pub(super) mod date_time_picker;
 pub(super) mod hidden;

@@ -84,6 +84,8 @@
     "forms.fields.key_value.add": "Add row",
     "forms.fields.key_value.remove": "Delete row",
     "forms.fields.color.pick": "Pick a color",
+    "forms.fields.checkbox_list.select_all": "Select all",
+    "forms.fields.checkbox_list.deselect_all": "Deselect all",
     "forms.callout.statuses.success": "Success:",
     "forms.callout.statuses.warning": "Warning:",
     "forms.callout.statuses.danger": "Error:",

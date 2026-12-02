@@ -1,11 +1,17 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
-import type { Panel, PanelUser, RecordActionState } from './schema.gen';
+import type { Panel, PanelUser, RecordActionState, SelectOption } from './schema.gen';
 
 export * from './components';
 export * from './schema.gen';
 
 export type ResourceRecord = Record<string, unknown>;
+
+/**
+ * The labels of the records that a record's relationship fields have chosen, by field, which the edit and View pages
+ * preload: a `belongs_to_many` field's as the options of its records.
+ */
+export type OptionLabels = Record<string, string | SelectOption[]>;
 
 /**
  * The props of a field in `components/fields`, which a plugin's field also takes: its built-in's props, its value in

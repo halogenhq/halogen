@@ -433,6 +433,8 @@ pub(crate) mod fixtures {
 
     pub struct Comment;
 
+    pub struct Tag;
+
     pub struct Column<T, M = Post>(&'static str, PhantomData<fn() -> (T, M)>);
 
     impl<T, M> ModelColumn<M> for Column<T, M> {
@@ -463,10 +465,18 @@ pub(crate) mod fixtures {
         pub fn comments(&self) -> Query<Comment> {
             Query(PhantomData)
         }
+
+        pub fn tags(&self) -> Query<Tag> {
+            Query(PhantomData)
+        }
     }
 
     impl User {
         pub const NAME: Column<String, User> = Column("name", PhantomData);
+    }
+
+    impl Tag {
+        pub const NAME: Column<String, Tag> = Column("name", PhantomData);
     }
 
     impl Comment {

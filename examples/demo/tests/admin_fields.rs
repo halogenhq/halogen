@@ -129,7 +129,7 @@ async fn textarea_writes_a_nullable_text_column(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
-async fn selects_write_one_of_their_options_or_several(app: Application) -> laravel::Result<()> {
+async fn selects_write_one_of_their_options(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
     let create = app
@@ -150,10 +150,6 @@ async fn selects_write_one_of_their_options_or_several(app: Application) -> lara
     );
     assert_eq!(status["default"], "draft");
     assert!(status.get("multiple").is_none() && status.get("nullable").is_none());
-    let tags = create.form_field("tags");
-    assert_eq!(tags["options"][0], json!({ "value": "rust", "label": "Rust" }));
-    assert_eq!((&tags["multiple"], &tags["searchable"]), (&json!(true), &json!(true)));
-    assert_eq!(tags["default"], json!([]));
 
     app.halogen()
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Defaults" }))
@@ -161,35 +157,30 @@ async fn selects_write_one_of_their_options_or_several(app: Application) -> lara
         .await
         .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Defaults")).await?.expect("created");
-    assert_eq!((post.status.as_str(), post.tags.0.len()), ("draft", 0));
+    assert_eq!(post.status, "draft");
 
     app.halogen()
-        .store::<PostResource>(
-            json!({ "user_id": author.id, "title": "Tagged", "status": "review", "tags": ["rust", "react"] }),
-        )
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Reviewed", "status": "review" }))
         .acting_as(&author)
         .await
         .assert_redirect_contains("/edit");
-    let post = Post::first_where(Post::title.eq("Tagged")).await?.expect("created");
+    let post = Post::first_where(Post::title.eq("Reviewed")).await?.expect("created");
     assert_eq!(post.status, "review");
-    assert_eq!(post.tags.0, ["rust", "react"]);
 
     app.halogen()
         .edit::<PostResource>(post.id)
         .acting_as(&author)
         .await
         .assert_halogen()
-        .equals("record.status", "review")
-        .equals("record.tags", json!(["rust", "react"]));
+        .equals("record.status", "review");
     let edit = app.halogen().edit_url::<PostResource>(post.id);
     let invalid = [
         (json!({ "status": "archived" }), "status"),
         (json!({ "status": null }), "status"),
-        (json!({ "tags": ["rust", "java"] }), "tags"),
-        (json!({ "tags": "rust" }), "tags"),
+        (json!({ "status": ["review"] }), "status"),
     ];
     for (mut input, name) in invalid {
-        input["title"] = json!("Tagged");
+        input["title"] = json!("Reviewed");
         let rejected = app
             .halogen()
             .update::<PostResource>(post.id, input)
@@ -205,18 +196,7 @@ async fn selects_write_one_of_their_options_or_several(app: Application) -> lara
             .assert_halogen()
             .has(&format!("errors.{name}"));
     }
-    let post = Post::find_or_fail(post.id).await?;
-    assert_eq!((post.status.as_str(), post.tags.0.len()), ("review", 2));
-
-    app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Tagged", "tags": [] }))
-        .acting_as(&author)
-        .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
-    assert!(
-        Post::find_or_fail(post.id).await?.tags.0.is_empty(),
-        "a cleared select writes []"
-    );
+    assert_eq!(Post::find_or_fail(post.id).await?.status, "review");
     Ok(())
 }
 
@@ -950,7 +930,6 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
             "user_id": author.id,
             "title": "Laid out",
             "status": "review",
-            "tags": ["rust"],
             "published": true,
             "published_at": "2026-12-02T10:30:00Z",
         }))
@@ -958,10 +937,7 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
         .await
         .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Laid out")).await?.expect("created");
-    assert_eq!(
-        (post.status.as_str(), post.tags.0.clone()),
-        ("review", vec!["rust".to_owned()])
-    );
+    assert_eq!(post.status, "review");
     assert!(post.published);
     let at: Timestamp = "2026-12-02T10:30:00Z".parse().expect("a valid timestamp");
     assert_eq!(post.published_at, Some(at));

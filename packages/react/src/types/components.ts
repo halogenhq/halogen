@@ -24,6 +24,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     KeyValue: true,
     ColorPicker: true,
     TimePicker: true,
+    CheckboxList: true,
     Fieldset: true,
     Group: true,
     Callout: true,
