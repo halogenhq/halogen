@@ -1,6 +1,6 @@
 # R2: Schema contract, before any new schema keys
 
-- **Status:** review
+- **Status:** done
 - **Effort:** 5.5 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (reserved keys, cache tags, row structs)
 
