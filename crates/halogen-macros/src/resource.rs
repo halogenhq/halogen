@@ -77,11 +77,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         columns: table_columns,
         relationships: table_relationships,
     } = bound_columns(model, table);
-    let create = write(
-        quote!(create),
-        quote!(ResourceModel::create()),
-        &columns,
-    );
+    let create = write(quote!(create), quote!(ResourceModel::create()), &columns);
     let update = write(quote!(update), quote!(record.update()), &columns);
     // The record a relationship chooses must exist, so that a bad key is a field error rather than
     // a foreign key violation or an orphan row.
