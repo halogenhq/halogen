@@ -2,10 +2,10 @@ import { Head, usePage } from '@inertiajs/react';
 import { HexagonIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import type { LayoutProps } from '@/types';
 
-type Props = { title: string; description?: string; children: ReactNode };
-
-export default function AuthLayout({ title, description, children }: Props) {
+/** The persistent layout of the login pages, which pass their title and description through `layout`. */
+export default function AuthLayout({ title, description, children }: LayoutProps & { children: ReactNode }) {
     const { panel } = usePage().props;
 
     return (
