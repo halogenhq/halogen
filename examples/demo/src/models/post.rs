@@ -30,6 +30,7 @@ pub struct Post {
     /// One of `public`, `members` and `private`: the post form's radio options.
     #[default]
     pub visibility: String,
+    pub starts_on: Option<civil::Date>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

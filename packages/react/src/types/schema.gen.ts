@@ -38,7 +38,7 @@ export type Operation = "create" | "edit";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "NumberInput" } & NumberInput | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "NumberInput" } & NumberInput | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "DatePicker" } & DatePicker;
 
 /**
  * The props every built-in field has.
@@ -460,6 +460,51 @@ options?: Array<SelectOption>,
  * Whether the options are laid out in a row rather than stacked.
  */
 inline?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
+
+/**
+ * A calendar date input. The wire carries the date as `YYYY-MM-DD`, which no time zone shifts.
+ */
+export type DatePicker = {
+/**
+ * The earliest date the input accepts, as `YYYY-MM-DD`.
+ */
+minDate?: string | null,
+/**
+ * The latest date the input accepts, as `YYYY-MM-DD`.
+ */
+maxDate?: string | null,
 /**
  * The column the field writes, which is also the input's key.
  */

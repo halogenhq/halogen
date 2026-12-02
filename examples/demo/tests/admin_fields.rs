@@ -703,3 +703,61 @@ async fn radios_write_one_of_their_options(app: Application) -> laravel::Result<
     assert_eq!(Post::find_or_fail(post.id).await?.visibility, "private");
     Ok(())
 }
+
+#[laravel::test]
+async fn date_pickers_write_dates_within_their_bounds(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let starts = create.form_field("starts_on");
+    assert_eq!(starts["component"], "DatePicker");
+    assert_eq!(starts["minDate"], "2020-01-01");
+    assert_eq!(starts["required"], false);
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Starting", "starts_on": "2026-12-02" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Starting")).await?.expect("created");
+    assert_eq!(post.starts_on, Some(civil::date(2026, 12, 2)));
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.starts_on", "2026-12-02");
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let invalid = [
+        ("2019-12-31", "after or equal to 2020-01-01"),
+        ("2026-02-30", "valid date"),
+        ("2026-12-02T00:00:00Z", "valid date"),
+    ];
+    for (starts_on, message) in invalid {
+        app.halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Starting", "starts_on": starts_on }))
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await
+            .assert_redirect_back_with_errors(&["starts_on"])
+            .assert_invalid_messages(&[("starts_on", message)]);
+    }
+    assert_eq!(
+        Post::find_or_fail(post.id).await?.starts_on,
+        Some(civil::date(2026, 12, 2))
+    );
+
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Starting", "starts_on": null }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(post.id).await?.starts_on, None);
+    Ok(())
+}

@@ -8,6 +8,7 @@ pub mod rules;
 pub use field::Field;
 pub(crate) use field::field;
 pub use fields::checkbox::Checkbox;
+pub use fields::date_picker::DatePicker;
 pub use fields::date_time_picker::DateTimePicker;
 pub use fields::number_input::NumberInput;
 pub use fields::radio::Radio;
