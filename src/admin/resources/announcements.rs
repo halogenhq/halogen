@@ -1,4 +1,4 @@
-use halogen::form::{DateTimePicker, Form, Radio, TextInput, Toggle, field};
+use halogen::form::{DateTimePicker, Form, Radio, RuleKind, TextInput, Toggle, field};
 use halogen::table::{IconColumn, SortDirection, Table, TextColumn};
 use halogen::{Color, Icon};
 
@@ -17,10 +17,17 @@ use crate::models::{Announcement, AnnouncementPolicy};
 impl AnnouncementResource {
     /// The create page starts with the defaults of `audience` and `pinned`, which disable `team`
     /// and require `pinned_until`. A create that leaves them out gets the same defaults, so the
-    /// same conditions hold.
+    /// same conditions hold. A title that an announcement to everyone has is taken.
     fn form(form: Form<Announcement>) -> Form<Announcement> {
         form.components((
-            TextInput::new(Announcement::title).required().max_length(255),
+            TextInput::new(Announcement::title)
+                .required()
+                .max_length(255)
+                .unique_where(|rule| rule.filter(Announcement::audience.eq("everyone")))
+                .validation_message(
+                    RuleKind::Unique,
+                    "An announcement to everyone already has this :attribute.",
+                ),
             Radio::new(Announcement::audience)
                 .options([("everyone", "Everyone"), ("team", "One team")])
                 .default("everyone")
