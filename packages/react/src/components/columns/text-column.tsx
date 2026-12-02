@@ -1,5 +1,5 @@
 import { CopyIcon } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { badgeColor, forValue, textColor } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
@@ -97,8 +97,8 @@ function since(date: Date) {
 async function copy(text: string, t: Translator) {
     try {
         await navigator.clipboard.writeText(text);
-        toast.success(t('table.copied'));
+        void toast({ status: 'success', title: t('table.copied') });
     } catch {
-        toast.error(t('table.copy_failed'));
+        void toast({ status: 'danger', title: t('table.copy_failed') });
     }
 }

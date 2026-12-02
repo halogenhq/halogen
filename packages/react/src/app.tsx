@@ -3,8 +3,8 @@ import { Tooltip } from '@base-ui/react/tooltip';
 import type { Page } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { ThemeProvider } from 'next-themes';
-import type { ComponentType, ReactNode } from 'react';
-import { Toaster } from '@/components/ui/sonner';
+import { lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { hasToasts, subscribeToToasts, toast } from '@/lib/toast';
 import type { LayoutProps, SharedData } from '@/types';
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
@@ -29,6 +29,19 @@ function followLocale({ detail: { page } }: { detail: { page: Page<SharedData> }
 }
 router.on('navigate', followLocale);
 router.on('success', followLocale);
+router.on('flash', ({ detail: { flash } }) => void (flash.toast && toast(flash.toast)));
+
+const Toaster = lazy(() => import('@/components/ui/sonner').then(({ Toaster }) => ({ default: Toaster })));
+
+/** The `Toaster`, mounted with the first toast (`lib/toast`). */
+function Toasts() {
+    const shown = useSyncExternalStore(subscribeToToasts, hasToasts);
+    return shown ? (
+        <Suspense>
+            <Toaster richColors />
+        </Suspense>
+    ) : null;
+}
 
 void createInertiaApp({
     resolve: async (name) => {
@@ -57,7 +70,7 @@ void createInertiaApp({
                 {/* The primitive, not `ui/tooltip`'s provider, which would pull `cn` into the shell chunk. */}
                 <Tooltip.Provider delay={0}>
                     {app}
-                    <Toaster richColors />
+                    <Toasts />
                 </Tooltip.Provider>
             </ThemeProvider>
         );
