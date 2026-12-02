@@ -228,6 +228,15 @@ Charts use shadcn `chart.tsx` vendored on top of Recharts.
 - `laravel-rust = "0.1.2"` (caret). Nothing Halogen uses changed through 0.1.4; revisit at publish.
 - `@inertiajs/react ^3.11.0`, because 3.9.1 fixed same-origin XSRF and the history-encryption IV.
 
+### D37: WCAG 2.2 AA, enforced by the builders
+
+The panel targets WCAG 2.2 level AA in light and dark mode. axe-core gates it in E2E: no serious or critical violation on the login, list, create, edit and View pages.
+
+Accessible names and alternatives are required where they are declared, not left to audits:
+- **Empty labels fail at boot.** `Panel::resource` rejects an empty navigation, field, entry, column, filter or action label, naming the resource and the control. Labels are runtime strings, so no type can rule them out.
+- **Image alternatives are a typestate.** `ImageColumn` (P24) and `ImageEntry` (P33) implement their column or entry trait only after `alt(..)` or `decorative()`, so an image without either fails to compile. A boot check was the alternative. The typestate needs no schema inspection and fails earlier, and the crate already uses one for `TextInput::revealable`.
+- **Icon buttons** (P8) are named by their action's label, which can't be empty, so they need no typestate.
+
 ## Framework gaps
 
 ### D17: Localization
