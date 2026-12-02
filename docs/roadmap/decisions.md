@@ -78,7 +78,7 @@ This is stricter than Filament's whole-model exposure, which matters because an 
 
 ### D13: Typed icons
 
-`halogen::Icon` is an enum of lucide icon names, exported as a ts-rs union. Icons are resolved through lucide `DynamicIcon` in code-split chunks, which keeps the initial-load budget.
+`halogen::Icon` is a typed lucide icon name with one associated const per icon (`Icon::Users`), exported as a TypeScript string-literal union. It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error. Icons are resolved through lucide `DynamicIcon` in code-split chunks, which keeps the initial-load budget.
 
 ### D14: Controlled form state
 
