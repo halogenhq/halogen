@@ -3,8 +3,8 @@ use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
 use crate::http::PanelUser;
-use crate::schema::{self, Operation};
-use crate::{EditRecord, IndexRecords, Panel, Resource, TableQuery};
+use crate::schema::{self, Operation, Status};
+use crate::{EditRecord, IndexRecords, Notification, Panel, Resource, TableQuery};
 
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
@@ -131,11 +131,11 @@ fn respond<U: PanelUser>(
 ) -> laravel::Result<Redirect> {
     match result {
         Ok(()) => {
-            inertia::flash("toast", json!({ "type": "success", "message": message }))?;
+            Notification::new(message).status(Status::Success).send()?;
             Ok(Redirect::to(panel.url(&format!("/{slug}"))))
         }
         Err(error) if error.status() == StatusCode::FORBIDDEN => {
-            inertia::flash("toast", json!({ "type": "error", "message": error.to_string() }))?;
+            Notification::new(error.to_string()).status(Status::Danger).send()?;
             Ok(Redirect::back())
         }
         Err(error) => Err(error),

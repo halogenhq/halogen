@@ -4,6 +4,7 @@ mod console;
 pub mod form;
 mod http;
 mod model_column;
+mod notification;
 mod panel;
 mod resource;
 mod routes;
@@ -12,8 +13,9 @@ pub mod testing;
 
 pub use halogen_macros::resource;
 pub use halogen_schema as schema;
-pub use halogen_schema::Icon;
+pub use halogen_schema::{Icon, Status};
 pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Ternary, Text};
+pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
     Abilities, BoxFuture, EditRecord, IndexRecords, Labels, Resource, TableQuery, decode_key, edit_attributes,
