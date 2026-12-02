@@ -18,9 +18,11 @@ impl CategoryResource {
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((
-            TextColumn::new(Category::name).sortable().searchable(),
-            TextColumn::new(Category::slug).sortable(),
-        ))
+        table
+            .columns((
+                TextColumn::new(Category::name).sortable().searchable(),
+                TextColumn::new(Category::slug).sortable(),
+            ))
+            .cursor_paginate()
     }
 }

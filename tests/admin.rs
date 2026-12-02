@@ -913,6 +913,24 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
+async fn pages_hold_ten_records_unless_asked_and_at_most_a_hundred(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    for (query, per_page) in [
+        ("", 10),
+        ("?per_page=25", 25),
+        ("?per_page=500", 100),
+        ("?per_page=0", 1),
+    ] {
+        app.get(format!("/admin/users{query}"))
+            .acting_as(&admin)
+            .await
+            .assert_inertia()
+            .equals("records.per_page", per_page);
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> laravel::Result<()> {
     use app::models::Post;
 
@@ -937,5 +955,51 @@ async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> l
         )
         .equals("records.total", 1)
         .equals("records.data.0.id", published.id);
+    Ok(())
+}
+
+#[laravel::test]
+async fn cursor_paginated_tables_page_by_cursor(app: Application) -> laravel::Result<()> {
+    use app::models::Category;
+
+    let admin = User::factory().create().await?;
+    for (name, slug) in [("Beta", "beta"), ("Alpha", "alpha"), ("Gamma", "gamma")] {
+        Category::create().name(name).slug(slug).await?;
+    }
+    let cursor = |response: &TestResponse, path: &str| {
+        let page = response.assert_inertia();
+        page.prop(path).and_then(|cursor| cursor.as_str()).unwrap().to_owned()
+    };
+
+    let first = app
+        .get("/admin/categories?sort=name&per_page=2")
+        .acting_as(&admin)
+        .await;
+    first
+        .assert_inertia()
+        .has_count("records.data", 2)
+        .equals("records.data.0.name", "Alpha")
+        .equals("records.data.1.name", "Beta")
+        .equals("records.prev_cursor", json!(null))
+        .missing("records.total");
+
+    let next = cursor(&first, "records.next_cursor");
+    let second = app
+        .get(format!("/admin/categories?sort=name&per_page=2&cursor={next}"))
+        .acting_as(&admin)
+        .await;
+    second
+        .assert_inertia()
+        .has_count("records.data", 1)
+        .equals("records.data.0.name", "Gamma")
+        .equals("records.next_cursor", json!(null));
+
+    let previous = cursor(&second, "records.prev_cursor");
+    app.get(format!("/admin/categories?sort=name&per_page=2&cursor={previous}"))
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .has_count("records.data", 2)
+        .equals("records.data.0.name", "Alpha");
     Ok(())
 }
