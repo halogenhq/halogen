@@ -4,9 +4,11 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Component, Icon};
+use crate::{Color, Component, Icon};
 
-/// An action a user can run, on a record, on the selected records or on a page.
+/// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
+/// ID, which the server derives from the action's type, such as `publish-selected` for
+/// `PublishSelected`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -16,7 +18,7 @@ pub struct Action {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color: Option<String>,
+    pub color: Option<Color>,
     pub requires_confirmation: bool,
     /// The components of the modal that collects the action's input before it runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]

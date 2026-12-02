@@ -910,9 +910,11 @@ export type ValueIcon = { value: JsonValue, icon: Icon, };
 export type Filter = { component: string, name: string, label: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 /**
- * An action a user can run, on a record, on the selected records or on a page.
+ * An action a user can run, on a record, on the selected records or on a page. `name` is its wire
+ * ID, which the server derives from the action's type, such as `publish-selected` for
+ * `PublishSelected`.
  */
-export type Action = { name: string, label: string, icon?: Icon | null, color?: string | null, requiresConfirmation: boolean,
+export type Action = { name: string, label: string, icon?: Icon | null, color?: Color | null, requiresConfirmation: boolean,
 /**
  * The components of the modal that collects the action's input before it runs.
  */

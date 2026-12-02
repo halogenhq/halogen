@@ -265,7 +265,7 @@ mod tests {
                 record_actions: vec![ActionItem::from(Action {
                     name: "publish".into(),
                     label: "Publish".into(),
-                    color: Some("success".into()),
+                    color: Some(Color::Success),
                     requires_confirmation: true,
                     ..Action::default()
                 })],
@@ -292,6 +292,7 @@ mod tests {
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
         assert_eq!(json["table"]["columns"][0]["format"], json!("since"));
         assert_eq!(json["table"]["recordActions"][0]["requiresConfirmation"], json!(true));
+        assert_eq!(json["table"]["recordActions"][0]["color"], json!("success"));
         assert_eq!(json["table"]["toolbarActions"], json!([]));
         assert_eq!(json["table"]["headerActions"], json!([]));
         assert!(json["table"]["recordActions"][0].get("icon").is_none());
