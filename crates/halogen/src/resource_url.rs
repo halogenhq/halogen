@@ -1,0 +1,37 @@
+//! The URLs of a resource's pages.
+
+use laravel::auth::Authenticatable;
+use laravel::url::{self, RouteParam};
+use serde::Serialize;
+
+use crate::http::handlers::resources;
+
+/// A page of a resource, whose URL [`ResourcePage::url`] gives. `#[halogen::resource]` types `K`
+/// as the model's route key, so that `PostResource::url(ResourcePage::Edit(&post.id))` links to a
+/// post's edit page and a key of another type doesn't compile.
+#[derive(Debug)]
+pub enum ResourcePage<'a, K: ?Sized> {
+    /// The list.
+    Index,
+    Create,
+    Edit(&'a K),
+    View(&'a K),
+}
+
+impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
+    /// The absolute URL of this page of the resource at `slug`, in the panel of the users `U`. The
+    /// URL follows the panel's path, and the key is one path segment however it reads.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel of the users `U` is registered.
+    pub fn url<U: Authenticatable + Serialize>(&self, slug: &str) -> laravel::Result<String> {
+        match self {
+            Self::Index => url::route(resources::index::<U>, slug),
+            Self::Create => url::route(resources::create::<U>, slug),
+            Self::Edit(key) => url::route(resources::edit::<U>, (slug, key)),
+            // The View page is at the record's own URL, which `update` takes its writes at.
+            Self::View(key) => url::route(resources::update::<U>, (slug, key)),
+        }
+    }
+}

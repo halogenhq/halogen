@@ -8,6 +8,7 @@ mod model_column;
 mod notification;
 mod panel;
 mod resource;
+mod resource_url;
 mod routes;
 pub mod table;
 pub mod testing;
@@ -22,6 +23,7 @@ pub use resource::{
     Abilities, BoxFuture, EditRecord, IndexRecords, Labels, Resource, SavedRecord, TableQuery, decode_key,
     edit_attributes, index_attributes, parse_key,
 };
+pub use resource_url::ResourcePage;
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.
