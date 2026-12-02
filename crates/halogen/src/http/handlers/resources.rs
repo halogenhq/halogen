@@ -15,10 +15,11 @@ pub async fn index<U: PanelUser>(
     let resource = panel.find(&slug)?;
     let query = TableQuery::parse(request.uri().query().unwrap_or_default());
     let records = resource.index(&user, query.clone()).await?;
+    let schema = resource.index_schema(&user).await?;
     let can_create = resource.can_create(&user).await?;
     Ok(inertia::render(
         "Halogen/Resources/Index",
-        props! { resource => resource.schema(), records => records, query => query, canCreate => can_create },
+        props! { resource => schema, records => records, query => query, canCreate => can_create },
     )
     .without_ssr())
 }

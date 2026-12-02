@@ -16,10 +16,10 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 
 /// A model managed by a panel, which `#[halogen::resource]` implements.
 ///
-/// Every method that reads or writes the model's records checks the policy: `view_any` for `index`,
-/// `create` for `store`, `update` for `show` (which backs the edit page) and `update`, and `delete`
-/// for `destroy` and for each record of `destroy_many`. The relationship methods read the related
-/// models' records, which the panel authorizes with those models' resources.
+/// Every method that reads or writes records checks the policy: `view_any` for `index` and
+/// `matching_keys`, `create` for `store`, `update` for `show` (which backs the edit page) and
+/// `update`, and `delete` for `destroy` and for each record of `destroy_many`. The relationship
+/// methods read the related models' records, which the panel authorizes with those models' resources.
 pub trait Resource<U>: Send + Sync + 'static {
     fn slug(&self) -> &str;
     fn schema(&self) -> schema::Resource;
@@ -49,15 +49,21 @@ pub trait Resource<U>: Send + Sync + 'static {
 
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
+    /// The schema of the list page, with the options of each relationship filter.
+    fn index_schema<'a>(&'a self, user: &'a U) -> BoxFuture<'a, schema::Resource>;
     fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Value>;
+
+    /// The route keys of the records that the query's search and filters match, at most `limit`
+    /// of them, in key order. The sort and page are ignored.
+    fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
     fn show<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Value>;
     fn store<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, Value>;
     fn update<'a>(&'a self, user: &'a U, key: &'a str, input: Map<String, Value>) -> BoxFuture<'a, Value>;
     fn destroy<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()>;
 
     /// Deletes the records one by one, so that each gets its own policy check, hooks and events.
-    /// Returns how many were deleted: invalid keys, missing records and records the policy denies
-    /// are skipped.
+    /// Returns how many were deleted: invalid keys, missing records, records the policy denies and
+    /// records whose delete fails are skipped.
     fn destroy_many<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, u64>;
 }
 

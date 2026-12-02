@@ -4,6 +4,7 @@ import {
     createColumnHelper,
     functionalUpdate,
     rowPaginationFeature,
+    rowSelectionFeature,
     rowSortingFeature,
     tableFeatures,
     useTable,
@@ -15,15 +16,15 @@ import {
     ArrowDownIcon,
     ArrowUpDownIcon,
     ArrowUpIcon,
-    CheckIcon,
     Columns3Icon,
     MoreHorizontalIcon,
     PencilIcon,
     SearchIcon,
     Trash2Icon,
-    XIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { DataTablePagination, isCursorPaginator } from '@/components/data-table-pagination';
+import { TableFilters } from '@/components/filters/table-filters';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -34,7 +35,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
+import { ColumnCell } from '@/components/columns/column-cell';
+import { DataTableBulkBar, SelectPageCheckbox, SelectRowCheckbox } from '@/components/data-table-bulk-bar';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -45,14 +47,19 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { Column, Filter, Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
+import { useBulkSelection } from '@/hooks/use-bulk-selection';
+import type { Records, Resource, ResourceRecord, TableQuery } from '@/types';
 
-const features = tableFeatures({ rowSortingFeature, rowPaginationFeature, columnVisibilityFeature });
+const features = tableFeatures({
+    rowSortingFeature,
+    rowPaginationFeature,
+    rowSelectionFeature,
+    columnVisibilityFeature,
+});
 const helper = createColumnHelper<typeof features, ResourceRecord>();
 
-type Props = { resource: Resource; records: Paginator<ResourceRecord>; query: TableQuery };
+type Props = { resource: Resource; records: Records; query: TableQuery };
 type Params = Record<string, string | number | undefined>;
 
 export function DataTable({ resource, records, query }: Props) {
@@ -61,6 +68,7 @@ export function DataTable({ resource, records, query }: Props) {
     const [search, setSearch] = useState(query.search ?? '');
     const [deleting, setDeleting] = useState<ResourceRecord | null>(null);
     const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
+    const selection = useBulkSelection(query);
 
     const visit = (changes: Params) => {
         const params: Params = {
@@ -86,13 +94,21 @@ export function DataTable({ resource, records, query }: Props) {
     const columns = useMemo(
         () =>
             helper.columns([
+                helper.display({
+                    id: 'select',
+                    enableHiding: false,
+                    header: ({ table }) => <SelectPageCheckbox table={table} />,
+                    cell: ({ row }) => <SelectRowCheckbox row={row} />,
+                }),
                 ...resource.table.columns.map((column) =>
                     helper.accessor((row) => row[column.name], {
                         id: column.name,
                         header: column.label,
                         enableSorting: column.sortable,
                         enableHiding: column.toggleable,
-                        cell: (info) => format(info.getValue(), column),
+                        cell: (info) => (
+                            <ColumnCell column={column} value={info.getValue()} record={info.row.original} />
+                        ),
                     }),
                 ),
                 helper.display({
@@ -130,7 +146,11 @@ export function DataTable({ resource, records, query }: Props) {
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
-    const pagination: PaginationState = { pageIndex: records.current_page - 1, pageSize: records.per_page };
+    const cursored = isCursorPaginator(records);
+    const pagination: PaginationState = {
+        pageIndex: cursored ? 0 : records.current_page - 1,
+        pageSize: records.per_page,
+    };
 
     const table = useTable({
         features,
@@ -140,8 +160,8 @@ export function DataTable({ resource, records, query }: Props) {
         manualSorting: true,
         manualPagination: true,
         enableMultiSort: false,
-        rowCount: records.total,
-        state: { sorting, pagination, columnVisibility },
+        rowCount: cursored ? undefined : records.total,
+        state: { sorting, pagination, columnVisibility, rowSelection: selection.rowSelection },
         onSortingChange: (updater) => {
             const [next] = functionalUpdate(updater, sorting);
             visit({ sort: next ? `${next.desc ? '-' : ''}${next.id}` : undefined, page: undefined });
@@ -151,6 +171,7 @@ export function DataTable({ resource, records, query }: Props) {
             visit({ page: next.pageIndex + 1, per_page: next.pageSize });
         },
         onColumnVisibilityChange: setColumnVisibility,
+        onRowSelectionChange: selection.onRowSelectionChange,
     });
 
     const title = (record: ResourceRecord) =>
@@ -169,30 +190,11 @@ export function DataTable({ resource, records, query }: Props) {
                         className="pl-8"
                     />
                 </div>
-                {resource.table.filters.map((filter) => {
-                    const items = [{ value: '', label: `${filter.label}: all` }, ...filterOptions(filter)];
-                    return (
-                        <Select
-                            key={filter.name}
-                            items={items}
-                            value={query.filters[filter.name] ?? ''}
-                            onValueChange={(value) =>
-                                visit({ [`filter[${filter.name}]`]: (value as string) || undefined, page: undefined })
-                            }
-                        >
-                            <SelectTrigger aria-label={filter.label} className="w-48">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {items.map((item) => (
-                                    <SelectItem key={item.value} value={item.value}>
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    );
-                })}
+                <TableFilters
+                    filters={resource.table.filters}
+                    values={query.filters}
+                    onChange={(name, value) => visit({ [`filter[${name}]`]: value, page: undefined })}
+                />
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto" />}>
                         <Columns3Icon />
@@ -214,6 +216,15 @@ export function DataTable({ resource, records, query }: Props) {
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
+
+            <DataTableBulkBar
+                table={table}
+                selection={selection}
+                resource={resource}
+                records={records}
+                query={query}
+                base={base}
+            />
 
             <div className="overflow-hidden rounded-lg border">
                 <Table>
@@ -247,7 +258,13 @@ export function DataTable({ resource, records, query }: Props) {
                                     {row.getVisibleCells().map((cell) => (
                                         <TableCell
                                             key={cell.id}
-                                            className={cell.column.id === 'actions' ? 'w-12 text-right' : undefined}
+                                            className={
+                                                cell.column.id === 'actions'
+                                                    ? 'w-12 text-right'
+                                                    : cell.column.id === 'select'
+                                                      ? 'w-10'
+                                                      : undefined
+                                            }
                                         >
                                             <table.FlexRender cell={cell} />
                                         </TableCell>
@@ -268,34 +285,7 @@ export function DataTable({ resource, records, query }: Props) {
                 </Table>
             </div>
 
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>
-                    {records.total
-                        ? `Showing ${records.from} to ${records.to} of ${records.total} results`
-                        : 'No results'}
-                </span>
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={!table.getCanPreviousPage()}
-                        onClick={() => table.previousPage()}
-                    >
-                        Previous
-                    </Button>
-                    <span>
-                        Page {records.current_page} of {Math.max(records.last_page, 1)}
-                    </span>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={!table.getCanNextPage()}
-                        onClick={() => table.nextPage()}
-                    >
-                        Next
-                    </Button>
-                </div>
-            </div>
+            <DataTablePagination records={records} onChange={visit} />
 
             <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
                 <AlertDialogContent>
@@ -330,30 +320,4 @@ function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
     if (direction === 'asc') return <ArrowUpIcon />;
     if (direction === 'desc') return <ArrowDownIcon />;
     return <ArrowUpDownIcon className="text-muted-foreground" />;
-}
-
-function format(value: unknown, column: Column) {
-    if (column.component === 'BooleanColumn') {
-        return value ? (
-            <CheckIcon className="size-4" aria-label="Yes" />
-        ) : (
-            <XIcon className="size-4 text-muted-foreground" aria-label="No" />
-        );
-    }
-    if (value === null || value === undefined || value === '') return <span className="text-muted-foreground">—</span>;
-    if (column.component === 'DateColumn') return new Date(String(value)).toLocaleString();
-    if (column.component === 'BadgeColumn') return <Badge variant="secondary">{String(value)}</Badge>;
-    return String(value);
-}
-
-/** A `TernaryFilter` offers yes and no, and a `SelectFilter` its `options` (value to label). */
-function filterOptions(filter: Filter) {
-    if (filter.component === 'TernaryFilter') {
-        return [
-            { value: '1', label: `${filter.label}: yes` },
-            { value: '0', label: `${filter.label}: no` },
-        ];
-    }
-    const options = filter.options && typeof filter.options === 'object' ? filter.options : {};
-    return Object.entries(options).map(([value, label]) => ({ value, label: `${filter.label}: ${String(label)}` }));
 }

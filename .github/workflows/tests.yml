@@ -58,12 +58,12 @@ jobs:
       - name: Check that halogen builds without a database driver
         run: |
           cargo check -p halogen
-          if cargo tree -p halogen -e normal -i sqlx; then
-            echo "::error::halogen depends on sqlx. It must build without a database driver."
+          if cargo tree -p halogen -e normal --prefix none | grep -qE '^sqlx-(postgres|mysql|sqlite) '; then
+            echo "::error::halogen depends on a database driver. It must build without one."
             exit 1
           fi
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace --exclude demo
+      - run: cargo test --workspace --exclude halogen-demo
       - name: Run the demo host's feature tests against Postgres
         run: cargo test -p halogen-demo
       - name: Package halogen against the local halogen-schema and halogen-macros

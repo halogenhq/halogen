@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Panel } from './schema.gen';
 
 export * from './components';
@@ -25,6 +26,17 @@ export type Paginator<T> = {
     to: number | null;
 };
 
+/** The JSON of Laravel for Rust's `CursorPaginator`, which a table with `cursor_paginate()` sends. */
+export type CursorPaginator<T> = {
+    data: T[];
+    per_page: number;
+    next_cursor: string | null;
+    prev_cursor: string | null;
+};
+
+/** A table's page of records: numbered with a total, or by cursor. */
+export type Records = Paginator<ResourceRecord> | CursorPaginator<ResourceRecord>;
+
 export type TableQuery = {
     search: string | null;
     sort: string | null;
@@ -44,3 +56,11 @@ export type SharedData = {
 export type FlashToast = { type: 'success' | 'error'; message: string };
 
 export type BreadcrumbItem = { title: string; href?: string };
+
+/** What a page passes to its persistent layout through its `layout` property. */
+export type LayoutProps = {
+    title: string;
+    description?: string;
+    breadcrumbs?: BreadcrumbItem[];
+    actions?: ReactNode;
+};

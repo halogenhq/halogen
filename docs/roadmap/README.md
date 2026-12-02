@@ -22,8 +22,8 @@ If a milestone slips, cut scope from the bottom of its phase list rather than mo
 | [P0](phases/p0-foundation.md) | Foundation: demo app, CI, S4 typed-write spike, decisions | M1 | 3 parallel lanes | none | 3–4 d | 12-03 → 12-08 | done |
 | [P1](phases/p1-schema-builders.md) | Schema crate, TS generation, builder core | M1 | 2 lanes | P0 | 5–7 d | 12-09 → 12-17 | done |
 | [P2](phases/p2-resource-macro.md) | `#[halogen::resource]` and builder validation | M1 | 2 lanes | P1 | 6–9 d | 12-17 → 12-24 | done |
-| [P3](phases/p3-core-fields.md) | 6 core field types | M1 | Fan-out, 6 lanes | P2 | 3–4 d | 12-28 → 12-31 | review |
-| [P4](phases/p4-table.md) | Table: columns, filters, bulk delete, per-page, code splitting | M1 | Fan-out, 5 lanes | P2 (parallel with P3) | 3–4 d | 12-28 → 12-31 | todo |
+| [P3](phases/p3-core-fields.md) | 6 core field types | M1 | Fan-out, 6 lanes | P2 | 3–4 d | 12-28 → 12-31 | done |
+| [P4](phases/p4-table.md) | Table: columns, filters, bulk delete, per-page, code splitting | M1 | Fan-out, 5 lanes | P2 (parallel with P3) | 3–4 d | 12-28 → 12-31 | done |
 | [P5](phases/p5-release.md) | Generator, install command, README, demo, publish 0.1.0 | M1 | 3 lanes, then a release step | P3, P4 | 4–6 d | 01-04 → 01-12 | todo |
 | [P6](phases/p6-more-fields.md) | Remaining fields (Number, Checkbox, Radio, Date, Password, Hidden, Placeholder, Section/Grid) | M2 | Fan-out | P5 | 3 d | 01-13 → 01-15 | todo |
 | [P7](phases/p7-reactivity.md) | `visible_when` / `required_when` / `disabled_when` expressions, dependent options | M2 | 2 lanes | P5 | 3 d | 01-13 → 01-18 | todo |
@@ -75,8 +75,8 @@ Each phase runs with the saved workflow `.claude/workflows/halogen-phase.js`:
 1. **Plan:** read the phase spec, skip tasks already marked `done`, and order the remaining lanes into waves by dependency.
 2. **Implement:** run one agent per lane, in parallel, each in its own git worktree on branch `phase/<p>-<task>` (lowercase) created from `phase/<p>`. Every lane edits only the files it owns, and runs its own checks before committing.
 3. **Integrate:** merge the lane branches into `phase/<p>`, resolve conflicts, rebuild `dist`, and run the full check suite.
-4. **Review:** three reviewers check the work independently, for correctness, conventions (`AGENTS.md`) and acceptance criteria. A finding is accepted only when a majority agrees.
-5. **Fix:** one round of fixes for accepted findings, then the full checks again.
+4. **Review:** Codex reviews the phase diff through the official codex-plugin-cc runtime: a standard `review` and an `adversarial-review` focused on security, conventions and acceptance criteria, run in parallel and read-only. Review runs on Codex so it doesn't use Claude. A failed review stops the phase; it never counts as clean.
+5. **Fix:** a Claude agent checks each finding against the code, fixes the real ones, records why it rejected the others, and reruns the full checks.
 6. **Record:** tick tasks in the phase spec, update this table, and return a report.
 
 The maintainer reviews `phase/<p>` and merges it into `main`. Agents never push or merge to `main`.

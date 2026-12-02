@@ -1,7 +1,7 @@
 # P3: Core field types (v0.1)
 
 - **Milestone:** M1
-- **Status:** review (all lanes merged on `phase/p3`; integration checks and E2E passed 2026-12-02)
+- **Status:** done (2026-12-02)
 - **Depends on:** P2
 - **Effort:** 3–4 d (calendar, run in parallel)
 - **Branch:** `phase/P3`

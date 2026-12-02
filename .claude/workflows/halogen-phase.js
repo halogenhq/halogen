@@ -6,8 +6,8 @@ export const meta = {
     { title: 'Plan', detail: 'read the phase spec, order open tasks into waves' },
     { title: 'Implement', detail: 'one agent per lane in its own worktree and branch' },
     { title: 'Integrate', detail: 'merge lane branches into phase/<P>, run full checks' },
-    { title: 'Review', detail: 'two lenses, then an adversarial verifier' },
-    { title: 'Fix', detail: 'one round of fixes for confirmed findings' },
+    { title: 'Review', detail: 'Codex review (read-only), parsed by a thin runner' },
+    { title: 'Fix', detail: 'verify each finding, fix the real ones' },
     { title: 'Record', detail: 'tick tasks in the spec and roadmap table' },
   ],
 }
@@ -99,6 +99,16 @@ const FINDINGS = {
   required: ['findings'],
 }
 
+const REVIEW = {
+  type: 'object',
+  properties: {
+    ok: { type: 'boolean' },
+    error: { type: 'string' },
+    findings: FINDINGS.properties.findings,
+  },
+  required: ['ok', 'findings'],
+}
+
 phase('Plan')
 const plan = await agent(
   `Plan Halogen roadmap phase ${P}.
@@ -164,37 +174,36 @@ Fix integration breakage only (not new features). Commit on ${plan.phaseBranch}.
 }
 
 phase('Review')
-const lenses = [
-  ['correctness', 'bugs, broken edge cases, security (authorization on every write, input whitelisting, CSRF), data loss, missing or weak tests'],
-  ['conventions', `compliance with AGENTS.md naming and layout, laravel-rust idioms (no doc-hidden APIs), and the acceptance criteria in the spec: ${plan.acceptance}`],
-]
-const reviews = await parallel(lenses.map(([name, focus]) => () =>
-  agent(
-    `Review Halogen phase ${P}: the diff is git diff ${base}...${plan.phaseBranch} in ${REPO} (read-only; do not modify files or branches).
-Focus only on: ${focus}.
-Read the spec ${plan.specPath} and AGENTS.md. Report concrete findings with file and line; no style nits.`,
-    { label: `review:${name}`, phase: 'Review', schema: FINDINGS },
-  ),
-))
-const candidates = reviews.filter(Boolean).flatMap((r) => r.findings)
-let confirmed = []
-if (candidates.length) {
-  const verdict = await agent(
-    `Adversarially verify these review findings for Halogen phase ${P} (diff: git diff ${base}...${plan.phaseBranch} in ${REPO}, read-only).
-For each finding, try to REFUTE it by reading the code. Keep only findings that are real and worth fixing; drop duplicates.
-Findings:
-${JSON.stringify(candidates, null, 2)}`,
-    { label: `verify:${P}`, phase: 'Review', schema: FINDINGS },
-  )
-  confirmed = (verdict && verdict.findings) || []
+// Codex reviews through the official codex-plugin-cc runtime, so the review doesn't use Claude.
+// A thin Claude runner only shells out and parses. A failed review stops the phase; it never counts as clean.
+const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs'
+const focus = `Halogen phase ${P}. Read AGENTS.md, ${plan.specPath.replace(REPO + '/', '')} and docs/roadmap/decisions.md. Challenge: correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md naming and layout; #[doc(hidden)] or __ framework APIs; unmet acceptance criteria: ${plan.acceptance}`
+const review = await agent(
+  `Run two independent Codex reviews of Halogen phase ${P} with the codex plugin runtime and return their findings. Do not review the code yourself.
+1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${plan.phaseBranch}, then cd into it.
+2. Write the focus text below to a temp file outside the repo, then run both in parallel and wait for both (allow up to 45 minutes):
+   node ${CODEX} review --wait --base ${base} > <out-a> 2>&1 &
+   node ${CODEX} adversarial-review --wait --base ${base} "$(cat <focus-file>)" > <out-b> 2>&1 &
+   wait
+   Focus text: ${focus}
+3. git -C ${REPO} worktree remove --force ${REPO}/.claude/worktrees/codex-review-${p}
+4. Each output ends with a markdown report ("Findings:" list of "- [severity] title (file:lines)" items with details and a recommendation, or a no-findings verdict).
+   Convert every finding from both reports, verbatim, dropping only exact duplicates: severity critical→blocker, high→major, medium/low→minor; line = first line number; problem = title + details; fix = recommendation.
+5. Set ok=true only if BOTH commands exited 0 and produced a final report. Otherwise ok=false and put the failing command's last 20 lines in error. Never invent or judge findings.`,
+  { label: `review:codex:${P}`, phase: 'Review', schema: REVIEW, model: 'haiku', effort: 'low' },
+)
+if (!review || !review.ok) {
+  log(`codex review failed: ${review ? review.error : 'runner returned nothing'}`)
+  return { phase: P, branch: plan.phaseBranch, lanes: lanes.map((r) => ({ task: r.task, done: r.done, branch: r.branch })), integrations, reviewFailed: review ? review.error : 'runner returned nothing' }
 }
-log(`review: ${candidates.length} candidate(s), ${confirmed.length} confirmed`)
+const confirmed = review.findings
+log(`codex review: ${confirmed.length} finding(s)`)
 
 let fix = null
 if (confirmed.length) {
   phase('Fix')
   fix = await agent(
-    `Fix these confirmed review findings on branch ${plan.phaseBranch} of Halogen phase ${P}.
+    `Fix the Codex review findings on branch ${plan.phaseBranch} of Halogen phase ${P}. Verify each finding against the code first: fix the real ones, and list any you reject with a one-line reason in notes.
 ${RULES}
 You are in a fresh git worktree. Run: git switch ${plan.phaseBranch}
 Findings:
@@ -224,7 +233,7 @@ return {
   branch: plan.phaseBranch,
   lanes: lanes.map((r) => ({ task: r.task, done: r.done, branch: r.branch, notes: r.notes })),
   integrations,
-  review: { candidates: candidates.length, confirmed },
+  review: { findings: confirmed },
   fix,
   record,
 }

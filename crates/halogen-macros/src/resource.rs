@@ -4,7 +4,7 @@ use syn::spanned::Spanned;
 use syn::{ImplItem, ItemImpl, LitStr, Type};
 
 use crate::args::Args;
-use crate::columns::{FormColumns, Relationship, form_columns};
+use crate::columns::{BoundColumns, Relationship, bound_columns};
 
 pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let args = Args::parse(args)?;
@@ -56,7 +56,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         })
     };
     let form = required("form", "Form")?;
-    required("table", "Table")?;
+    let table = required("table", "Table")?;
     let rules = match function("rules") {
         Some(rules) => {
             let name = &rules.sig.ident;
@@ -68,7 +68,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         }),
     };
 
-    let FormColumns { columns, relationships } = form_columns(model, form);
+    let BoundColumns { columns, relationships } = bound_columns(model, form);
+    let BoundColumns {
+        columns: table_columns,
+        relationships: table_relationships,
+    } = bound_columns(model, table);
     let create = write(
         quote!(create),
         quote!({
@@ -92,6 +96,31 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
+    // Each relationship filter offers the related model's records, labelled by its title column.
+    let filter_relationship_options = table_relationships.iter().map(|Relationship { key, related, title }| {
+        quote_spanned!(related.span()=>
+            {
+                let key = ::laravel::model::Column::name(&ResourceModel::#key);
+                let title = ::laravel::model::Column::name(&#related::#title);
+                let meta = <#related as ::laravel::model::Model>::META;
+                let records = #related::query()
+                    .order_by(::laravel::db::col(::std::format!("{}.{title}", meta.table)).order(::laravel::db::Direction::Asc))
+                    .limit(::halogen::table::MAX_RELATIONSHIP_OPTIONS)
+                    .get()
+                    .await?;
+                let mut options = Map::new();
+                for record in &records {
+                    let record = ::halogen::json::to_value(record)?;
+                    if let ::core::option::Option::Some(value) = ::halogen::table::option_text(&record[meta.key.name()]) {
+                        let label = ::halogen::table::option_text(&record[title]).unwrap_or_default();
+                        options.insert(value, Value::String(label));
+                    }
+                }
+                self.table.fill_relationship_options(&mut schema.table, key, options);
+            }
+        )
+    });
+
     let relationship_types = relationships.iter().map(|Relationship { key, related, .. }| {
         quote_spanned!(related.span()=>
             (::laravel::model::Column::name(&ResourceModel::#key), ::core::any::TypeId::of::<#related>())
@@ -99,7 +128,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     });
     // Each relationship's options come from its related model's own query, which only the macro can
     // name. The titles are text columns, which `Select::relationship` checks.
-    let relationship_options = relationships.iter().map(|Relationship { key, related, title }| {
+    let field_relationship_options = relationships.iter().map(|Relationship { key, related, title }| {
         quote_spanned!(related.span()=>
             if field == ::laravel::model::Column::name(&ResourceModel::#key) {
                 let title = #related::#title;
@@ -208,8 +237,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             impl #resource {
                 /// Builds the form and table. Panics when a form field's column isn't written as
                 /// `Model::field`, because the resource couldn't save it, when a unique field's
-                /// column can't be looked up, and when a create could leave a required column
-                /// without a value (see `Form::check`).
+                /// column can't be looked up, when a create could leave a required column
+                /// without a value (see `Form::check`), and when a cursor-paginated table can be
+                /// sorted by a nullable column, which a cursor can't hold.
                 pub fn new() -> Self {
                     let form = Self::form(::halogen::form::Form::new());
                     let columns: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#columns)),*];
@@ -232,9 +262,20 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     if let ::core::result::Result::Err(error) = form.check(&required()) {
                         ::core::panic!("{}: {error}", ::core::stringify!(#resource));
                     }
+                    let table = Self::table(::halogen::table::Table::new());
+                    if table.pagination_mode() == ::halogen::table::PaginationMode::Cursor {
+                        for column in table.sortable_columns() {
+                            ::core::assert!(
+                                !is_nullable(column),
+                                "{} can't sort by `{column}`: a cursor-paginated table can't sort by a column that \
+                                 holds NULL. Remove `sortable()` or `cursor_paginate()`",
+                                ::core::stringify!(#resource),
+                            );
+                        }
+                    }
                     Self {
                         form,
-                        table: Self::table(::halogen::table::Table::new()),
+                        table,
                         labels: #labels,
                     }
                 }
@@ -269,16 +310,12 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 form.take::<T>(column.name())
             }
 
-            fn new_query() -> ::laravel::db::Builder<ResourceModel> {
-                ResourceModel::query()
-            }
-
-            /// The page of records that a table's search, filters, sort and page select.
-            async fn paginate(
-                mut builder: ::laravel::db::Builder<ResourceModel>,
+            /// The records that a table's search and filters match.
+            fn filtered(
                 table: &::halogen::table::Table<ResourceModel>,
-                query: ::halogen::TableQuery,
-            ) -> ::laravel::Result<Value> {
+                query: &::halogen::TableQuery,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let mut builder = ResourceModel::query();
                 let searchable = table.searchable_columns();
                 if let (::core::option::Option::Some(term), false) = (&query.search, searchable.is_empty()) {
                     builder = builder.filter(::laravel::db::any(
@@ -288,23 +325,59 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 for condition in table.constraints(&query.filters).into_iter().filter_map(condition) {
                     builder = builder.filter(condition);
                 }
+                builder
+            }
+
+            /// The page of records that a table's search, filters, sort and page select. A page
+            /// past the last one, which a bulk delete can leave behind, shows the last page.
+            async fn paginate(
+                table: &::halogen::table::Table<ResourceModel>,
+                query: ::halogen::TableQuery,
+            ) -> ::laravel::Result<Value> {
+                let mut builder = filtered(table, &query);
                 let sortable = table.sortable_columns();
+                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
                 let sort = query
                     .sort
                     .as_deref()
                     .filter(|sort| sortable.contains(sort))
-                    .unwrap_or(<ResourceModel as ::laravel::model::Model>::META.key.name());
+                    .unwrap_or(key);
                 let direction = if query.descending {
                     ::laravel::db::Direction::Desc
                 } else {
                     ::laravel::db::Direction::Asc
                 };
-                let page = builder
-                    .order_by(column(sort).order(direction))
-                    .paginate(query.per_page.unwrap_or(15).clamp(1, 100))
-                    .page(query.page)
-                    .await?;
-                ::core::result::Result::Ok(::halogen::json::to_value(page)?)
+                // The key breaks ties, so that every record has one place in the order and pages
+                // neither repeat nor skip records that sort alike.
+                builder = builder.order_by(column(sort).order(direction));
+                if sort != key {
+                    builder = builder.order_by(column(key).order(direction));
+                }
+                let per_page = table.per_page(query.per_page);
+                match table.pagination_mode() {
+                    ::halogen::table::PaginationMode::Default => {
+                        let page = numbered_page(&builder, per_page, query.page).await?;
+                        match (page["current_page"].as_u64(), page["last_page"].as_u64()) {
+                            (::core::option::Option::Some(current), ::core::option::Option::Some(last))
+                                if current > last =>
+                            {
+                                numbered_page(&builder, per_page, ::core::option::Option::Some(last)).await
+                            }
+                            _ => ::core::result::Result::Ok(page),
+                        }
+                    }
+                    ::halogen::table::PaginationMode::Cursor => ::core::result::Result::Ok(
+                        ::halogen::json::to_value(builder.cursor_paginate(per_page).await?)?,
+                    ),
+                }
+            }
+
+            async fn numbered_page(
+                builder: &::laravel::db::Builder<ResourceModel>,
+                per_page: u64,
+                page: ::core::option::Option<u64>,
+            ) -> ::laravel::Result<Value> {
+                ::core::result::Result::Ok(::halogen::json::to_value(builder.paginate(per_page).page(page).await?)?)
             }
 
             /// Inserts the record that a create's input describes, through the model's setters,
@@ -330,6 +403,19 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
             fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
                 ::core::result::Result::Ok(::halogen::json::to_value(record)?)
+            }
+
+            /// The records' route keys, as URLs and the bulk delete name them.
+            fn route_keys(
+                records: ::std::vec::Vec<ResourceModel>,
+            ) -> ::laravel::Result<::std::vec::Vec<::std::string::String>> {
+                let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                records
+                    .iter()
+                    .map(|record| {
+                        ::halogen::table::option_text(&to_json(record)?[route_key]).ok_or_else(|| ::laravel::abort(500))
+                    })
+                    .collect()
             }
 
             /// The record that a URL names by its route key, which the schema advertises as
@@ -391,6 +477,40 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 fn rule(&self) -> ::core::option::Option<::laravel::validation::Unique> {
                     ::core::option::Option::None
                 }
+            }
+
+            // Whether a column's type is an `Option`, told apart the same way.
+            struct Nullable<T>(::laravel::model::Column<ResourceModel, T>);
+
+            trait IsOption {
+                fn is_nullable(&self) -> bool;
+            }
+
+            impl<T> IsOption for Nullable<::core::option::Option<T>> {
+                fn is_nullable(&self) -> bool {
+                    true
+                }
+            }
+
+            trait NotOption {
+                fn is_nullable(&self) -> bool;
+            }
+
+            impl<T> NotOption for &Nullable<T> {
+                fn is_nullable(&self) -> bool {
+                    false
+                }
+            }
+
+            /// Whether a table column can hold NULL.
+            fn is_nullable(column: &str) -> bool {
+                let _ = column;
+                #(
+                    if column == ::laravel::model::Column::name(&ResourceModel::#table_columns) {
+                        return (&Nullable(ResourceModel::#table_columns)).is_nullable();
+                    }
+                )*
+                false
             }
 
             /// The `unique` rule of a form column, on the model's table and connection.
@@ -476,7 +596,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
                     ::std::boxed::Box::pin(async move {
                         let _ = (field, search);
-                        #(#relationship_options)*
+                        #(#field_relationship_options)*
                         ::core::result::Result::Ok(::std::vec::Vec::new())
                     })
                 }
@@ -514,7 +634,35 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ) -> ::halogen::BoxFuture<'a, Value> {
                     ::std::boxed::Box::pin(async move {
                         check(#view_any, user).await?.authorize()?;
-                        paginate(new_query(), &self.table, query).await
+                        paginate(&self.table, query).await
+                    })
+                }
+
+                fn index_schema<'a>(&'a self, user: &'a #user) -> ::halogen::BoxFuture<'a, ::halogen::schema::Resource> {
+                    ::std::boxed::Box::pin(async move {
+                        let _ = user;
+                        #[allow(unused_mut)]
+                        let mut schema = ::halogen::Resource::<#user>::schema(self);
+                        #(#filter_relationship_options)*
+                        ::core::result::Result::Ok(schema)
+                    })
+                }
+
+                fn matching_keys<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    query: ::halogen::TableQuery,
+                    limit: u64,
+                ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
+                    ::std::boxed::Box::pin(async move {
+                        check(#view_any, user).await?.authorize()?;
+                        let meta = <ResourceModel as ::laravel::model::Model>::META;
+                        let records = filtered(&self.table, &query)
+                            .order_by(column(meta.key.name()).order(::laravel::db::Direction::Asc))
+                            .limit(limit)
+                            .get()
+                            .await?;
+                        route_keys(records)
                     })
                 }
 
@@ -589,8 +737,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             let ::core::option::Option::Some(record) = find_by_route_key(key).await? else {
                                 continue;
                             };
-                            if check_record(#delete_ability, user, &record).await?.allowed() {
-                                delete_record(record).await?;
+                            // A delete that fails, such as on a foreign key that restricts it, skips
+                            // the record, so that the summary still tells what the others did.
+                            if check_record(#delete_ability, user, &record).await?.allowed()
+                                && delete_record(record).await.is_ok()
+                            {
                                 deleted += 1;
                             }
                         }

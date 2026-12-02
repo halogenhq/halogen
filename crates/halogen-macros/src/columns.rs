@@ -1,31 +1,32 @@
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, Ident, ItemFn, Path};
 
-/// What `form()` binds its fields to, read from the calls that take a column of the model first,
-/// such as `TextInput::new(Post::title)` or `Select::relationship(Post::user_id, User::name)`.
-/// Layouts are searched too, since they hold their fields in the same expression.
-pub struct FormColumns {
+/// What `form()` or `table()` binds its components to, read from the calls that take a column of
+/// the model first, such as `TextInput::new(Post::title)` or
+/// `Select::relationship(Post::user_id, User::name)`. Layouts are searched too, since they hold
+/// their fields in the same expression.
+pub struct BoundColumns {
     /// The columns, in order and without repeats.
     pub columns: Vec<Ident>,
-    /// The relationships, in order and one per foreign key column.
+    /// The relationships, one per foreign key column.
     pub relationships: Vec<Relationship>,
 }
 
-/// `Select::relationship(Post::user_id, User::name)`.
+/// A `relationship(Post::user_id, User::name)` call.
 pub struct Relationship {
     /// The foreign key column: `user_id`.
     pub key: Ident,
     /// The related model: `User`.
     pub related: Path,
-    /// The related model's column that labels each record: `name`.
+    /// The related model's column that labels its records: `name`.
     pub title: Ident,
 }
 
-pub fn form_columns(model: &Path, form: &syn::ImplItemFn) -> FormColumns {
+pub fn bound_columns(model: &Path, form: &syn::ImplItemFn) -> BoundColumns {
     let model = &model.segments.last().expect("a path has a segment").ident;
     let mut finder = Finder {
         model,
-        found: FormColumns {
+        found: BoundColumns {
             columns: Vec::new(),
             relationships: Vec::new(),
         },
@@ -36,7 +37,7 @@ pub fn form_columns(model: &Path, form: &syn::ImplItemFn) -> FormColumns {
 
 struct Finder<'a> {
     model: &'a Ident,
-    found: FormColumns,
+    found: BoundColumns,
 }
 
 impl Finder<'_> {
@@ -75,7 +76,7 @@ impl<'ast> Visit<'ast> for Finder<'_> {
                 let title = related
                     .segments
                     .pop()
-                    .expect("the path has two segments")
+                    .expect("the path has segments")
                     .into_value()
                     .ident;
                 related.segments.pop_punct();

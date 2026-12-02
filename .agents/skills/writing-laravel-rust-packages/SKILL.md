@@ -10,7 +10,7 @@ Read the framework docs first: `packages.md`, `routing.md`, `middleware.md`, `in
 ## Hard rules
 
 - **Never use `#[doc(hidden)]` items or `__`-prefixed items.** Examples are `Embedded::__new`, `CreateBuilder`, `Builder::__query`, and the `INTENDED` constant (write the `"url.intended"` session key instead).
-- **The `halogen` crate must compile without a database driver.** The `database` feature without `database-postgres`/`mysql`/`sqlite` does not compile. Database code belongs in macro-generated code inside the host crate.
+- **The `halogen` crate must compile without a database driver.** Driver-free `sqlx` types (such as `sqlx::types::Json`, laravel-rust's JSON column type, on laravel-rust's `sqlx` version) are fine. The `database` feature without `database-postgres`/`mysql`/`sqlite` does not compile. Database code belongs in macro-generated code inside the host crate.
 - **Keep the dependency named `laravel`.** `laravel::embed!` expands to `::laravel::…`, so never rename the dependency.
 - **`laravel-rust` is a caret requirement** (`"0.1.2"`). Never pin it with `=`: that blocks hosts from upgrading.
 
