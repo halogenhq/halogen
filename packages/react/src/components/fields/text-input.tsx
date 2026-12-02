@@ -61,7 +61,8 @@ export function TextInputField(props: FieldProps<TextInput>) {
         <Field data-invalid={!!error}>
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
             {prefix || suffix || revealable ? (
-                <InputGroup>
+                // A disabled group is inactive as a whole, its prefix and suffix included.
+                <InputGroup aria-disabled={disabled || undefined}>
                     <InputGroupInput {...input} />
                     {prefix && (
                         <InputGroupAddon align="inline-start">

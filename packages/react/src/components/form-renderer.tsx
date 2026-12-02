@@ -1,4 +1,5 @@
 import { cn } from 'cn';
+import { useRef } from 'react';
 import * as textEntry from '@/components/entries/text-entry';
 import * as checkbox from '@/components/fields/checkbox';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
@@ -9,6 +10,7 @@ import * as select from '@/components/fields/select';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
+import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import type { FieldState } from '@/lib/expr';
 import { descriptionId, errorId, shownComponents, shownFields, type FormStore } from '@/lib/form-store';
 import {
@@ -45,12 +47,15 @@ const settled: FieldState = { hidden: false, required: false, disabled: false };
  * fields' `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen` as the user edits it, without a request. A
  * conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
  * validate it. Layouts nest components in their `children`, whose fields the form submits as its own. Entries show
- * the record's value under their name, and submit nothing.
+ * the record's value under their name, and submit nothing. A submit that fails validation focuses the first invalid
+ * field.
  */
 export function FormRenderer({ store, resourceUrl, optionLabels = {}, columns = formColumns }: Props) {
     const context = { store, resourceUrl, optionLabels, columns: grid.gridColumns(columns) };
+    const root = useRef<HTMLDivElement>(null);
+    useFocusFirstError(root, store.processing, store.errors);
     return (
-        <grid.GridLayout columns={context.columns}>
+        <grid.GridLayout ref={root} columns={context.columns}>
             <Items components={store.components} columns={context.columns} fallback="full" context={context} />
         </grid.GridLayout>
     );

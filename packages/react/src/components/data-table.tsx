@@ -22,7 +22,7 @@ import {
     SearchIcon,
     Trash2Icon,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DataTablePagination, isCursorPaginator } from '@/components/data-table-pagination';
 import { TableFilters } from '@/components/filters/table-filters';
 import {
@@ -84,8 +84,17 @@ const HOVER_PREFETCH_MAX_ROWS = 50;
 
 const NO_RECORD_URLS: RecordUrls = {};
 
+/**
+ * The selection column's cells. A checkbox is smaller than WCAG's 24px target, so it keeps that much space clear of
+ * the row's link, which reaches into the next cell's padding.
+ */
+const SELECT_CELL = 'w-10 [&:has([role=checkbox])]:pr-2';
+
 export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS, query }: Props) {
-    const { panel } = usePage().props;
+    const {
+        props: { panel },
+        url,
+    } = usePage();
     const base = `${panel.path}/${resource.slug}`;
     const key = (record: ResourceRecord) => recordKey(resource, record);
     const allows = (record: ResourceRecord, ability: RecordAbility) => can[key(record)]?.includes(ability) ?? false;
@@ -106,9 +115,13 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
     const prefetch = records.per_page > HOVER_PREFETCH_MAX_ROWS ? 'click' : true;
     const selectable = records.data.some((record) => allows(record, 'delete'));
     const [search, setSearch] = useState(query.search ?? '');
-    const [deleting, setDeleting] = useState<ResourceRecord | null>(null);
+    const [deleting, setDeleting] = useState<{ record: ResourceRecord; index: number } | null>(null);
     const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
     const selection = useBulkSelection(query);
+    const tableElement = useRef<HTMLTableElement>(null);
+    // The trigger of the menu that opened the delete dialog, where the focus returns when the dialog closes. The
+    // menu item that opened it is gone by then.
+    const deleteTrigger = useRef<HTMLElement | null>(null);
 
     const visit = (changes: Params) => {
         const params: Params = {
@@ -181,39 +194,24 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                 ),
                 helper.display({
                     id: 'actions',
+                    header: () => <span className="sr-only">Actions</span>,
                     enableHiding: false,
                     cell: ({ row }) => {
                         const editable = allows(row.original, 'update');
                         const deletable = allows(row.original, 'delete');
                         if (!editable && !deletable) return null;
                         return (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger
-                                    render={<Button variant="ghost" size="icon-sm" aria-label="Open actions" />}
-                                >
-                                    <MoreHorizontalIcon />
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    {editable && (
-                                        <DropdownMenuItem
-                                            render={<Link href={`${recordUrl(base, resource, row.original)}/edit`} />}
-                                        >
-                                            <PencilIcon />
-                                            Edit
-                                        </DropdownMenuItem>
-                                    )}
-                                    {editable && deletable && <DropdownMenuSeparator />}
-                                    {deletable && (
-                                        <DropdownMenuItem
-                                            variant="destructive"
-                                            onClick={() => setDeleting(row.original)}
-                                        >
-                                            <Trash2Icon />
-                                            Delete
-                                        </DropdownMenuItem>
-                                    )}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
+                            <RowActions
+                                editUrl={editable ? `${recordUrl(base, resource, row.original)}/edit` : null}
+                                onDelete={
+                                    deletable
+                                        ? (trigger) => {
+                                              deleteTrigger.current = trigger;
+                                              setDeleting({ record: row.original, index: row.index });
+                                          }
+                                        : null
+                                }
+                            />
                         );
                     },
                 }),
@@ -302,15 +300,28 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                 records={records}
                 query={query}
                 base={base}
+                onDeleted={() => tableElement.current?.caption?.focus()}
             />
 
             <div className="overflow-hidden rounded-lg border">
-                <Table>
+                <Table ref={tableElement}>
+                    {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
+                    <caption tabIndex={-1} className="sr-only">
+                        {resource.navigationLabel}
+                    </caption>
                     <TableHeader className="sticky top-0 z-10 bg-muted">
                         {table.getHeaderGroups().map((group) => (
                             <TableRow key={group.id}>
                                 {group.headers.map((header) => (
-                                    <TableHead key={header.id}>
+                                    <TableHead
+                                        key={header.id}
+                                        className={header.column.id === 'select' ? SELECT_CELL : undefined}
+                                        aria-sort={
+                                            header.column.getCanSort()
+                                                ? ariaSort(header.column.getIsSorted())
+                                                : undefined
+                                        }
+                                    >
                                         {header.isPlaceholder ? null : header.column.getCanSort() ? (
                                             <Button
                                                 variant="ghost"
@@ -332,7 +343,7 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                     <TableBody>
                         {table.getRowModel().rows.length ? (
                             table.getRowModel().rows.map((row) => (
-                                <TableRow key={row.id}>
+                                <TableRow key={row.id} data-record-row="">
                                     {row.getVisibleCells().map((cell) => (
                                         <TableCell
                                             key={cell.id}
@@ -340,7 +351,7 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                                                 cell.column.id === 'actions'
                                                     ? 'w-12 text-right'
                                                     : cell.column.id === 'select'
-                                                      ? 'w-10'
+                                                      ? SELECT_CELL
                                                       : undefined
                                             }
                                         >
@@ -366,10 +377,13 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
             <DataTablePagination records={records} onChange={visit} />
 
             <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
-                <AlertDialogContent>
+                <AlertDialogContent
+                    // A deleted row's trigger is gone, and the focus moves to the row that takes its place instead.
+                    finalFocus={() => (deleteTrigger.current?.isConnected ? deleteTrigger.current : false)}
+                >
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            Delete {deleting ? recordTitle(resource, deleting) : resource.modelLabel}?
+                            Delete {deleting ? recordTitle(resource, deleting.record) : resource.modelLabel}?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             This {resource.modelLabel} will be permanently deleted.
@@ -381,9 +395,14 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                             variant="destructive"
                             onClick={() => {
                                 if (deleting)
-                                    router.delete(recordUrl(base, resource, deleting), {
+                                    router.delete(recordUrl(base, resource, deleting.record), {
                                         preserveScroll: true,
                                         invalidateCacheTags: resourceCacheTag(resource.slug),
+                                        // On another URL, such as the list without its search, the focus is
+                                        // the visit's, on the page's heading.
+                                        onSuccess: (next) => {
+                                            if (next.url === url) focusRow(tableElement.current, deleting.index);
+                                        },
                                     });
                                 setDeleting(null);
                             }}
@@ -395,6 +414,64 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
             </AlertDialog>
         </div>
     );
+}
+
+type RowActionsProps = {
+    /** The record's edit page, when the user may update it. */
+    editUrl: string | null;
+    /** Opens the delete dialog, when the user may delete the record, with the menu's trigger to return to. */
+    onDelete: ((trigger: HTMLElement | null) => void) | null;
+};
+
+function RowActions({ editUrl, onDelete }: RowActionsProps) {
+    const trigger = useRef<HTMLButtonElement>(null);
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                ref={trigger}
+                render={<Button variant="ghost" size="icon-sm" aria-label="Open actions" />}
+            >
+                <MoreHorizontalIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                {editUrl && (
+                    <DropdownMenuItem render={<Link href={editUrl} />}>
+                        <PencilIcon />
+                        Edit
+                    </DropdownMenuItem>
+                )}
+                {editUrl && onDelete && <DropdownMenuSeparator />}
+                {onDelete && (
+                    <DropdownMenuItem variant="destructive" onClick={() => onDelete(trigger.current)}>
+                        <Trash2Icon />
+                        Delete
+                    </DropdownMenuItem>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+function ariaSort(direction: false | 'asc' | 'desc') {
+    if (direction === 'asc') return 'ascending';
+    if (direction === 'desc') return 'descending';
+    return 'none';
+}
+
+/**
+ * Focuses the row now at `index` after a delete, which is the one that followed the deleted row, or else the last
+ * row, or else the table's caption. In the row, the focus goes to the link that leads to the record, or else to its
+ * first control.
+ */
+function focusRow(table: HTMLTableElement | null, index: number) {
+    if (!table) return;
+    const rows = table.querySelectorAll<HTMLElement>('tr[data-record-row]');
+    const row = rows[Math.min(index, rows.length - 1)];
+    const target =
+        row?.querySelector<HTMLElement>('a[href]:not([tabindex="-1"])') ??
+        row?.querySelector<HTMLElement>('button, [tabindex="0"]') ??
+        table.caption;
+    target?.focus();
 }
 
 /** Whether a cell may be a link: one with its own button, such as a copyable text's, can't hold one. */

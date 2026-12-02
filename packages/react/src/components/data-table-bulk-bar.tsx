@@ -56,13 +56,15 @@ type Props = {
     records: Records;
     query: TableQuery;
     base: string;
+    /** Moves the focus once the selected records are deleted, since the bar and its button are gone. */
+    onDeleted: () => void;
 };
 
 /**
  * The selection's count and bulk delete, with the banner that extends a selected page to every matching record.
  * The server deletes record by record under the `delete` policy and flashes how many it deleted and skipped.
  */
-export function DataTableBulkBar({ table, selection, resource, records, query, base }: Props) {
+export function DataTableBulkBar({ table, selection, resource, records, query, base, onDeleted }: Props) {
     const [confirming, setConfirming] = useState(false);
     const { allMatching, setAllMatching, clear } = selection;
     const selected = table.getSelectedRowIds();
@@ -84,7 +86,10 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
         router.post(url, allMatching ? { all: true } : { keys: selected }, {
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(resource.slug),
-            onSuccess: clear,
+            onSuccess: () => {
+                clear();
+                onDeleted();
+            },
         });
         setConfirming(false);
     };

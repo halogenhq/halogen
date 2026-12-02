@@ -5,8 +5,10 @@ use laravel::container::Registrar;
 use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
 use serde::Serialize;
+use serde_json::{Map, Value};
 
 use crate::resource::{BoxAbility, Resource};
+use crate::schema::{self, ActionItem};
 
 const ASSETS: Embedded = laravel::embed!("dist");
 
@@ -78,7 +80,22 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    pub fn resource(mut self, resource: impl Resource<U>) -> Self {
+    /// Adds a resource.
+    ///
+    /// # Panics
+    ///
+    /// When one of the resource's labels is empty, so that the panel fails to boot: its navigation
+    /// label, or the label of a form field or entry, a column, a filter or an action. Assistive
+    /// technology names a control by its label, so a control without one can't be told apart.
+    pub fn resource<R: Resource<U>>(mut self, resource: R) -> Self {
+        let unlabeled = unlabeled(&resource.schema());
+        if !unlabeled.is_empty() {
+            let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
+            panic!(
+                "{name} has an empty label on {}: give each a label, as in `.label(\"Title\")`",
+                unlabeled.join(", "),
+            );
+        }
         self.resources.push(Arc::new(resource));
         self
     }
@@ -150,6 +167,64 @@ impl<U> Clone for Panel<U> {
     }
 }
 
+/// What has an empty label in a resource's schema, such as "the form field `title` (TextInput)".
+fn unlabeled(schema: &schema::Resource) -> Vec<String> {
+    let mut unlabeled = Vec::new();
+    if is_blank(&schema.navigation_label) {
+        unlabeled.push("its navigation label".to_owned());
+    }
+    for component in &schema.form.components {
+        unlabeled_fields(&component.component, &component.props, "the form", &mut unlabeled);
+    }
+    let table = &schema.table;
+    for column in table.columns.iter().filter(|column| is_blank(&column.label)) {
+        unlabeled.push(format!("the column `{}`", column.name));
+    }
+    for filter in table.filters.iter().filter(|filter| is_blank(&filter.label)) {
+        unlabeled.push(format!("the filter `{}`", filter.name));
+    }
+    let items = [&table.record_actions, &table.toolbar_actions, &table.header_actions];
+    let actions = items.into_iter().flatten().flat_map(|item| match item {
+        ActionItem::Action(action) => std::slice::from_ref(&**action),
+        ActionItem::Group(group) => &group.group[..],
+    });
+    for action in actions {
+        let owner = format!("the action `{}`", action.name);
+        for component in action.schema.iter().flatten() {
+            unlabeled_fields(
+                &component.component,
+                &component.props,
+                &format!("{owner}'s modal"),
+                &mut unlabeled,
+            );
+        }
+        if is_blank(&action.label) {
+            unlabeled.push(owner);
+        }
+    }
+    unlabeled
+}
+
+/// Adds a form component to `unlabeled` when it is a field or entry with an empty label, and its
+/// children when it is a layout. A `Hidden` field shows nothing, so it needs no label.
+fn unlabeled_fields(component: &str, props: &Map<String, Value>, owner: &str, unlabeled: &mut Vec<String>) {
+    if let (Some(Value::String(name)), Some(Value::String(label))) = (props.get("name"), props.get("label"))
+        && component != "Hidden"
+        && is_blank(label)
+    {
+        unlabeled.push(format!("{owner}'s `{name}` ({component})"));
+    }
+    for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
+        if let (Some(Value::String(component)), Some(props)) = (child.get("component"), child.as_object()) {
+            unlabeled_fields(component, props, owner, unlabeled);
+        }
+    }
+}
+
+fn is_blank(label: &str) -> bool {
+    label.trim().is_empty()
+}
+
 /// A panel access rule that lets in every logged-in user, for development only.
 ///
 /// Every account that can log in reaches the panel, including one that anybody can register.
@@ -157,4 +232,86 @@ impl<U> Clone for Panel<U> {
 /// `AdminPolicy::view_panel` checking an `is_admin` column.
 pub fn any_user<U>(_user: &U) -> bool {
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entries::TextEntry;
+    use crate::form::{Form, Hidden, Section, TextInput};
+    use crate::model_column::fixtures::Post;
+    use crate::schema::{Action, ActionGroup, Component};
+    use crate::table::{Table, TernaryFilter, TextColumn};
+
+    fn resource(form: Form<Post>, table: Table<Post>) -> schema::Resource {
+        schema::Resource {
+            navigation_label: "Posts".into(),
+            form: form.to_schema(),
+            table: table.to_schema(),
+            ..schema::Resource::default()
+        }
+    }
+
+    fn action(name: &str, label: &str) -> Action {
+        Action {
+            name: name.into(),
+            label: label.into(),
+            ..Action::default()
+        }
+    }
+
+    #[test]
+    fn labels_default_to_the_column_names() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            Section::new("Details").schema((TextEntry::new(Post::CREATED_AT),)),
+        ));
+        let table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::TITLE),))
+            .filters((TernaryFilter::new(Post::PUBLISHED),));
+        assert!(unlabeled(&resource(form, table)).is_empty());
+    }
+
+    #[test]
+    fn empty_labels_are_named_wherever_they_are() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).label(""),
+            Hidden::new(Post::VIEWS).label(""),
+            Section::new("Details").schema((TextEntry::new(Post::CREATED_AT).label("  "),)),
+        ));
+        let table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::TITLE).label(""),))
+            .filters((TernaryFilter::new(Post::PUBLISHED).label(""),));
+        let mut schema = resource(form, table);
+        schema.navigation_label = String::new();
+        let input = Component {
+            component: "TextInput".into(),
+            props: [("name".into(), "reason".into()), ("label".into(), "".into())]
+                .into_iter()
+                .collect(),
+        };
+        schema.table.record_actions = vec![
+            Action {
+                schema: Some(vec![input]),
+                ..action("publish", "Publish")
+            }
+            .into(),
+            ActionItem::Group(ActionGroup {
+                group: vec![action("archive", "")],
+            }),
+        ];
+
+        assert_eq!(
+            unlabeled(&schema),
+            [
+                "its navigation label",
+                "the form's `title` (TextInput)",
+                "the form's `created_at` (TextEntry)",
+                "the column `title`",
+                "the filter `published`",
+                "the action `publish`'s modal's `reason` (TextInput)",
+                "the action `archive`",
+            ]
+        );
+    }
 }
