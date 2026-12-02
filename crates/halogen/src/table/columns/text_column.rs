@@ -4,7 +4,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::form::List;
-use crate::model_column::{DateTime, ModelColumn, Numeric, Searchable};
+use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric, RelationSource, RelationValue, Searchable};
 use crate::schema::{self, Alignment, Color, DateFormat, Icon, ValueColor, ValueLabel};
 use crate::table::{Column, TableColumn, column};
 
@@ -12,9 +12,17 @@ use crate::table::{Column, TableColumn, column};
 /// whether the column is searchable, what its [`colors`](Self::colors) and [`labels`](Self::labels)
 /// are keyed by, and whether it can show as a date, a number or a list.
 ///
-/// `S` is whether the column shows a model column, [`Stored`], or a value that
-/// [`computed`](TextColumn::computed) computes from the record, [`Computed`], which the database
-/// can't search.
+/// `S` is where the value comes from, which decides how the table can sort and search the column:
+///
+/// - [`Stored`]: a model column, as in [`new`](TextColumn::new);
+/// - [`Computed`]: what [`computed`](TextColumn::computed) computes from the record, which the
+///   database can't search;
+/// - [`Related`]: a column of the record that a relation relates, as in
+///   [`relationship`](TextColumn::relationship);
+/// - [`Counted`]: how many records a relation relates, as in [`count`](TextColumn::count);
+/// - [`Aggregated`]: whether a relation relates any record, or the sum or average of a column of
+///   those it relates, as in [`exists`](TextColumn::exists), [`sum`](TextColumn::sum) and
+///   [`avg`](TextColumn::avg), which the table can neither sort nor search.
 ///
 /// ```ignore
 /// TextColumn::new(Post::status).badge().labels(Status::labels()).colors([(Status::Published, Color::Success)])
@@ -22,7 +30,15 @@ use crate::table::{Column, TableColumn, column};
 /// TextColumn::new(Post::created_at).date_time().sortable()
 /// TextColumn::computed("full_name", |user: &User| format!("{} {}", user.first_name, user.last_name))
 ///     .sortable_by([User::last_name, User::first_name])
+/// TextColumn::relationship(Post::user, User::name).label("Author").sortable().searchable()
+/// TextColumn::count(Post::comments).sortable()
+/// TextColumn::sum(Post::comments, Comment::votes)
 /// ```
+///
+/// A relation column's relation is a relation method of the model, written as a path in the
+/// `table()` of a `#[halogen::resource]`, which names the column after it, as in `user__name`,
+/// `comments_count`, `comments_exists`, `comments_sum_votes` and `comments_avg_votes`. The list
+/// loads each page's related records, or their aggregate, with one more query.
 pub struct TextColumn<M, V, S = Stored> {
     column: Column,
     builtin: schema::TextColumn,
@@ -38,6 +54,19 @@ pub enum Stored {}
 /// A [`TextColumn`] of a value computed from the record.
 #[derive(Debug)]
 pub enum Computed {}
+
+/// A [`TextColumn`] of a column of a related record.
+#[derive(Debug)]
+pub enum Related {}
+
+/// A [`TextColumn`] of the number of related records.
+#[derive(Debug)]
+pub enum Counted {}
+
+/// A [`TextColumn`] of whether there are related records, or of the sum or average of their
+/// column.
+#[derive(Debug)]
+pub enum Aggregated {}
 
 /// What a computed column computes from the record, as JSON.
 type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
@@ -79,7 +108,7 @@ pub trait HasLabel: Sized + 'static {
 
 impl<M, V> TextColumn<M, V> {
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
-        Self::named(column.name(), None)
+        Self::of(Column::new(column.name()), None)
     }
 
     /// Lets users sort the table by this column.
@@ -106,8 +135,8 @@ impl<M, V> TextColumn<M, V, Computed> {
         V: Serialize,
     {
         // A state that doesn't serialize, such as a map with non-string keys, shows nothing.
-        Self::named(
-            name,
+        Self::of(
+            Column::computed(name),
             Some(Box::new(move |record| {
                 serde_json::to_value(state(record)).unwrap_or(Value::Null)
             })),
@@ -123,10 +152,103 @@ impl<M, V> TextColumn<M, V, Computed> {
     }
 }
 
+impl<M, V> TextColumn<M, V, Related> {
+    /// Shows `column` of the record that `relation` relates to each record, as in
+    /// `TextColumn::relationship(Post::user, User::name)`, or nothing when there is none.
+    pub fn relationship<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related, Value = V>,
+    {
+        Self::of_relation::<R>(RelationValue::Column(column.name()))
+    }
+
+    /// Lets users sort the table by this column, which joins the related table. The relation must
+    /// be a `#[belongs_to]` one, whose foreign key the record holds, which the panel checks at boot.
+    pub fn sortable(mut self) -> Self {
+        self.column.set_sortable();
+        self
+    }
+
+    /// Includes this column in the table's search, which keeps the records whose related record's
+    /// column contains the term.
+    pub fn searchable(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_searchable();
+        self
+    }
+}
+
+impl<M> TextColumn<M, i64, Counted> {
+    /// Shows how many records `relation` relates to each record, as in
+    /// `TextColumn::count(Post::comments)`.
+    pub fn count<R, Q>(_relation: R) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+    {
+        Self::of_relation::<R>(RelationValue::Count)
+    }
+
+    /// Lets users sort the table by this column. A cursor-paginated table can't sort by a count,
+    /// which the panel checks at boot.
+    pub fn sortable(mut self) -> Self {
+        self.column.set_sortable();
+        self
+    }
+}
+
+impl<M> TextColumn<M, bool, Aggregated> {
+    /// Shows whether `relation` relates any record to each record, as in
+    /// `TextColumn::exists(Post::comments)`.
+    pub fn exists<R, Q>(_relation: R) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+    {
+        Self::of_relation::<R>(RelationValue::Exists)
+    }
+}
+
+impl<M, V> TextColumn<M, V, Aggregated> {
+    /// Shows the sum of `column` over the records that `relation` relates to each record, as in
+    /// `TextColumn::sum(Post::comments, Comment::votes)`, which is 0 when there are none.
+    pub fn sum<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Numeric<Number = V>,
+    {
+        Self::of_relation::<R>(RelationValue::Sum(column.name()))
+    }
+}
+
+impl<M> TextColumn<M, Option<f64>, Aggregated> {
+    /// Shows the average of `column` over the records that `relation` relates to each record, as in
+    /// `TextColumn::avg(Post::comments, Comment::rating)`, or nothing when none has a value.
+    pub fn avg<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+        C::Value: Numeric,
+    {
+        Self::of_relation::<R>(RelationValue::Avg(column.name()))
+    }
+}
+
 impl<M, V, S> TextColumn<M, V, S> {
-    fn named(name: &'static str, state: Option<State<M>>) -> Self {
+    fn of_relation<R: 'static>(value: RelationValue) -> Self {
+        Self::of(Column::relation(RelationSource::of::<R>(value)), None)
+    }
+
+    fn of(column: Column, state: Option<State<M>>) -> Self {
         Self {
-            column: Column::new(name),
+            column,
             builtin: schema::TextColumn::default(),
             state,
             model: PhantomData,
@@ -374,6 +496,10 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> 
         &self.column
     }
 
+    fn column_mut(&mut self) -> &mut Column {
+        &mut self.column
+    }
+
     fn state(&self, record: &M) -> Option<Value> {
         self.state.as_ref().map(|state| state(record))
     }
@@ -384,8 +510,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::model_column::fixtures::Post;
+    use crate::model_column::fixtures::{Comment, Post, User};
     use crate::schema::Breakpoint;
+    use crate::table::{RelationKey, Table};
 
     fn schema<V: 'static, S: 'static>(column: TextColumn<Post, V, S>) -> Value {
         serde_json::to_value(column.to_schema()).unwrap()
@@ -574,5 +701,86 @@ mod tests {
             ["title"]
         );
         assert_eq!(TextColumn::new(Post::TITLE).state(&Post), None);
+    }
+
+    /// The keys that `#[halogen::resource]` gives the relation columns below.
+    fn relation_keys() -> [RelationKey; 5] {
+        [
+            RelationKey::new(Post::user, RelationValue::Column("name"), "user__name"),
+            RelationKey::new(Post::comments, RelationValue::Count, "comments_count"),
+            RelationKey::new(Post::comments, RelationValue::Exists, "comments_exists"),
+            RelationKey::new(Post::comments, RelationValue::Sum("votes"), "comments_sum_votes"),
+            RelationKey::new(Post::comments, RelationValue::Avg("rating"), "comments_avg_rating"),
+        ]
+    }
+
+    #[test]
+    fn relation_columns_are_named_after_their_relations() {
+        let table = Table::with_relation_keys(relation_keys()).columns((
+            TextColumn::new(Post::TITLE).searchable(),
+            TextColumn::relationship(Post::user, User::NAME)
+                .label("Author")
+                .sortable()
+                .searchable(),
+            TextColumn::count(Post::comments).sortable(),
+            TextColumn::exists(Post::comments),
+            TextColumn::sum(Post::comments, Comment::VOTES).numeric(0),
+            TextColumn::avg(Post::comments, Comment::RATING),
+        ));
+        let schema = serde_json::to_value(table.to_schema()).unwrap();
+        let names: Vec<_> = schema["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|column| (column["name"].clone(), column["label"].clone()))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                (json!("title"), json!("Title")),
+                (json!("user__name"), json!("Author")),
+                (json!("comments_count"), json!("Comments count")),
+                (json!("comments_exists"), json!("Comments exists")),
+                (json!("comments_sum_votes"), json!("Comments sum votes")),
+                (json!("comments_avg_rating"), json!("Comments avg rating")),
+            ]
+        );
+        assert_eq!(table.searchable_columns(), ["title", "user__name"]);
+        assert_eq!(table.sortable_columns(), ["user__name", "comments_count"]);
+        assert_eq!(schema["columns"][4]["alignment"], json!("end"));
+    }
+
+    #[test]
+    fn a_relation_column_is_named_only_by_its_own_relation_and_value() {
+        let keys = [RelationKey::new(Post::user, RelationValue::Count, "user_count")];
+        let table = Table::with_relation_keys(keys).columns((TextColumn::count(Post::user),));
+        assert_eq!(
+            table.iter_columns().map(Column::name).collect::<Vec<_>>(),
+            ["user_count"]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "a table can't name the relation column of `name`")]
+    fn a_relation_column_needs_its_relations_name() {
+        let keys = [RelationKey::new(
+            Post::comments,
+            RelationValue::Column("name"),
+            "comments__name",
+        )];
+        let _ = Table::with_relation_keys(keys).columns((TextColumn::relationship(Post::user, User::NAME),));
+    }
+
+    #[test]
+    #[should_panic(expected = "a table can't name the relation column of `count`")]
+    fn a_relation_column_outside_a_resource_has_no_name() {
+        let _ = Table::<Post>::new().columns((TextColumn::count(Post::comments),));
+    }
+
+    #[test]
+    fn only_computed_columns_are_computed() {
+        assert!(TextColumn::computed("headline", |_: &Post| 1).column().is_computed());
+        assert!(!TextColumn::new(Post::TITLE).column().is_computed());
+        assert!(!TextColumn::count(Post::comments).column().is_computed());
     }
 }

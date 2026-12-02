@@ -20,7 +20,9 @@ pub use action::{Action, ActionDefinition, ActionResult, Input};
 pub use halogen_macros::{Action, Input, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
-pub use model_column::{Boolean, DateTime, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text, TextInputValue};
+pub use model_column::{
+    Boolean, DateTime, HasRelation, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text, TextInputValue,
+};
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{

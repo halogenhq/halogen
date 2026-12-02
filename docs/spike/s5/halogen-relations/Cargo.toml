@@ -1,7 +1,0 @@
-# Stands in for the additions to `crates/halogen`. Like `halogen`, it has no database driver: it
-# doesn't even depend on `laravel-rust`, so it can't name `laravel::model` by accident.
-[package]
-name = "halogen-relations"
-version = "0.0.0"
-edition.workspace = true
-publish.workspace = true

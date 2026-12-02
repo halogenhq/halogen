@@ -136,6 +136,10 @@ impl<M: 'static, V: 'static> TableColumn<M> for IconColumn<M, V> {
     fn column(&self) -> &Column {
         &self.column
     }
+
+    fn column_mut(&mut self) -> &mut Column {
+        &mut self.column
+    }
 }
 
 #[cfg(test)]

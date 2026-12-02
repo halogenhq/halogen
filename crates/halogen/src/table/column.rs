@@ -4,15 +4,16 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::model_column::label_for;
+use crate::model_column::{RelationKey, RelationSource, RelationValue, label_for};
 use crate::resource::BoxAbility;
 use crate::schema::{self, Alignment, Breakpoint};
 
-/// What every table column shares: the model column it shows, its label, whether users can sort,
-/// search and hide it, and who sees it. The list query reads it to whitelist sorting and searching.
+/// What every table column shares: the value it shows, its label, whether users can sort, search
+/// and hide it, and who sees it. The list query reads it to whitelist sorting and searching.
 #[derive(Debug, Clone)]
 pub struct Column {
     name: &'static str,
+    source: Source,
     label: Option<String>,
     sortable: bool,
     searchable: bool,
@@ -30,10 +31,42 @@ pub struct Column {
     sort_columns: Vec<&'static str>,
 }
 
+/// Where a column's value comes from.
+#[derive(Debug, Clone, Copy)]
+enum Source {
+    /// The record's attribute of the column's name.
+    Attribute,
+    /// What the column computes from the record.
+    Computed,
+    /// A relation of the record. The column is named once the table knows the relation's name.
+    Relation(RelationSource),
+}
+
 impl Column {
+    /// A column of the model column `name`.
     pub(crate) fn new(name: &'static str) -> Self {
+        Self::of(name, Source::Attribute)
+    }
+
+    /// A column named `name` of a value computed from the record.
+    pub(crate) fn computed(name: &'static str) -> Self {
+        Self::of(name, Source::Computed)
+    }
+
+    /// A column of a relation, which [`name_relation`](Self::name_relation) names.
+    pub(crate) fn relation(source: RelationSource) -> Self {
+        let name = match source.value() {
+            RelationValue::Column(name) | RelationValue::Sum(name) | RelationValue::Avg(name) => name,
+            RelationValue::Count => "count",
+            RelationValue::Exists => "exists",
+        };
+        Self::of(name, Source::Relation(source))
+    }
+
+    fn of(name: &'static str, source: Source) -> Self {
         Self {
             name,
+            source,
             label: None,
             sortable: false,
             searchable: false,
@@ -63,6 +96,11 @@ impl Column {
 
     pub fn is_searchable(&self) -> bool {
         self.searchable
+    }
+
+    /// Whether the column shows what it computes from the record, rather than one of its attributes.
+    pub fn is_computed(&self) -> bool {
+        matches!(self.source, Source::Computed)
     }
 
     /// Whether the column is left out of every user's table.
@@ -123,6 +161,27 @@ impl Column {
     pub(crate) fn value(&self, value: impl Serialize) -> Value {
         serde_json::to_value(value)
             .unwrap_or_else(|error| panic!("a value of the `{}` column must serialize to JSON: {error}", self.name))
+    }
+
+    /// Names a relation column as `keys` name its relation and value, such as `user__name`. Any other
+    /// column keeps its name.
+    ///
+    /// # Panics
+    ///
+    /// When `keys` don't name the relation, which `#[halogen::resource]` reads from its path, so
+    /// that the panel fails to boot.
+    #[track_caller]
+    pub(crate) fn name_relation(&mut self, keys: &[RelationKey]) {
+        let Source::Relation(source) = self.source else {
+            return;
+        };
+        self.name = source.key(keys).unwrap_or_else(|| {
+            panic!(
+                "a table can't name the relation column of `{}`: write its relation as a path, as in \
+                 `TextColumn::count(Post::comments)`, in the `table()` of a `#[halogen::resource]`",
+                self.name
+            )
+        });
     }
 
     pub(crate) fn set_label(&mut self, label: String) {

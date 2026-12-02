@@ -1,8 +1,10 @@
-//! The bridge between builders and typed model columns.
+//! The bridge between builders and typed model columns and relations.
 //!
-//! `halogen` builds without a database driver, so it can't name `laravel::model::Column`. The host
-//! implements [`ModelColumn`] for its models' columns with one [`columns!`](crate::columns) line per
-//! model, and fields such as `TextInput::new(Post::title)` bound the column's value type.
+//! `halogen` builds without a database driver, so it can't name `laravel::model::Column` or
+//! `laravel::model::Relation`. The host implements [`ModelColumn`] for its models' columns and
+//! [`HasRelation`] for their relations with one [`columns!`](crate::columns) line per model. Fields
+//! such as `TextInput::new(Post::title)` bound the column's value type, and relation columns such as
+//! `TextColumn::count(Post::comments)` reach the related model through [`HasRelation`].
 
 use std::any::TypeId;
 
@@ -11,6 +13,12 @@ use laravel::time::{Timestamp, civil};
 use sqlx::types::Json;
 
 /// A typed column of the model `M`, such as `Post::title`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a column of `{M}`",
+    label = "expected a column of `{M}`",
+    note = "a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model",
+    note = "a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`"
+)]
 pub trait ModelColumn<M> {
     /// The column's Rust type, for example `String` or `Option<Timestamp>`.
     type Value;
@@ -19,7 +27,8 @@ pub trait ModelColumn<M> {
     fn name(&self) -> &'static str;
 }
 
-/// Binds the typed columns of one or more models to Halogen's builders. Write it next to the model:
+/// Binds the typed columns and the relations of one or more models to Halogen's builders. Write it
+/// next to the model:
 ///
 /// ```ignore
 /// #[model]
@@ -38,8 +47,93 @@ macro_rules! columns {
                     ::laravel::model::Column::name(self)
                 }
             }
+
+            impl<R: ::laravel::model::Relation<$model>> $crate::HasRelation<R> for $model {
+                type Related = <R as ::laravel::model::Relation<$model>>::Related;
+            }
         )+
     };
+}
+
+/// A relation of the model `Self`, such as `Post::comments` for `Post`, where `R` is the type of the
+/// relation method. [`columns!`](crate::columns) implements it for every relation of the model.
+///
+/// The bridge is on the model rather than on the relation: the orphan rule rejects
+/// `impl<R: Relation<Post>> HasRelation<Post> for R` in the host (E0210), because the uncovered `R`
+/// would come before the local `Post`.
+///
+/// Builders also bound `R: Fn(&M) -> Q`. `Table::columns` takes an `impl IntoColumns<M, K>`, so the
+/// table's `M` is still unknown when a column's constructor is checked. The `Fn` bound infers `M`
+/// from the relation method's signature, so that `Related` is known before the related model's
+/// column is checked against it, and a column of the wrong model is an error at that column.
+pub trait HasRelation<R> {
+    /// The related model: `<R as laravel::model::Relation<Self>>::Related`.
+    type Related: 'static;
+}
+
+/// What a relation column shows of the records that its relation relates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RelationValue {
+    /// The value of the related record's column with this name.
+    Column(&'static str),
+    /// How many related records there are.
+    Count,
+    /// Whether there is any.
+    Exists,
+    /// The sum of their column with this name.
+    Sum(&'static str),
+    /// The average of their column with this name.
+    Avg(&'static str),
+}
+
+/// The name of a relation column, such as `user__name` for
+/// `TextColumn::relationship(Post::user, User::name)` or `comments_count` for
+/// `TextColumn::count(Post::comments)`.
+///
+/// No public laravel-rust item gives a relation's name, so `#[halogen::resource]` reads it from the
+/// relation's path in `table()`, and builds the resource's table with
+/// [`Table::with_relation_keys`](crate::table::Table::with_relation_keys).
+#[derive(Debug, Clone, Copy)]
+pub struct RelationKey {
+    source: RelationSource,
+    key: &'static str,
+}
+
+impl RelationKey {
+    /// Names `key` the column that shows `value` of `relation`, a relation method such as
+    /// `Post::user`.
+    pub fn new<R: 'static>(_relation: R, value: RelationValue, key: &'static str) -> Self {
+        Self {
+            source: RelationSource::of::<R>(value),
+            key,
+        }
+    }
+}
+
+/// The relation and the value that a relation column shows. Each relation method has a type of its
+/// own, whose `TypeId` tells the relation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RelationSource {
+    relation: TypeId,
+    value: RelationValue,
+}
+
+impl RelationSource {
+    pub(crate) fn of<R: 'static>(value: RelationValue) -> Self {
+        Self {
+            relation: TypeId::of::<R>(),
+            value,
+        }
+    }
+
+    pub(crate) fn value(&self) -> RelationValue {
+        self.value
+    }
+
+    /// The name that `keys` give the column of this source.
+    pub(crate) fn key(&self, keys: &[RelationKey]) -> Option<&'static str> {
+        keys.iter().find(|key| key.source == *self).map(|key| key.key)
+    }
 }
 
 /// A column type that `TextInput` can edit: text, a password hash or a number, or an `Option` of
@@ -241,9 +335,13 @@ impl<T: 'static> Ternary for Option<T> {
     }
 }
 
-/// "created_at" becomes "Created at", as Filament derives labels.
+/// "created_at" becomes "Created at", and "user__name" "User name", as Filament derives labels.
 pub(crate) fn label_for(name: &str) -> String {
-    let words = name.replace('_', " ");
+    let words = name
+        .split('_')
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
     let mut chars = words.chars();
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),
@@ -251,7 +349,8 @@ pub(crate) fn label_for(name: &str) -> String {
     }
 }
 
-/// A stand-in model for unit tests, since `halogen` can't use `#[model]`.
+/// Stand-in models for unit tests, since `halogen` can't use `#[model]`: a `Post` with its `user`
+/// and its `comments`.
 #[cfg(test)]
 pub(crate) mod fixtures {
     use std::marker::PhantomData;
@@ -260,18 +359,48 @@ pub(crate) mod fixtures {
     use laravel::time::{Timestamp, civil};
     use sqlx::types::Json;
 
-    use super::ModelColumn;
+    use super::{HasRelation, ModelColumn};
 
     pub struct Post;
 
-    pub struct Column<T>(&'static str, PhantomData<T>);
+    pub struct User;
 
-    impl<T> ModelColumn<Post> for Column<T> {
+    pub struct Comment;
+
+    pub struct Column<T, M = Post>(&'static str, PhantomData<fn() -> (T, M)>);
+
+    impl<T, M> ModelColumn<M> for Column<T, M> {
         type Value = T;
 
         fn name(&self) -> &'static str {
             self.0
         }
+    }
+
+    /// What a relation method returns, as laravel-rust's `Builder<N>` does.
+    pub struct Query<N>(PhantomData<N>);
+
+    impl<R: Fn(&Post) -> Query<N>, N: 'static> HasRelation<R> for Post {
+        type Related = N;
+    }
+
+    impl Post {
+        pub fn user(&self) -> Query<User> {
+            Query(PhantomData)
+        }
+
+        pub fn comments(&self) -> Query<Comment> {
+            Query(PhantomData)
+        }
+    }
+
+    impl User {
+        pub const NAME: Column<String, User> = Column("name", PhantomData);
+    }
+
+    impl Comment {
+        pub const VOTES: Column<i32, Comment> = Column("votes", PhantomData);
+        pub const RATING: Column<Option<f64>, Comment> = Column("rating", PhantomData);
     }
 
     impl Post {
@@ -298,6 +427,7 @@ mod tests {
     fn labels_come_from_column_names() {
         assert_eq!(label_for("created_at"), "Created at");
         assert_eq!(label_for("email"), "Email");
+        assert_eq!(label_for("user__name"), "User name");
         assert_eq!(label_for(""), "");
     }
 }
