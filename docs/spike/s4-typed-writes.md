@@ -35,7 +35,7 @@ Everything the generated code names is public. That includes `Model::create()`, 
 
 ## Where the code lives
 
-`halogen` must build without laravel-rust's `database` feature, because `database` without a driver doesn't compile ([week-0 critique C1](week0/critique.md)). So `halogen` can name neither `laravel::model::Column` nor `FillValue`. The split that compiles is:
+`halogen` must build without laravel-rust's `database` feature, because `database` without a driver doesn't compile. So `halogen` can name neither `laravel::model::Column` nor `FillValue`. The split that compiles is:
 
 | `halogen` crate (no database) | Macro output in the host crate |
 |---|---|

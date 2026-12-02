@@ -5,7 +5,7 @@ description: Writes Laravel for Rust package code for the halogen crates — Ser
 
 # Writing Laravel for Rust Packages (Halogen)
 
-Read the framework docs first: `packages.md`, `routing.md`, `middleware.md`, `inertia.md`, `container.md`. Get the docs path from `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh`. When the docs are silent, read the source and rustdoc under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-<version>/`. `docs/spike/week0/` holds the verified research; cite `file:line` when you rely on it.
+Read the framework docs first: `packages.md`, `routing.md`, `middleware.md`, `inertia.md`, `container.md`. Get the docs path from `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh`. When the docs are silent, read the source and rustdoc under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-<version>/`. Cite `file:line` when you rely on source.
 
 ## Hard rules
 

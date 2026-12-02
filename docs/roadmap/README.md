@@ -27,9 +27,9 @@ Specs not yet written (P12–P16, P20, P21) must include their additions from se
 
 ```
 R0  merge P6/P7/P10 with the condition-resolution fixes (done)
-R1 security defaults ─▶ R2 schema contract ─┬─▶ R3 table and testing vocabulary
-                                             ├─▶ R4 form state and P6 vocabulary
-                                             └─▶ S5 typed-relations spike (decides D21)
+R1 security defaults ─▶ R5 clean-tree sweep ─▶ R2 schema contract ─┬─▶ R3 table and testing vocabulary
+                                                                   ├─▶ R4 form state and P6 vocabulary
+                                                                   └─▶ S5 typed-relations spike (decides D21)
 B   P22 resource scoping, View page, stale writes, write events ‖ P35 i18n and a11y ‖ P6 rest
 C   P8 typed actions ‖ P24 table columns ‖ P27 field behaviour ‖ P7 T7.3
 D   P9 relation managers ‖ P25 filters and pagination ‖ P28 relationship inputs ‖ P29 layouts
@@ -69,9 +69,10 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P4](phases/p4-table.md) | Table: columns, filters, bulk delete, pagination, code splitting | M1 | P2 | done |
 | [P5](phases/p5-release.md) | Generator, installer, docs, release preparation | M1 | P3, P4 | done |
 | [R1](phases/r1-security-defaults.md) | Security defaults: payload projection, authorized options, per-record abilities, history encryption, fail-closed install | M2 | R0 | todo |
-| [R2](phases/r2-schema-contract.md) | Schema contract: navigation, typed icons, 6.x action keys, notifications, `once` schema props, reserved keys, cache tags, typed row projection | M2 | R1 | todo |
+| [R2](phases/r2-schema-contract.md) | Schema contract: navigation, typed icons, 6.x action keys, notifications, `once` schema props, reserved keys, cache tags, typed row projection | M2 | R5 | todo |
 | [R3](phases/r3-table-and-testing-vocabulary.md) | `TextColumn::badge`/dates, `IconColumn::boolean`, Filament test assertion names | M2 | R2 | todo |
 | [R4](phases/r4-form-state-and-vocabulary.md) | Controlled form store, `TextInput` on numeric columns, `TextEntry`, page defaults | M2 | R2 | todo |
+| [R5](phases/r5-clean-tree-sweep.md) | Clean-tree sweep: dead, redundant, incorrect or superseded code, deps and docs (D36) | M2 | R1 | todo |
 | [S5](phases/s5-typed-relations-spike.md) | Typed relations spike: decides the relationship form (D21) | M2 | R2 | todo |
 | [P6](phases/p6-more-fields.md) | Remaining fields and layout | M3 | P5, R4 | in progress |
 | [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3 | P5, R4 (T7.3) | in progress |
