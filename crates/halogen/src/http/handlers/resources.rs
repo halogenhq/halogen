@@ -5,6 +5,7 @@ use laravel::inertia::{self, Page, Prop, props};
 use laravel::prelude::*;
 use serde_json::{Map, Value, json};
 
+use crate::form::FieldAccess;
 use crate::http::PanelUser;
 use crate::resource::key_segment;
 use crate::schema::{self, Operation, Status};
@@ -23,7 +24,12 @@ pub async fn index<U: PanelUser>(
             related.push((column, resource));
         }
     }
-    let schema = resource.index_schema(&user, &related).await?;
+    // The list carries the form as the create page shows it, so that visiting that page doesn't
+    // send the schema again, and no field that the user may not see.
+    let schema = schema::Resource {
+        form: resource.form_for(&user).await?.0,
+        ..resource.index_schema(&user, &related).await?
+    };
     let query = TableQuery::parse(request.uri().query().unwrap_or_default()).with_default_sort(&schema.table);
     let IndexRecords {
         records,
@@ -53,8 +59,8 @@ pub async fn create<U: PanelUser>(
     if !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
-    let schema = schema_prop(&resource.schema())?;
-    Ok(inertia::render("Halogen/Resources/Create", props! { resource => schema }).without_ssr())
+    let (schema, _) = form_schema(&**resource, &user).await?;
+    Ok(inertia::render("Halogen/Resources/Create", props! { resource => schema_prop(&schema)? }).without_ssr())
 }
 
 /// The query string of a create: `_another=1` returns to a blank create form, as "Create & create
@@ -94,8 +100,9 @@ pub async fn show<U: PanelUser>(
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let FormRecord { record, can } = resource.view_record(&user, &key).await?;
-    let schema = resource.schema();
+    let FormRecord { mut record, can } = resource.view_record(&user, &key).await?;
+    let (schema, access) = form_schema(&**resource, &user).await?;
+    hide_fields(&access, &mut record);
     let option_labels = option_labels(&panel, &user, &**resource, &schema, &record, Operation::View).await?;
     Ok(inertia::render(
         "Halogen/Resources/View",
@@ -115,8 +122,9 @@ pub async fn edit<U: PanelUser>(
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let FormRecord { record, can } = resource.edit_record(&user, &key).await?;
-    let schema = resource.schema();
+    let FormRecord { mut record, can } = resource.edit_record(&user, &key).await?;
+    let (schema, access) = form_schema(&**resource, &user).await?;
+    hide_fields(&access, &mut record);
     let option_labels = option_labels(&panel, &user, &**resource, &schema, &record, Operation::Edit).await?;
     Ok(inertia::render(
         "Halogen/Resources/Edit",
@@ -128,6 +136,28 @@ pub async fn edit<U: PanelUser>(
         },
     )
     .without_ssr())
+}
+
+/// The resource's schema, with its form as `user` may see it, and what they may do with its fields.
+async fn form_schema<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+) -> laravel::Result<(schema::Resource, FieldAccess)> {
+    let (form, access) = resource.form_for(user).await?;
+    Ok((
+        schema::Resource {
+            form,
+            ..resource.schema()
+        },
+        access,
+    ))
+}
+
+/// Leaves the values of the fields that the user may not see out of `record`.
+fn hide_fields(access: &FieldAccess, record: &mut Value) {
+    if let Value::Object(record) = record {
+        access.hide_in(record);
+    }
 }
 
 /// The resource's schema as a prop that the browser keeps. Its key changes with its content, so a
@@ -142,8 +172,8 @@ fn schema_prop(schema: &schema::Resource) -> laravel::Result<Prop> {
 }
 
 /// The labels of the related records that the record's relationship selects have chosen, keyed by
-/// field, so that `operation`'s page shows them before any search. A field the page hides, or whose
-/// related records the user may not see, has none.
+/// field, so that `operation`'s page shows them before any search. A field the page hides or leaves
+/// out, or whose related records the user may not see, has none.
 async fn option_labels<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
@@ -154,6 +184,10 @@ async fn option_labels<U: PanelUser>(
 ) -> laravel::Result<Map<String, Value>> {
     let mut labels = Map::new();
     for (field, _) in resource.relationships() {
+        // A field that the user may not see has no value in the record.
+        let Some(value) = record.get(field) else {
+            continue;
+        };
         let hidden = schema.form.components.iter().any(|component| {
             component.props.get("name").and_then(Value::as_str) == Some(field)
                 && component
@@ -168,10 +202,7 @@ async fn option_labels<U: PanelUser>(
         let Some(related) = panel.related(user, resource, field).await? else {
             continue;
         };
-        if let Some(option) = resource
-            .relationship_option(user, field, related, &record[field])
-            .await?
-        {
+        if let Some(option) = resource.relationship_option(user, field, related, value).await? {
             labels.insert(field.to_owned(), Value::String(option.label));
         }
     }
@@ -193,7 +224,8 @@ pub async fn update<U: PanelUser>(
     // version or location change, and any other status that isn't a page opens its error modal.
     let saved = match updated {
         Ok(Update::Saved(saved)) => Ok(saved),
-        Ok(Update::Conflict(conflict)) => {
+        Ok(Update::Conflict(mut conflict)) => {
+            resource.form_for(&user).await?.1.hide_in(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back());
         }

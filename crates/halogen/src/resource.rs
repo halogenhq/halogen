@@ -12,6 +12,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
+use crate::form::FieldAccess;
 use crate::schema::{self, Icon};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
@@ -41,6 +42,11 @@ pub trait Resource<U>: Send + Sync + 'static {
     fn navigation_label(&self) -> &str;
     fn navigation_icon(&self) -> Option<Icon>;
     fn schema(&self) -> schema::Resource;
+
+    /// The form of the pages as `user` may see it, and what they may do with its fields: without
+    /// the fields that `visible_to` hides from them, and with those that `editable_by` keeps them
+    /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
+    fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
 
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;

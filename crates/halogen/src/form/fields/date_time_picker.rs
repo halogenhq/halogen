@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use laravel::time::tz::Offset;
+use laravel::time::tz::{Offset, TimeZone};
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 use serde::Serialize;
@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::form::input::is_date;
 use crate::form::{Field, FormValue, field};
 use crate::model_column::{DateTime, ModelColumn};
-use crate::schema;
+use crate::schema::{self, Icon};
 
 /// A date and time input, bound to a `Timestamp` or `civil::Date` column, or an `Option` of one.
 ///
@@ -19,14 +19,18 @@ use crate::schema;
 /// time zone shifts. An empty input sends `null`.
 ///
 /// ```ignore
-/// DateTimePicker::new(Post::published_at).min_date(civil::date(2020, 1, 1))
+/// DateTimePicker::new(Post::published_at).min_date(civil::date(2020, 1, 1)).without_seconds()
 /// DatePicker::new(Post::starts_on).default(civil::date(2026, 1, 1))
 /// ```
 pub struct DateTimePicker<M, V> {
     field: Field,
     without_time: bool,
+    without_seconds: bool,
+    timezone: Option<String>,
     min_date: Option<civil::Date>,
     max_date: Option<civil::Date>,
+    prefix_icon: Option<Icon>,
+    suffix_icon: Option<Icon>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -61,8 +65,12 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
         Self {
             field,
             without_time: V::WITHOUT_TIME,
+            without_seconds: false,
+            timezone: None,
             min_date: None,
             max_date: None,
+            prefix_icon: None,
+            suffix_icon: None,
             model: PhantomData,
         }
     }
@@ -93,8 +101,42 @@ impl<M, V> DateTimePicker<M, V> {
     pub fn without_time(mut self) -> Self {
         if !self.without_time {
             self.without_time = true;
-            self.field.dehydrate_using(midnight_utc);
+            self.field.add_dehydrate(midnight_utc);
         }
+        self
+    }
+
+    /// Picks hours and minutes only. The instant written then has no seconds.
+    pub fn without_seconds(mut self) -> Self {
+        self.without_seconds = true;
+        self
+    }
+
+    /// Shows an instant in the IANA time zone `zone`, such as `"Asia/Ho_Chi_Minh"`, rather than in
+    /// the browser's, which the input names beside it. The browser still sends the instant in UTC,
+    /// so only what the user reads and types changes.
+    ///
+    /// # Panics
+    ///
+    /// When `zone` isn't a time zone of the IANA database, so that the panel fails to boot.
+    #[track_caller]
+    pub fn timezone(mut self, zone: &str) -> Self {
+        if let Err(error) = TimeZone::get(zone) {
+            panic!("`{zone}` isn't a time zone: {error}");
+        }
+        self.timezone = Some(zone.to_owned());
+        self
+    }
+
+    /// Shows an icon before the input.
+    pub fn prefix_icon(mut self, icon: Icon) -> Self {
+        self.prefix_icon = Some(icon);
+        self
+    }
+
+    /// Shows an icon after the input.
+    pub fn suffix_icon(mut self, icon: Icon) -> Self {
+        self.suffix_icon = Some(icon);
         self
     }
 
@@ -121,6 +163,10 @@ impl<M, V> DateTimePicker<M, V> {
             without_time: self.without_time,
             min_date: self.min_date.map(|date| date.to_string()),
             max_date: self.max_date.map(|date| date.to_string()),
+            without_seconds: self.without_seconds,
+            timezone: self.timezone.clone(),
+            prefix_icon: self.prefix_icon,
+            suffix_icon: self.suffix_icon,
         }
     }
 }
@@ -291,6 +337,26 @@ mod tests {
     #[should_panic(expected = "the default of the `published_at` picker isn't a value of its column")]
     fn a_timestamp_with_time_takes_no_date() {
         let _ = DateTimePicker::new(Post::PUBLISHED_AT).default(civil::date(2026, 6, 1));
+    }
+
+    #[test]
+    fn display_options_reach_the_schema() {
+        let picker = schema(
+            DateTimePicker::new(Post::PUBLISHED_AT)
+                .without_seconds()
+                .timezone("Asia/Ho_Chi_Minh")
+                .prefix_icon(Icon::Calendar),
+        );
+        assert_eq!(picker["withoutSeconds"], json!(true));
+        assert_eq!(picker["timezone"], json!("Asia/Ho_Chi_Minh"));
+        assert_eq!(picker["prefixIcon"], json!("calendar"));
+        assert!(picker.get("suffixIcon").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "`Mars/Olympus` isn't a time zone")]
+    fn a_timezone_is_an_iana_zone() {
+        let _ = DateTimePicker::new(Post::PUBLISHED_AT).timezone("Mars/Olympus");
     }
 
     #[test]

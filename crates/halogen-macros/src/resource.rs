@@ -850,7 +850,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             /// The record, projected to the attributes that the edit and View pages show.
             fn edit_record(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<Value> {
                 let record = to_json(model)?;
-                ::core::result::Result::Ok(#edit_record_of)
+                ::core::result::Result::Ok(resource.form.format_states(#edit_record_of))
             }
 
             #version_fns
@@ -1043,6 +1043,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 let input = ::halogen::form::FormInput::validate(
                     form,
                     operation,
+                    user,
                     input,
                     stored.as_ref(),
                     rules,
@@ -1097,6 +1098,13 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         form: self.form.to_schema(),
                         table: self.table.to_schema(),
                     }
+                }
+
+                fn form_for<'a>(
+                    &'a self,
+                    user: &'a #user,
+                ) -> ::halogen::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
+                    ::std::boxed::Box::pin(self.form.schema_for(user))
                 }
 
                 fn model(&self) -> ::core::any::TypeId {

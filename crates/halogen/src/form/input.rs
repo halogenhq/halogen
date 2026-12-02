@@ -207,12 +207,15 @@ impl FormInput {
         }
     }
 
-    /// Validates `input` and keeps what `operation` writes.
+    /// Validates `user`'s `input` and keeps what `operation` writes.
     ///
     /// The fields' conditions are evaluated as the browser evaluates them, over the values the page
     /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
-    /// its value in `record`, the JSON of the record being edited. A field that a condition hides or
-    /// disables is neither validated nor written, and `required_when` requires a value. A blank
+    /// its value in `record`, the JSON of the record being edited. A field that the page shows
+    /// disabled or read-only, that `user` may not see or change (see [`Form::access`]), or that a
+    /// condition hides or disables, submits nothing: it is neither validated nor written, whatever
+    /// the input holds, and the other fields' conditions read it as `null`. `required_when`
+    /// requires a value. A blank
     /// value of a field that is only written when filled, such as a password, isn't written, and
     /// every other value is the one its field writes (see [`Field::dehydrate_state`](crate::form::Field::dehydrate_state)).
     ///
@@ -223,16 +226,19 @@ impl FormInput {
     /// `required_on_create` is also required, because the insert would fail without it. The errors
     /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
     /// JSON request with the errors.
-    pub async fn validate<M: 'static, R: Into<Rule>>(
+    #[expect(clippy::too_many_arguments, reason = "the generated write path passes each of them")]
+    pub async fn validate<M: 'static, U: Send + Sync + 'static, R: Into<Rule>>(
         form: &Form<M>,
         operation: Operation,
+        user: &U,
         input: Map<String, Value>,
         record: Option<&Map<String, Value>>,
         rules: Rules,
         required_on_create: &[&str],
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Self> {
-        let (states, input) = form.resolve(operation, input, record)?;
+        let access = form.access(user).await?;
+        let (states, input) = form.resolve(operation, input, record, &access)?;
         let rules = form
             .fields()
             .filter(|field| {
