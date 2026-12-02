@@ -72,17 +72,24 @@ These are pull requests or issues to open with the framework. Each one removes a
 
 ## How phases are executed
 
-Each phase runs with the saved workflow `.claude/workflows/halogen-phase.js`:
+Phases run with the saved workflow `.claude/workflows/halogen-phase.js`, with args `{ "phase": "P6" }` or several at once, such as `{ "phase": ["P6", "P7", "P10"] }`. All the listed phases share one integration branch: `phase/p6-p7-p10`.
 
-1. **Plan:** read the phase spec, skip tasks already marked `done`, and order the remaining lanes into waves by dependency.
-2. **Implement:** run one agent per lane, in parallel, each in its own git worktree on branch `phase/<p>-<task>` (lowercase) created from `phase/<p>`. Every lane edits only the files it owns, and runs its own checks before committing.
-3. **Integrate:** merge the lane branches into `phase/<p>`, resolve conflicts, rebuild `dist`, and run the full check suite.
-4. **Review:** Codex reviews the phase diff through the official codex-plugin-cc runtime: a standard `review` and an `adversarial-review` focused on security, conventions and acceptance criteria, run in parallel and read-only. Review runs on Codex so it doesn't use Claude. A failed review stops the phase; it never counts as clean.
-5. **Fix:** a Claude agent checks each finding against the code, fixes the real ones, records why it rejected the others, and reruns the full checks.
-6. **Record:** tick tasks in the phase spec, update this table, and return a report.
+1. **Plan:**
+   - read the specs and skip tasks already marked `done`;
+   - order the remaining lanes into waves;
+   - warm the shared build seed (`.claude/target-seed`, incremental).
+2. **Implement:**
+   - one agent per lane, in parallel, each in its own git worktree on `phase/<p>-<task>`;
+   - each worktree starts from an APFS copy-on-write clone of the seed, so builds are warm and no lane shares a target dir (trybuild deadlocks on a shared one);
+   - lanes run only the checks that cover their change, and make small edits outside their owned files when they must, listing them.
+3. **Integrate:** merge the lanes, run the full check suite once, and run E2E when the UI or HTTP layer changed.
+4. **Review:** Codex runs a standard review and an adversarial review in parallel, read-only, through the codex-plugin-cc runtime. Review doesn't use Claude. A failed review stops the run.
+5. **Fix:** one Claude agent:
+   - checks each finding against the code, fixes the real ones and rejects the rest with a reason;
+   - closes lane gaps;
+   - runs the full checks once;
+   - records task and phase status.
 
-The maintainer reviews `phase/<p>` and merges it into `main`. Agents never push or merge to `main`.
-
-Run a phase by asking Claude to "run the halogen-phase workflow for P3" (args: `{ "phase": "P3" }`).
+The maintainer reviews the branch and merges it into `main`. Agents never push or merge to `main`.
 
 The commercial roadmap (paid plugins and themes) lives in `docs/roadmap/commercial.md`. It is gitignored and never committed.

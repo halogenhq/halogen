@@ -1,3 +1,4 @@
 target/
 /docs/roadmap/commercial.md
 .claude/worktrees/
+.claude/target-seed/
