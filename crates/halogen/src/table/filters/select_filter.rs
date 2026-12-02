@@ -46,7 +46,8 @@ impl<M> SelectFilter<M> {
     /// `SelectFilter::relationship(Post::user_id, User::name)`. The filter is named after `key`.
     ///
     /// The list page offers the first [`MAX_RELATIONSHIP_OPTIONS`] related records, ordered by
-    /// `title`.
+    /// `title`, to the users whom the related model's resource in the panel lets `view_any`. To
+    /// anyone else, and when the panel has no such resource, it offers none.
     pub fn relationship<R, K, T>(key: K, title: T) -> Self
     where
         K: ModelColumn<M>,

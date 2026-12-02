@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 
 use crate::http::PanelUser;
 use crate::schema::{self, Operation};
-use crate::{Panel, Resource, TableQuery};
+use crate::{EditRecord, IndexRecords, Panel, Resource, TableQuery};
 
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
@@ -14,12 +14,18 @@ pub async fn index<U: PanelUser>(
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
     let query = TableQuery::parse(request.uri().query().unwrap_or_default());
-    let records = resource.index(&user, query.clone()).await?;
-    let schema = resource.index_schema(&user).await?;
+    let IndexRecords { records, can } = resource.index(&user, query.clone()).await?;
+    let mut related = Vec::new();
+    for (column, _) in resource.relationships() {
+        if panel.can_view_related(&user, resource, column).await? == Some(true) {
+            related.push(column);
+        }
+    }
+    let schema = resource.index_schema(&related).await?;
     let can_create = resource.can_create(&user).await?;
     Ok(inertia::render(
         "Halogen/Resources/Index",
-        props! { resource => schema, records => records, query => query, canCreate => can_create },
+        props! { resource => schema, records => records, can => can, query => query, canCreate => can_create },
     )
     .without_ssr())
 }
@@ -52,7 +58,7 @@ pub async fn edit<U: PanelUser>(
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let record = resource.show(&user, &key).await?;
+    let EditRecord { record, .. } = resource.show(&user, &key).await?;
     let schema = resource.schema();
     let option_labels = option_labels(&panel, &user, resource, &schema, &record).await?;
     Ok(inertia::render(

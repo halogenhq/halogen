@@ -57,7 +57,7 @@ error[E0034]: multiple applicable items in scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1
    |
 11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `cursor_paginate` found
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `paginate` found
    |
    = note: candidate #1 is defined in an impl for the type `laravel::db::Builder<M>`
    = note: candidate #2 is defined in an impl for the type `laravel::db::Builder`
@@ -67,7 +67,7 @@ error[E0034]: multiple applicable items in scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1
    |
 11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `paginate` found
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ multiple `cursor_paginate` found
    |
    = note: candidate #1 is defined in an impl for the type `laravel::db::Builder<M>`
    = note: candidate #2 is defined in an impl for the type `laravel::db::Builder`

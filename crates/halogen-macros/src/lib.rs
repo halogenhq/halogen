@@ -29,6 +29,11 @@ use proc_macro::TokenStream;
 ///   `update` and `delete` methods.
 /// - Search, sort and filters whitelisted from the table.
 /// - Records found by the model's route key, which the schema advertises as `recordRouteKeyName`.
+/// - Pages that receive only the attributes they show: each row of the list has the route key, the
+///   `record_title_attribute` and the table's columns, and the edit page's record the route key,
+///   the title and the form's fields. The columns that the form and the table bind are read
+///   from the model's fields, which must be visible to the resource. The list also receives `can`,
+///   the abilities (`update`, `delete`) that the policy allows on each row, by route key.
 /// - Writes through the model's own setters, one per form field, so model hooks and events run.
 ///   Each field's column must be written as `Post::field`, as the first argument of the field's
 ///   constructor.
@@ -42,6 +47,7 @@ use proc_macro::TokenStream;
 /// - `slug`, `model_label`, `plural_model_label` and `navigation_label`: they are derived from the
 ///   model's name (`posts`, "post", "posts", "Posts") unless given.
 /// - `navigation_icon` and `record_title_attribute`.
+/// - `without_projection`: sends the pages whole records, as the model serializes them.
 ///
 /// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules` adds rules to those of the
 /// form's fields. `user` is the acting user, and `record` the record being edited, or `None` on
