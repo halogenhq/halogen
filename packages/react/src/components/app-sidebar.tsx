@@ -25,7 +25,7 @@ export function AppSidebar() {
                             <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                                 <HexagonIcon className="size-4" />
                             </div>
-                            <span className="truncate font-semibold">{panel.brand}</span>
+                            <span className="truncate font-semibold">{panel.brandName}</span>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>

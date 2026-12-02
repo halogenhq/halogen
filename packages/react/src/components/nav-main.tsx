@@ -1,5 +1,15 @@
 import { Link, usePage } from '@inertiajs/react';
-import { FileTextIcon, LayoutGridIcon, type LucideIcon, ShieldIcon, TagIcon, UsersIcon } from 'lucide-react';
+import {
+    FileTextIcon,
+    FolderIcon,
+    LayoutGridIcon,
+    type LucideIcon,
+    MegaphoneIcon,
+    NewspaperIcon,
+    ShieldIcon,
+    TagIcon,
+    UsersIcon,
+} from 'lucide-react';
 import {
     SidebarGroup,
     SidebarGroupLabel,
@@ -7,37 +17,61 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import type { Icon, NavigationItem } from '@/types';
 
-const icons: Record<string, LucideIcon> = {
+const icons: Partial<Record<Icon, LucideIcon>> = {
     users: UsersIcon,
     'file-text': FileTextIcon,
+    folder: FolderIcon,
+    megaphone: MegaphoneIcon,
+    newspaper: NewspaperIcon,
     shield: ShieldIcon,
     tag: TagIcon,
 };
 
+type NavLink = { url: string; label: string; icon: LucideIcon; active: boolean };
+
+/** Whether `url` matches an item's `activePattern`, in which `*` matches any run of characters. */
+function matches(pattern: string, url: string): boolean {
+    const source = pattern
+        .split('*')
+        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.*');
+
+    return new RegExp(`^${source}$`).test(url);
+}
+
 export function NavMain() {
     const { url, props } = usePage();
     const { path, navigation } = props.panel;
-    const items = [
-        { href: path, label: 'Dashboard', icon: LayoutGridIcon, active: url === path },
-        ...navigation.map((resource) => ({
-            href: `${path}/${resource.slug}`,
-            label: resource.navigationLabel,
-            icon: icons[resource.navigationIcon ?? ''] ?? FileTextIcon,
-            active: url.startsWith(`${path}/${resource.slug}`),
-        })),
+    const link = (item: NavigationItem): NavLink => ({
+        url: item.url,
+        label: item.label,
+        icon: (item.icon && icons[item.icon]) || FileTextIcon,
+        active: matches(item.activePattern, url),
+    });
+    const dashboard: NavLink = { url: path, label: 'Dashboard', icon: LayoutGridIcon, active: url === path };
+    // The Dashboard leads the unlabelled group, which holds the items without a group.
+    const groups = [
+        {
+            label: null,
+            links: [dashboard, ...navigation.filter((group) => !group.label).flatMap((group) => group.items.map(link))],
+        },
+        ...navigation
+            .filter((group) => group.label)
+            .map((group) => ({ label: group.label, links: group.items.map(link) })),
     ];
 
-    return (
-        <SidebarGroup>
-            <SidebarGroupLabel>Platform</SidebarGroupLabel>
+    return groups.map((group) => (
+        <SidebarGroup key={group.label ?? ''}>
+            {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
             <SidebarMenu>
-                {items.map((item) => (
-                    <SidebarMenuItem key={item.href}>
+                {group.links.map((item) => (
+                    <SidebarMenuItem key={item.url}>
                         <SidebarMenuButton
                             isActive={item.active}
                             tooltip={item.label}
-                            render={<Link href={item.href} prefetch />}
+                            render={<Link href={item.url} prefetch />}
                         >
                             <item.icon />
                             <span>{item.label}</span>
@@ -46,5 +80,5 @@ export function NavMain() {
                 ))}
             </SidebarMenu>
         </SidebarGroup>
-    );
+    ));
 }

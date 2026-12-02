@@ -43,7 +43,7 @@ When conventions disagree, this order wins: the Rust API Guidelines, then larave
 | Record attributes, framework JSON | Left as stored or as the framework emits them | `created_at`; paginator `current_page` |
 | Inertia components, React pages | PascalCase under `Halogen/` | `Halogen/Resources/Index` → `pages/Resources/Index.tsx` |
 | React components, layouts, hooks, lib | kebab-case files with named exports; pages and layouts default-export | `app-sidebar.tsx` → `AppSidebar` |
-| TS types | `types/*.ts`, `types/global.d.ts`, generated `types/schema.gen.ts` | `SharedData`, `FlashToast` |
+| TS types | `types/*.ts`, `types/global.d.ts`, generated `types/schema.gen.ts` | `SharedData`, `LayoutProps` |
 | Env vars, databases | `HALOGEN_` prefix; snake_case | `HALOGEN_DATABASE_URL`, `halogen_demo` |
 | Markdown files | Lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE`, `SKILL` | `phases/p1-schema-builders.md` |
 | Roadmap IDs, branches, commits | Uppercase IDs; lowercase branches; imperative commit subjects | `P1`, `T1.2`; `phase/p1-l1`; `Add the Select field` |
