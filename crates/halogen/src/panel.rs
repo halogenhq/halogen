@@ -91,12 +91,24 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 
 impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     fn register(&self, app: &mut Registrar) {
+        app.discover(env!("CARGO_CRATE_NAME"));
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.routing().assets("halogen", ASSETS);
         app.instance(self.clone());
 
         let panel = self.clone();
         app.routing().routes(move |route| crate::routes::routes(route, &panel));
+    }
+}
+
+/// Registers Halogen's commands, `halogen:install` and `make:halogen-resource`, without a panel. Add
+/// it to a new application's providers to run `halogen:install`, which scaffolds the panel. The
+/// panel registers the same commands, so this provider is optional once the panel is registered.
+pub struct HalogenServiceProvider;
+
+impl ServiceProvider for HalogenServiceProvider {
+    fn register(&self, app: &mut Registrar) {
+        app.discover(env!("CARGO_CRATE_NAME"));
     }
 }
 

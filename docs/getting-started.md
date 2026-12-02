@@ -1,0 +1,267 @@
+# Getting started
+
+This guide picks up where the [README](../README.md) leaves off. You have a Laravel for Rust application with Halogen installed, a panel at `/admin` behind `AdminPolicy::view_panel`, and a `UserResource`. Now you'll add the posts of a blog: a model with a relationship to its author, a policy that gives each author their own posts, and a resource that uses every field type in Halogen 0.1.
+
+- [The posts table and model](#the-posts-table-and-model)
+- [Who may do what](#who-may-do-what)
+- [The form](#the-form)
+- [Rules that need the user](#rules-that-need-the-user)
+- [The table](#the-table)
+- [Registering the resource](#registering-the-resource)
+- [How a request goes through Halogen](#how-a-request-goes-through-halogen)
+- [Labels and URLs](#labels-and-urls)
+- [Troubleshooting](#troubleshooting)
+
+## The posts table and model
+
+Create a migration:
+
+```shell
+laravel make:migration create_posts_table
+```
+
+Fill in the file it created in `database/migrations/`:
+
+```rust
+use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("posts", |table| {
+            table.id();
+            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("title");
+            table.string("status").default("draft");
+            table.text("body").nullable();
+            table.boolean("published").default(false);
+            table.timestamp("published_at").nullable();
+            table.timestamps();
+        })
+        .await
+}
+```
+
+Then write the model in `src/models/post.rs`. Each column's Rust type decides which fields and columns Halogen accepts for it: `String` for text, `bool` for a toggle, `Option<Timestamp>` for a nullable date and time.
+
+```rust
+use laravel::model::model;
+use laravel::time::Timestamp;
+
+#[model]
+pub struct Post {
+    pub id: i64,
+    pub user_id: i64,
+    pub title: String,
+    #[default]
+    pub status: String,
+    pub body: Option<String>,
+    #[default]
+    pub published: bool,
+    pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+halogen::columns!(Post);
+```
+
+`halogen::columns!(Post)` lets Halogen's builders take `Post`'s columns, such as `Post::title`. Every model with a resource needs it once.
+
+## Who may do what
+
+A resource checks its policy before every read and write: `view_any` for the list, `create` for the create page and its write, `update` for the edit page and its write, and `delete` for a delete and for each record of a bulk delete. Add the policy to `src/models/post.rs`:
+
+```rust
+use laravel::auth::{Access, policy};
+
+use crate::models::User;
+
+pub struct PostPolicy;
+
+#[policy]
+impl PostPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(user: &User, post: &Post) -> Access {
+        if post.user_id == user.id {
+            Access::allow()
+        } else {
+            Access::deny("You can only edit your own posts.")
+        }
+    }
+
+    pub fn delete(user: &User, post: &Post) -> Access {
+        if post.user_id != user.id {
+            Access::deny("You can only delete your own posts.")
+        } else if post.published {
+            Access::deny("Unpublish the post before deleting it.")
+        } else {
+            Access::allow()
+        }
+    }
+}
+```
+
+Each author may edit and delete only their own posts, and must unpublish a post before deleting it. The panel follows the policy everywhere: it hides "New post" from a user who can't create, leaves the sidebar link out for a user who can't `view_any`, and shows a denial's message when a user tries anyway. A bulk delete skips the records that `delete` denies and says how many it deleted.
+
+Declare the module in `src/models/mod.rs`, exporting the model and its policy:
+
+```rust
+mod post;
+mod user;
+
+pub use post::{Post, PostPolicy};
+pub use user::{User, UserFactory};
+```
+
+Then run the migration:
+
+```shell
+laravel migrate
+```
+
+## The form
+
+Create `src/admin/resources/posts.rs` and start with the form:
+
+```rust
+use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle};
+use halogen::table::{BadgeColumn, BooleanColumn, Color, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use laravel::validation::{Rule, Rules};
+
+use crate::models::{Post, PostPolicy, User};
+
+const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
+
+#[halogen::resource(model = Post, policy = PostPolicy, navigation_icon = "file-text", record_title_attribute = "title")]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.schema((
+            Select::relationship(Post::user_id, User::name)
+                .label("Author")
+                .required()
+                .hidden_on(Operation::Edit),
+            TextInput::new(Post::title).required().max_length(255),
+            Select::new(Post::status).options(STATUSES).default("draft"),
+            Textarea::new(Post::body).max_length(5_000).rows(6).autosize().column_span_full(),
+            Toggle::new(Post::published).on_label("Visible on the site").off_label("Hidden"),
+            DateTimePicker::new(Post::published_at),
+        ))
+    }
+}
+```
+
+A few things happen here:
+
+- `Select::relationship(Post::user_id, User::name)` lists users by name, searches them as you type, and checks that the chosen user exists. Its options come from the panel's `UserResource`, so only users whose `UserPolicy::view_any` allows it see them.
+- `hidden_on(Operation::Edit)` hides the author on the edit page. A hidden field is neither validated nor written there, so an edit can't change a post's author.
+- `Select::new(Post::status).options(STATUSES)` allows only those values, on the server as well as in the browser. `options` panics at boot if a value doesn't fit the column's type, so a typo fails fast.
+- `Textarea::new(Post::body)` writes `NULL` when it's left empty, because `body` is an `Option<String>`.
+- `DateTimePicker::new(Post::published_at)` shows the instant in the browser's time zone and stores it in UTC.
+
+## Rules that need the user
+
+The policy sees a post as it was before the write, so it can't stop a user from choosing someone else as the author of a new post. Add a `rules` function to the resource for checks that need the acting user or the record:
+
+```rust
+    fn rules(user: &User, _record: Option<&Post>) -> Rules {
+        Rules::new().field("user_id", [Rule::one_of([user.id.to_string()])])
+    }
+```
+
+`record` is the post being edited, or `None` on the create page. These rules are checked together with the fields' own rules, and their errors show under the fields they name.
+
+## The table
+
+Add the list page to the resource:
+
+```rust
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+            .columns((
+                TextColumn::new(Post::title).sortable().searchable().limit(60),
+                BadgeColumn::new(Post::status)
+                    .colors([("draft", Color::Gray), ("review", Color::Warning), ("published", Color::Success)]),
+                BooleanColumn::new(Post::published),
+                DateColumn::new(Post::published_at).since(),
+                DateColumn::new(Post::created_at).label("Created").sortable().toggleable(),
+            ))
+            .filters((
+                TernaryFilter::new(Post::published),
+                TernaryFilter::new(Post::published_at).name("scheduled"),
+                SelectFilter::new(Post::status).options(STATUSES),
+                SelectFilter::relationship(Post::user_id, User::name).label("Author"),
+            ))
+    }
+```
+
+Only `title` is searchable and only `title` and `created_at` are sortable: the list endpoint ignores a search or sort on any other column, whatever the URL says. A `TernaryFilter` on a `bool` filters on its value, and on any other nullable column, such as `published_at`, on whether it is set. The filters' state lives in the URL, as in `/admin/posts?filter[published]=1&sort=-created_at`, so a filtered list can be bookmarked and shared.
+
+For a table that grows large, add `.cursor_paginate()` after `.filters(..)`. It pages with previous and next only, after a cursor, so deep pages stay fast and the table is never counted. A cursor can't point past a `NULL`, so in a cursor-paginated table only make columns that never hold `NULL` sortable.
+
+## Registering the resource
+
+Export the resource from `src/admin/resources/mod.rs`:
+
+```rust
+mod posts;
+mod users;
+
+pub use posts::PostResource;
+pub use users::UserResource;
+```
+
+And add it to the panel in `src/admin/mod.rs`:
+
+```rust
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .resource(resources::UserResource::new())
+        .resource(resources::PostResource::new())
+}
+```
+
+Restart the application, or let `laravel dev` rebuild it, and choose "Posts" in the sidebar.
+
+## How a request goes through Halogen
+
+Knowing the path of a request helps when something doesn't behave as you expect:
+
+1. The panel's routes run under its own middleware stack: cookies, the session, CSRF protection and Inertia. They don't go through your `web` middleware.
+2. `Authenticate` sends a guest to the panel's login page, and a logged-in user whom `AdminPolicy::view_panel` denies gets a 403.
+3. The resource's handler checks the policy, as described above.
+4. A write validates the input against the form's fields and your `rules`, then calls the model's setter for each field the page doesn't hide. Your model's hooks and events run as they do for any other write.
+5. The response is an Inertia page whose props hold the resource's schema, with its `v` version, and the records. The React bundle embedded in the `halogen` crate renders it.
+
+## Labels and URLs
+
+Halogen derives the resource's labels and URL from the model's name: `Post` becomes "post", "posts", the sidebar's "Posts", and `/admin/posts`. A field's label comes from its column, so `published_at` reads "Published at". Override any of them:
+
+```rust
+#[halogen::resource(
+    model = Post,
+    policy = PostPolicy,
+    slug = "articles",
+    model_label = "article",
+    navigation_label = "Blog",
+)]
+```
+
+```rust
+DateTimePicker::new(Post::published_at).label("Publish on").helper_text("Leave empty to keep it a draft.")
+```
+
+## Troubleshooting
+
+- **"the trait bound `laravel::model::Column<Post, String>: ModelColumn<_>` is not satisfied"** on every builder: the model is missing its `halogen::columns!(Post);` line.
+- **"a boolean component can't show a column of type `String`"**, or "a text field can't edit a column of type `bool`": the field or column doesn't fit the column's type. The error's note names the ones that do, such as `Toggle` for a `bool`.
+- **The application panics at boot with "a create could leave out `title`, whose column the model requires"**: a column that isn't an `Option` nor `#[default]` needs a field that the create page requires, with `required()` or `required_on(Operation::Create)`, or that has a `default(..)`. Halogen checks this when the panel boots, so the mistake can't reach a user as a failed INSERT.
+- **A missing policy method** is a compile error that names it. A resource's policy needs `view_any`, `create`, `update` and `delete`.
+- **The login page says the credentials don't match** for a user whose password is right: the user is denied by `AdminPolicy::view_panel`. The panel doesn't tell a denied user apart from a wrong password.
+- **A relationship select has no options**: the related model has no resource in the panel, or its policy's `view_any` denies the user.

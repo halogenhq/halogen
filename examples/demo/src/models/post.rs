@@ -72,8 +72,10 @@ impl PostPolicy {
         }
     }
 
-    pub fn delete(_user: &User, post: &Post) -> Access {
-        if post.published {
+    pub fn delete(user: &User, post: &Post) -> Access {
+        if post.user_id != user.id {
+            Access::deny("You can only delete your own posts.")
+        } else if post.published {
             Access::deny("Unpublish the post before deleting it.")
         } else {
             Access::allow()

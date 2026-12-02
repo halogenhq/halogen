@@ -1,8 +1,10 @@
-# Halogen
+# halogen-macros
 
-A type-safe admin panel framework for [Laravel for Rust](https://laravel.com/rust), rendered with Inertia and React.
+The procedural macros of [Halogen](https://crates.io/crates/halogen), an admin panel framework for [Laravel for Rust](https://laravel.com/rust).
 
-> **Status:** under active development. This release reserves the name and contains no usable API yet.
+Don't depend on this crate directly. Add `halogen` and use the macros through it, as `#[halogen::resource]`. The generated code names `halogen`'s items, and this crate is released with `halogen` under the same version.
+
+`#[halogen::resource(model = Post, policy = PostPolicy)]` turns an `impl` block with `form` and `table` functions into a panel resource: the list, create, edit and delete endpoints, authorized by the policy, with typed writes through the model's own setters. The [Halogen README](https://github.com/halogenhq/halogen#readme) shows how to use it.
 
 ## License
 
