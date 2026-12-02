@@ -15,7 +15,7 @@ A resource is about 20 lines of Rust:
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.schema((
+        form.components((
             TextInput::new(Post::title).required().max_length(255),
             Toggle::new(Post::published),
         ))

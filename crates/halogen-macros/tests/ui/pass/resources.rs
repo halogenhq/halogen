@@ -15,7 +15,7 @@ use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.schema((
+        form.components((
             Select::relationship(Post::user_id, User::name).required(),
             TextInput::new(Post::title).required(),
             Textarea::new(Post::body),
@@ -40,7 +40,7 @@ impl PostResource {
 #[halogen::resource(model = Category, policy = CategoryPolicy)]
 impl CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
-        form.schema((
+        form.components((
             TextInput::new(Category::name).required().unique(),
             TextInput::new(Category::slug).required().unique(),
             TextInput::new(Category::status),
@@ -57,7 +57,7 @@ impl CategoryResource {
 #[halogen::resource(model = User, policy = UserPolicy)]
 impl UserResource {
     fn form(form: Form<User>) -> Form<User> {
-        form.schema((
+        form.components((
             TextInput::new(User::name).required(),
             TextInput::new(User::password).password().required().unique(),
         ))
@@ -109,7 +109,7 @@ impl WholePostResource {
 impl IndirectResource {
     fn form(form: Form<Post>) -> Form<Post> {
         let title = Post::title;
-        form.schema((TextInput::new(title),))
+        form.components((TextInput::new(title),))
     }
 
     fn table(table: Table<Post>) -> Table<Post> {

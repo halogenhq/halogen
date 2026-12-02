@@ -143,7 +143,7 @@ const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review")
 #[halogen::resource(model = Post, policy = PostPolicy, navigation_icon = Icon::FileText, record_title_attribute = "title")]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.schema((
+        form.components((
             Select::relationship(Post::user_id, User::name)
                 .label("Author")
                 .required()

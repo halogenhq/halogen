@@ -24,7 +24,7 @@ support::model!(Post {
 });
 
 fn main() {
-    let _ = Form::<Post>::new().schema((
+    let _ = Form::<Post>::new().components((
         TextInput::new(Post::title),
         TextInput::new(Post::secret).password(),
         Textarea::new(Post::body),
@@ -34,7 +34,7 @@ fn main() {
         Select::new(Post::id),
         Select::relationship(Post::id, Post::title),
     ));
-    let _ = Form::<Post>::new().schema((
+    let _ = Form::<Post>::new().components((
         TextInput::new(Post::title).prefix("https://").suffix(".com"),
         Textarea::new(Post::body).rows(3).autosize(),
         Toggle::new(Post::published).on_label("On").off_label("Off"),

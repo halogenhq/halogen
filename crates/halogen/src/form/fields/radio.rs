@@ -263,7 +263,7 @@ mod tests {
     }
 
     fn errors<V: 'static>(radio: Radio<Post, V>, value: Value) -> Vec<String> {
-        let form = Form::<Post>::new().schema((radio,));
+        let form = Form::<Post>::new().components((radio,));
         let mut input = Map::new();
         input.insert(form.fields().next().unwrap().name().into(), value);
         let no_unique = |_| -> Rule { unreachable!("no field is unique") };

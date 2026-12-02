@@ -154,7 +154,7 @@ use crate::policies::UserPolicy;
 #[halogen::resource(model = User, policy = UserPolicy, navigation_icon = Icon::Users, record_title_attribute = "name")]
 impl UserResource {
     fn form(form: Form<User>) -> Form<User> {
-        form.schema((
+        form.components((
             TextInput::new(User::name).required().max_length(255),
             TextInput::new(User::email).email().required().unique(),
             TextInput::new(User::password)
@@ -245,7 +245,7 @@ fn rules(user: &User, record: Option<&Post>) -> Rules {
 `Section` and `Grid` arrange the components they hold. A layout writes nothing itself: its fields are validated and written as the form's.
 
 ```rust
-form.schema((
+form.components((
     TextInput::new(Post::title).required(),
     Grid::new().columns(2).schema((
         Select::new(Post::status).options(STATUSES).default("draft"),

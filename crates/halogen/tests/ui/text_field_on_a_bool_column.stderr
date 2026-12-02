@@ -1,10 +1,10 @@
 error[E0277]: a text field can't edit a column of type `bool`
- --> tests/ui/text_field_on_a_bool_column.rs:8:56
+ --> tests/ui/text_field_on_a_bool_column.rs:8:60
   |
-8 |     let _ = Form::<Post>::new().schema((TextInput::new(Post::published), Textarea::new(Post::id)));
-  |                                         -------------- ^^^^^^^^^^^^^^^ this column isn't text
-  |                                         |
-  |                                         required by a bound introduced by this call
+8 |     let _ = Form::<Post>::new().components((TextInput::new(Post::published), Textarea::new(Post::id)));
+  |                                             -------------- ^^^^^^^^^^^^^^^ this column isn't text
+  |                                             |
+  |                                             required by a bound introduced by this call
   |
   = help: the trait `Text` is not implemented for `bool`
   = note: text fields take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
@@ -29,12 +29,12 @@ note: required by a bound in `halogen::form::TextInput::<M>::new`
   |                   ^^^^ required by this bound in `TextInput::<M>::new`
 
 error[E0277]: a text field can't edit a column of type `i64`
- --> tests/ui/text_field_on_a_bool_column.rs:8:88
+ --> tests/ui/text_field_on_a_bool_column.rs:8:92
   |
-8 |     let _ = Form::<Post>::new().schema((TextInput::new(Post::published), Textarea::new(Post::id)));
-  |                                                                          ------------- ^^^^^^^^ this column isn't text
-  |                                                                          |
-  |                                                                          required by a bound introduced by this call
+8 |     let _ = Form::<Post>::new().components((TextInput::new(Post::published), Textarea::new(Post::id)));
+  |                                                                              ------------- ^^^^^^^^ this column isn't text
+  |                                                                              |
+  |                                                                              required by a bound introduced by this call
   |
   = help: the trait `Text` is not implemented for `i64`
   = note: text fields take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`

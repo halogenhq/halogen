@@ -6,5 +6,5 @@ use laravel::time::Timestamp;
 support::model!(Post { id: i64, published_at: Option<Timestamp> });
 
 fn main() {
-    let _ = Form::<Post>::new().schema([DatePicker::new(Post::published_at)]);
+    let _ = Form::<Post>::new().components([DatePicker::new(Post::published_at)]);
 }

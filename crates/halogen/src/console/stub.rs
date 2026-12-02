@@ -141,8 +141,8 @@ impl Resource<'_> {
         out += &format!("    fn form(form: Form<{model}>) -> Form<{model}> {{\n");
         out += &match fields.len() {
             0 => "        form\n".to_owned(),
-            1..=MAX_TUPLE => format!("        form.schema({})\n", tuple(&fields, 12)),
-            _ => format!("        form{}\n", calls("schema", &fields)),
+            1..=MAX_TUPLE => format!("        form.components({})\n", tuple(&fields, 12)),
+            _ => format!("        form{}\n", calls("components", &fields)),
         };
         out += "    }\n\n";
         out += &format!("    fn table(table: Table<{model}>) -> Table<{model}> {{\n");
@@ -268,7 +268,7 @@ use crate::models::{Tag, TagPolicy, User};
 #[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = "name")]
 impl TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
-        form.schema((
+        form.components((
             Select::relationship(Tag::user_id, User::name).label("User").required(),
             TextInput::new(Tag::name).required(),
             TextInput::new(Tag::description),
@@ -340,8 +340,8 @@ impl TagResource {
         };
         let code = resource.render();
         for (call, tuples) in [
-            ("form\n            .schema((", 1),
-            (".schema((", 2),
+            ("form\n            .components((", 1),
+            (".components((", 2),
             (".columns((", 2),
             (".filters((", 2),
         ] {

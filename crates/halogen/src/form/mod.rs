@@ -78,12 +78,6 @@ impl<M: 'static> Form<M> {
         self
     }
 
-    /// The same as [`components`](Self::components), by the name that layouts such as [`Section::schema`]
-    /// use.
-    pub fn schema<K>(self, components: impl IntoComponents<M, K>) -> Self {
-        self.components(components)
-    }
-
     /// Every field of the form, in order, including those inside layouts.
     pub fn fields(&self) -> impl Iterator<Item = &Field> {
         self.components.iter().flat_map(|component| component.fields())
@@ -294,7 +288,7 @@ mod tests {
     fn components_can_be_listed_as_an_array_or_a_vec() {
         let form = Form::<Post>::new()
             .components([Toggle::new(Post::PUBLISHED)])
-            .schema(vec![
+            .components(vec![
                 Box::new(TextInput::new(Post::TITLE)) as Box<dyn FormComponent<Post>>
             ]);
         assert_eq!(form.writable(Operation::Edit), ["published", "title"]);

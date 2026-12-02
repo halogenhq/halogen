@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn dates_are_validated_within_the_bounds() {
-        let form = Form::<Post>::new().schema((DatePicker::new(Post::EXPIRES_ON)
+        let form = Form::<Post>::new().components((DatePicker::new(Post::EXPIRES_ON)
             .label("Expiry")
             .min_date(civil::date(2026, 1, 1))
             .max_date(civil::date(2026, 12, 31)),));

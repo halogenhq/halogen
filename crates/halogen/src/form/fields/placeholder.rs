@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn a_placeholder_writes_nothing() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             Placeholder::new("created_at").hidden_on(Operation::Create),
             TextInput::new(Post::TITLE),
         ));

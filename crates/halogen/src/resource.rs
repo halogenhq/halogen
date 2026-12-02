@@ -340,7 +340,7 @@ mod tests {
         use crate::model_column::fixtures::Post;
         use crate::table::{Table, TextColumn};
 
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE),
             Grid::new().schema((Textarea::new(Post::BODY), Placeholder::new("created_at"))),
             Placeholder::new("notice").content("Shown as it is."),
@@ -380,7 +380,7 @@ mod tests {
 
         let mut schema = post_schema(None);
         schema.form = Form::<Post>::new()
-            .schema((
+            .components((
                 TextInput::new(Post::TITLE).password(),
                 Grid::new().schema((Password::new(Post::SECRET).visible_on(Operation::Edit),)),
             ))

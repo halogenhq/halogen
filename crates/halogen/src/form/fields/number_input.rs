@@ -186,7 +186,7 @@ mod tests {
 
     #[test]
     fn the_server_checks_the_type_and_the_bounds() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             NumberInput::new(VIEWS).min(1).max(10),
             NumberInput::new(RATING).max(5.0),
         ));
@@ -209,7 +209,7 @@ mod tests {
             assert_eq!(accepts(&form, "rating", value.clone()), valid, "rating {value}");
         }
 
-        let whole = Form::<Post>::new().schema((NumberInput::new(RATING).integer(),));
+        let whole = Form::<Post>::new().components((NumberInput::new(RATING).integer(),));
         assert!(accepts(&whole, "rating", json!(4)));
         assert!(!accepts(&whole, "rating", json!(4.5)));
     }

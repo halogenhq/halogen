@@ -15,7 +15,7 @@ use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 #[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.schema((
+        form.components((
             Select::relationship(Post::user_id, User::name).required(),
             TextInput::new(Post::title).required(),
             Textarea::new(Post::body),
@@ -35,7 +35,7 @@ impl PostResource {
 #[halogen::resource(model = User, policy = UserPolicy)]
 impl UserResource {
     fn form(form: Form<User>) -> Form<User> {
-        form.schema((
+        form.components((
             TextInput::new(User::name).required(),
             TextInput::new(User::password).password().required(),
         ))
@@ -50,7 +50,7 @@ impl UserResource {
 #[halogen::resource(model = Category, policy = CategoryPolicy)]
 impl CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
-        form.schema((
+        form.components((
             TextInput::new(Category::name).required(),
             TextInput::new(Category::slug).required(),
         ))
@@ -97,7 +97,7 @@ impl ConditionalColumnResource {
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl IndirectPlaceholderResource {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.schema((Placeholder::new(CREATED_AT),))
+        form.components((Placeholder::new(CREATED_AT),))
     }
 
     fn table(table: Table<Post>) -> Table<Post> {

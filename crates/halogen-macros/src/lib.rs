@@ -12,7 +12,7 @@ use proc_macro::TokenStream;
 /// #[halogen::resource(model = Post, policy = PostPolicy)]
 /// impl PostResource {
 ///     fn form(form: Form<Post>) -> Form<Post> {
-///         form.schema((TextInput::new(Post::title).required(), Toggle::new(Post::published)))
+///         form.components((TextInput::new(Post::title).required(), Toggle::new(Post::published)))
 ///     }
 ///
 ///     fn table(table: Table<Post>) -> Table<Post> {
