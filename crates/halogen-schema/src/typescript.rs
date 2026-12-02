@@ -78,6 +78,8 @@ fn generate() -> String {
         Password,
         Hidden,
         Placeholder,
+        Section,
+        Grid,
         Table,
         Column,
         Filter,

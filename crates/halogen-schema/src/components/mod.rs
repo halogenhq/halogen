@@ -37,6 +37,8 @@ mod radio;
 mod password;
 mod hidden;
 mod placeholder;
+mod grid;
+mod section;
 mod select;
 mod text_input;
 mod textarea;
@@ -51,6 +53,8 @@ pub use radio::Radio;
 pub use password::Password;
 pub use hidden::Hidden;
 pub use placeholder::Placeholder;
+pub use grid::Grid;
+pub use section::Section;
 pub use select::{Relationship, Select, SelectOption};
 pub use text_input::{InputMode, TextInput, TextInputType};
 pub use textarea::Textarea;
@@ -77,6 +81,8 @@ pub enum BuiltinComponent {
     Password(Password),
     Hidden(Hidden),
     Placeholder(Placeholder),
+    Section(Section),
+    Grid(Grid),
 }
 
 impl From<BuiltinComponent> for Component {

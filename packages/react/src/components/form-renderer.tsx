@@ -9,6 +9,8 @@ import * as radio from '@/components/fields/radio';
 import * as password from '@/components/fields/password';
 import * as hidden from '@/components/fields/hidden';
 import * as placeholder from '@/components/fields/placeholder';
+import * as grid from '@/components/fields/grid';
+import * as section from '@/components/fields/section';
 import * as select from '@/components/fields/select';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
@@ -16,9 +18,12 @@ import * as toggle from '@/components/fields/toggle';
 import { resolveFields, type FieldState } from '@/lib/expr';
 import {
     isBuiltin,
+    isLayout,
     type AnyComponent,
-    type BuiltinComponent,
+    type ColumnSpan,
+    type FieldComponent,
     type FieldProps,
+    type LayoutComponent,
     type Operation,
     type ResourceRecord,
 } from '@/types';
@@ -36,22 +41,26 @@ type Props = {
 
 type Data = Record<string, FormDataConvertible>;
 
+/** What every component of the form renders with, inside layouts or not. */
+type Context = Omit<Props, 'components'> & { optionLabels: Record<string, string>; states: Map<string, FieldState> };
+
 const settled: FieldState = { hidden: false, required: false, disabled: false };
 
 /**
  * Renders the form's components and evaluates their `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen`
  * as the user edits it, without a request. A conditionally hidden field stays mounted, so that it keeps its input,
- * inside a disabled `fieldset`, so that, like a disabled field, it submits nothing.
+ * inside a disabled `fieldset`, so that, like a disabled field, it submits nothing. Layouts nest components in their
+ * `children`, whose fields the form submits as its own.
  */
 export function FormRenderer({ components, operation, record, errors, resourceUrl, optionLabels = {} }: Props) {
-    const grid = useRef<HTMLDivElement>(null);
+    const root = useRef<HTMLDivElement>(null);
     const [data, setData] = useState(() => initialData(components, operation, record));
     const { states } = useMemo(() => resolve(components, operation, data), [components, operation, data]);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     const read = () => {
-        if (!grid.current) return;
-        const next = readInputs(grid.current);
+        if (!root.current) return;
+        const next = readInputs(root.current);
         setData((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
     };
     // Base UI's selects set their hidden inputs without an event, so any interaction reads the inputs again once
@@ -63,46 +72,100 @@ export function FormRenderer({ components, operation, record, errors, resourceUr
     useLayoutEffect(read, []);
     useEffect(() => () => clearTimeout(timer.current), []);
 
+    const context: Context = { operation, record, errors, resourceUrl, optionLabels, states };
+
     return (
-        <div
-            ref={grid}
-            className="grid gap-5 sm:grid-cols-2"
+        <grid.GridLayout
+            ref={root}
+            columns={2}
             onChange={refresh}
             onClick={refresh}
             onKeyUp={refresh}
             onPointerUp={refresh}
         >
-            {shownComponents(components, operation).map((component, index) => {
-                if (!isBuiltin(component)) {
-                    return (
-                        <div key={index} className="sm:col-span-2">
-                            <UnknownComponent name={component.component} />
-                        </div>
-                    );
-                }
-                const state = states.get(component.name) ?? settled;
-                return (
-                    <fieldset
-                        key={component.name}
-                        hidden={state.hidden || component.component === 'Hidden'}
-                        disabled={state.hidden || state.disabled}
-                        className={cn(
-                            'min-w-0 [&:disabled_[data-slot=switch]]:cursor-not-allowed [&:disabled_[data-slot=switch]]:opacity-50',
-                            span(component.columnSpan),
-                        )}
-                    >
-                        <BuiltinField
-                            component={onPage(component, operation, state.required)}
-                            value={record ? record[component.name] : component.default}
-                            error={errors[component.name]}
-                            resourceUrl={resourceUrl}
-                            optionLabel={optionLabels[component.name]}
-                        />
-                    </fieldset>
-                );
-            })}
-        </div>
+            <Items components={components} columns={2} fallback="full" context={context} />
+        </grid.GridLayout>
     );
+}
+
+/** The components of a grid of `columns` columns. Each spans its `columnSpan`, or else `fallback`. */
+function Items({
+    components,
+    columns,
+    fallback,
+    context,
+}: {
+    components: AnyComponent[];
+    columns: number;
+    fallback: ColumnSpan;
+    context: Context;
+}) {
+    const { operation, record, errors, resourceUrl, optionLabels, states } = context;
+    return shownComponents(components, operation).map((component, index) => {
+        if (!isBuiltin(component)) {
+            return (
+                <div key={index} className="sm:col-span-full">
+                    <UnknownComponent name={component.component} />
+                </div>
+            );
+        }
+        const span = grid.columnSpan(component.columnSpan ?? fallback, columns);
+        if (isLayout(component)) {
+            return (
+                <div key={`layout-${index}`} className={cn('min-w-0', span.className)} style={span.style}>
+                    <Layout component={component} context={context} />
+                </div>
+            );
+        }
+        const state = states.get(component.name) ?? settled;
+        return (
+            <fieldset
+                key={component.name}
+                hidden={state.hidden || component.component === 'Hidden'}
+                disabled={state.hidden || state.disabled}
+                className={cn(
+                    'min-w-0 [&:disabled_[data-slot=switch]]:cursor-not-allowed [&:disabled_[data-slot=switch]]:opacity-50',
+                    span.className,
+                )}
+                style={span.style}
+            >
+                <BuiltinField
+                    component={onPage(component, operation, state.required)}
+                    value={record ? record[component.name] : component.default}
+                    error={errors[component.name]}
+                    resourceUrl={resourceUrl}
+                    optionLabel={optionLabels[component.name]}
+                />
+            </fieldset>
+        );
+    });
+}
+
+/** A section's components are laid out like the form's, and a grid's take one of its columns each by default. */
+function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
+    switch (component.component) {
+        case 'Section':
+            return (
+                <section.SectionLayout
+                    component={component}
+                    invalid={shownFields(component.children, context.operation).some(
+                        ({ name }) => context.errors[name],
+                    )}
+                >
+                    <grid.GridLayout columns={2}>
+                        <Items components={component.children} columns={2} fallback="full" context={context} />
+                    </grid.GridLayout>
+                </section.SectionLayout>
+            );
+        case 'Grid':
+            return (
+                <grid.GridLayout columns={component.columns}>
+                    <Items components={component.children} columns={component.columns} fallback={1} context={context} />
+                </grid.GridLayout>
+            );
+        default:
+            return unreachable(component);
+    }
 }
 
 function BuiltinField({
@@ -111,7 +174,7 @@ function BuiltinField({
     error,
     resourceUrl,
     optionLabel,
-}: FieldProps<BuiltinComponent> & { resourceUrl: string; optionLabel?: string }) {
+}: FieldProps<FieldComponent> & { resourceUrl: string; optionLabel?: string }) {
     switch (component.component) {
         case 'TextInput':
             return <textInput.TextInputField component={component} value={value} error={error} />;
@@ -160,10 +223,10 @@ export function transformFormData(components: AnyComponent[], operation: Operati
 
 /** The fields' states over `data`, and the values the form submits with them. */
 function resolve(components: AnyComponent[], operation: Operation, data: Data) {
-    const builtins = shownComponents(components, operation).filter(isBuiltin);
-    return resolveFields(builtins, (excluded) => {
+    const fields = shownFields(components, operation);
+    return resolveFields(fields, (excluded) => {
         const values = { ...data };
-        for (const component of builtins) {
+        for (const component of fields) {
             if (excluded.has(component.name)) delete values[component.name];
             else values[component.name] = transform(component, data[component.name]);
         }
@@ -171,7 +234,7 @@ function resolve(components: AnyComponent[], operation: Operation, data: Data) {
     });
 }
 
-function transform(component: BuiltinComponent, value: FormDataConvertible) {
+function transform(component: FieldComponent, value: FormDataConvertible) {
     switch (component.component) {
         case 'TextInput':
             return textInput.transform(component, value);
@@ -205,12 +268,10 @@ function transform(component: BuiltinComponent, value: FormDataConvertible) {
 /** The values the fields start with, until the renderer reads their inputs. */
 function initialData(components: AnyComponent[], operation: Operation, record?: ResourceRecord): Data {
     return Object.fromEntries(
-        shownComponents(components, operation)
-            .filter(isBuiltin)
-            .map((component) => [
-                component.name,
-                (record ? record[component.name] : component.default) as FormDataConvertible,
-            ]),
+        shownFields(components, operation).map((component) => [
+            component.name,
+            (record ? record[component.name] : component.default) as FormDataConvertible,
+        ]),
     );
 }
 
@@ -238,15 +299,24 @@ function submits(input: HTMLInputElement) {
 }
 
 /** The built-in as `operation`'s page shows it: `required` there when `requiredOn` names the page or `requiredWhen` holds. */
-function onPage(component: BuiltinComponent, operation: Operation, requiredWhen: boolean): BuiltinComponent {
+function onPage(component: FieldComponent, operation: Operation, requiredWhen: boolean): FieldComponent {
     const required = component.required || (component.requiredOn ?? []).includes(operation) || requiredWhen;
     return required === component.required ? component : { ...component, required };
 }
 
 function shownComponents(components: AnyComponent[], operation: Operation) {
     return components.filter(
-        (component) => !(Array.isArray(component.hiddenOn) && component.hiddenOn.includes(operation)),
+        (component) =>
+            !('hiddenOn' in component && Array.isArray(component.hiddenOn) && component.hiddenOn.includes(operation)),
     );
+}
+
+/** The built-in fields that `operation`'s page shows, inside layouts or not. */
+function shownFields(components: AnyComponent[], operation: Operation): FieldComponent[] {
+    return shownComponents(components, operation).flatMap((component) => {
+        if (!isBuiltin(component)) return [];
+        return isLayout(component) ? shownFields(component.children, operation) : [component];
+    });
 }
 
 function UnknownComponent({ name }: { name: string }) {
@@ -259,8 +329,4 @@ function UnknownComponent({ name }: { name: string }) {
 
 function unreachable(component: never): never {
     throw new Error(`Unhandled built-in component ${JSON.stringify(component)}`);
-}
-
-function span(columnSpan: BuiltinComponent['columnSpan']) {
-    return columnSpan === 1 ? undefined : 'sm:col-span-2';
 }

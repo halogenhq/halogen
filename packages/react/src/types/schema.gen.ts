@@ -38,7 +38,7 @@ export type Operation = "create" | "edit";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "NumberInput" } & NumberInput | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "DatePicker" } & DatePicker | { "component": "Password" } & Password | { "component": "Hidden" } & Hidden | { "component": "Placeholder" } & Placeholder;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "NumberInput" } & NumberInput | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "DatePicker" } & DatePicker | { "component": "Password" } & Password | { "component": "Hidden" } & Hidden | { "component": "Placeholder" } & Placeholder | { "component": "Section" } & Section | { "component": "Grid" } & Grid;
 
 /**
  * The props every built-in field has.
@@ -658,6 +658,34 @@ requiredWhen?: Expr | null,
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
 disabledWhen?: Expr | null, };
+
+/**
+ * A titled group of components, which the user can collapse when it is `collapsible`. Its
+ * components are laid out like the form's.
+ */
+export type Section = { heading: string, description?: string | null,
+/**
+ * Whether the user can collapse the section.
+ */
+collapsible?: boolean,
+/**
+ * Whether a collapsible section starts collapsed.
+ */
+collapsed?: boolean,
+/**
+ * How many of its parent's grid columns the section spans. It defaults to all of them.
+ */
+columnSpan?: ColumnSpan | null, children: Array<Component>, };
+
+/**
+ * Lays out components in `columns` columns, on screens wide enough for them. Each component
+ * spans one column unless it sets its `columnSpan`.
+ */
+export type Grid = { columns: number,
+/**
+ * How many of its parent's grid columns the grid spans. It defaults to all of them.
+ */
+columnSpan?: ColumnSpan | null, children: Array<Component>, };
 
 /**
  * The list page of a resource.

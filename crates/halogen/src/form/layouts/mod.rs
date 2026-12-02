@@ -1,0 +1,16 @@
+//! Layout components, which arrange the components they hold. A layout writes no column itself:
+//! its fields are validated and written as the form's.
+
+pub mod grid;
+pub mod section;
+
+use crate::form::{Field, FormComponent};
+use crate::schema;
+
+fn children_schema<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<schema::Component> {
+    components.iter().map(|component| component.to_schema()).collect()
+}
+
+fn children_fields<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&Field> {
+    components.iter().flat_map(|component| component.fields()).collect()
+}
