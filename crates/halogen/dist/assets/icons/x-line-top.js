@@ -1,1 +1,1 @@
-import{s as e}from"../app-Ck7_pF3V.js";var t={name:`x-line-top`,size:24,node:[[`path`,{d:`M18 4H6`,key:`1hsngl`}],[`path`,{d:`M18 8 6 20`,key:`xspwia`}],[`path`,{d:`m6 8 12 12`,key:`qb1veh`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
+import{s as e}from"../app-D1q4yEyn.js";var t={name:`x-line-top`,size:24,node:[[`path`,{d:`M18 4H6`,key:`1hsngl`}],[`path`,{d:`M18 8 6 20`,key:`xspwia`}],[`path`,{d:`m6 8 12 12`,key:`qb1veh`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

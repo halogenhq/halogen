@@ -49,6 +49,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
+import { resourceCacheTag } from '@/lib/cache-tags';
 import { recordKey, recordTitle } from '@/lib/record';
 import type { RecordAbilities, RecordAbility, Records, Resource, ResourceRecord, TableQuery } from '@/types';
 
@@ -324,6 +325,7 @@ export function DataTable({ resource, records, can, query }: Props) {
                                 if (deleting)
                                     router.delete(`${base}/${key(deleting)}`, {
                                         preserveScroll: true,
+                                        invalidateCacheTags: resourceCacheTag(resource.slug),
                                     });
                                 setDeleting(null);
                             }}

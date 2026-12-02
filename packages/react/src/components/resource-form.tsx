@@ -2,6 +2,7 @@ import { Form, Link, usePage } from '@inertiajs/react';
 import { FormRenderer, transformFormData } from '@/components/form-renderer';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
+import { resourceCacheTag } from '@/lib/cache-tags';
 import { recordKey } from '@/lib/record';
 import type { Resource, ResourceRecord } from '@/types';
 
@@ -18,6 +19,7 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
         <Form
             action={action}
             method={record ? 'patch' : 'post'}
+            invalidateCacheTags={resourceCacheTag(resource.slug)}
             transform={(data) => transformFormData(components, operation, data)}
             className="max-w-2xl rounded-lg border bg-card p-6"
         >

@@ -9,6 +9,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { linkCacheTags } from '@/lib/cache-tags';
 import type { NavigationItem } from '@/types';
 
 type NavLink = { url: string; label: string; icon: ReactNode; active: boolean };
@@ -53,7 +54,7 @@ export function NavMain() {
                         <SidebarMenuButton
                             isActive={item.active}
                             tooltip={item.label}
-                            render={<Link href={item.url} prefetch />}
+                            render={<Link href={item.url} prefetch cacheTags={linkCacheTags(path, item.url)} />}
                         >
                             {item.icon}
                             <span>{item.label}</span>

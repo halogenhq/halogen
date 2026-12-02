@@ -1,0 +1,1 @@
+function e(e){return`halogen:${e}`}function t(t,n){if(!n.startsWith(`${t}/`))return[];let[r]=n.slice(t.length+1).split(/[/?#]/);return r?[e(r)]:[]}export{e as n,t};
