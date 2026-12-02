@@ -77,7 +77,9 @@ impl PostResource {
                 .hidden_on(Operation::Edit),
             // Authors reach only their own user, so they can choose only themselves, but keep a
             // reviewer that an editor chose.
-            Select::relationship(Post::reviewer_id, User::name).label("Reviewer"),
+            Select::relationship(Post::reviewer_id, User::name)
+                .label("Reviewer")
+                .editable_by(PostPolicy::assign_reviewer),
             TextInput::new(Post::title).required().max_length(255),
             Grid::new()
                 .columns(Breakpoints {
@@ -109,7 +111,9 @@ impl PostResource {
                 .max_value(600)
                 .suffix("min")
                 .helper_text("In minutes."),
-            Checkbox::new(Post::featured).helper_text("Pin the post to the top of the home page."),
+            Checkbox::new(Post::featured)
+                .helper_text("Pin the post to the top of the home page.")
+                .visible_to(PostPolicy::feature),
             Radio::new(Post::visibility)
                 .options([
                     ("public", "Public"),
@@ -128,7 +132,17 @@ impl PostResource {
                 .helper_text("The blog doesn't take sponsored posts.")
                 .hidden_on(Operation::Edit),
             halogen::form::DatePicker::new(Post::starts_on).min_date(laravel::time::civil::date(2020, 1, 1)),
-            Hidden::new(Post::source).default("panel"),
+            // Where the post comes from: the panel, or an import, whose address the edit page shows.
+            Grid::new().columns(1).schema((
+                Hidden::new(Post::source).default("panel"),
+                TextInput::new(Post::canonical_url)
+                    .label("Canonical URL")
+                    .url()
+                    .disabled()
+                    .hint("Set on import")
+                    .hint_icon(Icon::Lock)
+                    .hidden_on(Operation::Create),
+            )),
             TextEntry::new(Post::created_at)
                 .label("Created")
                 .hidden_on(Operation::Create),
