@@ -10,6 +10,10 @@ Filament is the reference for feature coverage and a source of familiar names. I
 
 Wherever Rust, laravel-rust or a real SPA allows a better design, Halogen uses it. That covers compile-time guarantees, generated types, performance, async, queues and durable workflows, realtime, and single-binary deploys. When Halogen's design departs from Filament's, the phase spec says why. Halogen wins by being better, not by being a port.
 
+### D33: Inertia 3 primitives before hand-rolled code
+
+D23 applied to the frontend. Before writing a custom equivalent, use what Inertia 3 already ships and tests: native optimistic visits, cache tags and invalidation, `optional` props with `<WhenVisible>`, instant visits, `rememberKey`/`dontRemember`, live props and Precognition. Specs cite the Inertia source they build on (`IN/packages/core/src/router.ts`, `response.ts:136-141`).
+
 ### D10: Vocabulary comes from Filament 6.x
 
 Where Halogen reuses a Filament concept, it uses the Filament 6.x name. It never ships a name that 5.x deprecated, so `BadgeColumn`, `BooleanColumn`, `Placeholder`, `actions`/`bulkActions` and Action `form` are all out. Phase specs are checked against `.claude/references/filament-6.x/docs/14-upgrade-guide.md`. Renaming after v1 would break schema v1.
@@ -68,7 +72,7 @@ Components are open `{ component, ...props }` objects, so plugins can add compon
 
 ### D11: Browser payload projection
 
-Records reach the browser projected to the declared columns and fields, the route key and the title. Opt out with `without_projection`. The shared user is a typed `PanelUser`.
+Records reach the browser projected to the declared columns and fields, the route key and the title. The projection is a generated `#[derive(Serialize)]` row struct per page (index, edit, View), not a runtime map, so an undeclared column can't be serialized. Opt out with `without_projection`. The shared user is a typed `PanelUser`.
 
 This is stricter than Filament's whole-model exposure, which matters because an SPA keeps props in page JSON and in history.
 
@@ -90,11 +94,51 @@ This is the ground Filament's `feat/inertia-pages` contests, and that branch can
 
 ### D21: Relationship form
 
-Relationship fields, columns, entries and filters use the foreign-key form `(Post::user_id, User::name)`. A relation-typed overload comes only once it is verified that typed relations can be named in the driver-free crate.
+Reads use the relation-typed form: `TextColumn::count(Post::comments)`, `TextColumn::relationship(Post::user, User::name)`, `RelationManager::new(User::posts)`, `SelectFilter::relationship(Post::user, User::name)` and `Repeater::has_many(Post::comments)`. They are bounded on the public `laravel::model::Relation<M>` and `R::Related` (`REG/laravel-rust-database-0.1.4/src/model/relation.rs:121-123`), as verified by the S5 spike (`docs/spike/s5-typed-relations.md`).
+
+Written columns keep the foreign-key form `Select::relationship(Post::user_id, User::name)`, because the foreign-key name of a relation is internal (`__relation`). If S5 fails, the foreign-key form applies everywhere.
 
 ### D22: Table state
 
-Shareable state lives in the URL: search, sort, filters, page and tab. Column visibility and the last list query are per-viewer conveniences and live in `localStorage`. There is no server-side persistence in v1.
+Shareable state lives in the URL: search, sort, filters, page and tab. Per-viewer conveniences live in `localStorage`: the column layout (visibility, order, pinning, sizing and density) and the last list query. There is no server-side persistence in v1, and named saved views are not in core (D34).
+
+### D24: Stale-write protection is on by default
+
+Every edit carries a version token: an integer `version` column, else `updated_at`, else a hash of the projected form columns. `update` re-reads the row with `lock_for_update` inside the P22 transaction. On a mismatch nothing is written, and the response is `Redirect::back()` with a typed `conflict` flash limited to projected, policy-visible fields; React merges per field. Opt out with `without_version_check`.
+
+The response is never 409 or 423: Inertia reserves 409 for version and location conflicts, and any other non-Inertia status opens its error modal. Filament keeps the last write silently.
+
+### D25: Write events are a core contract
+
+`RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` are dispatched inside the P22 transaction, so `#[listener(at_dispatch)]` listeners commit or roll back with the write (`LR/docs/events.md:376-396`). They carry a projected diff, with `PasswordHash` and `Encrypted<T>` values masked by type, and the actor from `context::add_hidden("halogen.actor")`.
+
+Panel writes stay instance writes, because bulk query writes fire no events (`LR/docs/models.md:1638-1642`). The event shape is plugin API and is frozen by P18. Audit storage and the timeline UI are not in core (D34).
+
+### D26: Actions are typed items
+
+An action is a type implementing `halogen::Action<R>`, with `type Input: Serialize + DeserializeOwned`, `authorize` and `handle`. Its wire ID is derived from the type. URL-only actions use `UrlAction`, so nothing that reaches the server is identified by a string. Tests call `call_action::<Publish>()`.
+
+Action IDs become wire contract at P18, and a renamed action or a mistyped input then fails `cargo check`; Filament uses strings (`F5/packages/actions/src/Testing/TestsActions.php:84`). A serializable `Input` keeps queued actions (P39) and later approval flows possible.
+
+### D27: Export streams by default
+
+CSV export is a `Download::try_stream` over the policy-scoped cursor, with a row cap and a timeout, so it works on a fresh install with no worker, batch table or notification. `.queued()` exports (XLSX through rust_xlsxwriter, or very large exports) and imports use queue batches. Durable workflow imports come in 1.x (P39). Filament needs batches, notifications and its own tables before export works (`F6/packages/actions/docs/12-export.md:7-10`).
+
+### D28: Realtime transport
+
+Panel writes broadcast a Halogen-owned, IDs-only `RecordsChanged` after commit, with `to_others()`. The `records` prop is a throttled live prop on that channel, so every user's data is re-queried under their own policy scope and projection (D11). The transport is Inertia's `pusher.ts` with lazily loaded `pusher-js`, with no Echo. Channel auth is a Halogen-owned `Channels` POST route under the panel middleware, because `Routing::channels` mounts in `web` (`REG/laravel-rust-http-0.1.4/src/broadcast/channels.rs:463-477`). The default UI is a manual "N updated · Refresh" pill, because rows moving under the cursor hurt usability.
+
+### D29: Halogen speaks the Precognition protocol
+
+The `store` and `update` routes answer Precognition requests: authorize, validate, then stop before writing. Wizard steps use it in v1, and per-field live validation later. Halogen owns its validation pipeline and the client already ships with Inertia (`IN/packages/react/package.json:94`), so upstream ask U8 is optional.
+
+### D31: Schema compatibility is a CI fact
+
+A fixture corpus per schema version is generated from the real builders, frozen at release, and rendered by Vitest with axe on every change. The renderer accepts schema N-1. It keeps D2's open component model compatible across versions, and it extends the `crates/halogen-schema/fixtures/expr-cases.json` pattern.
+
+### D32: Plugins are typed and checked at boot
+
+`halogen::Plugin<U>` has `const ID`, `type Config: laravel::config::Section`, `const SCHEMA` and `register(&self, panel, &config)`. Boot fails, naming the plugin, on a schema version mismatch, a duplicate ID, a slug collision or a component with no renderer. `halogen::testing::assert_plugin_conforms::<P>()` checks a plugin in CI. A plugin that fails fast at boot, with a named error, makes D2's open component model safe to depend on across versions.
 
 ## Security
 
@@ -110,9 +154,14 @@ These defaults are on in v1, with no opt-out:
 - processing caps (500/500/1,000);
 - pagination enforcement;
 - a TOTP window of ±1 period;
-- validated dashboard filters.
+- validated dashboard filters;
+- a strict script CSP: a per-request nonce, `'strict-dynamic'` and no `'unsafe-eval'` (D30).
 
 They match or exceed Filament 6.x, and typed builders let Halogen enforce them at compile time or at boot.
+
+### D30: Strict script CSP and a theme set on the server
+
+The default policy is `script-src 'nonce-…' 'strict-dynamic'` with no `'unsafe-eval'`, and a Playwright test fails on any violation. A strict `style-src` is claimed only after it is measured. The theme comes from an `appearance` cookie that Halogen middleware renders into `<html>`. That replaces next-themes and its inline script, which would otherwise need a nonce. With no SSR, the server is the only place to set the theme before first paint. Filament can't drop `'unsafe-eval'` (`F6/docs/09-advanced/06-security.md:516`).
 
 ## Release
 
@@ -128,7 +177,11 @@ A first public impression is set by completeness.
 
 ### D16: Must-v1 set
 
-The must-v1 phases listed in `docs/roadmap/README.md` gate publishing. should-v1 work ships in 1.x minors, and "later" items go to the backlog. The parity research (`docs/research/filament-parity-2026-12-02.md`) defines the set.
+The must-v1 phases listed in `docs/roadmap/README.md` gate publishing. should-v1 work ships in 1.x minors, and "later" items go to the backlog. The parity research (`docs/research/filament-parity-2026-12-02.md`) defines the set, and the Rust-first research (`docs/research/rust-first-differentiators-2026-12-02.md`) amends it.
+
+### D34: Open-core boundary
+
+Core ships complete contracts: write events (D25), `Resource<U>` and per-viewer table layout (D22). The paid plugins planned in `commercial.md` ship storage and UI on top of them: the audit timeline, named saved views and per-user layouts, and the AI assistant. An MCP gateway is not in v1, because it exposes real permissions to prompt-injected agents and needs its own token and scope design. Whether it ships in core or in the paid AI plugin is still open; the research recommends the plugin.
 
 ### D5: v0.1.0 date
 
@@ -146,6 +199,10 @@ R4 supersedes the planned `NumberInput`, `Password` and `Placeholder`:
 - `Placeholder` becomes `TextEntry`.
 
 P7 T7.3 waits for R4's form store.
+
+### D35: Every async feature ships its test assertion
+
+Each async feature (write events, broadcasts, queued actions, workflows) adds an assertion to `halogen::testing`, built on the framework's fakes, in the same change. Hosts then test async behaviour deterministically in CI, without Reverb, workers or sleeps.
 
 ## Frontend and tooling
 
