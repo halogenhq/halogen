@@ -15,6 +15,12 @@
 | T24.3 | **Visibility and extra columns:**<br>- `.hidden()` and `.visible_when(PostPolicy::view_cost)`, evaluated per request; a hidden column leaves the schema, the projection and the search, sort and filter whitelists;<br>- `toggleable_hidden_by_default()`, with visibility persisted per panel and resource in localStorage (try/catch);<br>- `IconColumn::icons([(value, Icon)])`;<br>- `ImageColumn` for URL strings (`circular`, `size`, `default_url`, `stacked().limit(n)`), which requires `alt(..)` or `decorative()` (T35.3);<br>- `TextColumn::computed("full_name", \|p\| ..)` with `.sortable_by([..])`. | `crates/halogen/src/table/{column,mod}.rs`, `crates/halogen/src/table/columns/{icon_column,image_column}.rs`, `packages/react/src/components/data-table.tsx` | todo |
 | T24.4 | **Search:**<br>- the schema carries whether anything is searchable, and the input is hidden otherwise (`packages/react/src/components/data-table.tsx:183-192`);<br>- whitespace term splitting with `Table::split_search_terms(false)` (`F5/packages/tables/docs/02-columns/01-overview.md:543-571`);<br>- `Table::searchable([Post::id])` with exact decoded matches for non-text columns. | `crates/halogen-macros/src/resource.rs` (`filtered`), `crates/halogen-schema/src/components/table.rs` | todo |
 
+**T24.4 notes**
+
+- **Schema:** `Table.searchable` is true when the table, as the user sees it, has a column to search in; the renderer shows no search input otherwise.
+- **Terms:** as Filament's `extractTableSearchWords`, the search is cut to 1,000 characters and split on whitespace, a `"quoted phrase"` stays one term, and more than 50 words are searched for as a whole. Each term must match one searchable column (an `AND` of `OR`s).
+- **Added columns:** `Table::searchable((Post::id, Post::slug))` takes typed columns, a tuple to mix types. `#[halogen::resource]` reads them from `table()` and tells each column's type apart by autoref specialization: text matches with `LIKE`, any other type when the term decodes as it (as a JSON string, then as JSON) and isn't `null`, with `=`. A withheld column isn't searched, and a searchable column that `table()` doesn't name as `Model::field` fails at boot.
+
 **Acceptance**
 - The demo posts table shows the author's name (sortable and searchable), a comment count, money formatting, and a cost column visible only to admins (feature test that it is absent from props for others).
 - A table with no searchable column renders no search box.
