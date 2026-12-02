@@ -1,4 +1,4 @@
-use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle};
+use halogen::form::{Checkbox, DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle};
 use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
 
@@ -33,6 +33,7 @@ impl PostResource {
                 .off_label("Hidden"),
             DateTimePicker::new(Post::published_at),
             DateTimePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
+            Checkbox::new(Post::featured).helper_text("Pin the post to the top of the home page."),
         ))
     }
 

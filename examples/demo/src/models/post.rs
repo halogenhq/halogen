@@ -16,6 +16,8 @@ pub struct Post {
     pub body: Option<String>,
     #[default]
     pub published: bool,
+    #[default]
+    pub featured: bool,
     pub published_at: Option<Timestamp>,
     /// One of `draft`, `review` and `published`: the post form's options.
     #[default]

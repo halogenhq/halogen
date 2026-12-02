@@ -504,3 +504,70 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
     assert_eq!(releases.parent_id, Some(news.id));
     Ok(())
 }
+
+#[laravel::test]
+async fn checkboxes_write_booleans_and_reject_anything_else(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let featured = create.form_field("featured");
+    assert_eq!(featured["component"], "Checkbox");
+    assert_eq!(featured["label"], "Featured");
+    assert_eq!(featured["required"], false);
+    assert_eq!(featured["default"], false);
+    assert_eq!(featured["helperText"], "Pin the post to the top of the home page.");
+    assert!(featured.get("accepted").is_none());
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Unchecked" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    app.assert_database_has("posts", json!({ "title": "Unchecked", "featured": false }))
+        .await;
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Checked", "featured": true }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Checked")).await?.expect("created");
+    assert!(post.featured);
+
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.featured", true);
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Checked", "featured": false }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert!(!Post::find_or_fail(post.id).await?.featured);
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    for invalid in [json!("on"), json!(1), json!(null)] {
+        let rejected = app
+            .halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Checked", "featured": invalid }))
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await;
+        rejected.assert_redirect_back_with_errors(&["featured"]);
+        app.halogen()
+            .edit::<PostResource>(post.id)
+            .acting_as(&author)
+            .with_cookies_from(&rejected)
+            .await
+            .assert_halogen()
+            .has("errors.featured");
+    }
+    assert!(!Post::find_or_fail(post.id).await?.featured);
+    Ok(())
+}
