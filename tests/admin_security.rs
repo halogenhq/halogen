@@ -64,6 +64,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     assert_eq!(
         attributes(index.prop("records.data.0")),
         [
+            "canonical_url",
             "comments_count",
             "created_at",
             "id",
