@@ -16,6 +16,8 @@ pub struct Post {
     pub body: Option<String>,
     #[default]
     pub published: bool,
+    #[default]
+    pub featured: bool,
     pub published_at: Option<Timestamp>,
     /// One of `draft`, `review` and `published`: the post form's options.
     #[default]
@@ -23,6 +25,16 @@ pub struct Post {
     #[default]
     pub tags: Json<Vec<String>>,
     pub expires_on: Option<civil::Date>,
+    /// Minutes.
+    pub reading_time: Option<i32>,
+    /// One of `public`, `members` and `private`: the post form's radio options.
+    #[default]
+    pub visibility: String,
+    pub starts_on: Option<civil::Date>,
+    /// Where the post was written: `panel` when in the admin panel, through its hidden field, and
+    /// `import` otherwise.
+    #[default]
+    pub source: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

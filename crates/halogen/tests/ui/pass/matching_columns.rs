@@ -1,7 +1,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
-use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
+use halogen::form::{Checkbox, DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
 use halogen::table::{BadgeColumn, BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::hash::PasswordHash;
 use laravel::time::{Timestamp, civil};
@@ -38,6 +38,7 @@ fn main() {
         TextInput::new(Post::title).prefix("https://").suffix(".com"),
         Textarea::new(Post::body).rows(3).autosize(),
         Toggle::new(Post::published).on_label("On").off_label("Off"),
+        Checkbox::new(Post::published).default(true).accepted(),
         DateTimePicker::new(Post::expires_on),
         DateTimePicker::new(Post::starts_on).without_time(),
         DateTimePicker::new(Post::created_at).without_time(),

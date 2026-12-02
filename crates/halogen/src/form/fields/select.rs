@@ -171,7 +171,7 @@ impl<M, V> Select<M, V> {
 field!(Select<V>);
 
 /// A value as the browser sends it: a string, or a number as text.
-fn as_text(value: Value) -> Option<String> {
+pub(super) fn as_text(value: Value) -> Option<String> {
     match value {
         Value::String(text) => Some(text),
         Value::Number(number) => Some(number.to_string()),
@@ -182,9 +182,9 @@ fn as_text(value: Value) -> Option<String> {
 /// Allows only the options' values, or on a list column, only lists of them. The input compares as
 /// text, as the browser sends it, so `1` and `"1"` both choose the option `1`.
 #[derive(Debug, Clone)]
-struct OneOfOptions {
-    values: Vec<String>,
-    list: bool,
+pub(super) struct OneOfOptions {
+    pub(super) values: Vec<String>,
+    pub(super) list: bool,
 }
 
 impl OneOfOptions {

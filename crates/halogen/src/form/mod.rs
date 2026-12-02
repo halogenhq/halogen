@@ -1,18 +1,30 @@
 //! The create and edit form of a resource, built from fields bound to typed model columns.
 
+mod expr;
 mod field;
 pub mod fields;
 mod input;
+pub mod layouts;
 pub mod rules;
 
+pub use expr::{Condition, FieldRef, field};
 pub use field::Field;
 pub(crate) use field::field;
+pub use fields::checkbox::Checkbox;
+pub use fields::date_picker::DatePicker;
 pub use fields::date_time_picker::DateTimePicker;
+pub use fields::hidden::Hidden;
+pub use fields::number_input::NumberInput;
+pub use fields::password::Password;
+pub use fields::placeholder::Placeholder;
+pub use fields::radio::Radio;
 pub use fields::select::Select;
 pub use fields::text_input::TextInput;
 pub use fields::textarea::Textarea;
 pub use fields::toggle::Toggle;
 pub use input::{FormInput, FormValue, List};
+pub use layouts::grid::Grid;
+pub use layouts::section::Section;
 use serde_json::{Map, Value};
 
 use crate::schema;
@@ -82,20 +94,20 @@ impl<M: 'static> Form<M> {
             .collect()
     }
 
-    /// Keeps the input that `operation` writes: the values of the fields it doesn't hide, except the
-    /// blank ones of fields that are only written when filled, such as a password. Each value is the
-    /// one its field writes (see [`Field::dehydrate_state`]).
-    pub fn dehydrate(&self, operation: Operation, input: Map<String, Value>) -> Map<String, Value> {
-        input
-            .into_iter()
-            .filter_map(|(key, value)| {
-                let field = self.fields().find(|field| {
-                    field.name() == key && !field.is_hidden_on(operation) && field.is_dehydrated(&value)
-                })?;
-                let value = field.dehydrate_state(value);
-                Some((key, value))
-            })
-            .collect()
+    /// Keeps the input that `operation` writes: the values of the fields it doesn't hide, and that no
+    /// condition hides or disables, except the blank ones of fields that are only written when
+    /// filled, such as a password. The conditions see the values the page starts with for the fields
+    /// that the input leaves out: on create, their `default`, which the create also writes, and on
+    /// edit, their value in `record`, the JSON of the record being edited, which isn't written back.
+    /// Each value is the one its field writes (see [`Field::dehydrate_state`]). Fails with a `422`
+    /// when the fields' conditions never settle.
+    pub fn dehydrate(
+        &self,
+        operation: Operation,
+        input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+    ) -> laravel::Result<Map<String, Value>> {
+        Ok(self.resolve(operation, input, record)?.1)
     }
 
     pub fn to_schema(&self) -> schema::Form {
@@ -247,15 +259,24 @@ mod tests {
         };
         let form = form();
         assert_eq!(
-            Value::Object(form.dehydrate(Operation::Create, input(json!("hunter22")))),
+            Value::Object(
+                form.dehydrate(Operation::Create, input(json!("hunter22")), None)
+                    .unwrap()
+            ),
             json!({ "title": "", "body": null, "secret": "hunter22", "published": false })
         );
         for blank in [json!(""), json!("  "), Value::Null] {
-            assert!(!form.dehydrate(Operation::Create, input(blank)).contains_key("secret"));
+            assert!(
+                !form
+                    .dehydrate(Operation::Create, input(blank), None)
+                    .unwrap()
+                    .contains_key("secret")
+            );
         }
         assert!(
             !form
-                .dehydrate(Operation::Edit, input(json!("hunter22")))
+                .dehydrate(Operation::Edit, input(json!("hunter22")), None)
+                .unwrap()
                 .contains_key("secret")
         );
     }

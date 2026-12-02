@@ -1,0 +1,255 @@
+# Testing
+
+Halogen's pages are ordinary Inertia responses, so you test a panel with the feature tests you already write for Laravel for Rust: send a request with `app.get(…)`, then assert on the response. `halogen::testing` adds two things on top:
+
+- Request helpers named after a resource's actions, such as `app.halogen().edit::<PostResource>(post.id)`, so that tests don't spell out the panel's URLs.
+- `assert_halogen()`, which reads a Halogen page and asserts on the resource it shows: its records, its table's columns, its form's fields and the toast it shows.
+
+- [Setting up](#setting-up)
+- [Visiting pages](#visiting-pages)
+- [Asserting on pages](#asserting-on-pages)
+- [Writing records](#writing-records)
+- [Validation errors](#validation-errors)
+- [Toasts and denied writes](#toasts-and-denied-writes)
+- [Bulk deletes](#bulk-deletes)
+- [Relationship select options](#relationship-select-options)
+- [Reference](#reference)
+
+## Setting up
+
+The helpers need nothing besides the `halogen` dependency you already have. Import their prelude next to the framework's:
+
+```rust
+use app::admin::resources::PostResource;
+use app::models::{Post, User};
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+```
+
+Each `#[laravel::test]` gets its own application and, with `refresh_database()` in `src/testing.rs`, its own database. See the [Laravel for Rust testing guide](https://github.com/laravel/rust-framework/blob/0.x/docs/testing.md) for factories, `acting_as` and the database assertions this page uses.
+
+## Visiting pages
+
+`app.halogen()` is the panel mounted at `/admin`. Each request helper takes the resource as a type parameter and returns the framework's `TestRequest`, which you authenticate and send as usual:
+
+```rust
+#[laravel::test]
+async fn authors_see_their_posts(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+    let post = Post::factory().for_(Post::user, &author).create().await?;
+
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .resource("posts")
+        .has_column("title")
+        .has_record(post.id);
+
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Edit")
+        .form_has_field("title")
+        .equals("record.title", &post.title);
+    Ok(())
+}
+```
+
+Add a query string with `query`, which encodes each pair, brackets included:
+
+```rust
+app.halogen()
+    .query([("search", "rust"), ("sort", "-title"), ("filter[published]", "1")])
+    .index::<PostResource>()
+    .acting_as(&author)
+    .await
+    .assert_halogen()
+    .has_count("records.data", 2);
+```
+
+A panel mounted elsewhere with `Panel::path("/backoffice")` needs the same path: `app.halogen().path("/backoffice")`.
+
+## Asserting on pages
+
+`response.assert_halogen()` reads the response's Inertia page, as `assert_inertia()` does, and returns an `AssertableHalogenPage`. Use it rather than `assert_inertia().component("Halogen/…")`: the framework's `component` assertion looks for a page file in your application's `resources/js/pages`, and Halogen's pages live in its own bundle instead.
+
+| Assertion | Checks |
+|---|---|
+| `component("Halogen/Resources/Index")` | The page component, without looking for a page file. |
+| `resource("posts")` | The page belongs to the resource with that slug. |
+| `has_record(key)`, `missing_record(key)` | A row of the list page, or the record of the edit page, has that route key: an id, or a slug when the model's route key is a slug. |
+| `has_column("title")` | The table has the column. |
+| `form_has_field("title")` | The form has the field, inside a layout component or not. |
+| `form_field("title")` | Returns the field's props, to assert on: `form_field("title")["maxLength"]`. |
+| `toast("success", "Saved.")` | The toast the page shows. |
+
+The page also has `equals`, `has`, `has_count`, `missing`, `flash` and `prop` from the framework's `AssertablePage`, and they chain with Halogen's assertions. The page dereferences to `AssertablePage` for the rest.
+
+```rust
+let page = app
+    .halogen()
+    .create::<PostResource>()
+    .acting_as(&author)
+    .await
+    .assert_halogen();
+let title = page.form_field("title");
+assert_eq!(title["required"], true);
+assert_eq!(title["maxLength"], 255);
+```
+
+## Writing records
+
+`store`, `update` and `destroy` send what the panel's forms send: the form's input as JSON. A successful write redirects to the list page:
+
+```rust
+app.halogen()
+    .store::<PostResource>(json!({ "user_id": author.id, "title": "Hello" }))
+    .acting_as(&author)
+    .await
+    .assert_redirect_to("/admin/posts");
+app.assert_database_has("posts", json!({ "title": "Hello" })).await;
+
+app.halogen()
+    .update::<PostResource>(post.id, json!({ "title": "Renamed" }))
+    .acting_as(&author)
+    .await
+    .assert_redirect_to("/admin/posts");
+
+app.halogen()
+    .destroy::<PostResource>(post.id)
+    .acting_as(&author)
+    .await
+    .assert_redirect_to("/admin/posts");
+```
+
+## Validation errors
+
+Sent as JSON, invalid input answers `422` with the errors:
+
+```rust
+app.halogen()
+    .store::<PostResource>(json!({ "title": "" }))
+    .acting_as(&author)
+    .await
+    .assert_unprocessable()
+    .assert_invalid(&["title"]);
+```
+
+The panel's forms submit as Inertia, and then a validation error redirects back to the form with the error bag. `submitted_from(page)` sends the request that way:
+
+```rust
+let rejected = app
+    .halogen()
+    .store::<PostResource>(json!({ "title": "" }))
+    .acting_as(&author)
+    .submitted_from("/admin/posts/create")
+    .await;
+rejected.assert_redirect_back_with_errors(&["title"]);
+
+app.halogen()
+    .create::<PostResource>()
+    .acting_as(&author)
+    .with_cookies_from(&rejected)
+    .await
+    .assert_halogen()
+    .has("errors.title");
+```
+
+## Toasts and denied writes
+
+A write flashes a toast for the page it redirects to: "Created.", "Saved." or "Deleted." on success, and the policy's message when the policy denies the write. A denied write redirects back rather than showing an error page, so send it `from` the page it came from. Follow the redirect to assert on the toast:
+
+```rust
+app.halogen()
+    .destroy::<PostResource>(published.id)
+    .acting_as(&author)
+    .from("/admin/posts")
+    .follow_redirects()
+    .await
+    .assert_halogen()
+    .toast("error", "Unpublish the post before deleting it.");
+```
+
+To assert on the redirect too, send the next request with the cookies of the first:
+
+```rust
+let denied = app
+    .halogen()
+    .destroy::<PostResource>(published.id)
+    .acting_as(&author)
+    .from("/admin/posts")
+    .await;
+denied.assert_redirect_to("/admin/posts");
+app.halogen()
+    .index::<PostResource>()
+    .acting_as(&author)
+    .with_cookies_from(&denied)
+    .await
+    .assert_halogen()
+    .toast("error", "Unpublish the post before deleting it.")
+    .has_record(published.id);
+```
+
+## Bulk deletes
+
+`destroy_many` deletes the records with the given route keys, as the table's bulk delete does. `destroy_all` deletes every record the list matches, as "select all" does, scoped by the search and filters of `query`:
+
+```rust
+app.halogen()
+    .destroy_many::<PostResource>([first.id, second.id])
+    .acting_as(&author)
+    .from("/admin/posts")
+    .follow_redirects()
+    .await
+    .assert_halogen()
+    .toast("success", "Deleted 2.");
+
+app.halogen()
+    .query([("filter[user_id]", author.id)])
+    .destroy_all::<PostResource>()
+    .acting_as(&author)
+    .from("/admin/posts")
+    .follow_redirects()
+    .await
+    .assert_halogen()
+    .has_count("records.data", 0);
+```
+
+## Relationship select options
+
+`options` fetches the options of a relationship select, filtered by the `search` of `query`:
+
+```rust
+let options = app
+    .halogen()
+    .query([("search", "ann")])
+    .options::<PostResource>("user_id")
+    .acting_as(&author)
+    .await
+    .json();
+assert_eq!(options, json!([{ "value": ann.id.to_string(), "label": "Ann" }]));
+```
+
+## Reference
+
+`app.halogen()` returns a `TestPanel`. Its requests, with the URLs they send to for `PostResource` on a panel at `/admin`:
+
+| Helper | Request |
+|---|---|
+| `index::<PostResource>()` | `GET /admin/posts` |
+| `create::<PostResource>()` | `GET /admin/posts/create` |
+| `store::<PostResource>(input)` | `POST /admin/posts` with `input` as JSON |
+| `edit::<PostResource>(key)` | `GET /admin/posts/{key}/edit` |
+| `update::<PostResource>(key, input)` | `PATCH /admin/posts/{key}` with `input` as JSON |
+| `destroy::<PostResource>(key)` | `DELETE /admin/posts/{key}` |
+| `destroy_many::<PostResource>(keys)` | `POST /admin/posts/bulk-deletions` with `{ "keys": [...] }` |
+| `destroy_all::<PostResource>()` | `POST /admin/posts/bulk-deletions` with `{ "all": true }` |
+| `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
+
+`query(pairs)` adds a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.
+
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`) and `SubmitsHalogenForms` (`request.submitted_from(page)`).

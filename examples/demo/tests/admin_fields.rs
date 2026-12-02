@@ -1,83 +1,77 @@
+use app::admin::resources::{CategoryResource, PostResource, UserResource};
 use app::models::{Category, Post, User};
+use halogen::testing::prelude::*;
 use laravel::model::create;
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, civil};
 use serde_json::Value;
-
-/// The form field named `name` on a create or edit page.
-fn field(page: &TestResponse, name: &str) -> Value {
-    page.assert_inertia()
-        .prop("resource.form.components")
-        .and_then(Value::as_array)
-        .and_then(|components| components.iter().find(|component| component["name"] == name))
-        .cloned()
-        .unwrap_or_else(|| panic!("the form has a `{name}` field"))
-}
-
-/// An Inertia form submission, which a validation error redirects back with the error bag.
-macro_rules! submit {
-    ($request:expr, $from:expr, $input:expr) => {
-        $request
-            .header("x-inertia", "true")
-            .from($from)
-            .json($input)
-            // After `json`, which asks for JSON.
-            .header("accept", "text/html, application/xhtml+xml")
-    };
-}
 
 #[laravel::test]
 async fn text_inputs_hint_and_validate_their_variants(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
 
-    let posts = app.get("/admin/posts/create").acting_as(&admin).await;
-    let title = field(&posts, "title");
+    let posts = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    let title = posts.form_field("title");
     assert_eq!(title["component"], "TextInput");
     assert_eq!(title["required"], true);
     assert_eq!(title["maxLength"], 255);
     assert!(title.get("type").is_none());
-    let users = app.get("/admin/users/create").acting_as(&admin).await;
-    assert_eq!(field(&users, "email")["type"], "email");
-    assert_eq!(field(&users, "password")["type"], "password");
-    let categories = app.get("/admin/categories/create").acting_as(&admin).await;
-    let slug = field(&categories, "slug");
+    let users = app
+        .halogen()
+        .create::<UserResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    assert_eq!(users.form_field("email")["type"], "email");
+    assert_eq!(users.form_field("password")["component"], "Password");
+    let categories = app
+        .halogen()
+        .create::<CategoryResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    let slug = categories.form_field("slug");
     assert_eq!(slug["prefix"], "/categories/");
     assert!(slug.get("suffix").is_none());
 
-    let too_long = submit!(
-        app.post("/admin/posts").acting_as(&admin),
-        "/admin/posts/create",
-        json!({ "user_id": admin.id.to_string(), "title": "x".repeat(256) })
-    )
-    .await;
+    let too_long = app
+        .halogen()
+        .store::<PostResource>(json!({ "user_id": admin.id.to_string(), "title": "x".repeat(256) }))
+        .acting_as(&admin)
+        .submitted_from("/admin/posts/create")
+        .await;
     too_long
         .assert_redirect_back_with_errors(&["title"])
         .assert_invalid_messages(&[("title", "255")]);
-    app.get("/admin/posts/create")
+    app.halogen()
+        .create::<PostResource>()
         .acting_as(&admin)
         .with_cookies_from(&too_long)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .has("errors.title");
-    app.post("/admin/users")
+    app.halogen()
+        .store::<UserResource>(json!({ "name": "Ann", "email": "not-an-email", "password": "secret123" }))
         .acting_as(&admin)
-        .header("accept", "application/json")
-        .json(json!({ "name": "Ann", "email": "not-an-email", "password": "secret123" }))
         .await
         .assert_unprocessable()
         .assert_invalid(&["email"]);
 
-    app.post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": admin.id.to_string(), "title": "x".repeat(255) }))
         .acting_as(&admin)
-        .json(json!({ "user_id": admin.id.to_string(), "title": "x".repeat(255) }))
         .await
         .assert_redirect_to("/admin/posts");
     assert!(Post::first_where(Post::title.eq("x".repeat(255))).await?.is_some());
     // The prefix is shown, not stored.
-    app.post("/admin/categories")
+    app.halogen()
+        .store::<CategoryResource>(json!({ "name": "Guides", "slug": "guides" }))
         .acting_as(&admin)
-        .json(json!({ "name": "Guides", "slug": "guides" }))
         .await
         .assert_redirect_to("/admin/categories");
     app.assert_database_has("categories", json!({ "slug": "guides" })).await;
@@ -88,7 +82,13 @@ async fn text_inputs_hint_and_validate_their_variants(app: Application) -> larav
 async fn textarea_writes_a_nullable_text_column(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
-    let body = field(&app.get("/admin/posts/create").acting_as(&author).await, "body");
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let body = create.form_field("body");
     assert_eq!(body["component"], "Textarea");
     assert_eq!(body["nullable"], true);
     assert_eq!(body["maxLength"], 5_000);
@@ -96,9 +96,9 @@ async fn textarea_writes_a_nullable_text_column(app: Application) -> laravel::Re
     assert_eq!(body["rows"], 6);
     assert_eq!(body["autosize"], true);
 
-    app.post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Lines", "body": "First line\nSecond line" }))
         .acting_as(&author)
-        .json(json!({ "user_id": author.id, "title": "Lines", "body": "First line\nSecond line" }))
         .await
         .assert_redirect_to("/admin/posts");
     let post = Post::first_where(Post::title.eq("Lines"))
@@ -106,20 +106,22 @@ async fn textarea_writes_a_nullable_text_column(app: Application) -> laravel::Re
         .expect("the post was created");
     assert_eq!(post.body.as_deref(), Some("First line\nSecond line"));
 
-    submit!(
-        app.post("/admin/posts").acting_as(&author),
-        "/admin/posts/create",
-        json!({ "user_id": author.id, "title": "Too long", "body": "x".repeat(5_001) })
-    )
-    .await
-    .assert_redirect_back_with_errors(&["body"]);
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Too long", "body": "x".repeat(5_001) }))
+        .acting_as(&author)
+        .submitted_from("/admin/posts/create")
+        .await
+        .assert_redirect_back_with_errors(&["body"]);
     app.assert_database_missing("posts", json!({ "title": "Too long" }))
         .await;
 
     let post = create!(Post::factory() { user: &author, title: "Cleared", body: "Gone soon" }).await?;
-    app.patch(format!("/admin/posts/{}", post.id))
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            json!({ "user_id": author.id, "title": "Cleared", "body": null }),
+        )
         .acting_as(&author)
-        .json(json!({ "user_id": author.id, "title": "Cleared", "body": null }))
         .await
         .assert_redirect_to("/admin/posts");
     assert_eq!(Post::find_or_fail(post.id).await?.body, None);
@@ -130,8 +132,13 @@ async fn textarea_writes_a_nullable_text_column(app: Application) -> laravel::Re
 async fn selects_write_one_of_their_options_or_several(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
-    let create = app.get("/admin/posts/create").acting_as(&author).await;
-    let status = field(&create, "status");
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let status = create.form_field("status");
     assert_eq!(status["component"], "Select");
     assert_eq!(
         status["options"],
@@ -143,64 +150,67 @@ async fn selects_write_one_of_their_options_or_several(app: Application) -> lara
     );
     assert_eq!(status["default"], "draft");
     assert!(status.get("multiple").is_none() && status.get("nullable").is_none());
-    let tags = field(&create, "tags");
+    let tags = create.form_field("tags");
     assert_eq!(tags["options"][0], json!({ "value": "rust", "label": "Rust" }));
     assert_eq!((&tags["multiple"], &tags["searchable"]), (&json!(true), &json!(true)));
     assert_eq!(tags["default"], json!([]));
 
-    app.post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Defaults" }))
         .acting_as(&author)
-        .json(json!({ "user_id": author.id, "title": "Defaults" }))
         .await
         .assert_redirect_to("/admin/posts");
     let post = Post::first_where(Post::title.eq("Defaults")).await?.expect("created");
     assert_eq!((post.status.as_str(), post.tags.0.len()), ("draft", 0));
 
-    app.post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(
+            json!({ "user_id": author.id, "title": "Tagged", "status": "review", "tags": ["rust", "react"] }),
+        )
         .acting_as(&author)
-        .json(json!({ "user_id": author.id, "title": "Tagged", "status": "review", "tags": ["rust", "react"] }))
         .await
         .assert_redirect_to("/admin/posts");
     let post = Post::first_where(Post::title.eq("Tagged")).await?.expect("created");
     assert_eq!(post.status, "review");
     assert_eq!(post.tags.0, ["rust", "react"]);
 
-    let edit = format!("/admin/posts/{}/edit", post.id);
-    app.get(&edit)
+    app.halogen()
+        .edit::<PostResource>(post.id)
         .acting_as(&author)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("record.status", "review")
         .equals("record.tags", json!(["rust", "react"]));
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
     let invalid = [
         (json!({ "status": "archived" }), "status"),
         (json!({ "status": null }), "status"),
         (json!({ "tags": ["rust", "java"] }), "tags"),
         (json!({ "tags": "rust" }), "tags"),
     ];
-    for (input, name) in invalid {
-        let mut input = input;
+    for (mut input, name) in invalid {
         input["title"] = json!("Tagged");
-        let rejected = submit!(
-            app.patch(format!("/admin/posts/{}", post.id)).acting_as(&author),
-            &edit,
-            input
-        )
-        .await;
+        let rejected = app
+            .halogen()
+            .update::<PostResource>(post.id, input)
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await;
         rejected.assert_redirect_back_with_errors(&[name]);
-        app.get(&edit)
+        app.halogen()
+            .edit::<PostResource>(post.id)
             .acting_as(&author)
             .with_cookies_from(&rejected)
             .await
-            .assert_inertia()
+            .assert_halogen()
             .has(&format!("errors.{name}"));
     }
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!((post.status.as_str(), post.tags.0.len()), ("review", 2));
 
-    app.patch(format!("/admin/posts/{}", post.id))
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Tagged", "tags": [] }))
         .acting_as(&author)
-        .json(json!({ "title": "Tagged", "tags": [] }))
         .await
         .assert_redirect_to("/admin/posts");
     assert!(
@@ -214,7 +224,13 @@ async fn selects_write_one_of_their_options_or_several(app: Application) -> lara
 async fn toggles_write_booleans_and_reject_anything_else(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
-    let published = field(&app.get("/admin/posts/create").acting_as(&author).await, "published");
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let published = create.form_field("published");
     assert_eq!(published["component"], "Toggle");
     assert_eq!(published["label"], "Published");
     assert_eq!(published["required"], false);
@@ -222,35 +238,38 @@ async fn toggles_write_booleans_and_reject_anything_else(app: Application) -> la
     assert_eq!(published["onLabel"], "Visible on the site");
     assert_eq!(published["offLabel"], "Hidden");
 
-    app.post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id.to_string(), "title": "Switched on", "published": true }))
         .acting_as(&author)
-        .json(json!({ "user_id": author.id.to_string(), "title": "Switched on", "published": true }))
         .await
         .assert_redirect_to("/admin/posts");
     app.assert_database_has("posts", json!({ "title": "Switched on", "published": true }))
         .await;
 
     let post = create!(Post::factory().published() { user: &author }).await?;
-    app.get(format!("/admin/posts/{}/edit", post.id))
+    app.halogen()
+        .edit::<PostResource>(post.id)
         .acting_as(&author)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("record.published", true);
-    app.patch(format!("/admin/posts/{}", post.id))
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            json!({ "user_id": author.id, "title": post.title, "published": false }),
+        )
         .acting_as(&author)
-        .json(json!({ "user_id": author.id, "title": post.title, "published": false }))
         .await
         .assert_redirect_to("/admin/posts");
     assert!(!Post::find_or_fail(post.id).await?.published);
 
     for invalid in [json!("on"), json!(1), json!(null)] {
-        submit!(
-            app.post("/admin/posts").acting_as(&author),
-            "/admin/posts/create",
-            json!({ "user_id": author.id, "title": "Not a boolean", "published": invalid })
-        )
-        .await
-        .assert_redirect_back_with_errors(&["published"]);
+        app.halogen()
+            .store::<PostResource>(json!({ "user_id": author.id, "title": "Not a boolean", "published": invalid }))
+            .acting_as(&author)
+            .submitted_from("/admin/posts/create")
+            .await
+            .assert_redirect_back_with_errors(&["published"]);
     }
     app.assert_database_missing("posts", json!({ "title": "Not a boolean" }))
         .await;
@@ -261,16 +280,23 @@ async fn toggles_write_booleans_and_reject_anything_else(app: Application) -> la
 async fn date_time_pickers_read_and_write_iso_strings(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
-    let create = app.get("/admin/posts/create").acting_as(&author).await;
-    let picker = field(&create, "published_at");
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let picker = create.form_field("published_at");
     assert_eq!(picker["component"], "DateTimePicker");
     assert_eq!(picker["label"], "Published at");
     assert_eq!(picker["required"], false);
     assert!(picker.get("withoutTime").is_none());
 
-    app.post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(
+            json!({ "user_id": author.id, "title": "Scheduled", "published": true, "published_at": "2026-12-02T17:30:00+07:00" }),
+        )
         .acting_as(&author)
-        .json(json!({ "user_id": author.id, "title": "Scheduled", "published_at": "2026-12-02T17:30:00+07:00" }))
         .await
         .assert_redirect_to("/admin/posts");
     let post = Post::first_where(Post::title.eq("Scheduled"))
@@ -279,34 +305,39 @@ async fn date_time_pickers_read_and_write_iso_strings(app: Application) -> larav
     let at: Timestamp = "2026-12-02T10:30:00Z".parse().expect("a valid timestamp");
     assert_eq!(post.published_at, Some(at), "the offset is kept as the same instant");
 
-    app.get(format!("/admin/posts/{}/edit", post.id))
+    app.halogen()
+        .edit::<PostResource>(post.id)
         .acting_as(&author)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("record.published_at", "2026-12-02T10:30:00Z");
 
-    for local in ["2026-12-02T10:30", "2026-12-02 10:30:00", "tomorrow"] {
-        app.patch(format!("/admin/posts/{}", post.id))
+    let reschedule = |published_at: &str| {
+        app.halogen()
+            .update::<PostResource>(
+                post.id,
+                json!({ "user_id": author.id, "title": "Scheduled", "published": true, "published_at": published_at }),
+            )
             .acting_as(&author)
-            .header("accept", "application/json")
-            .json(json!({ "user_id": author.id, "title": "Scheduled", "published_at": local }))
+    };
+    for local in ["2026-12-02T10:30", "2026-12-02 10:30:00", "tomorrow"] {
+        reschedule(local)
             .await
             .assert_unprocessable()
             .assert_invalid(&["published_at"]);
     }
-    let edit = format!("/admin/posts/{}/edit", post.id);
-    submit!(
-        app.patch(format!("/admin/posts/{}", post.id)).acting_as(&author),
-        &edit,
-        json!({ "user_id": author.id, "title": "Scheduled", "published_at": "2026-12-02T10:30" })
-    )
-    .await
-    .assert_redirect_back_with_errors(&["published_at"]);
+    reschedule("2026-12-02T10:30")
+        .submitted_from(&app.halogen().edit_url::<PostResource>(post.id))
+        .await
+        .assert_redirect_back_with_errors(&["published_at"]);
     assert_eq!(Post::find_or_fail(post.id).await?.published_at, Some(at));
 
-    app.patch(format!("/admin/posts/{}", post.id))
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            json!({ "user_id": author.id, "title": "Scheduled", "published": true, "published_at": null }),
+        )
         .acting_as(&author)
-        .json(json!({ "user_id": author.id, "title": "Scheduled", "published_at": null }))
         .await
         .assert_redirect_to("/admin/posts");
     assert_eq!(
@@ -321,37 +352,43 @@ async fn date_time_pickers_read_and_write_iso_strings(app: Application) -> larav
 async fn date_pickers_write_calendar_dates(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
-    let expires = field(&app.get("/admin/posts/create").acting_as(&author).await, "expires_on");
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let expires = create.form_field("expires_on");
     assert_eq!(expires["component"], "DateTimePicker");
     assert_eq!(expires["withoutTime"], true);
     assert_eq!(expires["helperText"], "The last day the post is shown.");
 
-    app.post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Expiring", "expires_on": "2026-12-31" }))
         .acting_as(&author)
-        .json(json!({ "user_id": author.id, "title": "Expiring", "expires_on": "2026-12-31" }))
         .await
         .assert_redirect_to("/admin/posts");
     let post = Post::first_where(Post::title.eq("Expiring")).await?.expect("created");
     assert_eq!(post.expires_on, Some(civil::date(2026, 12, 31)));
-    let edit = format!("/admin/posts/{}/edit", post.id);
-    app.get(&edit)
+    app.halogen()
+        .edit::<PostResource>(post.id)
         .acting_as(&author)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("record.expires_on", "2026-12-31");
 
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
     for invalid in ["2026-12-31T00:00:00Z", "31/12/2026", "2026-02-30"] {
-        submit!(
-            app.patch(format!("/admin/posts/{}", post.id)).acting_as(&author),
-            &edit,
-            json!({ "title": "Expiring", "expires_on": invalid })
-        )
-        .await
-        .assert_redirect_back_with_errors(&["expires_on"]);
+        app.halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Expiring", "expires_on": invalid }))
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await
+            .assert_redirect_back_with_errors(&["expires_on"]);
     }
-    app.patch(format!("/admin/posts/{}", post.id))
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Expiring", "expires_on": null }))
         .acting_as(&author)
-        .json(json!({ "title": "Expiring", "expires_on": null }))
         .await
         .assert_redirect_to("/admin/posts");
     assert_eq!(Post::find_or_fail(post.id).await?.expires_on, None);
@@ -362,14 +399,20 @@ async fn date_pickers_write_calendar_dates(app: Application) -> laravel::Result<
 async fn relationship_selects_search_the_related_records(app: Application) -> laravel::Result<()> {
     let admin = create!(User::factory() { name: "Zoe Admin", email: "zoe@example.com" }).await?;
     create!(User::factory() { name: "Ann Writer", email: "ann@example.com" }).await?;
-    create!(User::factory() { name: "Bob Editor", email: "bob@example.com" }).await?;
+    let bob = create!(User::factory() { name: "Bob Editor", email: "bob@example.com" }).await?;
     let guest = create!(User::factory() { name: "Gus Guest", email: "gus@guest.test" }).await?;
 
-    let author = field(&app.get("/admin/posts/create").acting_as(&admin).await, "user_id");
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    let author = create.form_field("user_id");
     assert_eq!(author["relationship"], json!({ "titleAttribute": "name" }));
     assert!(author.get("options").is_none(), "the options come from the endpoint");
 
-    let all = app.get("/admin/posts/fields/user_id/options").acting_as(&admin).await;
+    let all = app.halogen().options::<PostResource>("user_id").acting_as(&admin).await;
     all.assert_ok();
     let names: Vec<Value> = all
         .json()
@@ -385,34 +428,41 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
     );
 
     let found = app
-        .get("/admin/posts/fields/user_id/options?search=edit")
+        .halogen()
+        .query([("search", "edit")])
+        .options::<PostResource>("user_id")
         .acting_as(&admin)
         .await
         .json();
-    let bob = User::first_where(User::email.eq("bob@example.com"))
-        .await?
-        .expect("bob");
     assert_eq!(found, json!([{ "value": bob.id.to_string(), "label": "Bob Editor" }]));
     let none = app
-        .get("/admin/posts/fields/user_id/options?search=nobody")
+        .halogen()
+        .query([("search", "nobody")])
+        .options::<PostResource>("user_id")
         .acting_as(&admin)
         .await
         .json();
     assert_eq!(none, json!([]));
 
     // Only relationship selects have options, and only for users who may see the related records.
-    for (url, status) in [
-        ("/admin/posts/fields/title/options", 404),
-        ("/admin/posts/fields/status/options", 404),
-        ("/admin/nothing/fields/user_id/options", 404),
-    ] {
-        app.get(url).acting_as(&admin).await.assert_status(status);
+    for field in ["title", "status"] {
+        app.halogen()
+            .options::<PostResource>(field)
+            .acting_as(&admin)
+            .await
+            .assert_not_found();
     }
-    app.get("/admin/posts/fields/user_id/options")
+    app.get("/admin/nothing/fields/user_id/options")
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+    app.halogen()
+        .options::<PostResource>("user_id")
         .acting_as(&guest)
         .await
         .assert_forbidden();
-    app.get("/admin/categories/fields/parent_id/options")
+    app.halogen()
+        .options::<CategoryResource>("parent_id")
         .acting_as(&guest)
         .await
         .assert_ok();
@@ -424,28 +474,500 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
         .slug("releases")
         .parent_id(news.id)
         .await?;
-    app.get("/admin/categories/releases/edit")
+    app.halogen()
+        .edit::<CategoryResource>("releases")
         .acting_as(&admin)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("optionLabels", json!({ "parent_id": "News" }));
-    app.get("/admin/categories/news/edit")
+    app.halogen()
+        .edit::<CategoryResource>("news")
         .acting_as(&admin)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("optionLabels", json!({}));
     let post = create!(Post::factory() { user: &admin }).await?;
-    app.get(format!("/admin/posts/{}/edit", post.id))
+    app.halogen()
+        .edit::<PostResource>(post.id)
         .acting_as(&admin)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("optionLabels", json!({}));
     let parents = app
-        .get("/admin/categories/fields/parent_id/options?search=new")
+        .halogen()
+        .query([("search", "new")])
+        .options::<CategoryResource>("parent_id")
         .acting_as(&admin)
         .await
         .json();
     assert_eq!(parents, json!([{ "value": news.id.to_string(), "label": "News" }]));
     assert_eq!(releases.parent_id, Some(news.id));
+    Ok(())
+}
+
+#[laravel::test]
+async fn number_inputs_write_numbers_within_their_bounds(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let reading_time = create.form_field("reading_time");
+    assert_eq!(reading_time["component"], "NumberInput");
+    assert_eq!((&reading_time["min"], &reading_time["max"]), (&json!(1), &json!(600)));
+    assert_eq!(
+        (&reading_time["integer"], &reading_time["nullable"]),
+        (&json!(true), &json!(true))
+    );
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Timed", "reading_time": 12 }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Timed")).await?.expect("created");
+    assert_eq!(post.reading_time, Some(12));
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.reading_time", 12);
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    for invalid in [json!(0), json!(601), json!(2.5), json!("soon")] {
+        app.halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Timed", "reading_time": invalid }))
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await
+            .assert_redirect_back_with_errors(&["reading_time"]);
+    }
+    assert_eq!(Post::find_or_fail(post.id).await?.reading_time, Some(12));
+
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Timed", "reading_time": "45" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(post.id).await?.reading_time, Some(45));
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Timed", "reading_time": null }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(post.id).await?.reading_time, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn checkboxes_write_booleans_and_reject_anything_else(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let featured = create.form_field("featured");
+    assert_eq!(featured["component"], "Checkbox");
+    assert_eq!(featured["label"], "Featured");
+    assert_eq!(featured["required"], false);
+    assert_eq!(featured["default"], false);
+    assert_eq!(featured["helperText"], "Pin the post to the top of the home page.");
+    assert!(featured.get("accepted").is_none());
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Unchecked" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    app.assert_database_has("posts", json!({ "title": "Unchecked", "featured": false }))
+        .await;
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Checked", "featured": true }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Checked")).await?.expect("created");
+    assert!(post.featured);
+
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.featured", true);
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Checked", "featured": false }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert!(!Post::find_or_fail(post.id).await?.featured);
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    for invalid in [json!("on"), json!(1), json!(null)] {
+        let rejected = app
+            .halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Checked", "featured": invalid }))
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await;
+        rejected.assert_redirect_back_with_errors(&["featured"]);
+        app.halogen()
+            .edit::<PostResource>(post.id)
+            .acting_as(&author)
+            .with_cookies_from(&rejected)
+            .await
+            .assert_halogen()
+            .has("errors.featured");
+    }
+    assert!(!Post::find_or_fail(post.id).await?.featured);
+    Ok(())
+}
+
+#[laravel::test]
+async fn radios_write_one_of_their_options(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let visibility = create.form_field("visibility");
+    assert_eq!(visibility["component"], "Radio");
+    assert_eq!(
+        visibility["options"],
+        json!([
+            { "value": "public", "label": "Public" },
+            { "value": "members", "label": "Members only" },
+            { "value": "private", "label": "Private" },
+        ])
+    );
+    assert_eq!(visibility["inline"], true);
+    assert_eq!(visibility["default"], "public");
+    assert!(visibility.get("nullable").is_none());
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Open" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Open")).await?.expect("created");
+    assert_eq!(post.visibility, "public");
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Members", "visibility": "members" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Members")).await?.expect("created");
+    assert_eq!(post.visibility, "members");
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.visibility", "members");
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    for invalid in [json!("secret"), json!(null), json!(["private"])] {
+        let rejected = app
+            .halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Members", "visibility": invalid }))
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await;
+        rejected.assert_redirect_back_with_errors(&["visibility"]);
+        app.halogen()
+            .edit::<PostResource>(post.id)
+            .acting_as(&author)
+            .with_cookies_from(&rejected)
+            .await
+            .assert_halogen()
+            .has("errors.visibility");
+    }
+    assert_eq!(Post::find_or_fail(post.id).await?.visibility, "members");
+
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Members", "visibility": "private" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(post.id).await?.visibility, "private");
+    Ok(())
+}
+
+#[laravel::test]
+async fn date_pickers_write_dates_within_their_bounds(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let starts = create.form_field("starts_on");
+    assert_eq!(starts["component"], "DatePicker");
+    assert_eq!(starts["minDate"], "2020-01-01");
+    assert_eq!(starts["required"], false);
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Starting", "starts_on": "2026-12-02" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Starting")).await?.expect("created");
+    assert_eq!(post.starts_on, Some(civil::date(2026, 12, 2)));
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.starts_on", "2026-12-02");
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let invalid = [
+        ("2019-12-31", "after or equal to 2020-01-01"),
+        ("2026-02-30", "valid date"),
+        ("2026-12-02T00:00:00Z", "valid date"),
+    ];
+    for (starts_on, message) in invalid {
+        app.halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Starting", "starts_on": starts_on }))
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await
+            .assert_redirect_back_with_errors(&["starts_on"])
+            .assert_invalid_messages(&[("starts_on", message)]);
+    }
+    assert_eq!(
+        Post::find_or_fail(post.id).await?.starts_on,
+        Some(civil::date(2026, 12, 2))
+    );
+
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Starting", "starts_on": null }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(post.id).await?.starts_on, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn passwords_are_masked_and_hashed_on_save(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+
+    let users = app
+        .halogen()
+        .create::<UserResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    let password = users.form_field("password");
+    assert_eq!(password["component"], "Password");
+    assert_eq!(password["revealable"], true);
+    assert_eq!(password["requiredOn"], json!(["create"]));
+    assert_eq!(password["minLength"], 8);
+    // The demo shows it on edit, where a password field is hidden by default.
+    assert!(password.get("hiddenOn").is_none());
+
+    for invalid in ["", "short"] {
+        app.halogen()
+            .store::<UserResource>(json!({ "name": "Pat", "email": "pat@example.com", "password": invalid }))
+            .acting_as(&admin)
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&["password"]);
+    }
+    app.halogen()
+        .store::<UserResource>(json!({ "name": "Pat", "email": "pat@example.com", "password": "correct horse" }))
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/admin/users");
+    app.assert_database_missing(
+        "users",
+        json!({ "email": "pat@example.com", "password": "correct horse" }),
+    )
+    .await;
+    let pat = User::first_where(User::email.eq("pat@example.com"))
+        .await?
+        .expect("the user was created");
+    assert!(laravel::hash::check("correct horse", pat.password.as_ref()).await);
+
+    app.halogen()
+        .edit::<UserResource>(pat.id)
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .form_has_field("password")
+        .missing("record.password");
+    app.halogen()
+        .update::<UserResource>(
+            pat.id,
+            json!({ "name": "Pat", "email": "pat@example.com", "password": "battery staple" }),
+        )
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/admin/users");
+    let pat = User::find_or_fail(pat.id).await?;
+    assert!(laravel::hash::check("battery staple", pat.password.as_ref()).await);
+    Ok(())
+}
+
+#[laravel::test]
+async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let source = create.form_field("source");
+    assert_eq!(source["component"], "Hidden");
+    assert_eq!(source["default"], "panel");
+    let created = create.form_field("created_at");
+    assert_eq!(created["component"], "Placeholder");
+    assert_eq!(created["label"], "Created");
+    assert_eq!(created["hiddenOn"], json!(["create"]));
+
+    // A create that leaves the hidden field out writes its default.
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "From the panel" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("From the panel"))
+        .await?
+        .expect("the post was created");
+    assert_eq!(post.source, "panel");
+    let imported = create!(Post::factory() { user: &author, title: "Imported" }).await?;
+    assert_eq!(imported.source, "import");
+
+    // The edit page sends the record's value back, which keeps it.
+    app.halogen()
+        .update::<PostResource>(imported.id, json!({ "title": "Imported, edited", "source": "import" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(imported.id).await?.source, "import");
+
+    // A placeholder writes nothing, even when it is named after a column.
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            json!({ "title": "From the panel", "created_at": "2000-01-01T00:00:00Z" }),
+        )
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(post.id).await?.created_at, post.created_at);
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.source", "panel")
+        .has("record.created_at");
+    Ok(())
+}
+
+#[laravel::test]
+async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let components = create
+        .prop("resource.form.components")
+        .and_then(Value::as_array)
+        .expect("the form's components");
+    let layout = |component: &str| {
+        components
+            .iter()
+            .find(|layout| layout["component"] == component)
+            .unwrap_or_else(|| panic!("the post form has no {component}"))
+    };
+    let children = |layout: &Value| -> Vec<String> {
+        layout["children"]
+            .as_array()
+            .expect("a layout's children")
+            .iter()
+            .map(|child| child["name"].as_str().expect("a field").to_owned())
+            .collect()
+    };
+    let section = layout("Section");
+    assert_eq!(section["heading"], "Publishing");
+    assert_eq!(section["description"], "When readers see the post.");
+    assert_eq!(section["collapsible"], true);
+    assert!(section.get("collapsed").is_none() && section.get("name").is_none());
+    assert_eq!(children(section), ["published", "published_at"]);
+    let grid = layout("Grid");
+    assert_eq!(grid["columns"], 2);
+    assert!(grid.get("columnSpan").is_none());
+    assert_eq!(children(grid), ["status", "tags"]);
+    assert_eq!(create.form_field("published")["component"], "Toggle");
+
+    // The fields inside layouts are validated and written like the form's own.
+    app.halogen()
+        .store::<PostResource>(json!({
+            "user_id": author.id,
+            "title": "Laid out",
+            "status": "review",
+            "tags": ["rust"],
+            "published": true,
+            "published_at": "2026-12-02T10:30:00Z",
+        }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Laid out")).await?.expect("created");
+    assert_eq!(
+        (post.status.as_str(), post.tags.0.clone()),
+        ("review", vec!["rust".to_owned()])
+    );
+    assert!(post.published);
+    let at: Timestamp = "2026-12-02T10:30:00Z".parse().expect("a valid timestamp");
+    assert_eq!(post.published_at, Some(at));
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let invalid = [
+        (json!({ "status": "archived" }), "status"),
+        (json!({ "published": "on" }), "published"),
+        (json!({ "published": true, "published_at": "soon" }), "published_at"),
+    ];
+    for (mut input, name) in invalid {
+        input["title"] = json!("Laid out");
+        let rejected = app
+            .halogen()
+            .update::<PostResource>(post.id, input)
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await;
+        rejected.assert_redirect_back_with_errors(&[name]);
+        app.halogen()
+            .edit::<PostResource>(post.id)
+            .acting_as(&author)
+            .with_cookies_from(&rejected)
+            .await
+            .assert_halogen()
+            .has(&format!("errors.{name}"));
+    }
+    let post = Post::find_or_fail(post.id).await?;
+    assert_eq!((post.status.as_str(), post.published), ("review", true));
     Ok(())
 }

@@ -542,7 +542,16 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         ::core::option::Option::None => rule.into(),
                     }
                 };
-                ::halogen::form::FormInput::validate(form, operation, input, rules, &required(), unique).await
+                // An edit's conditions read the record's values for the fields its input leaves out.
+                let stored = match record {
+                    ::core::option::Option::Some(record) => match to_json(record)? {
+                        Value::Object(stored) => ::core::option::Option::Some(stored),
+                        _ => return ::core::result::Result::Err(::laravel::abort(500)),
+                    },
+                    ::core::option::Option::None => ::core::option::Option::None,
+                };
+                ::halogen::form::FormInput::validate(form, operation, input, stored.as_ref(), rules, &required(), unique)
+                    .await
             }
 
             fn column(name: &str) -> ::laravel::db::Expr {

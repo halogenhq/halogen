@@ -1,23 +1,21 @@
-use app::models::User;
+use app::admin::resources::{CategoryResource, PostResource, UserResource};
+use app::models::{Category, Post, User};
+use halogen::testing::prelude::*;
 use laravel::model::create;
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-
-fn component(response: &TestResponse) -> String {
-    response.assert_inertia().page().component.clone()
-}
 
 #[laravel::test]
 async fn guests_are_sent_to_the_admin_login(app: Application) {
     app.get("/admin").await.assert_redirect_to("/admin/login");
-    app.get("/admin/users")
+    app.halogen()
+        .index::<UserResource>()
         .header("accept", "application/json")
         .await
         .assert_status(401);
 
     let login = app.get("/admin/login").await;
     login.assert_ok();
-    assert_eq!(component(&login), "Halogen/Auth/Login");
+    login.assert_halogen().component("Halogen/Auth/Login");
     let html = login.text();
     assert!(html.contains("/vendor/halogen/app.js?id="), "{html}");
     assert!(
@@ -76,23 +74,24 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     assert!(version.contains("/vendor/halogen/app.js?id="));
 
     let visit = app
-        .get("/admin/users")
+        .halogen()
+        .index::<UserResource>()
         .acting_as(&user)
         .header("x-inertia", "true")
         .header("x-inertia-version", &version)
         .await;
     visit.assert_ok();
-    assert_eq!(component(&visit), "Halogen/Resources/Index");
-    visit
-        .assert_inertia()
+    let page = visit.assert_halogen();
+    page.component("Halogen/Resources/Index")
+        .resource("users")
         .equals("panel.navigation.0.slug", "users")
         .equals("panel.navigation.0.v", 1)
         .equals("panel.loginField", "email")
         .equals("resource.v", 1)
-        .equals("resource.form.components.0.component", "TextInput")
-        .equals("resource.form.components.2.type", "password")
         .equals("auth.user.id", user.id)
         .missing("auth.user.password");
+    assert_eq!(page.form_field("name")["component"], "TextInput");
+    assert_eq!(page.form_field("password")["component"], "Password");
 
     app.get("/admin")
         .acting_as(&user)
@@ -106,10 +105,10 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
 #[laravel::test]
 async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    app.post("/admin/users")
+    app.halogen()
+        .store::<UserResource>(json!({}))
         .acting_as(&user)
         .header("sec-fetch-site", "cross-site")
-        .json(json!({}))
         .await
         .assert_status(419);
     Ok(())
@@ -119,10 +118,12 @@ async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Resul
 async fn unknown_resources_are_not_found(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     app.get("/admin/nope").acting_as(&user).await.assert_status(404);
-    let missing = app.get("/admin/users/424242/edit").acting_as(&user).await;
+    let missing = app.halogen().edit::<UserResource>(424242).acting_as(&user).await;
     missing.assert_status(404);
-    assert_eq!(component(&missing), "Halogen/Error");
-    missing.assert_inertia().equals("error.status", 404);
+    missing
+        .assert_halogen()
+        .component("Halogen/Error")
+        .equals("error.status", 404);
     app.get("/admin/a/b/c/d").acting_as(&user).await.assert_status(404);
     Ok(())
 }
@@ -130,15 +131,21 @@ async fn unknown_resources_are_not_found(app: Application) -> laravel::Result<()
 #[laravel::test]
 async fn users_are_listed_with_search_sort_filter_and_pages(app: Application) -> laravel::Result<()> {
     let admin = create!(User::factory() { name: "Zelda", email: "zelda@example.com" }).await?;
-    create!(User::factory() { name: "Ann", email: "ann@example.com" }).await?;
+    let ann = create!(User::factory() { name: "Ann", email: "ann@example.com" }).await?;
     create!(User::factory() { name: "Annie", email: "annie@example.com" }).await?;
-    create!(User::factory().unverified() { name: "Anna", email: "anna@example.com" }).await?;
+    let anna = create!(User::factory().unverified() { name: "Anna", email: "anna@example.com" }).await?;
 
-    let page = app
-        .get("/admin/users?search=ann&sort=-name&per_page=2&page=1")
+    app.halogen()
+        .query([("search", "ann"), ("sort", "-name"), ("per_page", "2"), ("page", "1")])
+        .index::<UserResource>()
         .acting_as(&admin)
-        .await;
-    page.assert_inertia()
+        .await
+        .assert_halogen()
+        .resource("users")
+        .has_column("email")
+        .has_record(anna.id)
+        .missing_record(ann.id)
+        .missing_record(admin.id)
         .equals("records.total", 3)
         .equals("records.data.0.name", "Annie")
         .equals("records.data.1.name", "Anna")
@@ -146,17 +153,21 @@ async fn users_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .equals("query.descending", true)
         .equals("canCreate", true);
 
-    app.get("/admin/users?search=ann&filter%5Bverified%5D=0")
+    app.halogen()
+        .query([("search", "ann"), ("filter[verified]", "0")])
+        .index::<UserResource>()
         .acting_as(&admin)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("records.total", 1)
-        .equals("records.data.0.name", "Anna");
+        .has_record(anna.id);
 
-    app.get("/admin/users?sort=password")
+    app.halogen()
+        .query([("sort", "password")])
+        .index::<UserResource>()
         .acting_as(&admin)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("records.data.0.name", "Zelda");
     Ok(())
 }
@@ -165,47 +176,42 @@ async fn users_are_listed_with_search_sort_filter_and_pages(app: Application) ->
 async fn users_are_created_with_validation(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
 
-    app.post("/admin/users")
+    app.halogen()
+        .store::<UserResource>(json!({ "name": "", "email": "nope" }))
         .acting_as(&admin)
-        .header("x-inertia", "true")
-        .from("/admin/users/create")
-        .json(json!({ "name": "", "email": "nope" }))
-        .header("accept", "text/html, application/xhtml+xml")
+        .submitted_from("/admin/users/create")
         .await
         .assert_redirect_back_with_errors(&["name", "email", "password"]);
 
-    app.post("/admin/users")
+    app.halogen()
+        .store::<UserResource>(json!({ "name": "Taken", "email": admin.email, "password": "secret123" }))
         .acting_as(&admin)
-        .header("accept", "application/json")
-        .json(json!({ "name": "Taken", "email": admin.email, "password": "secret123" }))
         .await
         .assert_unprocessable()
         .assert_invalid(&["email"]);
 
-    app.post("/admin/users")
+    app.halogen()
+        .store::<UserResource>(json!({ "name": "Long", "email": "long@example.com", "password": "a".repeat(73) }))
         .acting_as(&admin)
-        .header("accept", "application/json")
-        .json(json!({ "name": "Long", "email": "long@example.com", "password": "a".repeat(73) }))
         .await
         .assert_unprocessable()
         .assert_invalid(&["password"]);
 
-    app.post("/admin/users")
-        .acting_as(&admin)
-        .json(json!({
+    app.halogen()
+        .store::<UserResource>(json!({
             "id": admin.id,
             "email_verified_at": "2026-01-01T00:00:00Z",
             "name": "Zed",
             "email": "zed@example.com",
             "password": "secret123",
         }))
+        .acting_as(&admin)
         .await
         .assert_redirect_to("/admin/users");
 
-    let zed = User::query()
-        .filter(laravel::db::col("email").eq("zed@example.com"))
-        .first_or_fail()
-        .await?;
+    let zed = User::first_where(User::email.eq("zed@example.com"))
+        .await?
+        .expect("zed was created");
     assert_ne!(zed.id, admin.id);
     assert!(zed.email_verified_at.is_none(), "email_verified_at isn't a form field");
     assert!(laravel::hash::check("secret123", zed.password.as_ref()).await);
@@ -222,25 +228,30 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
     let admin = User::factory().create().await?;
     let other = User::factory().unverified().create().await?;
 
-    let edit = app
-        .get(format!("/admin/users/{}/edit", other.id))
+    app.halogen()
+        .edit::<UserResource>(other.id)
         .acting_as(&admin)
-        .await;
-    assert_eq!(component(&edit), "Halogen/Resources/Edit");
-    edit.assert_inertia()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Edit")
+        .resource("users")
+        .has_record(other.id)
         .equals("record.email", &other.email)
         .missing("record.password")
         .missing("record.remember_token");
 
-    app.patch(format!("/admin/users/{}", other.id))
+    app.halogen()
+        .update::<UserResource>(
+            other.id,
+            json!({
+                "id": admin.id,
+                "name": "Renamed",
+                "email": other.email,
+                "password": "",
+                "email_verified_at": "2026-01-01T00:00:00Z",
+            }),
+        )
         .acting_as(&admin)
-        .json(json!({
-            "id": admin.id,
-            "name": "Renamed",
-            "email": other.email,
-            "password": "",
-            "email_verified_at": "2026-01-01T00:00:00Z",
-        }))
         .await
         .assert_redirect_to("/admin/users");
     app.assert_database_has("users", json!({ "id": other.id, "name": "Renamed" }))
@@ -260,32 +271,30 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         "email_verified_at isn't a form field"
     );
 
-    let denied = app
-        .delete(format!("/admin/users/{}", admin.id))
+    app.halogen()
+        .destroy::<UserResource>(admin.id)
         .acting_as(&admin)
         .from("/admin/users")
-        .json(json!({}))
-        .await;
-    denied.assert_redirect_to("/admin/users");
-    app.get("/admin/users")
-        .acting_as(&admin)
-        .with_cookies_from(&denied)
+        .follow_redirects()
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "error", "message": "You can't delete yourself." }),
-        );
+        .assert_halogen()
+        .toast("error", "You can't delete yourself.");
     app.assert_database_has("users", json!({ "id": admin.id })).await;
-    app.delete(format!("/admin/users/{}", other.id))
+
+    let deleted = app.halogen().destroy::<UserResource>(other.id).acting_as(&admin).await;
+    deleted.assert_redirect_to("/admin/users");
+    app.halogen()
+        .index::<UserResource>()
         .acting_as(&admin)
-        .json(json!({}))
+        .with_cookies_from(&deleted)
         .await
-        .assert_redirect_to("/admin/users");
+        .assert_halogen()
+        .toast("success", "Deleted.")
+        .missing_record(other.id);
     app.assert_database_missing("users", json!({ "id": other.id })).await;
-    app.delete("/admin/users/424242")
+    app.halogen()
+        .destroy::<UserResource>(424242)
         .acting_as(&admin)
-        .json(json!({}))
         .await
         .assert_not_found();
     Ok(())
@@ -296,10 +305,12 @@ async fn passwords_change_only_when_filled(app: Application) -> laravel::Result<
     let admin = User::factory().create().await?;
     let other = User::factory().create().await?;
     let update = |password: &'static str| {
-        app.patch(format!("/admin/users/{}", other.id))
+        app.halogen()
+            .update::<UserResource>(
+                other.id,
+                json!({ "name": other.name, "email": other.email, "password": password }),
+            )
             .acting_as(&admin)
-            .header("accept", "application/json")
-            .json(json!({ "name": other.name, "email": other.email, "password": password }))
     };
 
     let before = User::find_or_fail(other.id).await?.password;
@@ -325,32 +336,32 @@ async fn passwords_change_only_when_filled(app: Application) -> laravel::Result<
 async fn creates_are_authorized_by_the_policy(app: Application) -> laravel::Result<()> {
     let viewer = create!(User::factory() { email: "viewer@readonly.test" }).await?;
 
-    app.get("/admin/users")
+    app.halogen()
+        .index::<UserResource>()
         .acting_as(&viewer)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("canCreate", false);
-    app.get("/admin/users/create")
+    app.halogen()
+        .create::<UserResource>()
         .acting_as(&viewer)
         .await
         .assert_forbidden();
 
     let denied = app
-        .post("/admin/users")
+        .halogen()
+        .store::<UserResource>(json!({ "name": "New", "email": "new@example.com", "password": "secret123" }))
         .acting_as(&viewer)
         .from("/admin/users")
-        .json(json!({ "name": "New", "email": "new@example.com", "password": "secret123" }))
         .await;
     denied.assert_redirect_to("/admin/users");
-    app.get("/admin/users")
+    app.halogen()
+        .index::<UserResource>()
         .acting_as(&viewer)
         .with_cookies_from(&denied)
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "error", "message": "You can't create users." }),
-        );
+        .assert_halogen()
+        .toast("error", "You can't create users.");
     app.assert_database_missing("users", json!({ "email": "new@example.com" }))
         .await;
     Ok(())
@@ -361,24 +372,26 @@ async fn updates_are_authorized_by_the_policy(app: Application) -> laravel::Resu
     let admin = User::factory().create().await?;
     let locked = create!(User::factory() { name: "Locked", email: "kept@locked.test" }).await?;
 
-    app.get(format!("/admin/users/{}/edit", locked.id))
+    app.halogen()
+        .edit::<UserResource>(locked.id)
         .acting_as(&admin)
         .await
         .assert_forbidden();
 
     let denied = app
-        .patch(format!("/admin/users/{}", locked.id))
+        .halogen()
+        .update::<UserResource>(locked.id, json!({ "name": "Changed", "email": "changed@example.com" }))
         .acting_as(&admin)
         .from("/admin/users")
-        .json(json!({ "name": "Changed", "email": "changed@example.com" }))
         .await;
     denied.assert_redirect_to("/admin/users");
-    app.get("/admin/users")
+    app.halogen()
+        .index::<UserResource>()
         .acting_as(&admin)
         .with_cookies_from(&denied)
         .await
-        .assert_inertia()
-        .flash("toast", json!({ "type": "error", "message": "This user is locked." }));
+        .assert_halogen()
+        .toast("error", "This user is locked.");
     app.assert_database_has(
         "users",
         json!({ "id": locked.id, "name": "Locked", "email": "kept@locked.test" }),
@@ -408,7 +421,7 @@ async fn logged_in_users_skip_the_login_page_and_return_to_the_intended_page(app
         .await
         .assert_redirect_to("/admin");
 
-    let guest = app.get("/admin/users").await;
+    let guest = app.halogen().index::<UserResource>().await;
     guest.assert_redirect_to("/admin/login");
     app.post("/admin/login")
         .with_cookies_from(&guest)
@@ -436,40 +449,51 @@ async fn logins_are_throttled(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> laravel::Result<()> {
-    use app::models::Post;
-
     let admin = User::factory().create().await?;
-    create!(Post::factory().published() { user: &admin, title: "Rust tips" }).await?;
-    create!(Post::factory() { user: &admin, title: "Rust traps" }).await?;
-    create!(Post::factory() { user: &admin, title: "Laravel" }).await?;
+    let tips = create!(Post::factory().published() { user: &admin, title: "Rust tips" }).await?;
+    let traps = create!(Post::factory() { user: &admin, title: "Rust traps" }).await?;
+    let laravel = create!(Post::factory() { user: &admin, title: "Laravel" }).await?;
 
-    let page = app.get("/admin/posts?search=rust&sort=-title").acting_as(&admin).await;
-    assert_eq!(component(&page), "Halogen/Resources/Index");
-    page.assert_inertia()
+    app.halogen()
+        .query([("search", "rust"), ("sort", "-title")])
+        .index::<PostResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Index")
+        .resource("posts")
+        .has_column("title")
+        .form_has_field("user_id")
         .equals("panel.navigation.1.slug", "posts")
         .equals("panel.navigation.1.navigationLabel", "Posts")
         .equals("panel.navigation.1.navigationIcon", "newspaper")
         .equals("resource.modelLabel", "post")
         .equals("resource.pluralModelLabel", "posts")
         .equals("resource.recordTitleAttribute", "title")
-        .equals("resource.form.components.0.name", "user_id")
         .has_count("records.data", 2)
+        .has_record(tips.id)
+        .has_record(traps.id)
+        .missing_record(laravel.id)
         .missing("records.total")
         .equals("records.data.0.title", "Rust traps")
         .equals("records.data.0.slug", "rust-traps")
         .equals("records.data.1.title", "Rust tips");
 
-    app.get("/admin/posts?filter%5Bpublished%5D=1")
+    app.halogen()
+        .query([("filter[published]", "1")])
+        .index::<PostResource>()
         .acting_as(&admin)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .has_count("records.data", 1)
-        .equals("records.data.0.title", "Rust tips");
+        .has_record(tips.id);
 
-    app.get("/admin/posts?filter%5Bscheduled%5D=0&sort=slug")
+    app.halogen()
+        .query([("filter[scheduled]", "0"), ("sort", "slug")])
+        .index::<PostResource>()
         .acting_as(&admin)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .has_count("records.data", 2)
         .equals("records.data.0.title", "Rust traps");
     Ok(())
@@ -477,15 +501,13 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
 
 #[laravel::test]
 async fn posts_are_created_through_the_model_hooks_and_events(app: Application) -> laravel::Result<()> {
-    use app::models::Post;
     use laravel::model::Created;
 
     let author = User::factory().create().await?;
     let events = laravel::event::fake();
 
-    app.post("/admin/posts")
-        .acting_as(&author)
-        .json(json!({
+    app.halogen()
+        .store::<PostResource>(json!({
             "id": 4242,
             "user_id": author.id.to_string(),
             "title": "Hello World",
@@ -494,8 +516,12 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
             "published": true,
             "published_at": "2026-12-02T10:00:00Z",
         }))
+        .acting_as(&author)
+        .follow_redirects()
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_halogen()
+        .resource("posts")
+        .toast("success", "Created.");
 
     let post = Post::first_where(Post::title.eq("Hello World"))
         .await?
@@ -512,26 +538,22 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
 async fn posts_are_validated_before_anything_is_written(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
-    app.post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(json!({ "body": "No title" }))
         .acting_as(&author)
-        .header("x-inertia", "true")
-        .from("/admin/posts/create")
-        .json(json!({ "body": "No title" }))
-        .header("accept", "text/html, application/xhtml+xml")
+        .submitted_from("/admin/posts/create")
         .await
         .assert_redirect_back_with_errors(&["user_id", "title"]);
 
-    app.post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": "nope", "title": "Typed" }))
         .acting_as(&author)
-        .header("accept", "application/json")
-        .json(json!({ "user_id": "nope", "title": "Typed" }))
         .await
         .assert_unprocessable()
         .assert_invalid(&["user_id"]);
-    app.post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Typed", "published": "yes" }))
         .acting_as(&author)
-        .header("accept", "application/json")
-        .json(json!({ "user_id": author.id, "title": "Typed", "published": "yes" }))
         .await
         .assert_unprocessable()
         .assert_invalid(&["published"]);
@@ -544,34 +566,43 @@ async fn posts_are_validated_before_anything_is_written(app: Application) -> lar
 
 #[laravel::test]
 async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application) -> laravel::Result<()> {
-    use app::models::Post;
     use laravel::model::Updated;
 
     let author = User::factory().create().await?;
     let other = User::factory().create().await?;
     let post = create!(Post::factory() { user: &author, title: "Old title", body: "Kept" }).await?;
 
-    let edit = app
-        .get(format!("/admin/posts/{}/edit", post.id))
+    app.halogen()
+        .edit::<PostResource>(post.id)
         .acting_as(&author)
-        .await;
-    assert_eq!(component(&edit), "Halogen/Resources/Edit");
-    edit.assert_inertia().equals("record.title", "Old title");
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Edit")
+        .has_record(post.id)
+        .equals("record.title", "Old title");
 
     let events = laravel::event::fake();
-    app.patch(format!("/admin/posts/{}", post.id))
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            json!({ "user_id": author.id, "title": "New title", "slug": "ignored", "published_at": null }),
+        )
         .acting_as(&author)
-        .json(json!({ "user_id": author.id, "title": "New title", "slug": "ignored", "published_at": null }))
+        .follow_redirects()
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_halogen()
+        .toast("success", "Saved.");
     let updated = Post::find_or_fail(post.id).await?;
     assert_eq!(updated.slug, "new-title", "the updating hook rewrites the slug");
     assert_eq!(updated.body.as_deref(), Some("Kept"), "a missing field keeps its value");
     events.assert_dispatched_where::<Updated<Post>>(|event| event.changes.has(Post::title));
 
-    app.patch(format!("/admin/posts/{}", post.id))
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            json!({ "user_id": author.id, "title": "New title", "body": null }),
+        )
         .acting_as(&author)
-        .json(json!({ "user_id": author.id, "title": "New title", "body": null }))
         .await
         .assert_redirect_to("/admin/posts");
     assert_eq!(
@@ -580,29 +611,29 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         "null clears a nullable column"
     );
 
-    app.get(format!("/admin/posts/{}/edit", post.id))
+    app.halogen()
+        .edit::<PostResource>(post.id)
         .acting_as(&other)
         .await
         .assert_forbidden();
     let denied = app
-        .patch(format!("/admin/posts/{}", post.id))
+        .halogen()
+        .update::<PostResource>(post.id, json!({ "user_id": other.id, "title": "Hijacked" }))
         .acting_as(&other)
         .from("/admin/posts")
-        .json(json!({ "user_id": other.id, "title": "Hijacked" }))
         .await;
     denied.assert_redirect_to("/admin/posts");
-    app.get("/admin/posts")
+    app.halogen()
+        .index::<PostResource>()
         .acting_as(&other)
         .with_cookies_from(&denied)
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "error", "message": "You can only edit your own posts." }),
-        );
+        .assert_halogen()
+        .toast("error", "You can only edit your own posts.");
     app.assert_database_has("posts", json!({ "id": post.id, "title": "New title" }))
         .await;
-    app.get("/admin/posts/not-a-key/edit")
+    app.halogen()
+        .edit::<PostResource>("not-a-key")
         .acting_as(&author)
         .await
         .assert_not_found();
@@ -613,35 +644,26 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
 async fn posts_are_created_only_when_the_policy_allows(app: Application) -> laravel::Result<()> {
     let viewer = create!(User::factory() { email: "viewer@readonly.test" }).await?;
 
-    app.get("/admin/posts")
+    app.halogen()
+        .index::<PostResource>()
         .acting_as(&viewer)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("canCreate", false);
-    let denied = app
-        .post("/admin/posts")
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": viewer.id, "title": "Denied" }))
         .acting_as(&viewer)
         .from("/admin/posts")
-        .json(json!({ "user_id": viewer.id, "title": "Denied" }))
-        .await;
-    denied.assert_redirect_to("/admin/posts");
-    app.get("/admin/posts")
-        .acting_as(&viewer)
-        .with_cookies_from(&denied)
+        .follow_redirects()
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "error", "message": "You can't create posts." }),
-        );
+        .assert_halogen()
+        .toast("error", "You can't create posts.");
     app.assert_database_missing("posts", json!({ "title": "Denied" })).await;
     Ok(())
 }
 
 #[laravel::test]
 async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> laravel::Result<()> {
-    use app::admin::resources::PostResource;
-    use app::models::Post;
     use halogen::Resource;
     use laravel::model::Deleted;
 
@@ -650,24 +672,23 @@ async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> la
     let draft = create!(Post::factory() { user: &admin }).await?;
 
     let denied = app
-        .delete(format!("/admin/posts/{}", published.id))
+        .halogen()
+        .destroy::<PostResource>(published.id)
         .acting_as(&admin)
         .from("/admin/posts")
-        .json(json!({}))
         .await;
     denied.assert_redirect_to("/admin/posts");
-    app.get("/admin/posts")
+    app.halogen()
+        .index::<PostResource>()
         .acting_as(&admin)
         .with_cookies_from(&denied)
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "error", "message": "Unpublish the post before deleting it." }),
-        );
-    app.delete(format!("/admin/posts/{}", draft.id))
+        .assert_halogen()
+        .toast("error", "Unpublish the post before deleting it.")
+        .has_record(published.id);
+    app.halogen()
+        .destroy::<PostResource>(draft.id)
         .acting_as(&admin)
-        .json(json!({}))
         .await
         .assert_redirect_to("/admin/posts");
     app.assert_database_missing("posts", json!({ "id": draft.id })).await;
@@ -690,42 +711,31 @@ async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> la
 
 #[laravel::test]
 async fn authors_cannot_delete_each_others_drafts(app: Application) -> laravel::Result<()> {
-    use app::models::Post;
-
     let ann = User::factory().create().await?;
     let bob = User::factory().create().await?;
     let draft = create!(Post::factory() { user: &bob }).await?;
 
-    let denied = app
-        .delete(format!("/admin/posts/{}", draft.id))
+    app.halogen()
+        .destroy::<PostResource>(draft.id)
         .acting_as(&ann)
         .from("/admin/posts")
-        .json(json!({}))
-        .await;
-    denied.assert_redirect_to("/admin/posts");
-    app.get("/admin/posts")
-        .acting_as(&ann)
-        .with_cookies_from(&denied)
+        .follow_redirects()
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "error", "message": "You can only delete your own posts." }),
-        );
+        .assert_halogen()
+        .toast("error", "You can only delete your own posts.");
 
-    for body in [json!({ "keys": [draft.id.to_string()] }), json!({ "all": true })] {
-        let denied = app
-            .post("/admin/posts/bulk-deletions")
+    let panel = app.halogen();
+    for request in [
+        panel.destroy_many::<PostResource>([draft.id]),
+        panel.destroy_all::<PostResource>(),
+    ] {
+        request
             .acting_as(&ann)
             .from("/admin/posts")
-            .json(body)
-            .await;
-        app.get("/admin/posts")
-            .acting_as(&ann)
-            .with_cookies_from(&denied)
+            .follow_redirects()
             .await
-            .assert_inertia()
-            .flash("toast", json!({ "type": "error", "message": "Deleted 0, skipped 1." }));
+            .assert_halogen()
+            .toast("error", "Deleted 0, skipped 1.");
     }
     app.assert_database_has("posts", json!({ "id": draft.id })).await;
     Ok(())
@@ -733,15 +743,12 @@ async fn authors_cannot_delete_each_others_drafts(app: Application) -> laravel::
 
 #[laravel::test]
 async fn posts_belong_to_the_user_who_writes_them(app: Application) -> laravel::Result<()> {
-    use app::models::Post;
-
     let author = User::factory().create().await?;
     let other = User::factory().create().await?;
     for (user_id, title) in [(json!(other.id), "Impersonated"), (json!(424242), "Orphan")] {
-        app.post("/admin/posts")
+        app.halogen()
+            .store::<PostResource>(json!({ "user_id": user_id, "title": title }))
             .acting_as(&author)
-            .header("accept", "application/json")
-            .json(json!({ "user_id": user_id, "title": title }))
             .await
             .assert_unprocessable()
             .assert_invalid(&["user_id"]);
@@ -749,9 +756,9 @@ async fn posts_belong_to_the_user_who_writes_them(app: Application) -> laravel::
     }
 
     let post = create!(Post::factory() { user: &author }).await?;
-    app.patch(format!("/admin/posts/{}", post.id))
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "user_id": other.id, "title": "Reassigned" }))
         .acting_as(&author)
-        .json(json!({ "user_id": other.id, "title": "Reassigned" }))
         .await
         .assert_redirect_to("/admin/posts");
     let post = Post::find_or_fail(post.id).await?;
@@ -764,35 +771,41 @@ async fn posts_belong_to_the_user_who_writes_them(app: Application) -> laravel::
 async fn forms_carry_their_defaults_and_client_hints(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
 
-    app.get("/admin/posts/create")
+    let posts = app
+        .halogen()
+        .create::<PostResource>()
         .acting_as(&admin)
         .await
-        .assert_inertia()
-        .equals("resource.form.components.0.hiddenOn", json!(["edit"]))
-        .equals("resource.form.components.1.maxLength", 255)
-        .equals("resource.form.components.2.default", "draft")
-        .equals("resource.form.components.5.component", "Toggle")
-        .equals("resource.form.components.5.default", false);
-    app.get("/admin/users/create")
+        .assert_halogen();
+    posts.component("Halogen/Resources/Create").resource("posts");
+    assert_eq!(posts.form_field("user_id")["hiddenOn"], json!(["edit"]));
+    assert_eq!(posts.form_field("title")["maxLength"], 255);
+    assert_eq!(posts.form_field("status")["default"], "draft");
+    assert_eq!(posts.form_field("published")["component"], "Toggle");
+    assert_eq!(posts.form_field("published")["default"], false);
+    let users = app
+        .halogen()
+        .create::<UserResource>()
         .acting_as(&admin)
         .await
-        .assert_inertia()
-        .equals("resource.form.components.1.type", "email")
-        .equals("resource.form.components.2.required", false)
-        .equals("resource.form.components.2.requiredOn", json!(["create"]))
-        .equals("resource.form.components.2.minLength", 8);
+        .assert_halogen();
+    assert_eq!(users.form_field("email")["type"], "email");
+    let password = users.form_field("password");
+    assert_eq!(password["required"], false);
+    assert_eq!(password["requiredOn"], json!(["create"]));
+    assert_eq!(password["minLength"], 8);
 
     // What the renderer submits: the select's value as text, the toggle's default, and null for
     // empty nullable inputs.
-    app.post("/admin/posts")
-        .acting_as(&admin)
-        .json(json!({
+    app.halogen()
+        .store::<PostResource>(json!({
             "user_id": admin.id.to_string(),
             "title": "From the form",
             "body": null,
             "published": false,
             "published_at": null,
         }))
+        .acting_as(&admin)
         .await
         .assert_redirect_to("/admin/posts");
     app.assert_database_has("posts", json!({ "title": "From the form", "published": false }))
@@ -802,39 +815,41 @@ async fn forms_carry_their_defaults_and_client_hints(app: Application) -> larave
 
 #[laravel::test]
 async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result<()> {
-    use app::admin::resources::CategoryResource;
-    use app::models::Category;
     use halogen::Resource;
 
     let admin = User::factory().create().await?;
     let news = Category::create().name("News").slug("news").await?;
 
-    app.get("/admin/categories")
+    app.halogen()
+        .index::<CategoryResource>()
         .acting_as(&admin)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("resource.recordRouteKeyName", "slug")
-        .equals("records.data.0.slug", "news");
-    app.get("/admin/categories/news/edit")
+        .has_record("news");
+    app.halogen()
+        .edit::<CategoryResource>("news")
         .acting_as(&admin)
         .await
-        .assert_inertia()
+        .assert_halogen()
+        .has_record("news")
         .equals("record.name", "News");
-    app.get(format!("/admin/categories/{}/edit", news.id))
+    app.halogen()
+        .edit::<CategoryResource>(news.id)
         .acting_as(&admin)
         .await
         .assert_not_found();
 
-    app.patch("/admin/categories/news")
+    app.halogen()
+        .update::<CategoryResource>("news", json!({ "name": "Latest news", "slug": "news" }))
         .acting_as(&admin)
-        .json(json!({ "name": "Latest news", "slug": "news" }))
         .await
         .assert_redirect_to("/admin/categories");
     app.assert_database_has("categories", json!({ "id": news.id, "name": "Latest news" }))
         .await;
-    app.delete("/admin/categories/news")
+    app.halogen()
+        .destroy::<CategoryResource>("news")
         .acting_as(&admin)
-        .json(json!({}))
         .await
         .assert_redirect_to("/admin/categories");
     app.assert_database_missing("categories", json!({ "id": news.id }))
@@ -851,7 +866,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
 #[laravel::test]
 async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
-    let news = app::models::Category::create().name("News").slug("news").await?;
+    let news = Category::create().name("News").slug("news").await?;
 
     let invalid = [
         (json!({ "name": "Copy", "slug": "news" }), "slug"),
@@ -861,10 +876,9 @@ async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) 
         ),
     ];
     for (input, field) in invalid {
-        app.post("/admin/categories")
+        app.halogen()
+            .store::<CategoryResource>(input)
             .acting_as(&admin)
-            .header("accept", "application/json")
-            .json(input)
             .await
             .assert_unprocessable()
             .assert_invalid(&[field]);
@@ -873,9 +887,9 @@ async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) 
         .await;
 
     for (slug, parent) in [("child", json!(news.id.to_string())), ("top", json!(null))] {
-        app.post("/admin/categories")
+        app.halogen()
+            .store::<CategoryResource>(json!({ "name": slug, "slug": slug, "parent_id": parent }))
             .acting_as(&admin)
-            .json(json!({ "name": slug, "slug": slug, "parent_id": parent }))
             .await
             .assert_redirect_to("/admin/categories");
     }
@@ -888,33 +902,31 @@ async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) 
 
 #[laravel::test]
 async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Result<()> {
-    use app::models::Post;
-
     let admin = User::factory().create().await?;
     let published = create!(Post::factory().published() { user: &admin, title: "Rust tips" }).await?;
     let drafts = Post::factory().for_(Post::user, &admin).count(2).create().await?;
-    let keys = [published.id, drafts[0].id, drafts[1].id, drafts[1].id, 424242].map(|id| id.to_string());
 
     let response = app
-        .post("/admin/posts/bulk-deletions")
+        .halogen()
+        .destroy_many::<PostResource>([published.id, drafts[0].id, drafts[1].id, drafts[1].id, 424242])
         .acting_as(&admin)
         .from("/admin/posts?page=2")
-        .json(json!({ "keys": keys }))
         .await;
     response.assert_redirect_to("/admin/posts?page=2");
-    app.get("/admin/posts")
+    app.halogen()
+        .index::<PostResource>()
         .acting_as(&admin)
         .with_cookies_from(&response)
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "success", "message": "Deleted 2, skipped 2." }),
-        );
+        .assert_halogen()
+        .toast("success", "Deleted 2, skipped 2.")
+        .has_record(published.id)
+        .missing_record(drafts[0].id);
     app.assert_database_has("posts", json!({ "id": published.id })).await;
     app.assert_database_missing("posts", json!({ "id": drafts[0].id }))
         .await;
 
+    // With `all`, the search and filters of the query string pick the records, and `keys` is ignored.
     let rust = create!(Post::factory() { user: &admin, title: "Rust traps" }).await?;
     let laravel = create!(Post::factory() { user: &admin, title: "Laravel" }).await?;
     let response = app
@@ -924,31 +936,25 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .json(json!({ "all": true, "keys": [laravel.id.to_string()] }))
         .await;
     response.assert_redirect_to("/admin/posts");
-    app.get("/admin/posts")
+    app.halogen()
+        .index::<PostResource>()
         .acting_as(&admin)
         .with_cookies_from(&response)
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "success", "message": "Deleted 1, skipped 1." }),
-        );
-    app.assert_database_missing("posts", json!({ "id": rust.id })).await;
-    app.assert_database_has("posts", json!({ "id": laravel.id })).await;
-    app.assert_database_has("posts", json!({ "id": published.id })).await;
+        .assert_halogen()
+        .toast("success", "Deleted 1, skipped 1.")
+        .missing_record(rust.id)
+        .has_record(laravel.id)
+        .has_record(published.id);
 
-    let denied = app
-        .post("/admin/posts/bulk-deletions")
+    app.halogen()
+        .destroy_many::<PostResource>([published.id])
         .acting_as(&admin)
         .from("/admin/posts")
-        .json(json!({ "keys": [published.id.to_string()] }))
-        .await;
-    app.get("/admin/posts")
-        .acting_as(&admin)
-        .with_cookies_from(&denied)
+        .follow_redirects()
         .await
-        .assert_inertia()
-        .flash("toast", json!({ "type": "error", "message": "Deleted 0, skipped 1." }));
+        .assert_halogen()
+        .toast("error", "Deleted 0, skipped 1.");
     app.post("/admin/missing/bulk-deletions")
         .acting_as(&admin)
         .json(json!({ "keys": [] }))
@@ -960,16 +966,13 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
 #[laravel::test]
 async fn pages_hold_ten_records_unless_asked_and_at_most_a_hundred(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
-    for (query, per_page) in [
-        ("", 10),
-        ("?per_page=25", 25),
-        ("?per_page=500", 100),
-        ("?per_page=0", 1),
-    ] {
-        app.get(format!("/admin/users{query}"))
+    for (asked, per_page) in [(None, 10), (Some(25), 25), (Some(500), 100), (Some(0), 1)] {
+        app.halogen()
+            .query(asked.map(|asked| ("per_page", asked)))
+            .index::<UserResource>()
             .acting_as(&admin)
             .await
-            .assert_inertia()
+            .assert_halogen()
             .equals("records.per_page", per_page);
     }
     Ok(())
@@ -977,73 +980,58 @@ async fn pages_hold_ten_records_unless_asked_and_at_most_a_hundred(app: Applicat
 
 #[laravel::test]
 async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> laravel::Result<()> {
-    use app::models::Post;
-
     let admin = User::factory().create().await?;
     Post::factory().for_(Post::user, &admin).count(105).create().await?;
     let published = create!(Post::factory().published() { user: &admin }).await?;
 
-    let response = app
-        .post("/admin/posts/bulk-deletions")
+    app.halogen()
+        .destroy_all::<PostResource>()
         .acting_as(&admin)
         .from("/admin/posts")
-        .json(json!({ "all": true }))
-        .await;
-    app.get("/admin/posts")
-        .acting_as(&admin)
-        .with_cookies_from(&response)
+        .follow_redirects()
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "success", "message": "Deleted 105, skipped 1." }),
-        )
+        .assert_halogen()
+        .toast("success", "Deleted 105, skipped 1.")
         .has_count("records.data", 1)
-        .equals("records.data.0.id", published.id);
+        .has_record(published.id);
     Ok(())
 }
 
 #[laravel::test]
 async fn cursor_paginated_tables_page_by_cursor(app: Application) -> laravel::Result<()> {
-    use app::models::Category;
-
     let admin = User::factory().create().await?;
     for (name, slug) in [("Beta", "beta"), ("Alpha", "alpha"), ("Gamma", "gamma")] {
         Category::create().name(name).slug(slug).await?;
     }
-    let cursor = |response: &TestResponse, path: &str| {
-        let page = response.assert_inertia();
-        page.prop(path).and_then(|cursor| cursor.as_str()).unwrap().to_owned()
+    let page = |cursor: Option<String>| {
+        app.halogen()
+            .query([("sort", "name"), ("per_page", "2")])
+            .query(cursor.map(|cursor| ("cursor", cursor)))
+            .index::<CategoryResource>()
+            .acting_as(&admin)
+    };
+    let cursor = |page: &AssertableHalogenPage, path: &str| {
+        page.prop(path).and_then(|cursor| cursor.as_str()).map(str::to_owned)
     };
 
-    let first = app
-        .get("/admin/categories?sort=name&per_page=2")
-        .acting_as(&admin)
-        .await;
+    let first = page(None).await.assert_halogen();
     first
-        .assert_inertia()
         .has_count("records.data", 2)
+        .has_record("alpha")
+        .has_record("beta")
         .equals("records.data.0.name", "Alpha")
-        .equals("records.data.1.name", "Beta")
         .equals("records.prev_cursor", json!(null))
         .missing("records.total");
 
-    let next = cursor(&first, "records.next_cursor");
-    let second = app
-        .get(format!("/admin/categories?sort=name&per_page=2&cursor={next}"))
-        .acting_as(&admin)
-        .await;
+    let second = page(cursor(&first, "records.next_cursor")).await.assert_halogen();
     second
-        .assert_inertia()
         .has_count("records.data", 1)
-        .equals("records.data.0.name", "Gamma")
+        .has_record("gamma")
         .equals("records.next_cursor", json!(null));
 
-    let previous = cursor(&second, "records.prev_cursor");
-    app.get(format!("/admin/categories?sort=name&per_page=2&cursor={previous}"))
-        .acting_as(&admin)
+    page(cursor(&second, "records.prev_cursor"))
         .await
-        .assert_inertia()
+        .assert_halogen()
         .has_count("records.data", 2)
         .equals("records.data.0.name", "Alpha");
     Ok(())
@@ -1051,17 +1039,17 @@ async fn cursor_paginated_tables_page_by_cursor(app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn posts_are_filtered_by_their_author(app: Application) -> laravel::Result<()> {
-    use app::models::Post;
-
     let ann = User::factory().create().await?;
     let bob = User::factory().create().await?;
-    create!(Post::factory() { user: &ann, title: "By Ann" }).await?;
-    create!(Post::factory() { user: &bob, title: "By Bob" }).await?;
+    let by_ann = create!(Post::factory() { user: &ann, title: "By Ann" }).await?;
+    let by_bob = create!(Post::factory() { user: &bob, title: "By Bob" }).await?;
 
-    app.get(format!("/admin/posts?filter%5Buser_id%5D={}", bob.id))
+    app.halogen()
+        .query([("filter[user_id]", bob.id)])
+        .index::<PostResource>()
         .acting_as(&ann)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("resource.table.filters.2.component", "SelectFilter")
         .equals("resource.table.filters.2.name", "user_id")
         .equals("resource.table.filters.2.label", "Author")
@@ -1075,12 +1063,15 @@ async fn posts_are_filtered_by_their_author(app: Application) -> laravel::Result
             bob.name.as_str(),
         )
         .has_count("records.data", 1)
-        .equals("records.data.0.title", "By Bob");
+        .has_record(by_bob.id)
+        .missing_record(by_ann.id);
 
-    app.get("/admin/posts?filter%5Buser_id%5D=nobody")
+    app.halogen()
+        .query([("filter[user_id]", "nobody")])
+        .index::<PostResource>()
         .acting_as(&ann)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .has_count("records.data", 2);
     Ok(())
 }
@@ -1108,8 +1099,6 @@ async fn the_versioned_entry_loads_hashed_chunks(app: Application) {
 
 #[laravel::test]
 async fn all_matching_records_of_a_cursor_table_are_bulk_deleted(app: Application) -> laravel::Result<()> {
-    use app::models::Category;
-
     let admin = User::factory().create().await?;
     for n in 0..105 {
         Category::create()
@@ -1117,69 +1106,60 @@ async fn all_matching_records_of_a_cursor_table_are_bulk_deleted(app: Applicatio
             .slug(format!("category-{n}"))
             .await?;
     }
-    let first = app.get("/admin/categories?per_page=2").acting_as(&admin).await;
+    let first = app
+        .halogen()
+        .query([("per_page", "2")])
+        .index::<CategoryResource>()
+        .acting_as(&admin)
+        .await;
     let cursor = first
-        .assert_inertia()
+        .assert_halogen()
         .prop("records.next_cursor")
-        .unwrap()
-        .as_str()
-        .unwrap()
+        .and_then(|cursor| cursor.as_str())
+        .expect("a next page")
         .to_owned();
 
-    let response = app
-        .post(format!("/admin/categories/bulk-deletions?cursor={cursor}"))
+    app.halogen()
+        .query([("cursor", cursor)])
+        .destroy_all::<CategoryResource>()
         .acting_as(&admin)
         .from("/admin/categories")
-        .json(json!({ "all": true }))
-        .await;
-    app.get("/admin/categories")
-        .acting_as(&admin)
-        .with_cookies_from(&response)
+        .follow_redirects()
         .await
-        .assert_inertia()
-        .flash("toast", json!({ "type": "success", "message": "Deleted 105." }))
+        .assert_halogen()
+        .toast("success", "Deleted 105.")
         .has_count("records.data", 0);
     Ok(())
 }
 
 #[laravel::test]
 async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application) -> laravel::Result<()> {
-    use app::models::Post;
-
     let ann = User::factory().create().await?;
     let bob = User::factory().create().await?;
     let anns = Post::factory().for_(Post::user, &ann).count(2).create().await?;
     Post::factory().for_(Post::user, &bob).count(2).create().await?;
 
-    let response = app
-        .post(format!("/admin/posts/bulk-deletions?filter%5Buser_id%5D={}", bob.id))
+    app.halogen()
+        .query([("filter[user_id]", bob.id)])
+        .destroy_all::<PostResource>()
         .acting_as(&bob)
         .from("/admin/posts")
-        .json(json!({ "all": true }))
-        .await;
-    app.get("/admin/posts")
-        .acting_as(&bob)
-        .with_cookies_from(&response)
+        .follow_redirects()
         .await
-        .assert_inertia()
-        .flash("toast", json!({ "type": "success", "message": "Deleted 2." }))
+        .assert_halogen()
+        .toast("success", "Deleted 2.")
         .has_count("records.data", 2);
 
-    let response = app
-        .post("/admin/posts/bulk-deletions")
+    app.halogen()
+        .destroy_many::<PostResource>(["abc".to_owned(), "4.2".to_owned(), anns[0].id.to_string()])
         .acting_as(&ann)
         .from("/admin/posts")
-        .json(json!({ "keys": ["abc", "4.2", anns[0].id.to_string()] }))
-        .await;
-    app.get("/admin/posts")
-        .acting_as(&ann)
-        .with_cookies_from(&response)
+        .follow_redirects()
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "success", "message": "Deleted 1, skipped 2." }),
-        );
+        .assert_halogen()
+        .toast("success", "Deleted 1, skipped 2.")
+        .missing_record(anns[0].id)
+        .has_record(anns[1].id);
     app.assert_database_missing("posts", json!({ "id": anns[0].id })).await;
     app.assert_database_has("posts", json!({ "id": anns[1].id })).await;
     Ok(())
@@ -1187,16 +1167,12 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
 
 #[laravel::test]
 async fn bulk_deletions_of_all_records_need_view_any(app: Application) -> laravel::Result<()> {
-    use app::models::Category;
-
-    let admin = User::factory().create().await?;
     let outsider = create!(User::factory() { email: "outsider@posts-only.test" }).await?;
     Category::create().name("News").slug("news").await?;
-    let _ = admin;
 
-    app.post("/admin/categories/bulk-deletions")
+    app.halogen()
+        .destroy_all::<CategoryResource>()
         .acting_as(&outsider)
-        .json(json!({ "all": true }))
         .await
         .assert_forbidden();
     app.assert_database_has("categories", json!({ "slug": "news" })).await;
@@ -1206,11 +1182,10 @@ async fn bulk_deletions_of_all_records_need_view_any(app: Application) -> larave
 #[laravel::test]
 async fn bulk_deletions_are_capped(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
-    let keys: Vec<String> = (1..=1001).map(|key| key.to_string()).collect();
 
-    app.post("/admin/users/bulk-deletions")
+    app.halogen()
+        .destroy_many::<UserResource>(1..=1001)
         .acting_as(&admin)
-        .json(json!({ "keys": keys }))
         .await
         .assert_unprocessable();
     Ok(())
@@ -1218,7 +1193,6 @@ async fn bulk_deletions_are_capped(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn a_failing_delete_is_skipped_and_the_rest_go_through(app: Application) -> laravel::Result<()> {
-    use app::models::Category;
     use laravel::db;
 
     let admin = User::factory().create().await?;
@@ -1237,21 +1211,16 @@ async fn a_failing_delete_is_skipped_and_the_rest_go_through(app: Application) -
     .unprepared()
     .await?;
 
-    let response = app
-        .post("/admin/categories/bulk-deletions")
+    app.halogen()
+        .destroy_many::<CategoryResource>([&locked.slug, &open.slug])
         .acting_as(&admin)
         .from("/admin/categories")
-        .json(json!({ "keys": [locked.slug, open.slug] }))
-        .await;
-    app.get("/admin/categories")
-        .acting_as(&admin)
-        .with_cookies_from(&response)
+        .follow_redirects()
         .await
-        .assert_inertia()
-        .flash(
-            "toast",
-            json!({ "type": "success", "message": "Deleted 1, skipped 1." }),
-        );
+        .assert_halogen()
+        .toast("success", "Deleted 1, skipped 1.")
+        .has_record("locked")
+        .missing_record("open");
     app.assert_database_has("categories", json!({ "slug": "locked" })).await;
     app.assert_database_missing("categories", json!({ "slug": "open" }))
         .await;
@@ -1263,10 +1232,12 @@ async fn a_page_past_the_last_shows_the_last_page(app: Application) -> laravel::
     let admin = User::factory().create().await?;
     User::factory().count(11).create().await?;
 
-    app.get("/admin/users?page=9")
+    app.halogen()
+        .query([("page", 9)])
+        .index::<UserResource>()
         .acting_as(&admin)
         .await
-        .assert_inertia()
+        .assert_halogen()
         .equals("records.current_page", 2)
         .has_count("records.data", 2);
     Ok(())
@@ -1274,28 +1245,30 @@ async fn a_page_past_the_last_shows_the_last_page(app: Application) -> laravel::
 
 #[laravel::test]
 async fn records_that_sort_alike_appear_on_exactly_one_page(app: Application) -> laravel::Result<()> {
-    use app::models::Post;
-
     let admin = create!(User::factory() { name: "Same" }).await?;
     let mut expected = vec![admin.id];
     for _ in 0..4 {
         expected.push(create!(User::factory() { name: "Same" }).await?.id);
     }
+    let ids = |page: &AssertableHalogenPage| -> Vec<i64> {
+        let records = page.prop("records.data").and_then(|records| records.as_array());
+        records
+            .into_iter()
+            .flatten()
+            .map(|record| record["id"].as_i64().unwrap())
+            .collect()
+    };
 
     let mut seen = Vec::new();
     for page in 1..=3 {
         let response = app
-            .get(format!("/admin/users?sort=name&per_page=2&page={page}"))
+            .halogen()
+            .query([("sort", "name"), ("per_page", "2")])
+            .query([("page", page)])
+            .index::<UserResource>()
             .acting_as(&admin)
             .await;
-        let records = response.assert_inertia().prop("records.data").unwrap().clone();
-        seen.extend(
-            records
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|user| user["id"].as_i64().unwrap()),
-        );
+        seen.extend(ids(&response.assert_halogen()));
     }
     seen.sort();
     assert_eq!(seen, expected);
@@ -1307,19 +1280,15 @@ async fn records_that_sort_alike_appear_on_exactly_one_page(app: Application) ->
     let mut seen = Vec::new();
     let mut cursor = String::new();
     loop {
-        let response = app
-            .get(format!("/admin/posts?sort=-title&per_page=2&cursor={cursor}"))
+        let page = app
+            .halogen()
+            .query([("sort", "-title"), ("per_page", "2")])
+            .query([("cursor", &cursor)])
+            .index::<PostResource>()
             .acting_as(&admin)
-            .await;
-        let page = response.assert_inertia();
-        let records = page.prop("records.data").unwrap().clone();
-        seen.extend(
-            records
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|post| post["id"].as_i64().unwrap()),
-        );
+            .await
+            .assert_halogen();
+        seen.extend(ids(&page));
         match page.prop("records.next_cursor").and_then(|next| next.as_str()) {
             Some(next) => cursor = next.to_owned(),
             None => break,

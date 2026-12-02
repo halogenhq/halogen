@@ -5,11 +5,12 @@
 use std::error::Error;
 use std::fmt;
 
-use laravel::validation::{self, InputValue, Message, Rule, RuleError, Rules, ValidationRule};
+use laravel::validation::{self, InputValue, InvalidInput, Message, Rule, RuleError, Rules, ValidationRule};
 use serde_json::{Map, Value};
 
 use crate::schema::InputMode;
 
+use super::expr::{FieldStates, condition_cycle};
 use super::{Field, Form, Operation};
 
 /// What validates one field: whether it is required and unique, its rules in the order they were
@@ -183,23 +184,30 @@ impl<M: 'static> Form<M> {
     /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the resource can, because
     /// `halogen` builds without a database. On edit it must ignore the record being edited, so that
     /// the record can keep its own value.
+    ///
+    /// The fields' conditions, such as `visible_when`, depend on the input, so these rules leave
+    /// them out: [`validate`](Self::validate) applies them.
     pub fn rules<R: Into<Rule>>(&self, operation: Operation, unique: impl FnMut(&'static str) -> R) -> Rules {
-        self.extend_rules(Rules::new(), operation, unique)
+        self.extend_rules(Rules::new(), operation, &FieldStates::default(), unique)
     }
 
-    /// `rules`, followed by the form's rules for `operation`, as [`rules`](Self::rules).
+    /// `rules`, followed by the form's rules for `operation`, as [`rules`](Self::rules), over the
+    /// fields' `states`: a field that a condition hides or disables has none, and one that
+    /// `required_when` requires is required.
     pub(crate) fn extend_rules<R: Into<Rule>>(
         &self,
         rules: Rules,
         operation: Operation,
+        states: &FieldStates,
         mut unique: impl FnMut(&'static str) -> R,
     ) -> Rules {
         self.fields()
-            .filter(|field| !field.is_hidden_on(operation))
+            .filter(|field| !field.is_hidden_on(operation) && !states.is_excluded(field.name()))
             .fold(rules, |rules, field| {
                 let name = field.name();
+                let required = field.is_required_on(operation) || states.is_required(name);
                 let rules = rules
-                    .field(name, field.rules_on(operation))
+                    .field(name, field.field_rules().rules(required))
                     .label(name, attribute(&field.label()));
                 let rules = if field.is_unique() {
                     rules.field(name, [unique(name)])
@@ -214,85 +222,160 @@ impl<M: 'static> Form<M> {
             })
     }
 
-    /// Validates `operation`'s input and returns what it writes. The input first keeps what the
-    /// operation writes (see [`dehydrate`](Self::dehydrate)), and on create, a field that the input
-    /// leaves out gets its `default`. The errors are the usual `422`: Laravel redirects an Inertia
-    /// visit back with the error bag, and answers a JSON request with the errors.
+    /// Validates `operation`'s input and returns what it writes (see [`dehydrate`](Self::dehydrate)).
+    /// The fields' conditions are evaluated as the browser evaluates them, over the values the page
+    /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
+    /// its value in `record`, the JSON of the record being edited. A field that a condition hides or
+    /// disables is neither validated nor written, and `required_when` requires a value. The errors
+    /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
+    /// JSON request with the errors.
     pub async fn validate<R: Into<Rule>>(
         &self,
         operation: Operation,
         input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
-        let input = self.prepare(operation, input);
-        self.rules(operation, unique).validate(&input).await?;
+        let (states, input) = self.resolve(operation, input, record)?;
+        self.extend_rules(Rules::new(), operation, &states, unique)
+            .validate(&input)
+            .await?;
         Ok(input)
     }
 
-    /// The input that [`validate`](Self::validate) checks: what `operation` writes, with the
-    /// defaults of the fields a create leaves out.
-    pub(crate) fn prepare(&self, operation: Operation, input: Map<String, Value>) -> Map<String, Value> {
-        let mut input = self.dehydrate(operation, input);
-        if operation == Operation::Create {
-            for field in self.fields().filter(|field| !field.is_hidden_on(operation)) {
-                if let Some(default) = field.default_value() {
-                    input.entry(field.name()).or_insert_with(|| default.clone());
-                }
+    /// The states of the fields that `operation`'s page shows, and the values it writes, over
+    /// `input`. The conditions see the values the page starts with for the fields that the input
+    /// leaves out: on create, their `default`, which the create also writes, and on edit, their
+    /// value in `record`, which the edit doesn't write back. Fails with a `422` on the fields whose
+    /// conditions never settle.
+    pub(crate) fn resolve(
+        &self,
+        operation: Operation,
+        input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+    ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
+        let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
+        let mut values = input.clone();
+        for field in &fields {
+            let start = match operation {
+                Operation::Create => field.default_value(),
+                Operation::Edit => record.and_then(|record| record.get(field.name())),
+            };
+            if let Some(start) = start {
+                values.entry(field.name()).or_insert_with(|| start.clone());
             }
         }
-        input
+        let states = FieldStates::resolve(&fields, &values).map_err(|unsettled| {
+            let mut errors = InvalidInput::new();
+            for name in unsettled {
+                let label = fields
+                    .iter()
+                    .find(|field| field.name() == name)
+                    .map(|field| field.label());
+                let label = attribute(&label.unwrap_or_default());
+                errors.add(name, format!("The {label} field's conditions never settle."));
+            }
+            laravel::Error::from(errors)
+        })?;
+        let written = match operation {
+            Operation::Create => values,
+            Operation::Edit => input,
+        };
+        let values = written
+            .into_iter()
+            .filter_map(|(key, value)| {
+                let field = fields
+                    .iter()
+                    .find(|field| field.name() == key && !states.is_excluded(&key) && field.is_dehydrated(&value))?;
+                let value = field.dehydrate_state(value);
+                Some((key, value))
+            })
+            .collect();
+        Ok((states, values))
     }
 
-    /// Checks that a create can't leave out a column in `required`, the columns that the model
-    /// requires a create to set, such as those its `META` marks `required`: not an `Option`, not
-    /// `#[default]`, and neither the key nor a timestamp. Each field of such a column must be
-    /// required on create, or have a `default`, so that the create page asks for a value that the
-    /// INSERT would otherwise fail without. Call it when the panel boots.
+    /// Checks that the form can be submitted, when the panel boots:
     ///
-    /// A field hidden on create isn't written there, so its `default` only states that a `creating`
-    /// hook gives the column a value.
+    /// - The conditions that hide or disable its fields don't read one another in a cycle, as in
+    ///   `TextInput::new(Post::title).disabled_when(field(Post::title).filled())`: they could never
+    ///   settle which fields the form submits.
+    /// - A create can't leave out a column in `required`, the columns that the model requires a
+    ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
+    ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
+    ///   or have a `default`, so that the create page asks for a value that the INSERT would otherwise
+    ///   fail without. A field hidden on create isn't written there, and neither is one that a
+    ///   condition can hide or disable, so its `default` only states that a `creating` hook gives the
+    ///   column a value.
     pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
-        let fields: Vec<_> = self
-            .fields()
+        let fields: Vec<&Field> = self.fields().collect();
+        if let Some(cycle) = condition_cycle(&fields) {
+            return Err(SchemaError::ConditionCycle(cycle));
+        }
+        let fields: Vec<_> = fields
+            .into_iter()
             .filter(|field| required.contains(&field.name()) && field.default_value().is_none())
-            .filter(|field| field.is_hidden_on(Operation::Create) || !field.is_required_on(Operation::Create))
+            .filter(|field| {
+                field.is_hidden_on(Operation::Create)
+                    || field.is_conditional()
+                    || !field.is_required_on(Operation::Create)
+            })
             .map(Field::name)
             .collect();
         if fields.is_empty() {
             Ok(())
         } else {
-            Err(SchemaError { fields })
+            Err(SchemaError::RequiredColumns(fields))
         }
     }
 }
 
-/// A form that a create could submit without a column that has to have a value.
+/// A form that [`Form::check`] rejects.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SchemaError {
-    fields: Vec<&'static str>,
+#[non_exhaustive]
+pub enum SchemaError {
+    /// A create could submit the form without these fields, whose columns have to have a value.
+    RequiredColumns(Vec<&'static str>),
+    /// The conditions that hide or disable these fields read one another in a cycle: each field's
+    /// read the next one's value, and the last one's the first's.
+    ConditionCycle(Vec<&'static str>),
 }
 
 impl SchemaError {
-    /// The fields whose columns a create could leave without a value.
+    /// The fields at fault.
     pub fn fields(&self) -> &[&'static str] {
-        &self.fields
+        match self {
+            Self::RequiredColumns(fields) | Self::ConditionCycle(fields) => fields,
+        }
     }
 }
 
 impl fmt::Display for SchemaError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let fields = self
-            .fields
-            .iter()
-            .map(|name| format!("`{name}`"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        write!(
-            f,
-            "a create could leave out {fields}, whose column the model requires: show the field on create and make \
-             it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, or make the column an \
-             `Option` or `#[default]`"
-        )
+        let names = |fields: &[&str], separator| {
+            fields
+                .iter()
+                .map(|name| format!("`{name}`"))
+                .collect::<Vec<_>>()
+                .join(separator)
+        };
+        match self {
+            Self::RequiredColumns(fields) => write!(
+                f,
+                "a create could leave out {}, whose column the model requires: show the field on create, with no \
+                 condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, \
+                 give it a `default(..)`, or make the column an `Option` or `#[default]`",
+                names(fields, ", ")
+            ),
+            Self::ConditionCycle(fields) => write!(
+                f,
+                "the conditions that hide or disable {} read one another in a cycle ({} → `{}`), so the form could \
+                 never settle which fields it submits: a field's `visible_when`, `hidden_when` and `disabled_when` \
+                 can't read the field itself, nor a field whose own conditions read it",
+                names(fields, ", "),
+                names(fields, " → "),
+                fields[0]
+            ),
+        }
     }
 }
 
@@ -320,7 +403,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{DateTimePicker, Select, TextInput, Textarea, Toggle};
+    use crate::form::{DateTimePicker, Select, TextInput, Textarea, Toggle, field};
     use crate::model_column::fixtures::Post;
 
     /// Runs a future that never waits, as validation without database rules doesn't.
@@ -433,6 +516,221 @@ mod tests {
         assert_eq!(errors(&form, Operation::Create, json!({})).len(), 1);
     }
 
+    fn validated(form: &Form<Post>, operation: Operation, value: Value) -> Result<Value, Vec<String>> {
+        match ready(form.validate(operation, input(value), None, no_unique)) {
+            Ok(written) => Ok(Value::Object(written)),
+            Err(error) => Err(error
+                .downcast_ref::<InvalidInput>()
+                .expect("an error bag")
+                .errors()
+                .keys()
+                .cloned()
+                .collect()),
+        }
+    }
+
+    #[test]
+    fn a_field_that_a_condition_hides_is_neither_validated_nor_written() {
+        let form = Form::<Post>::new().schema((
+            Toggle::new(Post::PUBLISHED),
+            DateTimePicker::new(Post::PUBLISHED_AT)
+                .required()
+                .visible_when(field(Post::PUBLISHED).is_true()),
+        ));
+        for operation in [Operation::Create, Operation::Edit] {
+            assert_eq!(
+                validated(
+                    &form,
+                    operation,
+                    json!({ "published": false, "published_at": "not a date" })
+                ),
+                Ok(json!({ "published": false })),
+            );
+        }
+        assert_eq!(
+            validated(&form, Operation::Edit, json!({ "published": true })),
+            Err(vec!["published_at".to_owned()])
+        );
+        assert_eq!(
+            validated(
+                &form,
+                Operation::Edit,
+                json!({ "published": true, "published_at": "2026-12-02T10:00:00Z" })
+            ),
+            Ok(json!({ "published": true, "published_at": "2026-12-02T10:00:00Z" })),
+        );
+        assert_eq!(
+            errors(&form, Operation::Edit, json!({})).len(),
+            1,
+            "the rules alone leave conditions out"
+        );
+    }
+
+    #[test]
+    fn required_when_and_disabled_when_apply_on_the_server() {
+        let form = Form::<Post>::new().schema((
+            TextInput::new(Post::TITLE),
+            Textarea::new(Post::BODY).required_when(field(Post::TITLE).eq("Draft").not()),
+            TextInput::new(Post::SECRET)
+                .password()
+                .required()
+                .disabled_when(field(Post::TITLE).is_in(["Draft", "Locked"])),
+        ));
+        assert_eq!(
+            validated(&form, Operation::Edit, json!({ "title": "Hello" })),
+            Err(vec!["body".to_owned(), "secret".to_owned()])
+        );
+        assert_eq!(
+            validated(
+                &form,
+                Operation::Edit,
+                json!({ "title": "Draft", "secret": "hunter22" })
+            ),
+            Ok(json!({ "title": "Draft" })),
+            "a disabled field submits nothing"
+        );
+        assert_eq!(
+            validated(&form, Operation::Edit, json!({ "title": "Locked", "body": " " })),
+            Err(vec!["body".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_create_doesnt_default_a_field_that_a_condition_hides() {
+        let form = Form::<Post>::new().schema((
+            TextInput::new(Post::TITLE),
+            Toggle::new(Post::PUBLISHED).hidden_when(field(Post::TITLE).filled()),
+        ));
+        assert_eq!(
+            validated(&form, Operation::Create, json!({ "title": "Hello", "published": true })),
+            Ok(json!({ "title": "Hello" }))
+        );
+        assert_eq!(
+            validated(&form, Operation::Create, json!({})),
+            Ok(json!({ "published": false }))
+        );
+    }
+
+    #[test]
+    fn a_create_applies_defaults_before_the_conditions() {
+        let locked = Form::<Post>::new().schema((
+            Select::new(Post::BODY)
+                .options([("open", "Open"), ("locked", "Locked")])
+                .default("locked"),
+            TextInput::new(Post::TITLE).disabled_when(field(Post::BODY).eq("locked")),
+        ));
+        assert_eq!(
+            validated(&locked, Operation::Create, json!({ "title": "Sneaked in" })),
+            Ok(json!({ "body": "locked" })),
+            "the default locks the title, as it does on the create page"
+        );
+        assert_eq!(
+            validated(&locked, Operation::Create, json!({ "body": "open", "title": "Hello" })),
+            Ok(json!({ "body": "open", "title": "Hello" }))
+        );
+        assert_eq!(
+            validated(&locked, Operation::Edit, json!({ "title": "Hello" })),
+            Ok(json!({ "title": "Hello" })),
+            "an edit doesn't default what it leaves out"
+        );
+
+        let published = Form::<Post>::new().schema((
+            Toggle::new(Post::PUBLISHED).default(true),
+            DateTimePicker::new(Post::PUBLISHED_AT).required_when(field(Post::PUBLISHED).is_true()),
+        ));
+        assert_eq!(
+            validated(&published, Operation::Create, json!({})),
+            Err(vec!["published_at".to_owned()])
+        );
+        assert_eq!(
+            validated(
+                &published,
+                Operation::Create,
+                json!({ "published_at": "2026-12-02T10:00:00Z" })
+            ),
+            Ok(json!({ "published": true, "published_at": "2026-12-02T10:00:00Z" }))
+        );
+        assert_eq!(
+            validated(&published, Operation::Create, json!({ "published": false })),
+            Ok(json!({ "published": false }))
+        );
+    }
+
+    #[test]
+    fn an_edit_applies_the_records_values_before_the_conditions() {
+        let form = Form::<Post>::new().schema((
+            Select::new(Post::BODY)
+                .options([("open", "Open"), ("locked", "Locked")])
+                .default("open"),
+            TextInput::new(Post::TITLE).disabled_when(field(Post::BODY).eq("locked")),
+            Toggle::new(Post::PUBLISHED),
+            DateTimePicker::new(Post::PUBLISHED_AT).required_when(field(Post::PUBLISHED).is_true()),
+        ));
+        let edit = |value, record| match ready(form.validate(
+            Operation::Edit,
+            input(value),
+            Some(&input(record)),
+            no_unique,
+        )) {
+            Ok(written) => Ok(Value::Object(written)),
+            Err(error) => Err(error
+                .downcast_ref::<InvalidInput>()
+                .expect("an error bag")
+                .errors()
+                .keys()
+                .cloned()
+                .collect::<Vec<_>>()),
+        };
+        let locked = json!({ "body": "locked", "title": "Kept", "published": false, "published_at": null });
+        assert_eq!(
+            edit(json!({ "title": "Sneaked in" }), locked.clone()),
+            Ok(json!({})),
+            "the stored value locks the title, and isn't written back"
+        );
+        assert_eq!(
+            edit(json!({ "body": "open", "title": "Hello" }), locked),
+            Ok(json!({ "body": "open", "title": "Hello" })),
+            "a submitted value wins over the stored one"
+        );
+        let published = json!({ "body": "open", "title": "Live", "published": true, "published_at": null });
+        assert_eq!(
+            edit(json!({ "title": "Live" }), published.clone()),
+            Err(vec!["published_at".to_owned()])
+        );
+        assert_eq!(
+            edit(
+                json!({ "title": "Live", "published_at": "2026-12-02T10:00:00Z" }),
+                published
+            ),
+            Ok(json!({ "title": "Live", "published_at": "2026-12-02T10:00:00Z" }))
+        );
+        assert_eq!(
+            ready(form.validate(
+                Operation::Create,
+                Map::new(),
+                Some(&input(json!({ "body": "locked" }))),
+                no_unique
+            ))
+            .map(Value::Object)
+            .unwrap(),
+            json!({ "body": "open", "published": false }),
+            "a create starts from the defaults"
+        );
+    }
+
+    #[test]
+    fn a_create_with_conditions_that_never_settle_is_rejected() {
+        let form = Form::<Post>::new().schema((
+            Select::new(Post::BODY).options([("a", "A")]).default("a"),
+            TextInput::new(Post::TITLE).hidden_when(field(Post::TITLE).filled()),
+        ));
+        assert_eq!(
+            validated(&form, Operation::Create, json!({ "title": "Hello" })),
+            Err(vec!["title".to_owned()])
+        );
+        assert_eq!(form.check(&[]), Err(SchemaError::ConditionCycle(vec!["title"])));
+    }
+
     #[test]
     fn numeric_and_integer_accept_numbers_as_text() {
         let form = Form::<Post>::new().schema((
@@ -513,10 +811,11 @@ mod tests {
     fn validating_returns_the_written_input_or_a_422() {
         fn is_send<T: Send>(_: T) {}
         let form = form();
-        is_send(form.validate(Operation::Edit, Map::new(), |_| Rule::alpha()));
+        is_send(form.validate(Operation::Edit, Map::new(), None, |_| Rule::alpha()));
         let written = ready(form.validate(
             Operation::Create,
             input(json!({ "title": "Hello", "secret": "hunter22", "id": 7 })),
+            None,
             no_unique,
         ))
         .unwrap();
@@ -528,12 +827,14 @@ mod tests {
         let edited = ready(form.validate(
             Operation::Edit,
             input(json!({ "title": "Hello", "secret": "" })),
+            None,
             no_unique,
         ))
         .unwrap();
         assert_eq!(Value::Object(edited), json!({ "title": "Hello" }));
 
-        let error = ready(form.validate(Operation::Create, input(json!({ "title": "" })), no_unique)).unwrap_err();
+        let error =
+            ready(form.validate(Operation::Create, input(json!({ "title": "" })), None, no_unique)).unwrap_err();
         assert_eq!(error.status(), StatusCode::UNPROCESSABLE_ENTITY);
         let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
         assert_eq!(
@@ -569,6 +870,29 @@ mod tests {
         );
         let defaulted = Form::<Post>::new().schema((TextInput::new(Post::TITLE).default("Untitled"),));
         assert_eq!(defaulted.check(&required), Ok(()));
+        let conditional = Form::<Post>::new().schema((
+            TextInput::new(Post::TITLE)
+                .required()
+                .disabled_when(field(Post::BODY).filled()),
+            TextInput::new(Post::SECRET)
+                .required()
+                .required_when(field(Post::BODY).filled()),
+        ));
+        assert_eq!(conditional.check(&required).unwrap_err().fields(), ["title"]);
+        let cycle = Form::<Post>::new().schema((
+            TextInput::new(Post::TITLE)
+                .required()
+                .visible_when(field(Post::BODY).filled()),
+            Textarea::new(Post::BODY).disabled_when(field(Post::TITLE).eq("Locked")),
+        ));
+        let error = cycle.check(&required).unwrap_err();
+        assert_eq!(error, SchemaError::ConditionCycle(vec!["title", "body"]));
+        assert_eq!(
+            error.to_string(),
+            "the conditions that hide or disable `title`, `body` read one another in a cycle (`title` → `body` → \
+             `title`), so the form could never settle which fields it submits: a field's `visible_when`, \
+             `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own conditions read it"
+        );
         let unchecked =
             Form::<Post>::new().schema((TextInput::new(Post::TITLE), DateTimePicker::new(Post::CREATED_AT)));
         assert_eq!(

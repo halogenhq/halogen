@@ -38,7 +38,7 @@ export type Operation = "create" | "edit";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "NumberInput" } & NumberInput | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "DatePicker" } & DatePicker | { "component": "Password" } & Password | { "component": "Hidden" } & Hidden | { "component": "Placeholder" } & Placeholder | { "component": "Section" } & Section | { "component": "Grid" } & Grid;
 
 /**
  * The props every built-in field has.
@@ -59,7 +59,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 /**
  * How many grid columns a field spans: a number, or `"full"` for every column.
@@ -109,7 +125,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 export type TextInputType = "email" | "password";
 
@@ -149,7 +181,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 /**
  * A choice among options, or among the records of a related model.
@@ -186,7 +234,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 /**
  * One option of a [`Select`]. The value is the text the browser sends for it.
@@ -229,7 +293,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 /**
  * A date and time input. The wire carries an instant as an RFC 3339 string, or without a time, a
@@ -256,7 +336,356 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
+
+/**
+ * A number input. The wire carries the value as a JSON number, or `null` for an empty input.
+ */
+export type NumberInput = {
+/**
+ * Whether the column takes `null`, which the renderer sends for an empty input.
+ */
+nullable?: boolean,
+/**
+ * Whether the value must be a whole number. The input then steps by 1 unless `step` says otherwise.
+ */
+integer?: boolean, min?: number, max?: number,
+/**
+ * The interval the input's arrows step by. Without it, a decimal input takes any value.
+ */
+step?: number,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
+
+/**
+ * A checkbox with its label beside it.
+ */
+export type Checkbox = {
+/**
+ * Whether the box must be checked, as Laravel's `accepted` rule checks, such as for terms.
+ */
+accepted?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
+
+/**
+ * A choice of one option among radio buttons, all shown at once.
+ */
+export type Radio = {
+/**
+ * Whether the column takes `null`, which the renderer sends when no option is chosen.
+ */
+nullable?: boolean,
+/**
+ * The options, in the order they are shown.
+ */
+options?: Array<SelectOption>,
+/**
+ * Whether the options are laid out in a row rather than stacked.
+ */
+inline?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
+
+/**
+ * A calendar date input. The wire carries the date as `YYYY-MM-DD`, which no time zone shifts.
+ */
+export type DatePicker = {
+/**
+ * The earliest date the input accepts, as `YYYY-MM-DD`.
+ */
+minDate?: string | null,
+/**
+ * The latest date the input accepts, as `YYYY-MM-DD`.
+ */
+maxDate?: string | null,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
+
+/**
+ * A masked input for a password, which the record never fills and which is hashed on save.
+ */
+export type Password = {
+/**
+ * Whether a button shows and hides the typed password.
+ */
+revealable?: boolean, maxLength?: number | null, minLength?: number | null,
+/**
+ * A regex that the whole value must match, as the input's `pattern` checks it.
+ */
+pattern?: string | null,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
+
+/**
+ * A field that shows nothing and writes its value: the record's own on the edit page, or its
+ * `default` on the create page.
+ */
+export type Hidden = {
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
+
+/**
+ * Read-only text under a label, which writes nothing: its `content`, or else the record's value of
+ * the attribute it is named after.
+ */
+export type Placeholder = { content?: string | null,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
+
+/**
+ * A titled group of components, which the user can collapse when it is `collapsible`. Its
+ * components are laid out like the form's.
+ */
+export type Section = { heading: string, description?: string | null,
+/**
+ * Whether the user can collapse the section.
+ */
+collapsible?: boolean,
+/**
+ * Whether a collapsible section starts collapsed.
+ */
+collapsed?: boolean,
+/**
+ * How many of its parent's grid columns the section spans. It defaults to all of them.
+ */
+columnSpan?: ColumnSpan | null, children: Array<Component>, };
+
+/**
+ * Lays out components in `columns` columns, on screens wide enough for them. Each component
+ * spans one column unless it sets its `columnSpan`.
+ */
+export type Grid = { columns: number,
+/**
+ * How many of its parent's grid columns the grid spans. It defaults to all of them.
+ */
+columnSpan?: ColumnSpan | null, children: Array<Component>, };
 
 /**
  * The list page of a resource.
@@ -293,9 +722,14 @@ export type Action = { name: string, label: string, icon?: string | null, color?
 form?: Form | null, };
 
 /**
- * A condition on the form's values, for props such as `visibleWhen`. Reserved for P7, which
- * defines the operators.
+ * A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and
+ * `disabledWhen` props of a field. The browser evaluates it as the user edits the form, and the
+ * server evaluates it again on the submitted values.
+ *
+ * The values are the ones the form submits, so a field that submits nothing, because it is hidden
+ * or disabled, reads as `null`, and so does a name that is not a field. Every evaluator must agree
+ * with the cases in `fixtures/expr-cases.json`.
  */
-export type Expr = { op: string, field: string, value: JsonValue, };
+export type Expr = { "op": "isTrue", field: string, } | { "op": "eq", field: string, value: JsonValue, } | { "op": "isIn", field: string, values: Array<JsonValue>, } | { "op": "filled", field: string, } | { "op": "and", exprs: Array<Expr>, } | { "op": "or", exprs: Array<Expr>, } | { "op": "not", expr: Expr, };
 
 export type JsonValue = number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null;

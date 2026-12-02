@@ -1,0 +1,99 @@
+use serde::{Deserialize, Serialize};
+
+#[cfg(test)]
+use ts_rs::TS;
+
+use super::{FieldBase, is_false};
+
+/// A choice among options, or among the records of a related model.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Select {
+    #[serde(flatten)]
+    pub field: FieldBase,
+    /// Whether the column takes `null`, which the renderer sends when the choice is cleared.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub nullable: bool,
+    /// The options, in the order they are shown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<SelectOption>,
+    /// Whether the user can filter the options by typing.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub searchable: bool,
+    /// Whether the user chooses several options, which the field writes as a list.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub multiple: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relationship: Option<Relationship>,
+}
+
+builtin!(Select);
+
+/// One option of a [`Select`]. The value is the text the browser sends for it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct SelectOption {
+    pub value: String,
+    pub label: String,
+}
+
+/// The related model that a [`Select`] chooses a record of.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Relationship {
+    /// The related model's column that labels each option.
+    pub title_attribute: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::components::field::field;
+    use crate::tests::round_trip;
+    use crate::{BuiltinComponent, ColumnSpan, Component};
+
+    #[test]
+    fn round_trips_and_converts_into_an_open_component() {
+        let author = Component::from(Select {
+            field: FieldBase {
+                column_span: Some(ColumnSpan::Columns(1)),
+                ..field("author_id")
+            },
+            relationship: Some(Relationship {
+                title_attribute: "name".into(),
+            }),
+            ..Select::default()
+        });
+        assert_eq!(author.component, "Select");
+        assert_eq!(author.props["columnSpan"], json!(1));
+        assert_eq!(author.props["relationship"], json!({ "titleAttribute": "name" }));
+        for absent in ["nullable", "options", "searchable", "multiple"] {
+            assert!(!author.props.contains_key(absent), "{absent}");
+        }
+        let priority = round_trip(BuiltinComponent::Select(Select {
+            field: field("priority"),
+            options: [("2", "High"), ("1", "Low")]
+                .map(|(value, label)| SelectOption {
+                    value: value.into(),
+                    label: label.into(),
+                })
+                .into(),
+            searchable: true,
+            multiple: true,
+            ..Select::default()
+        }));
+        assert_eq!(
+            priority["options"],
+            json!([{ "value": "2", "label": "High" }, { "value": "1", "label": "Low" }]),
+            "options keep their order, whatever their values"
+        );
+        assert_eq!(
+            (&priority["searchable"], &priority["multiple"]),
+            (&json!(true), &json!(true))
+        );
+    }
+}

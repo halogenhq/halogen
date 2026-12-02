@@ -8,8 +8,8 @@ Visibility, required and disabled state are evaluated in the browser without a s
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T7.1 | `field(Post::published).is_true()`, `.eq(v)`, `.is_in(..)`, `.filled()` and `.and()`/`.or()`/`.not()` build `Expr`, which drives `visible_when`, `hidden_when`, `required_when` and `disabled_when`.<br>- The server resolves conditions against the effective values, with create defaults applied first.<br>- Hidden and disabled fields are neither required nor written.<br>- A cycle of conditions is rejected when the form is checked at boot. | `crates/halogen/src/form/{expr,rules,input}.rs` | review |
-| T7.2 | `packages/react/src/lib/expr.ts` evaluates conditions over live form values. Rust and TypeScript share one fixture, `fixtures/expr-cases.json`. | `packages/react/src/lib/expr.ts`, `form-renderer.tsx` | review |
+| T7.1 | `field(Post::published).is_true()`, `.eq(v)`, `.is_in(..)`, `.filled()` and `.and()`/`.or()`/`.not()` build `Expr`, which drives `visible_when`, `hidden_when`, `required_when` and `disabled_when`.<br>- The server resolves conditions against the effective values, with create defaults applied first.<br>- Hidden and disabled fields are neither required nor written.<br>- A cycle of conditions is rejected when the form is checked at boot. | `crates/halogen/src/form/{expr,rules,input}.rs` | done |
+| T7.2 | `packages/react/src/lib/expr.ts` evaluates conditions over live form values. Rust and TypeScript share one fixture, `fixtures/expr-cases.json`. | `packages/react/src/lib/expr.ts`, `form-renderer.tsx` | done |
 | T7.3 | Dependent options: `Select::new(Post::city_id).options_from(Post::country_id, ..)`.<br>- Options come from the field-options endpoint, called with the parent value.<br>- The client debounces requests and clears stale values.<br>- The server checks `exists` together with the parent scope.<br>- Runs on R4's form store. | `form/fields/select.rs`, `http/handlers/field_options.rs`, `fields/select.tsx` | todo |
 
 ## Acceptance

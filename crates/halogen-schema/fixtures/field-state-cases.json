@@ -1,0 +1,91 @@
+{
+    "description": "Cases that every resolver of a form's field conditions must agree on: the Rust one in halogen (FieldStates::resolve) and the TypeScript one in packages/react/src/lib/expr.ts (resolveFields). Each case resolves the conditions of `fields`, in form order, over the submitted `values`. A field that a condition hides or disables submits nothing, and reads as null. When the conditions settle, `excluded` names the hidden or disabled fields and `required` those whose requiredWhen holds; when they never settle, `unsettled` names the fields whose state the last round changed.",
+    "cases": [
+        {
+            "name": "a field without conditions stays as it is",
+            "fields": [{ "name": "title" }],
+            "values": { "title": "Hello" },
+            "excluded": [],
+            "required": []
+        },
+        {
+            "name": "a hidden field hides the fields that read it",
+            "fields": [
+                { "name": "published" },
+                { "name": "published_at", "visibleWhen": { "op": "isTrue", "field": "published" } },
+                { "name": "notify", "visibleWhen": { "op": "filled", "field": "published_at" } }
+            ],
+            "values": { "published": false, "published_at": "2026-12-02T10:00:00Z", "notify": true },
+            "excluded": ["published_at", "notify"],
+            "required": []
+        },
+        {
+            "name": "a field read after the one that hides it",
+            "fields": [
+                { "name": "notify", "visibleWhen": { "op": "filled", "field": "published_at" } },
+                { "name": "published_at", "visibleWhen": { "op": "isTrue", "field": "published" } },
+                { "name": "published" }
+            ],
+            "values": { "published": false, "published_at": "2026-12-02T10:00:00Z", "notify": true },
+            "excluded": ["notify", "published_at"],
+            "required": []
+        },
+        {
+            "name": "a disabled field reads as null",
+            "fields": [
+                { "name": "locked" },
+                { "name": "slug", "disabledWhen": { "op": "isTrue", "field": "locked" } },
+                { "name": "note", "requiredWhen": { "op": "filled", "field": "slug" } }
+            ],
+            "values": { "locked": true, "slug": "hello", "note": "" },
+            "excluded": ["slug"],
+            "required": []
+        },
+        {
+            "name": "requiredWhen requires a shown field",
+            "fields": [
+                { "name": "published" },
+                { "name": "published_at", "requiredWhen": { "op": "isTrue", "field": "published" } }
+            ],
+            "values": { "published": true },
+            "excluded": [],
+            "required": ["published_at"]
+        },
+        {
+            "name": "requiredWhen may read the field itself",
+            "fields": [{ "name": "title", "requiredWhen": { "op": "filled", "field": "title" } }],
+            "values": { "title": "Hello" },
+            "excluded": [],
+            "required": ["title"]
+        },
+        {
+            "name": "a field hidden while it is filled never settles",
+            "fields": [{ "name": "title", "hiddenWhen": { "op": "filled", "field": "title" } }],
+            "values": { "title": "Hello" },
+            "unsettled": ["title"]
+        },
+        {
+            "name": "a field hidden while it is filled settles when it is empty",
+            "fields": [{ "name": "title", "hiddenWhen": { "op": "filled", "field": "title" } }],
+            "values": { "title": "" },
+            "excluded": [],
+            "required": []
+        },
+        {
+            "name": "a field disabled while it is filled never settles",
+            "fields": [{ "name": "title", "disabledWhen": { "op": "filled", "field": "title" } }],
+            "values": { "title": "Hello" },
+            "unsettled": ["title"]
+        },
+        {
+            "name": "fields that hide each other never settle",
+            "fields": [
+                { "name": "title", "hiddenWhen": { "op": "filled", "field": "body" } },
+                { "name": "body", "visibleWhen": { "op": "filled", "field": "title" } },
+                { "name": "secret", "disabledWhen": { "op": "filled", "field": "title" } }
+            ],
+            "values": { "title": "a", "body": "b", "secret": "c" },
+            "unsettled": ["body", "secret"]
+        }
+    ]
+}

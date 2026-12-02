@@ -1,4 +1,7 @@
-use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle};
+use halogen::form::{
+    Checkbox, DateTimePicker, Form, Grid, Hidden, NumberInput, Operation, Placeholder, Radio, Section, Select,
+    TextInput, Textarea, Toggle, field,
+};
 use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
 
@@ -21,18 +24,43 @@ impl PostResource {
                 .required()
                 .hidden_on(Operation::Edit),
             TextInput::new(Post::title).required().max_length(255),
-            Select::new(Post::status).options(STATUSES).default("draft"),
-            Select::new(Post::tags).options(TAGS).multiple().searchable(),
+            Grid::new().columns(2).schema((
+                Select::new(Post::status).options(STATUSES).default("draft"),
+                Select::new(Post::tags).options(TAGS).multiple().searchable(),
+            )),
             Textarea::new(Post::body)
                 .max_length(5_000)
                 .rows(6)
                 .autosize()
                 .column_span_full(),
-            Toggle::new(Post::published)
-                .on_label("Visible on the site")
-                .off_label("Hidden"),
-            DateTimePicker::new(Post::published_at),
+            Section::new("Publishing")
+                .description("When readers see the post.")
+                .collapsible()
+                .schema((
+                    Toggle::new(Post::published)
+                        .on_label("Visible on the site")
+                        .off_label("Hidden"),
+                    DateTimePicker::new(Post::published_at).visible_when(field(Post::published).is_true()),
+                )),
             DateTimePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
+            NumberInput::new(Post::reading_time)
+                .min(1)
+                .max(600)
+                .helper_text("In minutes."),
+            Checkbox::new(Post::featured).helper_text("Pin the post to the top of the home page."),
+            Radio::new(Post::visibility)
+                .options([
+                    ("public", "Public"),
+                    ("members", "Members only"),
+                    ("private", "Private"),
+                ])
+                .default("public")
+                .inline(),
+            halogen::form::DatePicker::new(Post::starts_on).min_date(laravel::time::civil::date(2020, 1, 1)),
+            Hidden::new(Post::source).default("panel"),
+            Placeholder::new("created_at")
+                .label("Created")
+                .hidden_on(Operation::Create),
         ))
     }
 

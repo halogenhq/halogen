@@ -22,7 +22,7 @@ The parity research against the latest Filament (5.x stable, 6.x in development)
 ## Order
 
 ```
-R0  merge P6/P7/P10 (with the condition-resolution fixes)
+R0  merge P6/P7/P10 with the condition-resolution fixes (done)
 R1 security defaults ─▶ R2 schema contract ─┬─▶ R3 table and testing vocabulary
                                              └─▶ R4 form state and P6 vocabulary
 B   P22 resource scoping, View page ‖ P35 i18n and a11y ‖ P6 rest

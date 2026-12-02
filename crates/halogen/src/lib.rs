@@ -8,10 +8,11 @@ mod panel;
 mod resource;
 mod routes;
 pub mod table;
+pub mod testing;
 
 pub use halogen_macros::resource;
 pub use halogen_schema as schema;
-pub use model_column::{Boolean, DateTime, ModelColumn, Searchable, Ternary, Text};
+pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Ternary, Text};
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{BoxAbility, BoxFuture, BoxRecordAbility, Labels, Resource, TableQuery, decode_key, parse_key};
 
