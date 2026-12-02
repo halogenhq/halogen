@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
-import { resolveForm, UNSETTLED, useFormStore, type FormStore } from '@/lib/form-store';
+import { resolveForm, useFormStore, type FormStore } from '@/lib/form-store';
 import type { AnyComponent, Breakpoints, ResourceRecord } from '@/types';
 
 afterEach(cleanup);
@@ -90,7 +90,7 @@ describe('FormRenderer', () => {
         const code = screen.getByLabelText('Code');
         expect(code.getAttribute('aria-describedby')).toBe('code-error');
         expect(code).toHaveProperty('disabled', true);
-        expect(document.getElementById('code-error')?.textContent).toBe(UNSETTLED);
+        expect(document.getElementById('code-error')?.textContent).toBe("This field's conditions never settle.");
     });
 
     it("shows an entry's value from the record, which the form never submits", () => {

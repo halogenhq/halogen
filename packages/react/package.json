@@ -10,7 +10,7 @@
         "types:check": "tsc --noEmit",
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
-        "check": "oxfmt --check && oxlint --deny-warnings",
+        "check": "oxfmt --check && oxlint --deny-warnings && node scripts/lint-strings.mjs",
         "test": "vitest run"
     },
     "dependencies": {

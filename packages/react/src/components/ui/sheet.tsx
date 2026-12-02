@@ -5,6 +5,7 @@ import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cn } from 'cn';
 
 import { Button } from '@/components/ui/button';
+import { useTranslator } from '@/lib/i18n';
 import { XIcon } from 'lucide-react';
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -38,6 +39,7 @@ function SheetContent({
     side?: 'top' | 'right' | 'bottom' | 'left';
     showCloseButton?: boolean;
 }) {
+    const t = useTranslator();
     return (
         <SheetPortal>
             <SheetOverlay />
@@ -57,7 +59,7 @@ function SheetContent({
                         render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}
                     >
                         <XIcon />
-                        <span className="sr-only">Close</span>
+                        <span className="sr-only">{t('layout.close')}</span>
                     </SheetPrimitive.Close>
                 )}
             </SheetPrimitive.Popup>

@@ -1,4 +1,5 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useTranslator } from '@/lib/i18n';
 import type { Filter } from '@/types';
 
 export type FilterProps = {
@@ -12,7 +13,8 @@ export type FilterOption = { value: string; label: string };
 
 /** A select over a filter's options, with a first choice that doesn't filter. */
 export function FilterSelect({ filter, value, onChange, options }: FilterProps & { options: FilterOption[] }) {
-    const items = [{ value: '', label: stringProp(filter, 'placeholder') ?? 'All' }, ...options];
+    const t = useTranslator();
+    const items = [{ value: '', label: stringProp(filter, 'placeholder') ?? t('table.filters.all') }, ...options];
     const labelOf = (selected: unknown) => items.find((item) => item.value === selected)?.label ?? String(selected);
 
     return (
@@ -22,7 +24,9 @@ export function FilterSelect({ filter, value, onChange, options }: FilterProps &
             onValueChange={(next) => onChange((next as string | null) || undefined)}
         >
             <SelectTrigger aria-label={filter.label} className="w-48">
-                <SelectValue>{(selected) => `${filter.label}: ${labelOf(selected)}`}</SelectValue>
+                <SelectValue>
+                    {(selected) => t('table.filters.indicator', { label: filter.label, value: labelOf(selected) })}
+                </SelectValue>
             </SelectTrigger>
             <SelectContent>
                 {items.map((item) => (

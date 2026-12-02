@@ -5,6 +5,7 @@ import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { LiveRegion } from '@/components/live-region';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useRouteFocus } from '@/hooks/use-route-focus';
+import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
 /** The id of the page's content, which the skip link leads to. Field ids are column names, so it is prefixed. */
@@ -22,6 +23,7 @@ export default function AppLayout({
     children,
 }: LayoutProps & { children: ReactNode }) {
     const { panel } = usePage().props;
+    const t = useTranslator();
     const pageTitle = `${title} · ${panel.brandName}`;
     const heading = useRef<HTMLHeadingElement>(null);
     useRouteFocus(heading, pageTitle);
@@ -38,7 +40,7 @@ export default function AppLayout({
                 }}
                 className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:ring-2 focus:ring-ring"
             >
-                Skip to content
+                {t('layout.skip_to_content')}
             </a>
             <AppSidebar />
             <SidebarInset>

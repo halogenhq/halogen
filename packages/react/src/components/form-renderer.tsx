@@ -13,6 +13,7 @@ import * as toggle from '@/components/fields/toggle';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import type { FieldState } from '@/lib/expr';
 import { descriptionId, errorId, shownComponents, shownFields, type FormStore } from '@/lib/form-store';
+import { useTranslator } from '@/lib/i18n';
 import {
     isBuiltin,
     isEntry,
@@ -209,9 +210,10 @@ function onPage<C extends FieldComponent>(component: C, operation: Operation, re
 }
 
 function UnknownComponent({ name }: { name: string }) {
+    const t = useTranslator();
     return (
         <div role="alert" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-            Unknown component <code className="font-mono text-foreground">{name}</code>
+            {t('forms.unknown_component')} <code className="font-mono text-foreground">{name}</code>
         </div>
     );
 }

@@ -50,6 +50,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tags';
+import { useTranslator } from '@/lib/i18n';
 import { recordKey, recordTitle, recordUrl } from '@/lib/record';
 import type {
     Column,
@@ -95,6 +96,7 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
         props: { panel },
         url,
     } = usePage();
+    const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const key = (record: ResourceRecord) => recordKey(resource, record);
     const allows = (record: ResourceRecord, ability: RecordAbility) => can[key(record)]?.includes(ability) ?? false;
@@ -194,7 +196,7 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                 ),
                 helper.display({
                     id: 'actions',
-                    header: () => <span className="sr-only">Actions</span>,
+                    header: () => <span className="sr-only">{t('table.actions.label')}</span>,
                     enableHiding: false,
                     cell: ({ row }) => {
                         const editable = allows(row.original, 'update');
@@ -216,7 +218,7 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                     },
                 }),
             ]),
-        [resource, base, can, recordUrls, selectable, prefetch],
+        [resource, base, can, recordUrls, selectable, prefetch, t],
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
@@ -260,8 +262,8 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                     <Input
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search"
-                        aria-label="Search"
+                        placeholder={t('table.search')}
+                        aria-label={t('table.search')}
                         className="pl-8"
                     />
                 </div>
@@ -273,7 +275,7 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto" />}>
                         <Columns3Icon />
-                        Columns
+                        {t('table.columns')}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         {table
@@ -366,7 +368,7 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                                     colSpan={table.getVisibleLeafColumns().length}
                                     className="h-24 text-center text-muted-foreground"
                                 >
-                                    No {resource.pluralModelLabel} found.
+                                    {t('table.empty', { label: resource.pluralModelLabel })}
                                 </TableCell>
                             </TableRow>
                         )}
@@ -383,14 +385,16 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                 >
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            Delete {deleting ? recordTitle(resource, deleting.record) : resource.modelLabel}?
+                            {t('table.delete.heading', {
+                                title: deleting ? recordTitle(resource, deleting.record) : resource.modelLabel,
+                            })}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            This {resource.modelLabel} will be permanently deleted.
+                            {t('table.delete.description', { label: resource.modelLabel })}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                         <AlertDialogAction
                             variant="destructive"
                             onClick={() => {
@@ -407,7 +411,7 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                                 setDeleting(null);
                             }}
                         >
-                            Delete
+                            {t('actions.delete')}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -424,12 +428,13 @@ type RowActionsProps = {
 };
 
 function RowActions({ editUrl, onDelete }: RowActionsProps) {
+    const t = useTranslator();
     const trigger = useRef<HTMLButtonElement>(null);
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
                 ref={trigger}
-                render={<Button variant="ghost" size="icon-sm" aria-label="Open actions" />}
+                render={<Button variant="ghost" size="icon-sm" aria-label={t('table.actions.open')} />}
             >
                 <MoreHorizontalIcon />
             </DropdownMenuTrigger>
@@ -437,14 +442,14 @@ function RowActions({ editUrl, onDelete }: RowActionsProps) {
                 {editUrl && (
                     <DropdownMenuItem render={<Link href={editUrl} />}>
                         <PencilIcon />
-                        Edit
+                        {t('actions.edit')}
                     </DropdownMenuItem>
                 )}
                 {editUrl && onDelete && <DropdownMenuSeparator />}
                 {onDelete && (
                     <DropdownMenuItem variant="destructive" onClick={() => onDelete(trigger.current)}>
                         <Trash2Icon />
-                        Delete
+                        {t('actions.delete')}
                     </DropdownMenuItem>
                 )}
             </DropdownMenuContent>
