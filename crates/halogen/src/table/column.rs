@@ -48,7 +48,6 @@ impl Column {
     }
 
     /// Sets a prop only this column type knows about.
-    #[allow(dead_code, reason = "for column types with props of their own")]
     pub(crate) fn prop(&mut self, key: &str, value: impl Into<Value>) {
         self.props.insert(key.to_owned(), value.into());
     }

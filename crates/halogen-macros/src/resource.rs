@@ -128,6 +128,19 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
+    let index_schema = if table_relationships.is_empty() {
+        quote! {
+            let _ = related;
+            ::core::result::Result::Ok(::halogen::Resource::<#user>::schema(self))
+        }
+    } else {
+        quote! {
+            let mut schema = ::halogen::Resource::<#user>::schema(self);
+            #(#filter_relationship_options)*
+            ::core::result::Result::Ok(schema)
+        }
+    };
+
     // A select and a filter on one column share its relationship, which the panel authorizes once.
     let mut all_relationships: Vec<&Relationship> = relationships.iter().collect();
     for relationship in &table_relationships {
@@ -738,13 +751,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     &'a self,
                     related: &'a [&'a str],
                 ) -> ::halogen::BoxFuture<'a, ::halogen::schema::Resource> {
-                    ::std::boxed::Box::pin(async move {
-                        let _ = related;
-                        #[allow(unused_mut)]
-                        let mut schema = ::halogen::Resource::<#user>::schema(self);
-                        #(#filter_relationship_options)*
-                        ::core::result::Result::Ok(schema)
-                    })
+                    ::std::boxed::Box::pin(async move { #index_schema })
                 }
 
                 fn matching_keys<'a>(
