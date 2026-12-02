@@ -1,7 +1,19 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use app::models::User;
 use laravel::testing::prelude::*;
+
+use self::installed_policy::AdminPolicy;
+
+/// The policy that `halogen:install` writes for the skeleton, compiled against the demo's `User`.
+#[path = "fixtures/installed/src/policies/admin.rs"]
+mod installed_policy;
+
+/// `crate::models`, which the installed policy imports `User` from.
+mod models {
+    pub use app::models::User;
+}
 
 /// The files of a new application that the installer reads or edits, with `HalogenServiceProvider`
 /// added to `src/app.rs` as the README says.
@@ -68,8 +80,12 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
     app.command("halogen:install")
         .await
         .assert_successful()
-        .assert_error_output_contains("Created the panel in src/admin/mod.rs.");
-    assert!(exists(&skeleton.0, "src/policies/admin.rs"));
+        .assert_error_output_contains("Created the panel in src/admin/mod.rs.")
+        .assert_error_output_contains("Edit `view_panel` in src/policies/admin.rs");
+    assert_eq!(
+        skeleton.read("src/policies/admin.rs"),
+        include_str!("fixtures/installed/src/policies/admin.rs")
+    );
     assert_eq!(
         skeleton.read("src/policies/mod.rs"),
         "mod admin;\n\npub use admin::AdminPolicy;\n"
@@ -111,4 +127,28 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
         .assert_successful()
         .assert_error_output_contains("Halogen is already installed.");
     assert_eq!(skeleton.read("src/app.rs"), installed);
+}
+
+/// Whether the installed policy lets `user` into the panel of an application whose `APP_ENV` is `env`.
+/// The users come from the test's own application, since `refresh_database` only runs in `testing`.
+async fn lets_in(env: &str, user: &User) -> bool {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("APP_ENV", env)
+        .create()
+        .scope(async || AdminPolicy::view_panel(user))
+        .await
+}
+
+#[laravel::test(app = app::testing::create)]
+async fn the_installed_policy_lets_verified_users_in_only_locally() -> laravel::Result<()> {
+    let verified = User::factory().create().await?;
+    let unverified = User::factory().unverified().create().await?;
+
+    assert!(lets_in("local", &verified).await);
+    assert!(!lets_in("local", &unverified).await);
+    for env in ["production", "staging", "testing"] {
+        assert!(!lets_in(env, &verified).await, "{env}");
+    }
+    Ok(())
 }
