@@ -9,7 +9,7 @@ export default function AuthLayout({ title, description, children }: LayoutProps
     const { panel } = usePage().props;
 
     return (
-        <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6">
+        <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6">
             <Head title={`${title} · ${panel.brandName}`} />
             <div className="flex items-center gap-2 font-semibold">
                 <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -19,11 +19,13 @@ export default function AuthLayout({ title, description, children }: LayoutProps
             </div>
             <Card className="w-full max-w-sm">
                 <CardHeader className="text-center">
-                    <CardTitle className="text-xl">{title}</CardTitle>
+                    <CardTitle className="text-xl">
+                        <h1>{title}</h1>
+                    </CardTitle>
                     {description && <CardDescription>{description}</CardDescription>}
                 </CardHeader>
                 <CardContent>{children}</CardContent>
             </Card>
-        </div>
+        </main>
     );
 }
