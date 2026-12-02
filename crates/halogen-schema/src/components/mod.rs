@@ -1,0 +1,72 @@
+//! The components Halogen ships, one module per component. A module holds the component's typed
+//! props and their tests, and calls `builtin!` to convert them into a [`BuiltinComponent`] and a
+//! [`Component`].
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+#[cfg(test)]
+use ts_rs::TS;
+
+use crate::Component;
+#[cfg(doc)]
+use crate::Form;
+
+macro_rules! builtin {
+    ($ty:ident) => {
+        impl From<$ty> for $crate::BuiltinComponent {
+            fn from(component: $ty) -> Self {
+                Self::$ty(component)
+            }
+        }
+
+        impl From<$ty> for $crate::Component {
+            fn from(component: $ty) -> Self {
+                $crate::BuiltinComponent::$ty(component).into()
+            }
+        }
+    };
+}
+
+mod date_time_picker;
+mod field;
+mod select;
+mod text_input;
+mod textarea;
+mod toggle;
+
+pub use date_time_picker::DateTimePicker;
+pub use field::{ColumnSpan, FieldBase};
+pub use select::{Relationship, Select, SelectOption};
+pub use text_input::{InputMode, TextInput, TextInputType};
+pub use textarea::Textarea;
+pub use toggle::Toggle;
+
+/// A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
+/// [`Form`] carries, and the renderer tells built-ins apart by their `component`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(tag = "component")]
+pub enum BuiltinComponent {
+    TextInput(TextInput),
+    Textarea(Textarea),
+    Select(Select),
+    Toggle(Toggle),
+    DateTimePicker(DateTimePicker),
+}
+
+impl From<BuiltinComponent> for Component {
+    fn from(builtin: BuiltinComponent) -> Self {
+        let Ok(Value::Object(mut props)) = serde_json::to_value(builtin) else {
+            unreachable!("a built-in serializes to an object with string keys");
+        };
+        let Some(Value::String(component)) = props.remove("component") else {
+            unreachable!("a built-in is tagged with its component");
+        };
+        Component { component, props }
+    }
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
+}
