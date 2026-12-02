@@ -282,7 +282,7 @@ async fn users_are_created_with_validation(app: Application) -> laravel::Result<
         }))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/users");
+        .assert_redirect_contains("/edit");
 
     let zed = User::first_where(User::email.eq("zed@example.com"))
         .await?
@@ -328,7 +328,7 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         )
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/users");
+        .assert_redirect_to(format!("/admin/users/{}/edit", other.id));
     app.assert_database_has("users", json!({ "id": other.id, "name": "Renamed" }))
         .await;
     app.assert_database_has(
@@ -389,7 +389,9 @@ async fn passwords_change_only_when_filled(app: Application) -> laravel::Result<
     };
 
     let before = User::find_or_fail(other.id).await?.password;
-    update("").await.assert_redirect_to("/admin/users");
+    update("")
+        .await
+        .assert_redirect_to(format!("/admin/users/{}/edit", other.id));
     let after = User::find_or_fail(other.id).await?.password;
     assert_eq!(
         after.as_ref(),
@@ -401,7 +403,9 @@ async fn passwords_change_only_when_filled(app: Application) -> laravel::Result<
         .await
         .assert_unprocessable()
         .assert_invalid(&["password"]);
-    update("changed123").await.assert_redirect_to("/admin/users");
+    update("changed123")
+        .await
+        .assert_redirect_to(format!("/admin/users/{}/edit", other.id));
     let reloaded = User::find_or_fail(other.id).await?;
     assert!(laravel::hash::check("changed123", reloaded.password.as_ref()).await);
     Ok(())
@@ -681,7 +685,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         )
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(
         Post::find_or_fail(post.id).await?.body,
         None,
@@ -815,7 +819,7 @@ async fn posts_belong_to_the_user_who_writes_them(app: Application) -> laravel::
         .update::<PostResource>(post.id, json!({ "user_id": other.id, "title": "Reassigned" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!(post.title, "Reassigned");
     assert_eq!(post.user_id, author.id, "an edit can't hand the post to someone else");
@@ -862,7 +866,7 @@ async fn forms_carry_their_defaults_and_client_hints(app: Application) -> larave
         }))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     app.assert_database_has("posts", json!({ "title": "From the form", "published": false }))
         .await;
     Ok(())
@@ -899,7 +903,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
         .update::<CategoryResource>("news", json!({ "name": "Latest news", "slug": "news" }))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/categories");
+        .assert_redirect_to("/admin/categories/news/edit");
     app.assert_database_has("categories", json!({ "id": news.id, "name": "Latest news" }))
         .await;
     app.halogen()
@@ -946,7 +950,7 @@ async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) 
             .store::<CategoryResource>(json!({ "name": slug, "slug": slug, "parent_id": parent }))
             .acting_as(&admin)
             .await
-            .assert_redirect_to("/admin/categories");
+            .assert_redirect_contains("/edit");
     }
     app.assert_database_has("categories", json!({ "slug": "child", "parent_id": news.id }))
         .await;
