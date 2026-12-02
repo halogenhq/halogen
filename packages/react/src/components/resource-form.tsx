@@ -29,7 +29,7 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
                 <FormRenderer store={store} resourceUrl={base} optionLabels={optionLabels} />
                 <div className="flex gap-2">
                     <Button type="submit" disabled={store.processing}>
-                        {record ? 'Save changes' : `Create ${resource.modelLabel}`}
+                        {record ? 'Save changes' : 'Create'}
                     </Button>
                     <Button variant="outline" render={<Link href={base} />}>
                         Cancel
