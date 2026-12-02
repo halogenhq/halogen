@@ -2,7 +2,7 @@
 mod support;
 
 use halogen::entries::TextEntry;
-use halogen::form::{Checkbox, DateTimePicker, Form, Radio, Select, TextInput, Textarea, Toggle};
+use halogen::form::{Checkbox, DatePicker, DateTimePicker, Form, Radio, Select, TextInput, Textarea, Toggle};
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::{Color, Icon};
 use laravel::hash::PasswordHash;
@@ -74,6 +74,9 @@ fn main() {
         Checkbox::new(Post::published).declined(),
         Radio::new(Post::published).boolean().descriptions([(true, "Shown")]).default(true),
         Radio::new(Post::status).options([("draft", "Draft")]).descriptions([("draft", "Hidden")]),
+        DatePicker::new(Post::starts_on).min_date(civil::date(2026, 1, 1)).max_date(civil::date(2026, 12, 31)),
+        DatePicker::new(Post::created_at).default(civil::date(2026, 1, 1)),
+        DateTimePicker::new(Post::published_at).min_date(civil::date(2026, 1, 1)),
     ));
     let _ = Table::<Post>::new()
         .columns((

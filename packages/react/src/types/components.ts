@@ -15,7 +15,6 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     DateTimePicker: true,
     Checkbox: true,
     Radio: true,
-    DatePicker: true,
     Hidden: true,
     TextEntry: true,
     Section: true,

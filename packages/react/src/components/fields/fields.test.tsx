@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxField } from '@/components/fields/checkbox';
-import { DatePickerField } from '@/components/fields/date-picker';
 import { DateTimePickerField } from '@/components/fields/date-time-picker';
 import { RadioField } from '@/components/fields/radio';
 import { SelectField } from '@/components/fields/select';
@@ -195,18 +194,6 @@ describe('CheckboxField', () => {
     });
 });
 
-describe('DatePickerField', () => {
-    it('shows the date and writes it, or null when empty', () => {
-        const { onChange } = controlled('2026-12-02', (props) => <DatePickerField component={base} {...props} />);
-        const input = screen.getByLabelText('Title');
-        expect(input).toHaveProperty('value', '2026-12-02');
-        fireEvent.change(input, { target: { value: '2026-12-03' } });
-        expect(onChange).toHaveBeenLastCalledWith('2026-12-03');
-        fireEvent.change(input, { target: { value: '' } });
-        expect(onChange).toHaveBeenLastCalledWith(null);
-    });
-});
-
 describe('DateTimePickerField', () => {
     // Seconds other than `00`, which the input's value would leave out.
     const local = '2026-12-02T10:30:15';
@@ -232,15 +219,33 @@ describe('DateTimePickerField', () => {
         expect(input).toHaveProperty('value', '2027-01-05T08:00:30');
     });
 
-    it('writes a date without a time as it is', () => {
-        const component = { ...base, withoutTime: true };
+    it('writes a date without a time as it is, or null when empty, within its bounds', () => {
+        const component = { ...base, withoutTime: true, minDate: '2026-01-01', maxDate: '2026-12-31' };
         const { onChange } = controlled('2026-12-02', (props) => (
             <DateTimePickerField component={component} {...props} />
         ));
         const input = screen.getByLabelText('Title');
+        expect(input.getAttribute('type')).toBe('date');
+        expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual(['2026-01-01', '2026-12-31']);
         expect(input).toHaveProperty('value', '2026-12-02');
         fireEvent.change(input, { target: { value: '2026-12-04' } });
         expect(onChange).toHaveBeenLastCalledWith('2026-12-04');
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('bounds an instant by the start and the end of its dates in UTC, in local time', () => {
+        const component = { ...base, minDate: '2026-01-01', maxDate: '2026-12-31' };
+        controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        const local = (instant: string) => {
+            const date = new Date(instant);
+            return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+        };
+        expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([
+            local('2026-01-01T00:00:00Z'),
+            local('2026-12-31T23:59:59Z'),
+        ]);
     });
 });
 

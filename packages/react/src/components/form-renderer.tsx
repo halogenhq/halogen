@@ -1,7 +1,6 @@
 import { cn } from 'cn';
 import * as textEntry from '@/components/entries/text-entry';
 import * as checkbox from '@/components/fields/checkbox';
-import * as datePicker from '@/components/fields/date-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import * as grid from '@/components/fields/grid';
 import * as radio from '@/components/fields/radio';
@@ -181,8 +180,6 @@ function BuiltinField({
             return <checkbox.CheckboxField component={component} {...props} />;
         case 'Radio':
             return <radio.RadioField component={component} {...props} />;
-        case 'DatePicker':
-            return <datePicker.DatePickerField component={component} {...props} />;
         default:
             return unreachable(component);
     }

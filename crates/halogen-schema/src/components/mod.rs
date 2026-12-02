@@ -46,7 +46,6 @@ macro_rules! builtin_column {
 
 mod checkbox;
 mod column;
-mod date_picker;
 mod date_time_picker;
 mod field;
 mod grid;
@@ -64,7 +63,6 @@ mod toggle;
 
 pub use checkbox::Checkbox;
 pub use column::{ColumnBase, ValueColor};
-pub use date_picker::DatePicker;
 pub use date_time_picker::DateTimePicker;
 pub use field::{ColumnSpan, FieldBase};
 pub use grid::Grid;
@@ -96,7 +94,6 @@ pub enum BuiltinComponent {
     DateTimePicker(DateTimePicker),
     Checkbox(Checkbox),
     Radio(Radio),
-    DatePicker(DatePicker),
     Hidden(Hidden),
     TextEntry(TextEntry),
     Section(Section),
