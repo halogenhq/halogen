@@ -35,6 +35,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
 5. Committed scenarios live in `examples/demo/e2e/`, and each says at its top which data it expects:
    - `posts-table.mjs` covers the Posts table, on a fresh database seeded with `examples/demo/e2e/seed.sql` after `migrate:fresh --seed`. It deletes records, so reseed before running it again.
    - `reactivity.mjs` covers the field conditions of the Post form, after `migrate:fresh --seed`.
+   - `dependent-options.mjs` covers the Post form's subcategory, whose options follow the chosen category, on the create and edit pages, after `migrate:fresh --seed`.
    - `list-visits.mjs` covers the icon chunks, the table's partial reloads and cache-tag invalidation, after `migrate:fresh --seed`.
    - `passwords.mjs` covers the User form's password input across a server error and saves, after `migrate:fresh --seed`.
    - `responsive-grid.mjs` covers the Post form's responsive grid at widths on both sides of `md`, after `migrate:fresh --seed`.

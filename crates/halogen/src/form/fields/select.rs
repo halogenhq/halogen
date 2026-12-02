@@ -1,12 +1,19 @@
+use std::fmt;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
+use laravel::time::{Timestamp, civil};
+use laravel::validation::InvalidInput;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use crate::form::{Field, FormValue, List, field};
+use crate::BoxFuture;
+use crate::form::rules::attribute;
+use crate::form::{Field, Form, FormValue, List, Operation, field};
 use crate::model_column::ModelColumn;
 use crate::schema::{self, SelectOption};
+use crate::table::option_text;
 
 /// A choice among options, bound to a column of type `V` that a form can write (see [`FormValue`])
 /// and that serializes. On a list column, such as `Json<Vec<String>>`, it chooses several.
@@ -14,6 +21,10 @@ use crate::schema::{self, SelectOption};
 /// ```ignore
 /// Select::new(Post::status).options([("draft", "Draft"), ("published", "Published")]).required()
 /// Select::new(Post::tags).options([("rust", "Rust"), ("php", "PHP")]).multiple().searchable()
+/// Select::new(Post::city_id).options_from(Post::country_id, |country: i64| async move {
+///     let cities = City::query().filter(City::country_id.eq(country)).get().await?;
+///     Ok(cities.into_iter().map(|city| (city.id, city.name)))
+/// })
 /// ```
 pub struct Select<M, V> {
     pub(super) field: Field,
@@ -66,7 +77,7 @@ impl<M, V: FormValue> Select<M, V> {
             "the `{name}` select gets its options from its relationship"
         );
         assert!(
-            self.options.is_empty(),
+            self.options.is_empty() && self.field.options_from().is_none(),
             "the options of the `{name}` select are already set"
         );
         for (value, label) in options {
@@ -96,6 +107,78 @@ impl<M, V: FormValue> Select<M, V> {
         }
         let values = self.options.iter().map(|option| option.value.clone()).collect();
         self.field.rules_mut().one_of_options(values, self.multiple);
+        self
+    }
+
+    /// Gets the options from the value of another field of the form, `parent`, such as the cities of
+    /// the chosen country: `options` returns them as `(value, label)` pairs for the parent's value,
+    /// as [`options`](Self::options) takes them. It runs on the server, so it may query the database.
+    ///
+    /// The page loads the options from the panel's field-options endpoint, and again a moment after
+    /// the parent's value changes, which drops a choice that the new options don't include. A parent
+    /// without a value, such as `null` or empty text, has no options, and `options` isn't called.
+    ///
+    /// A write may only choose among the options of the parent's value that it writes, or on an edit
+    /// that leaves the parent out, of the record's: any other value is a field error, and nothing is
+    /// written. An edit may keep the choice and the parent that the record holds.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set, when the select is a relationship's, or when `parent` is
+    /// the select's own column, so that the panel fails to boot.
+    #[track_caller]
+    pub fn options_from<C, F, Fut, I, O, L>(mut self, parent: C, options: F) -> Self
+    where
+        C: ModelColumn<M>,
+        C::Value: ParentValue,
+        F: Fn(<C::Value as ParentValue>::Value) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let name = self.field.name();
+        assert!(
+            self.relationship.is_none(),
+            "the `{name}` select gets its options from its relationship"
+        );
+        assert!(
+            self.options.is_empty() && self.field.options_from().is_none(),
+            "the options of the `{name}` select are already set"
+        );
+        assert_ne!(
+            parent.name(),
+            name,
+            "the options of the `{name}` select can't depend on the select itself"
+        );
+        let load = move |parent: Value| -> BoxFuture<'static, Vec<SelectOption>> {
+            let Some(parent) = parent_value::<C::Value>(parent) else {
+                return Box::pin(async { Ok(Vec::new()) });
+            };
+            let options = options(parent);
+            Box::pin(async move {
+                options
+                    .await?
+                    .into_iter()
+                    .map(|(value, label)| {
+                        let value = serde_json::to_value(value).ok().and_then(as_text).ok_or_else(|| {
+                            laravel::abort_with(
+                                500,
+                                format!("an option of the `{name}` select must serialize to a string or a number"),
+                            )
+                        })?;
+                        Ok(SelectOption {
+                            value,
+                            label: label.into(),
+                        })
+                    })
+                    .collect()
+            })
+        };
+        self.field.set_options_from(OptionsFrom {
+            parent: parent.name(),
+            load: Arc::new(load),
+        });
         self
     }
 
@@ -151,11 +234,160 @@ impl<M, V> Select<M, V> {
             relationship: self.relationship.map(|title| schema::Relationship {
                 title_attribute: title.into(),
             }),
+            options_from: self.field.options_from().map(|options| options.parent.into()),
         }
     }
 }
 
 field!(Select<V>);
+
+/// A column type that a select's options can depend on (see [`Select::options_from`]), and the
+/// type of the value that the options are loaded for: a nullable column's is the type inside the
+/// `Option`, since a parent without a value has no options.
+#[diagnostic::on_unimplemented(
+    message = "a select's options can't depend on a column of type `{Self}`",
+    label = "this column can't be the parent of a select's options",
+    note = "`Select::options_from` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one"
+)]
+pub trait ParentValue: FormValue {
+    type Value;
+
+    /// The value that the options are loaded for, or `None` when the input has no value, such as
+    /// empty text.
+    fn filled(input: Self::Input) -> Option<Self::Value>;
+}
+
+impl ParentValue for String {
+    type Value = String;
+
+    fn filled(input: String) -> Option<String> {
+        (!input.is_empty()).then_some(input)
+    }
+}
+
+macro_rules! parent_values {
+    ($($ty:ty),* $(,)?) => {
+        $(impl ParentValue for $ty {
+            type Value = $ty;
+
+            fn filled(input: $ty) -> Option<$ty> {
+                Some(input)
+            }
+        })*
+    };
+}
+
+parent_values!(bool, i16, i32, i64, f32, f64, Timestamp, civil::Date);
+
+impl<T: ParentValue> ParentValue for Option<T> {
+    type Value = T::Value;
+
+    fn filled(input: Option<T::Input>) -> Option<T::Value> {
+        input.and_then(T::filled)
+    }
+}
+
+/// The value of a parent's input that the options are loaded for. The field-options endpoint gets
+/// it as text from the query string, which may be the JSON of a boolean or a number that the column
+/// doesn't take as text.
+fn parent_value<T: ParentValue>(value: Value) -> Option<T::Value> {
+    let input = match value {
+        Value::String(text) => {
+            T::decode(Value::String(text.clone())).or_else(|| T::decode(serde_json::from_str(&text).ok()?))
+        }
+        value => T::decode(value),
+    };
+    T::filled(input?)
+}
+
+type LoadFn = dyn Fn(Value) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
+
+/// The options of a select that depend on the value of another field, its parent.
+#[derive(Clone)]
+pub(crate) struct OptionsFrom {
+    parent: &'static str,
+    load: Arc<LoadFn>,
+}
+
+impl fmt::Debug for OptionsFrom {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OptionsFrom")
+            .field("parent", &self.parent)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<M: 'static> Form<M> {
+    /// The options of the select on `field` for the value `parent` of the field they depend on (see
+    /// [`Select::options_from`]), which the field-options endpoint serves. `None` when `field` isn't
+    /// such a select.
+    pub async fn dependent_options(&self, field: &str, parent: Value) -> laravel::Result<Option<Vec<SelectOption>>> {
+        let options = self
+            .fields()
+            .find(|candidate| candidate.name() == field)
+            .and_then(Field::options_from);
+        match options {
+            Some(options) => Ok(Some((options.load)(parent).await?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Checks that each select whose options depend on another field chooses among the options of
+    /// that field's value: its value in `input`, the values that `operation` writes, or else on an
+    /// edit, in `record`, the record being edited. A select that the input doesn't write, or writes
+    /// no value, isn't checked, and neither is an edit that keeps both the choice and the parent that
+    /// `record` holds.
+    ///
+    /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
+    /// the field.
+    pub(crate) async fn check_dependent_options(
+        &self,
+        operation: Operation,
+        input: &Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+    ) -> laravel::Result<()> {
+        let stored = |name: &str| match operation {
+            Operation::Create => None,
+            Operation::Edit | Operation::View => record.and_then(|record| record.get(name)),
+        };
+        let kept = |name: &str, value: &Value| stored(name).is_some_and(|stored| texts(stored) == texts(value));
+        let mut errors = InvalidInput::new();
+        for field in self.fields() {
+            let (Some(options), Some(value)) = (field.options_from(), input.get(field.name())) else {
+                continue;
+            };
+            let chosen = texts(value);
+            if chosen.is_empty() {
+                continue;
+            }
+            let parent = input
+                .get(options.parent)
+                .or_else(|| stored(options.parent))
+                .cloned()
+                .unwrap_or(Value::Null);
+            if kept(field.name(), value) && kept(options.parent, &parent) {
+                continue;
+            }
+            let offered = (options.load)(parent).await?;
+            if chosen
+                .iter()
+                .any(|value| offered.iter().all(|option| option.value != *value))
+            {
+                let label = attribute(&field.label());
+                errors.add(field.name(), format!("The selected {label} is invalid."));
+            }
+        }
+        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+    }
+}
+
+/// The options that a select's value chooses, as text: one, none for `null`, or a list's.
+fn texts(value: &Value) -> Vec<String> {
+    match value {
+        Value::Array(items) => items.iter().filter_map(option_text).collect(),
+        value => option_text(value).into_iter().collect(),
+    }
+}
 
 /// A value as the browser sends it: a string, or a number as text.
 pub(super) fn as_text(value: Value) -> Option<String> {
@@ -355,5 +587,148 @@ mod tests {
         );
         assert_eq!(errors(tags(), json!("rust")).len(), 1);
         assert_eq!(errors(tags().required(), json!([])), ["The tags field is required."]);
+    }
+
+    const COUNTRY: Column<Option<i64>> = Column("country_id", PhantomData);
+    const CITY: Column<Option<i64>> = Column("city_id", PhantomData);
+
+    fn city() -> Select<Post, Option<i64>> {
+        Select::new(CITY).options_from(COUNTRY, |country: i64| async move {
+            let cities = match country {
+                1 => vec![(10, "Paris"), (11, "Lyon")],
+                2 => vec![(20, "Berlin")],
+                _ => Vec::new(),
+            };
+            Ok(cities)
+        })
+    }
+
+    fn options(form: &Form<Post>, field: &str, parent: Value) -> Option<Vec<(String, String)>> {
+        let options = ready(form.dependent_options(field, parent)).unwrap()?;
+        Some(options.into_iter().map(|option| (option.value, option.label)).collect())
+    }
+
+    #[test]
+    fn dependent_options_are_those_of_the_parents_value() {
+        let form = Form::<Post>::new().components((city(),));
+        let berlin = Some(vec![("20".into(), "Berlin".into())]);
+        assert_eq!(options(&form, "city_id", json!(2)), berlin);
+        // The endpoint passes the value as the query string's text.
+        assert_eq!(options(&form, "city_id", json!("2")), berlin);
+        assert_eq!(options(&form, "city_id", json!(1)).unwrap().len(), 2);
+        assert_eq!(options(&form, "city_id", Value::Null), Some(Vec::new()));
+        assert_eq!(options(&form, "city_id", json!("x")), Some(Vec::new()));
+        assert_eq!(options(&form, "country_id", json!(1)), None);
+
+        let schema = schema(city());
+        assert_eq!(schema["optionsFrom"], "country_id");
+        assert!(schema.get("options").is_none());
+        assert!(self::schema(status()).get("optionsFrom").is_none());
+    }
+
+    #[test]
+    fn a_parent_decodes_as_its_column() {
+        assert_eq!(parent_value::<bool>(json!("true")), Some(true));
+        assert_eq!(parent_value::<Option<i32>>(json!("7")), Some(7));
+        assert_eq!(parent_value::<String>(json!("42")), Some("42".to_owned()));
+        assert_eq!(parent_value::<Option<String>>(json!("")), None);
+        assert_eq!(parent_value::<Option<String>>(Value::Null), None);
+    }
+
+    /// The errors of a write of `input` with the form of `city`, on `record` when an edit.
+    fn dependent_errors(input: Value, record: Option<Value>) -> Vec<String> {
+        let form = Form::<Post>::new().components((city(),));
+        let (Value::Object(input), record) = (
+            input,
+            record.map(|record| match record {
+                Value::Object(record) => record,
+                _ => unreachable!(),
+            }),
+        ) else {
+            unreachable!()
+        };
+        let operation = if record.is_some() {
+            Operation::Edit
+        } else {
+            Operation::Create
+        };
+        match ready(form.check_dependent_options(operation, &input, record.as_ref())) {
+            Ok(()) => Vec::new(),
+            Err(error) => error
+                .downcast_ref::<InvalidInput>()
+                .expect("an error bag")
+                .errors()
+                .values()
+                .flatten()
+                .cloned()
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn a_dependent_choice_must_be_an_option_of_the_parent() {
+        assert!(dependent_errors(json!({ "country_id": 1, "city_id": "11" }), None).is_empty());
+        assert!(dependent_errors(json!({ "country_id": "2", "city_id": 20 }), None).is_empty());
+        assert!(dependent_errors(json!({ "country_id": 1, "city_id": null }), None).is_empty());
+        assert_eq!(
+            dependent_errors(json!({ "country_id": 1, "city_id": "20" }), None),
+            ["The selected city id is invalid."]
+        );
+        assert_eq!(
+            dependent_errors(json!({ "city_id": "20" }), None),
+            ["The selected city id is invalid."]
+        );
+
+        // An edit reads the parent from the record when the input leaves it out.
+        let record = || Some(json!({ "country_id": 2, "city_id": 20 }));
+        assert!(dependent_errors(json!({ "city_id": "20" }), record()).is_empty());
+        assert_eq!(dependent_errors(json!({ "city_id": "10" }), record()).len(), 1);
+        assert_eq!(
+            dependent_errors(json!({ "country_id": 1, "city_id": "20" }), record()).len(),
+            1
+        );
+        // It may keep a choice that the parent no longer offers, as long as it keeps the parent too.
+        let moved = || Some(json!({ "country_id": 3, "city_id": 20 }));
+        assert!(dependent_errors(json!({ "country_id": 3, "city_id": "20" }), moved()).is_empty());
+        assert_eq!(
+            dependent_errors(json!({ "country_id": 2, "city_id": "21" }), moved()).len(),
+            1
+        );
+    }
+
+    #[test]
+    fn a_multiple_dependent_select_chooses_among_the_options() {
+        let list = Column::<Json<Vec<String>>>("cities", PhantomData);
+        let form = Form::<Post>::new().components((Select::new(list)
+            .options_from(Post::TITLE, |title: String| async move {
+                Ok([("a", "A"), ("b", "B")].into_iter().filter(move |_| title == "ab"))
+            }),));
+        let check = |input: Value| {
+            let Value::Object(input) = input else { unreachable!() };
+            ready(form.check_dependent_options(Operation::Create, &input, None)).is_ok()
+        };
+        assert!(check(json!({ "title": "ab", "cities": ["a", "b"] })));
+        assert!(check(json!({ "title": "cd", "cities": [] })));
+        assert!(!check(json!({ "title": "ab", "cities": ["a", "c"] })));
+        assert!(!check(json!({ "title": "cd", "cities": ["a"] })));
+    }
+
+    #[test]
+    #[should_panic(expected = "the `id` select gets its options from its relationship")]
+    fn a_relationship_has_no_dependent_options() {
+        let _ = Select::<Post, _>::relationship(Post::ID, Post::TITLE)
+            .options_from(Post::VIEWS, |_| async { Ok([(1, "One")]) });
+    }
+
+    #[test]
+    #[should_panic(expected = "the options of the `city_id` select are already set")]
+    fn dependent_options_replace_no_options() {
+        let _ = city().options([(10, "Paris")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the options of the `city_id` select can't depend on the select itself")]
+    fn dependent_options_depend_on_another_field() {
+        let _ = Select::<Post, _>::new(CITY).options_from(CITY, |_| async { Ok([(1, "One")]) });
     }
 }

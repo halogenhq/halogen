@@ -15,7 +15,7 @@ pub use fields::date_time_picker::{DatePicker, DateTimePicker};
 pub use fields::hidden::Hidden;
 pub use fields::radio::Radio;
 pub use fields::relation::{OPTIONS_LIMIT, option_of};
-pub use fields::select::Select;
+pub use fields::select::{ParentValue, Select};
 pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
 pub use fields::textarea::Textarea;
 pub use fields::toggle::Toggle;

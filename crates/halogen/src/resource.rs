@@ -79,6 +79,15 @@ pub trait Resource<U>: Send + Sync + 'static {
         value: &'a Value,
     ) -> BoxFuture<'a, Option<schema::SelectOption>>;
 
+    /// The options of the select on `field` whose options depend on another field, for that
+    /// field's value `parent` (see [`Select::options_from`](crate::form::Select::options_from)).
+    /// None when `field` isn't such a select.
+    fn dependent_options<'a>(
+        &'a self,
+        field: &'a str,
+        parent: Value,
+    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
+
     /// This resource's records as the options of another resource's relationship: at most `limit`
     /// of those in the user's query scope whose `title` column contains `search`, ordered by it,
     /// each labelled by it. `title` is a column of this resource's model.

@@ -11,7 +11,7 @@ use laravel::validation::{Rule, Rules};
 
 use crate::admin::actions::{ChangeAuthor, Publish, open_original};
 use crate::jobs::NotePostSaved;
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Category, Post, PostPolicy, User};
 
 /// The most drafts one user may hold. A create past it halts with a toast.
 pub const MAX_DRAFTS: u64 = 20;
@@ -152,6 +152,17 @@ impl PostResource {
             .label("Words")
             .hidden_on(Operation::Create),
         ))
+        .components((Grid::new()
+            .columns(Breakpoints {
+                md: Some(2),
+                ..Breakpoints::default()
+            })
+            .schema((
+                Select::relationship(Post::category_id, Category::name).label("Category"),
+                Select::new(Post::subcategory_id)
+                    .label("Subcategory")
+                    .options_from(Post::category_id, subcategories),
+            )),))
     }
 
     /// The policy sees a post as it was before the write, so it can't stop a user from writing
@@ -207,6 +218,16 @@ impl PostResource {
             .add::<Publish>()
             .group(ActionGroup::new().add::<ChangeAuthor>().add_url(open_original()))
     }
+}
+
+/// The children of the post's category, which its subcategory is one of.
+async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<Item = (i64, String)>> {
+    let children = Category::query()
+        .filter(Category::parent_id.eq(category))
+        .order_by(Category::name.asc())
+        .get()
+        .await?;
+    Ok(children.into_iter().map(|child| (child.id, child.name)))
 }
 
 async fn unique_slug(post: &Post) -> laravel::Result<()> {
