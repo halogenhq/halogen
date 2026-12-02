@@ -1,1 +1,1 @@
-import{s as e}from"../app-CYM9UQDh.js";var t={name:`zodiac-taurus`,size:24,node:[[`circle`,{cx:`12`,cy:`15`,r:`6`,key:`lhqcmb`}],[`path`,{d:`M18 3A6 6 0 0 1 6 3`,key:`1p399e`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
+import{s as e}from"../app-C12qTHwh.js";var t={name:`zodiac-taurus`,size:24,node:[[`circle`,{cx:`12`,cy:`15`,r:`6`,key:`lhqcmb`}],[`path`,{d:`M18 3A6 6 0 0 1 6 3`,key:`1p399e`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

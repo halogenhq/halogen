@@ -1,1 +1,1 @@
-import{s as e}from"../app-CYM9UQDh.js";var t={name:`chevrons-to-axis-horizontal`,size:24,node:[[`path`,{d:`m16 21-4-4-4 4`,key:`a0jzry`}],[`path`,{d:`m16 3-4 4-4-4`,key:`agigjy`}],[`path`,{d:`M22 12H2`,key:`v4uh5a`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
+import{s as e}from"../app-C12qTHwh.js";var t={name:`chevrons-to-axis-horizontal`,size:24,node:[[`path`,{d:`m16 21-4-4-4 4`,key:`a0jzry`}],[`path`,{d:`m16 3-4 4-4-4`,key:`agigjy`}],[`path`,{d:`M22 12H2`,key:`v4uh5a`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
