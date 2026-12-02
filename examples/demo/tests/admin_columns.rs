@@ -67,3 +67,20 @@ async fn a_column_the_policy_denies_leaves_the_page(app: Application) -> laravel
     index.has("records.data.0.title").missing("records.data.0.cost");
     Ok(())
 }
+
+#[laravel::test]
+async fn a_column_carries_its_description_to_the_page(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+    create!(Post::factory() { user: &author, canonical_url: "https://example.com/first" }).await?;
+
+    let index = app
+        .halogen()
+        .index::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let title = column(&index, "title").expect("the title column");
+    assert_eq!(title["description"], json!("canonical_url"));
+    index.equals("records.data.0.canonical_url", "https://example.com/first");
+    Ok(())
+}

@@ -2234,6 +2234,12 @@ impl Projection {
                     .iter()
                     .cloned()
                     .chain(shown.iter().map(|name| ::std::string::String::from(*name)))
+                    .chain(
+                        table
+                            .iter_columns()
+                            .filter_map(::halogen::table::Column::description)
+                            .map(::std::string::String::from),
+                    )
                     .collect();
             },
             index_row_of: quote!({

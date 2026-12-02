@@ -29,6 +29,8 @@ pub struct Column {
     visible_when: Option<Arc<dyn Any + Send + Sync>>,
     /// The model columns that a sort by this column orders by, when they aren't the column itself.
     sort_columns: Vec<&'static str>,
+    /// The model column whose value shows below the column's own.
+    description: Option<&'static str>,
 }
 
 /// Where a column's value comes from.
@@ -79,6 +81,7 @@ impl Column {
             hidden: false,
             visible_when: None,
             sort_columns: Vec::new(),
+            description: None,
         }
     }
 
@@ -120,6 +123,12 @@ impl Column {
         } else {
             self.sort_columns.clone()
         }
+    }
+
+    /// The model column whose value the column shows below its own, which the list's records carry
+    /// too.
+    pub fn description(&self) -> Option<&'static str> {
+        self.description
     }
 
     pub(crate) fn base(&self) -> schema::ColumnBase {
@@ -225,6 +234,10 @@ impl Column {
 
     pub(crate) fn set_header_tooltip(&mut self, tooltip: String) {
         self.header_tooltip = Some(tooltip);
+    }
+
+    pub(crate) fn set_description(&mut self, column: &'static str) {
+        self.description = Some(column);
     }
 
     pub(crate) fn set_hidden(&mut self) {

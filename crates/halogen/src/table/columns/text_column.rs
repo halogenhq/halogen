@@ -427,6 +427,7 @@ impl<M, V, S> TextColumn<M, V, S> {
 
     /// Shows the record's value of `column` below the value, smaller and muted.
     pub fn description<C: ModelColumn<M>>(mut self, column: C) -> Self {
+        self.column.set_description(column.name());
         self.builtin.description = Some(column.name().into());
         self
     }

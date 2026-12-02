@@ -176,7 +176,10 @@ impl PostResource {
         table
             .columns((
                 TextColumn::new(Post::id).label("ID").sortable().toggleable(),
-                TextColumn::new(Post::title).sortable().searchable(),
+                TextColumn::new(Post::title)
+                    .description(Post::canonical_url)
+                    .sortable()
+                    .searchable(),
                 TextColumn::new(Post::slug).toggleable(),
                 IconColumn::new(Post::published).boolean(),
                 TextColumn::new(Post::published_at).date_time(),

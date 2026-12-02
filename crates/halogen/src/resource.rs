@@ -297,10 +297,13 @@ pub fn version_token(column: Option<Value>, projected: &Value) -> Value {
     })
 }
 
-/// The attributes that the list page receives of each record: its route key, its title and the
-/// table's columns.
+/// The attributes that the list page receives of each record: its route key, its title, and the
+/// table's columns with the columns of their descriptions.
 pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
-    let columns = schema.table.columns.iter().map(|column| column.name.clone());
+    let columns = schema.table.columns.iter().flat_map(|column| {
+        let description = column.props.get("description").and_then(Value::as_str);
+        std::iter::once(column.name.clone()).chain(description.map(Into::into))
+    });
     unique(record_keys(schema).chain(columns))
 }
 
@@ -562,7 +565,10 @@ mod tests {
             Grid::new().schema((Textarea::new(Post::BODY), TextEntry::new(Post::CREATED_AT))),
             TextEntry::state("notice", |_| "Shown as it is."),
         ));
-        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE), TextColumn::new(Post::ID)));
+        let table = Table::<Post>::new().columns((
+            TextColumn::new(Post::TITLE).description(Post::BODY),
+            TextColumn::new(Post::ID),
+        ));
         schema::Resource {
             v: schema::Version,
             slug: "posts".into(),
@@ -577,9 +583,12 @@ mod tests {
     }
 
     #[test]
-    fn the_list_receives_the_key_the_title_and_the_table_columns() {
-        assert_eq!(index_attributes(&post_schema(None)), ["id", "title"]);
-        assert_eq!(index_attributes(&post_schema(Some("slug"))), ["id", "slug", "title"]);
+    fn the_list_receives_the_key_the_title_and_the_table_columns_with_their_descriptions() {
+        assert_eq!(index_attributes(&post_schema(None)), ["id", "title", "body"]);
+        assert_eq!(
+            index_attributes(&post_schema(Some("slug"))),
+            ["id", "slug", "title", "body"]
+        );
     }
 
     #[test]

@@ -35,7 +35,8 @@ pub fn bound_columns(model: &Path, form: &syn::ImplItemFn) -> BoundColumns {
 /// What `table()` passes to `columns(..)`: what the list page shows. A filter binds a column too,
 /// but the page receives no value of it.
 pub struct ShownColumns {
-    /// The model's columns, in order and without repeats.
+    /// The model's columns, in order and without repeats, with those that a column shows as its
+    /// description, as in `TextColumn::new(Post::title).description(Post::body)`.
     pub columns: Vec<Ident>,
     /// The relation columns, in order and without repeats.
     pub relations: Vec<RelationColumn>,
@@ -246,10 +247,13 @@ impl<'ast> Visit<'ast> for Shown<'_> {
                 finder: Finder::new(self.model),
                 found: Vec::new(),
             };
+            let mut descriptions = Descriptions(Finder::new(self.model));
             for argument in &call.args {
                 finder.visit_expr(argument);
                 relations.visit_expr(argument);
+                descriptions.visit_expr(argument);
             }
+            finder.found.columns.extend(descriptions.0.found.columns);
             for column in finder.found.columns {
                 if !self.shown.columns.contains(&column) {
                     self.shown.columns.push(column);
@@ -260,6 +264,23 @@ impl<'ast> Visit<'ast> for Shown<'_> {
                     self.shown.relations.push(relation);
                 }
             }
+        }
+        visit::visit_expr_method_call(self, call);
+    }
+
+    fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
+}
+
+/// The columns that the `description(..)` calls of a `columns(..)` call's arguments show.
+struct Descriptions<'a>(Finder<'a>);
+
+impl<'ast> Visit<'ast> for Descriptions<'_> {
+    fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
+        if call.method == "description"
+            && let Some(column) = self.0.column(call.args.first())
+            && !self.0.found.columns.contains(column)
+        {
+            self.0.found.columns.push(column.clone());
         }
         visit::visit_expr_method_call(self, call);
     }
