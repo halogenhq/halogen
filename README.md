@@ -302,7 +302,7 @@ Every filter also has `name`, the key it reads as `filter[name]` in the URL, and
 
 Tables page by number, with a total, and offer 10, 25, 50 or 100 rows per page. Call `.cursor_paginate()` on the table for previous and next pages only, which stay fast on large tables and never count the rows. In a cursor-paginated table, make only columns that never hold `NULL` sortable.
 
-A list with searchable columns has a search box over them, and every list has a bulk delete that checks the policy's `delete` for each selected record.
+A list with searchable columns has a search box over them, and a list without any has none. The search splits into words, and a record matches when each word, or each `"quoted phrase"`, is in one of those columns, so "rust release" finds "Release notes for Rust"; `.split_search_terms(false)` on the table searches for the whole text instead. `.searchable((Post::id, Post::slug))` on the table searches more columns, shown or not: a text column for the words it contains, and any other column for a word that decodes as its type and equals its value, such as a post's ID. Every list has a bulk delete that checks the policy's `delete` for each selected record.
 
 ## What Halogen doesn't do yet
 

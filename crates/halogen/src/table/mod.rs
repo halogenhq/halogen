@@ -20,6 +20,13 @@ pub use pagination::{MAX_PER_PAGE, PER_PAGE_OPTIONS, PaginationMode};
 pub use crate::model_column::{RelationKey, RelationValue};
 pub use crate::schema::{Alignment, Breakpoint};
 
+/// The longest search a table runs, in characters, as long as the search input takes.
+pub const MAX_SEARCH_LENGTH: usize = 1000;
+
+/// The most words a search is split into. A longer search is searched for as a whole, so that it
+/// can't expand into an unbounded number of conditions.
+pub const MAX_SEARCH_TERMS: usize = 50;
+
 use std::sync::Arc;
 
 use serde_json::{Map, Value};
@@ -112,6 +119,11 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 /// withheld: it leaves the schema, the records the page receives, and the search, sorts and filters
 /// on its column, unless another column shows that column. Until [`visible_to`](Self::visible_to)
 /// checks them for a user, every column with a `visible_when` is withheld.
+///
+/// The search looks in the [`searchable`](TextColumn::searchable) columns and those that
+/// [`searchable`](Self::searchable) adds. It splits the search into words, and finds the records
+/// where each word matches one of those columns, unless
+/// [`split_search_terms(false)`](Self::split_search_terms) searches for it as a whole.
 pub struct Table<M> {
     /// The columns but the hidden ones, and once `visible_to` checked them for a user, but those the
     /// user may not see.
@@ -122,6 +134,9 @@ pub struct Table<M> {
     visibility_checked: bool,
     /// The names of the relation columns, which `#[halogen::resource]` reads from their paths.
     relation_keys: Vec<RelationKey>,
+    /// The model columns that `searchable` adds to the search.
+    searched_columns: Vec<&'static str>,
+    split_search_terms: bool,
     filters: Vec<Arc<dyn TableFilter<M>>>,
     pagination_mode: PaginationMode,
     default_sort: Option<(&'static str, SortDirection)>,
@@ -172,6 +187,8 @@ impl<M: 'static> Table<M> {
             withheld: Vec::new(),
             visibility_checked: false,
             relation_keys: Vec::new(),
+            searched_columns: Vec::new(),
+            split_search_terms: true,
             filters: Vec::new(),
             pagination_mode: PaginationMode::Default,
             default_sort: None,
@@ -238,12 +255,36 @@ impl<M: 'static> Table<M> {
             withheld,
             visibility_checked: true,
             relation_keys: self.relation_keys.clone(),
+            searched_columns: self.searched_columns.clone(),
+            split_search_terms: self.split_search_terms,
             filters: self.filters.clone(),
             pagination_mode: self.pagination_mode,
             default_sort: self.default_sort,
             record_url: self.record_url.clone(),
             create_another: self.create_another,
         })
+    }
+
+    /// Adds model columns to the search, whether or not the table shows them, as in
+    /// `searchable((Post::id, Post::slug))`. A text column matches the words it contains, as a
+    /// searchable column does. Any other column matches a word that decodes as its type and equals
+    /// its value: `42` finds the post whose `id` is 42, and `abc` none. Pass a tuple to mix column
+    /// types, or an array or `Vec` of one type.
+    pub fn searchable<K>(mut self, columns: impl IntoSearchColumns<M, K>) -> Self {
+        for name in columns.into_names() {
+            if !self.searched_columns.contains(&name) {
+                self.searched_columns.push(name);
+            }
+        }
+        self
+    }
+
+    /// Whether the search is split into words, each of which must match (the default), or searched
+    /// for as a whole. Splitting finds "rust release" in "Release notes for Rust", at the cost of a
+    /// condition per word, which a large table may feel.
+    pub fn split_search_terms(mut self, split: bool) -> Self {
+        self.split_search_terms = split;
+        self
     }
 
     /// Sorts the list by `column` while its query asks for no sort, and shows the sort in the header.
@@ -326,12 +367,53 @@ impl<M: 'static> Table<M> {
         self.default_sort.filter(|(column, _)| !self.is_withheld(column))
     }
 
-    /// The columns a search looks in.
+    /// The columns a search looks in: the searchable columns, then those that
+    /// [`searchable`](Self::searchable) adds, but the withheld ones.
     pub fn searchable_columns(&self) -> Vec<&'static str> {
-        self.iter_columns()
+        let mut columns: Vec<_> = self
+            .iter_columns()
             .filter(|column| column.is_searchable())
             .map(Column::name)
-            .collect()
+            .collect();
+        for &name in &self.searched_columns {
+            if !columns.contains(&name) && !self.is_withheld(name) {
+                columns.push(name);
+            }
+        }
+        columns
+    }
+
+    /// The terms of `search`, each of which a record must match in one of the
+    /// [`searchable_columns`](Self::searchable_columns): its words, or with
+    /// `split_search_terms(false)`, the whole search. A quoted phrase, as in `"rust release" notes`, is
+    /// one term. The search is cut to [`MAX_SEARCH_LENGTH`] characters, and one of more than
+    /// [`MAX_SEARCH_TERMS`] words is searched for as a whole.
+    pub fn search_terms(&self, search: &str) -> Vec<String> {
+        let search: String = search.trim().chars().take(MAX_SEARCH_LENGTH).collect();
+        if !self.split_search_terms {
+            return if search.is_empty() { Vec::new() } else { vec![search] };
+        }
+        let mut terms = Vec::new();
+        let mut term = String::new();
+        let mut quoted = false;
+        for character in search.chars() {
+            match character {
+                '"' => quoted = !quoted,
+                character if character.is_whitespace() && !quoted => terms.push(std::mem::take(&mut term)),
+                character => term.push(character),
+            }
+        }
+        terms.push(term);
+        let terms: Vec<String> = terms
+            .into_iter()
+            .map(|term| term.trim().to_owned())
+            .filter(|term| !term.is_empty())
+            .collect();
+        if terms.len() > MAX_SEARCH_TERMS {
+            vec![search]
+        } else {
+            terms
+        }
     }
 
     /// The columns the table may be sorted by: its sortable columns and its default sort's.
@@ -409,6 +491,7 @@ impl<M: 'static> Table<M> {
                     descending: direction == SortDirection::Desc,
                 }),
             create_another: self.create_another,
+            searchable: !self.searchable_columns().is_empty(),
             ..schema::Table::default()
         }
     }
@@ -456,6 +539,17 @@ pub trait IntoColumns<M, K> {
     fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>>;
 }
 
+/// Model columns that [`Table::searchable`] accepts: a tuple of columns, or an array, `Vec` or
+/// iterator of one column type. `K` tells the two apart; Rust infers it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a list of columns of this table's model",
+    label = "expected a tuple, array or `Vec` of this table's model's columns",
+    note = "write the columns as a tuple to mix types: `searchable((Post::id, Post::slug))`"
+)]
+pub trait IntoSearchColumns<M, K> {
+    fn into_names(self) -> Vec<&'static str>;
+}
+
 /// Filters that [`Table::filters`] accepts: a tuple of filters, or an array, `Vec` or iterator of
 /// one filter type. `K` tells the two apart; Rust infers it.
 #[diagnostic::on_unimplemented(
@@ -472,6 +566,12 @@ impl<M: 'static, I: IntoIterator<Item = C>, C: TableColumn<M>> IntoColumns<M, (l
         self.into_iter()
             .map(|column| Box::new(column) as Box<dyn TableColumn<M>>)
             .collect()
+    }
+}
+
+impl<M, I: IntoIterator<Item = C>, C: ModelColumn<M>> IntoSearchColumns<M, (list::Iter, C)> for I {
+    fn into_names(self) -> Vec<&'static str> {
+        self.into_iter().map(|column| column.name()).collect()
     }
 }
 
@@ -498,6 +598,14 @@ macro_rules! tuple_lists {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;
                 vec![$(Box::new($c)),+]
+            }
+        }
+
+        impl<M, $($c: ModelColumn<M>),+> IntoSearchColumns<M, (list::Tuple, $($c),+)> for ($($c,)+) {
+            fn into_names(self) -> Vec<&'static str> {
+                #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
+                let ($($c,)+) = self;
+                vec![$($c.name()),+]
             }
         }
     };
@@ -570,6 +678,43 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["published_at", "published", "title"]
         );
+    }
+
+    #[test]
+    fn the_table_searches_its_searchable_columns_and_those_it_adds() {
+        let table = table().searchable((Post::ID, Post::TITLE)).searchable([Post::VIEWS]);
+        assert_eq!(table.searchable_columns(), ["title", "body", "id", "views"]);
+        assert!(table.to_schema().searchable);
+
+        let unsearchable = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
+        assert!(unsearchable.searchable_columns().is_empty());
+        let schema = serde_json::to_value(unsearchable.to_schema()).unwrap();
+        assert!(schema.get("searchable").is_none(), "no search box: {schema}");
+    }
+
+    #[test]
+    fn an_added_search_column_that_the_table_withholds_isnt_searched() {
+        let table = rated().searchable((Post::RATING, Post::ID));
+        assert_eq!(table.searchable_columns(), ["title", "id"]);
+        let admin = ready(table.visible_to(&Viewer { is_admin: true })).unwrap();
+        assert_eq!(admin.searchable_columns(), ["title", "rating", "id"]);
+    }
+
+    #[test]
+    fn a_search_splits_into_words_unless_told_not_to() {
+        let table = table();
+        assert_eq!(table.search_terms("  rust   release\t"), ["rust", "release"]);
+        assert_eq!(table.search_terms(r#""rust release" notes"#), ["rust release", "notes"]);
+        assert_eq!(table.search_terms(r#""" "#), Vec::<String>::new());
+        assert_eq!(table.search_terms("   "), Vec::<String>::new());
+        let many = vec!["w"; MAX_SEARCH_TERMS + 1].join(" ");
+        assert_eq!(table.search_terms(&many), std::slice::from_ref(&many));
+        let long = "x".repeat(MAX_SEARCH_LENGTH + 10);
+        assert_eq!(table.search_terms(&long)[0].len(), MAX_SEARCH_LENGTH);
+
+        let whole = table.split_search_terms(false);
+        assert_eq!(whole.search_terms(" rust  release "), ["rust  release"]);
+        assert_eq!(whole.search_terms(" "), Vec::<String>::new());
     }
 
     #[test]

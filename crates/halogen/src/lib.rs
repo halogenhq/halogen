@@ -38,7 +38,7 @@ pub mod json {
     pub use serde::de::DeserializeOwned;
     /// For the `Serialize` impls of the row structs that `#[halogen::resource]` generates.
     pub use serde::{Serialize, Serializer};
-    pub use serde_json::{Map, to_value};
+    pub use serde_json::{Map, from_str, from_value, to_value};
 
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
     // and compiler errors then spell `String` as `std::string::String`.

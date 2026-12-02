@@ -1108,7 +1108,12 @@ defaultSort?: DefaultSort | null,
 /**
  * Whether the create page offers "Create & create another".
  */
-createAnother?: boolean, };
+createAnother?: boolean,
+/**
+ * Whether the table can be searched: it has a column to search in. Otherwise the page shows no
+ * search input.
+ */
+searchable?: boolean, };
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and

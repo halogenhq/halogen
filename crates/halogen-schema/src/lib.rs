@@ -152,6 +152,10 @@ pub struct Table {
     /// Whether the create page offers "Create & create another".
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub create_another: bool,
+    /// Whether the table can be searched: it has a column to search in. Otherwise the page shows no
+    /// search input.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub searchable: bool,
 }
 
 /// The column a table is sorted by when its query asks for no sort, and the direction.
@@ -289,6 +293,7 @@ mod tests {
                     descending: true,
                 }),
                 create_another: true,
+                searchable: true,
             },
         }
     }
@@ -314,6 +319,13 @@ mod tests {
             json!({ "column": "created_at", "descending": true })
         );
         assert_eq!(json["table"]["createAnother"], json!(true));
+        assert_eq!(json["table"]["searchable"], json!(true));
+        assert!(
+            serde_json::to_value(Table::default())
+                .unwrap()
+                .get("searchable")
+                .is_none()
+        );
         assert!(json.get("navigationIcon").is_none());
     }
 
