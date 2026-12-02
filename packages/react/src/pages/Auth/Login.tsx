@@ -1,4 +1,4 @@
-import { Form, usePage } from '@inertiajs/react';
+import { Form, router, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -19,6 +19,7 @@ export default function Login() {
             action={`${panel.path}/login`}
             method="post"
             resetOnError={['password']}
+            onSuccess={() => router.flushAll()}
             transform={(data) => ({ ...data, remember: data.remember === 'on' })}
         >
             {({ errors, processing }) => (

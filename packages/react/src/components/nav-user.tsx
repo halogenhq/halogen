@@ -59,7 +59,12 @@ export function NavUser() {
                             </DropdownMenuRadioGroup>
                         </DropdownMenuGroup>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => router.post(`${panel.path}/logout`)}>
+                        <DropdownMenuItem
+                            onClick={() =>
+                                // The prefetch cache holds the previous user's pages, which the next user must not see.
+                                router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })
+                            }
+                        >
                             <LogOutIcon />
                             Log out
                         </DropdownMenuItem>
