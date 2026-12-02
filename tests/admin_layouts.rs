@@ -1,10 +1,14 @@
 //! Tabs and the Wizard (P29). The User form keeps its recovery code in a tab of its own, and a
 //! comment is written in two steps, each validated on the server over the Precognition protocol on
-//! the resource's own `store` and `update` routes (D29) before the next step opens.
+//! the resource's own `store` and `update` routes (D29) before the next step opens. A relation
+//! manager's modal validates its steps on the manager's routes in the same way.
 
-use app::admin::resources::{CommentResource, UserResource};
-use app::models::{Comment, Post, User};
+use app::admin::relation_managers::PostsRelationManager;
+use app::admin::resources::{CommentResource, MeetupResource, UserResource};
+use app::models::{Comment, Meetup, Post, User};
+use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::testing::prelude::*;
+use laravel::event;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -180,5 +184,43 @@ async fn wizard_steps_are_throttled(app: Application) -> laravel::Result<()> {
         .submitted_from(&app.halogen().create_url::<CommentResource>())
         .await
         .assert_redirect_back_with_errors(&["post_id", "body"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_step_reports_a_value_that_its_column_cant_take(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let store = |starts_at: &str| app.halogen().store::<MeetupResource>(json!({ "starts_at": starts_at }));
+
+    // "25:99" fills the required field, but no time of day decodes from it, as the save would find.
+    assert_invalid(&step(store("25:99"), &admin, "starts_at").await, &["starts_at"]);
+    assert_valid(&step(store("18:30"), &admin, "starts_at").await);
+    assert_eq!(Meetup::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_relation_managers_steps_validate_without_writing(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &owner, title: "Before" }).await?;
+    let posts = app
+        .halogen::<User>()
+        .relation_manager::<UserResource, PostsRelationManager>(owner.id);
+    let events = event::fake();
+
+    // The create modal's steps, on the manager's `store` route.
+    assert_invalid(&step(posts.store(json!({ "title": "" })), &owner, "title").await, &["title"]);
+    assert_valid(&step(posts.store(json!({ "title": "Draft" })), &owner, "title").await);
+
+    // The edit modal's steps, on its `update` route, where an older version is no conflict yet.
+    let update = |title: &str| posts.update(post.id, json!({ "title": title, "version": "stale" }));
+    assert_invalid(&step(update(""), &owner, "title").await, &["title"]);
+    assert_valid(&step(update("After"), &owner, "title").await);
+
+    assert_eq!(Post::query().count().await?, 1, "a step creates nothing");
+    assert_eq!(Post::find_or_fail(post.id).await?.title, "Before", "nor saves");
+    events
+        .assert_not_dispatched::<RecordCreated>()
+        .assert_not_dispatched::<RecordUpdated>();
     Ok(())
 }
