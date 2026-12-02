@@ -14,7 +14,10 @@
 - **Owns:** `crates/halogen/src/console/**`
 - **Do:**
   - Add `#[laravel::console::command("make:halogen-resource")]` with `{model} --generate`. It writes `src/admin/resources/<plural>.rs` and registers the resource in `src/admin/mod.rs`.
-  - With `--generate`, read `conn.schema().columns(table)` to choose fields and columns: text → `TextInput`, bool → `Toggle`, timestamp → `DateTimePicker`, `*_id` → `Select::relationship`. Skip `password` and token columns.
+  - With `--generate`, choose fields and columns from the model's own struct, parsed with `syn` from `src/models/<model>.rs`. `halogen` has no database feature, so it can't use `conn.schema()`, and the struct already gives exact Rust types.
+    - `String` → `TextInput`, `bool` → `Toggle`, `Timestamp` → `DateTimePicker`, `*_id` with a matching model → `Select::relationship`.
+    - Skip `#[serde(skip)]`, `PasswordHash` and token fields.
+  - The generated code uses `#[halogen::resource]` and `new` constructors (D7). If the model lacks a `halogen::columns!(Model);` line, the command adds it or prints it.
   - Never overwrite without `--force`.
 - **Acceptance:** run in `examples/demo` for a new `Tag` model, the generated resource compiles and passes a smoke test.
 
