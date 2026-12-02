@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod relation_managers;
 pub mod resources;
 
 use halogen::Panel;

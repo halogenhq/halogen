@@ -4,6 +4,7 @@ use halogen::form::{
     Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
     Toggle, field,
 };
+use halogen::relation_manager::RelationManagers;
 use halogen::table::{
     Breakpoint, FilterValue, FiltersLayout, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn,
 };
@@ -12,13 +13,14 @@ use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
 
 use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
+use crate::admin::relation_managers::TagsRelationManager;
 use crate::jobs::NotePostSaved;
 use crate::models::{Category, Post, PostPolicy, Tag, User};
 
 /// The most drafts one user may hold. A create past it halts with a toast.
 pub const MAX_DRAFTS: u64 = 20;
 
-const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
+pub const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
 
 #[halogen::resource(model = Post, policy = PostPolicy, view = true, navigation_icon = Icon::Newspaper, record_title_attribute = "title")]
 impl PostResource {
@@ -234,6 +236,10 @@ impl PostResource {
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.add::<PublishSelected>().add::<DeleteBulkAction>()
+    }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<TagsRelationManager>()
     }
 }
 

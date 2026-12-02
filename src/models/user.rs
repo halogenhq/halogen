@@ -1,7 +1,9 @@
 use laravel::auth::{Access, Authenticatable, RememberToken, policy};
 use laravel::hash::PasswordHash;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+
+use crate::models::Post;
 
 #[model]
 #[derive(Authenticatable)]
@@ -22,6 +24,12 @@ pub struct User {
     pub recovery_code: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[has_many]
+    pub posts: HasMany<Post>,
+    /// The posts the user reviews, which the user's edit page associates and dissociates.
+    #[has_many(foreign_key = "reviewer_id")]
+    pub reviewed_posts: HasMany<Post>,
 }
 
 halogen::columns!(User);
