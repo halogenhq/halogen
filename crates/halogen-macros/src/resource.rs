@@ -2,6 +2,7 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::spanned::Spanned;
+use syn::visit::{self, Visit};
 use syn::{Ident, ImplItem, ItemImpl, LitStr, Type};
 
 use crate::args::Args;
@@ -248,7 +249,16 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         boot_checks: relation_checks,
         nullable: nullable_relations,
         counts,
+        searches: relation_searches,
+        search_keys: relation_search_keys,
     } = relations(resource, &relation_columns);
+    let mut search_columns = table_columns.clone();
+    for column in searched_columns(model, table) {
+        if !search_columns.contains(&column) {
+            search_columns.push(column);
+        }
+    }
+    let search_fns = search(&relation_searches, &relation_search_keys, &search_columns);
     let create = write(quote!(create), quote!(ResourceModel::create()), &columns);
     let update = write(quote!(update), quote!(record.update()), &columns);
     // The record a relationship chooses must exist, so that a bad key is a field error rather than
@@ -489,7 +499,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     let columns: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#columns)),*];
                     for field in form.fields() {
                         ::core::assert!(
-                            columns.contains(&field.name()),
+                            columns.contains(&field.name()) || field.is_virtual(),
                             "{} can't save the form field `{}`: write its column as `{}::{}` in `form()`",
                             ::core::stringify!(#resource),
                             field.name(),
@@ -509,6 +519,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     }
                     let table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
                     #relation_checks
+                    for name in table.searchable_columns() {
+                        ::core::assert!(
+                            can_search(name),
+                            "{} can't search `{name}`: write its column as `{}::{name}` in `table()`",
+                            ::core::stringify!(#resource),
+                            ::core::stringify!(#model_name),
+                        );
+                    }
                     if table.pagination_mode() == ::halogen::table::PaginationMode::Cursor {
                         let counts: &[&str] = &[#(#counts),*];
                         for sortable in table.sortable_columns() {
@@ -609,9 +627,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 #scope
             }
 
-            /// The records of the user's scope that a table's search and filters match. The table is
-            /// the one the user sees, whose search and filters leave out the columns withheld from
-            /// them.
+            /// The records of the user's scope that a table's search and filters match: each term of
+            /// the search matches one of the searchable columns. The table is the one the user sees,
+            /// whose search and filters leave out the columns withheld from them.
             fn filtered(
                 table: &::halogen::table::Table<ResourceModel>,
                 query: &::halogen::TableQuery,
@@ -619,10 +637,12 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             ) -> ::laravel::db::Builder<ResourceModel> {
                 let mut builder = scoped(user);
                 let searchable = table.searchable_columns();
-                if let (::core::option::Option::Some(term), false) = (&query.search, searchable.is_empty()) {
-                    builder = builder.filter(::laravel::db::any(
-                        searchable.into_iter().map(|name| contains(name, term)),
-                    ));
+                if let (::core::option::Option::Some(search), false) = (&query.search, searchable.is_empty()) {
+                    for term in table.search_terms(search) {
+                        builder = builder.filter(::laravel::db::any(
+                            searchable.iter().map(|name| search_condition(name, &term)),
+                        ));
+                    }
                 }
                 for condition in table.constraints(&query.filters).into_iter().filter_map(condition) {
                     builder = builder.filter(condition);
@@ -1186,6 +1206,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
             #relation_fns
 
+            #search_fns
+
             /// The `unique` rule of a form column, on the model's table and connection.
             fn unique_rule(column: &str) -> ::core::option::Option<::laravel::validation::Unique> {
                 let _ = column;
@@ -1206,13 +1228,17 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 related: &[(&str, &dyn ::halogen::Resource<#user>)],
             ) -> ::laravel::Result<::halogen::form::FormInput> {
                 let rules = #rules #(#exists)*;
+                // The rule ignores the edited record, then the field's `unique_where` changes it.
                 let unique = |column: &'static str| -> ::laravel::validation::Rule {
                     let rule = unique_rule(column).expect("`new` checks that every unique field has a rule");
-                    match record {
+                    let rule = match record {
                         ::core::option::Option::Some(record) => rule
                             .ignore(key_of(record))
-                            .ignore_column(<ResourceModel as ::laravel::model::Model>::META.key.name())
-                            .into(),
+                            .ignore_column(<ResourceModel as ::laravel::model::Model>::META.key.name()),
+                        ::core::option::Option::None => rule,
+                    };
+                    match form.fields().find(|field| field.name() == column) {
+                        ::core::option::Option::Some(field) => field.modify_unique(rule).into(),
                         ::core::option::Option::None => rule.into(),
                     }
                 };
@@ -1613,7 +1639,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 struct Relations {
     /// The `RelationKey`s that name the columns, which `new` builds the table with.
     keys: Vec<TokenStream>,
-    /// `eager`, `relation_values`, `contains` and `order`, and the helpers they call.
+    /// `eager`, `relation_values` and `order`, and the helpers they and `search_condition` call.
     fns: TokenStream,
     /// The checks that `new` runs on the built table: that a relationship's sortable column has a
     /// `#[belongs_to]` relation, whose foreign key the record holds.
@@ -1622,6 +1648,10 @@ struct Relations {
     nullable: TokenStream,
     /// The names of the count columns, which a cursor can't hold.
     counts: Vec<LitStr>,
+    /// The branches of `search_condition` for the relationships' columns.
+    searches: Vec<TokenStream>,
+    /// The names of the relationships' columns, which a search can look in.
+    search_keys: Vec<LitStr>,
 }
 
 /// The code that loads, reads, searches and sorts the table's relation columns. Each column's value
@@ -1632,6 +1662,7 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
     let mut loads = Vec::new();
     let mut values = Vec::new();
     let mut searches = Vec::new();
+    let mut search_keys = Vec::new();
     let mut orders = Vec::new();
     let mut checks = Vec::new();
     let mut nullable = Vec::new();
@@ -1699,13 +1730,10 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
             RelationValue::Column(RelatedColumn { model, column }) => {
                 searches.push(quote_spanned!(span=>
                     if name == #key {
-                        if let ::core::option::Option::Some(condition) =
-                            (&Related(ResourceModel::#relation, #model::#column)).contains(term)
-                        {
-                            return condition;
-                        }
+                        return (&Related(ResourceModel::#relation, #model::#column)).contains(term);
                     }
                 ));
+                search_keys.push(key.clone());
                 // Joined under the column's name, so that a relation to the model's own table, or
                 // two relations to one table, don't clash.
                 orders.push(quote_spanned!(span=>
@@ -1850,13 +1878,6 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
             #read
         }
 
-        /// Whether the record's column `name` contains `term`: for a relationship's column, whether
-        /// the related record's does.
-        fn contains(name: &str, term: &str) -> ::laravel::db::Condition {
-            #(#searches)*
-            column(name).contains(term)
-        }
-
         /// Orders the records by the column `name`: a relationship's column by joining its table,
         /// and a count by its subquery.
         fn order(
@@ -1883,7 +1904,128 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
         boot_checks: boot_checks.unwrap_or_default(),
         nullable: quote!(#(#nullable)*),
         counts,
+        searches,
+        search_keys,
     }
+}
+
+/// `search_condition`, which matches a term of the search in a searchable column, and `can_search`,
+/// which tells the columns it knows. A relationship's column matches through its relation, a text
+/// column with `LIKE`, and any other column when the term decodes as its type and equals its value.
+/// Each of the model's `columns` is told apart by its type, as `Lookup` does, so the macro never
+/// writes a type.
+fn search(relation_searches: &[TokenStream], relation_keys: &[LitStr], columns: &[Ident]) -> TokenStream {
+    let helpers = (!columns.is_empty()).then(|| {
+        quote! {
+            struct Searched<T>(::laravel::model::Column<ResourceModel, T>);
+
+            trait MatchesText {
+                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition>;
+            }
+
+            impl MatchesText for &&Searched<::std::string::String> {
+                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition> {
+                    ::core::option::Option::Some(column(::laravel::model::Column::name(&self.0)).contains(term))
+                }
+            }
+
+            impl MatchesText for &&Searched<::core::option::Option<::std::string::String>> {
+                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition> {
+                    ::core::option::Option::Some(column(::laravel::model::Column::name(&self.0)).contains(term))
+                }
+            }
+
+            trait MatchesValue {
+                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition>;
+            }
+
+            // A number or a key decodes from the term as JSON, and an enum or a UUID as a string.
+            // A term that decodes as `null` matches nothing, rather than the rows without a value.
+            impl<T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>>
+                MatchesValue for &Searched<T>
+            {
+                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition> {
+                    let value: T = ::halogen::json::from_value(Value::String(::std::string::String::from(term)))
+                        .or_else(|_| ::halogen::json::from_str(term))
+                        .ok()?;
+                    let value: ::laravel::db::Value<'static> = value.into();
+                    (!is_null(&value)).then(|| column(::laravel::model::Column::name(&self.0)).eq(value))
+                }
+            }
+
+            trait MatchesNothing {
+                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition>;
+            }
+
+            impl<T> MatchesNothing for Searched<T> {
+                fn condition(&self, _: &str) -> ::core::option::Option<::laravel::db::Condition> {
+                    ::core::option::Option::None
+                }
+            }
+        }
+    });
+    quote! {
+        /// The condition that the term `term` of a search puts on the searchable column `name`, or
+        /// `None` when no value of the column can match it.
+        fn search_condition(name: &str, term: &str) -> ::core::option::Option<::laravel::db::Condition> {
+            let _ = (name, term);
+            #(#relation_searches)*
+            #(
+                if name == ::laravel::model::Column::name(&ResourceModel::#columns) {
+                    return (&&&Searched(ResourceModel::#columns)).condition(term);
+                }
+            )*
+            ::core::option::Option::None
+        }
+
+        /// Whether `search_condition` knows the column `name`: a column that `table()` names as
+        /// `Model::field`, or a relationship's column.
+        fn can_search(name: &str) -> bool {
+            [#(#relation_keys,)* #(::laravel::model::Column::name(&ResourceModel::#columns)),*].contains(&name)
+        }
+
+        #helpers
+    }
+}
+
+/// The model's columns that `Table::searchable(..)` adds to the search in `table()`, as `id` and
+/// `slug` in `.searchable((Post::id, Post::slug))`. A column's own `searchable()` takes no argument.
+fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
+    struct Calls<'a> {
+        model: &'a Ident,
+        columns: Vec<Ident>,
+    }
+
+    struct Columns<'a, 'b>(&'b mut Calls<'a>);
+
+    impl<'ast> Visit<'ast> for Calls<'_> {
+        fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+            if call.method == "searchable" && call.args.len() == 1 {
+                Columns(self).visit_expr(&call.args[0]);
+            }
+            visit::visit_expr_method_call(self, call);
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    impl<'ast> Visit<'ast> for Columns<'_, '_> {
+        fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
+            if let [.., model, column] = &path.path.segments.iter().collect::<Vec<_>>()[..]
+                && model.ident == *self.0.model
+                && !self.0.columns.contains(&column.ident)
+            {
+                self.0.columns.push(column.ident.clone());
+            }
+        }
+    }
+
+    let mut calls = Calls {
+        model: &model.segments.last().expect("a path has a segment").ident,
+        columns: Vec::new(),
+    };
+    calls.visit_block(&table.block);
+    calls.columns
 }
 
 /// The typed write of a create or an update: one setter call per form column on the builder,

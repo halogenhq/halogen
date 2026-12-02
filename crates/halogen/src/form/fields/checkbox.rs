@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::validation::Rule;
 
-use crate::form::{Field, field};
+use crate::form::{Field, RuleKind, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema;
 
@@ -52,7 +52,7 @@ impl<M> Checkbox<M> {
         );
         if !self.accepted {
             self.accepted = true;
-            self.field.rules_mut().add(Rule::accepted());
+            self.field.rules_mut().add(RuleKind::Accepted, Rule::accepted());
         }
         self
     }
@@ -72,7 +72,7 @@ impl<M> Checkbox<M> {
         );
         if !self.declined {
             self.declined = true;
-            self.field.rules_mut().add(Rule::declined());
+            self.field.rules_mut().add(RuleKind::Declined, Rule::declined());
         }
         self
     }

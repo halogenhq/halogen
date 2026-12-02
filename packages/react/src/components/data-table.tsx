@@ -265,16 +265,19 @@ export function DataTable({
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
-                <div className="relative w-full max-w-sm">
-                    <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder={t('table.search')}
-                        aria-label={t('table.search')}
-                        className="pl-8"
-                    />
-                </div>
+                {resource.table.searchable && (
+                    <div className="relative w-full max-w-sm">
+                        <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder={t('table.search')}
+                            aria-label={t('table.search')}
+                            maxLength={1000}
+                            className="pl-8"
+                        />
+                    </div>
+                )}
                 <TableFilters
                     filters={resource.table.filters}
                     values={query.filters}

@@ -51,6 +51,10 @@ macro_rules! columns {
             impl<R: ::laravel::model::Relation<$model>> $crate::HasRelation<R> for $model {
                 type Related = <R as ::laravel::model::Relation<$model>>::Related;
             }
+
+            impl $crate::HasUniqueRule for $model {
+                type Unique = ::laravel::validation::Unique;
+            }
         )+
     };
 }
@@ -69,6 +73,14 @@ macro_rules! columns {
 pub trait HasRelation<R> {
     /// The related model: `<R as laravel::model::Relation<Self>>::Related`.
     type Related: 'static;
+}
+
+/// A model whose columns' `unique` rule is laravel-rust's `Unique` builder, which a field's
+/// `unique_where` takes. `halogen` can't name it, as it builds without a database driver, so
+/// [`columns!`](crate::columns) names it for each model.
+pub trait HasUniqueRule {
+    /// `laravel::validation::Unique`.
+    type Unique: 'static;
 }
 
 /// What a relation column shows of the records that its relation relates.
@@ -359,7 +371,7 @@ pub(crate) mod fixtures {
     use laravel::time::{Timestamp, civil};
     use sqlx::types::Json;
 
-    use super::{HasRelation, ModelColumn};
+    use super::{HasRelation, HasUniqueRule, ModelColumn};
 
     pub struct Post;
 
@@ -375,6 +387,11 @@ pub(crate) mod fixtures {
         fn name(&self) -> &'static str {
             self.0
         }
+    }
+
+    /// The `unique` rule that a test's `unique_where` changes: its conditions, as text.
+    impl HasUniqueRule for Post {
+        type Unique = String;
     }
 
     /// What a relation method returns, as laravel-rust's `Builder<N>` does.

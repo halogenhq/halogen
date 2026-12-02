@@ -8,7 +8,6 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use sqlx::types::Json;
 
-use super::rules::attribute;
 use super::{Form, Operation};
 use crate::Resource;
 use crate::table::option_text;
@@ -251,7 +250,9 @@ impl FormInput {
                     && !field.is_required_on(operation)
                     && required_on_create.contains(&field.name())
             })
-            .fold(rules, |rules, field| rules.field(field.name(), [Rule::required()]));
+            .fold(rules, |rules, field| {
+                rules.field(field.name(), [field.field_rules().required()])
+            });
         form.extend_rules(rules, operation, &states, unique)
             .validate(&input)
             .await?;
@@ -291,8 +292,8 @@ impl FormInput {
                 let label = form
                     .fields()
                     .find(|candidate| candidate.name() == field)
-                    .map(|field| field.label());
-                let label = attribute(&label.unwrap_or_default());
+                    .map(|field| field.field_rules().attribute(&field.label()))
+                    .unwrap_or_default();
                 errors.add(field, format!("The selected {label} is invalid."));
             }
         }

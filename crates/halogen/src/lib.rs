@@ -21,7 +21,8 @@ pub use halogen_macros::{Action, Input, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
 pub use model_column::{
-    Boolean, DateTime, HasRelation, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text, TextInputValue,
+    Boolean, DateTime, HasRelation, HasUniqueRule, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text,
+    TextInputValue,
 };
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
@@ -38,7 +39,7 @@ pub mod json {
     pub use serde::de::DeserializeOwned;
     /// For the `Serialize` impls of the row structs that `#[halogen::resource]` generates.
     pub use serde::{Serialize, Serializer};
-    pub use serde_json::{Map, to_value};
+    pub use serde_json::{Map, from_str, from_value, to_value};
 
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
     // and compiler errors then spell `String` as `std::string::String`.
