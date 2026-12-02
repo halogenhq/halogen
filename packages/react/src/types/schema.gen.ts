@@ -487,6 +487,11 @@ searchable?: boolean,
  */
 multiple?: boolean, relationship?: Relationship | null,
 /**
+ * The field whose value the options depend on, which the renderer loads them for from the
+ * field-options endpoint.
+ */
+optionsFrom?: string | null,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string, label: string,

@@ -26,6 +26,10 @@ pub struct Select {
     pub multiple: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
+    /// The field whose value the options depend on, which the renderer loads them for from the
+    /// field-options endpoint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options_from: Option<String>,
 }
 
 builtin!(Select);

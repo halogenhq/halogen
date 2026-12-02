@@ -1192,6 +1192,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     })
                 }
 
+                fn dependent_options<'a>(
+                    &'a self,
+                    field: &'a str,
+                    parent: Value,
+                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::std::vec::Vec<::halogen::schema::SelectOption>>> {
+                    ::std::boxed::Box::pin(self.form.dependent_options(field, parent))
+                }
+
                 fn record_options<'a>(
                     &'a self,
                     user: &'a #user,

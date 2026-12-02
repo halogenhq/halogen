@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use super::Operation;
 use super::expr::{FieldState, fields_read};
+use super::fields::select::OptionsFrom;
 use super::rules::FieldRules;
 use crate::BoxFuture;
 use crate::model_column::label_for;
@@ -47,6 +48,7 @@ pub struct Field {
     derive_from: Option<DeriveFrom>,
     visible_to: Option<FieldAbility>,
     editable_by: Option<FieldAbility>,
+    options_from: Option<OptionsFrom>,
 }
 
 impl Field {
@@ -80,6 +82,7 @@ impl Field {
             derive_from: None,
             visible_to: None,
             editable_by: None,
+            options_from: None,
         }
     }
 
@@ -369,6 +372,15 @@ impl Field {
 
     pub(crate) fn set_editable_by(&mut self, ability: FieldAbility) {
         self.editable_by = Some(ability);
+    }
+
+    /// The options of a select that depend on another field's value.
+    pub(crate) fn options_from(&self) -> Option<&OptionsFrom> {
+        self.options_from.as_ref()
+    }
+
+    pub(crate) fn set_options_from(&mut self, options: OptionsFrom) {
+        self.options_from = Some(options);
     }
 }
 

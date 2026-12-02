@@ -224,7 +224,9 @@ impl FormInput {
     /// the field. `unique` builds the `unique` rule of a column, such as
     /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the resource can, because
     /// `halogen` builds without a database. On create, a field whose column is in
-    /// `required_on_create` is also required, because the insert would fail without it. The errors
+    /// `required_on_create` is also required, because the insert would fail without it. Once they
+    /// pass, a select whose options depend on another field must choose among those of that field's
+    /// value (see [`Select::options_from`](crate::form::Select::options_from)). The errors
     /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
     /// JSON request with the errors.
     #[expect(clippy::too_many_arguments, reason = "the generated write path passes each of them")]
@@ -253,6 +255,7 @@ impl FormInput {
         form.extend_rules(rules, operation, &states, unique)
             .validate(&input)
             .await?;
+        form.check_dependent_options(operation, &input, record).await?;
         Ok(Self::new(input, &form.writable(operation)))
     }
 
