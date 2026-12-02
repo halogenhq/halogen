@@ -58,15 +58,19 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .patch("/{resource}/{key}", resources::update::<U>)
                     .middleware(HandlePrecognitiveRequests);
                 route.post("/{resource}/{key}/actions/{action}", action_runs::store::<U>);
-                route.post("/{resource}/{key}/relations/{relation}", relation_managers::store::<U>);
+                route
+                    .post("/{resource}/{key}/relations/{relation}", relation_managers::store::<U>)
+                    .middleware(HandlePrecognitiveRequests);
                 route.get(
                     "/{resource}/{key}/relations/{relation}/{related}",
                     relation_managers::edit::<U>,
                 );
-                route.patch(
-                    "/{resource}/{key}/relations/{relation}/{related}",
-                    relation_managers::update::<U>,
-                );
+                route
+                    .patch(
+                        "/{resource}/{key}/relations/{relation}/{related}",
+                        relation_managers::update::<U>,
+                    )
+                    .middleware(HandlePrecognitiveRequests);
                 route.post(
                     "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
                     relation_managers::actions::store::<U>,

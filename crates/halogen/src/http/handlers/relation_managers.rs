@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 
 use super::resources::{form_schema, hide_fields, option_labels, respond};
 use crate::http::PanelUser;
+use crate::http::precognition::{self, Precognition};
 use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
 };
@@ -170,7 +171,8 @@ async fn manager_page<U: PanelUser>(
 }
 
 /// Creates a related record from the manager's create modal, `POST .../relations/{relation}`, with the
-/// owner's key filled in, then goes back to the page.
+/// owner's key filled in, then goes back to the page. A Precognition request, such as a wizard step's,
+/// validates the input and writes nothing (D29).
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -183,6 +185,9 @@ pub async fn store<U: PanelUser>(
     }
     let related = panel.related_resources(&*manager);
     let stored = manager.store(&user, input, &related, panel.database_transactions).await;
+    if Precognition::current().is_some() {
+        return precognition::respond(stored);
+    }
     respond(stored, panel.trans("resources.created", &[]), |_| Redirect::back())
 }
 
@@ -227,15 +232,23 @@ pub async fn edit<U: PanelUser>(
 
 /// Updates a related record from the manager's edit modal, `PATCH .../relations/{relation}/{related}`,
 /// then goes back to the page. A save that another overtook goes back with the `conflict` to merge,
-/// as the edit page's does (D24).
+/// as the edit page's does (D24). A Precognition request validates the input and writes nothing.
 pub async fn update<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key, relation, related_key)): Params<(String, String, String, String)>,
-    Json(input): Json<Map<String, Value>>,
+    Json(mut input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let manager = editable(bind(&panel, &user, &slug, &key, &relation).await?, &user).await?;
     let related = panel.related_resources(&*manager);
+    if Precognition::current().is_some() {
+        // Validating isn't saving, so a save since the modal opened is no conflict yet.
+        input.remove("version");
+        let updated = manager
+            .update(&user, &related_key, input, &related, panel.database_transactions)
+            .await;
+        return precognition::respond(updated);
+    }
     let updated = manager
         .update(&user, &related_key, input, &related, panel.database_transactions)
         .await;

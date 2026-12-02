@@ -315,7 +315,7 @@ Tabs::new()
     .tab(Tab::new("Recovery").icon(Icon::KeyRound).schema((TextInput::new(User::recovery_code).password(),)))
 ```
 
-A `Wizard` asks for one step at a time, kept in the `?step=` query string, and submits on its last step. "Next" sends the step's fields to the form's own `store` or `update` route as a [Precognition](https://laravel.com/docs/precognition) request: the server authorizes it as the save, by the policy and the fields' `editable_by`, validates only those fields, and stops before it writes, answering `204` or `422` with the errors. Precognition requests are throttled to 60 a minute per user.
+A `Wizard` asks for one step at a time, kept in the `?step=` query string, and submits on its last step. "Next" sends the step's fields to the form's own `store` or `update` route, a resource's or a relation manager's, as a [Precognition](https://laravel.com/docs/precognition) request: the server authorizes it as the save, by the policy and the fields' `editable_by`, validates only those fields and decodes their values as the save would, and stops before it writes, answering `204` or `422` with the errors. Precognition requests are throttled to 60 a minute per user.
 
 ```rust
 Wizard::new()

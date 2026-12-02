@@ -268,7 +268,7 @@ impl FormInput {
     /// JSON request with the errors.
     ///
     /// A Precognition request validates only the fields it names, and keeps only those (see
-    /// [`check_relationships`](Self::check_relationships)).
+    /// [`stop_precognition`](Self::stop_precognition)).
     #[expect(clippy::too_many_arguments, reason = "the generated write path passes each of them")]
     pub async fn validate<M: 'static, U: Send + Sync + 'static, R: Into<Rule>>(
         form: &Form<M>,
@@ -322,8 +322,7 @@ impl FormInput {
     /// to `view_any`.
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
-    /// the field. It is the save's last check before it writes, so a Precognition request stops here
-    /// once its input is valid (D29).
+    /// the field.
     pub async fn check_relationships<M: 'static, U: 'static>(
         &self,
         form: &Form<M>,
@@ -366,9 +365,23 @@ impl FormInput {
                 add_invalid_choice(&mut errors, form, field);
             }
         }
-        if !errors.is_empty() {
-            return Err(errors.into());
+        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+    }
+
+    /// Stops the save of a Precognition request once its input is valid, before anything is written
+    /// (D29): `decode` takes each value as the write would, from a copy of the input, so that a value
+    /// that doesn't decode into its column's type is the field error that the save would answer. Any
+    /// other request goes on.
+    pub fn stop_precognition(&self, decode: impl FnOnce(&mut Self)) -> laravel::Result<()> {
+        if Precognition::current().is_none() {
+            return Ok(());
         }
+        let mut copy = Self {
+            values: self.values.clone(),
+            errors: InvalidInput::new(),
+        };
+        decode(&mut copy);
+        copy.finish()?;
         Precognition::stop()
     }
 

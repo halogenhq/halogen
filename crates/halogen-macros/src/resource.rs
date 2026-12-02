@@ -470,6 +470,12 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     } = links(user, &many);
     // A save takes the keys of the `#[belongs_to_many]` fields from its input before it writes.
     let links_mut = (!many.is_empty()).then(|| quote!(mut));
+    // A Precognition request decodes the values as the write takes them, and stops before it.
+    let decode_links = (!many.is_empty()).then(|| quote!(let _ = take_links(form);));
+    let decoded = match columns.is_empty() && many.is_empty() {
+        true => quote!(_),
+        false => quote!(form),
+    };
 
     let labels = match &manager {
         None => labels(&args, &model_name.to_string()),
@@ -1423,6 +1429,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         stored.as_ref(),
                     )
                     .await?;
+                input.stop_precognition(|#decoded| {
+                    #(let _ = take(form, ResourceModel::#columns);)*
+                    #decode_links
+                })?;
                 ::core::result::Result::Ok(input)
             }
 

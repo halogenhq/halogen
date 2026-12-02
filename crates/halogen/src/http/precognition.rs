@@ -1,9 +1,11 @@
-//! The Precognition protocol (D29) on the `store` and `update` routes, as `laravel-precognition`
-//! and Inertia's `useForm(..).withPrecognition(..)` speak it.
+//! The Precognition protocol (D29) on the `store` and `update` routes of the resources and of their
+//! relation managers, as `laravel-precognition` and Inertia's `useForm(..).withPrecognition(..)`
+//! speak it.
 //!
 //! A request with `Precognition: true` runs the save as far as its validation, and stops before it
 //! writes: it is authorized as the save is, by the policy and by the fields' `editable_by`, then
-//! validated, against only the fields that `Precognition-Validate-Only` names when it is sent. It
+//! validated, against only the fields that `Precognition-Validate-Only` names when it is sent, and
+//! their values decoded into their columns' types. It
 //! answers `204` with `Precognition-Success: true` when they are valid, and otherwise as the save
 //! would, such as `403`, or `422` with `{ message, errors }`. Every answer carries
 //! `Precognition: true`, which the client requires.
