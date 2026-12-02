@@ -231,16 +231,15 @@ export function DataTable({ resource, records, can, query }: Props) {
                 </DropdownMenu>
             </div>
 
-            {selectable && (
-                <DataTableBulkBar
-                    table={table}
-                    selection={selection}
-                    resource={resource}
-                    records={records}
-                    query={query}
-                    base={base}
-                />
-            )}
+            {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
+            <DataTableBulkBar
+                table={table}
+                selection={selection}
+                resource={resource}
+                records={records}
+                query={query}
+                base={base}
+            />
 
             <div className="overflow-hidden rounded-lg border">
                 <Table>
