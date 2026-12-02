@@ -67,8 +67,7 @@ try {
     await rows().first().waitFor();
     check(partials.includes('relationManager:posts'), "the Posts table loads in a partial reload of its prop alone");
     check((await rows().count()) === 3, "the table shows the user's three posts");
-    await page.waitForURL(/relation=posts/);
-    check(true, 'the URL names the open tab');
+    check(!page.url().includes('relation='), 'the page keeps its URL until a tab opens');
 
     // Create in a modal: the post is the user's, and the table reloads alone.
     await panel().getByRole('button', { name: 'New' }).click();
@@ -95,15 +94,18 @@ try {
     await panel().getByText('From the manager, renamed').waitFor();
     check(true, 'the edit saves and the row shows it');
 
-    // Delete asks first, then the row goes.
+    // Delete asks first, then the row goes, as the table reloads alone.
+    partials.length = 0;
     await rows().first().getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await toast('Deleted.');
     await page.waitForFunction(() => document.querySelectorAll('[role=tabpanel] tr[data-record-row]').length === 0);
-    check(true, 'a deleted post leaves the table');
+    check(partials.includes('relationManager:posts'), 'a deleted post leaves the table, which reloads alone');
 
     // Reviews: another tab loads when it opens, and associates and dissociates posts.
     await tab('Reviews').click();
+    await page.waitForURL(/relation=reviewed_posts/);
+    check(true, 'an opened tab names itself in the URL');
     await panel().getByRole('button', { name: 'Associate' }).waitFor();
     check(partials.includes('relationManager:reviewed_posts'), 'the Reviews table loads when its tab opens');
     await panel().getByRole('button', { name: 'Associate' }).click();

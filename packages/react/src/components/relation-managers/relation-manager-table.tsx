@@ -65,7 +65,9 @@ function ManagerTable({ name, owner, record, readOnly, table }: Props & { table:
     const runnerFor = (related: ResourceRecord): ActionRunner => ({
         ...rowRunner,
         run: (action, actionUrl, trigger, options) =>
-            builtinName(action) === 'edit' ? void edit(related) : rowRunner.run(action, actionUrl, trigger, options),
+            builtinName(action) === 'edit'
+                ? void edit(related)
+                : rowRunner.run(action, actionUrl, trigger, { ...options, only: [prop] }),
     });
 
     const header = resource.table.headerActions.flatMap((item) => ('group' in item ? item.group : [item]));
@@ -85,7 +87,7 @@ function ManagerTable({ name, owner, record, readOnly, table }: Props & { table:
                                 onRun={() => setOpened({})}
                             />
                         ) : (
-                            <LinkAction key={action.name} action={action} slug={resource.slug} url={url} />
+                            <LinkAction key={action.name} action={action} slug={resource.slug} url={url} prop={prop} />
                         ),
                     )}
                 </div>
@@ -116,9 +118,9 @@ function ManagerTable({ name, owner, record, readOnly, table }: Props & { table:
 
 /**
  * A header action that links existing records, Attach or Associate: its modal searches the records to link under the
- * action's own URL, and runs the action on those chosen.
+ * action's own URL, and runs the action on those chosen, which reloads the manager's table, the page prop `prop`.
  */
-function LinkAction({ action, slug, url }: { action: Action; slug: string; url: string }) {
+function LinkAction({ action, slug, url, prop }: { action: Action; slug: string; url: string; prop: string }) {
     const actionUrl = `${url}/actions/${encodeURIComponent(action.name)}`;
     const runner = useActionRunner(slug, actionUrl);
     return (
@@ -128,7 +130,7 @@ function LinkAction({ action, slug, url }: { action: Action; slug: string; url: 
                 state={{}}
                 view="button"
                 running={runner.running === actionUrl}
-                onRun={(trigger) => runner.run(action, actionUrl, trigger)}
+                onRun={(trigger) => runner.run(action, actionUrl, trigger, { only: [prop] })}
             />
             {runner.modal}
         </>

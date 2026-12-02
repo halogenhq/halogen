@@ -1,5 +1,4 @@
-import { router, WhenVisible } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { WhenVisible } from '@inertiajs/react';
 import { Icon } from '@/components/icon';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,10 +25,8 @@ type Props = {
 /**
  * The record's relation managers, under its form: a tab for each, as the form's tabs are, of which the URL's
  * `relation` names the open one. A tab's table loads when the tab first shows (D33): `<WhenVisible>` asks for its
- * prop alone, with skeleton rows in its place meanwhile.
- *
- * The page's URL names the open tab from the start, so that a write that comes back to the page, such as a row's
- * delete, gets that tab's table with it rather than loading it again.
+ * prop alone, with skeleton rows in its place meanwhile. A link to the page that names a tab gets that tab's table
+ * with the page.
  */
 export function RelationManagers({ tabs, resource, record, readOnly = false }: Props) {
     const t = useTranslator();
@@ -37,18 +34,6 @@ export function RelationManagers({ tabs, resource, record, readOnly = false }: P
         RELATION,
         tabs.map((tab) => tab.name),
     );
-
-    useEffect(() => {
-        const url = new URL(window.location.href);
-        if (url.searchParams.has(RELATION)) return;
-        url.searchParams.set(RELATION, open);
-        router.replace({
-            url: `${url.pathname}${url.search}${url.hash}`,
-            preserveScroll: true,
-            preserveState: true,
-            preserveFlash: true,
-        });
-    }, []);
 
     return (
         <section aria-label={t('relation_managers.label')} className="min-w-0">
