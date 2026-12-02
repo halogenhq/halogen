@@ -7,7 +7,7 @@ mod models {
 
 use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
 use halogen::table::{SelectFilter, Table, TextColumn};
-use halogen::Resource;
+use halogen::{Icon, Resource};
 use laravel::validation::{Rule, Rules};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
@@ -77,7 +77,7 @@ impl UserResource {
     model_label = "article",
     plural_model_label = "articles",
     navigation_label = "Writing",
-    navigation_icon = "newspaper",
+    navigation_icon = Icon::Newspaper,
     record_title_attribute = "title",
 )]
 impl ArticleResource {
@@ -156,6 +156,8 @@ fn main() {
     let schema = Resource::<User>::schema(&articles);
     assert_eq!(Resource::<User>::slug(&articles), "articles");
     assert_eq!(schema.navigation_label, "Writing");
-    assert_eq!(schema.navigation_icon.as_deref(), Some("newspaper"));
+    assert_eq!(Resource::<User>::navigation_label(&articles), "Writing");
+    assert_eq!(Resource::<User>::navigation_icon(&articles), Some(Icon::Newspaper));
+    assert_eq!(Resource::<User>::navigation_icon(&posts), None);
     assert_eq!(schema.record_title_attribute.as_deref(), Some("title"));
 }

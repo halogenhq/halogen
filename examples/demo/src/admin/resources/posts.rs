@@ -1,3 +1,4 @@
+use halogen::Icon;
 use halogen::form::{
     Checkbox, DateTimePicker, Form, Grid, Hidden, NumberInput, Operation, Placeholder, Radio, Section, Select,
     TextInput, Textarea, Toggle, field,
@@ -15,7 +16,7 @@ const TAGS: [(&str, &str); 4] = [
     ("release", "Release"),
 ];
 
-#[halogen::resource(model = Post, policy = PostPolicy, navigation_icon = "newspaper", record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, navigation_icon = Icon::Newspaper, record_title_attribute = "title")]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.schema((

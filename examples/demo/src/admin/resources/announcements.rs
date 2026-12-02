@@ -1,9 +1,10 @@
+use halogen::Icon;
 use halogen::form::{DateTimePicker, Form, Radio, TextInput, Toggle, field};
 use halogen::table::{BooleanColumn, DateColumn, Table, TextColumn};
 
 use crate::models::{Announcement, AnnouncementPolicy};
 
-#[halogen::resource(model = Announcement, policy = AnnouncementPolicy, navigation_icon = "megaphone", record_title_attribute = "title")]
+#[halogen::resource(model = Announcement, policy = AnnouncementPolicy, navigation_icon = Icon::Megaphone, record_title_attribute = "title")]
 impl AnnouncementResource {
     /// The create page starts with the defaults of `audience` and `pinned`, which disable `team`
     /// and require `pinned_until`. A create that leaves them out gets the same defaults, so the

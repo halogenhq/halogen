@@ -3,6 +3,7 @@ use app::models::{Category, Post, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 #[laravel::test]
 async fn guests_are_sent_to_the_admin_login(app: Application) {
@@ -84,8 +85,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     let page = visit.assert_halogen();
     page.component("Halogen/Resources/Index")
         .resource("users")
-        .equals("panel.navigation.0.slug", "users")
-        .equals("panel.navigation.0.v", 1)
+        .equals("panel.navigation.0.items.0.url", "/admin/users")
         .equals("panel.loginField", "email")
         .equals("resource.v", 1)
         .equals("auth.user.id", user.id)
@@ -99,6 +99,43 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
         .header("x-inertia-version", "stale")
         .await
         .assert_status(409);
+    Ok(())
+}
+
+#[laravel::test]
+async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Result<()> {
+    fn keys<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
+        match value {
+            Value::Object(map) => {
+                for (key, value) in map {
+                    found.push(key);
+                    keys(value, found);
+                }
+            }
+            Value::Array(values) => values.iter().for_each(|value| keys(value, found)),
+            _ => {}
+        }
+    }
+
+    let admin = User::factory().create().await?;
+    let dashboard = app.get("/admin").acting_as(&admin).await;
+    let page = dashboard.assert_inertia();
+    let shared = &page.page().metadata.shared_props;
+    assert!(shared.contains(&"panel".to_owned()), "{shared:?}");
+    for prop in shared {
+        let mut found = Vec::new();
+        keys(page.prop(prop).unwrap(), &mut found);
+        assert!(
+            !found.contains(&"form") && !found.contains(&"table"),
+            "{prop}: {found:?}"
+        );
+    }
+    page.equals("panel.brandName", "Admin")
+        .has_count("panel.navigation", 1)
+        .has_count("panel.navigation.0.items", 4)
+        .equals("panel.navigation.0.items.0.label", "Users")
+        .equals("panel.navigation.0.items.0.icon", "users")
+        .missing("panel.navigation.0.label");
     Ok(())
 }
 
@@ -464,9 +501,10 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .resource("posts")
         .has_column("title")
         .form_has_field("user_id")
-        .equals("panel.navigation.1.slug", "posts")
-        .equals("panel.navigation.1.navigationLabel", "Posts")
-        .equals("panel.navigation.1.navigationIcon", "newspaper")
+        .equals("panel.navigation.0.items.1.label", "Posts")
+        .equals("panel.navigation.0.items.1.url", "/admin/posts")
+        .equals("panel.navigation.0.items.1.icon", "newspaper")
+        .equals("panel.navigation.0.items.1.activePattern", "/admin/posts*")
         .equals("resource.modelLabel", "post")
         .equals("resource.pluralModelLabel", "posts")
         .equals("resource.recordTitleAttribute", "title")

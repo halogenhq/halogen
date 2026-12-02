@@ -106,7 +106,7 @@ The panel brings its own routes and middleware, so don't add it to your `web` ro
 |---|---|
 | `Panel::new(AdminPolicy::view_panel)` | Lets in the users that the policy method allows. During development, pass `halogen::any_user` to let in every logged-in user. |
 | `.path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
-| `.brand("Acme")` | Names the panel in the sidebar and the page titles. It defaults to "Admin". |
+| `.brand_name("Acme")` | Names the panel in the sidebar and the page titles. It defaults to "Admin". |
 | `.without_login()` | Sends guests to your application's own login page, the handler marked `#[laravel::auth::page(login)]`, instead of the panel's. |
 | `.without_history_encryption()` | Keeps the panel's pages unencrypted in the browser's history. They are encrypted by default, so that a page's records can't be restored from the history after logging out. Browsers encrypt only over HTTPS or on `localhost`, so turn it off for a panel served over plain HTTP. |
 | `.resource(UserResource::new())` | Adds a resource, in the order the sidebar lists them. |
@@ -144,13 +144,14 @@ A method may also return `laravel::auth::Access`, as in `Access::deny("You can't
 The generated resource is a starting point to edit. Here is `src/admin/resources/users.rs` with an icon, length limits, a unique email, a minimum password length and a filter on verified users:
 
 ```rust
+use halogen::Icon;
 use halogen::form::{Form, Operation, TextInput};
 use halogen::table::{DateColumn, Table, TernaryFilter, TextColumn};
 
 use crate::models::User;
 use crate::policies::UserPolicy;
 
-#[halogen::resource(model = User, policy = UserPolicy, navigation_icon = "users", record_title_attribute = "name")]
+#[halogen::resource(model = User, policy = UserPolicy, navigation_icon = Icon::Users, record_title_attribute = "name")]
 impl UserResource {
     fn form(form: Form<User>) -> Form<User> {
         form.schema((
@@ -189,7 +190,7 @@ The macro takes these arguments:
 | `user` | The panel's user model, `crate::models::User`. |
 | `slug` | The plural of the model's name in kebab-case, as in `users` or `blog-posts`. It is the resource's URL segment. |
 | `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "user", "users", "Users". |
-| `navigation_icon` | None. See [the icons Halogen knows](#what-halogen-doesnt-do-yet). |
+| `navigation_icon` | None. Any [lucide icon](https://lucide.dev/icons), such as `Icon::Users` or `Icon::ShoppingCart`. |
 | `record_title_attribute` | None. The column that names a record in titles and messages, such as `name`. |
 | `without_projection` | Off. Sends the pages whole records, as the model serializes them, rather than only the attributes they show. |
 
@@ -299,7 +300,6 @@ These limits are known, and each has a planned phase in the [roadmap](docs/roadm
 - **No View page and no relation managers.** A belongs-to relationship is a `Select::relationship`; editing has-many records from their parent is planned.
 - **The dashboard is empty.** Widgets, global search and notifications are planned.
 - **One panel per application, for one user model,** behind your session guard. The panel's login page covers login and logout only; password reset, profiles and MFA are planned, and until then you can use `.without_login()` with your application's own login page.
-- **Navigation icons** are limited to `users`, `file-text`, `shield` and `tag`. Any other name shows the `file-text` icon.
 - **Labels are English** and derived from your model and column names, unless you set them with `label` and the macro's label arguments.
 
 ## Versioning

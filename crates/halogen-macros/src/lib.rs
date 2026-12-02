@@ -46,7 +46,7 @@ use proc_macro::TokenStream;
 /// - `user`: the panel's user model, `crate::models::User` by default.
 /// - `slug`, `model_label`, `plural_model_label` and `navigation_label`: they are derived from the
 ///   model's name (`posts`, "post", "posts", "Posts") unless given.
-/// - `navigation_icon` and `record_title_attribute`.
+/// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`.
 /// - `without_projection`: sends the pages whole records, as the model serializes them.
 ///
 /// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules` adds rules to those of the

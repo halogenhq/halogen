@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::schema;
+use crate::schema::{self, Icon};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
@@ -25,6 +25,8 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// [`index_attributes`] and [`edit_attributes`] name.
 pub trait Resource<U>: Send + Sync + 'static {
     fn slug(&self) -> &str;
+    fn navigation_label(&self) -> &str;
+    fn navigation_icon(&self) -> Option<Icon>;
     fn schema(&self) -> schema::Resource;
 
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
@@ -361,7 +363,6 @@ mod tests {
             model_label: "post".into(),
             plural_model_label: "posts".into(),
             navigation_label: "Posts".into(),
-            navigation_icon: None,
             record_route_key_name: "id".into(),
             record_title_attribute: record_title_attribute.map(Into::into),
             form: form.to_schema(),

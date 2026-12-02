@@ -251,7 +251,7 @@ impl<M: 'static> Form<M> {
         for field in &fields {
             let start = match operation {
                 Operation::Create => field.default_value(),
-                Operation::Edit => record.and_then(|record| record.get(field.name())),
+                Operation::Edit | Operation::View => record.and_then(|record| record.get(field.name())),
             };
             if let Some(start) = start {
                 values.entry(field.name()).or_insert_with(|| start.clone());
@@ -271,7 +271,7 @@ impl<M: 'static> Form<M> {
         })?;
         let written = match operation {
             Operation::Create => values,
-            Operation::Edit => input,
+            Operation::Edit | Operation::View => input,
         };
         let values = written
             .into_iter()

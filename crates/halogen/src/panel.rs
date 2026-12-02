@@ -13,7 +13,7 @@ const ASSETS: Embedded = laravel::embed!("dist");
 /// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
 pub struct Panel<U> {
     pub(crate) path: &'static str,
-    pub(crate) brand: &'static str,
+    pub(crate) brand_name: &'static str,
     pub(crate) login: bool,
     pub(crate) encrypt_history: bool,
     pub(crate) access: BoxAbility<U>,
@@ -30,7 +30,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     {
         Self {
             path: "/admin",
-            brand: "Admin",
+            brand_name: "Admin",
             login: true,
             encrypt_history: true,
             access: BoxAbility::new(access),
@@ -43,8 +43,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    pub fn brand(mut self, brand: &'static str) -> Self {
-        self.brand = brand;
+    /// Names the panel in the sidebar and the page titles. It defaults to "Admin".
+    pub fn brand_name(mut self, brand_name: &'static str) -> Self {
+        self.brand_name = brand_name;
         self
     }
 
@@ -127,7 +128,7 @@ impl<U> Clone for Panel<U> {
     fn clone(&self) -> Self {
         Self {
             path: self.path,
-            brand: self.brand,
+            brand_name: self.brand_name,
             login: self.login,
             encrypt_history: self.encrypt_history,
             access: self.access.clone(),

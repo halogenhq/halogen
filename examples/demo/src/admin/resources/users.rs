@@ -1,9 +1,10 @@
+use halogen::Icon;
 use halogen::form::{Form, Operation, Password, TextInput};
 use halogen::table::{DateColumn, Table, TernaryFilter, TextColumn};
 
 use crate::models::{User, UserPolicy};
 
-#[halogen::resource(model = User, policy = UserPolicy, navigation_icon = "users", record_title_attribute = "name")]
+#[halogen::resource(model = User, policy = UserPolicy, navigation_icon = Icon::Users, record_title_attribute = "name")]
 impl UserResource {
     fn form(form: Form<User>) -> Form<User> {
         form.schema((

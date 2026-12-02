@@ -131,6 +131,7 @@ laravel migrate
 Create `src/admin/resources/posts.rs` and start with the form:
 
 ```rust
+use halogen::Icon;
 use halogen::form::{DateTimePicker, Form, Operation, Section, Select, TextInput, Textarea, Toggle, field};
 use halogen::table::{BadgeColumn, BooleanColumn, Color, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
@@ -139,7 +140,7 @@ use crate::models::{Post, PostPolicy, User};
 
 const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
 
-#[halogen::resource(model = Post, policy = PostPolicy, navigation_icon = "file-text", record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, navigation_icon = Icon::FileText, record_title_attribute = "title")]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.schema((
