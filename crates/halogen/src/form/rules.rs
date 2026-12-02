@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::schema::InputMode;
 
+use super::expr::FieldStates;
 use super::{Field, Form, Operation};
 
 /// What validates one field: whether it is required and unique, its rules in the order they were
@@ -183,23 +184,30 @@ impl<M: 'static> Form<M> {
     /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the resource can, because
     /// `halogen` builds without a database. On edit it must ignore the record being edited, so that
     /// the record can keep its own value.
+    ///
+    /// The fields' conditions, such as `visible_when`, depend on the input, so these rules leave
+    /// them out: [`validate`](Self::validate) applies them.
     pub fn rules<R: Into<Rule>>(&self, operation: Operation, unique: impl FnMut(&'static str) -> R) -> Rules {
-        self.extend_rules(Rules::new(), operation, unique)
+        self.extend_rules(Rules::new(), operation, &FieldStates::default(), unique)
     }
 
-    /// `rules`, followed by the form's rules for `operation`, as [`rules`](Self::rules).
+    /// `rules`, followed by the form's rules for `operation`, as [`rules`](Self::rules), over the
+    /// fields' `states`: a field that a condition hides or disables has none, and one that
+    /// `required_when` requires is required.
     pub(crate) fn extend_rules<R: Into<Rule>>(
         &self,
         rules: Rules,
         operation: Operation,
+        states: &FieldStates,
         mut unique: impl FnMut(&'static str) -> R,
     ) -> Rules {
         self.fields()
-            .filter(|field| !field.is_hidden_on(operation))
+            .filter(|field| !field.is_hidden_on(operation) && !states.is_excluded(field.name()))
             .fold(rules, |rules, field| {
                 let name = field.name();
+                let required = field.is_required_on(operation) || states.is_required(name);
                 let rules = rules
-                    .field(name, field.rules_on(operation))
+                    .field(name, field.field_rules().rules(required))
                     .label(name, attribute(&field.label()));
                 let rules = if field.is_unique() {
                     rules.field(name, [unique(name)])
@@ -216,25 +224,40 @@ impl<M: 'static> Form<M> {
 
     /// Validates `operation`'s input and returns what it writes. The input first keeps what the
     /// operation writes (see [`dehydrate`](Self::dehydrate)), and on create, a field that the input
-    /// leaves out gets its `default`. The errors are the usual `422`: Laravel redirects an Inertia
-    /// visit back with the error bag, and answers a JSON request with the errors.
+    /// leaves out gets its `default`. The fields' conditions are evaluated on the input as the
+    /// browser evaluates them: a field that one hides or disables is neither validated nor written,
+    /// and `required_when` requires a value. The errors are the usual `422`: Laravel redirects an
+    /// Inertia visit back with the error bag, and answers a JSON request with the errors.
     pub async fn validate<R: Into<Rule>>(
         &self,
         operation: Operation,
         input: Map<String, Value>,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
+        let states = self.resolve(operation, &input);
         let input = self.prepare(operation, input);
-        self.rules(operation, unique).validate(&input).await?;
+        self.extend_rules(Rules::new(), operation, &states, unique)
+            .validate(&input)
+            .await?;
         Ok(input)
+    }
+
+    /// What the conditions of the fields that `operation`'s page shows make of them over `input`.
+    pub(crate) fn resolve(&self, operation: Operation, input: &Map<String, Value>) -> FieldStates {
+        let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
+        FieldStates::resolve(&fields, input)
     }
 
     /// The input that [`validate`](Self::validate) checks: what `operation` writes, with the
     /// defaults of the fields a create leaves out.
     pub(crate) fn prepare(&self, operation: Operation, input: Map<String, Value>) -> Map<String, Value> {
+        let states = self.resolve(operation, &input);
         let mut input = self.dehydrate(operation, input);
         if operation == Operation::Create {
-            for field in self.fields().filter(|field| !field.is_hidden_on(operation)) {
+            for field in self
+                .fields()
+                .filter(|field| !field.is_hidden_on(operation) && !states.is_excluded(field.name()))
+            {
                 if let Some(default) = field.default_value() {
                     input.entry(field.name()).or_insert_with(|| default.clone());
                 }
@@ -249,13 +272,17 @@ impl<M: 'static> Form<M> {
     /// required on create, or have a `default`, so that the create page asks for a value that the
     /// INSERT would otherwise fail without. Call it when the panel boots.
     ///
-    /// A field hidden on create isn't written there, so its `default` only states that a `creating`
-    /// hook gives the column a value.
+    /// A field hidden on create isn't written there, and neither is one that a condition can hide
+    /// or disable, so its `default` only states that a `creating` hook gives the column a value.
     pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
         let fields: Vec<_> = self
             .fields()
             .filter(|field| required.contains(&field.name()) && field.default_value().is_none())
-            .filter(|field| field.is_hidden_on(Operation::Create) || !field.is_required_on(Operation::Create))
+            .filter(|field| {
+                field.is_hidden_on(Operation::Create)
+                    || field.is_conditional()
+                    || !field.is_required_on(Operation::Create)
+            })
             .map(Field::name)
             .collect();
         if fields.is_empty() {
@@ -289,9 +316,9 @@ impl fmt::Display for SchemaError {
             .join(", ");
         write!(
             f,
-            "a create could leave out {fields}, whose column the model requires: show the field on create and make \
-             it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, or make the column an \
-             `Option` or `#[default]`"
+            "a create could leave out {fields}, whose column the model requires: show the field on create, with no \
+             condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, \
+             give it a `default(..)`, or make the column an `Option` or `#[default]`"
         )
     }
 }
@@ -320,7 +347,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{DateTimePicker, Select, TextInput, Textarea, Toggle};
+    use crate::form::{DateTimePicker, Select, TextInput, Textarea, Toggle, field};
     use crate::model_column::fixtures::Post;
 
     /// Runs a future that never waits, as validation without database rules doesn't.
@@ -431,6 +458,101 @@ mod tests {
         let form = Form::<Post>::new().schema((TextInput::new(Post::TITLE).required().hidden_on(Operation::Edit),));
         assert!(errors(&form, Operation::Edit, json!({})).is_empty());
         assert_eq!(errors(&form, Operation::Create, json!({})).len(), 1);
+    }
+
+    fn validated(form: &Form<Post>, operation: Operation, value: Value) -> Result<Value, Vec<String>> {
+        match ready(form.validate(operation, input(value), no_unique)) {
+            Ok(written) => Ok(Value::Object(written)),
+            Err(error) => Err(error
+                .downcast_ref::<InvalidInput>()
+                .expect("an error bag")
+                .errors()
+                .keys()
+                .cloned()
+                .collect()),
+        }
+    }
+
+    #[test]
+    fn a_field_that_a_condition_hides_is_neither_validated_nor_written() {
+        let form = Form::<Post>::new().schema((
+            Toggle::new(Post::PUBLISHED),
+            DateTimePicker::new(Post::PUBLISHED_AT)
+                .required()
+                .visible_when(field(Post::PUBLISHED).is_true()),
+        ));
+        for operation in [Operation::Create, Operation::Edit] {
+            assert_eq!(
+                validated(
+                    &form,
+                    operation,
+                    json!({ "published": false, "published_at": "not a date" })
+                ),
+                Ok(json!({ "published": false })),
+            );
+        }
+        assert_eq!(
+            validated(&form, Operation::Edit, json!({ "published": true })),
+            Err(vec!["published_at".to_owned()])
+        );
+        assert_eq!(
+            validated(
+                &form,
+                Operation::Edit,
+                json!({ "published": true, "published_at": "2026-12-02T10:00:00Z" })
+            ),
+            Ok(json!({ "published": true, "published_at": "2026-12-02T10:00:00Z" })),
+        );
+        assert_eq!(
+            errors(&form, Operation::Edit, json!({})).len(),
+            1,
+            "the rules alone leave conditions out"
+        );
+    }
+
+    #[test]
+    fn required_when_and_disabled_when_apply_on_the_server() {
+        let form = Form::<Post>::new().schema((
+            TextInput::new(Post::TITLE),
+            Textarea::new(Post::BODY).required_when(field(Post::TITLE).eq("Draft").not()),
+            TextInput::new(Post::SECRET)
+                .password()
+                .required()
+                .disabled_when(field(Post::TITLE).is_in(["Draft", "Locked"])),
+        ));
+        assert_eq!(
+            validated(&form, Operation::Edit, json!({ "title": "Hello" })),
+            Err(vec!["body".to_owned(), "secret".to_owned()])
+        );
+        assert_eq!(
+            validated(
+                &form,
+                Operation::Edit,
+                json!({ "title": "Draft", "secret": "hunter22" })
+            ),
+            Ok(json!({ "title": "Draft" })),
+            "a disabled field submits nothing"
+        );
+        assert_eq!(
+            validated(&form, Operation::Edit, json!({ "title": "Locked", "body": " " })),
+            Err(vec!["body".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_create_doesnt_default_a_field_that_a_condition_hides() {
+        let form = Form::<Post>::new().schema((
+            TextInput::new(Post::TITLE),
+            Toggle::new(Post::PUBLISHED).hidden_when(field(Post::TITLE).filled()),
+        ));
+        assert_eq!(
+            validated(&form, Operation::Create, json!({ "title": "Hello", "published": true })),
+            Ok(json!({ "title": "Hello" }))
+        );
+        assert_eq!(
+            validated(&form, Operation::Create, json!({})),
+            Ok(json!({ "published": false }))
+        );
     }
 
     #[test]
@@ -569,6 +691,15 @@ mod tests {
         );
         let defaulted = Form::<Post>::new().schema((TextInput::new(Post::TITLE).default("Untitled"),));
         assert_eq!(defaulted.check(&required), Ok(()));
+        let conditional = Form::<Post>::new().schema((
+            TextInput::new(Post::TITLE)
+                .required()
+                .disabled_when(field(Post::BODY).filled()),
+            TextInput::new(Post::SECRET)
+                .required()
+                .required_when(field(Post::BODY).filled()),
+        ));
+        assert_eq!(conditional.check(&required).unwrap_err().fields(), ["title"]);
         let unchecked =
             Form::<Post>::new().schema((TextInput::new(Post::TITLE), DateTimePicker::new(Post::CREATED_AT)));
         assert_eq!(

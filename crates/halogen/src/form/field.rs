@@ -1,13 +1,14 @@
 use laravel::validation::Rule;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::Operation;
+use super::expr::FieldState;
 use super::rules::FieldRules;
 use crate::model_column::label_for;
-use crate::schema::{ColumnSpan, FieldBase};
+use crate::schema::{ColumnSpan, Expr, FieldBase};
 
-/// What every form field shares: the column it writes, its label and visibility, and the rules
-/// that validate its input. The write path reads it to know which columns a form may write.
+/// What every form field shares: the column it writes, its label, visibility and conditions, and
+/// the rules that validate its input. The write path reads it to know which columns a form may write.
 #[derive(Debug, Clone)]
 pub struct Field {
     name: &'static str,
@@ -21,6 +22,10 @@ pub struct Field {
     rules: FieldRules,
     dehydrated_when_filled: bool,
     dehydrate_using: Option<fn(Value) -> Value>,
+    visible_when: Option<Expr>,
+    hidden_when: Option<Expr>,
+    required_when: Option<Expr>,
+    disabled_when: Option<Expr>,
 }
 
 impl Field {
@@ -38,6 +43,10 @@ impl Field {
             rules: FieldRules::default(),
             dehydrated_when_filled: false,
             dehydrate_using: None,
+            visible_when: None,
+            hidden_when: None,
+            required_when: None,
+            disabled_when: None,
         }
     }
 
@@ -71,6 +80,12 @@ impl Field {
 
     pub fn is_hidden_on(&self, operation: Operation) -> bool {
         self.hidden_on.contains(&operation)
+    }
+
+    /// Whether a condition can hide or disable the field, which then submits nothing, so that a
+    /// create may leave it out.
+    pub(crate) fn is_conditional(&self) -> bool {
+        self.visible_when.is_some() || self.hidden_when.is_some() || self.disabled_when.is_some()
     }
 
     /// The value the create page starts with, which a create also writes when the input leaves
@@ -123,7 +138,25 @@ impl Field {
             helper_text: self.helper_text.clone(),
             column_span: self.column_span,
             default: self.default.clone(),
-            ..FieldBase::default()
+            visible_when: self.visible_when.clone(),
+            hidden_when: self.hidden_when.clone(),
+            required_when: self.required_when.clone(),
+            disabled_when: self.disabled_when.clone(),
+        }
+    }
+
+    /// Whether the field has any condition, which the server then evaluates on the input.
+    pub(crate) fn has_conditions(&self) -> bool {
+        self.is_conditional() || self.required_when.is_some()
+    }
+
+    /// What the field's conditions make of it over the form's `values`.
+    pub(crate) fn state(&self, values: &Map<String, Value>) -> FieldState {
+        let holds = |expr: &Option<Expr>| expr.as_ref().map(|expr| expr.evaluate(values));
+        FieldState {
+            hidden: holds(&self.visible_when) == Some(false) || holds(&self.hidden_when) == Some(true),
+            required: holds(&self.required_when) == Some(true),
+            disabled: holds(&self.disabled_when) == Some(true),
         }
     }
 
@@ -168,6 +201,22 @@ impl Field {
 
     pub(crate) fn dehydrate_using(&mut self, dehydrate: fn(Value) -> Value) {
         self.dehydrate_using = Some(dehydrate);
+    }
+
+    pub(crate) fn set_visible_when(&mut self, expr: Expr) {
+        self.visible_when = Some(expr);
+    }
+
+    pub(crate) fn set_hidden_when(&mut self, expr: Expr) {
+        self.hidden_when = Some(expr);
+    }
+
+    pub(crate) fn set_required_when(&mut self, expr: Expr) {
+        self.required_when = Some(expr);
+    }
+
+    pub(crate) fn set_disabled_when(&mut self, expr: Expr) {
+        self.disabled_when = Some(expr);
     }
 }
 
@@ -216,6 +265,34 @@ macro_rules! field {
             /// Hides the field on the create or edit page. A hidden field is neither validated nor written.
             pub fn hidden_on(mut self, operation: $crate::form::Operation) -> Self {
                 self.field.hide_on(operation);
+                self
+            }
+
+            /// Shows the field only while `condition` holds over the form's live values, as in
+            /// `visible_when(field(Post::published).is_true())`. The browser evaluates it as the user
+            /// edits the form, without a request. A hidden field submits nothing: the server, which
+            /// evaluates the condition again, neither validates nor writes it.
+            pub fn visible_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+                self.field.set_visible_when(condition.into());
+                self
+            }
+
+            /// Hides the field while `condition` holds, as [`visible_when`](Self::visible_when) shows it.
+            pub fn hidden_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+                self.field.set_hidden_when(condition.into());
+                self
+            }
+
+            /// Requires a value while `condition` holds, both in the browser and on the server.
+            pub fn required_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+                self.field.set_required_when(condition.into());
+                self
+            }
+
+            /// Disables the field while `condition` holds. Like a hidden field, a disabled field
+            /// submits nothing, so it is neither validated nor written, and an edit keeps its value.
+            pub fn disabled_when(mut self, condition: $crate::form::Condition<M>) -> Self {
+                self.field.set_disabled_when(condition.into());
                 self
             }
 
