@@ -47,6 +47,27 @@ async fn the_row_menu_groups_change_author_and_open_original(app: Application) -
 }
 
 #[laravel::test]
+async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel::Result<()> {
+    let ann = User::factory().create().await?;
+    let bob = User::factory().create().await?;
+    let mine = create!(Post::factory() { user: &ann, canonical_url: "https://example.com/hello" }).await?;
+    let theirs = create!(Post::factory() { user: &bob }).await?;
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&ann)
+        .await
+        .assert_halogen()
+        .equals(&format!("recordActions.{}.publish", mine.id), json!({}))
+        .equals(&format!("recordActions.{}.change-author", mine.id), json!({}))
+        .equals(
+            &format!("recordActions.{}.open-original.url", mine.id),
+            "https://example.com/hello",
+        )
+        .equals(&format!("recordActions.{}", theirs.id), json!({}));
+    Ok(())
+}
+
+#[laravel::test]
 async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Application) -> laravel::Result<()> {
     let ann = User::factory().create().await?;
     let bob = User::factory().create().await?;
