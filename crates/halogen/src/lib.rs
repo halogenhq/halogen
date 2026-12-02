@@ -20,7 +20,7 @@ pub use action::{Action, ActionDefinition, ActionResult, Input};
 pub use halogen_macros::{Action, Input, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
-pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Ternary, Text, TextInputValue};
+pub use model_column::{Boolean, DateTime, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text, TextInputValue};
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
@@ -28,6 +28,7 @@ pub use resource::{
     decode_key, edit_attributes, index_attributes, parse_key, version_token,
 };
 pub use resource_url::ResourcePage;
+pub use table::HasLabel;
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.

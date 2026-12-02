@@ -17,15 +17,15 @@ help: the following other types implement trait `DateTime`
 ...
   | impl<T: DateTime> DateTime for Option<T> {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
-note: required by a bound in `halogen::table::TextColumn::<M, V>::date`
+note: required by a bound in `halogen::table::TextColumn::<M, V, S>::date`
  --> src/table/columns/text_column.rs
   |
-  | impl<M, V> TextColumn<M, V> {
+  | impl<M, V, S> TextColumn<M, V, S> {
 ...
   |     pub fn date(self) -> Self
   |     where
   |         V: DateTime,
-  |            ^^^^^^^^ required by this bound in `TextColumn::<M, V>::date`
+  |            ^^^^^^^^ required by this bound in `TextColumn::<M, V, S>::date`
 
 error[E0277]: a date component can't show a column of type `bool`
   --> tests/ui/text_column_date_on_a_text_column.rs:10:42
@@ -46,12 +46,12 @@ help: the following other types implement trait `DateTime`
 ...
    | impl<T: DateTime> DateTime for Option<T> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
-note: required by a bound in `halogen::table::TextColumn::<M, V>::since`
+note: required by a bound in `halogen::table::TextColumn::<M, V, S>::since`
   --> src/table/columns/text_column.rs
    |
-   | impl<M, V> TextColumn<M, V> {
+   | impl<M, V, S> TextColumn<M, V, S> {
 ...
    |     pub fn since(self) -> Self
    |     where
    |         V: DateTime,
-   |            ^^^^^^^^ required by this bound in `TextColumn::<M, V>::since`
+   |            ^^^^^^^^ required by this bound in `TextColumn::<M, V, S>::since`

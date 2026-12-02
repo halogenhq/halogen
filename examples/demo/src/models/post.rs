@@ -42,6 +42,8 @@ pub struct Post {
     /// Always `false`: the post form declines sponsored posts.
     #[default]
     pub sponsored: bool,
+    /// What the post cost to write, in US dollars, which only admins see.
+    pub cost: Option<f64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -103,6 +105,11 @@ impl PostPolicy {
         } else {
             Access::deny("You can only publish your own posts.")
         }
+    }
+
+    /// Only admins see what posts cost: the posts table leaves the column out for anyone else.
+    pub fn view_cost(user: &User) -> bool {
+        user.is_admin()
     }
 
     pub fn delete(user: &User, post: &Post) -> Access {

@@ -186,6 +186,18 @@ disabledWhen?: Expr | null, };
 export type Breakpoints<T> = { default?: T, sm?: T, md?: T, lg?: T, xl?: T, };
 
 /**
+ * One of Tailwind's breakpoints, from which something holds: `sm` (40rem), `md` (48rem), `lg`
+ * (64rem) or `xl` (80rem).
+ */
+export type Breakpoint = "sm" | "md" | "lg" | "xl";
+
+/**
+ * How a column's header and cells align their content: at the start of the line, which is the
+ * default, in its center, or at its end, as numbers do.
+ */
+export type Alignment = "start" | "center" | "end";
+
+/**
  * How many grid columns a component spans: a number, or `"full"` for every column.
  */
 export type ColumnSpan = number | "full";
@@ -809,13 +821,17 @@ export type DefaultSort = { column: string, descending: boolean, };
  * The model is open so that plugins can add columns. Halogen's own are a [`BuiltinColumn`], with
  * typed props, which converts into this.
  */
-export type Column = { component: string, name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+export type Column = { component: string, name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * The props of every column that the table lays out, as [`ColumnBase`] describes them.
+ */
+toggledHiddenByDefault?: boolean, alignment?: Alignment | null, width?: string | null, visibleFrom?: Breakpoint | null, headerTooltip?: string | null, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 /**
  * A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
  * carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn;
+export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn | { "component": "ImageColumn" } & ImageColumn;
 
 /**
  * The props every built-in column has.
@@ -824,7 +840,27 @@ export type ColumnBase = {
 /**
  * The column the cell shows, which is also the record's key.
  */
-name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean, };
+name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
 
 /**
  * The color of the cells whose value is `value`, the column's value as the record carries it.
@@ -832,7 +868,13 @@ name: string, label: string, sortable: boolean, searchable: boolean, toggleable:
 export type ValueColor = { value: JsonValue, color: Color, };
 
 /**
- * A column that shows its value as text, or as a badge, and a timestamp as a date.
+ * The text shown for the cells whose value is `value`, the column's value as the record carries it.
+ */
+export type ValueLabel = { value: JsonValue, label: string, };
+
+/**
+ * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
+ * timestamp as a date. A list shows its items, separated by commas or one per line.
  */
 export type TextColumn = {
 /**
@@ -856,9 +898,81 @@ color?: Color | null, colors?: Array<ValueColor>,
  */
 format?: DateFormat | null,
 /**
+ * Shows a number in the viewer's locale, or an amount of money in a currency.
+ */
+numeric?: NumberFormat | null,
+/**
+ * Text before the value, such as a currency sign.
+ */
+prefix?: string | null,
+/**
+ * Text after the value, such as a unit.
+ */
+suffix?: string | null,
+/**
+ * The text shown for each value, in place of the value.
+ */
+labels?: Array<ValueLabel>,
+/**
+ * The text shown, muted, for a missing value.
+ */
+placeholder?: string | null,
+/**
+ * The value shown for a missing value, formatted as any other.
+ */
+default?: JsonValue | null,
+/**
+ * The record's attribute shown, smaller, below the value.
+ */
+description?: string | null,
+/**
+ * An icon before the value.
+ */
+icon?: Icon | null,
+/**
+ * Whether long text wraps onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
+ * How many lines wrapped text shows before it is cut.
+ */
+lineClamp?: number | null,
+/**
+ * Whether a list shows one item per line, rather than separated by commas.
+ */
+list?: boolean,
+/**
+ * How many items of a list show, followed by how many more there are.
+ */
+limitList?: number | null,
+/**
+ * Text shown on hover or focus of a cell.
+ */
+tooltip?: string | null,
+/**
  * The column the cell shows, which is also the record's key.
  */
-name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean, };
+name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
 
 /**
  * How a [`TextColumn`] shows a timestamp or a date.
@@ -867,6 +981,20 @@ name: string, label: string, sortable: boolean, searchable: boolean, toggleable:
  * `civil::Date` and Halogen's `DateTime` bound by their full paths.
  */
 export type DateFormat = "date" | "dateTime" | "time" | "since";
+
+/**
+ * How a [`TextColumn`] shows a number, with the browser's `Intl.NumberFormat`.
+ */
+export type NumberFormat = {
+/**
+ * How many digits follow the decimal separator. It defaults to the locale's, or to the
+ * currency's for money.
+ */
+decimalPlaces?: number | null,
+/**
+ * The ISO 4217 code of the currency of an amount of money, as in `"EUR"`.
+ */
+currency?: string | null, };
 
 /**
  * A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
@@ -896,12 +1024,90 @@ falseColor?: Color | null, icons?: Array<ValueIcon>, colors?: Array<ValueColor>,
 /**
  * The column the cell shows, which is also the record's key.
  */
-name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean, };
+name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
 
 /**
  * The icon of the cells whose value is `value`, the column's value as the record carries it.
  */
 export type ValueIcon = { value: JsonValue, icon: Icon, };
+
+/**
+ * A column that shows the image at its value's URL, or a stack of the images of a list of URLs.
+ * Each image has `alt` as its text alternative, or is `decorative` and has none.
+ */
+export type ImageColumn = {
+/**
+ * The text alternative of each image.
+ */
+alt?: string | null,
+/**
+ * Whether the images are decorative, with an empty `alt`, so assistive technology skips them.
+ */
+decorative?: boolean,
+/**
+ * Whether the images are cropped to circles.
+ */
+circular?: boolean,
+/**
+ * The height of each image, in CSS pixels. It defaults to 40.
+ */
+size?: number | null,
+/**
+ * The URL of the image shown for a missing value.
+ */
+defaultUrl?: string | null,
+/**
+ * Whether the images of a list overlap.
+ */
+stacked?: boolean,
+/**
+ * How many images of a list show, followed by how many more there are.
+ */
+limit?: number | null,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
 
 /**
  * A table filter, read from `filter[name]=value`. `component` names the renderer, for example

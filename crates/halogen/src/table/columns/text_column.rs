@@ -1,32 +1,91 @@
 use std::marker::PhantomData;
 
 use serde::Serialize;
+use serde_json::Value;
 
-use crate::model_column::{DateTime, ModelColumn, Searchable};
-use crate::schema::{self, Color, DateFormat, ValueColor};
-use crate::table::{Column, column};
+use crate::form::List;
+use crate::model_column::{DateTime, ModelColumn, Numeric, Searchable};
+use crate::schema::{self, Alignment, Color, DateFormat, Icon, ValueColor, ValueLabel};
+use crate::table::{Column, TableColumn, column};
 
 /// Shows a column's value as text, or as a badge. `V` is the column's value type, which decides
-/// whether the column is searchable, what its [`colors`](Self::colors) are keyed by, and whether
-/// it can show as a date.
+/// whether the column is searchable, what its [`colors`](Self::colors) and [`labels`](Self::labels)
+/// are keyed by, and whether it can show as a date, a number or a list.
+///
+/// `S` is whether the column shows a model column, [`Stored`], or a value that
+/// [`computed`](TextColumn::computed) computes from the record, [`Computed`], which the database
+/// can't search.
 ///
 /// ```ignore
-/// TextColumn::new(Post::status).badge().colors([("draft", Color::Gray), ("published", Color::Success)])
+/// TextColumn::new(Post::status).badge().labels(Status::labels()).colors([(Status::Published, Color::Success)])
+/// TextColumn::new(Post::price).money("EUR").sortable()
 /// TextColumn::new(Post::created_at).date_time().sortable()
+/// TextColumn::computed("full_name", |user: &User| format!("{} {}", user.first_name, user.last_name))
+///     .sortable_by([User::last_name, User::first_name])
 /// ```
-pub struct TextColumn<M, V> {
+pub struct TextColumn<M, V, S = Stored> {
     column: Column,
     builtin: schema::TextColumn,
-    model: PhantomData<fn() -> (M, V)>,
+    state: Option<State<M>>,
+    model: PhantomData<fn() -> M>,
+    value: PhantomData<fn() -> (V, S)>,
+}
+
+/// A [`TextColumn`] of a model column.
+#[derive(Debug)]
+pub enum Stored {}
+
+/// A [`TextColumn`] of a value computed from the record.
+#[derive(Debug)]
+pub enum Computed {}
+
+/// What a computed column computes from the record, as JSON.
+type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
+
+/// A type whose values each have a label, such as an enum whose variants a column shows as words:
+///
+/// ```ignore
+/// impl HasLabel for Status {
+///     const VALUES: &'static [Self] = &[Status::Draft, Status::Published];
+///
+///     fn label(&self) -> String {
+///         match self {
+///             Status::Draft => "Draft".into(),
+///             Status::Published => "Published".into(),
+///         }
+///     }
+/// }
+///
+/// TextColumn::new(Post::status).labels(Status::labels())
+/// ```
+pub trait HasLabel: Sized + 'static {
+    /// Every value of the type, such as each variant of an enum.
+    const VALUES: &'static [Self];
+
+    /// The text that shows for the value.
+    fn label(&self) -> String;
+
+    /// Each value with its label, as [`TextColumn::labels`] takes them.
+    fn labels() -> Vec<(Self, String)>
+    where
+        Self: Clone,
+    {
+        Self::VALUES
+            .iter()
+            .map(|value| (value.clone(), value.label()))
+            .collect()
+    }
 }
 
 impl<M, V> TextColumn<M, V> {
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
-        Self {
-            column: Column::new(column.name()),
-            builtin: schema::TextColumn::default(),
-            model: PhantomData,
-        }
+        Self::named(column.name(), None)
+    }
+
+    /// Lets users sort the table by this column.
+    pub fn sortable(mut self) -> Self {
+        self.column.set_sortable();
+        self
     }
 
     /// Includes this column in the table's search.
@@ -36,6 +95,43 @@ impl<M, V> TextColumn<M, V> {
     {
         self.column.set_searchable();
         self
+    }
+}
+
+impl<M, V> TextColumn<M, V, Computed> {
+    /// Shows what `state` computes from each record, under `name`, which also gives the default
+    /// label. Name it apart from the table's other columns and the model's attributes.
+    pub fn computed(name: &'static str, state: impl Fn(&M) -> V + Send + Sync + 'static) -> Self
+    where
+        V: Serialize,
+    {
+        // A state that doesn't serialize, such as a map with non-string keys, shows nothing.
+        Self::named(
+            name,
+            Some(Box::new(move |record| {
+                serde_json::to_value(state(record)).unwrap_or(Value::Null)
+            })),
+        )
+    }
+
+    /// Lets users sort the table by this column, which orders the records by `columns`, the model
+    /// columns it is computed from, in turn. Call it again to add columns of another type.
+    pub fn sortable_by<C: ModelColumn<M>>(mut self, columns: impl IntoIterator<Item = C>) -> Self {
+        self.column
+            .add_sort_columns(columns.into_iter().map(|column| column.name()));
+        self
+    }
+}
+
+impl<M, V, S> TextColumn<M, V, S> {
+    fn named(name: &'static str, state: Option<State<M>>) -> Self {
+        Self {
+            column: Column::new(name),
+            builtin: schema::TextColumn::default(),
+            state,
+            model: PhantomData,
+            value: PhantomData,
+        }
     }
 
     /// Cuts the text after `characters` characters and shows the rest on hover.
@@ -82,6 +178,29 @@ impl<M, V> TextColumn<M, V> {
         self
     }
 
+    /// Shows each value as a label, as in `[("draft", "Draft"), ("review", "In review")]`, or
+    /// `Status::labels()` for a type that implements [`HasLabel`]. A value without one shows as it
+    /// is. A later label for the same value replaces the earlier one.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn labels<K: Into<V>, L: Into<String>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
+    where
+        V: Serialize,
+    {
+        for (value, label) in labels {
+            let value = self.column.value(value.into());
+            self.builtin.labels.retain(|entry| entry.value != value);
+            self.builtin.labels.push(ValueLabel {
+                value,
+                label: label.into(),
+            });
+        }
+        self
+    }
+
     /// Shows the date without the time, as in "Mar 4, 2026", in the viewer's locale and time zone.
     pub fn date(self) -> Self
     where
@@ -121,15 +240,144 @@ impl<M, V> TextColumn<M, V> {
         self
     }
 
+    /// Shows the number in the viewer's locale with `decimal_places` digits after the decimal
+    /// separator, as in "1,234.50", aligned at the end.
+    pub fn numeric(mut self, decimal_places: u8) -> Self
+    where
+        V: Numeric,
+    {
+        self.builtin.numeric.get_or_insert_default().decimal_places = Some(decimal_places);
+        self
+    }
+
+    /// Shows the number as an amount of `currency`, an ISO 4217 code such as `"EUR"`, in the
+    /// viewer's locale, as in "€1,234.50", aligned at the end. It has the currency's decimal places
+    /// unless [`numeric`](Self::numeric) sets others.
+    ///
+    /// # Panics
+    ///
+    /// When `currency` isn't three ASCII letters, so that the panel fails to boot.
+    #[track_caller]
+    pub fn money(mut self, currency: &str) -> Self
+    where
+        V: Numeric,
+    {
+        assert!(
+            currency.len() == 3 && currency.bytes().all(|byte| byte.is_ascii_alphabetic()),
+            "the currency of the `{}` column is an ISO 4217 code, such as \"EUR\", not {currency:?}",
+            self.column.name(),
+        );
+        self.builtin.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
+        self
+    }
+
+    /// Shows `prefix` before the value, such as a currency sign.
+    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
+        self.builtin.prefix = Some(prefix.into());
+        self
+    }
+
+    /// Shows `suffix` after the value, such as a unit.
+    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
+        self.builtin.suffix = Some(suffix.into());
+        self
+    }
+
+    /// Shows `placeholder`, muted, when the record has no value.
+    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
+        self.builtin.placeholder = Some(placeholder.into());
+        self
+    }
+
+    /// Shows `value` when the record has none, formatted and labeled as any other value.
+    ///
+    /// # Panics
+    ///
+    /// When the value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn default<K: Into<V>>(mut self, value: K) -> Self
+    where
+        V: Serialize,
+    {
+        self.builtin.default = Some(self.column.value(value.into()));
+        self
+    }
+
+    /// Shows the record's value of `column` below the value, smaller and muted.
+    pub fn description<C: ModelColumn<M>>(mut self, column: C) -> Self {
+        self.builtin.description = Some(column.name().into());
+        self
+    }
+
+    /// Shows `icon` before the value.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.builtin.icon = Some(icon);
+        self
+    }
+
+    /// Wraps long text onto more lines, rather than keeping it on one.
+    pub fn wrap(mut self) -> Self {
+        self.builtin.wrap = true;
+        self
+    }
+
+    /// Wraps long text, and cuts it after `lines` lines.
+    pub fn line_clamp(mut self, lines: u8) -> Self {
+        self.builtin.line_clamp = Some(lines);
+        self.wrap()
+    }
+
+    /// Shows a list's items one per line, rather than separated by commas.
+    pub fn list(mut self) -> Self
+    where
+        V: List,
+    {
+        self.builtin.list = true;
+        self
+    }
+
+    /// Shows the first `items` items of a list, followed by how many more there are.
+    pub fn limit_list(mut self, items: u32) -> Self
+    where
+        V: List,
+    {
+        self.builtin.limit_list = Some(items);
+        self
+    }
+
+    /// Shows `tooltip` on hover or focus of each cell.
+    pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
+        self.builtin.tooltip = Some(tooltip.into());
+        self
+    }
+
     fn to_builtin(&self) -> schema::TextColumn {
+        let mut column = self.column.clone();
+        if self.builtin.numeric.is_some() {
+            column.default_alignment(Alignment::End);
+        }
         schema::TextColumn {
-            column: self.column.base(),
+            column: column.base(),
             ..self.builtin.clone()
         }
     }
 }
 
-column!(TextColumn);
+column!(TextColumn<V, S>);
+
+impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> {
+    fn to_schema(&self) -> schema::Column {
+        self.to_builtin().into()
+    }
+
+    fn column(&self) -> &Column {
+        &self.column
+    }
+
+    fn state(&self, record: &M) -> Option<Value> {
+        self.state.as_ref().map(|state| state(record))
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -137,9 +385,9 @@ mod tests {
 
     use super::*;
     use crate::model_column::fixtures::Post;
-    use crate::table::TableColumn;
+    use crate::schema::Breakpoint;
 
-    fn schema<V: 'static>(column: TextColumn<Post, V>) -> Value {
+    fn schema<V: 'static, S: 'static>(column: TextColumn<Post, V, S>) -> Value {
         serde_json::to_value(column.to_schema()).unwrap()
     }
 
@@ -199,5 +447,132 @@ mod tests {
         assert_eq!(format(TextColumn::new(Post::CREATED_AT).since()), Some(json!("since")));
         assert_eq!(format(TextColumn::new(Post::PUBLISHED_AT).time()), Some(json!("time")));
         assert_eq!(format(TextColumn::new(Post::EXPIRES_ON).date()), Some(json!("date")));
+    }
+
+    #[test]
+    fn numbers_and_money_align_at_the_end() {
+        let views = schema(TextColumn::new(Post::VIEWS).numeric(0));
+        assert_eq!(views["numeric"], json!({ "decimalPlaces": 0 }));
+        assert_eq!(views["alignment"], json!("end"));
+
+        let rating = schema(TextColumn::new(Post::RATING).money("eur").numeric(3));
+        assert_eq!(rating["numeric"], json!({ "decimalPlaces": 3, "currency": "EUR" }));
+        let rating = schema(TextColumn::new(Post::RATING).money("USD").alignment(Alignment::Center));
+        assert_eq!(rating["numeric"], json!({ "currency": "USD" }));
+        assert_eq!(rating["alignment"], json!("center"));
+
+        assert!(schema(TextColumn::new(Post::TITLE)).get("alignment").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "ISO 4217")]
+    fn money_takes_a_currency_code() {
+        let _ = TextColumn::new(Post::RATING).money("euro");
+    }
+
+    #[derive(Debug, Clone, Copy, Serialize)]
+    #[serde(rename_all = "lowercase")]
+    enum Status {
+        Draft,
+        Published,
+    }
+
+    impl HasLabel for Status {
+        const VALUES: &'static [Self] = &[Status::Draft, Status::Published];
+
+        fn label(&self) -> String {
+            format!("{self:?}")
+        }
+    }
+
+    #[test]
+    fn labels_are_keyed_by_the_columns_values() {
+        let title = schema(
+            TextColumn::new(Post::TITLE)
+                .labels([("draft", "Draft"), ("review", "Review")])
+                .labels([("review", "In review")]),
+        );
+        assert_eq!(
+            title["labels"],
+            json!([{ "value": "draft", "label": "Draft" }, { "value": "review", "label": "In review" }])
+        );
+
+        struct Article;
+        impl ModelColumn<Article> for &'static str {
+            type Value = Option<Status>;
+
+            fn name(&self) -> &'static str {
+                self
+            }
+        }
+        let status = TextColumn::<Article, _>::new("status")
+            .labels(Status::labels())
+            .default(Status::Draft);
+        let status = serde_json::to_value(status.to_schema()).unwrap();
+        assert_eq!(
+            status["labels"],
+            json!([{ "value": "draft", "label": "Draft" }, { "value": "published", "label": "Published" }])
+        );
+        assert_eq!(status["default"], json!("draft"));
+    }
+
+    #[test]
+    fn text_props_and_layout_are_props() {
+        let body = schema(
+            TextColumn::new(Post::BODY)
+                .prefix("~")
+                .suffix("words")
+                .placeholder("No body")
+                .default(String::from("Empty"))
+                .description(Post::TITLE)
+                .icon(Icon::Pencil)
+                .line_clamp(2)
+                .tooltip("The post's body")
+                .header_tooltip("Markdown")
+                .width("20rem")
+                .visible_from(Breakpoint::Md)
+                .toggleable_hidden_by_default(),
+        );
+        assert_eq!((&body["prefix"], &body["suffix"]), (&json!("~"), &json!("words")));
+        assert_eq!(
+            (&body["placeholder"], &body["default"]),
+            (&json!("No body"), &json!("Empty"))
+        );
+        assert_eq!(
+            (&body["description"], &body["icon"]),
+            (&json!("title"), &json!("pencil"))
+        );
+        assert_eq!((&body["wrap"], &body["lineClamp"]), (&json!(true), &json!(2)));
+        assert_eq!(
+            (&body["tooltip"], &body["headerTooltip"]),
+            (&json!("The post's body"), &json!("Markdown"))
+        );
+        assert_eq!((&body["width"], &body["visibleFrom"]), (&json!("20rem"), &json!("md")));
+        assert_eq!(
+            (&body["toggleable"], &body["toggledHiddenByDefault"]),
+            (&json!(true), &json!(true))
+        );
+
+        let tags = schema(TextColumn::new(Post::TAGS).badge().list().limit_list(2));
+        assert_eq!((&tags["list"], &tags["limitList"]), (&json!(true), &json!(2)));
+    }
+
+    #[test]
+    fn a_computed_column_computes_its_value_and_sorts_by_its_columns() {
+        let column = TextColumn::computed("headline", |_: &Post| "Hello").label("Headline");
+        assert_eq!(column.state(&Post), Some(json!("Hello")));
+        assert!(!column.column().is_sortable());
+        assert_eq!(schema(column)["name"], json!("headline"));
+
+        let column = TextColumn::computed("headline", |_: &Post| 1)
+            .sortable_by([Post::TITLE])
+            .sortable_by([Post::ID]);
+        assert!(column.column().is_sortable());
+        assert_eq!(column.column().sort_columns(), ["title", "id"]);
+        assert_eq!(
+            TextColumn::new(Post::TITLE).sortable().column().sort_columns(),
+            ["title"]
+        );
+        assert_eq!(TextColumn::new(Post::TITLE).state(&Post), None);
     }
 }

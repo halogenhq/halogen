@@ -1,4 +1,5 @@
 import { IconColumnCell } from '@/components/columns/icon-column';
+import { ImageColumnCell } from '@/components/columns/image-column';
 import { TextColumnCell } from '@/components/columns/text-column';
 import type { BuiltinColumn, Column, ResourceRecord } from '@/types';
 
@@ -11,7 +12,7 @@ export type ColumnCellProps<C> = { column: C; value: unknown; record: ResourceRe
  */
 type AnyColumn = BuiltinColumn | Column;
 
-const builtins: Record<BuiltinColumn['component'], true> = { TextColumn: true, IconColumn: true };
+const builtins: Record<BuiltinColumn['component'], true> = { TextColumn: true, IconColumn: true, ImageColumn: true };
 
 function isBuiltin(column: AnyColumn): column is BuiltinColumn {
     return Object.hasOwn(builtins, column.component);
@@ -28,5 +29,7 @@ export function ColumnCell({ column, ...cell }: ColumnCellProps<AnyColumn>) {
             return <TextColumnCell column={column} {...cell} />;
         case 'IconColumn':
             return <IconColumnCell column={column} {...cell} />;
+        case 'ImageColumn':
+            return <ImageColumnCell column={column} {...cell} />;
     }
 }

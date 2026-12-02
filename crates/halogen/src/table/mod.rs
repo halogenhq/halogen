@@ -9,12 +9,17 @@ mod pagination;
 pub use column::Column;
 pub(crate) use column::column;
 pub use columns::icon_column::IconColumn;
-pub use columns::text_column::TextColumn;
+pub use columns::image_column::{Described, ImageColumn, Undescribed};
+pub use columns::text_column::{Computed, HasLabel, Stored, TextColumn};
 pub(crate) use filter::filter;
 pub use filter::{Constraint, Filter};
 pub use filters::select_filter::{MAX_RELATIONSHIP_OPTIONS, SelectFilter, option_text};
 pub use filters::ternary_filter::TernaryFilter;
 pub use pagination::{MAX_PER_PAGE, PER_PAGE_OPTIONS, PaginationMode};
+
+pub use crate::schema::{Alignment, Breakpoint};
+
+use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
@@ -25,12 +30,19 @@ use crate::{ModelColumn, TableQuery, schema};
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a column of a `Table<{M}>`",
     label = "this column isn't bound to a column of `{M}`",
-    note = "a table's columns take its own model's columns, as in `TextColumn::new(Post::title)` in a `Table<Post>`"
+    note = "a table's columns take its own model's columns, as in `TextColumn::new(Post::title)` in a `Table<Post>`",
+    note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description"
 )]
 pub trait TableColumn<M>: Send + Sync + 'static {
     fn to_schema(&self) -> schema::Column;
 
     fn column(&self) -> &Column;
+
+    /// The value that the column computes from `record`, which a computed column shows rather than
+    /// one of the record's attributes.
+    fn state(&self, _record: &M) -> Option<Value> {
+        None
+    }
 }
 
 /// A filter of a `Table<M>`.
@@ -57,6 +69,10 @@ impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
     fn column(&self) -> &Column {
         (**self).column()
     }
+
+    fn state(&self, record: &M) -> Option<Value> {
+        (**self).state(record)
+    }
 }
 
 impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
@@ -80,12 +96,24 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 ///     .columns((
 ///         TextColumn::new(User::name).sortable().searchable(),
 ///         TextColumn::new(User::created_at).date_time(),
+///         TextColumn::new(User::salary).money("EUR").visible_when(UserPolicy::view_salary),
 ///     ))
 ///     .filters([TernaryFilter::new(User::email_verified_at).name("verified")])
 /// ```
+///
+/// A column that is [`hidden`](TextColumn::hidden), or whose `visible_when` the user fails, is
+/// withheld: it leaves the schema, the records the page receives, and the search, sorts and filters
+/// on its column, unless another column shows that column. Until [`visible_to`](Self::visible_to)
+/// checks them for a user, every column with a `visible_when` is withheld.
 pub struct Table<M> {
-    columns: Vec<Box<dyn TableColumn<M>>>,
-    filters: Vec<Box<dyn TableFilter<M>>>,
+    /// The columns but the hidden ones, and once `visible_to` checked them for a user, but those the
+    /// user may not see.
+    columns: Vec<Arc<dyn TableColumn<M>>>,
+    /// The names of the columns that the table withholds.
+    withheld: Vec<&'static str>,
+    /// Whether `visible_to` checked the columns' `visible_when` for a user.
+    visibility_checked: bool,
+    filters: Vec<Arc<dyn TableFilter<M>>>,
     pagination_mode: PaginationMode,
     default_sort: Option<(&'static str, SortDirection)>,
     record_url: RowLink<M>,
@@ -110,18 +138,30 @@ pub enum RecordUrl {
     Disabled,
 }
 
-type BoxRecordUrl<M> = Box<dyn Fn(&M) -> Option<String> + Send + Sync>;
+type ArcRecordUrl<M> = Arc<dyn Fn(&M) -> Option<String> + Send + Sync>;
 
 enum RowLink<M> {
     Page,
-    Custom(BoxRecordUrl<M>),
+    Custom(ArcRecordUrl<M>),
     Disabled,
+}
+
+impl<M> Clone for RowLink<M> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Page => Self::Page,
+            Self::Custom(url) => Self::Custom(Arc::clone(url)),
+            Self::Disabled => Self::Disabled,
+        }
+    }
 }
 
 impl<M: 'static> Table<M> {
     pub fn new() -> Self {
         Self {
             columns: Vec::new(),
+            withheld: Vec::new(),
+            visibility_checked: false,
             filters: Vec::new(),
             pagination_mode: PaginationMode::Default,
             default_sort: None,
@@ -133,14 +173,50 @@ impl<M: 'static> Table<M> {
     /// Adds columns after the ones the table already has. Pass a tuple to mix column types, or an
     /// array or `Vec` of one type.
     pub fn columns<K>(mut self, columns: impl IntoColumns<M, K>) -> Self {
-        self.columns.extend(columns.into_columns());
+        for column in columns.into_columns() {
+            let base = column.column();
+            if base.is_hidden() || base.has_visibility_check() {
+                self.withheld.push(base.name());
+            }
+            if !base.is_hidden() {
+                self.columns.push(Arc::from(column));
+            }
+        }
         self
     }
 
     /// Adds filters after the ones the table already has.
     pub fn filters<K>(mut self, filters: impl IntoFilters<M, K>) -> Self {
-        self.filters.extend(filters.into_filters());
+        self.filters.extend(filters.into_filters().into_iter().map(Arc::from));
         self
+    }
+
+    /// The table as `user` sees it, without the columns whose `visible_when` denies them. Check it
+    /// on each request, and build the page's schema and query from it.
+    ///
+    /// # Panics
+    ///
+    /// When a column's `visible_when` checks another user type than `U`.
+    pub async fn visible_to<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<Self> {
+        let mut columns = Vec::with_capacity(self.columns.len());
+        let mut withheld = self.withheld.clone();
+        for column in &self.columns {
+            if self.visibility_checked || column.column().is_visible_to(user).await? {
+                columns.push(Arc::clone(column));
+            } else {
+                withheld.push(column.column().name());
+            }
+        }
+        Ok(Self {
+            columns,
+            withheld,
+            visibility_checked: true,
+            filters: self.filters.clone(),
+            pagination_mode: self.pagination_mode,
+            default_sort: self.default_sort,
+            record_url: self.record_url.clone(),
+            create_another: self.create_another,
+        })
     }
 
     /// Sorts the list by `column` while its query asks for no sort, and shows the sort in the header.
@@ -157,7 +233,7 @@ impl<M: 'static> Table<M> {
     /// table.record_url(|post: &Post| post.published.then(|| format!("/blog/{}", post.slug)))
     /// ```
     pub fn record_url<R: Into<Option<String>>>(mut self, url: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
-        self.record_url = RowLink::Custom(Box::new(move |record| url(record).into()));
+        self.record_url = RowLink::Custom(Arc::new(move |record| url(record).into()));
         self
     }
 
@@ -185,16 +261,41 @@ impl<M: 'static> Table<M> {
         self
     }
 
+    /// The columns the table shows.
+    fn shown_columns(&self) -> impl Iterator<Item = &Arc<dyn TableColumn<M>>> {
+        self.columns
+            .iter()
+            .filter(|column| self.visibility_checked || !column.column().has_visibility_check())
+    }
+
     fn iter_columns(&self) -> impl Iterator<Item = &Column> {
-        self.columns.iter().map(|column| column.column())
+        self.shown_columns().map(|column| column.column())
+    }
+
+    /// Whether the table withholds the model column `name`: whether a column of it is hidden, or
+    /// not visible to the user, and no other column shows it. The page receives no value of a
+    /// withheld column, and can't search, sort or filter by it.
+    pub fn is_withheld(&self, name: &str) -> bool {
+        self.withheld.contains(&name) && !self.iter_columns().any(|column| column.name() == name)
+    }
+
+    /// The filters the table offers: those on a column it doesn't withhold.
+    fn shown_filters(&self) -> impl Iterator<Item = &Arc<dyn TableFilter<M>>> {
+        self.filters
+            .iter()
+            .filter(|filter| !self.is_withheld(filter.filter().column()))
     }
 
     /// The filter that reads `filter[name]`.
     fn filter_named(&self, name: &str) -> Option<&dyn TableFilter<M>> {
-        self.filters
-            .iter()
+        self.shown_filters()
             .find(|filter| filter.filter().name() == name)
             .map(|filter| &**filter)
+    }
+
+    /// The table's default sort, unless it is on a withheld column.
+    fn shown_default_sort(&self) -> Option<(&'static str, SortDirection)> {
+        self.default_sort.filter(|(column, _)| !self.is_withheld(column))
     }
 
     /// The columns a search looks in.
@@ -212,12 +313,34 @@ impl<M: 'static> Table<M> {
             .filter(|column| column.is_sortable())
             .map(Column::name)
             .collect();
-        if let Some((column, _)) = self.default_sort
+        if let Some((column, _)) = self.shown_default_sort()
             && !columns.contains(&column)
         {
             columns.push(column);
         }
         columns
+    }
+
+    /// The model columns that a sort by `sort`, one of the [`sortable_columns`](Self::sortable_columns),
+    /// orders by in turn: the column itself, or those that a computed column is `sortable_by`. None
+    /// when the table can't be sorted by `sort`.
+    pub fn sort_columns(&self, sort: &str) -> Option<Vec<&'static str>> {
+        let column = self
+            .iter_columns()
+            .find(|column| column.is_sortable() && column.name() == sort);
+        match (column, self.shown_default_sort()) {
+            (Some(column), _) => Some(column.sort_columns()),
+            (None, Some((column, _))) if column == sort => Some(vec![column]),
+            _ => None,
+        }
+    }
+
+    /// The values that the table's computed columns compute from `record`, by column name, which
+    /// its row carries beside the record's attributes.
+    pub fn computed_states(&self, record: &M) -> Map<String, Value> {
+        self.shown_columns()
+            .filter_map(|column| Some((column.column().name().to_owned(), column.state(record)?)))
+            .collect()
     }
 
     /// The constraints that the `filter[..]` values of a query string ask for. Unknown filters and
@@ -236,7 +359,7 @@ impl<M: 'static> Table<M> {
     /// records as its `options`, labels keyed by value. `#[halogen::resource]` loads them, because
     /// `halogen` builds without a database driver.
     pub fn fill_relationship_options(&self, schema: &mut schema::Table, column: &str, options: Map<String, Value>) {
-        for (filter, filter_schema) in self.filters.iter().zip(&mut schema.filters) {
+        for (filter, filter_schema) in self.shown_filters().zip(&mut schema.filters) {
             let props = &mut filter_schema.props;
             if filter.filter().column() == column
                 && props.contains_key("relationship")
@@ -249,12 +372,14 @@ impl<M: 'static> Table<M> {
 
     pub fn to_schema(&self) -> schema::Table {
         schema::Table {
-            columns: self.columns.iter().map(|column| column.to_schema()).collect(),
-            filters: self.filters.iter().map(|filter| filter.to_schema()).collect(),
-            default_sort: self.default_sort.map(|(column, direction)| schema::DefaultSort {
-                column: column.into(),
-                descending: direction == SortDirection::Desc,
-            }),
+            columns: self.shown_columns().map(|column| column.to_schema()).collect(),
+            filters: self.shown_filters().map(|filter| filter.to_schema()).collect(),
+            default_sort: self
+                .shown_default_sort()
+                .map(|(column, direction)| schema::DefaultSort {
+                    column: column.into(),
+                    descending: direction == SortDirection::Desc,
+                }),
             create_another: self.create_another,
             ..schema::Table::default()
         }
@@ -296,7 +421,8 @@ impl<M: 'static> Default for Table<M> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of table columns for this model",
     label = "expected a tuple, array or `Vec` of columns bound to this table's model",
-    note = "write the columns as a tuple to mix types: `(TextColumn::new(Post::title), IconColumn::new(Post::published).boolean())`"
+    note = "write the columns as a tuple to mix types: `(TextColumn::new(Post::title), IconColumn::new(Post::published).boolean())`",
+    note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description"
 )]
 pub trait IntoColumns<M, K> {
     fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>>;
@@ -537,5 +663,115 @@ mod tests {
             table.constraints([("featured", "0")]),
             [Constraint::Equals("featured", json!(false))]
         );
+    }
+
+    /// The output of a future that is ready at once, as a sync policy method's check is.
+    fn ready<T>(future: impl Future<Output = T>) -> T {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        match std::pin::pin!(future).poll(&mut context) {
+            std::task::Poll::Ready(output) => output,
+            std::task::Poll::Pending => panic!("the future isn't ready"),
+        }
+    }
+
+    struct Viewer {
+        is_admin: bool,
+    }
+
+    fn view_rating(viewer: &Viewer) -> bool {
+        viewer.is_admin
+    }
+
+    fn names(schema: &[impl serde::Serialize]) -> Vec<Value> {
+        schema
+            .iter()
+            .map(|item| serde_json::to_value(item).unwrap()["name"].clone())
+            .collect()
+    }
+
+    fn rated() -> Table<Post> {
+        Table::new()
+            .columns((
+                TextColumn::new(Post::TITLE).sortable().searchable(),
+                TextColumn::new(Post::RATING)
+                    .money("EUR")
+                    .sortable()
+                    .visible_when(view_rating),
+                TextColumn::new(Post::BODY).searchable().sortable().hidden(),
+            ))
+            .filters((
+                TernaryFilter::new(Post::RATING).name("rated"),
+                TernaryFilter::new(Post::BODY).name("has_body"),
+                TernaryFilter::new(Post::FEATURED),
+            ))
+            .default_sort(Post::RATING, SortDirection::Desc)
+    }
+
+    #[test]
+    fn a_column_shows_only_to_the_users_its_ability_allows() {
+        let values = [("rated", "1"), ("has_body", "1"), ("featured", "1")];
+        for table in [rated(), ready(rated().visible_to(&Viewer { is_admin: false })).unwrap()] {
+            let schema = table.to_schema();
+            assert_eq!(names(&schema.columns), [json!("title")]);
+            assert_eq!(names(&schema.filters), [json!("featured")]);
+            assert_eq!(schema.default_sort, None);
+            assert_eq!(table.sortable_columns(), ["title"]);
+            assert_eq!(table.searchable_columns(), ["title"]);
+            assert_eq!(table.sort_columns("rating"), None);
+            assert_eq!(table.constraints(values), [Constraint::Equals("featured", json!(true))]);
+            assert!(table.is_withheld("rating") && table.is_withheld("body") && !table.is_withheld("title"));
+        }
+
+        let table = ready(rated().visible_to(&Viewer { is_admin: true })).unwrap();
+        let schema = table.to_schema();
+        assert_eq!(names(&schema.columns), [json!("title"), json!("rating")]);
+        assert_eq!(schema.columns[1].props["numeric"], json!({ "currency": "EUR" }));
+        assert_eq!(names(&schema.filters), [json!("rated"), json!("featured")]);
+        assert_eq!(schema.default_sort.unwrap().column, "rating");
+        assert_eq!(table.sortable_columns(), ["title", "rating"]);
+        assert_eq!(table.searchable_columns(), ["title"]);
+        assert_eq!(table.sort_columns("rating"), Some(vec!["rating"]));
+        assert_eq!(table.constraints(values).len(), 2);
+        assert!(!table.is_withheld("rating") && table.is_withheld("body"));
+    }
+
+    #[test]
+    fn a_column_that_another_column_shows_isnt_withheld() {
+        let table = Table::<Post>::new()
+            .columns((
+                TextColumn::new(Post::BODY).searchable().hidden(),
+                TextColumn::new(Post::BODY).limit(20),
+            ))
+            .filters([TernaryFilter::new(Post::BODY)]);
+        assert!(!table.is_withheld("body"));
+        assert_eq!(names(&table.to_schema().columns), [json!("body")]);
+        assert!(table.searchable_columns().is_empty());
+        assert_eq!(table.constraints([("body", "1")]), [Constraint::IsNotNull("body")]);
+    }
+
+    #[test]
+    fn computed_columns_compute_their_states_and_sort_by_their_columns() {
+        let table = Table::<Post>::new().columns((
+            TextColumn::new(Post::TITLE),
+            TextColumn::computed("headline", |_: &Post| "Hello")
+                .sortable_by([Post::TITLE])
+                .sortable_by([Post::BODY]),
+            TextColumn::computed("score", |_: &Post| 3).visible_when(view_rating),
+        ));
+        assert_eq!(
+            table.computed_states(&Post),
+            Map::from_iter([("headline".to_owned(), json!("Hello"))])
+        );
+        assert_eq!(table.sortable_columns(), ["headline"]);
+        assert_eq!(table.sort_columns("headline"), Some(vec!["title", "body"]));
+        assert_eq!(table.sort_columns("title"), None);
+        let admin = ready(table.visible_to(&Viewer { is_admin: true })).unwrap();
+        assert_eq!(admin.computed_states(&Post)["score"], json!(3));
+    }
+
+    #[test]
+    #[should_panic(expected = "checks another user")]
+    fn visibility_is_checked_for_the_panels_user_type() {
+        let _ = ready(rated().visible_to(&"guest"));
     }
 }

@@ -186,6 +186,17 @@ pub struct Column {
     pub sortable: bool,
     pub searchable: bool,
     pub toggleable: bool,
+    /// The props of every column that the table lays out, as [`ColumnBase`] describes them.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub toggled_hidden_by_default: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<Alignment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible_from: Option<Breakpoint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub header_tooltip: Option<String>,
     #[serde(flatten)]
     pub props: Map<String, Value>,
 }
@@ -255,6 +266,7 @@ mod tests {
                     searchable: false,
                     toggleable: true,
                     props: props(json!({ "format": "since" })),
+                    ..Column::default()
                 }],
                 filters: vec![Filter {
                     component: "TernaryFilter".into(),

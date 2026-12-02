@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { formatDate, formatNumber } from '@/lib/format';
+
+const number = (value: number, options: Intl.NumberFormatOptions) =>
+    new Intl.NumberFormat(undefined, options).format(value);
+
+describe('formatNumber', () => {
+    it('shows a number with its decimal places', () => {
+        expect(formatNumber(1234.5, { decimalPlaces: 2 })).toBe(
+            number(1234.5, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        );
+        expect(formatNumber(1234.5, {})).toBe(number(1234.5, {}));
+    });
+
+    it('shows money in its currency, with the currency’s decimal places unless told otherwise', () => {
+        expect(formatNumber(1234.5, { currency: 'EUR' })).toBe(number(1234.5, { style: 'currency', currency: 'EUR' }));
+        expect(formatNumber('1234.5', { currency: 'JPY' })).toBe(
+            number(1234.5, { style: 'currency', currency: 'JPY' }),
+        );
+        expect(formatNumber(3, { currency: 'USD', decimalPlaces: 0 })).toBe(
+            number(3, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
+        );
+    });
+
+    it('formats nothing that isn’t a number', () => {
+        for (const value of ['', ' ', 'abc', null, undefined, true, [1], Number.NaN]) {
+            expect(formatNumber(value, {})).toBeNull();
+        }
+    });
+});
+
+describe('formatDate', () => {
+    it('shows a calendar date as the day it names', () => {
+        const date = formatDate('date', '2026-03-04');
+        expect(date?.machine).toBe('2026-03-04');
+        expect(date?.text).toBe(
+            new Date('2026-03-04').toLocaleString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }),
+        );
+    });
+
+    it('shows how long ago a moment was', () => {
+        const now = Date.parse('2026-03-04T12:00:00Z');
+        expect(formatDate('since', '2026-03-01T12:00:00Z', now)?.text).toBe(
+            new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-3, 'day'),
+        );
+    });
+
+    it('formats nothing that isn’t a date', () => {
+        expect(formatDate('dateTime', 'soon')).toBeNull();
+    });
+});

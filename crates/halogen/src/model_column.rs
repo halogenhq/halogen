@@ -8,6 +8,7 @@ use std::any::TypeId;
 
 use laravel::hash::PasswordHash;
 use laravel::time::{Timestamp, civil};
+use sqlx::types::Json;
 
 /// A typed column of the model `M`, such as `Post::title`.
 pub trait ModelColumn<M> {
@@ -199,6 +200,20 @@ numeric!(i16, i32, i64, f32, f64);
 impl<T: Numeric> Numeric for Option<T> {
     type Number = T::Number;
 }
+
+/// A column type that `ImageColumn` can show: an image's URL, a JSON array of them, or an `Option`
+/// of either.
+#[diagnostic::on_unimplemented(
+    message = "an image column can't show a column of type `{Self}`",
+    label = "this column doesn't hold image URLs",
+    note = "`ImageColumn` takes a `String` or `Json<Vec<String>>` column of URLs, or an `Option` of one"
+)]
+pub trait ImageUrl {}
+
+impl ImageUrl for String {}
+impl ImageUrl for Option<String> {}
+impl ImageUrl for Json<Vec<String>> {}
+impl ImageUrl for Option<Json<Vec<String>>> {}
 
 /// A column type that `TernaryFilter` can split three ways: a `bool` or `Option<bool>` on its value,
 /// or any other nullable column, whose "true" means "not null".

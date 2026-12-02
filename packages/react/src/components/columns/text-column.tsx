@@ -1,54 +1,76 @@
 import { CopyIcon } from 'lucide-react';
+import type { CSSProperties, ReactNode } from 'react';
 import { toast } from '@/lib/toast';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { badgeColor, forValue, textColor } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
+import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { formatDate, formatNumber } from '@/lib/format';
 import { useTranslator, type Translator } from '@/lib/i18n';
-import type { DateFormat, TextColumn } from '@/types';
-
-const formats = {
-    date: { dateStyle: 'medium' },
-    dateTime: { dateStyle: 'medium', timeStyle: 'short' },
-    time: { timeStyle: 'short' },
-} satisfies Record<Exclude<DateFormat, 'since'>, Intl.DateTimeFormatOptions>;
-
-const units: [Intl.RelativeTimeFormatUnit, number][] = [
-    ['year', 365 * 24 * 60 * 60],
-    ['month', 30 * 24 * 60 * 60],
-    ['week', 7 * 24 * 60 * 60],
-    ['day', 24 * 60 * 60],
-    ['hour', 60 * 60],
-    ['minute', 60],
-    ['second', 1],
-];
+import type { TextColumn } from '@/types';
 
 /**
- * The value as text, or as a timestamp in the viewer's locale and time zone when `format` is set. A `badge`
- * shows it in a badge, `colors[value]` or `color` (gray by default) colors it, `limit` cuts it with the whole
- * text on hover, and `copyable` adds a copy button.
+ * The value as text: its `labels[value]`, a number or an amount of money with `numeric`, or a timestamp in the
+ * viewer's locale and time zone with `format`, between `prefix` and `suffix`. A list shows its items separated by
+ * commas, or one per line with `list`, the first `limitList` of them. A `badge` shows each in a badge, and
+ * `colors[value]` or `color` (gray by default) colors it. `limit` cuts the text with the whole text on hover, and
+ * `wrap` and `lineClamp` let it run onto more lines. A missing value shows `default` as any other, or else the
+ * `placeholder`. `icon` leads the value, the record's `description` attribute follows it, `tooltip` shows on hover,
+ * and `copyable` adds a copy button.
  */
-export function TextColumnCell({ column, value }: ColumnCellProps<TextColumn>) {
+export function TextColumnCell({ column, value, record }: ColumnCellProps<TextColumn>) {
     const t = useTranslator();
-    if (isBlank(value)) return <Placeholder />;
-    const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
-    const tone = forValue(column.colors, value)?.color ?? column.color ?? undefined;
-    const content = (column.format && formatted(column.format, text)) || <Cut text={text} limit={column.limit} />;
+    const state = isBlank(value) ? column.default : value;
+    if (isBlank(state)) return <Placeholder text={column.placeholder} />;
+    const items = Array.isArray(state) ? state : [state];
+    const shown = column.limitList ? items.slice(0, column.limitList) : items;
+    const more = items.length - shown.length;
+    const description = column.description ? record[column.description] : undefined;
+    const clamp: CSSProperties | undefined = column.lineClamp
+        ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: column.lineClamp, overflow: 'hidden' }
+        : undefined;
+
+    // Wrapped text flows as lines, which `lineClamp` counts, rather than as a row of boxes.
+    const layout = column.list
+        ? 'flex flex-col items-start gap-1'
+        : column.wrap
+          ? 'block whitespace-normal break-words'
+          : 'inline-flex flex-wrap items-center gap-1';
+    let content: ReactNode = (
+        <span className={layout} style={column.wrap ? clamp : undefined}>
+            {shown.map((item, index) => (
+                <Item key={index} column={column} item={item} last={column.list || index === shown.length - 1} />
+            ))}
+            {more > 0 && <span className="text-muted-foreground">{t('table.list.more', { count: more })}</span>}
+        </span>
+    );
+    if (column.tooltip) {
+        content = (
+            <Tooltip>
+                <TooltipTrigger render={<span />}>{content}</TooltipTrigger>
+                <TooltipContent>{column.tooltip}</TooltipContent>
+            </Tooltip>
+        );
+    }
 
     return (
-        <span className="inline-flex items-center gap-1">
-            {column.badge ? (
-                <Badge className={badgeColor(tone ?? 'gray')}>{content}</Badge>
-            ) : (
-                <span className={tone && textColor(tone)}>{content}</span>
-            )}
+        <span className="inline-flex items-center gap-1.5">
+            {column.icon && <Icon name={column.icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+            <span className="inline-flex flex-col">
+                {content}
+                {!isBlank(description) && (
+                    <span className="text-xs whitespace-normal text-muted-foreground">{text(description)}</span>
+                )}
+            </span>
             {column.copyable && (
                 <Button
                     variant="ghost"
                     size="icon-xs"
                     aria-label={t('table.copy', { label: column.label })}
-                    onClick={() => copy(text, t)}
+                    onClick={() => copy(items.map(text).join(', '), t)}
                 >
                     <CopyIcon />
                 </Button>
@@ -57,41 +79,52 @@ export function TextColumnCell({ column, value }: ColumnCellProps<TextColumn>) {
     );
 }
 
+type ItemProps = { column: TextColumn; item: unknown; last: boolean };
+
+/** One value: in its badge, or colored text followed by a comma when it isn't the last of a list. */
+function Item({ column, item, last }: ItemProps) {
+    const tone = forValue(column.colors, item)?.color ?? column.color ?? undefined;
+    const content = (
+        <>
+            {column.prefix}
+            {formatted(column, item)}
+            {column.suffix}
+        </>
+    );
+    if (column.badge) return <Badge className={badgeColor(tone ?? 'gray')}>{content}</Badge>;
+    return (
+        <span className={tone && textColor(tone)}>
+            {content}
+            {!last && ', '}
+        </span>
+    );
+}
+
+/** The value as its label, number, date or text, which `limit` cuts. */
+function formatted(column: TextColumn, item: unknown): ReactNode {
+    const label = forValue(column.labels, item)?.label;
+    if (label !== undefined) return <Cut text={label} limit={column.limit} />;
+    const number = column.numeric && formatNumber(item, column.numeric);
+    if (number) return number;
+    const date = column.format && typeof item === 'string' ? formatDate(column.format, item) : null;
+    if (date) {
+        return (
+            <time dateTime={date.machine} title={column.format === 'dateTime' ? undefined : date.full}>
+                {date.text}
+            </time>
+        );
+    }
+    return <Cut text={text(item)} limit={column.limit} />;
+}
+
+function text(value: unknown) {
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
 function Cut({ text, limit }: { text: string; limit?: number | null }) {
     const characters = Array.from(text);
     if (!limit || characters.length <= limit) return text;
     return <span title={text}>{`${characters.slice(0, limit).join('').trimEnd()}…`}</span>;
-}
-
-/** A timestamp, or a calendar date such as `2026-03-04`, in `format`; nothing when the text isn't one. */
-function formatted(format: DateFormat, text: string) {
-    // A calendar date has no time zone: show it as the day it names, not as midnight UTC moved to the viewer's zone.
-    const calendar = /^\d{4}-\d{2}-\d{2}$/.test(text);
-    const date = new Date(text);
-    if (Number.isNaN(date.getTime())) return null;
-    const zone = calendar ? { timeZone: 'UTC' } : {};
-    const full = date.toLocaleString(undefined, { ...(calendar ? formats.date : formats.dateTime), ...zone });
-    const machine = calendar ? text : date.toISOString();
-
-    if (format === 'since') {
-        return (
-            <time dateTime={machine} title={full}>
-                {since(date)}
-            </time>
-        );
-    }
-    return (
-        <time dateTime={machine} title={format === 'dateTime' ? undefined : full}>
-            {date.toLocaleString(undefined, { ...formats[format], ...zone })}
-        </time>
-    );
-}
-
-/** "3 days ago" or "in 2 hours", in the largest unit that fits. */
-function since(date: Date) {
-    const seconds = Math.round((date.getTime() - Date.now()) / 1000);
-    const [unit, size] = units.find(([, size]) => Math.abs(seconds) >= size) ?? units[units.length - 1];
-    return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(Math.round(seconds / size), unit);
 }
 
 async function copy(text: string, t: Translator) {

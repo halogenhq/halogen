@@ -27,6 +27,18 @@ pub struct Breakpoints<T> {
     pub xl: Option<T>,
 }
 
+/// One of Tailwind's breakpoints, from which something holds: `sm` (40rem), `md` (48rem), `lg`
+/// (64rem) or `xl` (80rem).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum Breakpoint {
+    Sm,
+    Md,
+    Lg,
+    Xl,
+}
+
 impl<T> Breakpoints<T> {
     /// `value` on every screen.
     pub fn all(value: T) -> Self {

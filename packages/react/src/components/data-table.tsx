@@ -1,4 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
 import {
     columnVisibilityFeature,
     createColumnHelper,
@@ -16,6 +17,7 @@ import {
     ArrowDownIcon,
     ArrowUpDownIcon,
     ArrowUpIcon,
+    CircleHelpIcon,
     Columns3Icon,
     MoreHorizontalIcon,
     PencilIcon,
@@ -48,11 +50,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
 import { recordKey, recordTitle, recordUrl } from '@/lib/record';
 import type {
+    Alignment,
+    Breakpoint,
     Column,
     RecordAbilities,
     RecordAbility,
@@ -91,6 +96,16 @@ const NO_RECORD_URLS: RecordUrls = {};
  */
 const SELECT_CELL = 'w-10 [&:has([role=checkbox])]:pr-2';
 
+const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
+
+/** A column shown from a breakpoint up is hidden below it. */
+const VISIBLE_FROM: Record<Breakpoint, string> = {
+    sm: 'hidden sm:table-cell',
+    md: 'hidden md:table-cell',
+    lg: 'hidden lg:table-cell',
+    xl: 'hidden xl:table-cell',
+};
+
 export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS, query }: Props) {
     const {
         props: { panel },
@@ -118,7 +133,11 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
     const selectable = records.data.some((record) => allows(record, 'delete'));
     const [search, setSearch] = useState(query.search ?? '');
     const [deleting, setDeleting] = useState<{ record: ResourceRecord; index: number } | null>(null);
-    const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
+    const visibilityKey = `halogen:columns:${panel.path}/${resource.slug}`;
+    const [columnVisibility, setColumnVisibility] = useState(() =>
+        storedVisibility(visibilityKey, resource.table.columns),
+    );
+    const schemaColumns = new Map(resource.table.columns.map((column) => [column.name, column]));
     const selection = useBulkSelection(query);
     const tableElement = useRef<HTMLTableElement>(null);
     // The trigger of the menu that opened the delete dialog, where the focus returns when the dialog closes. The
@@ -250,7 +269,11 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
             const next = functionalUpdate(updater, pagination);
             visit({ page: next.pageIndex + 1, per_page: next.pageSize });
         },
-        onColumnVisibilityChange: setColumnVisibility,
+        onColumnVisibilityChange: (updater) => {
+            const next = functionalUpdate(updater, columnVisibility);
+            setColumnVisibility(next);
+            storeVisibility(visibilityKey, next);
+        },
         onRowSelectionChange: selection.onRowSelectionChange,
     });
 
@@ -314,31 +337,38 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                     <TableHeader className="sticky top-0 z-10 bg-muted">
                         {table.getHeaderGroups().map((group) => (
                             <TableRow key={group.id}>
-                                {group.headers.map((header) => (
-                                    <TableHead
-                                        key={header.id}
-                                        className={header.column.id === 'select' ? SELECT_CELL : undefined}
-                                        aria-sort={
-                                            header.column.getCanSort()
-                                                ? ariaSort(header.column.getIsSorted())
-                                                : undefined
-                                        }
-                                    >
-                                        {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="-ml-2"
-                                                onClick={header.column.getToggleSortingHandler()}
-                                            >
+                                {group.headers.map((header) => {
+                                    const column = schemaColumns.get(header.column.id);
+                                    return (
+                                        <TableHead
+                                            key={header.id}
+                                            className={
+                                                header.column.id === 'select' ? SELECT_CELL : columnClassName(column)
+                                            }
+                                            style={column?.width ? { width: column.width } : undefined}
+                                            aria-sort={
+                                                header.column.getCanSort()
+                                                    ? ariaSort(header.column.getIsSorted())
+                                                    : undefined
+                                            }
+                                        >
+                                            {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className={column?.alignment === 'end' ? '-mr-2' : '-ml-2'}
+                                                    onClick={header.column.getToggleSortingHandler()}
+                                                >
+                                                    <table.FlexRender header={header} />
+                                                    <SortIcon direction={header.column.getIsSorted()} />
+                                                </Button>
+                                            ) : (
                                                 <table.FlexRender header={header} />
-                                                <SortIcon direction={header.column.getIsSorted()} />
-                                            </Button>
-                                        ) : (
-                                            <table.FlexRender header={header} />
-                                        )}
-                                    </TableHead>
-                                ))}
+                                            )}
+                                            {column?.headerTooltip && <HeaderTooltip text={column.headerTooltip} />}
+                                        </TableHead>
+                                    );
+                                })}
                             </TableRow>
                         ))}
                     </TableHeader>
@@ -354,7 +384,7 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                                                     ? 'w-12 text-right'
                                                     : cell.column.id === 'select'
                                                       ? SELECT_CELL
-                                                      : undefined
+                                                      : columnClassName(schemaColumns.get(cell.column.id))
                                             }
                                         >
                                             <table.FlexRender cell={cell} />
@@ -455,6 +485,57 @@ function RowActions({ editUrl, onDelete }: RowActionsProps) {
             </DropdownMenuContent>
         </DropdownMenu>
     );
+}
+
+/** The classes of a column's header and cells: its alignment, and from which breakpoint it shows. */
+function columnClassName(column: Column | undefined) {
+    if (!column) return undefined;
+    return cn(column.alignment && ALIGNMENTS[column.alignment], column.visibleFrom && VISIBLE_FROM[column.visibleFrom]);
+}
+
+function HeaderTooltip({ text }: { text: string }) {
+    return (
+        <Tooltip>
+            <TooltipTrigger
+                aria-label={text}
+                className="ml-1 inline-flex align-middle text-muted-foreground hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
+            >
+                <CircleHelpIcon className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipContent>{text}</TooltipContent>
+        </Tooltip>
+    );
+}
+
+/**
+ * Which columns the user hid or showed, as the browser remembers them for the panel's resource, over the columns that
+ * start hidden. Storage may be unavailable, as in a private window, or hold anything, so only booleans of the
+ * table's toggleable columns are read.
+ */
+function storedVisibility(key: string, columns: Column[]): ColumnVisibilityState {
+    const visibility: ColumnVisibilityState = Object.fromEntries(
+        columns.filter((column) => column.toggledHiddenByDefault).map((column) => [column.name, false]),
+    );
+    let stored: unknown;
+    try {
+        stored = JSON.parse(localStorage.getItem(key) ?? 'null');
+    } catch {
+        return visibility;
+    }
+    if (typeof stored !== 'object' || stored === null) return visibility;
+    for (const column of columns) {
+        const visible = (stored as Record<string, unknown>)[column.name];
+        if (column.toggleable && typeof visible === 'boolean') visibility[column.name] = visible;
+    }
+    return visibility;
+}
+
+function storeVisibility(key: string, visibility: ColumnVisibilityState) {
+    try {
+        localStorage.setItem(key, JSON.stringify(visibility));
+    } catch {
+        // The choice then lasts until the page is left.
+    }
 }
 
 function ariaSort(direction: false | 'asc' | 'desc') {
