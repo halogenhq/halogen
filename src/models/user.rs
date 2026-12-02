@@ -26,6 +26,14 @@ pub struct User {
 
 halogen::columns!(User);
 
+impl User {
+    /// Authors, the `@author.test` users, reach only their own posts and their own user in the
+    /// panel, through the resources' `query`.
+    pub fn is_author(&self) -> bool {
+        self.email.ends_with("@author.test")
+    }
+}
+
 pub struct UserPolicy;
 
 #[policy]
