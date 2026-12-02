@@ -1,12 +1,13 @@
 import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core';
 import { useForm } from '@inertiajs/react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveFields, type FieldState } from '@/lib/expr';
 import {
     isBuiltin,
     isEntry,
     isLayout,
     type AnyComponent,
+    type Conflict,
     type FieldComponent,
     type Operation,
     type ResourceRecord,
@@ -36,12 +37,29 @@ export type FormStore = {
     processing: boolean;
     setValue: (name: string, value: FormDataConvertible) => void;
     submit: (method: 'post' | 'patch', url: string, options?: UseFormSubmitOptions) => void;
+    /** The fields that both this form and a save that overtook it changed, which wait for the user's choice. */
+    conflicts: FieldConflict[];
+    /** Takes their values of the conflicting fields that `theirs` names, keeps this form's of the others, and saves. */
+    resolveConflicts: (theirs: string[]) => void;
+    /** Keeps this form's values of the conflicting fields, without saving. */
+    dismissConflicts: () => void;
 };
+
+/** A field that both this form and a save that overtook it changed: its value here, and theirs. */
+export type FieldConflict = { field: FieldComponent; mine: FormDataConvertible; theirs: FormDataConvertible };
+
+type Submission = { method: 'post' | 'patch'; url: string; options?: UseFormSubmitOptions };
 
 /** The error of a field whose conditions never settle, which the form then leaves out, as the server rejects it. */
 export const UNSETTLED = "This field's conditions never settle.";
 
-/** The form store of `operation`'s page over `components`, starting from `record` or the fields' defaults. */
+/**
+ * The form store of `operation`'s page over `components`, starting from `record` or the fields' defaults.
+ *
+ * An edit sends back the `version` of the record it started from. When another save changed the record since, the
+ * server writes nothing and flashes a `conflict` with the record's current values (D24): the store merges them into
+ * the form, saves again when no field conflicts, and otherwise lists the `conflicts` for the user to resolve.
+ */
 export function useFormStore(components: AnyComponent[], operation: Operation, record?: ResourceRecord): FormStore {
     const fields = useMemo(() => shownFields(components, operation), [components, operation]);
     // Inertia's `FormDataType` recurses into each value's type, which never ends on a recursive JSON type such as
@@ -49,6 +67,61 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
     const form = useForm<Record<string, any>>(initialValues(fields, record));
     const { data, errors, isDirty, processing, setData, transform } = form;
     const { states, unsettled } = useMemo(() => resolveForm(fields, data), [fields, data]);
+    // The form's defaults, which Inertia doesn't expose, and the version of the record they are the values of.
+    const base = useRef<FormStoreValues>(data);
+    const version = useRef(record?.version as Conflict['version'] | undefined);
+    const [conflicts, setConflicts] = useState<FieldConflict[]>([]);
+    const [resubmit, setResubmit] = useState<Submission | null>(null);
+    const last = useRef<Submission | null>(null);
+
+    const startFrom = (values: FormStoreValues, from: FormStoreValues) => {
+        base.current = values;
+        form.setDefaults(values);
+        form.setData(from);
+    };
+
+    const submit: FormStore['submit'] = (method, url, options) => {
+        last.current = { method, url, options };
+        const mine = data;
+        transform((values: FormStoreValues) => {
+            const submitted = resolveForm(fields, values).values;
+            return version.current === undefined ? submitted : { ...submitted, version: version.current };
+        });
+        form.submit(method, url, {
+            ...options,
+            onSuccess: (page) => {
+                const conflict = page.flash.conflict;
+                if (conflict) {
+                    const merge = mergeConflict(fields, base.current, mine, conflict.theirs);
+                    version.current = conflict.version;
+                    startFrom(merge.base, merge.values);
+                    if (merge.conflicts.length > 0) {
+                        setConflicts(merge.conflicts);
+                    } else {
+                        setResubmit(last.current);
+                    }
+                    return;
+                }
+                // A save that lands back on this form keeps its state, so the form starts over from the record as
+                // saved. Its passwords, which no record carries, start empty again instead of being resent.
+                const saved = (page.props as { record?: ResourceRecord }).record;
+                if (saved) {
+                    const values = initialValues(fields, saved);
+                    version.current = saved.version as Conflict['version'] | undefined;
+                    startFrom(values, values);
+                }
+                return options?.onSuccess?.(page);
+            },
+        });
+    };
+
+    // The merged form saves again once the save it merged has finished and the form shows the merged values.
+    useEffect(() => {
+        if (resubmit && !processing) {
+            setResubmit(null);
+            submit(resubmit.method, resubmit.url, resubmit.options);
+        }
+    });
 
     return {
         components,
@@ -62,24 +135,54 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
         processing,
         // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.
         setValue: (name, value) => setData((current: FormStoreValues) => ({ ...current, [name]: value })),
-        submit: (method, url, options) => {
-            transform((values: FormStoreValues) => resolveForm(fields, values).values);
-            form.submit(method, url, {
-                ...options,
-                onSuccess: (page) => {
-                    // A save that lands back on this form keeps its state, so the form starts over from the record
-                    // as saved. Its passwords, which no record carries, start empty again instead of being resent.
-                    const saved = (page.props as { record?: ResourceRecord }).record;
-                    if (saved) {
-                        const values = initialValues(fields, saved);
-                        form.setDefaults(values);
-                        form.setData(values);
-                    }
-                    return options?.onSuccess?.(page);
-                },
-            });
+        submit,
+        conflicts,
+        resolveConflicts: (theirs) => {
+            const taken = conflicts.filter(({ field }) => theirs.includes(field.name));
+            setData((current: FormStoreValues) => ({
+                ...current,
+                ...Object.fromEntries(taken.map(({ field, theirs }) => [field.name, theirs])),
+            }));
+            setConflicts([]);
+            setResubmit(last.current);
         },
+        dismissConflicts: () => setConflicts([]),
     };
+}
+
+/**
+ * The three-way merge of a form whose save another save overtook: `base` holds the values the form started from,
+ * `mine` the form's values, and `theirs` the record as the other save left it. A field that only they changed takes
+ * their value, and one that only this form changed keeps its own. A field that both changed to different values is a
+ * conflict, which keeps this form's value until the user chooses. Their values become the form's new `base`. A field
+ * that their record doesn't carry, such as a password, keeps this form's value.
+ */
+export function mergeConflict(
+    fields: FieldComponent[],
+    base: FormStoreValues,
+    mine: FormStoreValues,
+    theirs: Record<string, unknown>,
+): { base: FormStoreValues; values: FormStoreValues; conflicts: FieldConflict[] } {
+    const merged = { base: { ...base }, values: { ...mine }, conflicts: [] as FieldConflict[] };
+    for (const field of fields) {
+        if (!(field.name in theirs)) continue;
+        const their = initialValue(field, theirs[field.name]);
+        if (their === undefined) continue;
+        merged.base[field.name] = their;
+        const [was, own] = [base[field.name], mine[field.name]];
+        if (same(their, was) || same(their, own)) continue;
+        if (same(own, was)) {
+            merged.values[field.name] = their;
+        } else {
+            merged.conflicts.push({ field, mine: own, theirs: their });
+        }
+    }
+    return merged;
+}
+
+/** Whether two values are the same JSON. */
+function same(a: unknown, b: unknown) {
+    return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /**

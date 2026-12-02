@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     initialValue,
     initialValues,
+    mergeConflict,
     numberValue,
     resolveForm,
     shownFields,
@@ -130,5 +131,38 @@ describe('shownFields', () => {
         ];
         expect(shownFields(components, 'create').map(({ name }) => name)).toEqual(['title', 'password', 'published']);
         expect(shownFields(components, 'edit').map(({ name }) => name)).toEqual(['title', 'published']);
+    });
+});
+
+describe('mergeConflict', () => {
+    const fields = [
+        field('TextInput', { name: 'title' }),
+        field('Textarea', { name: 'body', nullable: true }),
+        field('Toggle', { name: 'published' }),
+        field('TextInput', { name: 'password', type: 'password' }),
+    ];
+    const base = { title: 'Hello', body: 'Text', published: false, password: '' };
+
+    it('adopts their changes to the fields this form left alone, with no conflict', () => {
+        const mine = { ...base, body: 'My text', password: 'a new one' };
+        const theirs = { id: 1, title: 'Their title', body: 'Text', published: true };
+        expect(mergeConflict(fields, base, mine, theirs)).toEqual({
+            base: { title: 'Their title', body: 'Text', published: true, password: '' },
+            values: { title: 'Their title', body: 'My text', published: true, password: 'a new one' },
+            conflicts: [],
+        });
+    });
+
+    it("keeps this form's value of a field that both changed, and lists the conflict", () => {
+        const mine = { ...base, title: 'My title' };
+        const theirs = { title: 'Their title', body: null, published: false };
+        const merge = mergeConflict(fields, base, mine, theirs);
+        expect(merge.values).toEqual({ ...base, title: 'My title', body: null });
+        expect(merge.conflicts).toEqual([{ field: fields[0], mine: 'My title', theirs: 'Their title' }]);
+    });
+
+    it('sees no conflict where both made the same change', () => {
+        const mine = { ...base, published: true };
+        expect(mergeConflict(fields, base, mine, { ...base, published: true }).conflicts).toEqual([]);
     });
 });
