@@ -1,12 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { evaluate, fieldState, resolveFields, type FormValues } from '@/lib/expr';
+import { evaluate, fieldState, resolveFields, type FieldState, type FormValues } from '@/lib/expr';
 import type { Expr } from '@/types';
 
 type Case = { name: string; expr: Expr; values: FormValues; expected: boolean };
 
-const fixture = new URL('../../../../crates/halogen-schema/fixtures/expr-cases.json', import.meta.url);
-const { cases } = JSON.parse(readFileSync(fixture, 'utf8')) as { cases: Case[] };
+type StateCase = {
+    name: string;
+    fields: Parameters<typeof resolveFields>[0];
+    values: FormValues;
+    excluded?: string[];
+    required?: string[];
+    unsettled?: string[];
+};
+
+const fixture = (name: string) =>
+    readFileSync(new URL(`../../../../crates/halogen-schema/fixtures/${name}`, import.meta.url), 'utf8');
+const { cases } = JSON.parse(fixture('expr-cases.json')) as { cases: Case[] };
+const { cases: stateCases } = JSON.parse(fixture('field-state-cases.json')) as { cases: StateCase[] };
 
 describe('evaluate', () => {
     it.each(cases)('$name', ({ expr, values, expected }) => {
@@ -101,15 +112,31 @@ describe('resolveFields', () => {
         expect(first.values).toEqual({ a: 'x', c: 'y' });
     });
 
-    it('stops when the conditions never settle', () => {
-        const fields = [{ name: 'a', hiddenWhen: { op: 'filled', field: 'a' } }] satisfies Parameters<
+    it.each(stateCases)('$name', ({ fields, values, excluded, required, unsettled }) => {
+        const result = resolveFields(fields, without(values));
+        const names = (holds: (state: FieldState) => boolean) =>
+            fields.map(({ name }) => name).filter((name) => holds(result.states.get(name) as FieldState));
+        if (unsettled) {
+            expect(result.unsettled).toEqual(unsettled);
+        } else {
+            expect(result.unsettled).toEqual([]);
+            expect(names((state) => state.hidden || state.disabled)).toEqual(excluded);
+            expect(names((state) => state.required)).toEqual(required);
+        }
+    });
+
+    it('leaves out and disables the fields whose conditions never settle', () => {
+        const fields = [{ name: 'a', hiddenWhen: { op: 'filled', field: 'a' } }, { name: 'b' }] satisfies Parameters<
             typeof resolveFields
         >[0];
         const rounds: number[] = [];
-        resolveFields(fields, (excluded) => {
+        const { states, values, unsettled } = resolveFields(fields, (excluded) => {
             rounds.push(excluded.size);
-            return excluded.has('a') ? {} : { a: 'x' };
+            return without({ a: 'x', b: 'y' })(excluded);
         });
-        expect(rounds.length).toBeLessThanOrEqual(fields.length + 2);
+        expect(unsettled).toEqual(['a']);
+        expect(states.get('a')?.disabled).toBe(true);
+        expect(values).toEqual({ b: 'y' });
+        expect(rounds.length).toBe(fields.length + 2);
     });
 });

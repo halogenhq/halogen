@@ -46,6 +46,9 @@ type Context = Omit<Props, 'components'> & { optionLabels: Record<string, string
 
 const settled: FieldState = { hidden: false, required: false, disabled: false };
 
+/** The error of a field whose conditions never settle, which the form then leaves out, as the server rejects it. */
+const UNSETTLED = "This field's conditions never settle.";
+
 /**
  * Renders the form's components and evaluates their `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen`
  * as the user edits it, without a request. A conditionally hidden field stays mounted, so that it keeps its input,
@@ -55,7 +58,7 @@ const settled: FieldState = { hidden: false, required: false, disabled: false };
 export function FormRenderer({ components, operation, record, errors, resourceUrl, optionLabels = {} }: Props) {
     const root = useRef<HTMLDivElement>(null);
     const [data, setData] = useState(() => initialData(components, operation, record));
-    const { states } = useMemo(() => resolve(components, operation, data), [components, operation, data]);
+    const { states, unsettled } = useMemo(() => resolve(components, operation, data), [components, operation, data]);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     const read = () => {
@@ -72,7 +75,14 @@ export function FormRenderer({ components, operation, record, errors, resourceUr
     useLayoutEffect(read, []);
     useEffect(() => () => clearTimeout(timer.current), []);
 
-    const context: Context = { operation, record, errors, resourceUrl, optionLabels, states };
+    const context: Context = {
+        operation,
+        record,
+        errors: { ...Object.fromEntries(unsettled.map((name) => [name, UNSETTLED])), ...errors },
+        resourceUrl,
+        optionLabels,
+        states,
+    };
 
     return (
         <grid.GridLayout

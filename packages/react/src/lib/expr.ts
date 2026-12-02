@@ -53,28 +53,39 @@ export function fieldState(field: Conditions, values: FormValues): FieldState {
  * The state of every field, and the values the form submits with it. A hidden or disabled field submits nothing,
  * which can change the other fields' conditions, so this repeats until no field's state changes: the server then
  * reaches the same states from the submitted values. `valuesWithout` gives the values that the form submits when
- * the named fields submit nothing. Conditions that never settle, such as a field hidden while it is filled, stop
- * after one round per field.
+ * the named fields submit nothing.
+ *
+ * Conditions that read one another in a cycle, such as a field hidden while it is filled, may never settle, and the
+ * server rejects them when the panel boots. When a round per field, and one more, leave some field's state still
+ * changing, `unsettled` names the fields whose state the last round changed, in form order, as the server's `422`
+ * names them. Those fields are then disabled and submit nothing, rather than keep whichever state the last round
+ * left.
  */
 export function resolveFields<V extends FormValues>(
     fields: ({ name: string } & Conditions)[],
     valuesWithout: (excluded: ReadonlySet<string>) => V,
-): { states: Map<string, FieldState>; values: V } {
+): { states: Map<string, FieldState>; values: V; unsettled: string[] } {
     let excluded = new Set<string>();
-    let values = valuesWithout(excluded);
-    const states = new Map<string, FieldState>();
+    let changed = new Set<string>();
+    let states = new Map<string, FieldState>();
     for (let round = 0; round <= fields.length; round++) {
+        const values = valuesWithout(excluded);
         const next = new Set<string>();
+        states = new Map();
         for (const field of fields) {
             const state = fieldState(field, values);
             states.set(field.name, state);
             if (state.hidden || state.disabled) next.add(field.name);
         }
-        if (next.size === excluded.size && [...next].every((name) => excluded.has(name))) break;
+        if (next.size === excluded.size && [...next].every((name) => excluded.has(name))) {
+            return { states, values, unsettled: [] };
+        }
+        changed = new Set([...next, ...excluded].filter((name) => next.has(name) !== excluded.has(name)));
         excluded = next;
-        values = valuesWithout(excluded);
     }
-    return { states, values };
+    const unsettled = [...new Set(fields.map(({ name }) => name).filter((name) => changed.has(name)))];
+    for (const name of unsettled) states.set(name, { ...(states.get(name) as FieldState), disabled: true });
+    return { states, values: valuesWithout(new Set([...excluded, ...unsettled])), unsettled };
 }
 
 function read(values: FormValues, field: string) {
