@@ -1,0 +1,8 @@
+error[E0210]: type parameter `R` must be used as an argument to some local type (e.g., `MyStruct<R>`)
+ --> tests/ui/relation_side_bridge.rs:5:6
+  |
+5 | impl<R: laravel::model::Relation<Post>> AsRef<Post> for R {
+  |      ^ uncovered type parameter
+  |
+  = note: implementing a foreign trait is only possible if at least one of the types for which it is implemented is local
+  = note: only traits defined in the current crate can be implemented for a type parameter
