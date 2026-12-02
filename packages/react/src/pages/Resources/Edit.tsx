@@ -3,7 +3,9 @@ import { ResourceForm } from '@/components/resource-form';
 import AppLayout from '@/layouts/app-layout';
 import type { Resource, ResourceRecord } from '@/types';
 
-export default function Edit({ resource, record }: { resource: Resource; record: ResourceRecord }) {
+type Props = { resource: Resource; record: ResourceRecord; optionLabels: Record<string, string> };
+
+export default function Edit({ resource, record, optionLabels }: Props) {
     const { panel } = usePage().props;
     const name = String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
 
@@ -16,7 +18,7 @@ export default function Edit({ resource, record }: { resource: Resource; record:
                 { title: 'Edit' },
             ]}
         >
-            <ResourceForm resource={resource} record={record} />
+            <ResourceForm resource={resource} record={record} optionLabels={optionLabels} />
         </AppLayout>
     );
 }

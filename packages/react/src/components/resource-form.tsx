@@ -4,9 +4,9 @@ import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import type { Resource, ResourceRecord } from '@/types';
 
-type Props = { resource: Resource; record?: ResourceRecord };
+type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: Record<string, string> };
 
-export function ResourceForm({ resource, record }: Props) {
+export function ResourceForm({ resource, record, optionLabels }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
     const operation = record ? 'edit' : 'create';
@@ -22,7 +22,14 @@ export function ResourceForm({ resource, record }: Props) {
         >
             {({ errors, processing }) => (
                 <FieldGroup>
-                    <FormRenderer components={components} operation={operation} record={record} errors={errors} />
+                    <FormRenderer
+                        components={components}
+                        operation={operation}
+                        record={record}
+                        errors={errors}
+                        resourceUrl={base}
+                        optionLabels={optionLabels}
+                    />
                     <div className="flex gap-2">
                         <Button type="submit" disabled={processing}>
                             {record ? 'Save changes' : `Create ${resource.modelLabel}`}

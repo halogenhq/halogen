@@ -1,24 +1,30 @@
 import type { FormDataConvertible } from '@inertiajs/core';
+import { cn } from 'cn';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { Textarea as TextareaControl } from '@/components/ui/textarea';
 import type { FieldProps, Textarea } from '@/types';
 
+/** A textarea that shows `rows` lines, and with `autosize`, grows with its text from there. */
 export function TextareaField({ component, value, error }: FieldProps<Textarea>) {
-    const { name, label, required, placeholder, helperText, maxLength, minLength } = component;
+    const { name, label, required, placeholder, helperText, maxLength, minLength, autosize } = component;
+    const rows = component.rows ?? 4;
 
     return (
         <Field data-invalid={!!error}>
             <FieldLabel htmlFor={name}>{label}</FieldLabel>
-            <textarea
+            <TextareaControl
                 id={name}
                 name={name}
                 required={required}
                 placeholder={placeholder ?? undefined}
                 maxLength={maxLength ?? undefined}
                 minLength={minLength ?? undefined}
-                rows={4}
+                rows={rows}
                 defaultValue={String(value ?? '')}
                 aria-invalid={!!error}
-                className="w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
+                // `min-h` keeps the rows while the content sizes the field; a fixed field sizes by `rows`.
+                style={autosize ? { minHeight: `calc(${rows}lh + 1rem + 2px)` } : undefined}
+                className={cn(autosize ? 'field-sizing-content' : 'min-h-0 field-sizing-fixed')}
             />
             {helperText && <FieldDescription>{helperText}</FieldDescription>}
             <FieldError>{error}</FieldError>

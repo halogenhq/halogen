@@ -1,31 +1,47 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { Combobox } from '@base-ui/react/combobox';
-import { cn } from 'cn';
-import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react';
+import { useEffect, useState, type RefObject } from 'react';
+import {
+    Combobox,
+    ComboboxChip,
+    ComboboxChips,
+    ComboboxChipsInput,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxList,
+    ComboboxValue,
+    useComboboxAnchor,
+} from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { FieldProps, Select } from '@/types';
+import type { FieldProps, Select, SelectOption } from '@/types';
 
-/** The props the Rust builder adds beside the typed `Select`: a searchable select filters its options as the user types, and a multiple one writes a list. */
-type SelectProps = Select & { searchable?: boolean; multiple?: boolean };
+/**
+ * The props of a select beside its schema: where a relationship select searches its options, and the
+ * label of the record it starts with, which the edit page preloads.
+ */
+type Props = FieldProps<Select> & { optionsUrl: string; optionLabel?: string };
 
 type Choice = {
     name: string;
     id: string;
-    labels: Record<string, string>;
+    options: SelectOption[];
     required: boolean;
+    clearable: boolean;
     placeholder?: string;
     invalid: boolean;
 };
 
-export function SelectField({ component, value, error }: FieldProps<Select>) {
-    const { name, label, required, placeholder, helperText, searchable, multiple } = component as SelectProps;
+export function SelectField({ component, value, error, optionsUrl, optionLabel }: Props) {
+    const { name, label, required, placeholder, helperText, searchable, multiple, relationship } = component;
     const choice: Choice = {
         // A list submits one `name[]` entry per chosen value, which Inertia gathers into an array.
         name: multiple ? `${name}[]` : name,
         id: name,
-        labels: component.options ?? {},
+        options: component.options ?? [],
         required,
+        clearable: !!component.nullable && !required,
         placeholder: placeholder ?? undefined,
         invalid: !!error,
     };
@@ -33,7 +49,14 @@ export function SelectField({ component, value, error }: FieldProps<Select>) {
     return (
         <Field data-invalid={!!error}>
             <FieldLabel htmlFor={name}>{label}</FieldLabel>
-            {multiple ? (
+            {relationship ? (
+                <RelationshipSingle
+                    choice={choice}
+                    value={toKey(value)}
+                    label={optionLabel}
+                    url={`${optionsUrl}/fields/${encodeURIComponent(name)}/options`}
+                />
+            ) : multiple ? (
                 searchable ? (
                     <SearchableMultiple choice={choice} value={toList(value)} />
                 ) : (
@@ -52,7 +75,7 @@ export function SelectField({ component, value, error }: FieldProps<Select>) {
 
 /** Sends `null` for no choice, and always a list from a multiple select, so that clearing it writes `[]`. */
 export function transform(component: Select, value: FormDataConvertible) {
-    if ((component as SelectProps).multiple) {
+    if (component.multiple) {
         if (Array.isArray(value)) return value;
         return value === '' || value === undefined || value === null ? [] : [value];
     }
@@ -60,17 +83,27 @@ export function transform(component: Select, value: FormDataConvertible) {
 }
 
 function toKey(value: unknown) {
-    return value === null || value === undefined ? null : String(value);
+    return value === null || value === undefined || value === '' ? null : String(value);
 }
 
 function toList(value: unknown) {
     return Array.isArray(value) ? value.map(String) : [];
 }
 
+function find(options: SelectOption[], value: string | null) {
+    return options.find((option) => option.value === value) ?? null;
+}
+
+const optionProps = {
+    itemToStringLabel: (option: SelectOption) => option.label,
+    itemToStringValue: (option: SelectOption) => option.value,
+    isItemEqualToValue: (option: SelectOption, value: SelectOption) => option.value === value.value,
+};
+
 function PlainSingle({ choice, value }: { choice: Choice; value: string | null }) {
-    const items = Object.entries(choice.labels).map(([value, label]) => ({ value, label }));
+    const items: { value: string | null; label: string }[] = choice.options;
     // Without a value-less item, a chosen option couldn't be cleared from the select itself.
-    const all = choice.required ? items : [{ value: null, label: choice.placeholder ?? '—' }, ...items];
+    const all = choice.clearable ? [{ value: null, label: choice.placeholder ?? '—' }, ...items] : items;
 
     return (
         <SelectRoot name={choice.name} items={all} required={choice.required} defaultValue={value}>
@@ -90,12 +123,12 @@ function PlainSingle({ choice, value }: { choice: Choice; value: string | null }
 
 function PlainMultiple({ choice, value }: { choice: Choice; value: string[] }) {
     return (
-        <SelectRoot multiple name={choice.name} required={choice.required} defaultValue={value}>
+        <SelectRoot multiple name={choice.name} items={choice.options} required={choice.required} defaultValue={value}>
             <SelectTrigger id={choice.id} aria-invalid={choice.invalid} className="w-full">
                 <SelectValue>
                     {(chosen: string[]) =>
                         chosen.length > 0 ? (
-                            chosen.map((key) => choice.labels[key] ?? key).join(', ')
+                            chosen.map((key) => find(choice.options, key)?.label ?? key).join(', ')
                         ) : (
                             <span className="text-muted-foreground">{choice.placeholder}</span>
                         )
@@ -103,9 +136,9 @@ function PlainMultiple({ choice, value }: { choice: Choice; value: string[] }) {
                 </SelectValue>
             </SelectTrigger>
             <SelectContent>
-                {Object.entries(choice.labels).map(([key, label]) => (
-                    <SelectItem key={key} value={key}>
-                        {label}
+                {choice.options.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                        {option.label}
                     </SelectItem>
                 ))}
             </SelectContent>
@@ -113,116 +146,147 @@ function PlainMultiple({ choice, value }: { choice: Choice; value: string[] }) {
     );
 }
 
-const control =
-    'flex min-h-8 w-full items-center gap-1 rounded-lg border border-input bg-transparent text-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 dark:bg-input/30 dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40';
-const input = 'h-7 min-w-12 flex-1 bg-transparent outline-none placeholder:text-muted-foreground';
-const iconButton =
-    'flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground [&_svg]:size-4';
-
 function SearchableSingle({ choice, value }: { choice: Choice; value: string | null }) {
-    const keys = Object.keys(choice.labels);
-
     return (
-        <Combobox.Root
-            items={keys}
-            itemToStringLabel={(key: string) => choice.labels[key] ?? key}
+        <Combobox
+            {...optionProps}
+            items={choice.options}
             name={choice.name}
             required={choice.required}
-            defaultValue={value}
+            defaultValue={find(choice.options, value)}
         >
-            <Combobox.InputGroup className={cn(control, 'pr-1 pl-2.5')}>
-                <Combobox.Input
-                    id={choice.id}
-                    aria-invalid={choice.invalid}
-                    placeholder={choice.placeholder}
-                    className={input}
-                />
-                {!choice.required && (
-                    <Combobox.Clear aria-label="Clear" className={iconButton}>
-                        <XIcon />
-                    </Combobox.Clear>
-                )}
-                <Combobox.Trigger aria-label="Show options" className={iconButton}>
-                    <ChevronDownIcon />
-                </Combobox.Trigger>
-            </Combobox.InputGroup>
-            <Options labels={choice.labels} />
-        </Combobox.Root>
+            <ComboboxInput
+                id={choice.id}
+                aria-invalid={choice.invalid}
+                placeholder={choice.placeholder}
+                showClear={choice.clearable}
+                className="w-full"
+            />
+            <Options />
+        </Combobox>
     );
 }
 
 function SearchableMultiple({ choice, value }: { choice: Choice; value: string[] }) {
-    const keys = Object.keys(choice.labels);
+    const anchor = useComboboxAnchor();
+    const chosen = value.flatMap((key) => find(choice.options, key) ?? []);
 
     return (
-        <Combobox.Root
+        <Combobox
+            {...optionProps}
             multiple
-            items={keys}
-            itemToStringLabel={(key: string) => choice.labels[key] ?? key}
+            items={choice.options}
             name={choice.name}
             required={choice.required}
-            defaultValue={value}
+            defaultValue={chosen}
         >
-            <Combobox.InputGroup className={cn(control, 'px-1 py-0.5')}>
-                <Combobox.Chips className="flex flex-1 flex-wrap items-center gap-1">
-                    <Combobox.Value>
-                        {(chosen: string[]) =>
-                            chosen.map((key) => (
-                                <Combobox.Chip
-                                    key={key}
-                                    className="flex h-6 items-center gap-1 rounded-md bg-secondary pr-0.5 pl-2 text-xs font-medium text-secondary-foreground outline-none data-highlighted:ring-2 data-highlighted:ring-ring/50"
-                                >
-                                    {choice.labels[key] ?? key}
-                                    <Combobox.ChipRemove
-                                        aria-label={`Remove ${choice.labels[key] ?? key}`}
-                                        className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground [&_svg]:size-3"
-                                    >
-                                        <XIcon />
-                                    </Combobox.ChipRemove>
-                                </Combobox.Chip>
-                            ))
-                        }
-                    </Combobox.Value>
-                    <Combobox.Input
-                        id={choice.id}
-                        aria-invalid={choice.invalid}
-                        placeholder={choice.placeholder}
-                        className={cn(input, 'px-1.5')}
-                    />
-                </Combobox.Chips>
-                <Combobox.Trigger aria-label="Show options" className={iconButton}>
-                    <ChevronDownIcon />
-                </Combobox.Trigger>
-            </Combobox.InputGroup>
-            <Options labels={choice.labels} />
-        </Combobox.Root>
+            <ComboboxChips ref={anchor}>
+                <ComboboxValue>
+                    {(chosen: SelectOption[]) =>
+                        chosen.map((option) => (
+                            <ComboboxChip key={option.value} removeLabel={`Remove ${option.label}`}>
+                                {option.label}
+                            </ComboboxChip>
+                        ))
+                    }
+                </ComboboxValue>
+                <ComboboxChipsInput
+                    id={choice.id}
+                    aria-invalid={choice.invalid}
+                    placeholder={choice.placeholder}
+                    className="bg-transparent placeholder:text-muted-foreground"
+                />
+            </ComboboxChips>
+            <Options anchor={anchor} />
+        </Combobox>
     );
 }
 
-function Options({ labels }: { labels: Record<string, string> }) {
+/**
+ * A combobox over a related model's records, searched on the server as the user types. It starts with
+ * the chosen record, labelled by the preloaded label, and loads the first records when it opens.
+ */
+function RelationshipSingle({
+    choice,
+    value,
+    label,
+    url,
+}: {
+    choice: Choice;
+    value: string | null;
+    label?: string;
+    url: string;
+}) {
+    const initial = value === null ? null : { value, label: label ?? value };
+    const [options, setOptions] = useState<SelectOption[]>(initial ? [initial] : []);
+    const [loading, setLoading] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [search, setSearch] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (search === null) return;
+        const controller = new AbortController();
+        const timer = setTimeout(async () => {
+            setLoading(true);
+            try {
+                const query = search === '' ? '' : `?search=${encodeURIComponent(search)}`;
+                const response = await fetch(`${url}${query}`, {
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                });
+                if (!response.ok) throw new Error(`${response.status}`);
+                setOptions((await response.json()) as SelectOption[]);
+                setFailed(false);
+            } catch {
+                if (!controller.signal.aborted) setFailed(true);
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
+            }
+        }, 200);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [search, url]);
+
     return (
-        <Combobox.Portal>
-            <Combobox.Positioner sideOffset={4} className="isolate z-50">
-                <Combobox.Popup className="max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
-                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">
-                        No options found.
-                    </Combobox.Empty>
-                    <Combobox.List className="max-h-72 scroll-py-1 overflow-y-auto p-1 data-empty:p-0">
-                        {(key: string) => (
-                            <Combobox.Item
-                                key={key}
-                                value={key}
-                                className="relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-                            >
-                                {labels[key] ?? key}
-                                <Combobox.ItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center [&_svg]:size-4">
-                                    <CheckIcon />
-                                </Combobox.ItemIndicator>
-                            </Combobox.Item>
-                        )}
-                    </Combobox.List>
-                </Combobox.Popup>
-            </Combobox.Positioner>
-        </Combobox.Portal>
+        <Combobox
+            {...optionProps}
+            items={options}
+            filter={null}
+            name={choice.name}
+            required={choice.required}
+            defaultValue={initial}
+            onOpenChange={(open) => {
+                if (open && search === null) setSearch('');
+            }}
+            onInputValueChange={(text, details) => {
+                if (details.reason === 'input-change' || details.reason === 'input-clear') setSearch(text);
+            }}
+        >
+            <ComboboxInput
+                id={choice.id}
+                aria-invalid={choice.invalid}
+                placeholder={choice.placeholder ?? 'Search…'}
+                showClear={choice.clearable}
+                className="w-full"
+            />
+            <Options empty={loading ? 'Searching…' : failed ? "The options couldn't be loaded." : undefined} />
+        </Combobox>
+    );
+}
+
+function Options({ anchor, empty }: { anchor?: RefObject<HTMLDivElement | null>; empty?: string }) {
+    return (
+        <ComboboxContent anchor={anchor}>
+            <ComboboxEmpty>{empty ?? 'No options found.'}</ComboboxEmpty>
+            <ComboboxList>
+                {(option: SelectOption) => (
+                    <ComboboxItem key={option.value} value={option}>
+                        {option.label}
+                    </ComboboxItem>
+                )}
+            </ComboboxList>
+        </ComboboxContent>
     );
 }
