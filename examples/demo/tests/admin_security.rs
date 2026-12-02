@@ -50,7 +50,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     assert_eq!(
         attributes(edit.prop("record")),
         ["email", "id", "name"],
-        "the form's fields, without the password hash, which doesn't serialize"
+        "the form's fields, without the passwords"
     );
 
     let post = create!(Post::factory() { user: &admin, title: "Hello", body: "Long text" }).await?;
@@ -77,6 +77,42 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
         .has("record.created_at")
         .missing("record.slug")
         .missing("record.updated_at");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_secret_behind_a_password_input_never_reaches_the_edit_page(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let tess = create!(User::factory() { recovery_code: "rc_secret" }).await?;
+
+    let edit = app
+        .halogen()
+        .edit::<UserResource>(tess.id)
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    assert_eq!(edit.form_field("recovery_code")["type"], json!("password"));
+    edit.missing("record.recovery_code");
+
+    // A blank password input keeps the secret, and a filled one replaces it.
+    let update = |recovery_code: &'static str| {
+        app.halogen()
+            .update::<UserResource>(
+                tess.id,
+                json!({ "name": tess.name, "email": tess.email, "recovery_code": recovery_code }),
+            )
+            .acting_as(&admin)
+    };
+    update("").await.assert_redirect_to("/admin/users");
+    assert_eq!(
+        User::find_or_fail(tess.id).await?.recovery_code.as_deref(),
+        Some("rc_secret")
+    );
+    update("rc_rotated").await.assert_redirect_to("/admin/users");
+    assert_eq!(
+        User::find_or_fail(tess.id).await?.recovery_code.as_deref(),
+        Some("rc_rotated")
+    );
     Ok(())
 }
 

@@ -190,68 +190,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
-    // The pages receive the columns that the form and the table bind through the model's typed
-    // fields. `without_projection` sends whole records, and reads no field, so it also suits a
-    // model whose fields the resource can't see.
-    let mut bound: Vec<&syn::Ident> = Vec::new();
-    for column in columns.iter().chain(&table_columns) {
-        if !bound.contains(&column) {
-            bound.push(column);
-        }
-    }
-    let (attribute, projected) = if *without_projection {
-        (
-            quote!({
-                let _ = (record, name);
-                ::core::option::Option::None
-            }),
-            quote!({
-                let _ = names;
-                to_json(record)
-            }),
-        )
+    // The pages receive the attributes they show, picked from the record as its model serializes
+    // it, so that the model's `#[serde(skip)]` and custom serializers still keep secrets out.
+    let projected = if *without_projection {
+        quote!({
+            let _ = names;
+            to_json(record)
+        })
     } else {
-        (
-            quote!({
-                // A column whose type doesn't serialize, such as a password hash, gives `None`.
-                struct Field<'a, T>(&'a T);
-
-                trait Serialized {
-                    fn json(&self) -> ::core::option::Option<Value>;
-                }
-
-                impl<T: ::halogen::json::Attribute> Serialized for Field<'_, T> {
-                    fn json(&self) -> ::core::option::Option<Value> {
-                        ::halogen::json::Attribute::to_attribute(self.0)
-                    }
-                }
-
-                trait Unserialized {
-                    fn json(&self) -> ::core::option::Option<Value>;
-                }
-
-                impl<T> Unserialized for &Field<'_, T> {
-                    fn json(&self) -> ::core::option::Option<Value> {
-                        ::core::option::Option::None
-                    }
-                }
-
-                #(
-                    if name == ::laravel::model::Column::name(&ResourceModel::#bound) {
-                        return (&Field(&record.#bound)).json();
-                    }
-                )*
-                let _ = (record, name);
-                ::core::option::Option::None
-            }),
-            quote!({
-                ::core::result::Result::Ok(Value::Object(::halogen::project(
-                    names,
-                    |name| attribute(record, name),
-                    || to_json(record),
-                )?))
-            }),
-        )
+        quote!({ ::core::result::Result::Ok(Value::Object(::halogen::project(to_json(record)?, names))) })
     };
 
     let labels = labels(&args, &model_name.to_string());
@@ -542,10 +489,6 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ::core::result::Result::Ok(::halogen::json::to_value(record)?)
             }
 
-            /// A column that the form or the table binds, read from the model's typed field. `None`
-            /// for any other name.
-            fn attribute(record: &ResourceModel, name: &str) -> ::core::option::Option<Value> #attribute
-
             /// The record as a page receives it: its attributes named `names`.
             fn projected(record: &ResourceModel, names: &[::std::string::String]) -> ::laravel::Result<Value> #projected
 
@@ -554,12 +497,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 records: ::std::vec::Vec<ResourceModel>,
             ) -> ::laravel::Result<::std::vec::Vec<::std::string::String>> {
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                let names = [::std::string::String::from(route_key)];
                 records
                     .iter()
                     .map(|record| {
-                        ::halogen::table::option_text(&projected(record, &names)?[route_key])
-                            .ok_or_else(|| ::laravel::abort(500))
+                        ::halogen::table::option_text(&to_json(record)?[route_key]).ok_or_else(|| ::laravel::abort(500))
                     })
                     .collect()
             }

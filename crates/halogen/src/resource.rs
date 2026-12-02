@@ -102,7 +102,8 @@ pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
 }
 
 /// The attributes that the edit page receives of the record: its route key, its title, the form's
-/// fields, and the attributes that its placeholders without content show.
+/// fields other than passwords, whose inputs start blank, and the attributes that its placeholders
+/// without content show.
 pub fn edit_attributes(schema: &schema::Resource) -> Vec<String> {
     let mut fields = Vec::new();
     for component in &schema.form.components {
@@ -120,10 +121,13 @@ fn record_keys(schema: &schema::Resource) -> impl Iterator<Item = String> {
     .flatten()
 }
 
-/// The names of a form component's fields, and of its children's in a layout.
+/// The names of a form component's fields that the edit page shows a value of, and of its children's
+/// in a layout.
 fn form_attributes(component: &str, props: &Map<String, Value>, names: &mut Vec<String>) {
     let shows_content = component == "Placeholder" && props.contains_key("content");
-    if let (Some(Value::String(name)), false) = (props.get("name"), shows_content) {
+    let is_password =
+        component == "Password" || (component == "TextInput" && props.get("type") == Some(&"password".into()));
+    if let (Some(Value::String(name)), false) = (props.get("name"), shows_content || is_password) {
         names.push(name.clone());
     }
     for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
@@ -143,47 +147,16 @@ fn unique(names: impl Iterator<Item = String>) -> Vec<String> {
     unique
 }
 
-/// A column's value that a page can receive: any type that serializes. `#[halogen::resource]` reads
-/// the columns through it, so that a column whose type doesn't serialize, such as a password hash,
-/// is left out rather than failing to compile.
-pub trait Attribute {
-    fn to_attribute(&self) -> Option<Value>;
-}
-
-impl<T: Serialize + ?Sized> Attribute for T {
-    fn to_attribute(&self) -> Option<Value> {
-        serde_json::to_value(self).ok()
-    }
-}
-
-/// The record's attributes named `names`. `attribute` reads one from the model's typed field, and
-/// gives `None` for a name that isn't a column the resource binds, or whose type doesn't serialize,
-/// such as a password hash. Those come from `serialized`, the record as its model serializes it,
-/// which runs once at most and leaves out the fields that the model skips.
-pub fn project(
-    names: &[String],
-    attribute: impl Fn(&str) -> Option<Value>,
-    serialized: impl FnOnce() -> laravel::Result<Value>,
-) -> laravel::Result<Map<String, Value>> {
-    let mut serialized = Some(serialized);
-    let mut record = Value::Null;
-    let mut projected = Map::new();
-    for name in names {
-        let value = match attribute(name) {
-            Some(value) => value,
-            None => {
-                if let Some(serialized) = serialized.take() {
-                    record = serialized()?;
-                }
-                match record.get(name) {
-                    Some(value) => value.clone(),
-                    None => continue,
-                }
-            }
-        };
-        projected.insert(name.clone(), value);
-    }
-    Ok(projected)
+/// The attributes of `record`, the record as its model serializes it, that are named `names`. An
+/// attribute that the model doesn't serialize, such as a `#[serde(skip)]` secret, is left out.
+pub fn project(record: Value, names: &[String]) -> Map<String, Value> {
+    let Value::Object(mut record) = record else {
+        return Map::new();
+    };
+    names
+        .iter()
+        .filter_map(|name| record.remove(name).map(|value| (name.clone(), value)))
+        .collect()
 }
 
 /// The names a resource shows for its model, derived from the model's name as Filament does: the
@@ -437,33 +410,31 @@ mod tests {
     }
 
     #[test]
-    fn a_projection_reads_typed_attributes_and_serializes_the_rest_once() {
+    fn the_edit_page_receives_no_password() {
+        use crate::form::{Form, Grid, Operation, Password, TextInput};
+        use crate::model_column::fixtures::Post;
+
+        let mut schema = post_schema(None);
+        schema.form = Form::<Post>::new()
+            .schema((
+                TextInput::new(Post::TITLE).password(),
+                Grid::new().schema((Password::new(Post::SECRET).visible_on(Operation::Edit),)),
+            ))
+            .to_schema();
+        assert_eq!(edit_attributes(&schema), ["id"]);
+    }
+
+    #[test]
+    fn a_projection_keeps_only_what_the_model_serializes() {
         use serde_json::json;
-        use std::cell::Cell;
 
-        let names: Vec<String> = ["id", "title", "created_at", "secret"].map(String::from).into();
-        let serialized = Cell::new(0);
-        let projected = project(
-            &names,
-            |name| match name {
-                "id" => Some(json!(7)),
-                "title" => Some(json!("Hello")),
-                _ => None,
-            },
-            || {
-                serialized.set(serialized.get() + 1);
-                Ok(json!({ "id": 1, "created_at": "2026-12-02T00:00:00Z", "api_token": "x" }))
-            },
-        )
-        .unwrap();
+        let names: Vec<String> = ["id", "title", "secret"].map(String::from).into();
+        let record = json!({ "id": 1, "title": "Hello", "api_token": "x" });
         assert_eq!(
-            Value::Object(projected),
-            json!({ "id": 7, "title": "Hello", "created_at": "2026-12-02T00:00:00Z" })
+            Value::Object(project(record, &names)),
+            json!({ "id": 1, "title": "Hello" })
         );
-        assert_eq!(serialized.get(), 1);
-
-        let typed = project(&names[..2], |_| Some(json!(1)), || panic!("not serialized")).unwrap();
-        assert_eq!(typed.len(), 2);
+        assert!(project(Value::Null, &names).is_empty());
     }
 
     #[test]

@@ -25,8 +25,6 @@ pub mod json {
     pub use serde::de::DeserializeOwned;
     pub use serde_json::{Map, to_value};
 
-    pub use crate::resource::Attribute;
-
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
     // and compiler errors then spell `String` as `std::string::String`.
     pub type Value = serde_json::Value;

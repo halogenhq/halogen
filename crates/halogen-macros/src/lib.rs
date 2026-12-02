@@ -31,9 +31,9 @@ use proc_macro::TokenStream;
 /// - Records found by the model's route key, which the schema advertises as `recordRouteKeyName`.
 /// - Pages that receive only the attributes they show: each row of the list has the route key, the
 ///   `record_title_attribute` and the table's columns, and the edit page's record the route key,
-///   the title and the form's fields. The columns that the form and the table bind are read
-///   from the model's fields, which must be visible to the resource. The list also receives `can`,
-///   the abilities (`update`, `delete`) that the policy allows on each row, by route key.
+///   the title and the form's fields other than passwords. They are picked from the record as the
+///   model serializes it, so a `#[serde(skip)]` field never reaches a page. The list also receives
+///   `can`, the abilities (`update`, `delete`) that the policy allows on each row, by route key.
 /// - Writes through the model's own setters, one per form field, so model hooks and events run.
 ///   Each field's column must be written as `Post::field`, as the first argument of the field's
 ///   constructor.
