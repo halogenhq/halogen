@@ -6,8 +6,8 @@ export const meta = {
     { title: 'Plan', detail: 'read the phase spec, order open tasks into waves' },
     { title: 'Implement', detail: 'one agent per lane in its own worktree and branch' },
     { title: 'Integrate', detail: 'merge lane branches into phase/<P>, run full checks' },
-    { title: 'Review', detail: 'two lenses, then an adversarial verifier' },
-    { title: 'Fix', detail: 'one round of fixes for confirmed findings' },
+    { title: 'Review', detail: 'Codex review (read-only), parsed by a thin runner' },
+    { title: 'Fix', detail: 'verify each finding, fix the real ones' },
     { title: 'Record', detail: 'tick tasks in the spec and roadmap table' },
   ],
 }
@@ -164,37 +164,30 @@ Fix integration breakage only (not new features). Commit on ${plan.phaseBranch}.
 }
 
 phase('Review')
-const lenses = [
-  ['correctness', 'bugs, broken edge cases, security (authorization on every write, input whitelisting, CSRF), data loss, missing or weak tests'],
-  ['conventions', `compliance with AGENTS.md naming and layout, laravel-rust idioms (no doc-hidden APIs), and the acceptance criteria in the spec: ${plan.acceptance}`],
-]
-const reviews = await parallel(lenses.map(([name, focus]) => () =>
-  agent(
-    `Review Halogen phase ${P}: the diff is git diff ${base}...${plan.phaseBranch} in ${REPO} (read-only; do not modify files or branches).
-Focus only on: ${focus}.
-Read the spec ${plan.specPath} and AGENTS.md. Report concrete findings with file and line; no style nits.`,
-    { label: `review:${name}`, phase: 'Review', schema: FINDINGS },
-  ),
-))
-const candidates = reviews.filter(Boolean).flatMap((r) => r.findings)
-let confirmed = []
-if (candidates.length) {
-  const verdict = await agent(
-    `Adversarially verify these review findings for Halogen phase ${P} (diff: git diff ${base}...${plan.phaseBranch} in ${REPO}, read-only).
-For each finding, try to REFUTE it by reading the code. Keep only findings that are real and worth fixing; drop duplicates.
-Findings:
-${JSON.stringify(candidates, null, 2)}`,
-    { label: `verify:${P}`, phase: 'Review', schema: FINDINGS },
-  )
-  confirmed = (verdict && verdict.findings) || []
-}
-log(`review: ${candidates.length} candidate(s), ${confirmed.length} confirmed`)
+// Codex does the review so it doesn't draw on Claude usage; a thin Claude runner only shells out and parses.
+const review = await agent(
+  `Run an independent Codex review of Halogen phase ${P} and return its findings. Do not review the code yourself.
+1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${plan.phaseBranch}
+2. Write this prompt to a temp file outside the repo, then run (allow up to 40 minutes):
+   codex exec -s read-only -c model_reasoning_effort="high" -C ${REPO}/.claude/worktrees/codex-review-${p} -o <out-file> - < <prompt-file>
+   ---- prompt ----
+   You are reviewing Halogen phase ${P}: the change is \`git diff ${base}...HEAD\` in this repository.
+   Read AGENTS.md, ${plan.specPath.replace(REPO + '/', '')} and docs/roadmap/decisions.md first.
+   Look for: bugs and broken edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; missing or weak tests; violations of AGENTS.md naming and layout; use of #[doc(hidden)] or __ framework APIs; unmet acceptance criteria: ${plan.acceptance}
+   Report only real defects, no style nits. Output ONLY a JSON array, each item {"file": string, "line": number, "severity": "blocker"|"major"|"minor", "problem": string, "fix": string}. Output [] if there are none.
+   ---- end ----
+3. git -C ${REPO} worktree remove --force ${REPO}/.claude/worktrees/codex-review-${p}
+4. Return the JSON array from the out-file as findings, verbatim: do not add, drop, merge or judge findings. If codex fails, return no findings and put the error in the first finding's problem with severity minor and file "codex".`,
+  { label: `review:codex:${P}`, phase: 'Review', schema: FINDINGS, model: 'haiku', effort: 'low' },
+)
+const confirmed = ((review && review.findings) || []).filter((f) => f.file !== 'codex')
+log(`codex review: ${confirmed.length} finding(s)`)
 
 let fix = null
 if (confirmed.length) {
   phase('Fix')
   fix = await agent(
-    `Fix these confirmed review findings on branch ${plan.phaseBranch} of Halogen phase ${P}.
+    `Fix the Codex review findings on branch ${plan.phaseBranch} of Halogen phase ${P}. Verify each finding against the code first: fix the real ones, and list any you reject with a one-line reason in notes.
 ${RULES}
 You are in a fresh git worktree. Run: git switch ${plan.phaseBranch}
 Findings:
@@ -224,7 +217,7 @@ return {
   branch: plan.phaseBranch,
   lanes: lanes.map((r) => ({ task: r.task, done: r.done, branch: r.branch, notes: r.notes })),
   integrations,
-  review: { candidates: candidates.length, confirmed },
+  review: { findings: confirmed },
   fix,
   record,
 }
