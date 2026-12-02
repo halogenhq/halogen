@@ -57,8 +57,17 @@ impl PostResource {
                     ("members", "Members only"),
                     ("private", "Private"),
                 ])
+                .descriptions([("members", "Readers who are signed in."), ("private", "Only you.")])
                 .default("public")
                 .inline(),
+            Radio::new(Post::comments_enabled)
+                .boolean()
+                .default(true)
+                .label("Comments"),
+            Checkbox::new(Post::sponsored)
+                .declined()
+                .helper_text("The blog doesn't take sponsored posts.")
+                .hidden_on(Operation::Edit),
             halogen::form::DatePicker::new(Post::starts_on).min_date(laravel::time::civil::date(2020, 1, 1)),
             Hidden::new(Post::source).default("panel"),
             TextEntry::new(Post::created_at)
