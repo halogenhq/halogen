@@ -1,8 +1,345 @@
 # Halogen
 
-A type-safe admin panel framework for [Laravel for Rust](https://laravel.com/rust), rendered with Inertia and React.
+Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com): "Filament, but type-safe and a real SPA".
 
-> **Status:** under active development. This release reserves the name and contains no usable API yet.
+You declare resources in Rust with fluent builders bound to your models' typed columns, so a field on a column that doesn't exist, or a `Toggle` on a text column, is a compile error. The builders produce a versioned JSON schema that travels to the browser as Inertia props, and a prebuilt React bundle embedded in the crate renders it. Your app needs no Node, no Vite config and no frontend code for the panel.
+
+> **Status:** 0.1 is the first public release. It covers CRUD resources with six field types, tables with search, sort, filters, pagination and bulk delete, and a login page. Read [what v0.1 doesn't do](#customisation-limits) before you build on it, and expect breaking changes before 1.0.
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [The panel and its policy](#the-panel-and-its-policy)
+- [Your first resource](#your-first-resource)
+- [Running the panel](#running-the-panel)
+- [Fields, columns and filters in v0.1](#fields-columns-and-filters-in-v01)
+- [Customisation limits](#customisation-limits)
+- [Versioning](#versioning)
+- [Contributing](#contributing)
+
+For a longer walkthrough that adds a second resource with a relationship, filters and extra validation, read [Getting started](docs/getting-started.md).
+
+## Requirements
+
+- A Laravel for Rust application on `laravel-rust` 0.1.2 or later, with a database driver feature such as `database-postgres`. The application created by `laravel new example-app --rust` is the starting point this guide assumes: a `User` model in `src/models/user.rs` and session authentication configured in `src/app.rs`. The [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) shows how to create one.
+- Rust 1.99 or later, which Laravel for Rust needs too.
+- Node is not needed for the panel. Your application may still use it for its own frontend.
+
+## Installation
+
+Add Halogen to your application:
+
+```shell
+cargo add halogen@0.1
+```
+
+The panel lives in two new modules, `admin` and `policies`. Declare them in `src/lib.rs`, next to the skeleton's modules:
+
+```rust
+pub mod admin;
+pub mod policies;
+```
+
+## The panel and its policy
+
+Only the users that a policy allows may enter the panel, so start with that policy. Create `src/policies/admin.rs`:
+
+```rust
+use laravel::auth::policy;
+
+use crate::models::User;
+
+pub struct AdminPolicy;
+
+#[policy]
+impl AdminPolicy {
+    pub fn view_panel(user: &User) -> bool {
+        user.email_verified_at.is_some()
+    }
+}
+```
+
+This example lets in every user with a verified email address, which is enough to try the panel. Before you deploy, replace it with your own rule, such as an `is_admin` column on your users.
+
+Re-export it from `src/policies/mod.rs`:
+
+```rust
+mod admin;
+
+pub use admin::AdminPolicy;
+```
+
+Then create the panel in `src/admin/mod.rs`. A panel is a [service provider](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) that mounts its pages, its login page and its assets at `/admin`:
+
+```rust
+pub mod resources;
+
+use halogen::Panel;
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+}
+```
+
+Create an empty `src/admin/resources/mod.rs` for now; [your first resource](#your-first-resource) goes there.
+
+Finally, register the panel in `src/app.rs`. Add `use crate::admin;` to the imports and a `with_providers` call to the builder in `configure`:
+
+```rust
+use crate::admin;
+
+pub fn configure() -> ApplicationBuilder {
+    Application::configure()
+        // .with_migrations(..), .with_auth(..), .with_routing(..) and .with_middleware(..)
+        // stay as they are.
+        .with_providers(|providers| {
+            providers.add(admin::panel());
+        })
+}
+```
+
+The panel brings its own routes and middleware, so don't add it to your `web` routes. It logs users in through your application's session guard, by the user model's login field (`email` in the skeleton) and password.
+
+`Panel` has a few options:
+
+| Method | Effect |
+|---|---|
+| `Panel::new(AdminPolicy::view_panel)` | Lets in the users that the policy method allows. Pass `halogen::any_user` to let in every logged-in user. |
+| `.path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
+| `.brand("Acme")` | Names the panel in the sidebar and the page titles. It defaults to "Admin". |
+| `.without_login()` | Sends guests to your application's own login page, the handler marked `#[laravel::auth::page(login)]`, instead of the panel's. |
+| `.resource(UserResource::new())` | Adds a resource, in the order the sidebar lists them. |
+
+## Your first resource
+
+A resource gives a model a list page, a create page and an edit page. Let's manage users.
+
+First, bind the model's typed columns to Halogen's builders. Add this line below the `User` struct in `src/models/user.rs`:
+
+```rust
+halogen::columns!(User);
+```
+
+Every model you build a resource for needs this line once.
+
+Next, decide who may do what with users. A resource's policy needs four methods: `view_any` for the list, `create`, `update` for the edit page and its writes, and `delete`. Add this policy to `src/models/user.rs`, with `policy` added to the file's `laravel::auth` import (`use laravel::auth::{Authenticatable, RememberToken, policy};`):
+
+```rust
+pub struct UserPolicy;
+
+#[policy]
+impl UserPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _record: &User) -> bool {
+        true
+    }
+
+    pub fn delete(user: &User, record: &User) -> bool {
+        user.id != record.id
+    }
+}
+```
+
+A method may also return `laravel::auth::Access`, as in `Access::deny("You can't delete yourself.")`, and the panel shows the message. Re-export the policy from `src/models/mod.rs`:
+
+```rust
+pub use user::{User, UserFactory, UserPolicy};
+```
+
+Now write the resource in `src/admin/resources/users.rs`:
+
+```rust
+use halogen::form::{Form, Operation, TextInput};
+use halogen::table::{DateColumn, Table, TernaryFilter, TextColumn};
+
+use crate::models::{User, UserPolicy};
+
+#[halogen::resource(model = User, policy = UserPolicy, navigation_icon = "users", record_title_attribute = "name")]
+impl UserResource {
+    fn form(form: Form<User>) -> Form<User> {
+        form.schema((
+            TextInput::new(User::name).required().max_length(255),
+            TextInput::new(User::email).email().required().unique(),
+            TextInput::new(User::password)
+                .password()
+                .required_on(Operation::Create)
+                .min_length(8),
+        ))
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table
+            .columns((
+                TextColumn::new(User::name).sortable().searchable(),
+                TextColumn::new(User::email).sortable().searchable(),
+                DateColumn::new(User::created_at).sortable().toggleable(),
+            ))
+            .filters([TernaryFilter::new(User::email_verified_at)
+                .name("verified")
+                .label("Email verified")])
+    }
+}
+```
+
+`#[halogen::resource]` declares `pub struct UserResource` and implements the list, create, edit and delete endpoints for it. Each endpoint checks the policy, and only the table's sortable and searchable columns may be sorted and searched. Writes go through the model's own setters, so your model hooks and events run, and the password field writes through `PasswordHash`, which hashes it. A blank password on the edit page keeps the current one.
+
+The macro takes these arguments:
+
+| Argument | Default |
+|---|---|
+| `model`, `policy` | Required. |
+| `user` | The panel's user model, `crate::models::User`. |
+| `slug` | The plural of the model's name in kebab-case, as in `users` or `blog-posts`. It is the resource's URL segment. |
+| `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "user", "users", "Users". |
+| `navigation_icon` | None. See [the icons v0.1 knows](#customisation-limits). |
+| `record_title_attribute` | None. The column that names a record in titles and messages, such as `name`. |
+
+Export the resource from `src/admin/resources/mod.rs`:
+
+```rust
+mod users;
+
+pub use users::UserResource;
+```
+
+And add it to the panel in `src/admin/mod.rs`:
+
+```rust
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel).resource(resources::UserResource::new())
+}
+```
+
+## Running the panel
+
+Create your database tables and a user to log in with. The skeleton's seeder creates `test@example.com`, whose password is `password` and whose email is verified:
+
+```shell
+laravel migrate
+laravel db:seed
+laravel dev
+```
+
+Visit `http://127.0.0.1:8000/admin`. The panel sends you to its login page; log in as `test@example.com` with `password`, and choose "Users" in the sidebar. You can search, sort and filter the list, create and edit users, and select several users to delete them at once.
+
+To serve the application without Vite, or on another port, run `laravel serve --port 8001` instead of `laravel dev`. The panel's assets come from the crate, so it works without building your frontend.
+
+## Fields, columns and filters in v0.1
+
+Every builder takes a typed column, such as `Post::title`, never a string. A field accepts only the column types it can edit, so `Toggle::new(Post::title)` doesn't compile.
+
+### Form fields
+
+| Field | Column types | Modifiers of its own |
+|---|---|---|
+| `TextInput` | `String`, `Option<String>`, `PasswordHash` | `email`, `password`, `numeric`, `integer`, `tel`, `url`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex` |
+| `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex` |
+| `Toggle` | `bool` | `default`, `on_label`, `off_label` |
+| `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>` | `options`, `default`, `multiple`, `searchable` |
+| `Select::relationship(Post::user_id, User::name)` | A foreign key column. The second column labels the options and is searched. | `searchable` |
+| `DateTimePicker` | `Timestamp`, `civil::Date`, or an `Option` of one | `without_time` |
+
+Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and panics with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex` and the input types are also checked in the browser.
+
+A resource may add rules that need the acting user or the record, with a `rules` function next to `form` and `table`:
+
+```rust
+fn rules(user: &User, record: Option<&Post>) -> Rules {
+    Rules::new().field("user_id", [Rule::one_of([user.id.to_string()])])
+}
+```
+
+### Table columns
+
+| Column | Column types | Modifiers of its own |
+|---|---|---|
+| `TextColumn` | Any | `searchable` (text columns only), `limit`, `copyable` |
+| `BadgeColumn` | Any | `searchable` (text columns only), `color`, `colors([("draft", Color::Gray)])` |
+| `BooleanColumn` | `bool` | `true_color`, `false_color` |
+| `DateColumn` | `Timestamp`, `civil::Date`, or an `Option` of one | `date`, `date_time` (the default), `time`, `since` |
+
+Every column also has `label`, `sortable` and `toggleable`, which lets users hide it. `Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
+
+### Filters and pagination
+
+| Filter | Column types | Modifiers of its own |
+|---|---|---|
+| `TernaryFilter` | `bool` or `Option<bool>` on its value, any other `Option` on whether it is set | `placeholder`, `true_label`, `false_label` |
+| `SelectFilter` | The columns a `Select` can write | `options`, `placeholder` |
+| `SelectFilter::relationship(Post::user_id, User::name)` | A foreign key column | `placeholder` |
+
+Every filter also has `name`, the key it reads as `filter[name]` in the URL, and `label`.
+
+Tables page by number, with a total, and offer 10, 25, 50 or 100 rows per page. Call `.cursor_paginate()` on the table for previous and next pages only, which stay fast on large tables and never count the rows. In a cursor-paginated table, make only columns that never hold `NULL` sortable.
+
+A list with searchable columns has a search box over them, and every list has a bulk delete that checks the policy's `delete` for each selected record.
+
+## Customisation limits
+
+Halogen 0.1 is deliberately small. These limits are known, and most have a planned phase in the [roadmap](docs/roadmap/README.md):
+
+- **Fields, columns and filters** are the ones listed above. Number, checkbox, radio, hidden fields and layout sections come in 0.2. Until then, edit numbers with `TextInput::new(..).numeric()` or a `Select`, and a custom column type by implementing `halogen::form::FormValue` for it.
+- **No custom React components.** The bundle is prebuilt and embedded, so you can't add your own field, column or page components, nor change the theme beyond the bundle's light and dark modes. The schema is open to plugin components, but the plugin API comes in 1.0.
+- **No reactive forms.** A field can't show, hide or change with another field's value until 0.2.
+- **No custom actions or modals.** Rows can be edited and deleted, and lists bulk-deleted; custom row and bulk actions come in 0.2.
+- **No relation managers.** A belongs-to relationship is a `Select::relationship`; editing has-many records from their parent comes in 0.2.
+- **The dashboard is empty.** Widgets, global search and notifications come in 0.3.
+- **One panel per application, for one user model,** behind your session guard. The panel's login page covers login and logout only; password reset, profiles and MFA come in 0.3, and until then you can use `.without_login()` with your application's own login page.
+- **Navigation icons** are limited to `users`, `file-text`, `shield` and `tag`. Any other name shows the `file-text` icon.
+- **Labels are English** and derived from your model and column names, unless you set them with `label` and the macro's label arguments.
+
+## Versioning
+
+Halogen follows [Semantic Versioning](https://semver.org). Before 1.0, a minor release (0.1 to 0.2) may break your code, and a patch release (0.1.0 to 0.1.1) doesn't. Depend on `halogen = "0.1"`.
+
+**Laravel for Rust.** Halogen depends on `laravel-rust` with a caret requirement, `0.1.2`, so it works with every 0.1 release from 0.1.2 on, and Cargo resolves the same `laravel-rust` for your application and for Halogen. CI tests the minimum version, the latest release and the framework's `0.x` branch. A new minor release of Laravel for Rust, 0.2, needs a new Halogen minor release.
+
+**The schema.** The JSON that the builders produce carries a version, `v`, on every resource. It is `1` today, and `halogen-schema` refuses to read any other version. `v` changes only when the shape of the schema breaks, not with every Halogen release. The React bundle ships inside the `halogen` crate, so the two always match in your application; `v` matters for renderers released on their own, such as `@halogenhq/react` on npm. The schema freezes at `v1` for Halogen 1.0, so that plugin components keep working across later major releases.
+
+The three crates, `halogen`, `halogen-macros` and `halogen-schema`, are released together with the same version. Depend on `halogen` only.
+
+## Contributing
+
+The repository is a Cargo workspace:
+
+- `crates/halogen-schema`: the versioned serde types of the schema, and their TypeScript generation.
+- `crates/halogen-macros`: `#[halogen::resource]`.
+- `crates/halogen`: the panel, the builders, the handlers and middleware, and the embedded bundle in `dist/`, which is committed.
+- `packages/react`: `@halogenhq/react`, the React renderer, which builds into `crates/halogen/dist`.
+- `examples/demo`: a Laravel for Rust application that mounts the panel, used by the integration and end-to-end tests.
+- `docs/roadmap`: the roadmap and the specification of each phase.
+
+Rust work needs only Rust and PostgreSQL. The demo's tests read `DATABASE_URL` and create their own database per test:
+
+```shell
+export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_demo
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Node is needed only to change `packages/react`. Rebuild the bundle and commit `crates/halogen/dist` with your change, since CI fails when they drift apart:
+
+```shell
+cd packages/react
+npm ci
+npm run types:check
+npm run check
+npm run build
+```
+
+When you change the schema types, `cargo test -p halogen-schema` regenerates `packages/react/src/types/schema.gen.ts`.
+
+Name things as [Filament](https://filamentphp.com/docs) does, in Rust's form: `TextInput::new(Post::title).max_length(255)`, not `make` or strings. [`AGENTS.md`](AGENTS.md) and [`docs/roadmap/decisions.md`](docs/roadmap/decisions.md) record the conventions and the decisions behind them. Keep each commit to one logical change, with an imperative subject line.
 
 ## License
 
