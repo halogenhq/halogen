@@ -725,7 +725,8 @@ async fn date_pickers_write_dates_within_their_bounds(app: Application) -> larav
         .await
         .assert_halogen();
     let starts = create.form_field("starts_on");
-    assert_eq!(starts["component"], "DatePicker");
+    assert_eq!(starts["component"], "DateTimePicker");
+    assert_eq!(starts["withoutTime"], true);
     assert_eq!(starts["minDate"], "2020-01-01");
     assert_eq!(starts["required"], false);
 
