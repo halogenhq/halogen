@@ -499,7 +499,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     let columns: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#columns)),*];
                     for field in form.fields() {
                         ::core::assert!(
-                            columns.contains(&field.name()),
+                            columns.contains(&field.name()) || field.is_virtual(),
                             "{} can't save the form field `{}`: write its column as `{}::{}` in `form()`",
                             ::core::stringify!(#resource),
                             field.name(),
@@ -1228,13 +1228,17 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 related: &[(&str, &dyn ::halogen::Resource<#user>)],
             ) -> ::laravel::Result<::halogen::form::FormInput> {
                 let rules = #rules #(#exists)*;
+                // The rule ignores the edited record, then the field's `unique_where` changes it.
                 let unique = |column: &'static str| -> ::laravel::validation::Rule {
                     let rule = unique_rule(column).expect("`new` checks that every unique field has a rule");
-                    match record {
+                    let rule = match record {
                         ::core::option::Option::Some(record) => rule
                             .ignore(key_of(record))
-                            .ignore_column(<ResourceModel as ::laravel::model::Model>::META.key.name())
-                            .into(),
+                            .ignore_column(<ResourceModel as ::laravel::model::Model>::META.key.name()),
+                        ::core::option::Option::None => rule,
+                    };
+                    match form.fields().find(|field| field.name() == column) {
+                        ::core::option::Option::Some(field) => field.modify_unique(rule).into(),
                         ::core::option::Option::None => rule.into(),
                     }
                 };

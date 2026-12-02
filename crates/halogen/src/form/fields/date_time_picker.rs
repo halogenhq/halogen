@@ -7,7 +7,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::form::input::is_date;
-use crate::form::{Field, FormValue, field};
+use crate::form::rules::date_rules;
+use crate::form::{Field, FormValue, RuleKind, field};
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema::{self, Icon};
 
@@ -60,7 +61,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
     {
         let mut field = Field::new(column.name(), <V as DateTime>::NULLABLE);
         if V::WITHOUT_TIME {
-            field.rules_mut().add(Rule::date());
+            field.rules_mut().add(RuleKind::Date, Rule::date());
         }
         Self {
             field,
@@ -145,7 +146,9 @@ impl<M, V> DateTimePicker<M, V> {
     /// latest of them holds.
     pub fn min_date(mut self, date: civil::Date) -> Self {
         self.min_date = self.min_date.max(Some(date));
-        self.field.rules_mut().add(Rule::custom(Bound::Min(date)));
+        self.field
+            .rules_mut()
+            .add(RuleKind::MinDate, Rule::custom(Bound::Min(date)));
         self
     }
 
@@ -153,7 +156,9 @@ impl<M, V> DateTimePicker<M, V> {
     /// adds a bound, so the earliest of them holds.
     pub fn max_date(mut self, date: civil::Date) -> Self {
         self.max_date = Some(self.max_date.map_or(date, |max| max.min(date)));
-        self.field.rules_mut().add(Rule::custom(Bound::Max(date)));
+        self.field
+            .rules_mut()
+            .add(RuleKind::MaxDate, Rule::custom(Bound::Max(date)));
         self
     }
 
@@ -172,6 +177,7 @@ impl<M, V> DateTimePicker<M, V> {
 }
 
 field!(DateTimePicker<V>);
+date_rules!(DateTimePicker<V> where V: DateTime);
 
 /// The instant a `Timestamp` column stores for the date `YYYY-MM-DD`: its midnight in UTC. Any other
 /// value is left for the column to reject.

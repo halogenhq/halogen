@@ -22,6 +22,11 @@ impl UserResource {
                 .required_on(Operation::Create)
                 .min_length(8),
             TextInput::new(User::recovery_code).password().max_length(64),
+            // Checked only when filled, so that a save without it keeps working.
+            TextInput::virtual_field("password_confirmation")
+                .label("Confirm password")
+                .password()
+                .same(User::password),
         ))
     }
 

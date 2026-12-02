@@ -9,7 +9,6 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::BoxFuture;
-use crate::form::rules::attribute;
 use crate::form::{Field, Form, FormValue, List, Operation, field};
 use crate::model_column::ModelColumn;
 use crate::schema::{self, SelectOption};
@@ -373,7 +372,7 @@ impl<M: 'static> Form<M> {
                 .iter()
                 .any(|value| offered.iter().all(|option| option.value != *value))
             {
-                let label = attribute(&field.label());
+                let label = field.field_rules().attribute(&field.label());
                 errors.add(field.name(), format!("The selected {label} is invalid."));
             }
         }

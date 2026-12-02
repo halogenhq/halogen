@@ -219,18 +219,21 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 
 | Field | Column types | Modifiers of its own |
 |---|---|---|
-| `TextInput` | `String`, `Option<String>`, `PasswordHash`, or an integer or a float or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex`; on a number column, `min_value`, `max_value`, `step` |
-| `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex` |
+| `TextInput` | `String`, `Option<String>`, `PasswordHash`, or an integer or a float or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `ip`, `json`, `hex_color`, `one_of`, `not_one_of`; on a number column, `min_value`, `max_value`, `step`, `multiple_of`, and `gt`, `gte`, `lt` and `lte`, which compare with another number field |
+| `TextInput::virtual_field("password_confirmation")` | None: the form validates it and never writes it | as `TextInput` on a `String` column |
+| `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex`, and the text rules of `TextInput` |
 | `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>`, where it chooses several options | `options`, `default`, `searchable` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key column. The second column labels the options and is searched. | `searchable` |
 | `Radio` | Any column a form can write, except a list | `options`, `descriptions`, `default`, `inline`; on a `bool` column, `boolean` |
 | `Toggle` | `bool` | `default`, `on_icon`, `off_icon`, `on_color`, `off_color`, `inline` |
 | `Checkbox` | `bool` | `default`, `accepted`, `declined` |
-| `DateTimePicker` | `Timestamp` or `civil::Date`, or an `Option` of one | `without_time`, `default`, `min_date`, `max_date` |
+| `DateTimePicker` | `Timestamp` or `civil::Date`, or an `Option` of one | `without_time`, `default`, `min_date`, `max_date`, and `after`, `after_or_equal`, `before` and `before_or_equal`, which compare with another date field |
 | `DatePicker` | As `DateTimePicker`, which it is: `DatePicker::new(col)` is `DateTimePicker::new(col).without_time()` | As `DateTimePicker` |
 | `Hidden` | Any column a form can write | `default` |
 
-Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and panics with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex` and the input types are also checked in the browser.
+Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there.
+
+Every field also has rules that read other fields, each taking a typed column: `confirmed()`, which compares `password` with a `password_confirmation` field, `same(User::email)`, `required_if(Post::status, Status::Published)`, `prohibited`, `prohibited_if`, `prohibited_unless` and `prohibits`. `required_if` is `required_when(field(Post::status).eq(..))`, so the browser checks it too. `unique_where(|rule| rule.filter(Post::team_id.eq(team)))` checks uniqueness among the rows that the condition keeps, on laravel-rust's `Unique` builder. `validation_attribute("post title")` names the field in its messages, and `validation_message(RuleKind::Unique, "Another post has this :attribute.")` replaces the message of one kind of its rules. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and panics with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `hex_color`, a `multiple_of`'s step and the input types are also checked in the browser.
 
 A `TextInput` on a number column, such as `TextInput::new(Post::views).min_value(0)`, asks for a number and checks for one, a whole one on an integer column; its bounds and step are written in the column's number type. On a `PasswordHash` column it is masked and starts blank, and `password().revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number modifiers a number column, or the code doesn't compile.
 

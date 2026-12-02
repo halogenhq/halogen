@@ -49,6 +49,8 @@ pub struct Field {
     visible_to: Option<FieldAbility>,
     editable_by: Option<FieldAbility>,
     options_from: Option<OptionsFrom>,
+    is_virtual: bool,
+    unique_where: Option<UniqueWhere>,
 }
 
 impl Field {
@@ -83,7 +85,18 @@ impl Field {
             visible_to: None,
             editable_by: None,
             options_from: None,
+            is_virtual: false,
+            unique_where: None,
         }
+    }
+
+    /// A field that no column holds, named `name`, such as `password_confirmation`. The form
+    /// validates it and never writes it, and the View page, which shows the record, leaves it out.
+    pub(crate) fn new_virtual(name: &'static str) -> Self {
+        let mut field = Self::new(name, false);
+        field.is_virtual = true;
+        field.hide_on(Operation::View);
+        field
     }
 
     /// The column's name, which is also the input's key.
@@ -112,6 +125,25 @@ impl Field {
     /// Whether no two records may have the same value in the column.
     pub fn is_unique(&self) -> bool {
         self.rules.is_unique()
+    }
+
+    /// Whether no column holds the field, which the form then never writes, as a
+    /// `TextInput::virtual_field` is.
+    pub fn is_virtual(&self) -> bool {
+        self.is_virtual
+    }
+
+    /// The column's `unique` rule as the field's `unique_where` changes it, or else `rule` as it is.
+    /// `U` is laravel-rust's `Unique` builder, which `#[halogen::resource]` builds for the column.
+    pub fn modify_unique<U: 'static>(&self, rule: U) -> U {
+        match self
+            .unique_where
+            .as_ref()
+            .and_then(|modify| modify.0.downcast_ref::<ModifyUnique<U>>())
+        {
+            Some(modify) => modify(rule),
+            None => rule,
+        }
     }
 
     /// Whether `operation`'s page leaves the field out, through `hidden_on` or `visible_on`.
@@ -355,6 +387,25 @@ impl Field {
         self.required_when = Some(expr);
     }
 
+    /// Requires the field while `expr` holds too, besides while its `required_when` does.
+    pub(crate) fn add_required_when(&mut self, expr: Expr) {
+        self.required_when = Some(match self.required_when.take() {
+            Some(Expr::Or { mut exprs }) => {
+                exprs.push(expr);
+                Expr::Or { exprs }
+            }
+            Some(required) => Expr::Or {
+                exprs: vec![required, expr],
+            },
+            None => expr,
+        });
+    }
+
+    pub(crate) fn set_unique_where<U: 'static>(&mut self, modify: impl Fn(U) -> U + Send + Sync + 'static) {
+        let modify: ModifyUnique<U> = Box::new(modify);
+        self.unique_where = Some(UniqueWhere(Arc::new(modify)));
+    }
+
     pub(crate) fn set_disabled_when(&mut self, expr: Expr) {
         self.disabled_when = Some(expr);
     }
@@ -398,6 +449,26 @@ fn is_blank(value: &Value) -> bool {
         Value::Array(items) => items.is_empty(),
         _ => false,
     }
+}
+
+/// The closure of `unique_where`, a [`ModifyUnique`] over laravel-rust's `Unique` builder, which
+/// `halogen` can't name, as it builds without a database driver.
+#[derive(Clone)]
+struct UniqueWhere(Arc<dyn Any + Send + Sync>);
+
+type ModifyUnique<U> = Box<dyn Fn(U) -> U + Send + Sync>;
+
+impl fmt::Debug for UniqueWhere {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("UniqueWhere")
+    }
+}
+
+/// A column's value as the JSON that a rule compares the input with.
+#[track_caller]
+pub(crate) fn rule_value(value: impl serde::Serialize) -> Value {
+    serde_json::to_value(value)
+        .unwrap_or_else(|error| panic!("a rule can't compare with a value that isn't JSON: {error}"))
 }
 
 /// A hook on a field's JSON value, from `format_state` or `dehydrate_state`.
@@ -485,6 +556,136 @@ macro_rules! field {
             /// edited doesn't count, so it can keep its own value.
             pub fn unique(mut self) -> Self {
                 self.field.rules_mut().unique();
+                self
+            }
+
+            /// Requires a value that no other record has in the column, among the rows that `modify`
+            /// leaves to check, as in `unique_where(|rule| rule.filter(Post::team_id.eq(team)))`.
+            /// `modify` takes laravel-rust's `Unique` builder for the column, which ignores the edited
+            /// record already.
+            pub fn unique_where(
+                mut self,
+                modify: impl Fn(<M as $crate::HasUniqueRule>::Unique) -> <M as $crate::HasUniqueRule>::Unique
+                    + Send
+                    + Sync
+                    + 'static,
+            ) -> Self
+            where
+                M: $crate::HasUniqueRule,
+            {
+                self.field.rules_mut().unique();
+                self.field.set_unique_where(modify);
+                self
+            }
+
+            /// Requires the same value in the field named after this one with `_confirmation`, such
+            /// as `TextInput::virtual_field("password_confirmation")` for `password`.
+            pub fn confirmed(mut self) -> Self {
+                self.field
+                    .rules_mut()
+                    .add($crate::form::RuleKind::Confirmed, ::laravel::validation::Rule::confirmed());
+                self
+            }
+
+            /// Requires the same value as `column`'s field, as in `same(User::email)`.
+            pub fn same<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
+                self.field
+                    .rules_mut()
+                    .add($crate::form::RuleKind::Same, ::laravel::validation::Rule::same(column.name()));
+                self
+            }
+
+            /// Requires a value while `column`'s field holds `value`, as in
+            /// `required_if(Post::status, Status::Published)`: a shorthand for
+            /// `required_when(field(column).eq(value))`, which the browser checks too. It adds to the
+            /// field's other `required_if` and `required_when`: any of them requires it.
+            ///
+            /// # Panics
+            ///
+            /// When `value` doesn't serialize to JSON, so that the panel fails to boot.
+            #[track_caller]
+            pub fn required_if<C: $crate::ModelColumn<M>>(mut self, column: C, value: impl Into<C::Value>) -> Self
+            where
+                C::Value: ::serde::Serialize,
+            {
+                let value = $crate::form::field::rule_value(value.into());
+                self.field.add_required_when($crate::schema::Expr::Eq {
+                    field: column.name().into(),
+                    value,
+                });
+                self
+            }
+
+            /// Requires the field to be left empty, as Laravel's `prohibited` does.
+            pub fn prohibited(mut self) -> Self {
+                self.field
+                    .rules_mut()
+                    .add($crate::form::RuleKind::Prohibited, ::laravel::validation::Rule::prohibited());
+                self
+            }
+
+            /// Requires the field to be left empty while `column`'s field holds `value`.
+            ///
+            /// # Panics
+            ///
+            /// When `value` doesn't serialize to JSON, so that the panel fails to boot.
+            #[track_caller]
+            pub fn prohibited_if<C: $crate::ModelColumn<M>>(mut self, column: C, value: impl Into<C::Value>) -> Self
+            where
+                C::Value: ::serde::Serialize,
+            {
+                let value = $crate::form::field::rule_value(value.into());
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::ProhibitedIf,
+                    ::laravel::validation::Rule::prohibited_if(column.name(), value),
+                );
+                self
+            }
+
+            /// Requires the field to be left empty unless `column`'s field holds `value`.
+            ///
+            /// # Panics
+            ///
+            /// When `value` doesn't serialize to JSON, so that the panel fails to boot.
+            #[track_caller]
+            pub fn prohibited_unless<C: $crate::ModelColumn<M>>(
+                mut self,
+                column: C,
+                value: impl Into<C::Value>,
+            ) -> Self
+            where
+                C::Value: ::serde::Serialize,
+            {
+                let value = $crate::form::field::rule_value(value.into());
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::ProhibitedUnless,
+                    ::laravel::validation::Rule::prohibited_unless(column.name(), value),
+                );
+                self
+            }
+
+            /// Requires `column`'s field to be left empty while this one is filled. Each call adds a
+            /// column.
+            pub fn prohibits<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::Prohibits,
+                    ::laravel::validation::Rule::prohibits([column.name()]),
+                );
+                self
+            }
+
+            /// Names the field `attribute` in its validation messages, rather than by its label, as
+            /// in "The post title field is required."
+            pub fn validation_attribute(mut self, attribute: impl Into<String>) -> Self {
+                self.field.rules_mut().set_attribute(attribute.into());
+                self
+            }
+
+            /// Replaces the message of the field's rules of the kind `kind`, which may name the field
+            /// as `:attribute`, as in
+            /// `validation_message(RuleKind::Unique, "Another post already has this :attribute.")`.
+            pub fn validation_message(mut self, kind: $crate::form::RuleKind, message: impl Into<String>) -> Self {
+                self.field.rules_mut().set_message(kind, message.into());
                 self
             }
 
@@ -658,7 +859,7 @@ macro_rules! field {
             /// Adds a validation rule for the field's input, such as `Rule::alpha_dash()`. The browser
             /// doesn't see it, so prefer a modifier such as `max_length` where there is one.
             pub fn rule(mut self, rule: impl Into<::laravel::validation::Rule>) -> Self {
-                self.field.rules_mut().add(rule.into());
+                self.field.rules_mut().add_custom(rule.into());
                 self
             }
         }

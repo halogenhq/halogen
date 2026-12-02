@@ -22,8 +22,8 @@ pub use fields::toggle::Toggle;
 pub use input::{FormInput, FormValue, List};
 pub use layouts::grid::Grid;
 pub use layouts::section::Section;
-pub use rules::SchemaError;
 pub(crate) use rules::attribute;
+pub use rules::{RuleKind, SchemaError};
 
 use std::any::Any;
 
@@ -137,12 +137,12 @@ impl<M: 'static> Form<M> {
             .collect()
     }
 
-    /// The columns that `operation` may write: the fields that its page shows, and neither disabled
-    /// nor read-only. A request may write fewer: those that a user may change, and that no condition
+    /// The columns that `operation` may write: the fields that its page shows, neither disabled nor
+    /// read-only, and not virtual. A request may write fewer: those that a user may change, and that no condition
     /// hides or disables.
     pub fn writable(&self, operation: Operation) -> Vec<&'static str> {
         self.fields()
-            .filter(|field| field.is_writable_on(operation))
+            .filter(|field| field.is_writable_on(operation) && !field.is_virtual())
             .map(Field::name)
             .collect()
     }
