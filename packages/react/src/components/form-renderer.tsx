@@ -18,9 +18,13 @@ type Props = {
     operation: Operation;
     record?: ResourceRecord;
     errors: Record<string, string>;
+    /** The resource's URL, under which relationship selects search their options. */
+    resourceUrl: string;
+    /** The labels of the records that the record's relationship selects have chosen, by field. */
+    optionLabels?: Record<string, string>;
 };
 
-export function FormRenderer({ components, operation, record, errors }: Props) {
+export function FormRenderer({ components, operation, record, errors, resourceUrl, optionLabels = {} }: Props) {
     return (
         <div className="grid gap-5 sm:grid-cols-2">
             {visibleComponents(components, operation).map((component, index) =>
@@ -30,6 +34,8 @@ export function FormRenderer({ components, operation, record, errors }: Props) {
                             component={onPage(component, operation)}
                             value={record ? record[component.name] : component.default}
                             error={errors[component.name]}
+                            resourceUrl={resourceUrl}
+                            optionLabel={optionLabels[component.name]}
                         />
                     </div>
                 ) : (
@@ -42,14 +48,28 @@ export function FormRenderer({ components, operation, record, errors }: Props) {
     );
 }
 
-function BuiltinField({ component, value, error }: FieldProps<BuiltinComponent>) {
+function BuiltinField({
+    component,
+    value,
+    error,
+    resourceUrl,
+    optionLabel,
+}: FieldProps<BuiltinComponent> & { resourceUrl: string; optionLabel?: string }) {
     switch (component.component) {
         case 'TextInput':
             return <textInput.TextInputField component={component} value={value} error={error} />;
         case 'Textarea':
             return <textarea.TextareaField component={component} value={value} error={error} />;
         case 'Select':
-            return <select.SelectField component={component} value={value} error={error} />;
+            return (
+                <select.SelectField
+                    component={component}
+                    value={value}
+                    error={error}
+                    optionsUrl={resourceUrl}
+                    optionLabel={optionLabel}
+                />
+            );
         case 'Toggle':
             return <toggle.ToggleField component={component} value={value} error={error} />;
         case 'DateTimePicker':

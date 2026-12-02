@@ -67,6 +67,7 @@ fn generate() -> String {
         InputMode,
         Textarea,
         Select,
+        SelectOption,
         Relationship,
         Toggle,
         DateTimePicker,

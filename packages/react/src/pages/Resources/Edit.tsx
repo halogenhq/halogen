@@ -1,10 +1,10 @@
 import { ResourceForm } from '@/components/resource-form';
 import type { LayoutProps, Resource, ResourceRecord, SharedData } from '@/types';
 
-type Props = { resource: Resource; record: ResourceRecord };
+type Props = { resource: Resource; record: ResourceRecord; optionLabels: Record<string, string> };
 
-export default function Edit({ resource, record }: Props) {
-    return <ResourceForm resource={resource} record={record} />;
+export default function Edit({ resource, record, optionLabels }: Props) {
+    return <ResourceForm resource={resource} record={record} optionLabels={optionLabels} />;
 }
 
 Edit.layout = ({ resource, record, panel }: Props & SharedData): LayoutProps => {

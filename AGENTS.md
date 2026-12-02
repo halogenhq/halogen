@@ -37,7 +37,7 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes. CI f
 - Never use `#[doc(hidden)]` or `__`-prefixed framework items.
 - `laravel-rust` is a caret dependency (`0.1.2`). CI tests the minimum version, the latest release and the `0.x` branch.
 - Panel routes go through `routing().routes()` with Halogen's own middleware stack, never `web()`. Nesting two Inertia middlewares causes 409 loops.
-- The `halogen` crate must build without a database driver feature. Database code belongs in macro-generated code in the host crate.
+- The `halogen` crate must build without a database driver. Database code belongs in macro-generated code in the host crate. Driver-free `sqlx` types are allowed (for example `sqlx::types::Json`, which is laravel-rust's JSON column type), on the same `sqlx` version laravel-rust uses.
 - Verified constraints are in `docs/spike/week0/`.
 
 ## Skills

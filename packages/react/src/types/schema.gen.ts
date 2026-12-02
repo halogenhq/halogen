@@ -87,6 +87,14 @@ pattern?: string | null,
  */
 inputMode?: InputMode | null,
 /**
+ * Text shown before the input, such as a URL's start.
+ */
+prefix?: string | null,
+/**
+ * Text shown after the input, such as a unit.
+ */
+suffix?: string | null,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string, label: string,
@@ -119,6 +127,14 @@ export type Textarea = {
  */
 nullable?: boolean, maxLength?: number | null, minLength?: number | null,
 /**
+ * How many lines of text the input shows. It defaults to the browser's.
+ */
+rows?: number | null,
+/**
+ * Whether the input grows with its text.
+ */
+autosize?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string, label: string,
@@ -140,9 +156,21 @@ default?: JsonValue | null, };
  */
 export type Select = {
 /**
- * The options' labels, keyed by value.
+ * Whether the column takes `null`, which the renderer sends when the choice is cleared.
  */
-options?: { [key in string]: string }, relationship?: Relationship | null,
+nullable?: boolean,
+/**
+ * The options, in the order they are shown.
+ */
+options?: Array<SelectOption>,
+/**
+ * Whether the user can filter the options by typing.
+ */
+searchable?: boolean,
+/**
+ * Whether the user chooses several options, which the field writes as a list.
+ */
+multiple?: boolean, relationship?: Relationship | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -159,6 +187,11 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
  * The value the create page starts with.
  */
 default?: JsonValue | null, };
+
+/**
+ * One option of a [`Select`]. The value is the text the browser sends for it.
+ */
+export type SelectOption = { value: string, label: string, };
 
 /**
  * The related model that a [`Select`] chooses a record of.
@@ -174,6 +207,14 @@ titleAttribute: string, };
  */
 export type Toggle = {
 /**
+ * Text shown beside the switch while it is on.
+ */
+onLabel?: string | null,
+/**
+ * Text shown beside the switch while it is off.
+ */
+offLabel?: string | null,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string, label: string,
@@ -191,9 +232,15 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 default?: JsonValue | null, };
 
 /**
- * A date and time input.
+ * A date and time input. The wire carries an instant as an RFC 3339 string, or without a time, a
+ * calendar date as `YYYY-MM-DD`.
  */
 export type DateTimePicker = {
+/**
+ * Whether the input picks a date only. Its value is then the date itself, which no time zone
+ * shifts.
+ */
+withoutTime?: boolean,
 /**
  * The column the field writes, which is also the input's key.
  */

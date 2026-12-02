@@ -2,20 +2,23 @@ error[E0277]: a date component can't show a column of type `String`
  --> tests/ui/date_time_picker_on_a_text_column.rs:9:61
   |
 9 |     let _ = Form::<Post>::new().schema([DateTimePicker::new(Post::title)]);
-  |                                         ------------------- ^^^^^^^^^^^ this column isn't a `Timestamp`
+  |                                         ------------------- ^^^^^^^^^^^ this column isn't a `Timestamp` or a `Date`
   |                                         |
   |                                         required by a bound introduced by this call
   |
   = help: the trait `DateTime` is not implemented for `String`
-  = note: date components take a `Timestamp` or `Option<Timestamp>` column
+  = note: date components take a `Timestamp` or `civil::Date` column, or an `Option` of one
 help: the following other types implement trait `DateTime`
  --> src/model_column.rs
   |
   | impl DateTime for Timestamp {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::timestamp::Timestamp`
 ...
-  | impl DateTime for Option<Timestamp> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<jiff::timestamp::Timestamp>`
+  | impl DateTime for civil::Date {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::date::Date`
+...
+  | impl<T: DateTime> DateTime for Option<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
 note: required by a bound in `halogen::form::DateTimePicker::<M>::new`
  --> src/form/fields/date_time_picker.rs
   |
@@ -29,20 +32,23 @@ error[E0277]: a date component can't show a column of type `bool`
   --> tests/ui/date_time_picker_on_a_text_column.rs:10:59
    |
 10 |     let _ = Table::<Post>::new().columns([DateColumn::new(Post::published)]);
-   |                                           --------------- ^^^^^^^^^^^^^^^ this column isn't a `Timestamp`
+   |                                           --------------- ^^^^^^^^^^^^^^^ this column isn't a `Timestamp` or a `Date`
    |                                           |
    |                                           required by a bound introduced by this call
    |
    = help: the trait `DateTime` is not implemented for `bool`
-   = note: date components take a `Timestamp` or `Option<Timestamp>` column
+   = note: date components take a `Timestamp` or `civil::Date` column, or an `Option` of one
 help: the following other types implement trait `DateTime`
   --> src/model_column.rs
    |
    | impl DateTime for Timestamp {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::timestamp::Timestamp`
 ...
-   | impl DateTime for Option<Timestamp> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<jiff::timestamp::Timestamp>`
+   | impl DateTime for civil::Date {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::date::Date`
+...
+   | impl<T: DateTime> DateTime for Option<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
 note: required by a bound in `DateColumn::<M>::new`
   --> src/table/columns/date_column.rs
    |

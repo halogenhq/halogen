@@ -7,7 +7,7 @@
 use std::any::TypeId;
 
 use laravel::hash::PasswordHash;
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, civil};
 
 /// A typed column of the model `M`, such as `Post::title`.
 pub trait ModelColumn<M> {
@@ -65,10 +65,10 @@ impl Text for PasswordHash {
     const NULLABLE: bool = false;
 }
 
-/// A column type that a table's search can look in. The search matches with `LIKE`, which a
-/// database only runs on text.
+/// A column type that a search can look in: a table's searchable column, or the title of a
+/// relationship select. The search matches with `LIKE`, which a database only runs on text.
 #[diagnostic::on_unimplemented(
-    message = "a table search can't look in a column of type `{Self}`",
+    message = "a search can't look in a column of type `{Self}`",
     label = "this column isn't text",
     note = "search matches text with `LIKE`, so only `String` and `Option<String>` columns are searchable"
 )]
@@ -87,23 +87,33 @@ pub trait Boolean {}
 
 impl Boolean for bool {}
 
-/// A column type that `DateTimePicker` and `DateColumn` can show.
+/// A column type that `DateTimePicker` and `DateColumn` can show: an instant, or a calendar date.
 #[diagnostic::on_unimplemented(
     message = "a date component can't show a column of type `{Self}`",
-    label = "this column isn't a `Timestamp`",
-    note = "date components take a `Timestamp` or `Option<Timestamp>` column"
+    label = "this column isn't a `Timestamp` or a `Date`",
+    note = "date components take a `Timestamp` or `civil::Date` column, or an `Option` of one"
 )]
 pub trait DateTime {
     /// Whether the column takes `null`.
     const NULLABLE: bool;
+
+    /// Whether the column holds a calendar date, which has no time of day and no time zone.
+    const WITHOUT_TIME: bool;
 }
 
 impl DateTime for Timestamp {
     const NULLABLE: bool = false;
+    const WITHOUT_TIME: bool = false;
 }
 
-impl DateTime for Option<Timestamp> {
+impl DateTime for civil::Date {
+    const NULLABLE: bool = false;
+    const WITHOUT_TIME: bool = true;
+}
+
+impl<T: DateTime> DateTime for Option<T> {
     const NULLABLE: bool = true;
+    const WITHOUT_TIME: bool = T::WITHOUT_TIME;
 }
 
 /// A column type that `TernaryFilter` can split three ways: a `bool` or `Option<bool>` on its value,
@@ -148,7 +158,8 @@ pub(crate) mod fixtures {
     use std::marker::PhantomData;
 
     use laravel::hash::PasswordHash;
-    use laravel::time::Timestamp;
+    use laravel::time::{Timestamp, civil};
+    use sqlx::types::Json;
 
     use super::ModelColumn;
 
@@ -173,6 +184,8 @@ pub(crate) mod fixtures {
         pub const FEATURED: Column<Option<bool>> = Column("featured", PhantomData);
         pub const PUBLISHED_AT: Column<Option<Timestamp>> = Column("published_at", PhantomData);
         pub const CREATED_AT: Column<Timestamp> = Column("created_at", PhantomData);
+        pub const EXPIRES_ON: Column<Option<civil::Date>> = Column("expires_on", PhantomData);
+        pub const TAGS: Column<Json<Vec<String>>> = Column("tags", PhantomData);
     }
 }
 

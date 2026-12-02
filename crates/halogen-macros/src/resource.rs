@@ -97,7 +97,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     });
 
     // Each relationship filter offers the related model's records, labelled by its title column.
-    let relationship_options = table_relationships.iter().map(|Relationship { key, related, title }| {
+    let filter_relationship_options = table_relationships.iter().map(|Relationship { key, related, title }| {
         quote_spanned!(related.span()=>
             {
                 let key = ::laravel::model::Column::name(&ResourceModel::#key);
@@ -117,6 +117,61 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     }
                 }
                 self.table.fill_relationship_options(&mut schema.table, key, options);
+            }
+        )
+    });
+
+    let relationship_types = relationships.iter().map(|Relationship { key, related, .. }| {
+        quote_spanned!(related.span()=>
+            (::laravel::model::Column::name(&ResourceModel::#key), ::core::any::TypeId::of::<#related>())
+        )
+    });
+    // Each relationship's options come from its related model's own query, which only the macro can
+    // name. The titles are text columns, which `Select::relationship` checks.
+    let field_relationship_options = relationships.iter().map(|Relationship { key, related, title }| {
+        quote_spanned!(related.span()=>
+            if field == ::laravel::model::Column::name(&ResourceModel::#key) {
+                let title = #related::#title;
+                let records = #related::query()
+                    .when_some(search, |query, term| query.filter(title.contains(term)))
+                    .order_by(title.asc())
+                    .limit(::halogen::form::fields::relation::OPTIONS_LIMIT)
+                    .get()
+                    .await?;
+                let key = <#related as ::laravel::model::Model>::META.key.name();
+                return records
+                    .iter()
+                    .map(|record| {
+                        let record = ::halogen::json::to_value(record)?;
+                        ::core::result::Result::Ok(::halogen::form::fields::relation::option_of(
+                            &record,
+                            key,
+                            ::laravel::model::Column::name(&title),
+                        ))
+                    })
+                    .collect();
+            }
+        )
+    });
+    let relationship_option = relationships.iter().map(|Relationship { key, related, title }| {
+        quote_spanned!(related.span()=>
+            if field == ::laravel::model::Column::name(&ResourceModel::#key) {
+                let ::core::option::Option::Some(value) =
+                    ::halogen::decode_key::<<#related as ::laravel::model::Model>::Key>(value)
+                else {
+                    return ::core::result::Result::Ok(::core::option::Option::None);
+                };
+                let ::core::option::Option::Some(record) = #related::query().find(value).await? else {
+                    return ::core::result::Result::Ok(::core::option::Option::None);
+                };
+                let key = <#related as ::laravel::model::Model>::META.key.name();
+                return ::core::result::Result::Ok(::core::option::Option::Some(
+                    ::halogen::form::fields::relation::option_of(
+                        &::halogen::json::to_value(&record)?,
+                        key,
+                        ::laravel::model::Column::name(&#related::#title),
+                    ),
+                ));
             }
         )
     });
@@ -526,6 +581,38 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     }
                 }
 
+                fn model(&self) -> ::core::any::TypeId {
+                    ::core::any::TypeId::of::<ResourceModel>()
+                }
+
+                fn relationships(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
+                    ::std::vec![#(#relationship_types),*]
+                }
+
+                fn relationship_options<'a>(
+                    &'a self,
+                    field: &'a str,
+                    search: ::core::option::Option<&'a str>,
+                ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
+                    ::std::boxed::Box::pin(async move {
+                        let _ = (field, search);
+                        #(#field_relationship_options)*
+                        ::core::result::Result::Ok(::std::vec::Vec::new())
+                    })
+                }
+
+                fn relationship_option<'a>(
+                    &'a self,
+                    field: &'a str,
+                    value: &'a Value,
+                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::schema::SelectOption>> {
+                    ::std::boxed::Box::pin(async move {
+                        let _ = (field, value);
+                        #(#relationship_option)*
+                        ::core::result::Result::Ok(::core::option::Option::None)
+                    })
+                }
+
                 fn can_view_any<'a>(&'a self, user: &'a #user) -> ::halogen::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
                         ::core::result::Result::Ok(check(#view_any, user).await?.allowed())
@@ -556,7 +643,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         let _ = user;
                         #[allow(unused_mut)]
                         let mut schema = ::halogen::Resource::<#user>::schema(self);
-                        #(#relationship_options)*
+                        #(#filter_relationship_options)*
                         ::core::result::Result::Ok(schema)
                     })
                 }

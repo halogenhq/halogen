@@ -127,6 +127,12 @@ fn main() {
         ("posts", "post", "Posts")
     );
     assert_eq!(schema.record_route_key_name, "id");
+    assert_eq!(Resource::<User>::model(&posts), std::any::TypeId::of::<Post>());
+    assert_eq!(
+        Resource::<User>::relationships(&posts),
+        [("user_id", std::any::TypeId::of::<User>())]
+    );
+    assert!(Resource::<User>::relationships(&categories).is_empty());
 
     let articles = ArticleResource::default();
     let schema = Resource::<User>::schema(&articles);

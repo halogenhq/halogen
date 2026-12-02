@@ -24,8 +24,13 @@ pub struct UserPolicy;
 
 #[policy]
 impl UserPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
+    /// `@guest.test` users may not see the user list, nor pick a post's author among users.
+    pub fn view_any(user: &User) -> Access {
+        if user.email.ends_with("@guest.test") {
+            Access::deny("You can't view users.")
+        } else {
+            Access::allow()
+        }
     }
 
     /// `@readonly.test` and `@locked.test` give the demo concrete denials to test against.

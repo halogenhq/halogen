@@ -4,6 +4,14 @@ use laravel::validation::{Rule, Rules};
 
 use crate::models::{Post, PostPolicy, User};
 
+const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
+const TAGS: [(&str, &str); 4] = [
+    ("rust", "Rust"),
+    ("laravel", "Laravel"),
+    ("react", "React"),
+    ("release", "Release"),
+];
+
 #[halogen::resource(model = Post, policy = PostPolicy, navigation_icon = "newspaper", record_title_attribute = "title")]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
@@ -13,9 +21,18 @@ impl PostResource {
                 .required()
                 .hidden_on(Operation::Edit),
             TextInput::new(Post::title).required().max_length(255),
-            Textarea::new(Post::body).column_span_full(),
-            Toggle::new(Post::published),
+            Select::new(Post::status).options(STATUSES).default("draft"),
+            Select::new(Post::tags).options(TAGS).multiple().searchable(),
+            Textarea::new(Post::body)
+                .max_length(5_000)
+                .rows(6)
+                .autosize()
+                .column_span_full(),
+            Toggle::new(Post::published)
+                .on_label("Visible on the site")
+                .off_label("Hidden"),
             DateTimePicker::new(Post::published_at),
+            DateTimePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
         ))
     }
 
