@@ -13,7 +13,7 @@ impl<M, V: FormValue> Select<M, V> {
     /// `title` the related model's text column that labels each option and that the search looks
     /// in. Write `title` as `User::name`: `#[halogen::resource]` reads the related model from it,
     /// checks that the chosen record exists, and serves the options, which the user may see when the
-    /// related model's resource allows them to `view_any`.
+    /// related model's resource allows them to `view_any`, from that resource's `query` scope.
     pub fn relationship<R, K, T>(key: K, title: T) -> Self
     where
         K: ModelColumn<M, Value = V>,

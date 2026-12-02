@@ -25,8 +25,9 @@ use proc_macro::TokenStream;
 ///
 /// The macro declares `pub struct PostResource` and implements `halogen::Resource<User>` for it:
 ///
-/// - The list, edit, create and delete endpoints, authorized by the policy's `view_any`, `create`,
-///   `update` and `delete` methods.
+/// - The list, View, edit, create and delete endpoints, authorized by the policy's `view_any`,
+///   `view`, `create`, `update` and `delete` methods. The View page shows the form read-only, under
+///   `view` when the resource declares `view = true`, and under `update` otherwise.
 /// - Search, sort and filters whitelisted from the table.
 /// - Records found by the model's route key, which the schema advertises as `recordRouteKeyName`.
 /// - Pages that receive only the attributes they show, as a struct the macro declares beside the
@@ -37,7 +38,7 @@ use proc_macro::TokenStream;
 ///   it can't reach a page, and a field that the built table or form doesn't show, such as a column
 ///   that `table()` adds only in some branch, is left out at run time. The values are the record's as the model serializes it, so a
 ///   `#[serde(skip)]` field never reaches a page either. The list also receives `can`, the
-///   abilities (`update`, `delete`) that the policy allows on each row, by route key.
+///   abilities (`view`, `update`, `delete`) that the policy allows on each row, by route key.
 /// - The table's columns must be written as `Post::field` inside `columns(..)`, so that the macro
 ///   sees them; `new` panics otherwise.
 /// - Writes through the model's own setters, one per form field, so model hooks and events run.
@@ -54,6 +55,19 @@ use proc_macro::TokenStream;
 ///   model's name (`posts`, "post", "posts", "Posts") unless given.
 /// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`.
 /// - `without_projection`: sends the pages whole records, as the model serializes them.
+/// - `view = true`: the policy has a `view(user, record)` method, which authorizes the View page.
+/// - `database_transactions = false` (or `true`): overrides the panel's
+///   `Panel::database_transactions()` for this resource's writes.
+///
+/// An optional `fn query(query: Builder<Post>, user: &User) -> Builder<Post>` scopes every read:
+/// the list, its bulk delete, the View and edit pages, the writes, and the options of the
+/// relationships whose related model this resource manages. A record outside it is a `404`.
+///
+/// Optional hooks run inside the write, and its transaction when the panel has one: `before_create(user)`,
+/// `after_create(record, user)`, and on an update `before_save(record, user)` and
+/// `after_save(record, user)`. Each returns `laravel::Result<()>` and may be `async`. An error halts
+/// the write: a client error such as `laravel::abort_with(409, "..")` shows its message as a danger
+/// toast, and with transactions, rolls the write back.
 ///
 /// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules` adds rules to those of the
 /// form's fields. `user` is the acting user, and `record` the record being edited, or `None` on

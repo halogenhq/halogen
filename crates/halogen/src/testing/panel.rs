@@ -75,6 +75,11 @@ impl<'a, U> TestPanel<'a, U> {
         self.url::<R>("/create")
     }
 
+    /// The URL of the View page of the record whose route key is `key`, such as `/admin/posts/1`.
+    pub fn show_url<R: Resource<U> + Default>(&self, key: impl Display) -> String {
+        self.record_url::<R>(key, "")
+    }
+
     /// The URL of the edit page of the record whose route key is `key`, such as `/admin/posts/1/edit`.
     pub fn edit_url<R: Resource<U> + Default>(&self, key: impl Display) -> String {
         self.record_url::<R>(key, "/edit")
@@ -96,6 +101,12 @@ impl<'a, U> TestPanel<'a, U> {
     #[track_caller]
     pub fn store<R: Resource<U> + Default>(&self, input: impl Serialize) -> TestRequest {
         self.app.post(self.url::<R>("")).json(input)
+    }
+
+    /// Visits the View page of the record whose route key is `key`.
+    #[track_caller]
+    pub fn show<R: Resource<U> + Default>(&self, key: impl Display) -> TestRequest {
+        self.app.get(self.show_url::<R>(key))
     }
 
     /// Visits the edit page of the record whose route key is `key`.

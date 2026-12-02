@@ -4,9 +4,13 @@ use halogen::form::{
 };
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::{Color, Icon};
+use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
 
 use crate::models::{Post, PostPolicy, User};
+
+/// The most drafts one user may hold. A create past it halts with a toast.
+pub const MAX_DRAFTS: u64 = 20;
 
 const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
 const TAGS: [(&str, &str); 4] = [
@@ -16,8 +20,48 @@ const TAGS: [(&str, &str); 4] = [
     ("release", "Release"),
 ];
 
-#[halogen::resource(model = Post, policy = PostPolicy, navigation_icon = Icon::Newspaper, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, view = true, navigation_icon = Icon::Newspaper, record_title_attribute = "title")]
 impl PostResource {
+    /// Authors reach only their own posts: anyone else's is a 404 to them.
+    fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
+        query.when(user.is_author(), |query| query.filter(Post::user_id.eq(user.id)))
+    }
+
+    async fn before_create(user: &User) -> laravel::Result<()> {
+        let drafts = Post::query()
+            .filter(Post::user_id.eq(user.id))
+            .filter(Post::published.eq(false))
+            .count()
+            .await?;
+        if drafts >= MAX_DRAFTS {
+            return Err(laravel::abort_with(
+                409,
+                format!("You have {drafts} drafts. Publish or delete one before starting another."),
+            ));
+        }
+        Ok(())
+    }
+
+    async fn after_create(post: &Post, _user: &User) -> laravel::Result<()> {
+        unique_slug(post).await
+    }
+
+    fn before_save(post: &Post, user: &User) -> laravel::Result<()> {
+        if user.is_author() && post.published {
+            return Err(laravel::abort_with(
+                409,
+                "An editor changes a post once it's published.",
+            ));
+        }
+        Ok(())
+    }
+
+    /// The model's hooks derive the slug from the title as they write, so only the saved post
+    /// tells whether it's taken. The panel's transaction rolls the write back when it is.
+    async fn after_save(post: &Post, _user: &User) -> laravel::Result<()> {
+        unique_slug(post).await
+    }
+
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
             Select::relationship(Post::user_id, User::name)
@@ -100,4 +144,22 @@ impl PostResource {
             ))
             .cursor_paginate()
     }
+}
+
+async fn unique_slug(post: &Post) -> laravel::Result<()> {
+    let taken = Post::query()
+        .filter(Post::slug.eq(post.slug.as_str()))
+        .filter(Post::id.ne(post.id))
+        .exists()
+        .await?;
+    if taken {
+        return Err(laravel::abort_with(
+            409,
+            format!(
+                "Another post already has the address \"{}\". Choose another title.",
+                post.slug
+            ),
+        ));
+    }
+    Ok(())
 }

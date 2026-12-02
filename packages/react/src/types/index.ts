@@ -54,7 +54,7 @@ export type TableQuery = {
 };
 
 /** What the user may do to a record, as the `can` props name it. */
-export type RecordAbility = 'update' | 'delete';
+export type RecordAbility = 'view' | 'update' | 'delete';
 
 /** What the user may do to each record of the list page, by route key. */
 export type RecordAbilities = Record<string, RecordAbility[]>;

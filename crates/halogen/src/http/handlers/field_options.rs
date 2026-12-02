@@ -8,7 +8,7 @@ use crate::schema::SelectOption;
 /// `GET {panel}/{resource}/fields/{field}/options?search=ann` answers `[{ "value", "label" }]`.
 ///
 /// The field must be a relationship select of the resource's form, and the user must be allowed to
-/// `view_any` the related model by its resource in the panel.
+/// `view_any` the related model by its resource in the panel, whose query scope the options keep to.
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -16,14 +16,19 @@ pub async fn index<U: PanelUser>(
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
     let resource = panel.find(&slug)?;
-    match panel.can_view_related(&user, &**resource, &field).await? {
-        None => return Err(laravel::abort(404)),
-        Some(false) => return Err(laravel::abort(403)),
-        Some(true) => {}
+    if !resource.relationships().iter().any(|(name, _)| *name == field) {
+        return Err(laravel::abort(404));
     }
+    let Some(related) = panel.related(&user, &**resource, &field).await? else {
+        return Err(laravel::abort(403));
+    };
     let search = form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
         .find(|(key, _)| key == "search")
         .map(|(_, value)| value.trim().to_owned())
         .filter(|search| !search.is_empty());
-    Ok(Json(resource.relationship_options(&field, search.as_deref()).await?))
+    Ok(Json(
+        resource
+            .relationship_options(&user, &field, related, search.as_deref())
+            .await?,
+    ))
 }

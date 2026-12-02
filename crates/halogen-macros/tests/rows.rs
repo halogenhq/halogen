@@ -13,7 +13,7 @@ use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn}
 use serde_json::{Value, json};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, view = true, record_title_attribute = "title")]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((

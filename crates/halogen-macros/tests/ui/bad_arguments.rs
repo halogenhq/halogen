@@ -37,4 +37,15 @@ impl ValuedFlag {
     }
 }
 
+#[halogen::resource(model = Post, policy = PostPolicy, view = "yes")]
+impl TextView {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+}
+
 fn main() {}

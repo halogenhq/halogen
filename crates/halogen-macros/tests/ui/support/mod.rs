@@ -57,6 +57,10 @@ impl PostPolicy {
         true
     }
 
+    pub fn view(user: &User, post: &Post) -> bool {
+        post.published || post.user_id == user.id
+    }
+
     pub fn update(user: &User, post: &Post) -> Access {
         if post.user_id == user.id {
             Access::allow()

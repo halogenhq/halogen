@@ -76,6 +76,12 @@ impl PostPolicy {
         }
     }
 
+    /// Anyone may read a published post, and their own drafts. The View page is read-only, so a
+    /// published post of someone else opens there rather than on the edit page.
+    pub fn view(user: &User, post: &Post) -> bool {
+        post.published || post.user_id == user.id
+    }
+
     pub fn update(user: &User, post: &Post) -> Access {
         if post.user_id == user.id {
             Access::allow()

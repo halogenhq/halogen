@@ -48,7 +48,7 @@ pub async fn store<U: PanelUser>(
     } else {
         input.keys.into_iter().collect::<BTreeSet<_>>().into_iter().collect()
     };
-    let deleted = resource.destroy_many(&user, &keys).await?;
+    let deleted = resource.destroy_many(&user, &keys, panel.database_transactions).await?;
     let skipped = keys.len() as u64 - deleted;
     let status = if deleted == 0 && skipped > 0 {
         Status::Danger
