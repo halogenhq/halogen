@@ -16,7 +16,7 @@ pub async fn index<U: PanelUser>(
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
     let resource = panel.find(&slug)?;
-    match panel.can_view_related(&user, resource, &field).await? {
+    match panel.can_view_related(&user, &**resource, &field).await? {
         None => return Err(laravel::abort(404)),
         Some(false) => return Err(laravel::abort(403)),
         Some(true) => {}

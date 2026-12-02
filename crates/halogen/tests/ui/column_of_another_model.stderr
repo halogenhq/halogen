@@ -25,6 +25,6 @@ note: required by a bound in `halogen::form::Form::<M>::schema`
   |
   | impl<M: 'static> Form<M> {
 ...
-  |     pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
-  |                                                 ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::schema`
+  |     pub fn schema<K>(self, components: impl IntoComponents<M, K>) -> Self {
+  |                                             ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::schema`
   = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)

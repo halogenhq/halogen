@@ -3,7 +3,9 @@ use std::ops::Deref;
 
 use laravel::inertia::AssertablePage;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
+
+use crate::schema::{self, Status};
 
 /// A page that Halogen rendered, such as a resource's list or edit page. Each assertion panics with
 /// a descriptive message when it fails.
@@ -112,11 +114,16 @@ impl AssertableHalogenPage {
         }
     }
 
-    /// Assert the toast that the page shows, such as `toast("success", "Saved.")`. A write flashes
-    /// its toast for the page it redirects to.
+    /// Assert the toast that the page shows, such as `toast(Status::Success, "Saved.")`, without a
+    /// body. A write flashes its toast for the page it redirects to.
     #[track_caller]
-    pub fn toast(&self, kind: &str, message: &str) -> &Self {
-        self.page.flash("toast", json!({ "type": kind, "message": message }));
+    pub fn toast(&self, status: Status, title: &str) -> &Self {
+        let toast = schema::Notification {
+            title: title.into(),
+            body: None,
+            status,
+        };
+        self.page.flash("toast", toast);
         self
     }
 
@@ -219,6 +226,8 @@ fn field_names<'a>(components: &'a Value, names: &mut Vec<&'a str>) {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn page(props: Value) -> AssertableHalogenPage {

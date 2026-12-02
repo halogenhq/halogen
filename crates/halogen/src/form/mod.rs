@@ -57,7 +57,7 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 /// The create and edit form of the model `M`.
 ///
 /// ```ignore
-/// Form::new().schema((
+/// Form::new().components((
 ///     TextInput::new(User::name).required(),
 ///     TextInput::new(User::password).password().required().hidden_on(Operation::Edit),
 /// ))
@@ -73,9 +73,15 @@ impl<M: 'static> Form<M> {
 
     /// Adds components after the ones the form already has. Pass a tuple to mix component types, or
     /// an array or `Vec` of one type.
-    pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
+    pub fn components<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
         self.components.extend(components.into_components());
         self
+    }
+
+    /// The same as [`components`](Self::components), by the name that layouts such as [`Section::schema`]
+    /// use.
+    pub fn schema<K>(self, components: impl IntoComponents<M, K>) -> Self {
+        self.components(components)
     }
 
     /// Every field of the form, in order, including those inside layouts.
@@ -115,7 +121,7 @@ impl<M: 'static> Default for Form<M> {
     }
 }
 
-/// Components that [`Form::schema`] accepts: a tuple of components, or an array, `Vec` or iterator of
+/// Components that [`Form::components`] accepts: a tuple of components, or an array, `Vec` or iterator of
 /// one component type. `K` tells the two apart; Rust infers it.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of form components for this model",
@@ -189,7 +195,7 @@ mod tests {
     use crate::model_column::fixtures::Post;
 
     fn form() -> Form<Post> {
-        Form::new().schema((
+        Form::new().components((
             TextInput::new(Post::TITLE)
                 .required()
                 .placeholder("Hello")
@@ -286,9 +292,10 @@ mod tests {
 
     #[test]
     fn components_can_be_listed_as_an_array_or_a_vec() {
-        let form =
-            Form::<Post>::new().schema([Toggle::new(Post::PUBLISHED)]).schema(vec![
-                Box::new(TextInput::new(Post::TITLE)) as Box<dyn FormComponent<Post>>,
+        let form = Form::<Post>::new()
+            .components([Toggle::new(Post::PUBLISHED)])
+            .schema(vec![
+                Box::new(TextInput::new(Post::TITLE)) as Box<dyn FormComponent<Post>>
             ]);
         assert_eq!(form.writable(Operation::Edit), ["published", "title"]);
     }

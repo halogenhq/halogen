@@ -207,7 +207,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     };
 
     let labels = labels(&args, &model_name.to_string());
-    let navigation_icon = option(&args.navigation_icon);
+    let navigation_icon = match &args.navigation_icon {
+        Some(icon) => quote_spanned!(icon.span()=> ::core::option::Option::Some::<::halogen::Icon>(#icon)),
+        None => quote!(::core::option::Option::None),
+    };
     let record_title_attribute = option(&args.record_title_attribute);
 
     // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
@@ -667,6 +670,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     &self.labels.slug
                 }
 
+                fn navigation_label(&self) -> &str {
+                    &self.labels.navigation_label
+                }
+
+                fn navigation_icon(&self) -> ::core::option::Option<::halogen::Icon> {
+                    #navigation_icon
+                }
+
                 fn schema(&self) -> ::halogen::schema::Resource {
                     ::halogen::schema::Resource {
                         v: ::halogen::schema::Version,
@@ -674,7 +685,6 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         model_label: self.labels.model_label.clone(),
                         plural_model_label: self.labels.plural_model_label.clone(),
                         navigation_label: self.labels.navigation_label.clone(),
-                        navigation_icon: #navigation_icon,
                         record_route_key_name: <ResourceModel as ::laravel::model::Model>::META.route_key.into(),
                         record_title_attribute: #record_title_attribute,
                         form: self.form.to_schema(),

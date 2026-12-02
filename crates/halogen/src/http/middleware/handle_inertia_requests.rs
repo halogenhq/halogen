@@ -19,17 +19,13 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user = request.user::<U>().await?;
-        let mut navigation = Vec::new();
-        if let Some(user) = &user {
-            for resource in &self.0.resources {
-                if resource.can_view_any(user).await? {
-                    navigation.push(resource.schema());
-                }
-            }
-        }
+        let navigation = match &user {
+            Some(user) => self.navigation(user).await?,
+            None => Vec::new(),
+        };
         let panel = schema::Panel {
             path: self.0.path.into(),
-            brand: self.0.brand.into(),
+            brand_name: self.0.brand_name.into(),
             login_field: U::LOGIN_FIELD.into(),
             navigation,
         };
@@ -46,6 +42,33 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 
     fn error_page(&self) -> Option<&str> {
         Some("Halogen/Error")
+    }
+}
+
+impl<U: PanelUser> HandleInertiaRequests<U> {
+    /// The links to the resources the user may list, in one group without a label. They are built
+    /// from the resources' labels, so no form or table is built for the sidebar.
+    async fn navigation(&self, user: &U) -> laravel::Result<Vec<schema::NavigationGroup>> {
+        let mut items = Vec::new();
+        for resource in &self.0.resources {
+            if resource.can_view_any(user).await? {
+                let url = format!("{}/{}", self.0.path, resource.slug());
+                items.push(schema::NavigationItem {
+                    label: resource.navigation_label().into(),
+                    active_pattern: format!("{url}*"),
+                    url,
+                    icon: resource.navigation_icon(),
+                    ..schema::NavigationItem::default()
+                });
+            }
+        }
+        if items.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(vec![schema::NavigationGroup {
+            items,
+            ..schema::NavigationGroup::default()
+        }])
     }
 }
 

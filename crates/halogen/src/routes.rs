@@ -18,8 +18,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         .with(PreventRequestForgery::new())
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())));
     let head = Head::new()
-        .exact_title(panel.brand)
-        .title_template(format!("%s · {}", panel.brand))
+        .exact_title(panel.brand_name)
+        .title_template(format!("%s · {}", panel.brand_name))
         .robots([Robots::NoIndex, Robots::NoFollow]);
     let (login, authenticate, guest) = (
         panel.login,

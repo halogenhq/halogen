@@ -22,6 +22,7 @@ The helpers need nothing besides the `halogen` dependency you already have. Impo
 ```rust
 use app::admin::resources::PostResource;
 use app::models::{Post, User};
+use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 ```
@@ -85,7 +86,7 @@ A panel mounted elsewhere with `Panel::path("/backoffice")` needs the same path:
 | `has_column("title")` | The table has the column. |
 | `form_has_field("title")` | The form has the field, inside a layout component or not. |
 | `form_field("title")` | Returns the field's props, to assert on: `form_field("title")["maxLength"]`. |
-| `toast("success", "Saved.")` | The toast the page shows. |
+| `toast(Status::Success, "Saved.")` | The toast the page shows: its status, `Success` or `Danger` for Halogen's own, and its title. |
 
 The page also has `equals`, `has`, `has_count` and `missing` from the framework's `AssertablePage`, and they chain with Halogen's assertions. The page dereferences to `AssertablePage` for the rest, such as `prop` and `flash`.
 
@@ -171,7 +172,7 @@ app.halogen()
     .follow_redirects()
     .await
     .assert_halogen()
-    .toast("error", "Unpublish the post before deleting it.");
+    .toast(Status::Danger, "Unpublish the post before deleting it.");
 ```
 
 To assert on the redirect too, send the next request with the cookies of the first:
@@ -190,7 +191,7 @@ app.halogen()
     .with_cookies_from(&denied)
     .await
     .assert_halogen()
-    .toast("error", "Unpublish the post before deleting it.")
+    .toast(Status::Danger, "Unpublish the post before deleting it.")
     .has_record(published.id);
 ```
 
@@ -206,7 +207,7 @@ app.halogen()
     .follow_redirects()
     .await
     .assert_halogen()
-    .toast("success", "Deleted 2.");
+    .toast(Status::Success, "Deleted 2.");
 
 app.halogen()
     .query([("filter[user_id]", author.id)])
