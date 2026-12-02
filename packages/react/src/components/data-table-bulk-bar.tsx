@@ -15,6 +15,7 @@ import { isCursorPaginator } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
+import { resourceCacheTag } from '@/lib/cache-tags';
 import type { Records, Resource, TableQuery } from '@/types';
 
 /** The parts of a TanStack table and row with `rowSelectionFeature` that selection needs. */
@@ -82,6 +83,7 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
         const url = allMatching && params.size ? `${base}/bulk-deletions?${params}` : `${base}/bulk-deletions`;
         router.post(url, allMatching ? { all: true } : { keys: selected }, {
             preserveScroll: true,
+            invalidateCacheTags: resourceCacheTag(resource.slug),
             onSuccess: clear,
         });
         setConfirming(false);

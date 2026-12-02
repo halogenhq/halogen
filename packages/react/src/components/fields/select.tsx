@@ -1,4 +1,5 @@
 import type { FormDataConvertible } from '@inertiajs/core';
+import { http } from '@inertiajs/react';
 import { useEffect, useState, type RefObject } from 'react';
 import {
     Combobox,
@@ -230,13 +231,15 @@ function RelationshipSingle({
         const timer = setTimeout(async () => {
             setLoading(true);
             try {
-                const query = search === '' ? '' : `?search=${encodeURIComponent(search)}`;
-                const response = await fetch(`${url}${query}`, {
+                // Inertia's client, which sends the XSRF token and runs the app's request handlers.
+                const response = await http.getClient().request({
+                    method: 'get',
+                    url,
+                    params: search === '' ? {} : { search },
                     headers: { Accept: 'application/json' },
                     signal: controller.signal,
                 });
-                if (!response.ok) throw new Error(`${response.status}`);
-                setOptions((await response.json()) as SelectOption[]);
+                setOptions(JSON.parse(response.data) as SelectOption[]);
                 setFailed(false);
             } catch {
                 if (!controller.signal.aborted) setFailed(true);

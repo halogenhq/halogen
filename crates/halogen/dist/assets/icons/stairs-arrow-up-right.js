@@ -1,0 +1,1 @@
+import{s as e}from"../app-D1q4yEyn.js";var t={name:`stairs-arrow-up-right`,size:24,node:[[`path`,{d:`M2 21h4a1 1 0 0 0 1-1v-3a1 1 0 0 1 1-1h3a1 1 0 0 0 1-1v-3a1 1 0 0 1 1-1h3a1 1 0 0 0 1-1V7a1 1 0 0 1 1-1h4`,key:`1ul806`}],[`path`,{d:`M5 3h4v4`,key:`vjtnov`}],[`path`,{d:`M9 3 3 9`,key:`ahyygn`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

@@ -1,0 +1,1 @@
+import{s as e}from"../app-D1q4yEyn.js";var t={name:`dot`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`1`,key:`41hilf`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

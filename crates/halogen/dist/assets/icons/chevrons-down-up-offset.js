@@ -1,0 +1,1 @@
+import{s as e}from"../app-D1q4yEyn.js";var t={name:`chevrons-down-up-offset`,size:24,node:[[`path`,{d:`m11 17 5-5 5 5`,key:`h4rkkc`}],[`path`,{d:`m3 7 5 5 5-5`,key:`11jc5r`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

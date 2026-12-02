@@ -39,6 +39,7 @@ void createInertiaApp({
         return layout ? loadedLayouts[layout] : null;
     },
     title: (title) => title,
+    strictMode: true,
     progress: { color: 'var(--primary)' },
     withApp(app) {
         return (

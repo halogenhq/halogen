@@ -1,0 +1,1 @@
+import{s as e}from"../app-D1q4yEyn.js";var t={name:`link`,size:24,node:[[`path`,{d:`m11 6 1.5-1.5a5 5 0 018.415 3.51A5 5 0 0119.5 11.5L18 13`,key:`tve22k`}],[`path`,{d:`m13 18-1.5 1.5a5 5 0 01-8.415-3.51A5 5 0 014.5 12.5L6 11`,key:`6clao3`}],[`path`,{d:`m9 15 6-6`,key:`1ygkhp`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

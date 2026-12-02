@@ -16,6 +16,17 @@ function facadeEntry(): Plugin {
     };
 }
 
+// Lucide's `DynamicIcon` loads each icon as its own chunk through a map of every icon. Icon chunks are named after
+// the icon and preload nothing, which keeps the map small: `embed!` serves unversioned files with `no-cache` and an
+// ETag, so a hash in the name would buy no caching, and an icon needs only chunks the sidebar has already loaded.
+const iconModule = /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/;
+
+/** Whether a chunk is one icon, or the facade of an icon that another chunk also imports statically. */
+function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): boolean {
+    const ids = chunk.facadeModuleId ? [chunk.facadeModuleId, ...chunk.moduleIds] : chunk.moduleIds;
+    return ids.length > 0 && ids.every((id) => iconModule.test(id));
+}
+
 export default defineConfig({
     base: '/vendor/halogen/',
     publicDir: false,
@@ -25,11 +36,12 @@ export default defineConfig({
         outDir: '../../crates/halogen/dist',
         emptyOutDir: true,
         cssCodeSplit: false,
+        modulePreload: { resolveDependencies: (file, deps) => (file.startsWith('assets/icons/') ? [] : deps) },
         rolldownOptions: {
             input: { app: entry },
             output: {
                 entryFileNames: 'app.js',
-                chunkFileNames: 'assets/[name]-[hash].js',
+                chunkFileNames: (chunk) => (isIcon(chunk) ? 'assets/icons/[name].js' : 'assets/[name]-[hash].js'),
                 assetFileNames: (asset) =>
                     asset.names?.[0]?.endsWith('.css') ? 'app.css' : 'assets/[name]-[hash][extname]',
                 codeSplitting: { groups: [{ name: 'app', test: /[\\/]src[\\/]app\.tsx$/ }] },
