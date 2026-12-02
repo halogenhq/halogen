@@ -234,22 +234,32 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     builder = builder.filter(condition);
                 }
                 let sortable = table.sortable_columns();
+                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
                 let sort = query
                     .sort
                     .as_deref()
                     .filter(|sort| sortable.contains(sort))
-                    .unwrap_or(<ResourceModel as ::laravel::model::Model>::META.key.name());
+                    .unwrap_or(key);
                 let direction = if query.descending {
                     ::laravel::db::Direction::Desc
                 } else {
                     ::laravel::db::Direction::Asc
                 };
-                let page = builder
-                    .order_by(column(sort).order(direction))
-                    .paginate(query.per_page.unwrap_or(15).clamp(1, 100))
-                    .page(query.page)
-                    .await?;
-                ::core::result::Result::Ok(::halogen::json::to_value(page)?)
+                // The key breaks ties, so that every record has one place in the order and pages
+                // neither repeat nor skip records that sort alike.
+                builder = builder.order_by(column(sort).order(direction));
+                if sort != key {
+                    builder = builder.order_by(column(key).order(direction));
+                }
+                let per_page = table.per_page(query.per_page);
+                match table.pagination_mode() {
+                    ::halogen::table::PaginationMode::Default => ::core::result::Result::Ok(
+                        ::halogen::json::to_value(builder.paginate(per_page).page(query.page).await?)?,
+                    ),
+                    ::halogen::table::PaginationMode::Cursor => ::core::result::Result::Ok(
+                        ::halogen::json::to_value(builder.cursor_paginate(per_page).await?)?,
+                    ),
+                }
             }
 
             /// Inserts the record that a create's input describes, through the model's setters,
