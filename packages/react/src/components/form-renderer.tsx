@@ -157,7 +157,8 @@ function BuiltinField({
         ariaDescribedBy:
             [helperText && descriptionId(name), error && errorId(name)].filter(Boolean).join(' ') || undefined,
         error,
-        disabled: state.hidden || state.disabled,
+        // The View page shows the form read-only.
+        disabled: store.operation === 'view' || state.hidden || state.disabled,
     };
     switch (component.component) {
         case 'TextInput':
