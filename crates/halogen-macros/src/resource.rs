@@ -898,7 +898,7 @@ fn labels(args: &Args, model: &str) -> TokenStream {
 struct Projection {
     /// The row structs, beside the resource.
     rows: TokenStream,
-    /// Their constructors, which name the model as `ResourceModel`.
+    /// Their constructors and `Serialize` impls, which name the model as `ResourceModel`.
     row_impls: TokenStream,
     /// The resource's field of the attributes that the edit page shows.
     edit_attributes_field: TokenStream,
@@ -1051,27 +1051,25 @@ impl RowField {
     }
 }
 
-/// A row struct and its constructor. The record's route key is a field of the struct too, but its
-/// name is the model's, which only the compiled model knows, so the struct flattens it from a map.
+/// A row struct, and its constructor and `Serialize` impl, which name the model as `ResourceModel`.
 /// A `narrowed` row keeps only the attributes that `names` names.
+///
+/// The impl is written out rather than derived: its keys are the record's, a column's
+/// `Column::name` and the model's route key name, which only the compiled model knows. A derive
+/// would also need Halogen to re-export all of `serde`, and compiler errors in the host would then
+/// spell `Option` as `std::option::Option`.
 fn row(name: &Ident, doc: &str, fields: &[RowField], narrowed: bool) -> (TokenStream, TokenStream) {
     let mut route_key = format_ident!("route_key");
     while fields.iter().any(|field| field.ident.unraw() == route_key) {
         route_key = format_ident!("{route_key}_");
     }
     let idents: Vec<&Ident> = fields.iter().map(|field| &field.ident).collect();
-    let keys = fields.iter().map(|field| &field.key);
+    let keys: Vec<&TokenStream> = fields.iter().map(|field| &field.key).collect();
     let declaration = quote! {
         #[doc = #doc]
-        #[derive(::halogen::json::serde::Serialize)]
-        #[serde(crate = "::halogen::json::serde")]
         struct #name {
-            #[serde(flatten)]
-            #route_key: ::halogen::json::Map<::std::string::String, ::halogen::json::Value>,
-            #(
-                #[serde(skip_serializing_if = "::core::option::Option::is_none")]
-                #idents: ::core::option::Option<::halogen::json::Value>,
-            )*
+            #route_key: ::core::option::Option<::halogen::json::Value>,
+            #(#idents: ::core::option::Option<::halogen::json::Value>,)*
         }
     };
     let (names, take) = if narrowed {
@@ -1086,7 +1084,7 @@ fn row(name: &Ident, doc: &str, fields: &[RowField], narrowed: bool) -> (TokenSt
     } else {
         (TokenStream::new(), quote!(|key: &str| record.remove(key)))
     };
-    let constructor = quote! {
+    let implementation = quote! {
         impl #name {
             /// The row of `record`, the record as its model serializes it.
             fn new(record: Value #names) -> Self {
@@ -1095,17 +1093,31 @@ fn row(name: &Ident, doc: &str, fields: &[RowField], narrowed: bool) -> (TokenSt
                     _ => Map::new(),
                 };
                 let mut take = #take;
-                let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
                 Self {
-                    #route_key: take(route_key)
-                        .map(|value| Map::from_iter([(::std::string::String::from(route_key), value)]))
-                        .unwrap_or_default(),
+                    #route_key: take(<ResourceModel as ::laravel::model::Model>::META.route_key),
                     #(#idents: take(#keys),)*
                 }
             }
         }
+
+        impl ::halogen::json::Serialize for #name {
+            fn serialize<S: ::halogen::json::Serializer>(
+                &self,
+                serializer: S,
+            ) -> ::core::result::Result<S::Ok, S::Error> {
+                let attributes: &[(&str, &::core::option::Option<Value>)] = &[
+                    (<ResourceModel as ::laravel::model::Model>::META.route_key, &self.#route_key),
+                    #((#keys, &self.#idents),)*
+                ];
+                serializer.collect_map(
+                    attributes
+                        .iter()
+                        .filter_map(|(key, value)| ::core::option::Option::Some((key, value.as_ref()?))),
+                )
+            }
+        }
     };
-    (declaration, constructor)
+    (declaration, implementation)
 }
 
 fn column_name(column: &Ident) -> TokenStream {

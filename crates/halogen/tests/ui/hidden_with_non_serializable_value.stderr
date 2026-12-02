@@ -4,14 +4,14 @@ error[E0277]: the trait bound `Opaque: serde::Serialize` is not satisfied
 20 |     let _ = Form::<Post>::new().schema([Hidden::new(Post::secret)]);
    |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
-help: the trait `serde_core::ser::Serialize` is not implemented for `Opaque`
+help: the trait `Serialize` is not implemented for `Opaque`
   --> tests/ui/hidden_with_non_serializable_value.rs:7:1
    |
  7 | pub struct Opaque;
    | ^^^^^^^^^^^^^^^^^
    = note: for local types consider adding `#[derive(serde::Serialize)]` to your `Opaque` type
    = note: for types from other crates check whether the crate offers a `serde` feature flag
-   = help: the following other types implement trait `serde_core::ser::Serialize`:
+   = help: the following other types implement trait `Serialize`:
              &'a T
              &'a mut T
              ()
@@ -38,14 +38,14 @@ error[E0277]: the trait bound `Opaque: serde::Serialize` is not satisfied
    |                                                                  |
    |                                                                  required by a bound introduced by this call
    |
-help: the trait `serde_core::ser::Serialize` is not implemented for `Opaque`
+help: the trait `Serialize` is not implemented for `Opaque`
   --> tests/ui/hidden_with_non_serializable_value.rs:7:1
    |
  7 | pub struct Opaque;
    | ^^^^^^^^^^^^^^^^^
    = note: for local types consider adding `#[derive(serde::Serialize)]` to your `Opaque` type
    = note: for types from other crates check whether the crate offers a `serde` feature flag
-   = help: the following other types implement trait `serde_core::ser::Serialize`:
+   = help: the following other types implement trait `Serialize`:
              &'a T
              &'a mut T
              ()

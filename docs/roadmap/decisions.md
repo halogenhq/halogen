@@ -72,7 +72,7 @@ Components are open `{ component, ...props }` objects, so plugins can add compon
 
 ### D11: Browser payload projection
 
-Records reach the browser projected to the declared columns and fields, the route key and the title. The projection is a generated `#[derive(Serialize)]` row struct per page (index, edit, View), not a runtime map, so an undeclared column can't be serialized. Opt out with `without_projection`. The shared user is a typed `PanelUser`.
+Records reach the browser projected to the declared columns and fields, the route key and the title. The projection is a generated row struct per page (index, edit, View), not a runtime map, so an undeclared column can't be serialized. Its `Serialize` impl is generated too rather than derived, because its keys are the model's column and route key names, and a derive would need Halogen to re-export all of `serde`, which degrades the host's compiler errors. Opt out with `without_projection`. The shared user is a typed `PanelUser`.
 
 This is stricter than Filament's whole-model exposure, which matters because an SPA keeps props in page JSON and in history.
 

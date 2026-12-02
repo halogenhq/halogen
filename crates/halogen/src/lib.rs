@@ -25,9 +25,9 @@ pub use resource::{
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.
 pub mod json {
-    /// For the row structs' `#[derive(Serialize)]`, as `#[serde(crate = "::halogen::json::serde")]`.
-    pub use serde;
     pub use serde::de::DeserializeOwned;
+    /// For the `Serialize` impls of the row structs that `#[halogen::resource]` generates.
+    pub use serde::{Serialize, Serializer};
     pub use serde_json::{Map, to_value};
 
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
