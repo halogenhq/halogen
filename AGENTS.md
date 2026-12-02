@@ -74,7 +74,7 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
 
 ## Working on the repo
 
-- Agents work on the branch their task names (`phase/<p>-<lane>`). They never commit to `main`, push, open PRs or publish. The orchestrator lands each phase through a pull request on the private `halogenhq/halogen` repository, and merges it once CI passes.
+- Agents work on the branch their task names (`phase/<p>-<lane>`). They never commit to `main`, push, open PRs or publish. The orchestrator lands each phase through a pull request on the private `halogenhq/halogen` repository. It runs the full checks locally first, then merges the PR straight away.
 - Never modify `~/Workspaces/laravel-rust`, run servers from it, or use port 8000 or the `laravel` database: the maintainer uses them. Reading or copying from it is fine. E2E servers run on a free port from 8001 up.
 - One logical change per commit.
 
