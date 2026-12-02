@@ -25,6 +25,9 @@ pub struct Meetup {
     /// Practical details, such as the venue, by name.
     #[default]
     pub details: Json<BTreeMap<String, String>>,
+    /// Whom the meetup is for: some of the meetup form's checkboxes.
+    #[default]
+    pub audiences: Json<Vec<String>>,
     pub starts_at: civil::Time,
     pub ends_at: Option<civil::Time>,
     #[default]

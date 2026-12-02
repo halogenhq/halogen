@@ -1,10 +1,11 @@
 use laravel::auth::{Access, policy};
-use laravel::db::Json;
-use laravel::model::{BelongsTo, Changes, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{
+    BelongsTo, BelongsToMany, Changes, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model,
+};
 use laravel::str::Str;
 use laravel::time::{Timestamp, civil};
 
-use crate::models::{Comment, User};
+use crate::models::{Comment, Tag, User};
 
 /// The slug is never a form field: the hooks keep it in sync with the title.
 #[model(hooks)]
@@ -24,8 +25,6 @@ pub struct Post {
     /// One of `draft`, `review` and `published`: the post form's options.
     #[default]
     pub status: String,
-    #[default]
-    pub tags: Json<Vec<String>>,
     pub expires_on: Option<civil::Date>,
     /// Minutes.
     pub reading_time: Option<i32>,
@@ -57,6 +56,8 @@ pub struct Post {
     pub user: BelongsTo<User>,
     #[has_many]
     pub comments: HasMany<Comment>,
+    #[belongs_to_many]
+    pub tags: BelongsToMany<Tag>,
 }
 
 halogen::columns!(Post);

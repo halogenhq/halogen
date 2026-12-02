@@ -1,6 +1,6 @@
 use halogen::form::{
-    Callout, ColorPicker, Fieldset, Form, Group, KeyValue, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons,
-    field,
+    Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, TagsInput, TextInput, TimePicker, Toggle,
+    ToggleButtons, field,
 };
 use halogen::table::{Table, TextColumn};
 use halogen::{Color, Icon, Status};
@@ -8,6 +8,12 @@ use halogen::{Color, Icon, Status};
 use crate::models::{Meetup, MeetupPolicy};
 
 const KINDS: [(&str, &str); 3] = [("talk", "Talk"), ("workshop", "Workshop"), ("social", "Social")];
+const AUDIENCES: [(&str, &str); 4] = [
+    ("beginners", "Beginners"),
+    ("experts", "Experts"),
+    ("students", "Students"),
+    ("teams", "Teams"),
+];
 
 #[halogen::resource(model = Meetup, policy = MeetupPolicy, navigation_icon = Icon::Calendar, record_title_attribute = "title")]
 impl MeetupResource {
@@ -48,6 +54,11 @@ impl MeetupResource {
             KeyValue::new(Meetup::details)
                 .key_label("Detail")
                 .value_placeholder("Hall A")
+                .column_span_full(),
+            CheckboxList::new(Meetup::audiences)
+                .options(AUDIENCES)
+                .columns(2)
+                .bulk_toggleable()
                 .column_span_full(),
         ))
     }
