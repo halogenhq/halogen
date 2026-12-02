@@ -19,6 +19,7 @@ Read the framework docs first: `packages.md`, `routing.md`, `middleware.md`, `in
 ```rust
 impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     fn register(&self, app: &mut Registrar) {
+        app.discover(env!("CARGO_CRATE_NAME"));                             // #[command] functions
         app.views().namespace("halogen", laravel::embed!("resources/views")); // view "halogen::app"
         app.routing().assets("halogen", ASSETS);                            // served at /vendor/halogen/*
         app.instance(self.clone());                                         // handlers take Inject<Panel<U>>
@@ -55,7 +56,8 @@ MiddlewareGroup::new()
 - `inertia::Middleware` for the panel:
   - `root_view` → `page.view("halogen::app").render()`;
   - `version` → `Some(laravel::url::vendor_asset("halogen", "app.js"))`. Never leave it `None`: the default is the host's Vite hash.
-  - `share` → `props! { panel => …, auth => … }`;
+  - `share` → `props! { panel, auth => … }`: the typed `schema::Panel` with the navigation the user may see, and `auth.user` as the typed `schema::PanelUser`, never the serialized model;
+  - `configure` → `config.encrypt_history(..)`, on unless `Panel::without_history_encryption()`; `auth::logout` calls `inertia::clear_history()`;
   - `error_page` → `Some("Halogen/Error")`.
 - Call `.without_ssr()` on every `inertia::render`: SSR belongs to the host.
 - Flash a toast with `inertia::flash("toast", json!({ "type": "success" | "error", "message": … }))?`, then redirect.

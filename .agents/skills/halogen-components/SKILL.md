@@ -16,11 +16,12 @@ A component exists in four places. Every one must change together.
 
 ## Rust builder rules
 
-- **Bind fields to typed columns**, not strings: `new<M>(column: Column<M, T>)`, with a trait bound that encodes what the field accepts (text, `bool`, `Timestamp`, numeric, `Option<_>`). A mismatch must fail to compile with a readable message. Use `#[diagnostic::on_unimplemented]` on the bound trait.
+- **Bind fields to typed columns**, not strings: `new<C: ModelColumn<M>>(column: C)`, with a bound on `C::Value` that encodes what the field accepts, such as `Text`, `Boolean`, `DateTime` or `Numeric` in `crates/halogen/src/model_column.rs`. `halogen` can't name `laravel::model::Column` (it builds without a database driver), so the host's `halogen::columns!(Post);` line implements `ModelColumn` for the model's columns. A mismatch must fail to compile with a readable message. Use `#[diagnostic::on_unimplemented]` on the bound trait.
 - **Modifiers take `self` and return `Self`.**
   - Names follow Filament: `label`, `placeholder`, `helper_text`, `required`, `hidden_on`, `visible_when`, `column_span`, `searchable`, `sortable`, `toggleable`.
   - Predicates are named `is_*`. Opt-outs are named `without_*`.
 - **Validation:** the field contributes `laravel::validation::Rule`s for its column, plus client hints (`required`, `maxLength`, …) in the schema. The server is the source of truth; hints are UX only.
+- **Writing:** the input decodes through `FormValue` (`crates/halogen/src/form/input.rs`), which maps the column type to the type its JSON decodes into. A column type without an impl fails to compile at the field.
 - **No string-typed escape hatches** for things the type system can express. No `#[doc(hidden)]` framework APIs (see `writing-laravel-rust-packages`).
 
 ## React component rules
@@ -42,7 +43,8 @@ A component exists in four places. Every one must change together.
 
 ## Resources
 
-- Until P2 lands, resources implement `halogen::Resource<U>` by hand (see `examples/demo/src/admin/resources/users.rs`). After P2 they use `#[halogen::resource(model = …, policy = …)]`.
-- Every write checks a policy: `create`, `update` or `delete` through `BoxAbility`/`BoxRecordAbility`.
+- Resources are an `impl` block with `form`, `table` and an optional `rules`, under `#[halogen::resource(model = …, policy = …)]` (see `examples/demo/src/admin/resources/*.rs`). The macro, in `crates/halogen-macros/src/resource.rs`, generates the `halogen::Resource<U>` impl and the typed write path: one call of the model's setter per form column, so hooks and events run.
+- Every read and write checks the policy: `view_any`, `create`, `update` or `delete`, called as a `laravel::auth::Ability`.
 - Sort, search and filter column names are whitelisted from the builder, never taken from the request as-is.
-- Keys are parsed with `Model::Key`. A bad key is a 404.
+- Records reach the browser projected to the route key, the title attribute and the table's columns or the form's fields, without password values (D11). Opt out with `without_projection`.
+- Keys are parsed as the model's route key type (`RouteModel::Key`). A bad key is a 404.
