@@ -1,7 +1,7 @@
 # P3: Core field types (v0.1)
 
 - **Milestone:** M1
-- **Status:** todo
+- **Status:** in review (all lanes integrated on `phase/p3`)
 - **Depends on:** P2
 - **Effort:** 3–4 d (calendar, run in parallel)
 - **Branch:** `phase/P3`
@@ -20,12 +20,12 @@ Every lane fills in only the files listed for it. P1 already scaffolded and expo
 
 | Task | Field | Column type bound | Notable behaviour | Status |
 |---|---|---|---|---|
-| T3.1 | `TextInput` | text types (`String`, `Option<String>`) | `email()`, `password()`, `tel()`, `url()` variants; `prefix`/`suffix`; `max_length` hint | todo |
-| T3.2 | `Textarea` | text | `rows`, `autosize` | todo |
-| T3.3 | `Select` | any `T: Serialize + DeserializeOwned` | static `options([(value, label)])`, `searchable`, `multiple` for `Vec<T>` (JSON columns) | todo |
-| T3.4 | `Toggle` | `bool` | `on_label`/`off_label`, inline layout | todo |
-| T3.5 | `DateTimePicker` | `Timestamp`, `Option<Timestamp>`, `Date` | timezone display; `without_time()` for dates; ISO strings on the wire | todo |
-| T3.6 | `Select::relationship(Post::user_id, User::name)` (exists since P2; P3 adds the options endpoint and UI) | belongs-to key column | Server-side search endpoint `GET {panel}/{resource}/fields/{field}/options?search=` (new resource-oriented module `http/handlers/field_options.rs`, action `index`), preload the selected label, policy `view_any` on the related model | todo |
+| T3.1 | `TextInput` | text types (`String`, `Option<String>`) | `email()`, `password()`, `tel()`, `url()` variants; `prefix`/`suffix`; `max_length` hint | done |
+| T3.2 | `Textarea` | text | `rows`, `autosize` | done |
+| T3.3 | `Select` | any `T: Serialize + DeserializeOwned` | static `options([(value, label)])`, `searchable`, `multiple` for `Vec<T>` (JSON columns) | done |
+| T3.4 | `Toggle` | `bool` | `on_label`/`off_label`, inline layout | done |
+| T3.5 | `DateTimePicker` | `Timestamp`, `Option<Timestamp>`, `Date` | timezone display; `without_time()` for dates; ISO strings on the wire | done |
+| T3.6 | `Select::relationship(Post::user_id, User::name)` (exists since P2; P3 adds the options endpoint and UI) | belongs-to key column | Server-side search endpoint `GET {panel}/{resource}/fields/{field}/options?search=` (new resource-oriented module `http/handlers/field_options.rs`, action `index`), preload the selected label, policy `view_any` on the related model | done |
 
 T3.6 also owns `crates/halogen/src/http/handlers/field_options.rs` and the single route line in `routes.rs`.
 

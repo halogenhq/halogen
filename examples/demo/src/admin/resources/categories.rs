@@ -9,6 +9,7 @@ impl CategoryResource {
         form.schema((
             TextInput::new(Category::name).required().max_length(255),
             TextInput::new(Category::slug)
+                .prefix("/categories/")
                 .required()
                 .max_length(255)
                 .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")

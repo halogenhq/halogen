@@ -726,8 +726,9 @@ async fn forms_carry_their_defaults_and_client_hints(app: Application) -> larave
         .assert_inertia()
         .equals("resource.form.components.0.hiddenOn", json!(["edit"]))
         .equals("resource.form.components.1.maxLength", 255)
-        .equals("resource.form.components.3.component", "Toggle")
-        .equals("resource.form.components.3.default", false);
+        .equals("resource.form.components.2.default", "draft")
+        .equals("resource.form.components.5.component", "Toggle")
+        .equals("resource.form.components.5.default", false);
     app.get("/admin/users/create")
         .acting_as(&admin)
         .await
