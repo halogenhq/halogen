@@ -196,3 +196,41 @@ async fn an_update_checks_the_choice_against_the_parent(app: Application) -> lar
     update(None, rust.id).await.assert_redirect_to(&edited);
     Ok(())
 }
+
+#[laravel::test]
+async fn an_update_of_the_parent_alone_checks_the_kept_choice(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+    let Categories {
+        news, releases, tech, ..
+    } = categories().await?;
+    let post = create!(Post::factory() {
+        user: &author,
+        category_id: news.id,
+        subcategory_id: releases.id,
+    })
+    .await?;
+    let update = |category: i64| {
+        app.halogen()
+            .update::<PostResource>(
+                post.id,
+                json!({ "title": "Filed", "category_id": category.to_string() }),
+            )
+            .acting_as(&author)
+    };
+
+    // The post keeps Releases, which Tech doesn't offer.
+    update(tech.id)
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("subcategory_id", "The selected subcategory is invalid.")]);
+    app.assert_database_has(
+        "posts",
+        json!({ "id": post.id, "category_id": news.id, "subcategory_id": releases.id }),
+    )
+    .await;
+
+    update(news.id)
+        .await
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+    Ok(())
+}

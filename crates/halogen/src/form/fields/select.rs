@@ -333,9 +333,11 @@ impl<M: 'static> Form<M> {
 
     /// Checks that each select whose options depend on another field chooses among the options of
     /// that field's value: its value in `input`, the values that `operation` writes, or else on an
-    /// edit, in `record`, the record being edited. A select that the input doesn't write, or writes
-    /// no value, isn't checked, and neither is an edit that keeps both the choice and the parent that
-    /// `record` holds.
+    /// edit, in `record`, the record being edited. On an edit, a select that the input doesn't write
+    /// keeps the choice that `record` holds, which is checked too when the input changes the parent,
+    /// so that a category can't change under a subcategory of another. A select without a value
+    /// isn't checked, and neither is an edit that keeps both the choice and the parent that `record`
+    /// holds.
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field.
@@ -352,7 +354,10 @@ impl<M: 'static> Form<M> {
         let kept = |name: &str, value: &Value| stored(name).is_some_and(|stored| texts(stored) == texts(value));
         let mut errors = InvalidInput::new();
         for field in self.fields() {
-            let (Some(options), Some(value)) = (field.options_from(), input.get(field.name())) else {
+            let Some(options) = field.options_from() else {
+                continue;
+            };
+            let Some(value) = input.get(field.name()).or_else(|| stored(field.name())) else {
                 continue;
             };
             let chosen = texts(value);
@@ -692,6 +697,20 @@ mod tests {
         assert_eq!(
             dependent_errors(json!({ "country_id": 2, "city_id": "21" }), moved()).len(),
             1
+        );
+        // A choice that the input leaves out is kept, so it must fit a parent that the input changes.
+        assert!(dependent_errors(json!({ "country_id": 2 }), record()).is_empty());
+        assert!(dependent_errors(json!({ "country_id": 3 }), moved()).is_empty());
+        assert_eq!(
+            dependent_errors(json!({ "country_id": 1 }), record()),
+            ["The selected city id is invalid."]
+        );
+        assert!(
+            dependent_errors(
+                json!({ "country_id": 1 }),
+                Some(json!({ "country_id": 2, "city_id": null }))
+            )
+            .is_empty()
         );
     }
 
