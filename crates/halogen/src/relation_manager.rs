@@ -340,8 +340,8 @@ impl ManagerAction {
 /// link.
 pub const LINKED: &str = "records";
 
-/// An action of a relation manager's table header: [`CreateAction`](crate::action::CreateAction),
-/// [`AttachAction`](crate::action::AttachAction) or [`AssociateAction`](crate::action::AssociateAction).
+/// An action of a relation manager's table header: [`CreateAction`],
+/// [`AttachAction`] or [`AssociateAction`].
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't an action of a relation manager's header",
     label = "not a header action",
@@ -351,9 +351,9 @@ pub trait ManagerHeaderAction {
     const ACTION: ManagerAction;
 }
 
-/// An action of a relation manager's rows: [`EditAction`](crate::action::EditAction),
-/// [`DeleteAction`](crate::action::DeleteAction), [`DetachAction`](crate::action::DetachAction) or
-/// [`DissociateAction`](crate::action::DissociateAction).
+/// An action of a relation manager's rows: [`EditAction`],
+/// [`DeleteAction`], [`DetachAction`] or
+/// [`DissociateAction`].
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't an action of a relation manager's rows",
     label = "not a row action",
