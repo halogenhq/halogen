@@ -22,7 +22,7 @@ export function NavUser() {
     const { theme, setTheme } = useTheme();
     const initials = useInitials();
     if (!auth.user) return null;
-    const name = auth.user.name ?? auth.user.email ?? String(auth.user.id);
+    const { name, email } = auth.user;
 
     return (
         <SidebarMenu>
@@ -36,9 +36,7 @@ export function NavUser() {
                         </Avatar>
                         <div className="grid flex-1 text-left text-sm leading-tight">
                             <span className="truncate font-medium">{name}</span>
-                            {auth.user.email && (
-                                <span className="truncate text-xs text-muted-foreground">{auth.user.email}</span>
-                            )}
+                            {email && <span className="truncate text-xs text-muted-foreground">{email}</span>}
                         </div>
                         <ChevronsUpDownIcon className="ml-auto size-4" />
                     </DropdownMenuTrigger>
