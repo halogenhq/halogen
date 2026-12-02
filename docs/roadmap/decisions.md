@@ -118,7 +118,11 @@ They match or exceed Filament 6.x, and typed builders let Halogen enforce them a
 
 ### D8: Release gate
 
-Nothing is published to crates.io or npm, and nothing is pushed, until the must-v1 set (D16) is complete and verified. The local `v0.1.0` tag marks milestone M1. It is not a release; versions are set at release time.
+Nothing is published to crates.io or npm until the must-v1 set (D16) is complete and verified.
+
+The repository `halogenhq/halogen` is private until the launch, and all work lands through pull requests. Each phase branch is pushed, a PR is opened, CI must pass, and then the PR is merged into `main`.
+
+The local `v0.1.0` tag marks milestone M1. It is not a release, it is not pushed, and versions are set at release time.
 
 A first public impression is set by completeness.
 
