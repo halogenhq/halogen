@@ -881,3 +881,93 @@ async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Applica
         .has("record.created_at");
     Ok(())
 }
+
+#[laravel::test]
+async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let components = create
+        .prop("resource.form.components")
+        .and_then(Value::as_array)
+        .expect("the form's components");
+    let layout = |component: &str| {
+        components
+            .iter()
+            .find(|layout| layout["component"] == component)
+            .unwrap_or_else(|| panic!("the post form has no {component}"))
+    };
+    let children = |layout: &Value| -> Vec<String> {
+        layout["children"]
+            .as_array()
+            .expect("a layout's children")
+            .iter()
+            .map(|child| child["name"].as_str().expect("a field").to_owned())
+            .collect()
+    };
+    let section = layout("Section");
+    assert_eq!(section["heading"], "Publishing");
+    assert_eq!(section["description"], "When readers see the post.");
+    assert_eq!(section["collapsible"], true);
+    assert!(section.get("collapsed").is_none() && section.get("name").is_none());
+    assert_eq!(children(section), ["published", "published_at"]);
+    let grid = layout("Grid");
+    assert_eq!(grid["columns"], 2);
+    assert!(grid.get("columnSpan").is_none());
+    assert_eq!(children(grid), ["status", "tags"]);
+    assert_eq!(create.form_field("published")["component"], "Toggle");
+
+    // The fields inside layouts are validated and written like the form's own.
+    app.halogen()
+        .store::<PostResource>(json!({
+            "user_id": author.id,
+            "title": "Laid out",
+            "status": "review",
+            "tags": ["rust"],
+            "published": true,
+            "published_at": "2026-12-02T10:30:00Z",
+        }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Laid out")).await?.expect("created");
+    assert_eq!(
+        (post.status.as_str(), post.tags.0.clone()),
+        ("review", vec!["rust".to_owned()])
+    );
+    assert!(post.published);
+    let at: Timestamp = "2026-12-02T10:30:00Z".parse().expect("a valid timestamp");
+    assert_eq!(post.published_at, Some(at));
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let invalid = [
+        (json!({ "status": "archived" }), "status"),
+        (json!({ "published": "on" }), "published"),
+        (json!({ "published_at": "soon" }), "published_at"),
+    ];
+    for (mut input, name) in invalid {
+        input["title"] = json!("Laid out");
+        let rejected = app
+            .halogen()
+            .update::<PostResource>(post.id, input)
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await;
+        rejected.assert_redirect_back_with_errors(&[name]);
+        app.halogen()
+            .edit::<PostResource>(post.id)
+            .acting_as(&author)
+            .with_cookies_from(&rejected)
+            .await
+            .assert_halogen()
+            .has(&format!("errors.{name}"));
+    }
+    let post = Post::find_or_fail(post.id).await?;
+    assert_eq!((post.status.as_str(), post.published), ("review", true));
+    Ok(())
+}
