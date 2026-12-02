@@ -20,4 +20,5 @@ pub fn panel() -> Panel<User> {
         .resource(resources::CategoryResource::new())
         .resource(resources::AnnouncementResource::new())
         .resource(resources::MeetupResource::new())
+        .resource(resources::CommentResource::new())
 }
