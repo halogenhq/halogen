@@ -26,4 +26,15 @@ impl UnknownArgument {
     }
 }
 
+#[halogen::resource(model = Post, policy = PostPolicy, without_projection = true)]
+impl ValuedFlag {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+}
+
 fn main() {}

@@ -20,6 +20,9 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// `matching_keys`, `create` for `store`, `update` for `show` (which backs the edit page) and
 /// `update`, and `delete` for `destroy` and for each record of `destroy_many`. The relationship
 /// methods read the related models' records, which the panel authorizes with those models' resources.
+///
+/// The pages receive a projection of each record rather than the whole model: the attributes that
+/// [`index_attributes`] and [`edit_attributes`] name.
 pub trait Resource<U>: Send + Sync + 'static {
     fn slug(&self) -> &str;
     fn schema(&self) -> schema::Resource;
@@ -27,7 +30,8 @@ pub trait Resource<U>: Send + Sync + 'static {
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
 
-    /// The form's relationship selects: each one's field, with its related model's `TypeId`.
+    /// The relationships of the form's selects and of the table's filters: each one's foreign key
+    /// column, with its related model's `TypeId`. A select and a filter on one column share it.
     fn relationships(&self) -> Vec<(&'static str, TypeId)>;
 
     /// The options of the relationship select on `field`: at most
@@ -49,14 +53,15 @@ pub trait Resource<U>: Send + Sync + 'static {
 
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
-    /// The schema of the list page, with the options of each relationship filter.
-    fn index_schema<'a>(&'a self, user: &'a U) -> BoxFuture<'a, schema::Resource>;
-    fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Value>;
+    /// The schema of the list page. A relationship filter whose column is in `related`, the
+    /// relationships whose records the user may see, offers those records; any other offers none.
+    fn index_schema<'a>(&'a self, related: &'a [&'a str]) -> BoxFuture<'a, schema::Resource>;
+    fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, IndexRecords>;
 
     /// The route keys of the records that the query's search and filters match, at most `limit`
     /// of them, in key order. The sort and page are ignored.
     fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
-    fn show<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Value>;
+    fn show<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, EditRecord>;
     fn store<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, Value>;
     fn update<'a>(&'a self, user: &'a U, key: &'a str, input: Map<String, Value>) -> BoxFuture<'a, Value>;
     fn destroy<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()>;
@@ -65,6 +70,93 @@ pub trait Resource<U>: Send + Sync + 'static {
     /// Returns how many were deleted: invalid keys, missing records, records the policy denies and
     /// records whose delete fails are skipped.
     fn destroy_many<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, u64>;
+}
+
+/// What a user may do to a record, by the names the pages use: `update` and `delete`, when the
+/// policy allows them.
+pub type Abilities = Vec<&'static str>;
+
+/// A page of the list, which [`Resource::index`] returns.
+#[derive(Debug, Clone, PartialEq)]
+pub struct IndexRecords {
+    /// The paginator, as the framework serializes it, with each record projected.
+    pub records: Value,
+    /// What the user may do to each record of the page, by route key.
+    pub can: BTreeMap<String, Abilities>,
+}
+
+/// The record of the edit page, which [`Resource::show`] returns.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditRecord {
+    /// The record, projected.
+    pub record: Value,
+    /// What the user may do to the record.
+    pub can: Abilities,
+}
+
+/// The attributes that the list page receives of each record: its route key, its title and the
+/// table's columns.
+pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
+    let columns = schema.table.columns.iter().map(|column| column.name.clone());
+    unique(record_keys(schema).chain(columns))
+}
+
+/// The attributes that the edit page receives of the record: its route key, its title, the form's
+/// fields other than passwords, whose inputs start blank, and the attributes that its placeholders
+/// without content show.
+pub fn edit_attributes(schema: &schema::Resource) -> Vec<String> {
+    let mut fields = Vec::new();
+    for component in &schema.form.components {
+        form_attributes(&component.component, &component.props, &mut fields);
+    }
+    unique(record_keys(schema).chain(fields))
+}
+
+fn record_keys(schema: &schema::Resource) -> impl Iterator<Item = String> {
+    [
+        Some(schema.record_route_key_name.clone()),
+        schema.record_title_attribute.clone(),
+    ]
+    .into_iter()
+    .flatten()
+}
+
+/// The names of a form component's fields that the edit page shows a value of, and of its children's
+/// in a layout.
+fn form_attributes(component: &str, props: &Map<String, Value>, names: &mut Vec<String>) {
+    let shows_content = component == "Placeholder" && props.contains_key("content");
+    let is_password =
+        component == "Password" || (component == "TextInput" && props.get("type") == Some(&"password".into()));
+    if let (Some(Value::String(name)), false) = (props.get("name"), shows_content || is_password) {
+        names.push(name.clone());
+    }
+    for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
+        if let (Some(Value::String(component)), Some(props)) = (child.get("component"), child.as_object()) {
+            form_attributes(component, props, names);
+        }
+    }
+}
+
+fn unique(names: impl Iterator<Item = String>) -> Vec<String> {
+    let mut unique = Vec::new();
+    for name in names {
+        if !unique.contains(&name) {
+            unique.push(name);
+        }
+    }
+    unique
+}
+
+/// The attributes of `record`, the record as its model serializes it, that are named `names`. An
+/// attribute that the model doesn't serialize, such as a `#[serde(skip)]` secret, is left out.
+pub fn project(record: Value, names: &[String]) -> Map<String, Value> {
+    let Value::Object(mut record) = record else {
+        return Map::new();
+    };
+    names
+        .iter()
+        .filter_map(|name| record.remove(name).map(|value| (name.clone(), value)))
+        .collect()
 }
 
 /// The names a resource shows for its model, derived from the model's name as Filament does: the
@@ -276,6 +368,73 @@ mod tests {
         assert_eq!(decode_key::<String>(&json!("news")), Some("news".to_owned()));
         assert_eq!(decode_key::<i64>(&json!(null)), None);
         assert_eq!(decode_key::<i64>(&json!("x")), None);
+    }
+
+    fn post_schema(record_title_attribute: Option<&str>) -> schema::Resource {
+        use crate::form::{Form, Grid, Placeholder, TextInput, Textarea};
+        use crate::model_column::fixtures::Post;
+        use crate::table::{Table, TextColumn};
+
+        let form = Form::<Post>::new().schema((
+            TextInput::new(Post::TITLE),
+            Grid::new().schema((Textarea::new(Post::BODY), Placeholder::new("created_at"))),
+            Placeholder::new("notice").content("Shown as it is."),
+        ));
+        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE), TextColumn::new(Post::ID)));
+        schema::Resource {
+            v: schema::Version,
+            slug: "posts".into(),
+            model_label: "post".into(),
+            plural_model_label: "posts".into(),
+            navigation_label: "Posts".into(),
+            navigation_icon: None,
+            record_route_key_name: "id".into(),
+            record_title_attribute: record_title_attribute.map(Into::into),
+            form: form.to_schema(),
+            table: table.to_schema(),
+        }
+    }
+
+    #[test]
+    fn the_list_receives_the_key_the_title_and_the_table_columns() {
+        assert_eq!(index_attributes(&post_schema(None)), ["id", "title"]);
+        assert_eq!(index_attributes(&post_schema(Some("slug"))), ["id", "slug", "title"]);
+    }
+
+    #[test]
+    fn the_edit_page_receives_the_form_fields_and_what_placeholders_show() {
+        assert_eq!(
+            edit_attributes(&post_schema(Some("title"))),
+            ["id", "title", "body", "created_at"]
+        );
+    }
+
+    #[test]
+    fn the_edit_page_receives_no_password() {
+        use crate::form::{Form, Grid, Operation, Password, TextInput};
+        use crate::model_column::fixtures::Post;
+
+        let mut schema = post_schema(None);
+        schema.form = Form::<Post>::new()
+            .schema((
+                TextInput::new(Post::TITLE).password(),
+                Grid::new().schema((Password::new(Post::SECRET).visible_on(Operation::Edit),)),
+            ))
+            .to_schema();
+        assert_eq!(edit_attributes(&schema), ["id"]);
+    }
+
+    #[test]
+    fn a_projection_keeps_only_what_the_model_serializes() {
+        use serde_json::json;
+
+        let names: Vec<String> = ["id", "title", "secret"].map(String::from).into();
+        let record = json!({ "id": 1, "title": "Hello", "api_token": "x" });
+        assert_eq!(
+            Value::Object(project(record, &names)),
+            json!({ "id": 1, "title": "Hello" })
+        );
+        assert!(project(Value::Null, &names).is_empty());
     }
 
     #[test]

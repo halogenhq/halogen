@@ -35,7 +35,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     };
 
     let Args {
-        model, policy, user, ..
+        model,
+        policy,
+        user,
+        without_projection,
+        ..
     } = &args;
     let model_name = &model.segments.last().expect("a path has a segment").ident;
     let function = |name: &str| {
@@ -96,24 +100,27 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
-    // Each relationship filter offers the related model's records, labelled by its title column.
+    // Each relationship filter offers the related model's records, labelled by its title column, to
+    // the users who may see them, and no options to the others.
     let filter_relationship_options = table_relationships.iter().map(|Relationship { key, related, title }| {
         quote_spanned!(related.span()=>
             {
                 let key = ::laravel::model::Column::name(&ResourceModel::#key);
-                let title = ::laravel::model::Column::name(&#related::#title);
-                let meta = <#related as ::laravel::model::Model>::META;
-                let records = #related::query()
-                    .order_by(::laravel::db::col(::std::format!("{}.{title}", meta.table)).order(::laravel::db::Direction::Asc))
-                    .limit(::halogen::table::MAX_RELATIONSHIP_OPTIONS)
-                    .get()
-                    .await?;
                 let mut options = Map::new();
-                for record in &records {
-                    let record = ::halogen::json::to_value(record)?;
-                    if let ::core::option::Option::Some(value) = ::halogen::table::option_text(&record[meta.key.name()]) {
-                        let label = ::halogen::table::option_text(&record[title]).unwrap_or_default();
-                        options.insert(value, Value::String(label));
+                if related.contains(&key) {
+                    let title = ::laravel::model::Column::name(&#related::#title);
+                    let meta = <#related as ::laravel::model::Model>::META;
+                    let records = #related::query()
+                        .order_by(::laravel::db::col(::std::format!("{}.{title}", meta.table)).order(::laravel::db::Direction::Asc))
+                        .limit(::halogen::table::MAX_RELATIONSHIP_OPTIONS)
+                        .get()
+                        .await?;
+                    for record in &records {
+                        let record = ::halogen::json::to_value(record)?;
+                        if let ::core::option::Option::Some(value) = ::halogen::table::option_text(&record[meta.key.name()]) {
+                            let label = ::halogen::table::option_text(&record[title]).unwrap_or_default();
+                            options.insert(value, Value::String(label));
+                        }
                     }
                 }
                 self.table.fill_relationship_options(&mut schema.table, key, options);
@@ -121,7 +128,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
-    let relationship_types = relationships.iter().map(|Relationship { key, related, .. }| {
+    // A select and a filter on one column share its relationship, which the panel authorizes once.
+    let mut all_relationships: Vec<&Relationship> = relationships.iter().collect();
+    for relationship in &table_relationships {
+        if !all_relationships.iter().any(|known| known.key == relationship.key) {
+            all_relationships.push(relationship);
+        }
+    }
+    let relationship_types = all_relationships.iter().map(|Relationship { key, related, .. }| {
         quote_spanned!(related.span()=>
             (::laravel::model::Column::name(&ResourceModel::#key), ::core::any::TypeId::of::<#related>())
         )
@@ -176,6 +190,17 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
+    // The pages receive the attributes they show, picked from the record as its model serializes
+    // it, so that the model's `#[serde(skip)]` and custom serializers still keep secrets out.
+    let projected = if *without_projection {
+        quote!({
+            let _ = names;
+            to_json(record)
+        })
+    } else {
+        quote!({ ::core::result::Result::Ok(Value::Object(::halogen::project(to_json(record)?, names))) })
+    };
+
     let labels = labels(&args, &model_name.to_string());
     let navigation_icon = option(&args.navigation_icon);
     let record_title_attribute = option(&args.record_title_attribute);
@@ -209,6 +234,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             form: ::halogen::form::Form<#model>,
             table: ::halogen::table::Table<#model>,
             labels: ::halogen::Labels,
+            index_attributes: ::std::vec::Vec<::std::string::String>,
+            edit_attributes: ::std::vec::Vec<::std::string::String>,
         }
 
         impl ::core::default::Default for #resource {
@@ -273,11 +300,17 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             );
                         }
                     }
-                    Self {
+                    let mut resource = Self {
                         form,
                         table,
                         labels: #labels,
-                    }
+                        index_attributes: ::std::vec::Vec::new(),
+                        edit_attributes: ::std::vec::Vec::new(),
+                    };
+                    let schema = ::halogen::Resource::<#user>::schema(&resource);
+                    resource.index_attributes = ::halogen::index_attributes(&schema);
+                    resource.edit_attributes = ::halogen::edit_attributes(&schema);
+                    resource
                 }
             }
 
@@ -333,7 +366,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             async fn paginate(
                 table: &::halogen::table::Table<ResourceModel>,
                 query: ::halogen::TableQuery,
-            ) -> ::laravel::Result<Value> {
+                user: &#user,
+                attributes: &[::std::string::String],
+            ) -> ::laravel::Result<::halogen::IndexRecords> {
                 let mut builder = filtered(table, &query);
                 let sortable = table.sortable_columns();
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
@@ -354,21 +389,29 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     builder = builder.order_by(column(key).order(direction));
                 }
                 let per_page = table.per_page(query.per_page);
+                // The framework serializes the paginator, around the projected records.
                 match table.pagination_mode() {
                     ::halogen::table::PaginationMode::Default => {
-                        let page = numbered_page(&builder, per_page, query.page).await?;
-                        match (page["current_page"].as_u64(), page["last_page"].as_u64()) {
-                            (::core::option::Option::Some(current), ::core::option::Option::Some(last))
-                                if current > last =>
-                            {
-                                numbered_page(&builder, per_page, ::core::option::Option::Some(last)).await
-                            }
-                            _ => ::core::result::Result::Ok(page),
+                        let mut page = numbered_page(&builder, per_page, query.page).await?;
+                        if page.current_page() > page.last_page() {
+                            page = numbered_page(&builder, per_page, ::core::option::Option::Some(page.last_page())).await?;
                         }
+                        let (rows, can) = rows(user, page.items(), attributes).await?;
+                        let mut rows = rows.into_iter();
+                        ::core::result::Result::Ok(::halogen::IndexRecords {
+                            records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
+                            can,
+                        })
                     }
-                    ::halogen::table::PaginationMode::Cursor => ::core::result::Result::Ok(
-                        ::halogen::json::to_value(builder.cursor_paginate(per_page).await?)?,
-                    ),
+                    ::halogen::table::PaginationMode::Cursor => {
+                        let page = cursor_page(builder, per_page).await?;
+                        let (rows, can) = rows(user, page.items(), attributes).await?;
+                        let mut rows = rows.into_iter();
+                        ::core::result::Result::Ok(::halogen::IndexRecords {
+                            records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
+                            can,
+                        })
+                    }
                 }
             }
 
@@ -376,8 +419,49 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 builder: &::laravel::db::Builder<ResourceModel>,
                 per_page: u64,
                 page: ::core::option::Option<u64>,
-            ) -> ::laravel::Result<Value> {
-                ::core::result::Result::Ok(::halogen::json::to_value(builder.paginate(per_page).page(page).await?)?)
+            ) -> ::laravel::Result<::laravel::pagination::Paginator<ResourceModel>> {
+                builder.paginate(per_page).page(page).await
+            }
+
+            async fn cursor_page(
+                builder: ::laravel::db::Builder<ResourceModel>,
+                per_page: u64,
+            ) -> ::laravel::Result<::laravel::pagination::CursorPaginator<ResourceModel>> {
+                builder.cursor_paginate(per_page).await
+            }
+
+            /// The records of a page, projected to `attributes`, and what the user may do to each,
+            /// by route key.
+            async fn rows(
+                user: &#user,
+                records: &[ResourceModel],
+                attributes: &[::std::string::String],
+            ) -> ::laravel::Result<(
+                ::std::vec::Vec<Value>,
+                ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
+            )> {
+                let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                let mut rows = ::std::vec::Vec::with_capacity(records.len());
+                let mut can = ::std::collections::BTreeMap::new();
+                for record in records {
+                    let row = projected(record, attributes)?;
+                    let key = ::halogen::table::option_text(&row[route_key]).ok_or_else(|| ::laravel::abort(500))?;
+                    can.insert(key, abilities(user, record).await?);
+                    rows.push(row);
+                }
+                ::core::result::Result::Ok((rows, can))
+            }
+
+            /// What the user may do to the record: `update` and `delete`, as the policy allows.
+            async fn abilities(user: &#user, record: &ResourceModel) -> ::laravel::Result<::halogen::Abilities> {
+                let mut can = ::std::vec::Vec::new();
+                if check_record(#update_ability, user, record).await?.allowed() {
+                    can.push("update");
+                }
+                if check_record(#delete_ability, user, record).await?.allowed() {
+                    can.push("delete");
+                }
+                ::core::result::Result::Ok(can)
             }
 
             /// Inserts the record that a create's input describes, through the model's setters,
@@ -404,6 +488,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
                 ::core::result::Result::Ok(::halogen::json::to_value(record)?)
             }
+
+            /// The record as a page receives it: its attributes named `names`.
+            fn projected(record: &ResourceModel, names: &[::std::string::String]) -> ::laravel::Result<Value> #projected
 
             /// The records' route keys, as URLs and the bulk delete name them.
             fn route_keys(
@@ -640,16 +727,19 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     &'a self,
                     user: &'a #user,
                     query: ::halogen::TableQuery,
-                ) -> ::halogen::BoxFuture<'a, Value> {
+                ) -> ::halogen::BoxFuture<'a, ::halogen::IndexRecords> {
                     ::std::boxed::Box::pin(async move {
                         check(#view_any, user).await?.authorize()?;
-                        paginate(&self.table, query).await
+                        paginate(&self.table, query, user, &self.index_attributes).await
                     })
                 }
 
-                fn index_schema<'a>(&'a self, user: &'a #user) -> ::halogen::BoxFuture<'a, ::halogen::schema::Resource> {
+                fn index_schema<'a>(
+                    &'a self,
+                    related: &'a [&'a str],
+                ) -> ::halogen::BoxFuture<'a, ::halogen::schema::Resource> {
                     ::std::boxed::Box::pin(async move {
-                        let _ = user;
+                        let _ = related;
                         #[allow(unused_mut)]
                         let mut schema = ::halogen::Resource::<#user>::schema(self);
                         #(#filter_relationship_options)*
@@ -675,11 +765,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     })
                 }
 
-                fn show<'a>(&'a self, user: &'a #user, key: &'a str) -> ::halogen::BoxFuture<'a, Value> {
+                fn show<'a>(&'a self, user: &'a #user, key: &'a str) -> ::halogen::BoxFuture<'a, ::halogen::EditRecord> {
                     ::std::boxed::Box::pin(async move {
                         let record = find(key).await?;
                         check_record(#update_ability, user, &record).await?.authorize()?;
-                        to_json(&record)
+                        ::core::result::Result::Ok(::halogen::EditRecord {
+                            record: projected(&record, &self.edit_attributes)?,
+                            can: abilities(user, &record).await?,
+                        })
                     })
                 }
 

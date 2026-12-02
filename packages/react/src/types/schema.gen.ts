@@ -12,6 +12,16 @@ export type Panel = { path: string, brand: string, loginField: string,
 navigation: Array<Resource>, };
 
 /**
+ * The signed-in user that every page shares as `auth.user`. It carries only what the panel shows,
+ * never the whole model, since page props live on in the browser's history.
+ */
+export type PanelUser = {
+/**
+ * The ID that the session stores.
+ */
+id: number | string, name: string, email: string | null, avatarUrl: string | null, };
+
+/**
  * A model managed by a panel.
  */
 export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabel: string, navigationLabel: string, navigationIcon?: string | null, recordRouteKeyName: string, recordTitleAttribute?: string | null, form: Form, table: Table, };

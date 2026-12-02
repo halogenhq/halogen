@@ -6,7 +6,7 @@ mod models {
 }
 
 use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{SelectFilter, Table, TextColumn};
 use halogen::Resource;
 use laravel::validation::{Rule, Rules};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
@@ -90,6 +90,20 @@ impl ArticleResource {
     }
 }
 
+/// Whole records for the pages, and a relationship that only a filter has.
+#[halogen::resource(model = Post, policy = PostPolicy, without_projection)]
+impl WholePostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+            .columns((TextColumn::new(Post::title),))
+            .filters((SelectFilter::relationship(Post::user_id, User::name),))
+    }
+}
+
 /// A column the macro can't see, which the resource couldn't save.
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl IndirectResource {
@@ -133,6 +147,10 @@ fn main() {
         [("user_id", std::any::TypeId::of::<User>())]
     );
     assert!(Resource::<User>::relationships(&categories).is_empty());
+    assert_eq!(
+        Resource::<User>::relationships(&WholePostResource::new()),
+        [("user_id", std::any::TypeId::of::<User>())]
+    );
 
     let articles = ArticleResource::default();
     let schema = Resource::<User>::schema(&articles);

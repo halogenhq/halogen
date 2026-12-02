@@ -14,6 +14,12 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    /// The model serializes it, but neither the users table nor the form shows it, so the panel's
+    /// pages never receive it.
+    pub api_token: Option<String>,
+    /// A secret the model never serializes, which the user form sets through a password input.
+    #[serde(skip)]
+    pub recovery_code: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
