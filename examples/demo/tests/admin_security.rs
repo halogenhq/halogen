@@ -49,8 +49,8 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     edit.equals("record.name", "Tess").missing("record.api_token");
     assert_eq!(
         attributes(edit.prop("record")),
-        ["email", "id", "name"],
-        "the form's fields, without the passwords"
+        ["email", "id", "name", "version"],
+        "the form's fields, without the passwords, and the record's version"
     );
 
     let post = create!(Post::factory() { user: &admin, title: "Hello", body: "Long text" }).await?;

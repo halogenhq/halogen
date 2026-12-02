@@ -1,4 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
+import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormRenderer } from '@/components/form-renderer';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
@@ -12,7 +13,11 @@ type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: Recor
 /** The name of the submit button that creates the record and returns to a blank create form. */
 const ANOTHER = 'another';
 
-/** The create form, or with a `record`, the edit form, which submits the form store's values as JSON. */
+/**
+ * The create form, or with a `record`, the edit form, which submits the form store's values as JSON. An edit that
+ * another save overtook asks which values to keep where both changed a field, in a dialog that renders in a portal
+ * outside the form element.
+ */
 export function ResourceForm({ resource, record, optionLabels }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
@@ -55,6 +60,13 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
                     </Button>
                 </div>
             </FieldGroup>
+            {store.conflicts.length > 0 && (
+                <ConflictDialog
+                    conflicts={store.conflicts}
+                    onResolve={store.resolveConflicts}
+                    onDismiss={store.dismissConflicts}
+                />
+            )}
         </form>
     );
 }

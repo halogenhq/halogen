@@ -48,4 +48,15 @@ impl TextView {
     }
 }
 
+#[halogen::resource(model = Post, policy = PostPolicy, version = Post::user_id, without_version_check)]
+impl UncheckedVersion {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+}
+
 fn main() {}

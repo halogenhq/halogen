@@ -116,6 +116,106 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         None => quote!(database_transactions),
     };
 
+    // D24: the version token's column, its value, and the check of the version a save sends back.
+    let version_check = !args.without_version_check;
+    let version_column = match &args.version {
+        Some(column) => quote_spanned!(column.span()=> {
+            let column: ::laravel::model::Column<ResourceModel, _> = #column;
+            ::core::option::Option::Some(::laravel::model::Column::name(&column))
+        }),
+        None => quote!(
+            <ResourceModel as ::laravel::model::Model>::META
+                .updated_at
+                .map(|stamp| stamp.name)
+        ),
+    };
+    // A version column counts the saves, so each one increments it.
+    let increment_version = match &args.version {
+        Some(column) => quote_spanned!(column.span()=> let update = update.increment(#column, 1);),
+        None => TokenStream::new(),
+    };
+    let add_version = version_check.then(|| {
+        quote! {
+            let version = version_of(model, &record);
+            if let Value::Object(record) = &mut record {
+                record.insert(::std::string::String::from("version"), version);
+            }
+        }
+    });
+    let take_version = version_check.then(|| {
+        quote! {
+            let mut input = input;
+            let version = input.remove("version");
+        }
+    });
+    let check_version = version_check.then(|| {
+        quote! {
+            // Inside the write's transaction, the row stays locked until it ends, so that no other
+            // save comes between the check and the write.
+            if let ::core::option::Option::Some(version) = &version {
+                record = find_locked(user, key).await?;
+                let theirs = edit_record(self, &record)?;
+                let current = version_of(&record, &theirs);
+                if current != *version {
+                    let Value::Object(theirs) = theirs else {
+                        return ::core::result::Result::Err(::laravel::abort(500));
+                    };
+                    return ::core::result::Result::Ok(::halogen::Update::Conflict(::halogen::schema::Conflict {
+                        theirs,
+                        version: current,
+                    }));
+                }
+            }
+        }
+    });
+    let version_fns = version_check.then(|| {
+        quote! {
+            /// The record's version token (D24), from its version column or `updated_at`, or else
+            /// from `projected`, its edit record.
+            fn version_of(model: &ResourceModel, projected: &Value) -> Value {
+                let name: ::core::option::Option<&str> = #version_column;
+                let column = name
+                    .and_then(|name| {
+                        <ResourceModel as ::laravel::model::Model>::META.columns.iter().find(|column| column.name == name)
+                    })
+                    .and_then(|column| token((column.value)(model)));
+                ::halogen::version_token(column, projected)
+            }
+
+            /// A version column's value as a token: an integer, or a time as text.
+            fn token(value: ::laravel::db::Value<'_>) -> ::core::option::Option<Value> {
+                use ::laravel::db::Value as Db;
+                ::core::option::Option::Some(match value {
+                    Db::SmallInteger(::core::option::Option::Some(value)) => value.into(),
+                    Db::Integer(::core::option::Option::Some(value)) => value.into(),
+                    Db::BigInteger(::core::option::Option::Some(value)) => value.into(),
+                    Db::UnsignedInteger(::core::option::Option::Some(value)) => value.into(),
+                    Db::Timestamp(::core::option::Option::Some(value)) => Value::String(value.to_string()),
+                    Db::DateTime(::core::option::Option::Some(value)) => Value::String(value.to_string()),
+                    _ => return ::core::option::Option::None,
+                })
+            }
+
+            /// The record of `find`, locked until the transaction ends.
+            async fn find_locked(user: &#user, key: &str) -> ::laravel::Result<ResourceModel> {
+                let key = ::halogen::parse_key::<RouteKey>(key)?;
+                first(by_route_key(user, key).lock_for_update())
+                    .await?
+                    .ok_or_else(|| ::laravel::abort(404))
+            }
+        }
+    });
+    let assert_no_version_field = version_check.then(|| {
+        quote! {
+            ::core::assert!(
+                form.fields().all(|field| field.name() != "version"),
+                "{} can't show a field named `version`: the edit page's record holds the record's version there. Add \
+                 `without_version_check` to `#[halogen::resource]`",
+                ::core::stringify!(#resource),
+            );
+        }
+    });
+
     let BoundColumns { columns, relationships } = bound_columns(model, form);
     let BoundColumns {
         columns: table_columns,
@@ -335,6 +435,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             field.name(),
                         );
                     }
+                    #assert_no_version_field
                     if let ::core::result::Result::Err(error) = form.check(&required()) {
                         ::core::panic!("{}: {error}", ::core::stringify!(#resource));
                     }
@@ -552,12 +653,140 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 form: ::halogen::form::FormInput,
             ) -> ::laravel::Result<()> {
                 #update
+                #increment_version
                 update.await?;
                 ::core::result::Result::Ok(())
             }
 
-            async fn delete_record(record: ResourceModel) -> ::laravel::Result<()> {
-                record.delete().await
+            /// Deletes the record, and dispatches `RecordDeleted`.
+            async fn delete_record(resource: &#resource, user: &#user, record: ResourceModel) -> ::laravel::Result<()> {
+                let changes = changes(::core::option::Option::Some(&record), ::core::option::Option::None)?;
+                let key = key_value(&record)?;
+                record.delete().await?;
+                let (panel, actor) = ::halogen::events::origin(user)?;
+                ::laravel::event::dispatch(::halogen::events::RecordDeleted {
+                    panel,
+                    resource: resource.labels.slug.clone(),
+                    key,
+                    actor,
+                    changes,
+                })
+                .await
+            }
+
+            /// The record's key, as the write events carry it.
+            fn key_value(record: &ResourceModel) -> ::laravel::Result<Value> {
+                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                ::core::result::Result::Ok(to_json(record)?[key].clone())
+            }
+
+            // D25: a write event masks the values of the columns whose type keeps them secret.
+            struct Mask<T>(::laravel::model::Column<ResourceModel, T>);
+
+            trait Secret {
+                fn is_masked(&self) -> bool;
+            }
+
+            impl Secret for Mask<::laravel::hash::PasswordHash> {
+                fn is_masked(&self) -> bool {
+                    true
+                }
+            }
+
+            impl Secret for Mask<::core::option::Option<::laravel::hash::PasswordHash>> {
+                fn is_masked(&self) -> bool {
+                    true
+                }
+            }
+
+            impl<T> Secret for Mask<::laravel::crypt::Encrypted<T>> {
+                fn is_masked(&self) -> bool {
+                    true
+                }
+            }
+
+            impl<T> Secret for Mask<::core::option::Option<::laravel::crypt::Encrypted<T>>> {
+                fn is_masked(&self) -> bool {
+                    true
+                }
+            }
+
+            trait Plain {
+                fn is_masked(&self) -> bool;
+            }
+
+            impl<T> Plain for &Mask<T> {
+                fn is_masked(&self) -> bool {
+                    false
+                }
+            }
+
+            /// What a write changed in the columns of the form's fields, from the record `before` to
+            /// the record `after`: every column on a create or a delete, and those whose value
+            /// changed on an update. A secret column's value is masked, as is the value of a column
+            /// that the model doesn't serialize.
+            fn changes(
+                before: ::core::option::Option<&ResourceModel>,
+                after: ::core::option::Option<&ResourceModel>,
+            ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
+                let fields: &[(&str, bool)] = &[
+                    #((::laravel::model::Column::name(&ResourceModel::#columns), (&Mask(ResourceModel::#columns)).is_masked()),)*
+                ];
+                let json = |record: ::core::option::Option<&ResourceModel>| match record {
+                    ::core::option::Option::Some(record) => to_json(record),
+                    ::core::option::Option::None => ::core::result::Result::Ok(Value::Null),
+                };
+                let (old, new) = (json(before)?, json(after)?);
+                let mut changes = ::std::vec::Vec::new();
+                for &(name, masked) in fields {
+                    let ::core::option::Option::Some(column) =
+                        <ResourceModel as ::laravel::model::Model>::META.columns.iter().find(|column| column.name == name)
+                    else {
+                        continue;
+                    };
+                    let (old_value, new_value) = (before.map(column.value), after.map(column.value));
+                    if before.is_some() && after.is_some() && old_value == new_value {
+                        continue;
+                    }
+                    let shown = |json: &Value, value: ::core::option::Option<::laravel::db::Value<'_>>| match value {
+                        ::core::option::Option::Some(value) if !is_null(&value) => match json.get(name) {
+                            ::core::option::Option::Some(json) if !masked => json.clone(),
+                            _ => Value::String(::halogen::events::MASKED.into()),
+                        },
+                        _ => Value::Null,
+                    };
+                    changes.push(::halogen::events::FieldChange {
+                        field: name.into(),
+                        old: shown(&old, old_value),
+                        new: shown(&new, new_value),
+                    });
+                }
+                ::core::result::Result::Ok(changes)
+            }
+
+            fn is_null(value: &::laravel::db::Value<'_>) -> bool {
+                use ::laravel::db::Value as Db;
+                ::core::matches!(
+                    value,
+                    Db::Boolean(::core::option::Option::None)
+                        | Db::SmallInteger(::core::option::Option::None)
+                        | Db::Integer(::core::option::Option::None)
+                        | Db::BigInteger(::core::option::Option::None)
+                        | Db::UnsignedInteger(::core::option::Option::None)
+                        | Db::Real(::core::option::Option::None)
+                        | Db::Double(::core::option::Option::None)
+                        | Db::Text(::core::option::Option::None)
+                        | Db::Binary(::core::option::Option::None)
+                        | Db::Date(::core::option::Option::None)
+                        | Db::Time(::core::option::Option::None)
+                        | Db::DateTime(::core::option::Option::None)
+                        | Db::Timestamp(::core::option::Option::None)
+                        | Db::Decimal(::core::option::Option::None)
+                        | Db::Json(::core::option::Option::None)
+                        | Db::Uuid(::core::option::Option::None)
+                        | Db::Ulid(::core::option::Option::None)
+                        | Db::Vector(::core::option::Option::None)
+                )
             }
 
             /// Runs `write` in a transaction on the model's connection when `enabled`, so that the
@@ -577,25 +806,33 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 connection.transaction(async |_| write().await).await
             }
 
-            /// The record of the edit or View page: the record, projected, with the values of the
-            /// entries that `operation`'s page shows.
+            /// The record of the edit or View page: the record, projected, with its version and the
+            /// values of the entries that `operation`'s page shows.
             fn form_record(
                 resource: &#resource,
                 model: &ResourceModel,
                 operation: ::halogen::form::Operation,
                 can: ::halogen::Abilities,
             ) -> ::laravel::Result<::halogen::FormRecord> {
-                let record = to_json(model)?;
-                let entries = match &record {
-                    Value::Object(attributes) => resource.form.entry_states(operation, model, attributes),
+                let entries = match to_json(model)? {
+                    Value::Object(attributes) => resource.form.entry_states(operation, model, &attributes),
                     _ => Map::new(),
                 };
-                let mut record = #edit_record_of;
+                let mut record = edit_record(resource, model)?;
+                #add_version
                 if let Value::Object(record) = &mut record {
                     record.extend(entries);
                 }
                 ::core::result::Result::Ok(::halogen::FormRecord { record, can })
             }
+
+            /// The record, projected to the attributes that the edit and View pages show.
+            fn edit_record(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<Value> {
+                let record = to_json(model)?;
+                ::core::result::Result::Ok(#edit_record_of)
+            }
+
+            #version_fns
 
             fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
                 ::core::result::Result::Ok(::halogen::json::to_value(record)?)
@@ -645,8 +882,19 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 user: &#user,
                 key: RouteKey,
             ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
+                first(by_route_key(user, key)).await
+            }
+
+            /// The record of the user's scope whose route key is `key`.
+            fn by_route_key(user: &#user, key: RouteKey) -> ::laravel::db::Builder<ResourceModel> {
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                scoped(user).filter(column(route_key).eq(key)).first().await
+                scoped(user).filter(column(route_key).eq(key))
+            }
+
+            async fn first(
+                query: ::laravel::db::Builder<ResourceModel>,
+            ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
+                query.first().await
             }
 
             /// The columns that a create must set.
@@ -982,6 +1230,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             .await?;
                             #before_create
                             let record = create_record(form).await?;
+                            let (panel, actor) = ::halogen::events::origin(user)?;
+                            ::laravel::event::dispatch(::halogen::events::RecordCreated {
+                                panel,
+                                resource: self.labels.slug.clone(),
+                                key: key_value(&record)?,
+                                actor,
+                                changes: changes(::core::option::Option::None, ::core::option::Option::Some(&record))?,
+                            })
+                            .await?;
                             #after_create
                             saved(user, &record).await
                         })
@@ -995,11 +1252,13 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     key: &'a str,
                     input: Map<String, Value>,
                     database_transactions: bool,
-                ) -> ::halogen::BoxFuture<'a, ::halogen::SavedRecord> {
+                ) -> ::halogen::BoxFuture<'a, ::halogen::Update> {
                     ::std::boxed::Box::pin(async move {
+                        #take_version
                         let mut record = find(user, key).await?;
                         check_record(#update_ability, user, &record).await?.authorize()?;
                         transaction(#database_transactions, async || {
+                            #check_version
                             let form = validate(
                                 &self.form,
                                 ::halogen::form::Operation::Edit,
@@ -1009,9 +1268,23 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             )
                             .await?;
                             #before_save
+                            // Called as a function, so that a struct that isn't a model stays one error.
+                            let before = ::core::clone::Clone::clone(&record);
                             update_record(&mut record, form).await?;
+                            let changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
+                            if !changes.is_empty() {
+                                let (panel, actor) = ::halogen::events::origin(user)?;
+                                ::laravel::event::dispatch(::halogen::events::RecordUpdated {
+                                    panel,
+                                    resource: self.labels.slug.clone(),
+                                    key: key_value(&record)?,
+                                    actor,
+                                    changes,
+                                })
+                                .await?;
+                            }
                             #after_save
-                            saved(user, &record).await
+                            ::core::result::Result::Ok(::halogen::Update::Saved(saved(user, &record).await?))
                         })
                         .await
                     })
@@ -1026,7 +1299,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     ::std::boxed::Box::pin(async move {
                         let record = find(user, key).await?;
                         check_record(#delete_ability, user, &record).await?.authorize()?;
-                        transaction(#database_transactions, async || delete_record(record).await).await
+                        transaction(#database_transactions, async || delete_record(self, user, record).await).await
                     })
                 }
 
@@ -1049,7 +1322,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             // A delete that fails, such as on a foreign key that restricts it, skips
                             // the record, so that the summary still tells what the others did.
                             if check_record(#delete_ability, user, &record).await?.allowed()
-                                && transaction(enabled, async || delete_record(record).await).await.is_ok()
+                                && transaction(enabled, async || delete_record(self, user, record).await).await.is_ok()
                             {
                                 deleted += 1;
                             }

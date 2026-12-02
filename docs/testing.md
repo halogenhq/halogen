@@ -242,6 +242,42 @@ let options = app
 assert_eq!(options, json!([{ "value": ann.id.to_string(), "label": "Ann" }]));
 ```
 
+## Write events
+
+Each create, update and delete dispatches `RecordCreated`, `RecordUpdated` or `RecordDeleted` from `halogen::events`. Record them with the framework's event fake, and assert on them with `assert_write_event`:
+
+```rust
+use halogen::events::RecordUpdated;
+use laravel::event;
+
+let events = event::fake();
+app.halogen()
+    .update::<PostResource>(post.id, json!({ "title": "New" }))
+    .acting_as(&author)
+    .await
+    .assert_redirect();
+assert_write_event::<RecordUpdated>(&events, |event| {
+    event.actor == json!(author.id) && event.change("title").is_some_and(|change| change.new == "New")
+});
+```
+
+Inside the panel's transaction, the fake records an event when the transaction commits, so a write that a hook rolled back records none.
+
+## Stale saves
+
+The edit page's record carries its version, `record.version`. An update that sends a version the record has moved past writes nothing and goes back with a `conflict` flash:
+
+```rust
+app.halogen()
+    .update::<PostResource>(post.id, json!({ "title": "Mine", "version": opened }))
+    .acting_as(&author)
+    .from(&edit)
+    .follow_redirects()
+    .await
+    .assert_halogen()
+    .flash("conflict.theirs.title", "Theirs");
+```
+
 ## Reference
 
 `app.halogen()` returns a `TestPanel`. Its requests, with the URLs they send to for `PostResource` on a panel at `/admin`:
@@ -261,4 +297,4 @@ assert_eq!(options, json!([{ "value": ann.id.to_string(), "label": "Ann" }]));
 
 `search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`) and `SubmitsHalogenForms` (`request.submitted_from(page)`).
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`) and `SubmitsHalogenForms` (`request.submitted_from(page)`). The prelude also brings `assert_write_event`.

@@ -36,18 +36,24 @@
 //! }
 //! ```
 
+mod events;
 mod page;
 mod panel;
 
 use laravel::Application;
 use laravel::testing::{TestRequest, TestResponse};
 
+pub use self::events::assert_write_event;
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::TestPanel;
 
-/// The traits that give an `Application`, a `TestRequest` and a `TestResponse` their Halogen methods.
+/// The traits that give an `Application`, a `TestRequest` and a `TestResponse` their Halogen methods,
+/// and the assertion of write events.
 pub mod prelude {
-    pub use super::{AssertableHalogenPage, AssertsHalogenPages, InteractsWithHalogen, SubmitsHalogenForms, TestPanel};
+    pub use super::{
+        AssertableHalogenPage, AssertsHalogenPages, InteractsWithHalogen, SubmitsHalogenForms, TestPanel,
+        assert_write_event,
+    };
 }
 
 /// Sends requests to a panel: `app.halogen().index::<PostResource>()`.

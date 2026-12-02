@@ -58,6 +58,20 @@ use proc_macro::TokenStream;
 /// - `view = true`: the policy has a `view(user, record)` method, which authorizes the View page.
 /// - `database_transactions = false` (or `true`): overrides the panel's
 ///   `Panel::database_transactions()` for this resource's writes.
+/// - `version = Post::lock_version`: an integer column that versions the records, and that each
+///   save increments. Without it, `updated_at` versions them, or for a model without one, a hash of
+///   the edit page's record, which misses changes to the columns the form doesn't show.
+/// - `without_version_check`: saves without checking the record's version.
+///
+/// The edit and View pages' record carries its version as `version`, and the edit form sends it
+/// back. The update locks the row, inside the write's transaction when the panel has one, and when
+/// another save changed the record since, it writes nothing: the edit page gets back a `conflict`
+/// flash with the record's current values of the fields it shows and its current version, and
+/// merges them into the form (D24). A save without a `version` isn't checked.
+///
+/// Each create, update and delete dispatches `halogen::events::RecordCreated`, `RecordUpdated` or
+/// `RecordDeleted` right after the write, inside its transaction, with the changes to the form's
+/// columns (D25). An update that changes none dispatches nothing.
 ///
 /// An optional `fn query(query: Builder<Post>, user: &User) -> Builder<Post>` scopes every read:
 /// the list, its bulk delete, the View and edit pages, the writes, and the options of the

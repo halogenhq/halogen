@@ -138,6 +138,31 @@ impl ScopedResource {
     }
 }
 
+/// Saves that no version check guards.
+#[halogen::resource(model = Post, policy = PostPolicy, without_version_check)]
+impl UncheckedResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+}
+
+/// An integer column that versions the records, which each save increments. `user_id` stands in
+/// for a column such as `lock_version`.
+#[halogen::resource(model = Post, policy = PostPolicy, version = Post::user_id)]
+impl CountedResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+}
+
 /// A column the macro can't see, which the resource couldn't save.
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl IndirectResource {
@@ -187,6 +212,8 @@ fn main() {
     );
 
     assert_eq!(Resource::<User>::slug(&ScopedResource::new()), "posts");
+    assert_eq!(Resource::<User>::slug(&UncheckedResource::new()), "posts");
+    assert_eq!(Resource::<User>::slug(&CountedResource::new()), "posts");
 
     let articles = ArticleResource::default();
     let schema = Resource::<User>::schema(&articles);

@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::http::PanelUser;
 use crate::resource::key_segment;
 use crate::schema::{self, Operation, Status};
-use crate::{FormRecord, IndexRecords, Notification, Panel, Resource, SavedRecord, TableQuery};
+use crate::{FormRecord, IndexRecords, Notification, Panel, Resource, SavedRecord, TableQuery, Update};
 
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
@@ -185,7 +185,17 @@ pub async fn update<U: PanelUser>(
         .find(&slug)?
         .update(&user, &key, input, panel.database_transactions)
         .await;
-    respond(updated, "Saved.", |saved| saved_url(&panel, &slug, &saved))
+    // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a
+    // version or location change, and any other status that isn't a page opens its error modal.
+    let saved = match updated {
+        Ok(Update::Saved(saved)) => Ok(saved),
+        Ok(Update::Conflict(conflict)) => {
+            inertia::flash("conflict", conflict)?;
+            return Ok(Redirect::back());
+        }
+        Err(error) => Err(error),
+    };
+    respond(saved, "Saved.", |saved| saved_url(&panel, &slug, &saved))
 }
 
 pub async fn destroy<U: PanelUser>(
