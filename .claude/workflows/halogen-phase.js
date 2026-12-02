@@ -39,13 +39,14 @@ const FULL_CHECKS = `cargo fmt --all --check; cargo clippy --workspace --all-tar
 const TASK = {
   type: 'object',
   properties: {
-    id: { type: 'string', description: 'Bare task id such as T6.2, no title' },
+    id: { type: 'string', description: 'Lane id such as L1' },
+    tasks: { type: 'array', items: { type: 'string' }, description: 'Bare task ids in this lane, such as ["T6.2", "T6.6"]' },
     title: { type: 'string' },
-    spec: { type: 'string', description: 'Path of the spec file the task comes from' },
+    specs: { type: 'array', items: { type: 'string' }, description: 'Spec files the tasks come from' },
     owns: { type: 'array', items: { type: 'string' } },
-    instructions: { type: 'string', description: 'The full task text from the spec, verbatim' },
+    instructions: { type: 'string', description: 'The full text of every task in the lane, verbatim, one after another' },
   },
-  required: ['id', 'title', 'spec', 'owns', 'instructions'],
+  required: ['id', 'tasks', 'title', 'specs', 'owns', 'instructions'],
 }
 const PLAN = {
   type: 'object',
@@ -61,14 +62,15 @@ const PLAN = {
 const LANE = {
   type: 'object',
   properties: {
-    task: { type: 'string' },
+    task: { type: 'string', description: 'Lane id' },
     branch: { type: 'string' },
-    done: { type: 'boolean' },
+    done: { type: 'boolean', description: 'True only if every task in the lane meets its acceptance criteria' },
+    tasksDone: { type: 'array', items: { type: 'string' } },
     commits: { type: 'array', items: { type: 'string' } },
     outsideOwned: { type: 'array', items: { type: 'string' }, description: 'Files edited outside the owned paths, with why' },
     notes: { type: 'string' },
   },
-  required: ['task', 'branch', 'done', 'commits', 'outsideOwned', 'notes'],
+  required: ['task', 'branch', 'done', 'tasksDone', 'commits', 'outsideOwned', 'notes'],
 }
 const INTEGRATION = {
   type: 'object',
@@ -119,7 +121,13 @@ ${RULES}
 2. Check each phase's "Depends on" phases are done (README status column). If not, list blockers and stop.
 3. Ensure branch phase/${p} exists: if missing, create it from ${base} WITHOUT checking it out (git branch phase/${p} ${base}).
 4. Collect every task whose status is not done${only ? ` and whose id is in ${JSON.stringify(only)}` : ''}. Copy each task's text verbatim into "instructions", its owned paths into "owns", and its spec path into "spec".
-5. Order tasks into waves as the specs say. Tasks of different phases with no dependency between them share a wave. Tasks in one wave must not own the same files; move a later one to the next wave if they do.
+5. Order tasks into waves as the specs say. Tasks of different phases with no dependency between them share a wave.
+   Then pack each wave's tasks into lanes (one agent each). Every agent pays a fixed cost to read context, build and merge, so:
+   - group small or closely related tasks (same crate, module or component family, roughly under a day of work) into one lane;
+   - keep large or risky tasks alone;
+   - balance lanes so they finish at about the same time;
+   - aim for 3-5 lanes per wave, never more than 6.
+   Lanes in one wave must not own the same files; move a task to the next wave if they would.
 6. Warm the shared build seed (it persists between runs, so this is incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in it run CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then git -C ${REPO} worktree remove --force ${REPO}/.claude/worktrees/seed-${p}. A failure here is not a blocker; mention it.
 Return the plan, with "acceptance" holding every phase's acceptance criteria. Do not implement anything.`,
   { label: `plan:${P}`, phase: 'Plan', schema: PLAN, effort: 'medium' },
@@ -127,7 +135,7 @@ Return the plan, with "acceptance" holding every phase's acceptance criteria. Do
 if (!plan) return { phase: P, error: 'planning failed' }
 if (plan.blockers.length) return { phase: P, blocked: plan.blockers }
 const total = plan.waves.reduce((n, w) => n + w.length, 0)
-log(`${P}: ${total} task(s) in ${plan.waves.length} wave(s); skipped ${plan.skipped.length} already done`)
+log(`${P}: ${plan.waves.reduce((n, w) => n + w.reduce((m, l) => m + l.tasks.length, 0), 0)} task(s) packed into ${total} lane(s) over ${plan.waves.length} wave(s); skipped ${plan.skipped.length} already done`)
 if (total === 0) return { phase: P, nothingToDo: true, skipped: plan.skipped }
 
 const lanes = []
@@ -136,13 +144,13 @@ for (let w = 0; w < plan.waves.length; w++) {
   phase('Implement')
   const results = await parallel(plan.waves[w].map((task) => () =>
     agent(
-      `Implement task ${task.id} (${task.title}) for Halogen phase(s) ${P}.
+      `Implement lane ${task.id} (${task.title}: tasks ${task.tasks.join(', ')}) for Halogen phase(s) ${P}. Do the tasks in order; report each finished one in tasksDone.
 ${RULES}
 You are in a fresh git worktree. First run: git switch -c phase/${p}-${task.id.toLowerCase()} phase/${p} (or git switch phase/${p}-${task.id.toLowerCase()} if it exists, and continue its work).
-Read AGENTS.md, the relevant skills in .agents/skills, and ${task.spec} before coding.
+Read AGENTS.md, the relevant skills in .agents/skills, and ${task.specs.join(', ')} before coding.
 Own these paths: ${task.owns.join(', ')}. If you strictly need a small change elsewhere (a module or route line, one field on a shared schema struct, an append-only test or demo line), make the minimal edit and list it in outsideOwned. Don't stop for that.
 
-Task:
+Tasks:
 ${task.instructions}
 
 Checks: run only what covers your change, fixing failures until they pass:
@@ -206,7 +214,7 @@ if (!review || !review.ok) {
 log(`codex review: ${review.findings.length} finding(s)`)
 
 phase('Fix')
-const doneTasks = lanes.filter((r) => r.done).map((r) => r.task)
+const doneTasks = lanes.flatMap((r) => r.tasksDone || [])
 const finish = await agent(
   `Finish Halogen phase(s) ${P} on branch phase/${p}: fix the Codex findings, run the full checks once, and record status.
 ${RULES}
@@ -216,7 +224,7 @@ ${review.findings.length ? JSON.stringify(review.findings, null, 2) : 'none'}
 2. Lane gaps to close if they are part of the acceptance criteria:
 ${lanes.filter((r) => !r.done).map((r) => `- ${r.task}: ${r.notes}`).join('\n') || 'none'}
 3. Run the full checks once: ${FULL_CHECKS}. If your changes touched packages/react or crates/halogen/src/http, run the E2E from the testing-halogen skill on a free port >= 8001.
-4. Record: in each spec (${specs}) set a task "done" when it is merged on phase/${p} and the checks pass (lanes reported done: ${JSON.stringify(doneTasks)}), else "blocked" with a one-line reason. Set each phase's status in its spec header and in docs/roadmap/README.md to "review" when all its tasks are done, else "in progress".
+4. Record: in each spec (${specs}) set a task "done" when it is merged on phase/${p} and the checks pass (tasks lanes reported done: ${JSON.stringify(doneTasks)}), else "blocked" with a one-line reason. Set each phase's status in its spec header and in docs/roadmap/README.md to "review" when all its tasks are done, else "in progress".
 Commit everything on phase/${p}.`,
   { label: `fix:${P}`, phase: 'Fix', schema: FINISH, isolation: 'worktree' },
 )

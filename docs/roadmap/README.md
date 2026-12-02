@@ -76,7 +76,7 @@ Phases run with the saved workflow `.claude/workflows/halogen-phase.js`, with ar
 
 1. **Plan:**
    - read the specs and skip tasks already marked `done`;
-   - order the remaining lanes into waves;
+   - order the remaining tasks into waves, then pack them into balanced lanes. Small related tasks share a lane, because each agent pays a fixed cost to read context, build and merge. Each wave has 3-5 lanes, at most 6;
    - warm the shared build seed (`.claude/target-seed`, incremental).
 2. **Implement:**
    - one agent per lane, in parallel, each in its own git worktree on `phase/<p>-<task>`;
