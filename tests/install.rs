@@ -1,0 +1,114 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use laravel::testing::prelude::*;
+
+/// The files of a new application that the installer reads or edits, with `HalogenServiceProvider`
+/// added to `src/app.rs` as the README says.
+const SKELETON: [(&str, &str); 4] = [
+    ("src/app.rs", include_str!("fixtures/skeleton/src/app.rs")),
+    ("src/lib.rs", include_str!("fixtures/skeleton/src/lib.rs")),
+    ("src/models/mod.rs", include_str!("fixtures/skeleton/src/models/mod.rs")),
+    (
+        "src/models/user.rs",
+        include_str!("fixtures/skeleton/src/models/user.rs"),
+    ),
+];
+
+struct Skeleton(PathBuf);
+
+impl Skeleton {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("halogen-skeleton-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        for (file, contents) in SKELETON {
+            let path = dir.join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, contents).unwrap();
+        }
+        Self(dir)
+    }
+
+    fn read(&self, file: &str) -> String {
+        fs::read_to_string(self.0.join(file)).unwrap()
+    }
+
+    /// An application for the skeleton, with only the providers it registers before Halogen is installed.
+    fn app(&self, with_halogen: bool) -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("APP_BASE_PATH", self.0.to_string_lossy())
+            .with_providers(|providers| {
+                if with_halogen {
+                    providers.add(halogen::HalogenServiceProvider);
+                }
+            })
+            .create()
+    }
+}
+
+impl Drop for Skeleton {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn exists(base: &Path, file: &str) -> bool {
+    base.join(file).exists()
+}
+
+#[laravel::test]
+async fn a_new_application_installs_the_panel_through_its_commands() {
+    let skeleton = Skeleton::new();
+
+    skeleton.app(false).command("halogen:install").await.assert_failed();
+    assert!(!exists(&skeleton.0, "src/admin/mod.rs"));
+
+    let app = skeleton.app(true);
+    app.command("halogen:install")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Created the panel in src/admin/mod.rs.");
+    assert!(exists(&skeleton.0, "src/policies/admin.rs"));
+    assert_eq!(
+        skeleton.read("src/policies/mod.rs"),
+        "mod admin;\n\npub use admin::AdminPolicy;\n"
+    );
+    let lib = skeleton.read("src/lib.rs");
+    assert!(
+        lib.contains("pub mod admin;\nmod app;") && lib.contains("pub mod policies;\npub mod routes;"),
+        "{lib}"
+    );
+    let app_rs = skeleton.read("src/app.rs");
+    assert!(
+        app_rs.contains(
+            "        .with_providers(|providers| {
+            providers.add(admin::panel());
+            providers.add(halogen::HalogenServiceProvider);
+        })"
+        ),
+        "{app_rs}"
+    );
+    assert!(app_rs.contains("use crate::admin;\n"), "{app_rs}");
+
+    app.command("make:halogen-resource User --generate")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Created src/admin/resources/users.rs.");
+    let resource = skeleton.read("src/admin/resources/users.rs");
+    assert!(
+        resource.contains("TextInput::new(User::email).email().required()"),
+        "{resource}"
+    );
+    assert!(resource.contains("use crate::policies::UserPolicy;"), "{resource}");
+    let panel = skeleton.read("src/admin/mod.rs");
+    assert!(panel.contains(".resource(resources::UserResource::new())"), "{panel}");
+    assert!(skeleton.read("src/models/user.rs").contains("halogen::columns!(User);"));
+
+    let installed = skeleton.read("src/app.rs");
+    app.command("halogen:install")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Halogen is already installed.");
+    assert_eq!(skeleton.read("src/app.rs"), installed);
+}
