@@ -3,7 +3,6 @@
 //! The builders in `halogen` produce these types, they travel to the browser as Inertia props, and
 //! `@halogenhq/react` renders them from the TypeScript generated into `packages/react/src/types/schema.gen.ts`.
 
-use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::de::{self, Deserializer};
@@ -246,6 +245,12 @@ pub struct TextInput {
     /// The keyboard that the browser shows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_mode: Option<InputMode>,
+    /// Text shown before the input, such as a URL's start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<String>,
+    /// Text shown after the input, such as a unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suffix: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -281,6 +286,12 @@ pub struct Textarea {
     pub max_length: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_length: Option<usize>,
+    /// How many lines of text the input shows. It defaults to the browser's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows: Option<u32>,
+    /// Whether the input grows with its text.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub autosize: bool,
 }
 
 /// A choice among options, or among the records of a related model.
@@ -290,11 +301,28 @@ pub struct Textarea {
 pub struct Select {
     #[serde(flatten)]
     pub field: FieldBase,
-    /// The options' labels, keyed by value.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub options: BTreeMap<String, String>,
+    /// Whether the column takes `null`, which the renderer sends when the choice is cleared.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub nullable: bool,
+    /// The options, in the order they are shown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<SelectOption>,
+    /// Whether the user can filter the options by typing.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub searchable: bool,
+    /// Whether the user chooses several options, which the field writes as a list.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub multiple: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
+}
+
+/// One option of a [`Select`]. The value is the text the browser sends for it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct SelectOption {
+    pub value: String,
+    pub label: String,
 }
 
 /// The related model that a [`Select`] chooses a record of.
@@ -309,17 +337,30 @@ pub struct Relationship {
 /// An on/off switch.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
 pub struct Toggle {
     #[serde(flatten)]
     pub field: FieldBase,
+    /// Text shown beside the switch while it is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_label: Option<String>,
+    /// Text shown beside the switch while it is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off_label: Option<String>,
 }
 
-/// A date and time input.
+/// A date and time input. The wire carries an instant as an RFC 3339 string, or without a time, a
+/// calendar date as `YYYY-MM-DD`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
 pub struct DateTimePicker {
     #[serde(flatten)]
     pub field: FieldBase,
+    /// Whether the input picks a date only. Its value is then the date itself, which no time zone
+    /// shifts.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_time: bool,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -549,11 +590,8 @@ mod tests {
                 ..field("password")
             },
             input_type: Some(TextInputType::Password),
-            nullable: false,
             max_length: Some(72),
-            min_length: None,
-            pattern: None,
-            input_mode: None,
+            ..TextInput::default()
         });
         let expected = json!({
             "component": "TextInput",
@@ -567,21 +605,51 @@ mod tests {
         });
         assert_eq!(round_trip(password.clone()), expected);
         assert_eq!(serde_json::to_value(Component::from(password)).unwrap(), expected);
+        let price = round_trip(BuiltinComponent::TextInput(TextInput {
+            field: field("price"),
+            prefix: Some("$".into()),
+            suffix: Some("USD".into()),
+            ..TextInput::default()
+        }));
+        assert_eq!((&price["prefix"], &price["suffix"]), (&json!("$"), &json!("USD")));
 
         let author = Component::from(Select {
             field: FieldBase {
                 column_span: Some(ColumnSpan::Columns(1)),
                 ..field("author_id")
             },
-            options: BTreeMap::new(),
             relationship: Some(Relationship {
                 title_attribute: "name".into(),
             }),
+            ..Select::default()
         });
         assert_eq!(author.component, "Select");
         assert_eq!(author.props["columnSpan"], json!(1));
         assert_eq!(author.props["relationship"], json!({ "titleAttribute": "name" }));
-        assert!(!author.props.contains_key("options"));
+        for absent in ["nullable", "options", "searchable", "multiple"] {
+            assert!(!author.props.contains_key(absent), "{absent}");
+        }
+        let priority = round_trip(BuiltinComponent::Select(Select {
+            field: field("priority"),
+            options: [("2", "High"), ("1", "Low")]
+                .map(|(value, label)| SelectOption {
+                    value: value.into(),
+                    label: label.into(),
+                })
+                .into(),
+            searchable: true,
+            multiple: true,
+            ..Select::default()
+        }));
+        assert_eq!(
+            priority["options"],
+            json!([{ "value": "2", "label": "High" }, { "value": "1", "label": "Low" }]),
+            "options keep their order, whatever their values"
+        );
+        assert_eq!(
+            (&priority["searchable"], &priority["multiple"]),
+            (&json!(true), &json!(true))
+        );
 
         let body = round_trip(BuiltinComponent::Textarea(Textarea {
             field: FieldBase {
@@ -589,20 +657,36 @@ mod tests {
                 ..field("body")
             },
             nullable: true,
-            max_length: None,
             min_length: Some(3),
+            rows: Some(6),
+            autosize: true,
+            ..Textarea::default()
         }));
         assert_eq!(body["nullable"], json!(true));
         assert_eq!(body["requiredOn"], json!(["create"]));
         assert_eq!(body["minLength"], json!(3));
+        assert_eq!((&body["rows"], &body["autosize"]), (&json!(6), &json!(true)));
         let active = round_trip(BuiltinComponent::Toggle(Toggle {
             field: FieldBase {
                 default: Some(json!(true)),
                 ..field("active")
             },
+            on_label: Some("Live".into()),
+            off_label: None,
         }));
         assert_eq!(active["default"], json!(true));
-        round_trip(BuiltinComponent::DateTimePicker(DateTimePicker { field: field("at") }));
+        assert_eq!(active["onLabel"], json!("Live"));
+        assert!(active.get("offLabel").is_none());
+        let at = round_trip(BuiltinComponent::DateTimePicker(DateTimePicker {
+            field: field("at"),
+            without_time: false,
+        }));
+        assert!(at.get("withoutTime").is_none());
+        let on = round_trip(BuiltinComponent::DateTimePicker(DateTimePicker {
+            field: field("on"),
+            without_time: true,
+        }));
+        assert_eq!(on["withoutTime"], json!(true));
     }
 
     #[test]
