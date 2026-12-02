@@ -48,7 +48,8 @@ pub struct Action {
     /// The icon beside the heading, which a confirmation defaults to a warning sign.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_icon: Option<Icon>,
-    /// How wide the modal is at most: `md` for a confirmation, `2xl` for a modal with fields.
+    /// How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
+    /// fields.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_width: Option<ModalWidth>,
     /// Whether the modal slides over from the side of the page, rather than opening in its middle.

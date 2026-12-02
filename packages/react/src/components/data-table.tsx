@@ -19,12 +19,13 @@ import {
     ArrowUpIcon,
     CircleHelpIcon,
     Columns3Icon,
-    MoreHorizontalIcon,
     PencilIcon,
     SearchIcon,
     Trash2Icon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { RecordActions } from '@/components/actions/record-actions';
+import { isPanelUrl } from '@/components/actions/action-trigger';
 import { DataTablePagination, isCursorPaginator } from '@/components/data-table-pagination';
 import { TableFilters } from '@/components/filters/table-filters';
 import {
@@ -61,6 +62,7 @@ import type {
     Column,
     RecordAbilities,
     RecordAbility,
+    RecordActionStates,
     RecordUrls,
     Records,
     Resource,
@@ -81,6 +83,7 @@ type Props = {
     records: Records;
     can: RecordAbilities;
     recordUrls?: RecordUrls;
+    recordActions?: RecordActionStates;
     query: TableQuery;
 };
 type Params = Record<string, string | number | undefined>;
@@ -89,6 +92,8 @@ type Params = Record<string, string | number | undefined>;
 const HOVER_PREFETCH_MAX_ROWS = 50;
 
 const NO_RECORD_URLS: RecordUrls = {};
+const NO_RECORD_ACTIONS: RecordActionStates = {};
+const NO_STATES: RecordActionStates[string] = {};
 
 /**
  * The selection column's cells. A checkbox is smaller than WCAG's 24px target, so it keeps that much space clear of
@@ -106,7 +111,14 @@ const VISIBLE_FROM: Record<Breakpoint, string> = {
     xl: 'hidden xl:table-cell',
 };
 
-export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS, query }: Props) {
+export function DataTable({
+    resource,
+    records,
+    can,
+    recordUrls = NO_RECORD_URLS,
+    recordActions = NO_RECORD_ACTIONS,
+    query,
+}: Props) {
     const {
         props: { panel },
         url,
@@ -156,12 +168,12 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
         const data = Object.fromEntries(
             Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
         );
-        // The schema and `canCreate` don't change with the query; the abilities and URLs belong to the records.
+        // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
         router.get(base, data, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
-            only: ['records', 'can', 'recordUrls', 'query'],
+            only: ['records', 'can', 'recordUrls', 'recordActions', 'query'],
         });
     };
 
@@ -218,26 +230,40 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                     header: () => <span className="sr-only">{t('table.actions.label')}</span>,
                     enableHiding: false,
                     cell: ({ row }) => {
+                        const url = recordUrl(base, resource, row.original);
                         const editable = allows(row.original, 'update');
                         const deletable = allows(row.original, 'delete');
-                        if (!editable && !deletable) return null;
                         return (
-                            <RowActions
-                                editUrl={editable ? `${recordUrl(base, resource, row.original)}/edit` : null}
-                                onDelete={
-                                    deletable
-                                        ? (trigger) => {
-                                              deleteTrigger.current = trigger;
-                                              setDeleting({ record: row.original, index: row.index });
-                                          }
-                                        : null
+                            <RecordActions
+                                items={resource.table.recordActions}
+                                states={recordActions[key(row.original)] ?? NO_STATES}
+                                recordUrl={url}
+                                resourceUrl={base}
+                                slug={resource.slug}
+                                view="link"
+                                menuItems={
+                                    editable || deletable
+                                        ? (trigger) => (
+                                              <BuiltinItems
+                                                  editUrl={editable ? `${url}/edit` : null}
+                                                  onDelete={
+                                                      deletable
+                                                          ? () => {
+                                                                deleteTrigger.current = trigger();
+                                                                setDeleting({ record: row.original, index: row.index });
+                                                            }
+                                                          : null
+                                                  }
+                                              />
+                                          )
+                                        : undefined
                                 }
                             />
                         );
                     },
                 }),
             ]),
-        [resource, base, can, recordUrls, selectable, prefetch, t],
+        [resource, base, can, recordUrls, recordActions, selectable, prefetch, t],
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
@@ -381,7 +407,7 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
                                             key={cell.id}
                                             className={
                                                 cell.column.id === 'actions'
-                                                    ? 'w-12 text-right'
+                                                    ? 'w-px text-right whitespace-nowrap'
                                                     : cell.column.id === 'select'
                                                       ? SELECT_CELL
                                                       : columnClassName(schemaColumns.get(cell.column.id))
@@ -450,40 +476,32 @@ export function DataTable({ resource, records, can, recordUrls = NO_RECORD_URLS,
     );
 }
 
-type RowActionsProps = {
+type BuiltinItemsProps = {
     /** The record's edit page, when the user may update it. */
     editUrl: string | null;
-    /** Opens the delete dialog, when the user may delete the record, with the menu's trigger to return to. */
-    onDelete: ((trigger: HTMLElement | null) => void) | null;
+    /** Opens the delete dialog, when the user may delete the record. */
+    onDelete: (() => void) | null;
 };
 
-function RowActions({ editUrl, onDelete }: RowActionsProps) {
+/** The row menu's Edit and Delete, which follow the record's actions there. */
+function BuiltinItems({ editUrl, onDelete }: BuiltinItemsProps) {
     const t = useTranslator();
-    const trigger = useRef<HTMLButtonElement>(null);
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger
-                ref={trigger}
-                render={<Button variant="ghost" size="icon-sm" aria-label={t('table.actions.open')} />}
-            >
-                <MoreHorizontalIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                {editUrl && (
-                    <DropdownMenuItem render={<Link href={editUrl} />}>
-                        <PencilIcon />
-                        {t('actions.edit')}
-                    </DropdownMenuItem>
-                )}
-                {editUrl && onDelete && <DropdownMenuSeparator />}
-                {onDelete && (
-                    <DropdownMenuItem variant="destructive" onClick={() => onDelete(trigger.current)}>
-                        <Trash2Icon />
-                        {t('actions.delete')}
-                    </DropdownMenuItem>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <>
+            {editUrl && (
+                <DropdownMenuItem render={<Link href={editUrl} />}>
+                    <PencilIcon />
+                    {t('actions.edit')}
+                </DropdownMenuItem>
+            )}
+            {editUrl && onDelete && <DropdownMenuSeparator />}
+            {onDelete && (
+                <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                    <Trash2Icon />
+                    {t('actions.delete')}
+                </DropdownMenuItem>
+            )}
+        </>
     );
 }
 
@@ -583,11 +601,7 @@ type RowLinkProps = {
 function RowLink({ target, panelPath, prefetch, focusable, children }: RowLinkProps) {
     const className = '-m-2 block p-2';
     const tabIndex = focusable ? undefined : -1;
-    const url = new URL(target.url, window.location.href);
-    const inPanel =
-        url.origin === window.location.origin &&
-        (url.pathname === panelPath || url.pathname.startsWith(`${panelPath}/`));
-    if (!inPanel)
+    if (!isPanelUrl(target.url, panelPath))
         return (
             <a href={target.url} className={className} tabIndex={tabIndex}>
                 {children}

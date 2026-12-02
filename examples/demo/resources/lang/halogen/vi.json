@@ -35,6 +35,9 @@
     "actions.delete": "Xóa",
     "actions.edit": "Sửa",
     "actions.save": "Lưu",
+    "actions.confirm": "Xác nhận",
+    "actions.submit": "Gửi",
+    "actions.modal.confirmation": "Bạn có chắc muốn làm việc này không?",
 
     "values.true": "Có",
     "values.false": "Không",

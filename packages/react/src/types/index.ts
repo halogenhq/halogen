@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
-import type { Panel, PanelUser } from './schema.gen';
+import type { Panel, PanelUser, RecordActionState } from './schema.gen';
 
 export * from './components';
 export * from './schema.gen';
@@ -64,6 +64,12 @@ export type RecordAbilities = Record<string, RecordAbility[]>;
  * A row the table gives no URL links to its record's page.
  */
 export type RecordUrls = Record<string, string | null>;
+
+/**
+ * What each record action is on each record of the list page, by route key, then by action name. A record doesn't
+ * show an action that it has no state for.
+ */
+export type RecordActionStates = Record<string, Record<string, RecordActionState>>;
 
 export type SharedData = {
     panel: Panel;

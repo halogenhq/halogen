@@ -52,8 +52,8 @@ impl<M, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// How wide the modal is at most, which defaults to [`ModalWidth::Medium`] for a confirmation
-    /// and to [`ModalWidth::TwoExtraLarge`] for a modal with fields.
+    /// How wide the modal is at most, which defaults to [`ModalWidth::Medium`] for a confirmation or
+    /// a slide-over, and to [`ModalWidth::TwoExtraLarge`] for a modal with fields.
     pub fn modal_width(mut self, width: ModalWidth) -> Self {
         self.modal.width = Some(width);
         self

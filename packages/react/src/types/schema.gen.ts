@@ -1461,7 +1461,8 @@ modalSubmitActionLabel?: string | null,
  */
 modalIcon?: Icon | null,
 /**
- * How wide the modal is at most: `md` for a confirmation, `2xl` for a modal with fields.
+ * How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
+ * fields.
  */
 modalWidth?: ModalWidth | null,
 /**
