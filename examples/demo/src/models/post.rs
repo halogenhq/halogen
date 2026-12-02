@@ -47,6 +47,9 @@ pub struct Post {
     /// Where an imported post was first published. Only an import sets it: the post form shows it
     /// disabled.
     pub canonical_url: Option<String>,
+    pub category_id: Option<i64>,
+    /// A child of the post's category, among which the post form offers the category's.
+    pub subcategory_id: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
