@@ -211,6 +211,7 @@ impl PostResource {
                 SelectFilter::relationship(Post::user_id, User::name).label("Author"),
             ))
             .cursor_paginate()
+            .searchable([Post::id])
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
