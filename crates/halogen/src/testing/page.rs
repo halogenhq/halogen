@@ -47,40 +47,53 @@ impl AssertableHalogenPage {
         self
     }
 
-    /// Assert that the page shows the record whose route key is `key`: a row of a list page, or
-    /// the record of an edit page.
+    /// Assert that the table shows the records whose route keys are `keys`: ids, or slugs when the
+    /// model's route key is a slug.
     #[track_caller]
-    pub fn has_record(&self, key: impl Display) -> &Self {
-        let key = key.to_string();
-        let keys = self.record_keys();
-        assert!(
-            keys.contains(&key),
-            "expected the page to show the record `{key}`, but it shows {keys:?}"
-        );
+    pub fn assert_can_see_table_records(&self, keys: impl IntoIterator<Item = impl Display>) -> &Self {
+        let shown = self.table_record_keys();
+        for key in keys.into_iter().map(|key| key.to_string()) {
+            assert!(
+                shown.contains(&key),
+                "expected the table to show the record `{key}`, but it shows {shown:?}"
+            );
+        }
         self
     }
 
-    /// Assert that the page doesn't show the record whose route key is `key`.
+    /// Assert that the table doesn't show the records whose route keys are `keys`.
     #[track_caller]
-    pub fn missing_record(&self, key: impl Display) -> &Self {
-        let key = key.to_string();
-        let keys = self.record_keys();
+    pub fn assert_can_not_see_table_records(&self, keys: impl IntoIterator<Item = impl Display>) -> &Self {
+        let shown = self.table_record_keys();
+        for key in keys.into_iter().map(|key| key.to_string()) {
+            assert!(
+                !shown.contains(&key),
+                "expected the table not to show the record `{key}`, but it shows {shown:?}"
+            );
+        }
+        self
+    }
+
+    /// Assert the number of records that the table matches, which is the paginator's `total`.
+    /// Simple and cursor pagination don't count the records, so on those tables it's the number of
+    /// rows on the page.
+    #[track_caller]
+    pub fn assert_count_table_records(&self, count: usize) -> &Self {
+        let actual = match self.page.prop("records.total").and_then(Value::as_u64) {
+            Some(total) => total as usize,
+            None => self.table_records().len(),
+        };
         assert!(
-            !keys.contains(&key),
-            "expected the page not to show the record `{key}`, but it shows {keys:?}"
+            actual == count,
+            "expected the table to have {count} records, but it has {actual}"
         );
         self
     }
 
     /// Assert that the resource's table has the column `name`.
     #[track_caller]
-    pub fn has_column(&self, name: &str) -> &Self {
-        let columns = self.expect("resource.table.columns").as_array();
-        let names: Vec<&str> = columns
-            .into_iter()
-            .flatten()
-            .filter_map(|column| column["name"].as_str())
-            .collect();
+    pub fn assert_table_column_exists(&self, name: &str) -> &Self {
+        let names = component_names(self.expect("resource.table.columns"));
         assert!(
             names.contains(&name),
             "expected the table to have the column `{name}`, but it has {names:?}"
@@ -88,9 +101,20 @@ impl AssertableHalogenPage {
         self
     }
 
+    /// Assert that the resource's table has the filter `name`, which reads `filter[name]`.
+    #[track_caller]
+    pub fn assert_table_filter_exists(&self, name: &str) -> &Self {
+        let names = component_names(self.expect("resource.table.filters"));
+        assert!(
+            names.contains(&name),
+            "expected the table to have the filter `{name}`, but it has {names:?}"
+        );
+        self
+    }
+
     /// Assert that the resource's form has the field `name`, inside a layout component or not.
     #[track_caller]
-    pub fn form_has_field(&self, name: &str) -> &Self {
+    pub fn assert_form_field_exists(&self, name: &str) -> &Self {
         self.form_field(name);
         self
     }
@@ -114,10 +138,11 @@ impl AssertableHalogenPage {
         }
     }
 
-    /// Assert the toast that the page shows, such as `toast(Status::Success, "Saved.")`, without a
-    /// body. A write flashes its toast for the page it redirects to.
+    /// Assert the notification that the page shows as a toast, such as
+    /// `assert_notified(Status::Success, "Saved.")`, without a body. A write flashes its
+    /// notification for the page it redirects to.
     #[track_caller]
-    pub fn toast(&self, status: Status, title: &str) -> &Self {
+    pub fn assert_notified(&self, status: Status, title: &str) -> &Self {
         let toast = schema::Notification {
             title: title.into(),
             body: None,
@@ -155,18 +180,22 @@ impl AssertableHalogenPage {
         self
     }
 
-    /// The route keys of the records the page shows.
+    /// The route keys of the records the table shows.
     #[track_caller]
-    fn record_keys(&self) -> Vec<String> {
+    fn table_record_keys(&self) -> Vec<String> {
         let key_name = self.expect("resource.recordRouteKeyName").as_str().unwrap_or("id");
-        let key = |record: &Value| record.get(key_name).and_then(key_string);
-        if let Some(record) = self.page.prop("record") {
-            return key(record).into_iter().collect();
-        }
+        self.table_records()
+            .iter()
+            .filter_map(|record| record.get(key_name).and_then(key_string))
+            .collect()
+    }
+
+    #[track_caller]
+    fn table_records(&self) -> &Vec<Value> {
         match self.page.prop("records.data").and_then(Value::as_array) {
-            Some(records) => records.iter().filter_map(key).collect(),
+            Some(records) => records,
             None => panic!(
-                "expected a page with records, such as a list or edit page\n\n{:#}",
+                "expected a list page, with the prop `records.data`\n\n{:#}",
                 self.props()
             ),
         }
@@ -217,6 +246,16 @@ fn find_field<'a>(components: &'a Value, name: &str) -> Option<&'a Value> {
     })
 }
 
+/// The names of a table's columns or filters.
+fn component_names(components: &Value) -> Vec<&str> {
+    components
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|component| component["name"].as_str())
+        .collect()
+}
+
 fn field_names<'a>(components: &'a Value, names: &mut Vec<&'a str>) {
     for component in components.as_array().into_iter().flatten() {
         names.extend(component["name"].as_str());
@@ -244,39 +283,64 @@ mod tests {
                 { "component": "TextInput", "name": "name" },
                 { "component": "Section", "children": [{ "component": "TextInput", "name": "slug" }] },
             ] },
-            "table": { "columns": [{ "component": "TextColumn", "name": "name" }] },
+            "table": {
+                "columns": [{ "component": "TextColumn", "name": "name" }],
+                "filters": [{ "component": "TernaryFilter", "name": "verified" }],
+            },
         })
     }
 
     #[test]
-    fn records_are_found_by_their_route_key_on_list_and_edit_pages() {
-        page(json!({ "resource": resource("slug"), "records": { "data": [{ "id": 1, "slug": "news" }] } }))
+    fn table_records_are_found_by_their_route_key() {
+        page(json!({ "resource": resource("slug"), "records": { "data": [{ "id": 1, "slug": "news" }, { "id": 2, "slug": "tips" }] } }))
             .component("Halogen/Resources/Index")
             .resource("categories")
-            .has_record("news")
-            .missing_record(1);
-        page(json!({ "resource": resource("id"), "record": { "id": 7, "slug": "news" } }))
-            .has_record(7)
-            .missing_record(8);
+            .assert_can_see_table_records(["news", "tips"])
+            .assert_can_not_see_table_records([1, 2]);
     }
 
     #[test]
-    fn fields_are_found_inside_layout_components() {
+    fn table_records_are_counted_by_the_total_or_else_on_the_page() {
+        page(json!({ "resource": resource("id"), "records": { "data": [{ "id": 1 }], "total": 3 } }))
+            .assert_count_table_records(3);
+        page(json!({ "resource": resource("id"), "records": { "data": [{ "id": 1 }], "next_cursor": null } }))
+            .assert_count_table_records(1);
+    }
+
+    #[test]
+    fn columns_filters_and_fields_are_found_by_name() {
         let page = page(json!({ "resource": resource("id") }));
-        page.form_has_field("name").form_has_field("slug").has_column("name");
+        page.assert_form_field_exists("name")
+            .assert_form_field_exists("slug")
+            .assert_table_column_exists("name")
+            .assert_table_filter_exists("verified");
         assert_eq!(page.form_field("slug")["component"], "TextInput");
     }
 
     #[test]
     #[should_panic(expected = "expected the form to have the field `title`, but it has [\"name\", \"slug\"]")]
     fn a_missing_field_names_the_fields_there_are() {
-        page(json!({ "resource": resource("id") })).form_has_field("title");
+        page(json!({ "resource": resource("id") })).assert_form_field_exists("title");
     }
 
     #[test]
-    #[should_panic(expected = "expected the page to show the record `2`, but it shows [\"1\"]")]
+    #[should_panic(expected = "expected the table to have the filter `published`, but it has [\"verified\"]")]
+    fn a_missing_filter_names_the_filters_there_are() {
+        page(json!({ "resource": resource("id") })).assert_table_filter_exists("published");
+    }
+
+    #[test]
+    #[should_panic(expected = "expected the table to show the record `2`, but it shows [\"1\"]")]
     fn a_missing_record_names_the_records_there_are() {
-        page(json!({ "resource": resource("id"), "records": { "data": [{ "id": 1 }] } })).has_record(2);
+        page(json!({ "resource": resource("id"), "records": { "data": [{ "id": 1 }] } }))
+            .assert_can_see_table_records([1, 2]);
+    }
+
+    #[test]
+    #[should_panic(expected = "expected the table to have 2 records, but it has 3")]
+    fn a_wrong_count_names_the_total() {
+        page(json!({ "resource": resource("id"), "records": { "data": [], "total": 3 } }))
+            .assert_count_table_records(2);
     }
 
     #[test]

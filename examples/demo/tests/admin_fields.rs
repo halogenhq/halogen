@@ -429,7 +429,7 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
 
     let found = app
         .halogen()
-        .query([("search", "edit")])
+        .search("edit")
         .options::<PostResource>("user_id")
         .acting_as(&admin)
         .await
@@ -437,7 +437,7 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
     assert_eq!(found, json!([{ "value": bob.id.to_string(), "label": "Bob Editor" }]));
     let none = app
         .halogen()
-        .query([("search", "nobody")])
+        .search("nobody")
         .options::<PostResource>("user_id")
         .acting_as(&admin)
         .await
@@ -495,7 +495,7 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
         .equals("optionLabels", json!({}));
     let parents = app
         .halogen()
-        .query([("search", "new")])
+        .search("new")
         .options::<CategoryResource>("parent_id")
         .acting_as(&admin)
         .await
@@ -808,7 +808,7 @@ async fn passwords_are_masked_and_hashed_on_save(app: Application) -> laravel::R
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .form_has_field("password")
+        .assert_form_field_exists("password")
         .missing("record.password");
     app.halogen()
         .update::<UserResource>(

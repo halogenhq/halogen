@@ -3,14 +3,14 @@
 Halogen's pages are ordinary Inertia responses, so you test a panel with the feature tests you already write for Laravel for Rust: send a request with `app.get(…)`, then assert on the response. `halogen::testing` adds two things on top:
 
 - Request helpers named after a resource's actions, such as `app.halogen().edit::<PostResource>(post.id)`, so that tests don't spell out the panel's URLs.
-- `assert_halogen()`, which reads a Halogen page and asserts on the resource it shows: its records, its table's columns, its form's fields and the toast it shows.
+- `assert_halogen()`, which reads a Halogen page and asserts on the resource it shows: its table's records, columns and filters, its form's fields and the notification it shows. The assertions take Filament's names, in snake case: `assert_can_see_table_records`, `assert_notified`.
 
 - [Setting up](#setting-up)
 - [Visiting pages](#visiting-pages)
 - [Asserting on pages](#asserting-on-pages)
 - [Writing records](#writing-records)
 - [Validation errors](#validation-errors)
-- [Toasts and denied writes](#toasts-and-denied-writes)
+- [Notifications and denied writes](#notifications-and-denied-writes)
 - [Bulk deletes](#bulk-deletes)
 - [Relationship select options](#relationship-select-options)
 - [Reference](#reference)
@@ -45,8 +45,8 @@ async fn authors_see_their_posts(app: Application) -> laravel::Result<()> {
         .await
         .assert_halogen()
         .resource("posts")
-        .has_column("title")
-        .has_record(post.id);
+        .assert_table_column_exists("title")
+        .assert_can_see_table_records([post.id]);
 
     app.halogen()
         .edit::<PostResource>(post.id)
@@ -54,23 +54,28 @@ async fn authors_see_their_posts(app: Application) -> laravel::Result<()> {
         .await
         .assert_halogen()
         .component("Halogen/Resources/Edit")
-        .form_has_field("title")
+        .assert_form_field_exists("title")
         .equals("record.title", &post.title);
     Ok(())
 }
 ```
 
-Add a query string with `query`, which encodes each pair, brackets included:
+Search, sort and filter the table as its controls do with `search`, `sort` and `filter`, Filament's `searchTable`, `sortTable` and `filterTable`. They add `search=rust`, `sort=-title` and `filter[published]=1` to the query string, and `sort` takes the column as the query string spells it: `"title"` sorts ascending and `"-title"` descending.
 
 ```rust
 app.halogen()
-    .query([("search", "rust"), ("sort", "-title"), ("filter[published]", "1")])
+    .search("rust")
+    .sort("-title")
+    .filter("published", 1)
     .index::<PostResource>()
     .acting_as(&author)
     .await
     .assert_halogen()
-    .has_count("records.data", 2);
+    .assert_table_filter_exists("published")
+    .assert_count_table_records(2);
 ```
+
+Add any other query string with `query`, which encodes each pair, brackets included: `.query([("per_page", 25), ("page", 2)])`.
 
 A panel mounted elsewhere with `Panel::path("/backoffice")` needs the same path: `app.halogen().path("/backoffice")`.
 
@@ -82,13 +87,15 @@ A panel mounted elsewhere with `Panel::path("/backoffice")` needs the same path:
 |---|---|
 | `component("Halogen/Resources/Index")` | The page component, without looking for a page file. |
 | `resource("posts")` | The page belongs to the resource with that slug. |
-| `has_record(key)`, `missing_record(key)` | A row of the list page, or the record of the edit page, has that route key: an id, or a slug when the model's route key is a slug. |
-| `has_column("title")` | The table has the column. |
-| `form_has_field("title")` | The form has the field, inside a layout component or not. |
+| `assert_can_see_table_records([keys])`, `assert_can_not_see_table_records([keys])` | The table's rows have, or don't have, those route keys: ids, or slugs when the model's route key is a slug. |
+| `assert_count_table_records(2)` | The number of records the table matches: the paginator's `total`, or the rows on the page with simple and cursor pagination, which don't count. |
+| `assert_table_column_exists("title")` | The table has the column. |
+| `assert_table_filter_exists("published")` | The table has the filter. |
+| `assert_form_field_exists("title")` | The form has the field, inside a layout component or not. |
 | `form_field("title")` | Returns the field's props, to assert on: `form_field("title")["maxLength"]`. |
-| `toast(Status::Success, "Saved.")` | The toast the page shows: its status, `Success` or `Danger` for Halogen's own, and its title. |
+| `assert_notified(Status::Success, "Saved.")` | The notification the page shows as a toast: its status, `Success` or `Danger` for Halogen's own, and its title. |
 
-The page also has `equals`, `has`, `has_count` and `missing` from the framework's `AssertablePage`, and they chain with Halogen's assertions. The page dereferences to `AssertablePage` for the rest, such as `prop` and `flash`.
+The page also has `equals`, `has`, `has_count` and `missing` from the framework's `AssertablePage`, and they chain with Halogen's assertions: assert on an edit page's record with `equals("record.title", …)`. The page dereferences to `AssertablePage` for the rest, such as `prop` and `flash`.
 
 ```rust
 let page = app
@@ -160,9 +167,9 @@ app.halogen()
     .has("errors.title");
 ```
 
-## Toasts and denied writes
+## Notifications and denied writes
 
-A write flashes a toast for the page it redirects to: "Created.", "Saved." or "Deleted." on success, and the policy's message when the policy denies the write. A denied write redirects back rather than showing an error page, so send it `from` the page it came from. Follow the redirect to assert on the toast:
+A write flashes a notification, shown as a toast, for the page it redirects to: "Created.", "Saved." or "Deleted." on success, and the policy's message when the policy denies the write. A denied write redirects back rather than showing an error page, so send it `from` the page it came from. Follow the redirect to assert on the notification:
 
 ```rust
 app.halogen()
@@ -172,7 +179,7 @@ app.halogen()
     .follow_redirects()
     .await
     .assert_halogen()
-    .toast(Status::Danger, "Unpublish the post before deleting it.");
+    .assert_notified(Status::Danger, "Unpublish the post before deleting it.");
 ```
 
 To assert on the redirect too, send the next request with the cookies of the first:
@@ -191,13 +198,13 @@ app.halogen()
     .with_cookies_from(&denied)
     .await
     .assert_halogen()
-    .toast(Status::Danger, "Unpublish the post before deleting it.")
-    .has_record(published.id);
+    .assert_notified(Status::Danger, "Unpublish the post before deleting it.")
+    .assert_can_see_table_records([published.id]);
 ```
 
 ## Bulk deletes
 
-`destroy_many` deletes the records with the given route keys, as the table's bulk delete does. `destroy_all` deletes every record the list matches, as "select all" does, scoped by the search and filters of `query`:
+`destroy_many` deletes the records with the given route keys, as the table's bulk delete does. `destroy_all` deletes every record the list matches, as "select all" does, scoped by `search` and `filter`:
 
 ```rust
 app.halogen()
@@ -207,27 +214,27 @@ app.halogen()
     .follow_redirects()
     .await
     .assert_halogen()
-    .toast(Status::Success, "Deleted 2.");
+    .assert_notified(Status::Success, "Deleted 2.");
 
 app.halogen()
-    .query([("filter[user_id]", author.id)])
+    .filter("user_id", author.id)
     .destroy_all::<PostResource>()
     .acting_as(&author)
     .from("/admin/posts")
     .follow_redirects()
     .await
     .assert_halogen()
-    .has_count("records.data", 0);
+    .assert_count_table_records(0);
 ```
 
 ## Relationship select options
 
-`options` fetches the options of a relationship select, filtered by the `search` of `query`:
+`options` fetches the options of a relationship select, filtered by `search`:
 
 ```rust
 let options = app
     .halogen()
-    .query([("search", "ann")])
+    .search("ann")
     .options::<PostResource>("user_id")
     .acting_as(&author)
     .await
@@ -251,6 +258,6 @@ assert_eq!(options, json!([{ "value": ann.id.to_string(), "label": "Ann" }]));
 | `destroy_all::<PostResource>()` | `POST /admin/posts/bulk-deletions` with `{ "all": true }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 
-`query(pairs)` adds a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.
+`search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.
 
 The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`) and `SubmitsHalogenForms` (`request.submitted_from(page)`).
