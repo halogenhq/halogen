@@ -452,16 +452,18 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                         let ::core::option::Option::Some(mut record) = record else {
                             return ::core::result::Result::Err(
                                 ::laravel::validation::InvalidInput::new()
-                                    .with("records", "The selected record is invalid.")
+                                    .with(::halogen::relation_manager::LINKED, "The selected record is invalid.")
                                     .into(),
                             );
                         };
+                        let before = ::core::clone::Clone::clone(&record);
                         match action {
                             #link_arms
                             _ => {
                                 let _ = &mut record;
                             }
                         }
+                        ran(scope, user, action, &before, &record).await?;
                     }
                     ::core::result::Result::Ok(())
                 })
@@ -503,14 +505,49 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
         }
     };
-    let detach_arm = uses
-        .detach
-        .map(|_| quote!(::halogen::relation_manager::ManagerAction::Detach => detach(scope.owner, &record).await?,));
+    let detach_arm = uses.detach.map(|_| {
+        quote! {
+            ::halogen::relation_manager::ManagerAction::Detach => {
+                detach(scope.owner, &record).await?;
+                ran(scope, user, action, &record, &record).await?;
+            }
+        }
+    });
     let dissociate_arm = uses.dissociate.map(|_| {
         quote! {
             ::halogen::relation_manager::ManagerAction::Dissociate => {
                 allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                let before = ::core::clone::Clone::clone(&record);
                 set_foreign_key(&mut record, Value::Null).await?;
+                ran(scope, user, action, &before, &record).await?;
+            }
+        }
+    });
+    // D25: linking and unlinking a record dispatches `ActionRan`, as any run of an action does.
+    let links_or_unlinks = [uses.attach, uses.detach, uses.associate, uses.dissociate]
+        .iter()
+        .any(Option::is_some);
+    let ran_fn = links_or_unlinks.then(|| {
+        quote! {
+            /// Dispatches `ActionRan` for the run of `action` on `record`, with what it changed in the
+            /// form's columns since `before`.
+            async fn ran(
+                scope: Scope<'_>,
+                user: &#user,
+                action: ::halogen::relation_manager::ManagerAction,
+                before: &ResourceModel,
+                record: &ResourceModel,
+            ) -> ::laravel::Result<()> {
+                let (panel, actor) = ::halogen::events::origin(user)?;
+                ::laravel::event::dispatch(::halogen::events::ActionRan {
+                    panel,
+                    resource: ::std::string::String::from(scope.related.slug()),
+                    key: key_value(record)?,
+                    actor,
+                    action: ::std::string::String::from(action.name()),
+                    changes: changes(::core::option::Option::Some(before), ::core::option::Option::Some(record))?,
+                })
+                .await
             }
         }
     });
@@ -647,6 +684,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         #detach_fn
         #foreign_key_fns
         #linkable_fn
+        #ran_fn
 
         impl ::halogen::relation_manager::BoundRelation<#user> for Bound<'_> {
             fn header_actions_for<'a>(

@@ -7,7 +7,9 @@ use app::admin::resources::{PostResource, UserResource};
 use app::models::{Post, Tag, User};
 use halogen::Status;
 use halogen::action::{AssociateAction, AttachAction, DeleteAction, DetachAction, DissociateAction};
+use halogen::events::ActionRan;
 use halogen::testing::prelude::*;
+use laravel::event;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -219,7 +221,8 @@ async fn a_related_record_outside_the_related_resources_scope_is_invisible(app: 
 
     let page = reviews.page().acting_as(&author).await.assert_halogen();
     assert_eq!(titles(&page, &reviews.prop(), "title"), ["Own draft"]);
-    reviews.edit(foreign.id).acting_as(&author).await.assert_status(404);
+    // The Reviews tab lists no Edit, so it edits nothing; its Dissociate reaches only the posts in scope.
+    reviews.edit(own.id).acting_as(&author).await.assert_status(403);
     reviews
         .call_action::<DissociateAction>(foreign.id)
         .acting_as(&author)
@@ -314,11 +317,15 @@ async fn a_posts_tags_are_attached_and_detached(app: Application) -> laravel::Re
         .await
         .assert_status(422);
 
+    let events = event::fake();
     tags.call_action::<DetachAction>(rust.id)
         .acting_as(&author)
         .submitted_from(&from)
         .await
         .assert_redirect();
+    assert_write_event::<ActionRan>(&events, |event| {
+        event.resource == "tags" && event.action == "detach" && event.key == json!(rust.id)
+    });
     let linked: Vec<String> = post
         .tags()
         .query()

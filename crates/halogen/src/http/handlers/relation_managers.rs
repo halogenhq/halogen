@@ -178,17 +178,34 @@ pub async fn store<U: PanelUser>(
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let manager = bind(&panel, &user, &slug, &key, &relation).await?;
-    if !manager
-        .header_actions_for(&user)
-        .await?
-        .iter()
-        .any(|item| matches!(item, schema::ActionItem::Action(action) if action.name == ManagerAction::Create.name()))
-    {
+    if !offers(&manager.header_actions_for(&user).await?, ManagerAction::Create) {
         return Err(laravel::abort(403));
     }
     let related = panel.related_resources(&*manager);
     let stored = manager.store(&user, input, &related, panel.database_transactions).await;
     respond(stored, panel.trans("resources.created", &[]), |_| Redirect::back())
+}
+
+/// Whether `actions` offer the manager's `action`: a manager's endpoints only run the actions it
+/// lists.
+fn offers(actions: &[schema::ActionItem], action: ManagerAction) -> bool {
+    actions
+        .iter()
+        .any(|item| matches!(item, schema::ActionItem::Action(offered) if offered.name == action.name()))
+}
+
+/// The manager whose rows offer `EditAction`, which an edit needs.
+async fn editable<'a, U: PanelUser>(
+    manager: Box<dyn BoundRelation<U> + 'a>,
+    user: &U,
+) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
+    match offers(
+        &manager.table_actions_for(user).await?.record_actions,
+        ManagerAction::Edit,
+    ) {
+        true => Ok(manager),
+        false => Err(laravel::abort(403)),
+    }
 }
 
 /// The record of the manager's edit modal, `GET .../relations/{relation}/{related}`: its fields'
@@ -198,7 +215,7 @@ pub async fn edit<U: PanelUser>(
     Authenticated(user): Authenticated<U>,
     Params((slug, key, relation, related_key)): Params<(String, String, String, String)>,
 ) -> laravel::Result<Json<Value>> {
-    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let manager = editable(bind(&panel, &user, &slug, &key, &relation).await?, &user).await?;
     let mut record = manager.edit_record(&user, &related_key).await?.record;
     let (schema, access) = form_schema(&*manager, &user).await?;
     hide_fields(&access, &mut record);
@@ -217,7 +234,7 @@ pub async fn update<U: PanelUser>(
     Params((slug, key, relation, related_key)): Params<(String, String, String, String)>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let manager = editable(bind(&panel, &user, &slug, &key, &relation).await?, &user).await?;
     let related = panel.related_resources(&*manager);
     let updated = manager
         .update(&user, &related_key, input, &related, panel.database_transactions)
