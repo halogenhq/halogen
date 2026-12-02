@@ -1,0 +1,1 @@
+import{t as e}from"../icon-runtime.js";var t={name:`exclamation-mark`,size:24,node:[[`path`,{d:`M12 15V4`,key:`1w66p8`}],[`path`,{d:`M12 20h.01`,key:`zekei9`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

@@ -69,7 +69,7 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P4](phases/p4-table.md) | Table: columns, filters, bulk delete, pagination, code splitting | M1 | P2 | done |
 | [P5](phases/p5-release.md) | Generator, installer, docs, release preparation | M1 | P3, P4 | done |
 | [R1](phases/r1-security-defaults.md) | Security defaults: payload projection, authorized options, per-record abilities, history encryption, fail-closed install | M2 | R0 | done |
-| [R2](phases/r2-schema-contract.md) | Schema contract: navigation, typed icons, 6.x action keys, notifications, `once` schema props, reserved keys, cache tags, typed row projection | M2 | R5 | todo |
+| [R2](phases/r2-schema-contract.md) | Schema contract: navigation, typed icons, 6.x action keys, notifications, `once` schema props, reserved keys, cache tags, typed row projection | M2 | R5 | done |
 | [R3](phases/r3-table-and-testing-vocabulary.md) | `TextColumn::badge`/dates, `IconColumn::boolean`, Filament test assertion names | M2 | R2 | todo |
 | [R4](phases/r4-form-state-and-vocabulary.md) | Controlled form store, `TextInput` on numeric columns, `TextEntry`, page defaults | M2 | R2 | todo |
 | [R5](phases/r5-clean-tree-sweep.md) | Clean-tree sweep: dead, redundant, incorrect or superseded code, deps and docs (D36) | M2 | R1 | done |

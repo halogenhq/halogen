@@ -20,4 +20,5 @@ syn = { version = "2", features = ["full", "visit"] }
 [dev-dependencies]
 halogen = { path = "../halogen" }
 laravel-rust = { workspace = true, features = ["database-postgres"] }
+serde_json.workspace = true
 trybuild = "1"

@@ -1,10 +1,10 @@
 error[E0277]: a date picker can't edit a column of type `Option<Timestamp>`
- --> tests/ui/date_picker_on_a_timestamp_column.rs:9:57
+ --> tests/ui/date_picker_on_a_timestamp_column.rs:9:61
   |
-9 |     let _ = Form::<Post>::new().schema([DatePicker::new(Post::published_at)]);
-  |                                         --------------- ^^^^^^^^^^^^^^^^^^ this column isn't a `civil::Date`
-  |                                         |
-  |                                         required by a bound introduced by this call
+9 |     let _ = Form::<Post>::new().components([DatePicker::new(Post::published_at)]);
+  |                                             --------------- ^^^^^^^^^^^^^^^^^^ this column isn't a `civil::Date`
+  |                                             |
+  |                                             required by a bound introduced by this call
   |
   = help: the trait `CalendarDate` is not implemented for `Option<Timestamp>`
   = note: `DatePicker` takes a `civil::Date` or `Option<civil::Date>` column; use `DateTimePicker` for `Timestamp`

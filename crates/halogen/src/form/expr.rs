@@ -384,7 +384,7 @@ mod tests {
 
     #[test]
     fn hidden_and_disabled_fields_submit_nothing_for_the_other_conditions() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             Toggle::new(Post::PUBLISHED),
             DateTimePicker::new(Post::PUBLISHED_AT).visible_when(field(Post::PUBLISHED).is_true()),
             TextInput::new(Post::TITLE).required_when(field(Post::PUBLISHED_AT).filled()),
@@ -412,7 +412,8 @@ mod tests {
 
     #[test]
     fn conditions_that_never_settle_fail() {
-        let form = Form::<Post>::new().schema((TextInput::new(Post::TITLE).hidden_when(field(Post::TITLE).filled()),));
+        let form =
+            Form::<Post>::new().components((TextInput::new(Post::TITLE).hidden_when(field(Post::TITLE).filled()),));
         // Hidden while filled, then shown once it submits nothing: rather than keep whichever
         // state the last round left, the server rejects the input, as the browser leaves the field out.
         let unsettled = |form: &Form<Post>, input| {
@@ -433,7 +434,7 @@ mod tests {
             "an empty title settles as shown"
         );
 
-        let mutual = Form::<Post>::new().schema((
+        let mutual = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).hidden_when(field(Post::BODY).filled()),
             TextInput::new(Post::BODY).visible_when(field(Post::TITLE).filled()),
             TextInput::new(Post::SECRET).disabled_when(field(Post::TITLE).filled()),
@@ -445,7 +446,7 @@ mod tests {
             "the fields whose state the last round changed"
         );
 
-        let plain = Form::<Post>::new().schema((Select::new(Post::ID),));
+        let plain = Form::<Post>::new().components((Select::new(Post::ID),));
         assert!(!resolve(&plain, json!({ "id": null })).is_excluded("id"));
     }
 
@@ -453,12 +454,12 @@ mod tests {
     fn a_cycle_among_conditions_is_found() {
         let cycle = |form: Form<Post>| condition_cycle(&form.fields().collect::<Vec<_>>());
         assert_eq!(
-            cycle(Form::new().schema((TextInput::new(Post::TITLE).disabled_when(field(Post::TITLE).filled()),))),
+            cycle(Form::new().components((TextInput::new(Post::TITLE).disabled_when(field(Post::TITLE).filled()),))),
             Some(vec!["title"])
         );
         assert_eq!(
             cycle(
-                Form::new().schema((
+                Form::new().components((
                     Toggle::new(Post::PUBLISHED),
                     TextInput::new(Post::TITLE)
                         .hidden_when(field(Post::PUBLISHED).is_true().and(field(Post::SECRET).filled())),
@@ -470,7 +471,7 @@ mod tests {
         );
         assert_eq!(
             cycle(
-                Form::new().schema((
+                Form::new().components((
                     Toggle::new(Post::PUBLISHED).disabled_when(field(Post::TITLE).eq("locked")),
                     DateTimePicker::new(Post::PUBLISHED_AT).visible_when(field(Post::PUBLISHED).is_true()),
                     TextInput::new(Post::TITLE)

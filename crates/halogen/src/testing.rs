@@ -6,6 +6,7 @@
 //! ```ignore
 //! use app::admin::resources::PostResource;
 //! use app::models::User;
+//! use halogen::Status;
 //! use halogen::testing::prelude::*;
 //! use laravel::testing::prelude::*;
 //!
@@ -27,7 +28,7 @@
 //!         .follow_redirects()
 //!         .await
 //!         .assert_halogen()
-//!         .toast("success", "Created.");
+//!         .toast(Status::Success, "Created.");
 //!     Ok(())
 //! }
 //! ```

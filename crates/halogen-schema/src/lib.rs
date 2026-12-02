@@ -11,13 +11,23 @@ use serde_json::{Map, Value};
 #[cfg(test)]
 use ts_rs::TS;
 
+mod action;
 mod components;
 mod expr;
+mod flash;
+mod icon;
+mod navigation;
+mod notification;
 #[cfg(test)]
 mod typescript;
 
+pub use action::{Action, ActionGroup, ActionItem};
 pub use components::*;
 pub use expr::Expr;
+pub use flash::{Conflict, Flash};
+pub use icon::Icon;
+pub use navigation::{NavigationGroup, NavigationItem};
+pub use notification::{Notification, Status};
 
 /// The schema version carried by every [`Resource`] as `v`.
 pub const VERSION: u32 = 1;
@@ -49,10 +59,10 @@ impl<'de> Deserialize<'de> for Version {
 #[serde(rename_all = "camelCase")]
 pub struct Panel {
     pub path: String,
-    pub brand: String,
+    pub brand_name: String,
     pub login_field: String,
-    /// The resources the current user can view.
-    pub navigation: Vec<Resource>,
+    /// The sidebar: the links to the resources the current user can view, in groups.
+    pub navigation: Vec<NavigationGroup>,
 }
 
 /// A model managed by a panel.
@@ -66,8 +76,6 @@ pub struct Resource {
     pub model_label: String,
     pub plural_model_label: String,
     pub navigation_label: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub navigation_icon: Option<String>,
     pub record_route_key_name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_title_attribute: Option<String>,
@@ -95,13 +103,14 @@ pub struct Component {
     pub props: Map<String, Value>,
 }
 
-/// The page a form is shown on, for props such as `hiddenOn`.
+/// The page a form is shown on, for props such as `hiddenOn`. The View page shows it read-only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Operation {
     Create,
     Edit,
+    View,
 }
 
 impl Operation {
@@ -109,6 +118,7 @@ impl Operation {
         match self {
             Self::Create => "create",
             Self::Edit => "edit",
+            Self::View => "view",
         }
     }
 }
@@ -120,10 +130,24 @@ impl Operation {
 pub struct Table {
     pub columns: Vec<Column>,
     pub filters: Vec<Filter>,
-    /// Actions on a single row.
-    pub actions: Vec<Action>,
-    /// Actions on the selected rows.
-    pub bulk_actions: Vec<Action>,
+    /// The actions on each row.
+    pub record_actions: Vec<ActionItem>,
+    /// The actions on the selected rows, above the table.
+    pub toolbar_actions: Vec<ActionItem>,
+    /// The actions in the table's header, such as create.
+    pub header_actions: Vec<ActionItem>,
+    /// Refreshes the records as they change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live: Option<Live>,
+}
+
+/// How a page refreshes what it shows when records change: by default it offers a refresh, and
+/// with `auto` it refreshes at once.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct Live {
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub auto: bool,
 }
 
 /// A table column. `component` names the renderer, for example `TextColumn`, and the remaining
@@ -155,23 +179,6 @@ pub struct Filter {
     pub props: Map<String, Value>,
 }
 
-/// An action a user can run on records.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
-#[serde(rename_all = "camelCase")]
-pub struct Action {
-    pub name: String,
-    pub label: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub icon: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color: Option<String>,
-    pub requires_confirmation: bool,
-    /// Input collected in a modal before the action runs.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub form: Option<Form>,
-}
-
 #[cfg(test)]
 mod tests {
     use serde::de::DeserializeOwned;
@@ -200,7 +207,6 @@ mod tests {
             model_label: "user".into(),
             plural_model_label: "users".into(),
             navigation_label: "Users".into(),
-            navigation_icon: Some("users".into()),
             record_route_key_name: "id".into(),
             record_title_attribute: Some("name".into()),
             form: Form {
@@ -231,15 +237,16 @@ mod tests {
                     label: "Email verified".into(),
                     props: Map::new(),
                 }],
-                actions: vec![Action {
+                record_actions: vec![ActionItem::from(Action {
                     name: "publish".into(),
                     label: "Publish".into(),
-                    icon: None,
                     color: Some("success".into()),
                     requires_confirmation: true,
-                    form: Some(Form::default()),
-                }],
-                bulk_actions: vec![],
+                    ..Action::default()
+                })],
+                toolbar_actions: vec![],
+                header_actions: vec![],
+                live: None,
             },
         }
     }
@@ -253,28 +260,53 @@ mod tests {
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
         assert_eq!(json["table"]["columns"][0]["since"], json!(true));
-        assert_eq!(json["table"]["actions"][0]["requiresConfirmation"], json!(true));
-        assert_eq!(json["table"]["bulkActions"], json!([]));
-        assert!(json["table"]["actions"][0].get("icon").is_none());
+        assert_eq!(json["table"]["recordActions"][0]["requiresConfirmation"], json!(true));
+        assert_eq!(json["table"]["toolbarActions"], json!([]));
+        assert_eq!(json["table"]["headerActions"], json!([]));
+        assert!(json["table"]["recordActions"][0].get("icon").is_none());
+        assert!(json["table"].get("live").is_none());
+        assert!(json.get("navigationIcon").is_none());
     }
 
     #[test]
     fn every_resource_payload_carries_the_version() {
         assert_eq!(serde_json::to_value(Resource::default()).unwrap()["v"], json!(VERSION));
+        assert_eq!(round_trip(resource())["v"], json!(VERSION));
+    }
+
+    #[test]
+    fn the_panel_shares_its_brand_name_and_navigation() {
         let panel = round_trip(Panel {
             path: "/admin".into(),
-            brand: "Halogen".into(),
+            brand_name: "Halogen".into(),
             login_field: "email".into(),
-            navigation: vec![resource(), Resource::default()],
+            navigation: vec![NavigationGroup {
+                items: vec![NavigationItem {
+                    label: "Users".into(),
+                    url: "/admin/users".into(),
+                    icon: Some(Icon::Users),
+                    active_pattern: "/admin/users*".into(),
+                    ..NavigationItem::default()
+                }],
+                ..NavigationGroup::default()
+            }],
         });
+        assert_eq!(panel["brandName"], json!("Halogen"));
         assert_eq!(panel["loginField"], json!("email"));
-        assert!(
-            panel["navigation"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .all(|r| r["v"] == json!(VERSION))
-        );
+        assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
+    }
+
+    #[test]
+    fn operations_are_lowercase() {
+        for operation in [Operation::Create, Operation::Edit, Operation::View] {
+            assert_eq!(round_trip(operation), json!(operation.as_str()));
+        }
+    }
+
+    #[test]
+    fn a_live_table_refreshes_on_request_unless_auto() {
+        assert_eq!(round_trip(Live::default()), json!({}));
+        assert_eq!(round_trip(Live { auto: true }), json!({ "auto": true }));
     }
 
     #[test]

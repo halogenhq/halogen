@@ -1,10 +1,11 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote, quote_spanned};
+use syn::ext::IdentExt;
 use syn::spanned::Spanned;
-use syn::{ImplItem, ItemImpl, LitStr, Type};
+use syn::{Ident, ImplItem, ItemImpl, LitStr, Type};
 
 use crate::args::Args;
-use crate::columns::{BoundColumns, Relationship, bound_columns};
+use crate::columns::{BoundColumns, Relationship, bound_columns, shown_columns};
 
 pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let args = Args::parse(args)?;
@@ -72,10 +73,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         }),
     };
 
-    let BoundColumns { columns, relationships } = bound_columns(model, form);
+    let BoundColumns {
+        columns,
+        relationships,
+        placeholders,
+    } = bound_columns(model, form);
     let BoundColumns {
         columns: table_columns,
         relationships: table_relationships,
+        ..
     } = bound_columns(model, table);
     let create = write(quote!(create), quote!(ResourceModel::create()), &columns);
     let update = write(quote!(update), quote!(record.update()), &columns);
@@ -195,19 +201,26 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
-    // The pages receive the attributes they show, picked from the record as its model serializes
-    // it, so that the model's `#[serde(skip)]` and custom serializers still keep secrets out.
-    let projected = if *without_projection {
-        quote!({
-            let _ = names;
-            to_json(record)
-        })
+    let projection = if *without_projection {
+        Projection::whole()
     } else {
-        quote!({ ::core::result::Result::Ok(Value::Object(::halogen::project(to_json(record)?, names))) })
+        Projection::rows(&args, resource, &shown_columns(model, table), &columns, &placeholders)?
     };
+    let Projection {
+        rows: row_structs,
+        row_impls,
+        attributes_fields,
+        construct,
+        index_row,
+        index_row_of,
+        edit_record_of,
+    } = projection;
 
     let labels = labels(&args, &model_name.to_string());
-    let navigation_icon = option(&args.navigation_icon);
+    let navigation_icon = match &args.navigation_icon {
+        Some(icon) => quote_spanned!(icon.span()=> ::core::option::Option::Some::<::halogen::Icon>(#icon)),
+        None => quote!(::core::option::Option::None),
+    };
     let record_title_attribute = option(&args.record_title_attribute);
 
     // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
@@ -239,8 +252,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             form: ::halogen::form::Form<#model>,
             table: ::halogen::table::Table<#model>,
             labels: ::halogen::Labels,
-            index_attributes: ::std::vec::Vec<::std::string::String>,
-            edit_attributes: ::std::vec::Vec<::std::string::String>,
+            #attributes_fields
         }
 
         impl ::core::default::Default for #resource {
@@ -248,6 +260,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 Self::new()
             }
         }
+
+        #row_structs
 
         #is_model
 
@@ -305,19 +319,12 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             );
                         }
                     }
-                    let mut resource = Self {
-                        form,
-                        table,
-                        labels: #labels,
-                        index_attributes: ::std::vec::Vec::new(),
-                        edit_attributes: ::std::vec::Vec::new(),
-                    };
-                    let schema = ::halogen::Resource::<#user>::schema(&resource);
-                    resource.index_attributes = ::halogen::index_attributes(&schema);
-                    resource.edit_attributes = ::halogen::edit_attributes(&schema);
-                    resource
+                    let labels = #labels;
+                    #construct
                 }
             }
+
+            #row_impls
 
             // The policy checks return a named type, so that a missing policy method is one error
             // rather than one more for each use of its result.
@@ -366,14 +373,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 builder
             }
 
-            /// The page of records that a table's search, filters, sort and page select. A page
+            /// The page of records that the table's search, filters, sort and page select. A page
             /// past the last one, which a bulk delete can leave behind, shows the last page.
             async fn paginate(
-                table: &::halogen::table::Table<ResourceModel>,
+                resource: &#resource,
                 query: ::halogen::TableQuery,
                 user: &#user,
-                attributes: &[::std::string::String],
             ) -> ::laravel::Result<::halogen::IndexRecords> {
+                let table = &resource.table;
+                let row = |record: Value| #index_row_of;
                 let mut builder = filtered(table, &query);
                 let sortable = table.sortable_columns();
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
@@ -401,7 +409,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         if page.current_page() > page.last_page() {
                             page = numbered_page(&builder, per_page, ::core::option::Option::Some(page.last_page())).await?;
                         }
-                        let (rows, can) = rows(user, page.items(), attributes).await?;
+                        let (rows, can) = rows(user, page.items(), row).await?;
                         let mut rows = rows.into_iter();
                         ::core::result::Result::Ok(::halogen::IndexRecords {
                             records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
@@ -410,7 +418,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     }
                     ::halogen::table::PaginationMode::Cursor => {
                         let page = cursor_page(builder, per_page).await?;
-                        let (rows, can) = rows(user, page.items(), attributes).await?;
+                        let (rows, can) = rows(user, page.items(), row).await?;
                         let mut rows = rows.into_iter();
                         ::core::result::Result::Ok(::halogen::IndexRecords {
                             records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
@@ -435,24 +443,23 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 builder.cursor_paginate(per_page).await
             }
 
-            /// The records of a page, projected to `attributes`, and what the user may do to each,
-            /// by route key.
+            /// The rows of a page's records, and what the user may do to each, by route key.
             async fn rows(
                 user: &#user,
                 records: &[ResourceModel],
-                attributes: &[::std::string::String],
+                row: impl Fn(Value) -> #index_row,
             ) -> ::laravel::Result<(
-                ::std::vec::Vec<Value>,
+                ::std::vec::Vec<#index_row>,
                 ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
             )> {
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
                 let mut rows = ::std::vec::Vec::with_capacity(records.len());
                 let mut can = ::std::collections::BTreeMap::new();
-                for record in records {
-                    let row = projected(record, attributes)?;
-                    let key = ::halogen::table::option_text(&row[route_key]).ok_or_else(|| ::laravel::abort(500))?;
-                    can.insert(key, abilities(user, record).await?);
-                    rows.push(row);
+                for model in records {
+                    let record = to_json(model)?;
+                    let key = ::halogen::table::option_text(&record[route_key]).ok_or_else(|| ::laravel::abort(500))?;
+                    can.insert(key, abilities(user, model).await?);
+                    rows.push(row(record));
                 }
                 ::core::result::Result::Ok((rows, can))
             }
@@ -493,9 +500,6 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
                 ::core::result::Result::Ok(::halogen::json::to_value(record)?)
             }
-
-            /// The record as a page receives it: its attributes named `names`.
-            fn projected(record: &ResourceModel, names: &[::std::string::String]) -> ::laravel::Result<Value> #projected
 
             /// The records' route keys, as URLs and the bulk delete name them.
             fn route_keys(
@@ -667,6 +671,14 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     &self.labels.slug
                 }
 
+                fn navigation_label(&self) -> &str {
+                    &self.labels.navigation_label
+                }
+
+                fn navigation_icon(&self) -> ::core::option::Option<::halogen::Icon> {
+                    #navigation_icon
+                }
+
                 fn schema(&self) -> ::halogen::schema::Resource {
                     ::halogen::schema::Resource {
                         v: ::halogen::schema::Version,
@@ -674,7 +686,6 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         model_label: self.labels.model_label.clone(),
                         plural_model_label: self.labels.plural_model_label.clone(),
                         navigation_label: self.labels.navigation_label.clone(),
-                        navigation_icon: #navigation_icon,
                         record_route_key_name: <ResourceModel as ::laravel::model::Model>::META.route_key.into(),
                         record_title_attribute: #record_title_attribute,
                         form: self.form.to_schema(),
@@ -735,7 +746,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ) -> ::halogen::BoxFuture<'a, ::halogen::IndexRecords> {
                     ::std::boxed::Box::pin(async move {
                         check(#view_any, user).await?.authorize()?;
-                        paginate(&self.table, query, user, &self.index_attributes).await
+                        paginate(self, query, user).await
                     })
                 }
 
@@ -766,11 +777,12 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
                 fn show<'a>(&'a self, user: &'a #user, key: &'a str) -> ::halogen::BoxFuture<'a, ::halogen::EditRecord> {
                     ::std::boxed::Box::pin(async move {
-                        let record = find(key).await?;
-                        check_record(#update_ability, user, &record).await?.authorize()?;
+                        let model = find(key).await?;
+                        check_record(#update_ability, user, &model).await?.authorize()?;
+                        let record = to_json(&model)?;
                         ::core::result::Result::Ok(::halogen::EditRecord {
-                            record: projected(&record, &self.edit_attributes)?,
-                            can: abilities(user, &record).await?,
+                            record: #edit_record_of,
+                            can: abilities(user, &model).await?,
                         })
                     })
                 }
@@ -883,6 +895,239 @@ fn labels(args: &Args, model: &str) -> TokenStream {
         value.as_ref().map(|value| quote!(.#method(#value)))
     });
     quote!(::halogen::Labels::new(#model) #(#overrides)*)
+}
+
+/// What a resource's pages receive of a record, in the parts that the expansion places.
+struct Projection {
+    /// The row structs, beside the resource.
+    rows: TokenStream,
+    /// Their constructors and `Serialize` impls, which name the model as `ResourceModel`.
+    row_impls: TokenStream,
+    /// The resource's fields of the attributes that the list and edit pages show.
+    attributes_fields: TokenStream,
+    /// The end of `new`, which builds the resource from `form`, `table` and `labels`.
+    construct: TokenStream,
+    /// The type of a list row.
+    index_row: TokenStream,
+    /// The list row of `record`, the record as its model serializes it, in `paginate`.
+    index_row_of: TokenStream,
+    /// The edit page's record of `record`, as a `Value`.
+    edit_record_of: TokenStream,
+}
+
+impl Projection {
+    /// `without_projection`: the pages receive whole records, as the model serializes them.
+    fn whole() -> Self {
+        Self {
+            rows: TokenStream::new(),
+            row_impls: TokenStream::new(),
+            attributes_fields: TokenStream::new(),
+            construct: quote!(Self { form, table, labels }),
+            index_row: quote!(Value),
+            index_row_of: quote!(record),
+            edit_record_of: quote!(record),
+        }
+    }
+
+    /// D11: each page receives a struct of the attributes it shows, so that a column the resource
+    /// doesn't declare can't reach it, because the struct has no field for it. The values are the
+    /// record's as its model serializes it, so the model's `#[serde(skip)]` and custom serializers
+    /// still keep secrets out. Each struct also leaves out, at run time, the fields that the built
+    /// table or form shows no value of: a column that `table()` adds in a branch that didn't run,
+    /// passwords, whose inputs start blank, and placeholders with content of their own.
+    fn rows(
+        args: &Args,
+        resource: &Ident,
+        shown_columns: &[Ident],
+        form_columns: &[Ident],
+        placeholders: &[LitStr],
+    ) -> syn::Result<Self> {
+        let (model, user) = (
+            &args.model.segments.last().expect("a path has a segment").ident,
+            &args.user,
+        );
+        let mut index = Vec::new();
+        let mut edit = Vec::new();
+        if let Some(title) = &args.record_title_attribute {
+            let ident = attribute(title).ok_or_else(|| {
+                syn::Error::new_spanned(
+                    title,
+                    "`record_title_attribute` names an attribute of the model, such as `\"title\"`",
+                )
+            })?;
+            RowField::push(&mut index, ident.clone(), quote!(#title));
+            RowField::push(&mut edit, ident, quote!(#title));
+        }
+        for column in shown_columns {
+            RowField::push(&mut index, column.clone(), column_name(column));
+        }
+        for column in form_columns {
+            RowField::push(&mut edit, column.clone(), column_name(column));
+        }
+        // A name that no field can have isn't the model's, and `new` rejects a placeholder that
+        // would show it.
+        for name in placeholders {
+            if let Some(ident) = attribute(name) {
+                RowField::push(&mut edit, ident, quote!(#name));
+            }
+        }
+
+        let base = resource.to_string();
+        let base = base
+            .strip_suffix("Resource")
+            .filter(|base| !base.is_empty())
+            .unwrap_or(&base);
+        let index_row = format_ident!("{base}IndexRow", span = resource.span());
+        let edit_record = format_ident!("{base}EditRecord", span = resource.span());
+        let (index_struct, index_impl) = row(
+            &index_row,
+            &format!("A row of `{resource}`'s list page: the record's route key, its title and the table's columns."),
+            &index,
+        );
+        let (edit_struct, edit_impl) = row(
+            &edit_record,
+            &format!(
+                "The record of `{resource}`'s edit page: its route key, its title, and its attributes that the form's \
+                 fields and placeholders show."
+            ),
+            &edit,
+        );
+        let index_keys = index.iter().map(|field| &field.key);
+        let edit_keys = edit.iter().map(|field| &field.key);
+        Ok(Self {
+            rows: quote!(#index_struct #edit_struct),
+            row_impls: quote!(#index_impl #edit_impl),
+            attributes_fields: quote! {
+                index_attributes: ::std::vec::Vec<::std::string::String>,
+                edit_attributes: ::std::vec::Vec<::std::string::String>,
+            },
+            construct: quote! {
+                let mut resource = Self {
+                    form,
+                    table,
+                    labels,
+                    index_attributes: ::std::vec::Vec::new(),
+                    edit_attributes: ::std::vec::Vec::new(),
+                };
+                let schema = ::halogen::Resource::<#user>::schema(&resource);
+                let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                resource.index_attributes = ::halogen::index_attributes(&schema);
+                let index_keys: &[&str] = &[#(#index_keys),*];
+                for name in &resource.index_attributes {
+                    ::core::assert!(
+                        name == route_key || index_keys.contains(&name.as_str()),
+                        "{} can't show `{name}` on the list page: write its column as `{}::{name}` in `table()`",
+                        ::core::stringify!(#resource),
+                        ::core::stringify!(#model),
+                    );
+                }
+                resource.edit_attributes = ::halogen::edit_attributes(&schema);
+                let edit_keys: &[&str] = &[#(#edit_keys),*];
+                for name in &resource.edit_attributes {
+                    ::core::assert!(
+                        name == route_key || edit_keys.contains(&name.as_str()),
+                        "{} can't show `{name}` on the edit page: write its column as `{}::{name}`, or a \
+                         placeholder's name as a string literal, in `form()`",
+                        ::core::stringify!(#resource),
+                        ::core::stringify!(#model),
+                    );
+                }
+                resource
+            },
+            index_row: quote!(#index_row),
+            index_row_of: quote!(#index_row::new(record, &resource.index_attributes)),
+            edit_record_of: quote!(::halogen::json::to_value(#edit_record::new(record, &self.edit_attributes))?),
+        })
+    }
+}
+
+/// A field of a row struct, and the attribute of the record that it holds.
+struct RowField {
+    ident: Ident,
+    /// The attribute's name: a column's `Column::name`, or a string literal.
+    key: TokenStream,
+}
+
+impl RowField {
+    /// Adds the field, unless the struct has one of its name already.
+    fn push(fields: &mut Vec<Self>, ident: Ident, key: TokenStream) {
+        if !fields.iter().any(|field| field.ident.unraw() == ident.unraw()) {
+            fields.push(Self { ident, key });
+        }
+    }
+}
+
+/// A row struct, and its constructor and `Serialize` impl, which name the model as `ResourceModel`.
+/// The row keeps only the attributes that `names` names.
+///
+/// The impl is written out rather than derived: its keys are the record's, a column's
+/// `Column::name` and the model's route key name, which only the compiled model knows. A derive
+/// would also need Halogen to re-export all of `serde`, and compiler errors in the host would then
+/// spell `Option` as `std::option::Option`.
+fn row(name: &Ident, doc: &str, fields: &[RowField]) -> (TokenStream, TokenStream) {
+    let mut route_key = format_ident!("route_key");
+    while fields.iter().any(|field| field.ident.unraw() == route_key) {
+        route_key = format_ident!("{route_key}_");
+    }
+    let idents: Vec<&Ident> = fields.iter().map(|field| &field.ident).collect();
+    let keys: Vec<&TokenStream> = fields.iter().map(|field| &field.key).collect();
+    let declaration = quote! {
+        #[doc = #doc]
+        struct #name {
+            #route_key: ::core::option::Option<::halogen::json::Value>,
+            #(#idents: ::core::option::Option<::halogen::json::Value>,)*
+        }
+    };
+    let implementation = quote! {
+        impl #name {
+            /// The row of `record`, the record as its model serializes it, with the attributes
+            /// of the row's fields that `names` names.
+            fn new(record: Value, names: &[::std::string::String]) -> Self {
+                let mut record = match record {
+                    Value::Object(record) => record,
+                    _ => Map::new(),
+                };
+                let mut take = |key: &str| names.iter().any(|name| name == key).then(|| record.remove(key)).flatten();
+                Self {
+                    #route_key: take(<ResourceModel as ::laravel::model::Model>::META.route_key),
+                    #(#idents: take(#keys),)*
+                }
+            }
+        }
+
+        impl ::halogen::json::Serialize for #name {
+            fn serialize<S: ::halogen::json::Serializer>(
+                &self,
+                serializer: S,
+            ) -> ::core::result::Result<S::Ok, S::Error> {
+                let attributes: &[(&str, &::core::option::Option<Value>)] = &[
+                    (<ResourceModel as ::laravel::model::Model>::META.route_key, &self.#route_key),
+                    #((#keys, &self.#idents),)*
+                ];
+                serializer.collect_map(
+                    attributes
+                        .iter()
+                        .filter_map(|(key, value)| ::core::option::Option::Some((key, value.as_ref()?))),
+                )
+            }
+        }
+    };
+    (declaration, implementation)
+}
+
+fn column_name(column: &Ident) -> TokenStream {
+    quote!(::laravel::model::Column::name(&ResourceModel::#column))
+}
+
+/// The field that holds the attribute `name`, such as `created_at`, or `r#type` for a keyword. None
+/// when no field can have that name.
+fn attribute(name: &LitStr) -> Option<Ident> {
+    let value = name.value();
+    let mut ident = syn::parse_str::<Ident>(&value)
+        .or_else(|_| syn::parse_str::<Ident>(&format!("r#{value}")))
+        .ok()?;
+    ident.set_span(name.span());
+    Some(ident)
 }
 
 fn option(value: &Option<LitStr>) -> TokenStream {

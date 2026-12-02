@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn a_grid_lays_out_nested_components_in_its_columns() {
-        let form = Form::<Post>::new().schema((Grid::new().columns(3).schema((
+        let form = Form::<Post>::new().components((Grid::new().columns(3).schema((
             TextInput::new(Post::TITLE).required().column_span(2),
             Toggle::new(Post::PUBLISHED),
             Section::new("More").schema([Textarea::new(Post::BODY)]),

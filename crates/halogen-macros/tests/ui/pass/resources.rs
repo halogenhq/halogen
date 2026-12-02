@@ -7,7 +7,7 @@ mod models {
 
 use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
 use halogen::table::{SelectFilter, Table, TextColumn};
-use halogen::Resource;
+use halogen::{Icon, Resource};
 use laravel::validation::{Rule, Rules};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
@@ -15,7 +15,7 @@ use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 #[halogen::resource(model = Post, policy = PostPolicy)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.schema((
+        form.components((
             Select::relationship(Post::user_id, User::name).required(),
             TextInput::new(Post::title).required(),
             Textarea::new(Post::body),
@@ -40,7 +40,7 @@ impl PostResource {
 #[halogen::resource(model = Category, policy = CategoryPolicy)]
 impl CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
-        form.schema((
+        form.components((
             TextInput::new(Category::name).required().unique(),
             TextInput::new(Category::slug).required().unique(),
             TextInput::new(Category::status),
@@ -57,7 +57,7 @@ impl CategoryResource {
 #[halogen::resource(model = User, policy = UserPolicy)]
 impl UserResource {
     fn form(form: Form<User>) -> Form<User> {
-        form.schema((
+        form.components((
             TextInput::new(User::name).required(),
             TextInput::new(User::password).password().required().unique(),
         ))
@@ -77,7 +77,7 @@ impl UserResource {
     model_label = "article",
     plural_model_label = "articles",
     navigation_label = "Writing",
-    navigation_icon = "newspaper",
+    navigation_icon = Icon::Newspaper,
     record_title_attribute = "title",
 )]
 impl ArticleResource {
@@ -109,7 +109,7 @@ impl WholePostResource {
 impl IndirectResource {
     fn form(form: Form<Post>) -> Form<Post> {
         let title = Post::title;
-        form.schema((TextInput::new(title),))
+        form.components((TextInput::new(title),))
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
@@ -156,6 +156,8 @@ fn main() {
     let schema = Resource::<User>::schema(&articles);
     assert_eq!(Resource::<User>::slug(&articles), "articles");
     assert_eq!(schema.navigation_label, "Writing");
-    assert_eq!(schema.navigation_icon.as_deref(), Some("newspaper"));
+    assert_eq!(Resource::<User>::navigation_label(&articles), "Writing");
+    assert_eq!(Resource::<User>::navigation_icon(&articles), Some(Icon::Newspaper));
+    assert_eq!(Resource::<User>::navigation_icon(&posts), None);
     assert_eq!(schema.record_title_attribute.as_deref(), Some("title"));
 }

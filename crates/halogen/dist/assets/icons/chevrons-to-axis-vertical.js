@@ -1,0 +1,1 @@
+import{t as e}from"../icon-runtime.js";var t={name:`chevrons-to-axis-vertical`,size:24,node:[[`path`,{d:`M12 2v20`,key:`t6zp3m`}],[`path`,{d:`m21 8-4 4 4 4`,key:`1q168v`}],[`path`,{d:`m3 8 4 4-4 4`,key:`1a3j6y`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

@@ -43,7 +43,7 @@ When conventions disagree, this order wins: the Rust API Guidelines, then larave
 | Record attributes, framework JSON | Left as stored or as the framework emits them | `created_at`; paginator `current_page` |
 | Inertia components, React pages | PascalCase under `Halogen/` | `Halogen/Resources/Index` → `pages/Resources/Index.tsx` |
 | React components, layouts, hooks, lib | kebab-case files with named exports; pages and layouts default-export | `app-sidebar.tsx` → `AppSidebar` |
-| TS types | `types/*.ts`, `types/global.d.ts`, generated `types/schema.gen.ts` | `SharedData`, `FlashToast` |
+| TS types | `types/*.ts`, `types/global.d.ts`, generated `types/schema.gen.ts` | `SharedData`, `LayoutProps` |
 | Env vars, databases | `HALOGEN_` prefix; snake_case | `HALOGEN_DATABASE_URL`, `halogen_demo` |
 | Markdown files | Lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE`, `SKILL` | `phases/p1-schema-builders.md` |
 | Roadmap IDs, branches, commits | Uppercase IDs; lowercase branches; imperative commit subjects | `P1`, `T1.2`; `phase/p1-l1`; `Add the Select field` |
@@ -72,13 +72,13 @@ Components are open `{ component, ...props }` objects, so plugins can add compon
 
 ### D11: Browser payload projection
 
-Records reach the browser projected to the declared columns and fields, the route key and the title. The projection is a generated `#[derive(Serialize)]` row struct per page (index, edit, View), not a runtime map, so an undeclared column can't be serialized. Opt out with `without_projection`. The shared user is a typed `PanelUser`.
+Records reach the browser projected to the declared columns and fields, the route key and the title. The projection is a generated row struct per page (index, edit, View), not a runtime map, so an undeclared column can't be serialized. Its `Serialize` impl is generated too rather than derived, because its keys are the model's column and route key names, and a derive would need Halogen to re-export all of `serde`, which degrades the host's compiler errors. Opt out with `without_projection`. The shared user is a typed `PanelUser`.
 
 This is stricter than Filament's whole-model exposure, which matters because an SPA keeps props in page JSON and in history.
 
 ### D13: Typed icons
 
-`halogen::Icon` is an enum of lucide icon names, exported as a ts-rs union. Icons are resolved through lucide `DynamicIcon` in code-split chunks, which keeps the initial-load budget.
+`halogen::Icon` is a typed lucide icon name with one associated const per icon (`Icon::Users`), exported as a TypeScript string-literal union. It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error. Icons are resolved through lucide `DynamicIcon` in code-split chunks, which keeps the initial-load budget.
 
 ### D14: Controlled form state
 

@@ -177,7 +177,7 @@ impl Hooks for Post {
 
 ### Generated code (host)
 
-This is the output for `form.schema([TextInput::make(Post::title), Textarea::make(Post::body), Toggle::make(Post::published), DateTimePicker::make(Post::published_at)])`:
+This is the output for `form.components([TextInput::make(Post::title), Textarea::make(Post::body), Toggle::make(Post::published), DateTimePicker::make(Post::published_at)])`:
 
 ```rust
 use halogen::{FormInput, FormValue};

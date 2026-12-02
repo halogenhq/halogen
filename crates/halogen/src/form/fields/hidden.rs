@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn a_hidden_field_is_written() {
-        let form = Form::<Post>::new().schema((Hidden::new(Post::PUBLISHED_AT),));
+        let form = Form::<Post>::new().components((Hidden::new(Post::PUBLISHED_AT),));
         assert_eq!(form.writable(Operation::Edit), ["published_at"]);
         assert!(form.fields().next().unwrap().is_nullable());
     }

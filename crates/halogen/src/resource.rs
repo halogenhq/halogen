@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::schema;
+use crate::schema::{self, Icon};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
@@ -21,10 +21,13 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// `update`, and `delete` for `destroy` and for each record of `destroy_many`. The relationship
 /// methods read the related models' records, which the panel authorizes with those models' resources.
 ///
-/// The pages receive a projection of each record rather than the whole model: the attributes that
-/// [`index_attributes`] and [`edit_attributes`] name.
+/// The pages receive a projection of each record rather than the whole model: a row struct that
+/// `#[halogen::resource]` generates, of the attributes that [`index_attributes`] and
+/// [`edit_attributes`] name.
 pub trait Resource<U>: Send + Sync + 'static {
     fn slug(&self) -> &str;
+    fn navigation_label(&self) -> &str;
+    fn navigation_icon(&self) -> Option<Icon>;
     fn schema(&self) -> schema::Resource;
 
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
@@ -145,18 +148,6 @@ fn unique(names: impl Iterator<Item = String>) -> Vec<String> {
         }
     }
     unique
-}
-
-/// The attributes of `record`, the record as its model serializes it, that are named `names`. An
-/// attribute that the model doesn't serialize, such as a `#[serde(skip)]` secret, is left out.
-pub fn project(record: Value, names: &[String]) -> Map<String, Value> {
-    let Value::Object(mut record) = record else {
-        return Map::new();
-    };
-    names
-        .iter()
-        .filter_map(|name| record.remove(name).map(|value| (name.clone(), value)))
-        .collect()
 }
 
 /// The names a resource shows for its model, derived from the model's name as Filament does: the
@@ -349,7 +340,7 @@ mod tests {
         use crate::model_column::fixtures::Post;
         use crate::table::{Table, TextColumn};
 
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE),
             Grid::new().schema((Textarea::new(Post::BODY), Placeholder::new("created_at"))),
             Placeholder::new("notice").content("Shown as it is."),
@@ -361,7 +352,6 @@ mod tests {
             model_label: "post".into(),
             plural_model_label: "posts".into(),
             navigation_label: "Posts".into(),
-            navigation_icon: None,
             record_route_key_name: "id".into(),
             record_title_attribute: record_title_attribute.map(Into::into),
             form: form.to_schema(),
@@ -390,25 +380,12 @@ mod tests {
 
         let mut schema = post_schema(None);
         schema.form = Form::<Post>::new()
-            .schema((
+            .components((
                 TextInput::new(Post::TITLE).password(),
                 Grid::new().schema((Password::new(Post::SECRET).visible_on(Operation::Edit),)),
             ))
             .to_schema();
         assert_eq!(edit_attributes(&schema), ["id"]);
-    }
-
-    #[test]
-    fn a_projection_keeps_only_what_the_model_serializes() {
-        use serde_json::json;
-
-        let names: Vec<String> = ["id", "title", "secret"].map(String::from).into();
-        let record = json!({ "id": 1, "title": "Hello", "api_token": "x" });
-        assert_eq!(
-            Value::Object(project(record, &names)),
-            json!({ "id": 1, "title": "Hello" })
-        );
-        assert!(project(Value::Null, &names).is_empty());
     }
 
     #[test]

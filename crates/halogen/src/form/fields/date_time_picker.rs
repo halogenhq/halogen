@@ -86,7 +86,7 @@ mod tests {
 
     #[test]
     fn a_timestamp_without_time_writes_midnight_utc() {
-        let form = Form::<Post>::new().schema((DateTimePicker::new(Post::PUBLISHED_AT).without_time(),));
+        let form = Form::<Post>::new().components((DateTimePicker::new(Post::PUBLISHED_AT).without_time(),));
         assert_eq!(
             schema(DateTimePicker::new(Post::PUBLISHED_AT).without_time())["withoutTime"],
             json!(true)
@@ -111,7 +111,7 @@ mod tests {
         let Value::Object(input) = json!({ "expires_on": "2026-12-02" }) else {
             unreachable!()
         };
-        let dates = Form::<Post>::new().schema((DateTimePicker::new(Post::EXPIRES_ON).without_time(),));
+        let dates = Form::<Post>::new().components((DateTimePicker::new(Post::EXPIRES_ON).without_time(),));
         assert_eq!(
             dates.dehydrate(Operation::Edit, input, None).unwrap()["expires_on"],
             json!("2026-12-02")

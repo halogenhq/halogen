@@ -170,8 +170,7 @@ impl<M: 'static> Table<M> {
         schema::Table {
             columns: self.columns.iter().map(|column| column.to_schema()).collect(),
             filters: self.filters.iter().map(|filter| filter.to_schema()).collect(),
-            actions: Vec::new(),
-            bulk_actions: Vec::new(),
+            ..schema::Table::default()
         }
     }
 }
@@ -289,7 +288,7 @@ mod tests {
             json!({ "component": "TernaryFilter", "name": "scheduled", "label": "Scheduled" })
         );
         assert_eq!(schema["filters"][2]["label"], json!("Exact title"));
-        assert_eq!(schema["actions"], json!([]));
+        assert_eq!(schema["recordActions"], json!([]));
     }
 
     #[test]

@@ -17,6 +17,6 @@ impl FormValue for Opaque {
 support::model!(Post { title: String, secret: Opaque });
 
 fn main() {
-    let _ = Form::<Post>::new().schema([Hidden::new(Post::secret)]);
-    let _ = Form::<Post>::new().schema([Hidden::new(Post::title).default(Opaque)]);
+    let _ = Form::<Post>::new().components([Hidden::new(Post::secret)]);
+    let _ = Form::<Post>::new().components([Hidden::new(Post::title).default(Opaque)]);
 }

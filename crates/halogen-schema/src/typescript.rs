@@ -55,7 +55,14 @@ fn generate() -> String {
     }
     declare!(
         Panel,
+        NavigationGroup,
+        NavigationItem,
+        Icon,
         PanelUser,
+        Notification,
+        Status,
+        Flash,
+        Conflict,
         Resource,
         Form,
         Component,
@@ -82,9 +89,12 @@ fn generate() -> String {
         Section,
         Grid,
         Table,
+        Live,
         Column,
         Filter,
         Action,
+        ActionGroup,
+        ActionItem,
         Expr,
         Value
     );

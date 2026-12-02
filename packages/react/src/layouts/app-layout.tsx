@@ -19,7 +19,7 @@ export default function AppLayout({
 
     return (
         <SidebarProvider>
-            <Head title={`${title} · ${panel.brand}`} />
+            <Head title={`${title} · ${panel.brandName}`} />
             <AppSidebar />
             <SidebarInset>
                 <AppSidebarHeader breadcrumbs={breadcrumbs.length ? breadcrumbs : [{ title }]} />

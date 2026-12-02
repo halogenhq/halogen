@@ -1,0 +1,1 @@
+import{t as e}from"../icon-runtime.js";var t={name:`stroke-line-cap-square`,size:24,node:[[`path`,{d:`M13.99 12H14`,key:`1r652t`}],[`path`,{d:`M2 12h2`,key:`1t8f8n`}],[`path`,{d:`M2 4h18a2 2 0 012 2v12a2 2 0 01-2 2H2`,key:`1w5sb6`}],[`path`,{d:`M8 12h2`,key:`f27al2`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

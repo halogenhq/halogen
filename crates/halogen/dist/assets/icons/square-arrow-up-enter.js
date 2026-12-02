@@ -1,0 +1,1 @@
+import{t as e}from"../icon-runtime.js";var t={name:`square-arrow-up-enter`,size:24,node:[[`path`,{d:`M12 21V11`,key:`qleqzl`}],[`path`,{d:`m16 15-4-4-4 4`,key:`oobrdl`}],[`path`,{d:`M8 21H5a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2h-3`,key:`3ew8sa`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

@@ -10,12 +10,12 @@ export default function AuthLayout({ title, description, children }: LayoutProps
 
     return (
         <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6">
-            <Head title={`${title} · ${panel.brand}`} />
+            <Head title={`${title} · ${panel.brandName}`} />
             <div className="flex items-center gap-2 font-semibold">
                 <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                     <HexagonIcon className="size-4" />
                 </div>
-                {panel.brand}
+                {panel.brandName}
             </div>
             <Card className="w-full max-w-sm">
                 <CardHeader className="text-center">

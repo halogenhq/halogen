@@ -251,7 +251,7 @@ impl<M: 'static> Form<M> {
         for field in &fields {
             let start = match operation {
                 Operation::Create => field.default_value(),
-                Operation::Edit => record.and_then(|record| record.get(field.name())),
+                Operation::Edit | Operation::View => record.and_then(|record| record.get(field.name())),
             };
             if let Some(start) = start {
                 values.entry(field.name()).or_insert_with(|| start.clone());
@@ -271,7 +271,7 @@ impl<M: 'static> Form<M> {
         })?;
         let written = match operation {
             Operation::Create => values,
-            Operation::Edit => input,
+            Operation::Edit | Operation::View => input,
         };
         let values = written
             .into_iter()
@@ -429,7 +429,7 @@ mod tests {
     }
 
     fn form() -> Form<Post> {
-        Form::new().schema((
+        Form::new().components((
             TextInput::new(Post::TITLE).required().max_length(10),
             Textarea::new(Post::BODY).min_length(3),
             TextInput::new(Post::SECRET).password().required_on(Operation::Create),
@@ -439,7 +439,7 @@ mod tests {
 
     #[test]
     fn modifiers_contribute_rules_in_order() {
-        let form = Form::<Post>::new().schema((TextInput::new(Post::TITLE)
+        let form = Form::<Post>::new().components((TextInput::new(Post::TITLE)
             .required()
             .email()
             .length(5)
@@ -503,7 +503,7 @@ mod tests {
 
     #[test]
     fn hidden_fields_are_not_validated() {
-        let form = Form::<Post>::new().schema((TextInput::new(Post::TITLE).required().hidden_on(Operation::Edit),));
+        let form = Form::<Post>::new().components((TextInput::new(Post::TITLE).required().hidden_on(Operation::Edit),));
         assert!(errors(&form, Operation::Edit, json!({})).is_empty());
         assert_eq!(errors(&form, Operation::Create, json!({})).len(), 1);
     }
@@ -523,7 +523,7 @@ mod tests {
 
     #[test]
     fn a_field_that_a_condition_hides_is_neither_validated_nor_written() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             Toggle::new(Post::PUBLISHED),
             DateTimePicker::new(Post::PUBLISHED_AT)
                 .required()
@@ -560,7 +560,7 @@ mod tests {
 
     #[test]
     fn required_when_and_disabled_when_apply_on_the_server() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE),
             Textarea::new(Post::BODY).required_when(field(Post::TITLE).eq("Draft").not()),
             TextInput::new(Post::SECRET)
@@ -589,7 +589,7 @@ mod tests {
 
     #[test]
     fn a_create_doesnt_default_a_field_that_a_condition_hides() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE),
             Toggle::new(Post::PUBLISHED).hidden_when(field(Post::TITLE).filled()),
         ));
@@ -605,7 +605,7 @@ mod tests {
 
     #[test]
     fn a_create_applies_defaults_before_the_conditions() {
-        let locked = Form::<Post>::new().schema((
+        let locked = Form::<Post>::new().components((
             Select::new(Post::BODY)
                 .options([("open", "Open"), ("locked", "Locked")])
                 .default("locked"),
@@ -626,7 +626,7 @@ mod tests {
             "an edit doesn't default what it leaves out"
         );
 
-        let published = Form::<Post>::new().schema((
+        let published = Form::<Post>::new().components((
             Toggle::new(Post::PUBLISHED).default(true),
             DateTimePicker::new(Post::PUBLISHED_AT).required_when(field(Post::PUBLISHED).is_true()),
         ));
@@ -650,7 +650,7 @@ mod tests {
 
     #[test]
     fn an_edit_applies_the_records_values_before_the_conditions() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             Select::new(Post::BODY)
                 .options([("open", "Open"), ("locked", "Locked")])
                 .default("open"),
@@ -712,7 +712,7 @@ mod tests {
 
     #[test]
     fn a_create_with_conditions_that_never_settle_is_rejected() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             Select::new(Post::BODY).options([("a", "A")]).default("a"),
             TextInput::new(Post::TITLE).hidden_when(field(Post::TITLE).filled()),
         ));
@@ -725,7 +725,7 @@ mod tests {
 
     #[test]
     fn numeric_and_integer_accept_numbers_as_text() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).numeric(),
             TextInput::new(Post::SECRET).integer(),
         ));
@@ -752,7 +752,7 @@ mod tests {
 
     #[test]
     fn regex_and_tel_and_url_check_the_format() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).regex("^[a-z-]+$"),
             TextInput::new(Post::BODY).url(),
             TextInput::new(Post::SECRET).tel(),
@@ -784,7 +784,7 @@ mod tests {
 
     #[test]
     fn unique_fields_get_the_resources_rule() {
-        let form = Form::<Post>::new().schema((TextInput::new(Post::TITLE).required().unique(),));
+        let form = Form::<Post>::new().components((TextInput::new(Post::TITLE).required().unique(),));
         assert!(form.fields().next().unwrap().is_unique());
         let mut columns = Vec::new();
         let rules = form.rules(Operation::Edit, |column| {
@@ -839,7 +839,7 @@ mod tests {
     fn a_required_column_must_be_required_on_create() {
         let required = ["title", "secret", "id"];
         assert_eq!(form().check(&required), Ok(()));
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE),
             TextInput::new(Post::SECRET)
                 .password()
@@ -860,9 +860,9 @@ mod tests {
                 .to_string()
                 .starts_with("a create could leave out `title`, `secret`")
         );
-        let defaulted = Form::<Post>::new().schema((TextInput::new(Post::TITLE).default("Untitled"),));
+        let defaulted = Form::<Post>::new().components((TextInput::new(Post::TITLE).default("Untitled"),));
         assert_eq!(defaulted.check(&required), Ok(()));
-        let conditional = Form::<Post>::new().schema((
+        let conditional = Form::<Post>::new().components((
             TextInput::new(Post::TITLE)
                 .required()
                 .disabled_when(field(Post::BODY).filled()),
@@ -871,7 +871,7 @@ mod tests {
                 .required_when(field(Post::BODY).filled()),
         ));
         assert_eq!(conditional.check(&required).unwrap_err().fields(), ["title"]);
-        let cycle = Form::<Post>::new().schema((
+        let cycle = Form::<Post>::new().components((
             TextInput::new(Post::TITLE)
                 .required()
                 .visible_when(field(Post::BODY).filled()),
@@ -886,7 +886,7 @@ mod tests {
              `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own conditions read it"
         );
         let unchecked =
-            Form::<Post>::new().schema((TextInput::new(Post::TITLE), DateTimePicker::new(Post::CREATED_AT)));
+            Form::<Post>::new().components((TextInput::new(Post::TITLE), DateTimePicker::new(Post::CREATED_AT)));
         assert_eq!(
             unchecked.check(&["secret"]),
             Ok(()),
@@ -898,7 +898,7 @@ mod tests {
     fn client_hints_are_in_the_schema() {
         let schema = serde_json::to_value(
             Form::<Post>::new()
-                .schema((
+                .components((
                     TextInput::new(Post::TITLE)
                         .required()
                         .max_length(255)

@@ -99,7 +99,7 @@ mod tests {
 
     #[test]
     fn a_section_holds_fields_that_the_form_writes() {
-        let form = Form::<Post>::new().schema((
+        let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).required(),
             Section::new("Publishing")
                 .description("When readers see the post.")

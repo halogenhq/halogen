@@ -1,7 +1,7 @@
 use proc_macro2::{Span, TokenStream};
 use syn::meta::ParseNestedMeta;
 use syn::parse::Parser;
-use syn::{LitStr, Path};
+use syn::{Expr, ExprLit, Lit, LitStr, Path};
 
 /// The arguments of `#[halogen::resource(..)]`.
 pub struct Args {
@@ -12,7 +12,8 @@ pub struct Args {
     pub model_label: Option<LitStr>,
     pub plural_model_label: Option<LitStr>,
     pub navigation_label: Option<LitStr>,
-    pub navigation_icon: Option<LitStr>,
+    /// An `Icon`, such as `Icon::Users`.
+    pub navigation_icon: Option<Expr>,
     pub record_title_attribute: Option<LitStr>,
     /// Sends the pages whole records rather than the attributes they show.
     pub without_projection: bool,
@@ -24,12 +25,12 @@ impl Args {
     pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut model, mut policy, mut user) = (None, None, None);
         let mut without_projection = false;
-        let mut strings: [(&str, Option<LitStr>); 6] = [
+        let mut navigation_icon = None;
+        let mut strings: [(&str, Option<LitStr>); 5] = [
             ("slug", None),
             ("model_label", None),
             ("plural_model_label", None),
             ("navigation_label", None),
-            ("navigation_icon", None),
             ("record_title_attribute", None),
         ];
 
@@ -49,6 +50,20 @@ impl Args {
             }
             if meta.path.is_ident("user") {
                 return set(&mut user, &meta);
+            }
+            if meta.path.is_ident("navigation_icon") {
+                if navigation_icon.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                let icon: Expr = meta.value()?.parse()?;
+                if let Expr::Lit(ExprLit { lit: Lit::Str(_), .. }) = icon {
+                    return Err(syn::Error::new_spanned(
+                        icon,
+                        "`navigation_icon` takes an `Icon`, such as `navigation_icon = Icon::Users`",
+                    ));
+                }
+                navigation_icon = Some(icon);
+                return Ok(());
             }
             if meta.path.is_ident("without_projection") {
                 if without_projection {
@@ -82,7 +97,6 @@ impl Args {
             model_label,
             plural_model_label,
             navigation_label,
-            navigation_icon,
             record_title_attribute,
         ] = strings.map(|(_, value)| value);
         Ok(Self {

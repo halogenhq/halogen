@@ -4,6 +4,7 @@ mod console;
 pub mod form;
 mod http;
 mod model_column;
+mod notification;
 mod panel;
 mod resource;
 mod routes;
@@ -12,17 +13,21 @@ pub mod testing;
 
 pub use halogen_macros::resource;
 pub use halogen_schema as schema;
+pub use halogen_schema::{Icon, Status};
 pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Ternary, Text};
+pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
     Abilities, BoxFuture, EditRecord, IndexRecords, Labels, Resource, TableQuery, decode_key, edit_attributes,
-    index_attributes, parse_key, project,
+    index_attributes, parse_key,
 };
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.
 pub mod json {
     pub use serde::de::DeserializeOwned;
+    /// For the `Serialize` impls of the row structs that `#[halogen::resource]` generates.
+    pub use serde::{Serialize, Serializer};
     pub use serde_json::{Map, to_value};
 
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,

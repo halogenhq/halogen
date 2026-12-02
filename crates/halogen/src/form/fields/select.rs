@@ -355,7 +355,7 @@ mod tests {
     }
 
     fn errors<V: 'static>(select: Select<Post, V>, value: Value) -> Vec<String> {
-        let form = Form::<Post>::new().schema((select,));
+        let form = Form::<Post>::new().components((select,));
         let mut input = Map::new();
         input.insert(form.fields().next().unwrap().name().into(), value);
         let no_unique = |_| -> Rule { unreachable!("no field is unique") };

@@ -1,13 +1,12 @@
 use std::collections::BTreeSet;
 
-use laravel::inertia;
 use laravel::prelude::*;
 use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
-use serde_json::json;
 
 use crate::http::PanelUser;
-use crate::{Panel, TableQuery};
+use crate::schema::Status;
+use crate::{Notification, Panel, TableQuery};
 
 /// The most records one bulk delete takes, whether listed in `keys` or matched with `all`.
 const MAX_BULK_DELETIONS: u64 = 1000;
@@ -38,8 +37,11 @@ pub async fn store<U: PanelUser>(
         let query = TableQuery::parse(request.uri().query().unwrap_or_default());
         let keys = resource.matching_keys(&user, query, MAX_BULK_DELETIONS + 1).await?;
         if keys.len() as u64 > MAX_BULK_DELETIONS {
-            let message = format!("Select at most {MAX_BULK_DELETIONS} records to delete at once.");
-            inertia::flash("toast", json!({ "type": "error", "message": message }))?;
+            Notification::new(format!(
+                "Select at most {MAX_BULK_DELETIONS} records to delete at once."
+            ))
+            .status(Status::Danger)
+            .send()?;
             return Ok(Redirect::back());
         }
         keys
@@ -48,12 +50,12 @@ pub async fn store<U: PanelUser>(
     };
     let deleted = resource.destroy_many(&user, &keys).await?;
     let skipped = keys.len() as u64 - deleted;
-    let kind = if deleted == 0 && skipped > 0 {
-        "error"
+    let status = if deleted == 0 && skipped > 0 {
+        Status::Danger
     } else {
-        "success"
+        Status::Success
     };
-    inertia::flash("toast", json!({ "type": kind, "message": summary(deleted, skipped) }))?;
+    Notification::new(summary(deleted, skipped)).status(status).send()?;
     Ok(Redirect::back())
 }
 

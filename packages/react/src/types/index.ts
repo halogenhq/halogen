@@ -57,8 +57,6 @@ export type SharedData = {
     auth: { user: PanelUser | null };
 };
 
-export type FlashToast = { type: 'success' | 'error'; message: string };
-
 export type BreadcrumbItem = { title: string; href?: string };
 
 /** What a page passes to its persistent layout through its `layout` property. */

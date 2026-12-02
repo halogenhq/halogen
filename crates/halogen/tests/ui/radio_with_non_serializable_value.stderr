@@ -1,17 +1,17 @@
 error[E0277]: the trait bound `Opaque: serde::Serialize` is not satisfied
-  --> tests/ui/radio_with_non_serializable_value.rs:20:41
+  --> tests/ui/radio_with_non_serializable_value.rs:20:45
    |
-20 |     let _ = Form::<Post>::new().schema([Radio::new(Post::secret)]);
-   |                                         ^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+20 |     let _ = Form::<Post>::new().components([Radio::new(Post::secret)]);
+   |                                             ^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
-help: the trait `serde_core::ser::Serialize` is not implemented for `Opaque`
+help: the trait `Serialize` is not implemented for `Opaque`
   --> tests/ui/radio_with_non_serializable_value.rs:7:1
    |
  7 | pub struct Opaque;
    | ^^^^^^^^^^^^^^^^^
    = note: for local types consider adding `#[derive(serde::Serialize)]` to your `Opaque` type
    = note: for types from other crates check whether the crate offers a `serde` feature flag
-   = help: the following other types implement trait `serde_core::ser::Serialize`:
+   = help: the following other types implement trait `Serialize`:
              &'a T
              &'a mut T
              ()
@@ -32,10 +32,10 @@ note: required by a bound in `halogen::form::Radio::<M, V>::new`
    |            ^^^^^^^^^ required by this bound in `Radio::<M, V>::new`
 
 error[E0277]: the trait bound `Opaque: serde::de::DeserializeOwned` is not satisfied
-  --> tests/ui/radio_with_non_serializable_value.rs:20:41
+  --> tests/ui/radio_with_non_serializable_value.rs:20:45
    |
-20 |     let _ = Form::<Post>::new().schema([Radio::new(Post::secret)]);
-   |                                         ^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+20 |     let _ = Form::<Post>::new().components([Radio::new(Post::secret)]);
+   |                                             ^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
 help: the trait `for<'de> serde_core::de::Deserialize<'de>` is not implemented for `Opaque`
   --> tests/ui/radio_with_non_serializable_value.rs:7:1
@@ -64,19 +64,19 @@ note: required by a bound in `halogen::form::Radio::<M, V>::new`
    |                        ^^^^^^^^^^^^^^^^ required by this bound in `Radio::<M, V>::new`
 
 error[E0277]: the trait bound `Opaque: serde::Serialize` is not satisfied
-  --> tests/ui/radio_with_non_serializable_value.rs:21:65
+  --> tests/ui/radio_with_non_serializable_value.rs:21:69
    |
-21 |     let _ = Form::<Post>::new().schema([Radio::new(Post::title).options([(Opaque, "Opaque")])]);
-   |                                                                 ^^^^^^^ unsatisfied trait bound
+21 |     let _ = Form::<Post>::new().components([Radio::new(Post::title).options([(Opaque, "Opaque")])]);
+   |                                                                     ^^^^^^^ unsatisfied trait bound
    |
-help: the trait `serde_core::ser::Serialize` is not implemented for `Opaque`
+help: the trait `Serialize` is not implemented for `Opaque`
   --> tests/ui/radio_with_non_serializable_value.rs:7:1
    |
  7 | pub struct Opaque;
    | ^^^^^^^^^^^^^^^^^
    = note: for local types consider adding `#[derive(serde::Serialize)]` to your `Opaque` type
    = note: for types from other crates check whether the crate offers a `serde` feature flag
-   = help: the following other types implement trait `serde_core::ser::Serialize`:
+   = help: the following other types implement trait `Serialize`:
              &'a T
              &'a mut T
              ()

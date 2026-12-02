@@ -12,7 +12,7 @@ use proc_macro::TokenStream;
 /// #[halogen::resource(model = Post, policy = PostPolicy)]
 /// impl PostResource {
 ///     fn form(form: Form<Post>) -> Form<Post> {
-///         form.schema((TextInput::new(Post::title).required(), Toggle::new(Post::published)))
+///         form.components((TextInput::new(Post::title).required(), Toggle::new(Post::published)))
 ///     }
 ///
 ///     fn table(table: Table<Post>) -> Table<Post> {
@@ -29,11 +29,17 @@ use proc_macro::TokenStream;
 ///   `update` and `delete` methods.
 /// - Search, sort and filters whitelisted from the table.
 /// - Records found by the model's route key, which the schema advertises as `recordRouteKeyName`.
-/// - Pages that receive only the attributes they show: each row of the list has the route key, the
-///   `record_title_attribute` and the table's columns, and the edit page's record the route key,
-///   the title and the form's fields other than passwords. They are picked from the record as the
-///   model serializes it, so a `#[serde(skip)]` field never reaches a page. The list also receives
-///   `can`, the abilities (`update`, `delete`) that the policy allows on each row, by route key.
+/// - Pages that receive only the attributes they show, as a struct the macro declares beside the
+///   resource: each row of the list is a `PostIndexRow` of the route key, the
+///   `record_title_attribute` and the table's columns, and the edit page's record a
+///   `PostEditRecord` of the route key, the title, the form's fields other than passwords and the
+///   attributes that its placeholders show. A column the resource doesn't declare has no field, so
+///   it can't reach a page, and a field that the built table or form doesn't show, such as a column
+///   that `table()` adds only in some branch, is left out at run time. The values are the record's as the model serializes it, so a
+///   `#[serde(skip)]` field never reaches a page either. The list also receives `can`, the
+///   abilities (`update`, `delete`) that the policy allows on each row, by route key.
+/// - The table's columns must be written as `Post::field` inside `columns(..)`, and a placeholder's
+///   name as a string literal, so that the macro sees them; `new` panics otherwise.
 /// - Writes through the model's own setters, one per form field, so model hooks and events run.
 ///   Each field's column must be written as `Post::field`, as the first argument of the field's
 ///   constructor.
@@ -46,7 +52,7 @@ use proc_macro::TokenStream;
 /// - `user`: the panel's user model, `crate::models::User` by default.
 /// - `slug`, `model_label`, `plural_model_label` and `navigation_label`: they are derived from the
 ///   model's name (`posts`, "post", "posts", "Posts") unless given.
-/// - `navigation_icon` and `record_title_attribute`.
+/// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`.
 /// - `without_projection`: sends the pages whole records, as the model serializes them.
 ///
 /// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules` adds rules to those of the

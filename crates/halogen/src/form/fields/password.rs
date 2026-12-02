@@ -91,9 +91,9 @@ mod tests {
             schema(Password::new(Post::SECRET)),
             json!({ "component": "Password", "name": "secret", "label": "Secret", "required": false, "hiddenOn": ["edit"] })
         );
-        let form = Form::<Post>::new().schema([Password::new(Post::SECRET)]);
+        let form = Form::<Post>::new().components([Password::new(Post::SECRET)]);
         assert_eq!(form.writable(Operation::Edit), Vec::<&str>::new());
-        let form = Form::<Post>::new().schema([Password::new(Post::SECRET).visible_on(Operation::Edit)]);
+        let form = Form::<Post>::new().components([Password::new(Post::SECRET).visible_on(Operation::Edit)]);
         assert_eq!(form.writable(Operation::Edit), ["secret"]);
     }
 
@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn a_blank_password_is_not_written() {
-        let form = Form::<Post>::new().schema([Password::new(Post::SECRET).visible_on(Operation::Edit)]);
+        let form = Form::<Post>::new().components([Password::new(Post::SECRET).visible_on(Operation::Edit)]);
         let input = |value: Value| [("secret".to_owned(), value)].into_iter().collect();
         assert!(
             form.dehydrate(Operation::Edit, input(json!(" ")), None)
