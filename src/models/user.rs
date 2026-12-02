@@ -32,6 +32,11 @@ impl User {
     pub fn is_author(&self) -> bool {
         self.email.ends_with("@author.test")
     }
+
+    /// Admins, the `@admin.test` users, see what posts cost.
+    pub fn is_admin(&self) -> bool {
+        self.email.ends_with("@admin.test")
+    }
 }
 
 pub struct UserPolicy;
