@@ -126,7 +126,7 @@ None of U9–U13 blocks a must-v1 item. Package channel registration is already 
 | U4 | Public `auth::unauthenticated()`, and a way for packages to query the app's login page | P14 | todo |
 | U5 | Writable request extensions in middleware | P16 | todo |
 | U6 | Model-level soft deletes | P37 | todo |
-| U7 | Translation module: catalogs, a per-request locale and validation messages in it. Still absent in 0.1.2 to 0.1.4 (the latest on crates.io) and on `0.x` on 2026-12-02. | P35 (T35.1 ships Halogen's own catalog meanwhile), translated validation messages | todo, not yet filed |
+| U7 | Translation module: catalogs, a per-request locale and validation messages in it. Still absent in 0.1.2 to 0.1.4 (the latest on crates.io) and on `0.x` on 2026-12-02. | P35 (T35.1 ships Halogen's own catalog meanwhile), translated validation messages | tracked upstream: [#485](https://github.com/laravel/rust-framework/issues/485), with the JSON translations prototype [#309](https://github.com/laravel/rust-framework/pull/309) (packages register catalogs with `app.translations(embed!("lang"))`) and validation messages in [#547](https://github.com/laravel/rust-framework/pull/547) |
 | U8 | Precognition support | Live validation | optional (Halogen speaks Precognition itself, D29) |
 | U9 | Public `workflow::list(Filter)` and `workflow::retry(id)`. Today retry needs the hidden `advance::schedule` (`REG/laravel-rust-workflow-0.1.4/src/workflow/commands.rs:297`). | Retrying P39 T39.2 from the panel; an operations console | todo |
 | U10 | A public failed-jobs API (list, retry, forget). `queue::models` is `#[doc(hidden)]` (`REG/laravel-rust-queue-0.1.4/src/queue.rs:23-24`). | An operations console; retrying queued actions | todo |
