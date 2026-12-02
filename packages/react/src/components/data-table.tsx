@@ -15,13 +15,11 @@ import {
     ArrowDownIcon,
     ArrowUpDownIcon,
     ArrowUpIcon,
-    CheckIcon,
     Columns3Icon,
     MoreHorizontalIcon,
     PencilIcon,
     SearchIcon,
     Trash2Icon,
-    XIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -34,7 +32,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
+import { ColumnCell } from '@/components/columns/column-cell';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -47,7 +45,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { Column, Filter, Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
+import type { Filter, Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
 
 const features = tableFeatures({ rowSortingFeature, rowPaginationFeature, columnVisibilityFeature });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
@@ -92,7 +90,9 @@ export function DataTable({ resource, records, query }: Props) {
                         header: column.label,
                         enableSorting: column.sortable,
                         enableHiding: column.toggleable,
-                        cell: (info) => format(info.getValue(), column),
+                        cell: (info) => (
+                            <ColumnCell column={column} value={info.getValue()} record={info.row.original} />
+                        ),
                     }),
                 ),
                 helper.display({
@@ -330,20 +330,6 @@ function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
     if (direction === 'asc') return <ArrowUpIcon />;
     if (direction === 'desc') return <ArrowDownIcon />;
     return <ArrowUpDownIcon className="text-muted-foreground" />;
-}
-
-function format(value: unknown, column: Column) {
-    if (column.component === 'BooleanColumn') {
-        return value ? (
-            <CheckIcon className="size-4" aria-label="Yes" />
-        ) : (
-            <XIcon className="size-4 text-muted-foreground" aria-label="No" />
-        );
-    }
-    if (value === null || value === undefined || value === '') return <span className="text-muted-foreground">—</span>;
-    if (column.component === 'DateColumn') return new Date(String(value)).toLocaleString();
-    if (column.component === 'BadgeColumn') return <Badge variant="secondary">{String(value)}</Badge>;
-    return String(value);
 }
 
 /** A `TernaryFilter` offers yes and no, and a `SelectFilter` its `options` (value to label). */
