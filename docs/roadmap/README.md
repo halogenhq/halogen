@@ -75,7 +75,7 @@ Each phase runs with the saved workflow `.claude/workflows/halogen-phase.js`:
 1. **Plan:** read the phase spec, skip tasks already marked `done`, and order the remaining lanes into waves by dependency.
 2. **Implement:** run one agent per lane, in parallel, each in its own git worktree on branch `phase/<p>-<task>` (lowercase) created from `phase/<p>`. Every lane edits only the files it owns, and runs its own checks before committing.
 3. **Integrate:** merge the lane branches into `phase/<p>`, resolve conflicts, rebuild `dist`, and run the full check suite.
-4. **Review:** Codex (`codex exec`, read-only sandbox) reviews the phase diff for correctness, security, conventions (`AGENTS.md`) and acceptance criteria. Review runs on Codex so it doesn't use Claude.
+4. **Review:** Codex reviews the phase diff through the official codex-plugin-cc runtime: a standard `review` and an `adversarial-review` focused on security, conventions and acceptance criteria, run in parallel and read-only. Review runs on Codex so it doesn't use Claude. A failed review stops the phase; it never counts as clean.
 5. **Fix:** a Claude agent checks each finding against the code, fixes the real ones, records why it rejected the others, and reruns the full checks.
 6. **Record:** tick tasks in the phase spec, update this table, and return a report.
 

@@ -99,6 +99,16 @@ const FINDINGS = {
   required: ['findings'],
 }
 
+const REVIEW = {
+  type: 'object',
+  properties: {
+    ok: { type: 'boolean' },
+    error: { type: 'string' },
+    findings: FINDINGS.properties.findings,
+  },
+  required: ['ok', 'findings'],
+}
+
 phase('Plan')
 const plan = await agent(
   `Plan Halogen roadmap phase ${P}.
@@ -164,23 +174,29 @@ Fix integration breakage only (not new features). Commit on ${plan.phaseBranch}.
 }
 
 phase('Review')
-// Codex does the review so it doesn't draw on Claude usage; a thin Claude runner only shells out and parses.
+// Codex reviews through the official codex-plugin-cc runtime, so the review doesn't use Claude.
+// A thin Claude runner only shells out and parses. A failed review stops the phase; it never counts as clean.
+const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs'
+const focus = `Halogen phase ${P}. Read AGENTS.md, ${plan.specPath.replace(REPO + '/', '')} and docs/roadmap/decisions.md. Challenge: correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md naming and layout; #[doc(hidden)] or __ framework APIs; unmet acceptance criteria: ${plan.acceptance}`
 const review = await agent(
-  `Run an independent Codex review of Halogen phase ${P} and return its findings. Do not review the code yourself.
-1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${plan.phaseBranch}
-2. Write this prompt to a temp file outside the repo, then run (allow up to 40 minutes):
-   codex exec -s read-only -c model_reasoning_effort="high" -C ${REPO}/.claude/worktrees/codex-review-${p} -o <out-file> - < <prompt-file>
-   ---- prompt ----
-   You are reviewing Halogen phase ${P}: the change is \`git diff ${base}...HEAD\` in this repository.
-   Read AGENTS.md, ${plan.specPath.replace(REPO + '/', '')} and docs/roadmap/decisions.md first.
-   Look for: bugs and broken edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; missing or weak tests; violations of AGENTS.md naming and layout; use of #[doc(hidden)] or __ framework APIs; unmet acceptance criteria: ${plan.acceptance}
-   Report only real defects, no style nits. Output ONLY a JSON array, each item {"file": string, "line": number, "severity": "blocker"|"major"|"minor", "problem": string, "fix": string}. Output [] if there are none.
-   ---- end ----
+  `Run two independent Codex reviews of Halogen phase ${P} with the codex plugin runtime and return their findings. Do not review the code yourself.
+1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${plan.phaseBranch}, then cd into it.
+2. Write the focus text below to a temp file outside the repo, then run both in parallel and wait for both (allow up to 45 minutes):
+   node ${CODEX} review --wait --base ${base} > <out-a> 2>&1 &
+   node ${CODEX} adversarial-review --wait --base ${base} "$(cat <focus-file>)" > <out-b> 2>&1 &
+   wait
+   Focus text: ${focus}
 3. git -C ${REPO} worktree remove --force ${REPO}/.claude/worktrees/codex-review-${p}
-4. Return the JSON array from the out-file as findings, verbatim: do not add, drop, merge or judge findings. If codex fails, return no findings and put the error in the first finding's problem with severity minor and file "codex".`,
-  { label: `review:codex:${P}`, phase: 'Review', schema: FINDINGS, model: 'haiku', effort: 'low' },
+4. Each output ends with a markdown report ("Findings:" list of "- [severity] title (file:lines)" items with details and a recommendation, or a no-findings verdict).
+   Convert every finding from both reports, verbatim, dropping only exact duplicates: severity critical→blocker, high→major, medium/low→minor; line = first line number; problem = title + details; fix = recommendation.
+5. Set ok=true only if BOTH commands exited 0 and produced a final report. Otherwise ok=false and put the failing command's last 20 lines in error. Never invent or judge findings.`,
+  { label: `review:codex:${P}`, phase: 'Review', schema: REVIEW, model: 'haiku', effort: 'low' },
 )
-const confirmed = ((review && review.findings) || []).filter((f) => f.file !== 'codex')
+if (!review || !review.ok) {
+  log(`codex review failed: ${review ? review.error : 'runner returned nothing'}`)
+  return { phase: P, branch: plan.phaseBranch, lanes: lanes.map((r) => ({ task: r.task, done: r.done, branch: r.branch })), integrations, reviewFailed: review ? review.error : 'runner returned nothing' }
+}
+const confirmed = review.findings
 log(`codex review: ${confirmed.length} finding(s)`)
 
 let fix = null
