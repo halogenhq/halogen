@@ -1,3 +1,5 @@
+use laravel::rate_limit::Limit;
+
 use super::modal::Modal;
 use super::trigger::{Trigger, trigger_methods};
 use super::url::UrlFn;
@@ -28,6 +30,7 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) authorization_tooltip: bool,
     deselect_records_after_completion: bool,
     pub(super) in_modal: bool,
+    pub(super) rate_limit: Option<Limit>,
     /// The page that a built-in action, such as `EditAction`, opens for a record instead of running.
     pub(super) url: Option<Box<UrlFn<M>>>,
 }
@@ -45,6 +48,7 @@ impl<M, I: 'static> ActionDefinition<M, I> {
             authorization_tooltip: false,
             deselect_records_after_completion: false,
             in_modal: false,
+            rate_limit: None,
             url: None,
         }
     }
@@ -102,6 +106,19 @@ impl<M, I: 'static> ActionDefinition<M, I> {
     /// built-in `ViewAction`: `actions.add_with::<ViewAction>(|definition| definition.in_modal())`.
     pub fn in_modal(mut self) -> Self {
         self.in_modal = true;
+        self
+    }
+
+    /// Lets each user run the action `attempts` times a minute, on each record for a record action,
+    /// counted by the framework's rate limiter in the default cache store. A run over the limit is a
+    /// `429`, with a toast that tells when to try again, and the action doesn't run.
+    ///
+    /// # Panics
+    ///
+    /// When `attempts` is zero.
+    #[track_caller]
+    pub fn rate_limit(mut self, attempts: u32) -> Self {
+        self.rate_limit = Some(Limit::per_minute(attempts));
         self
     }
 
@@ -174,6 +191,12 @@ mod tests {
                 "requiresConfirmation": true,
             })
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "a rate limit must allow at least one attempt")]
+    fn a_rate_limit_allows_an_attempt() {
+        let _ = ActionDefinition::<(), ()>::new().rate_limit(0);
     }
 
     #[test]

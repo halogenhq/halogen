@@ -1552,7 +1552,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     database_transactions: bool,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::action::BulkOutcome> {
                     ::std::boxed::Box::pin(async move {
-                        let run = self.toolbar_actions.find(action)?.prepare(user, input).await?;
+                        let bulk_action = self.toolbar_actions.find(action)?;
+                        bulk_action.throttle(user, &self.labels.slug).await?;
+                        let run = bulk_action.prepare(user, input).await?;
                         let enabled = #database_transactions;
                         let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
                         let mut outcome = ::halogen::action::BulkOutcome::new(keys.len());
@@ -1598,6 +1600,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             .or_else(|_| self.view_actions.find(action))?;
                         let mut record = find(user, key).await?;
                         action.authorize(user, &record).await?;
+                        action.throttle(user, &self.labels.slug, key).await?;
                         transaction(#database_transactions, async || {
                             run_record_action(self, user, action, &mut record, input).await
                         })

@@ -55,6 +55,12 @@ Nothing that reaches the server is identified by a string: handlers are types, a
 - **Defaults:** a resource without `record_actions` shows Edit and Delete in the row menu, one without `toolbar_actions` offers `DeleteBulkAction`, the edit page's header shows Delete and the View page's shows Edit (`headerActions` and `actionStates` props). The resource's `run_action` also runs the header actions.
 - **`in_modal()`:** `Actions::add_with::<ViewAction>(|definition| definition.in_modal())` configures a built-in as any action's definition, and `Panel::resource` fails at boot for another action that opens in a modal. The renderer loads the View page's `resource`, `record` and `optionLabels` as a partial reload (Inertia's `http` client with the partial headers, so the server authorizes it as a visit) and shows the form read-only in a dialog. The demo's categories use it.
 
+**T8.6 notes**
+
+- **Rate limits:** `ActionDefinition::rate_limit(n)` allows `n` runs a minute (Filament's `rateLimit(int)`) as a `laravel::rate_limit::Limit`, so a zero panics at boot. Record and bulk actions share it. The run counts after the policy check and before validation, with `rate_limit::attempt` under the panel, resource, action, user ID and, for a record action, the route key. That is Filament's per-record scope, keyed by the user, as the framework's `Throttle` keys a signed-in client, rather than Filament's IP.
+- **429 with a toast:** a run over the limit returns `TooManyAttempts`, so the response is a `429` with `Retry-After` and the `X-RateLimit-*` headers. First it flashes a danger toast ("Too many attempts", "Please try again in :seconds seconds."). The error page's response carries that flash. The renderer's global `httpException` listener shows the toast for a `429` that has one and cancels the visit, so the page and an open modal stay put. A `429` without a toast, such as a throttled login, still renders the error page.
+- **`halogen::Color`:** it is re-exported at the crate root from `halogen_schema`, and no `table::columns` path is left.
+
 ## Acceptance
 
 - Demo actions work end to end:
