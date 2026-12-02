@@ -24,6 +24,7 @@ import {
     XIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { DataTablePagination } from '@/components/data-table-pagination';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -268,34 +269,7 @@ export function DataTable({ resource, records, query }: Props) {
                 </Table>
             </div>
 
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>
-                    {records.total
-                        ? `Showing ${records.from} to ${records.to} of ${records.total} results`
-                        : 'No results'}
-                </span>
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={!table.getCanPreviousPage()}
-                        onClick={() => table.previousPage()}
-                    >
-                        Previous
-                    </Button>
-                    <span>
-                        Page {records.current_page} of {Math.max(records.last_page, 1)}
-                    </span>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={!table.getCanNextPage()}
-                        onClick={() => table.nextPage()}
-                    >
-                        Next
-                    </Button>
-                </div>
-            </div>
+            <DataTablePagination records={records} onChange={visit} />
 
             <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
                 <AlertDialogContent>
