@@ -1,0 +1,53 @@
+error[E0277]: a text field can't edit a column of type `Option<i64>`
+ --> tests/ui/textarea_on_a_non_text_column.rs:8:82
+  |
+8 |     let _ = Form::<Post>::new().schema((Textarea::new(Post::body), Textarea::new(Post::views)));
+  |                                                                    ------------- ^^^^^^^^^^^ this column isn't text
+  |                                                                    |
+  |                                                                    required by a bound introduced by this call
+  |
+  = help: the trait `Text` is not implemented for `Option<i64>`
+  = note: text fields take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the trait `Text` is implemented for `Option<String>`
+ --> src/model_column.rs
+  |
+  | impl Text for Option<String> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::form::Textarea::<M>::new`
+ --> src/form/fields/textarea.rs
+  |
+  | impl<M> Textarea<M> {
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         C::Value: Text,
+  |                   ^^^^ required by this bound in `Textarea::<M>::new`
+
+error[E0277]: a text field can't edit a column of type `bool`
+ --> tests/ui/textarea_on_a_non_text_column.rs:9:55
+  |
+9 |     let _ = Form::<Post>::new().schema((Textarea::new(Post::published),));
+  |                                         ------------- ^^^^^^^^^^^^^^^ this column isn't text
+  |                                         |
+  |                                         required by a bound introduced by this call
+  |
+  = help: the trait `Text` is not implemented for `bool`
+  = note: text fields take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `Text`
+ --> src/model_column.rs
+  |
+  | impl Text for String {
+  | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+  | impl Text for Option<String> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+  | impl Text for PasswordHash {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `halogen::form::Textarea::<M>::new`
+ --> src/form/fields/textarea.rs
+  |
+  | impl<M> Textarea<M> {
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         C::Value: Text,
+  |                   ^^^^ required by this bound in `Textarea::<M>::new`
