@@ -7,7 +7,8 @@ mod models {
     pub use super::support::User;
 }
 
-use halogen::form::{Form, Placeholder, Select, TextInput, Textarea};
+use halogen::entries::TextEntry;
+use halogen::form::{Form, Select, TextInput, Textarea};
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use serde_json::{Value, json};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
@@ -19,8 +20,8 @@ impl PostResource {
             Select::relationship(Post::user_id, User::name).required(),
             TextInput::new(Post::title).required(),
             Textarea::new(Post::body),
-            Placeholder::new("created_at"),
-            Placeholder::new("notice").content("Shown as it is."),
+            TextEntry::new(Post::created_at),
+            TextEntry::state("notice", |_| "Shown as it is."),
         ))
     }
 
@@ -75,8 +76,6 @@ impl IndirectColumnResource {
     }
 }
 
-const CREATED_AT: &str = "created_at";
-
 /// Whether the list shows each post's body, which it doesn't.
 const SHOWS_BODY: bool = false;
 
@@ -93,17 +92,6 @@ impl ConditionalColumnResource {
         } else {
             table
         }
-    }
-}
-
-#[halogen::resource(model = Post, policy = PostPolicy)]
-impl IndirectPlaceholderResource {
-    fn form(form: Form<Post>) -> Form<Post> {
-        form.components((Placeholder::new(CREATED_AT),))
-    }
-
-    fn table(table: Table<Post>) -> Table<Post> {
-        table
     }
 }
 
@@ -157,14 +145,15 @@ fn a_list_row_leaves_out_a_column_that_the_built_table_does_not_show() {
 }
 
 #[test]
-fn an_edit_record_has_exactly_the_attributes_that_the_form_shows() {
+fn an_edit_record_has_exactly_the_attributes_that_the_form_fields_show() {
     let posts = PostResource::new();
     let record = serde_json::to_value(PostEditRecord::new(post(), &posts.edit_attributes)).unwrap();
-    assert_eq!(keys(record), ["body", "created_at", "id", "title", "user_id"]);
+    assert_eq!(keys(record), ["body", "id", "title", "user_id"]);
 
-    // The struct has no field for any other attribute, whatever the page asks for.
+    // The struct has no field for any other attribute, whatever the page asks for, such as the
+    // entries' names, whose values the form adds.
     let record = serde_json::to_value(PostEditRecord::new(post(), &every_attribute(&post()))).unwrap();
-    assert_eq!(keys(record), ["body", "created_at", "id", "title", "user_id"]);
+    assert_eq!(keys(record), ["body", "id", "title", "user_id"]);
 }
 
 #[test]
@@ -201,13 +190,4 @@ fn a_row_leaves_out_what_the_model_does_not_serialize() {
 )]
 fn a_shown_column_must_be_written_as_a_column_of_the_model() {
     IndirectColumnResource::new();
-}
-
-#[test]
-#[should_panic(
-    expected = "IndirectPlaceholderResource can't show `created_at` on the edit page: write its column as \
-                `Post::created_at`, or a placeholder's name as a string literal, in `form()`"
-)]
-fn a_placeholder_name_must_be_a_string_literal() {
-    IndirectPlaceholderResource::new();
 }

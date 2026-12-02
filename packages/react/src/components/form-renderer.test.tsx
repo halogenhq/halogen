@@ -92,4 +92,17 @@ describe('FormRenderer', () => {
         expect(code).toHaveProperty('disabled', true);
         expect(document.getElementById('code-error')?.textContent).toBe(UNSETTLED);
     });
+
+    it("shows an entry's value from the record, which the form never submits", () => {
+        const schema = [
+            ...components,
+            { component: 'TextEntry', name: 'word_count', label: 'Words', hiddenOn: ['create'] },
+        ] as AnyComponent[];
+        const store = renderForm({ title: 'Hello', published: false, published_at: null, word_count: 3 }, schema);
+        expect(screen.getByRole('group', { name: 'Words' }).textContent).toContain('3');
+        expect(store.current.values).not.toHaveProperty('word_count');
+        cleanup();
+        renderForm(undefined, schema);
+        expect(screen.queryByRole('group', { name: 'Words' })).toBeNull();
+    });
 });

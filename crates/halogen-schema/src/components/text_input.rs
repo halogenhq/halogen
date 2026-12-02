@@ -1,11 +1,13 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Number;
 
 #[cfg(test)]
 use ts_rs::TS;
 
 use super::{FieldBase, is_false};
 
-/// A single-line text input.
+/// A single-line input of text or a number. A number input's value is a JSON number, or `null` for
+/// an empty input.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -15,6 +17,9 @@ pub struct TextInput {
     /// The input's `type`. It defaults to `text`.
     #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
     pub input_type: Option<TextInputType>,
+    /// Whether a button shows and hides a password as typed.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub revealable: bool,
     /// Whether the column takes `null`, which the renderer sends for an empty input.
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
@@ -25,9 +30,22 @@ pub struct TextInput {
     /// A regex that the whole value must match, as the input's `pattern` checks it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pattern: Option<String>,
-    /// The keyboard that the browser shows.
+    /// The keyboard that the browser shows. A number input whose mode is `numeric` steps by 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_mode: Option<InputMode>,
+    /// The smallest number a number input takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub min_value: Option<Number>,
+    /// The largest number a number input takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub max_value: Option<Number>,
+    /// The interval a number input's arrows step by. Without it, an integer steps by 1 and a decimal
+    /// takes any value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(type = "number"))]
+    pub step: Option<Number>,
     /// Text shown before the input, such as a URL's start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix: Option<String>,
@@ -43,6 +61,7 @@ builtin!(TextInput);
 #[serde(rename_all = "lowercase")]
 pub enum TextInputType {
     Email,
+    Number,
     Password,
 }
 
@@ -76,6 +95,7 @@ mod tests {
                 ..field("password")
             },
             input_type: Some(TextInputType::Password),
+            revealable: true,
             max_length: Some(72),
             ..TextInput::default()
         });
@@ -87,6 +107,7 @@ mod tests {
             "hiddenOn": ["edit"],
             "columnSpan": "full",
             "type": "password",
+            "revealable": true,
             "maxLength": 72,
         });
         assert_eq!(round_trip(password.clone()), expected);
@@ -98,5 +119,34 @@ mod tests {
             ..TextInput::default()
         }));
         assert_eq!((&price["prefix"], &price["suffix"]), (&json!("$"), &json!("USD")));
+    }
+
+    #[test]
+    fn a_number_input_carries_its_bounds_as_numbers() {
+        let rating = round_trip(BuiltinComponent::TextInput(TextInput {
+            field: field("rating"),
+            input_type: Some(TextInputType::Number),
+            nullable: true,
+            input_mode: Some(InputMode::Decimal),
+            min_value: Some(0.into()),
+            max_value: Number::from_f64(5.5),
+            step: Number::from_f64(0.5),
+            ..TextInput::default()
+        }));
+        assert_eq!(
+            rating,
+            json!({
+                "component": "TextInput",
+                "name": "rating",
+                "label": "Label",
+                "required": false,
+                "type": "number",
+                "nullable": true,
+                "inputMode": "decimal",
+                "minValue": 0,
+                "maxValue": 5.5,
+                "step": 0.5,
+            })
+        );
     }
 }

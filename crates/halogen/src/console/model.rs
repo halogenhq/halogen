@@ -34,7 +34,7 @@ pub enum Kind {
     Date,
     Integer,
     /// A `PasswordHash`, which a form writes as a password and never shows.
-    Password,
+    PasswordHash,
     Other,
 }
 
@@ -89,7 +89,7 @@ impl Field {
             "Timestamp" => Kind::Timestamp,
             "Date" => Kind::Date,
             "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" => Kind::Integer,
-            "PasswordHash" => Kind::Password,
+            "PasswordHash" => Kind::PasswordHash,
             _ => Kind::Other,
         };
         let is_token = name == "token" || name.ends_with("_token") || ident.ends_with("Token");

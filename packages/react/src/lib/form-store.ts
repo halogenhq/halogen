@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { resolveFields, type FieldState } from '@/lib/expr';
 import {
     isBuiltin,
+    isEntry,
     isLayout,
     type AnyComponent,
     type FieldComponent,
@@ -91,14 +92,17 @@ export function initialValues(fields: FieldComponent[], record?: ResourceRecord)
 }
 
 /**
- * The value a field starts with, as it submits it: a switch is a boolean, a multiple select a list, and no value
- * `null`. A password starts empty, a `Hidden` field without a value submits nothing, and a `Placeholder` writes
- * nothing.
+ * The value a field starts with, as it submits it: a switch is a boolean, a number input a number, a multiple select
+ * a list, and no value `null`. A password starts empty, and a `Hidden` field without a value submits nothing.
  */
 export function initialValue(component: FieldComponent, value: unknown): FormDataConvertible | undefined {
     const json = value as FormDataConvertible | undefined;
     switch (component.component) {
         case 'TextInput':
+            if (component.type === 'number') {
+                if (typeof value === 'number') return value;
+                return typeof value === 'string' ? numberValue(value) : null;
+            }
             return textValue(component, component.type === 'password' || value == null ? '' : String(value));
         case 'Textarea':
             return textValue(component, value == null ? '' : String(value));
@@ -114,15 +118,8 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
             return typeof value === 'string' && value !== '' ? value.slice(0, 10) : null;
         case 'DateTimePicker':
             return typeof value === 'string' && value !== '' ? value : null;
-        case 'NumberInput':
-            if (typeof value === 'number') return value;
-            return typeof value === 'string' ? numberValue(value) : null;
-        case 'Password':
-            return '';
         case 'Hidden':
             return json;
-        case 'Placeholder':
-            return undefined;
         default:
             throw new Error(`Unhandled field ${JSON.stringify(component satisfies never)}`);
     }
@@ -162,10 +159,10 @@ export function shownComponents(components: AnyComponent[], operation: Operation
     );
 }
 
-/** The built-in fields that `operation`'s page shows, inside layouts or not. */
+/** The built-in fields that `operation`'s page shows, inside layouts or not. Entries write nothing, so they aren't. */
 export function shownFields(components: AnyComponent[], operation: Operation): FieldComponent[] {
     return shownComponents(components, operation).flatMap((component) => {
-        if (!isBuiltin(component)) return [];
+        if (!isBuiltin(component) || isEntry(component)) return [];
         return isLayout(component) ? shownFields(component.children, operation) : [component];
     });
 }

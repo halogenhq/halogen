@@ -216,13 +216,12 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 
 | Field | Column types | Modifiers of its own |
 |---|---|---|
-| `TextInput` | `String`, `Option<String>`, `PasswordHash` | `email`, `password`, `tel`, `url`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex` |
+| `TextInput` | `String`, `Option<String>`, `PasswordHash`, or an integer or a float or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex`; on a number column, `min_value`, `max_value`, `step` |
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex` |
-| `NumberInput` | An integer or a float, or an `Option` of one | `min`, `max`, `step`, `integer`, `default` |
 | `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>`, where it chooses several options | `options`, `default`, `searchable` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key column. The second column labels the options and is searched. | `searchable` |
 | `Radio` | Any column a form can write, except a list | `options`, `default`, `inline` |
-| `Toggle` | `bool` | `default`, `on_label`, `off_label` |
+| `Toggle` | `bool` | `default`, `on_icon`, `off_icon`, `on_color`, `off_color`, `inline` |
 | `Checkbox` | `bool` | `default`, `accepted` |
 | `DateTimePicker` | `Timestamp` or `Option<Timestamp>` | |
 | `DatePicker` | `civil::Date` or `Option<civil::Date>` | `default`, `min_date`, `max_date` |
@@ -230,7 +229,11 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 
 Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and panics with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex` and the input types are also checked in the browser.
 
+A `TextInput` on a number column, such as `TextInput::new(Post::views).min_value(0)`, asks for a number and checks for one, a whole one on an integer column; its bounds and step are written in the column's number type. On a `PasswordHash` column it is masked and starts blank, and `password().revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number modifiers a number column, or the code doesn't compile.
+
 A `Hidden` field's value comes from the browser like any other input, so a user can change it. Don't use it for what users may not choose, such as the author of a post: check that with `rules`.
+
+A form can also show values it doesn't write, with an entry from `halogen::entries`: `TextEntry::new(Post::created_at)` shows the record's value of a column, and `TextEntry::state("word_count", |post: &Post| ..)` what a closure computes from the record. Entries are never validated or written, and have `label`, `hidden_on`, `placeholder`, `helper_text`, `column_span` and `column_span_full`.
 
 A resource may add rules that need the acting user or the record, with a `rules` function next to `form` and `table`:
 

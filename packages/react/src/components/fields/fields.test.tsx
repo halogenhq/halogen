@@ -6,9 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxField } from '@/components/fields/checkbox';
 import { DatePickerField } from '@/components/fields/date-picker';
 import { DateTimePickerField } from '@/components/fields/date-time-picker';
-import { NumberInputField } from '@/components/fields/number-input';
-import { PasswordField } from '@/components/fields/password';
-import { PlaceholderField } from '@/components/fields/placeholder';
 import { RadioField } from '@/components/fields/radio';
 import { SelectField } from '@/components/fields/select';
 import { TextInputField } from '@/components/fields/text-input';
@@ -109,26 +106,42 @@ describe('TextareaField', () => {
     });
 });
 
-describe('PasswordField', () => {
+describe('TextInputField as a password', () => {
     it('writes the plaintext and reveals it on demand', () => {
-        const component = { ...base, revealable: true };
-        const { onChange } = controlled('', (props) => <PasswordField component={component} {...props} />);
+        const component = { ...base, type: 'password' as const, revealable: true };
+        const { onChange } = controlled('', (props) => <TextInputField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
         expect(input.getAttribute('type')).toBe('password');
+        expect(input.getAttribute('autocomplete')).toBe('new-password');
         fireEvent.change(input, { target: { value: 'secret' } });
         expect(onChange).toHaveBeenLastCalledWith('secret');
         expect(input).toHaveProperty('value', 'secret');
         fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
         expect(input.getAttribute('type')).toBe('text');
+        fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+        expect(input.getAttribute('type')).toBe('password');
+    });
+
+    it('has no reveal button unless it is revealable', () => {
+        const component = { ...base, type: 'password' as const };
+        controlled('', (props) => <TextInputField component={component} {...props} />);
+        expect(screen.queryByRole('button', { name: 'Show password' })).toBeNull();
     });
 });
 
-describe('NumberInputField', () => {
-    it('writes a number, or null when empty', () => {
-        const component = { ...base, integer: true };
-        const { onChange } = controlled(3, (props) => <NumberInputField component={component} {...props} />);
+describe('TextInputField on a number column', () => {
+    const integer = { ...base, type: 'number' as const, inputMode: 'numeric' as const };
+
+    it('writes a number, or null when empty, within its bounds', () => {
+        const component = { ...integer, minValue: 0, maxValue: 600 };
+        const { onChange } = controlled(3, (props) => <TextInputField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '3');
+        expect([input.getAttribute('min'), input.getAttribute('max'), input.getAttribute('step')]).toEqual([
+            '0',
+            '600',
+            '1',
+        ]);
         fireEvent.change(input, { target: { value: '12' } });
         expect(onChange).toHaveBeenLastCalledWith(12);
         fireEvent.change(input, { target: { value: '' } });
@@ -136,8 +149,10 @@ describe('NumberInputField', () => {
     });
 
     it('keeps the text as typed, and shows a value written elsewhere', () => {
-        const { onChange, set } = controlled(null, (props) => <NumberInputField component={base} {...props} />);
+        const decimal = { ...base, type: 'number' as const, inputMode: 'decimal' as const };
+        const { onChange, set } = controlled(null, (props) => <TextInputField component={decimal} {...props} />);
         const input = screen.getByLabelText('Title');
+        expect(input.getAttribute('step')).toBe('any');
         fireEvent.change(input, { target: { value: '1.50' } });
         expect(onChange).toHaveBeenLastCalledWith(1.5);
         expect(input).toHaveProperty('value', '1.50');
@@ -147,15 +162,25 @@ describe('NumberInputField', () => {
 });
 
 describe('ToggleField', () => {
-    it('shows the value and writes a boolean', () => {
-        const component = { ...base, onLabel: 'On', offLabel: 'Off' };
+    it('shows the value and writes a boolean, with its label beside it', () => {
+        const component = { ...base, onIcon: 'eye' as const, offIcon: 'eye-off' as const, onColor: 'success' as const };
         const { onChange } = controlled(false, (props) => <ToggleField component={component} {...props} />);
         const toggle = screen.getByRole('switch');
         expect(toggle.getAttribute('aria-checked')).toBe('false');
+        expect(toggle.closest('[data-orientation]')?.getAttribute('data-orientation')).toBe('horizontal');
         fireEvent.click(toggle);
         expect(onChange).toHaveBeenLastCalledWith(true);
         expect(toggle.getAttribute('aria-checked')).toBe('true');
-        expect(document.getElementById('title-state')?.textContent).toBe('On');
+        expect(toggle.className).toContain('data-checked:bg-emerald-600');
+        expect(document.querySelector('[data-slot="toggle-icon"]')?.className).toContain('right-1');
+    });
+
+    it('puts its label above the switch when it is not inline', () => {
+        const component = { ...base, inline: false };
+        controlled(true, (props) => <ToggleField component={component} {...props} />);
+        const toggle = screen.getByRole('switch');
+        expect(toggle.closest('[data-orientation]')?.getAttribute('data-orientation')).toBe('vertical');
+        expect(document.querySelector('[data-slot="toggle-icon"]')).toBeNull();
     });
 });
 
@@ -277,12 +302,5 @@ describe('SelectField', () => {
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
         fireEvent.click(await screen.findByRole('option', { name: 'Draft' }));
         expect(onChange).toHaveBeenLastCalledWith(['published', 'draft']);
-    });
-});
-
-describe('PlaceholderField', () => {
-    it('shows the value', () => {
-        render(<PlaceholderField component={{ ...base, label: 'Views' }} value={42} />);
-        expect(screen.getByRole('group', { name: 'Views' }).textContent).toContain('42');
     });
 });

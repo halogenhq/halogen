@@ -22,6 +22,10 @@ describe('initialValue', () => {
         ['no text', field('TextInput'), null, ''],
         ['no text of a nullable column', field('TextInput', { nullable: true }), undefined, null],
         ['a password, which starts empty', field('TextInput', { type: 'password' }), 'hash', ''],
+        ['no password', field('TextInput', { type: 'password' }), undefined, ''],
+        ['a number', field('TextInput', { type: 'number' }), 1.5, 1.5],
+        ['a decimal string', field('TextInput', { type: 'number' }), '12.50', 12.5],
+        ['no number', field('TextInput', { type: 'number' }), null, null],
         ['a textarea', field('Textarea'), 'Body', 'Body'],
         ['a choice', field('Select'), 3, 3],
         ['no choice', field('Select'), undefined, null],
@@ -35,13 +39,8 @@ describe('initialValue', () => {
         ['no date', field('DatePicker'), '', null],
         ['an instant', field('DateTimePicker'), '2026-12-02T10:30:00.123456Z', '2026-12-02T10:30:00.123456Z'],
         ['no instant', field('DateTimePicker'), undefined, null],
-        ['a number', field('NumberInput'), 1.5, 1.5],
-        ['a decimal string', field('NumberInput'), '12.50', 12.5],
-        ['no number', field('NumberInput'), null, null],
-        ['a password', field('Password'), undefined, ''],
         ['a hidden value', field('Hidden'), { a: [1] }, { a: [1] }],
         ['no hidden value', field('Hidden'), undefined, undefined],
-        ['a placeholder', field('Placeholder'), 'shown', undefined],
     ])('starts %s', (_name, component, value, expected) => {
         expect(initialValue(component, value)).toEqual(expected);
     });
@@ -52,7 +51,6 @@ describe('initialValues', () => {
         field('TextInput', { name: 'title', default: 'Untitled' }),
         field('Toggle', { name: 'published' }),
         field('Hidden', { name: 'token' }),
-        field('Placeholder', { name: 'views' }),
     ];
 
     it("starts from the fields' defaults", () => {
@@ -118,11 +116,14 @@ describe('shownFields', () => {
     it("finds the page's fields inside layouts", () => {
         const components: AnyComponent[] = [
             field('TextInput', { name: 'title' }),
-            field('Password', { name: 'password', hiddenOn: ['edit'] }),
+            field('TextInput', { name: 'password', type: 'password', hiddenOn: ['edit'] }),
             {
                 component: 'Section',
                 heading: 'Meta',
-                children: [{ component: 'Grid', columns: 2, children: [field('Toggle', { name: 'published' })] }],
+                children: [
+                    { component: 'Grid', columns: 2, children: [field('Toggle', { name: 'published' })] },
+                    { component: 'TextEntry', name: 'created_at', label: 'Created at' },
+                ],
             } as AnyComponent,
             { component: 'acme::Rating', name: 'rating' } as AnyComponent,
         ];

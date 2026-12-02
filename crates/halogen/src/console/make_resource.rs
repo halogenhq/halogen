@@ -250,7 +250,7 @@ fn skipped<'a>(model: &'a Model, relations: &[Relation]) -> Vec<&'a str> {
             Kind::Integer => !relations.iter().any(|r| r.column == f.name),
             Kind::Boolean => f.nullable,
             Kind::Other => true,
-            Kind::Text | Kind::Timestamp | Kind::Date | Kind::Password => false,
+            Kind::Text | Kind::Timestamp | Kind::Date | Kind::PasswordHash => false,
         })
         .map(|f| f.name.as_str())
         .collect()

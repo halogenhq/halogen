@@ -1,6 +1,7 @@
 //! Halogen: a type-safe admin panel framework for Laravel for Rust.
 
 mod console;
+pub mod entries;
 pub mod form;
 mod http;
 mod model_column;
@@ -14,7 +15,7 @@ pub mod testing;
 pub use halogen_macros::resource;
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
-pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Ternary, Text};
+pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Ternary, Text, TextInputValue};
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{

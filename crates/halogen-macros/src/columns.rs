@@ -1,18 +1,16 @@
 use syn::visit::{self, Visit};
-use syn::{Expr, ExprCall, ExprLit, ExprMethodCall, Ident, ItemFn, Lit, LitStr, Path};
+use syn::{Expr, ExprCall, ExprMethodCall, Ident, ItemFn, Path};
 
 /// What `form()` or `table()` binds its components to, read from the calls that take a column of
 /// the model first, such as `TextInput::new(Post::title)` or
 /// `Select::relationship(Post::user_id, User::name)`. Layouts are searched too, since they hold
-/// their fields in the same expression.
+/// their fields in the same expression. A `TextEntry::new(Post::created_at)` binds no column: it
+/// writes nothing, and the form gives the page its value.
 pub struct BoundColumns {
     /// The columns, in order and without repeats.
     pub columns: Vec<Ident>,
     /// The relationships, one per foreign key column.
     pub relationships: Vec<Relationship>,
-    /// The names of the `Placeholder::new("created_at")` calls. A placeholder binds no column, but
-    /// shows the record's attribute of its name.
-    pub placeholders: Vec<LitStr>,
 }
 
 /// A `relationship(Post::user_id, User::name)` call.
@@ -54,7 +52,6 @@ impl<'a> Finder<'a> {
             found: BoundColumns {
                 columns: Vec::new(),
                 relationships: Vec::new(),
-                placeholders: Vec::new(),
             },
         }
     }
@@ -71,31 +68,22 @@ impl<'a> Finder<'a> {
     }
 }
 
-/// The name of a `Placeholder::new("created_at")` call.
-fn placeholder(call: &ExprCall) -> Option<&LitStr> {
+/// Whether `call` builds an entry, such as `TextEntry::new(Post::created_at)`.
+fn is_entry(call: &ExprCall) -> bool {
     let Expr::Path(function) = &*call.func else {
-        return None;
+        return false;
     };
-    let [.., component, constructor] = function.path.segments.iter().collect::<Vec<_>>()[..] else {
-        return None;
-    };
-    if component.ident != "Placeholder" || constructor.ident != "new" {
-        return None;
-    }
-    match call.args.first() {
-        Some(Expr::Lit(ExprLit {
-            lit: Lit::Str(name), ..
-        })) => Some(name),
-        _ => None,
-    }
+    matches!(
+        function.path.segments.iter().collect::<Vec<_>>()[..],
+        [.., component, _] if component.ident.to_string().ends_with("Entry")
+    )
 }
 
 impl<'ast> Visit<'ast> for Finder<'_> {
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
-        if let Some(name) = placeholder(call)
-            && !self.found.placeholders.contains(name)
-        {
-            self.found.placeholders.push(name.clone());
+        // An entry holds no field, so its arguments, such as a state's closure, bind no column.
+        if is_entry(call) {
+            return;
         }
         if let Some(column) = self.column(call.args.first()) {
             if !self.found.columns.contains(column) {

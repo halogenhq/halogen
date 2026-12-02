@@ -152,7 +152,7 @@ impl PostResource {
             Select::new(Post::status).options(STATUSES).default("draft"),
             Textarea::new(Post::body).max_length(5_000).rows(6).autosize().column_span_full(),
             Section::new("Publishing").description("When readers see the post.").schema((
-                Toggle::new(Post::published).on_label("Visible on the site").off_label("Hidden"),
+                Toggle::new(Post::published).on_icon(Icon::Eye).off_icon(Icon::EyeOff),
                 DateTimePicker::new(Post::published_at).visible_when(field(Post::published).is_true()),
             )),
         ))

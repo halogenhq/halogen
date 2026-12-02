@@ -1,6 +1,6 @@
-use halogen::Icon;
 use halogen::form::{DateTimePicker, Form, Radio, TextInput, Toggle, field};
 use halogen::table::{IconColumn, Table, TextColumn};
+use halogen::{Color, Icon};
 
 use crate::models::{Announcement, AnnouncementPolicy};
 
@@ -22,7 +22,9 @@ impl AnnouncementResource {
                 .disabled_when(field(Announcement::audience).eq("everyone")),
             Toggle::new(Announcement::pinned)
                 .default(true)
-                .on_label("Pinned to the top"),
+                .on_icon(Icon::Pin)
+                .on_color(Color::Warning)
+                .inline(false),
             DateTimePicker::new(Announcement::pinned_until)
                 .required_when(field(Announcement::pinned).is_true())
                 .helper_text("When the announcement stops being pinned."),
