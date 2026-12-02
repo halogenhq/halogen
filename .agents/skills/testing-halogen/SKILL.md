@@ -37,6 +37,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
    - `reactivity.mjs` covers the field conditions of the Post form, after `migrate:fresh --seed`.
    - `list-visits.mjs` covers the icon chunks, the table's partial reloads and cache-tag invalidation, after `migrate:fresh --seed`.
    - `passwords.mjs` covers the User form's password input across a server error and saves, after `migrate:fresh --seed`.
+   - `responsive-grid.mjs` covers the Post form's responsive grid at widths on both sides of `md`, after `migrate:fresh --seed`.
 
    Run one with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/<name>.mjs`.
 6. Stop only the server you started.
