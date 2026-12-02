@@ -759,7 +759,7 @@ async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> la
         .map(ToString::to_string)
         .chain(["not-a-key".to_owned()])
         .collect();
-    let deleted = PostResource::new().destroy_many(&admin, &keys).await?;
+    let deleted = PostResource::new().destroy_many(&admin, &keys, true).await?;
     assert_eq!(deleted, 2, "the published post and the bad keys are skipped");
     events.assert_dispatched_times::<Deleted<Post>>(2);
     app.assert_database_has("posts", json!({ "id": published.id })).await;
@@ -917,7 +917,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     let first = Category::create().name("First").slug("first").await?;
     Category::create().name("Second").slug("second").await?;
     let keys = ["first", "second", "missing", &first.id.to_string()].map(str::to_owned);
-    let deleted = CategoryResource::new().destroy_many(&admin, &keys).await?;
+    let deleted = CategoryResource::new().destroy_many(&admin, &keys, true).await?;
     assert_eq!(deleted, 2, "records are found by slug, not by id");
     Ok(())
 }
