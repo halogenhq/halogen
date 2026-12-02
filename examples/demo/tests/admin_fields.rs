@@ -504,3 +504,61 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
     assert_eq!(releases.parent_id, Some(news.id));
     Ok(())
 }
+
+#[laravel::test]
+async fn number_inputs_write_numbers_within_their_bounds(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    let create = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let reading_time = create.form_field("reading_time");
+    assert_eq!(reading_time["component"], "NumberInput");
+    assert_eq!((&reading_time["min"], &reading_time["max"]), (&json!(1), &json!(600)));
+    assert_eq!(
+        (&reading_time["integer"], &reading_time["nullable"]),
+        (&json!(true), &json!(true))
+    );
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": author.id, "title": "Timed", "reading_time": 12 }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    let post = Post::first_where(Post::title.eq("Timed")).await?.expect("created");
+    assert_eq!(post.reading_time, Some(12));
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.reading_time", 12);
+
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    for invalid in [json!(0), json!(601), json!(2.5), json!("soon")] {
+        app.halogen()
+            .update::<PostResource>(post.id, json!({ "title": "Timed", "reading_time": invalid }))
+            .acting_as(&author)
+            .submitted_from(&edit)
+            .await
+            .assert_redirect_back_with_errors(&["reading_time"]);
+    }
+    assert_eq!(Post::find_or_fail(post.id).await?.reading_time, Some(12));
+
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Timed", "reading_time": "45" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(post.id).await?.reading_time, Some(45));
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Timed", "reading_time": null }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to("/admin/posts");
+    assert_eq!(Post::find_or_fail(post.id).await?.reading_time, None);
+    Ok(())
+}
