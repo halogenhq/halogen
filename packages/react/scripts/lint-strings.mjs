@@ -16,6 +16,8 @@ const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
 const sources = { react: join(root, 'packages/react/src'), rust: join(root, 'crates/halogen/src') };
 // The parts of the crate whose text reaches the panel's pages: its HTTP layer, its messages and its builders' defaults.
 const panelModules = ['http', 'i18n', 'form', 'table', 'entries'];
+// Modules whose messages are the host's, such as an action's label, but which look up the panel's too.
+const lookupModules = ['action'];
 
 const namingAttributes = new Set([
     'aria-label',
@@ -95,7 +97,7 @@ function lintReact(file) {
     visit(source);
 }
 
-function lintRust(file) {
+function lintRust(file, checkProse = true) {
     // Unit tests assert on the catalog's English, so they are left out.
     const code = readFileSync(file, 'utf8').split('#[cfg(test)]')[0];
     // An attribute that spans lines, such as a compiler diagnostic for the developer.
@@ -111,7 +113,9 @@ function lintRust(file) {
         }
         for (const [, literal] of text.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
             literals.add(literal);
-            if (prose.test(literal.replace(/\{[^}]*\}/g, ''))) report(file, index + 1, `string "${literal}"`);
+            if (checkProse && prose.test(literal.replace(/\{[^}]*\}/g, ''))) {
+                report(file, index + 1, `string "${literal}"`);
+            }
         }
     });
 }
@@ -119,7 +123,8 @@ function lintRust(file) {
 files(sources.react, ['.ts', '.tsx'])
     .filter((file) => !/\.test\.tsx?$|schema\.gen\.ts$/.test(file))
     .forEach(lintReact);
-panelModules.forEach((module) => files(join(sources.rust, module), ['.rs']).forEach(lintRust));
+panelModules.forEach((module) => files(join(sources.rust, module), ['.rs']).forEach((file) => lintRust(file)));
+lookupModules.forEach((module) => files(join(sources.rust, module), ['.rs']).forEach((file) => lintRust(file, false)));
 
 for (const key of Object.keys(catalog)) {
     if (!literals.has(key) && !literals.has(key.replace(plural, ''))) {

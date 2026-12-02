@@ -1,0 +1,149 @@
+//! Halogen's built-in actions, which every resource can add as it adds its own: they are types that
+//! implement the same traits, typed by the resource, so a test runs them as
+//! `call_action::<PostResource, DeleteAction>(post.id, ())`.
+
+use std::any::TypeId;
+
+use laravel::auth::Access;
+
+use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
+use crate::http::PanelUser;
+use crate::resource::{ModelResource, RecordAbility, RecordPage};
+use crate::schema::BuiltinActionName;
+use crate::{Color, Icon, Notification, Panel, Status};
+
+/// Opens a record's edit page, for the users whom the policy's `update` allows.
+pub struct EditAction;
+
+/// Opens a record's View page, for the users whom the policy's `view` allows, or its `update` when it
+/// has no `view`.
+pub struct ViewAction;
+
+/// Deletes a record, after the user confirms, for the users whom the policy's `delete` allows, then
+/// goes to the list. The edit page shows it in its header.
+pub struct DeleteAction;
+
+/// Deletes the selected records, after the user confirms, each under the policy's `delete`. It is
+/// named `delete` among the bulk actions.
+pub struct DeleteBulkAction;
+
+impl ActionName for EditAction {
+    const NAME: &'static str = BuiltinActionName::Edit.as_str();
+}
+
+impl ActionName for ViewAction {
+    const NAME: &'static str = BuiltinActionName::View.as_str();
+}
+
+impl ActionName for DeleteAction {
+    const NAME: &'static str = BuiltinActionName::Delete.as_str();
+}
+
+impl ActionName for DeleteBulkAction {
+    const NAME: &'static str = BuiltinActionName::Delete.as_str();
+}
+
+impl<R: ModelResource> Action<R> for EditAction {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
+        definition
+            .icon(Icon::Pencil)
+            .url(|record| R::record_url(record, RecordPage::Edit).ok())
+    }
+
+    async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
+        R::check(user, record, RecordAbility::Update).await
+    }
+
+    async fn handle(record: &mut R::Model, _user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult {
+            redirect: Some(R::record_url(record, RecordPage::Edit)?),
+            ..ActionResult::default()
+        })
+    }
+}
+
+impl<R: ModelResource> Action<R> for ViewAction {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
+        definition
+            .icon(Icon::Eye)
+            .url(|record| R::record_url(record, RecordPage::View).ok())
+    }
+
+    async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
+        R::check(user, record, RecordAbility::View).await
+    }
+
+    async fn handle(record: &mut R::Model, _user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult {
+            redirect: Some(R::record_url(record, RecordPage::View)?),
+            ..ActionResult::default()
+        })
+    }
+}
+
+impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
+        definition
+            .icon(Icon::Trash)
+            .color(Color::Danger)
+            .requires_confirmation()
+    }
+
+    async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
+        R::check(user, record, RecordAbility::Delete).await
+    }
+
+    async fn handle(record: &mut R::Model, user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
+        R::delete(user, record).await?;
+        let panel = laravel::resolve::<Panel<R::User>>().await?;
+        Ok(ActionResult {
+            notification: Some(Notification::new(panel.trans("resources.deleted", &[])).status(Status::Success)),
+            redirect: Some(R::index_url()?),
+        })
+    }
+}
+
+impl<R: ModelResource> BulkAction<R> for DeleteBulkAction {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
+        definition
+            .icon(Icon::Trash)
+            .color(Color::Danger)
+            .requires_confirmation()
+            .deselect_records_after_completion()
+    }
+
+    async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
+        R::check(user, record, RecordAbility::Delete).await
+    }
+
+    async fn handle(record: &mut R::Model, user: &R::User, _input: &()) -> laravel::Result<()> {
+        R::delete(user, record).await
+    }
+}
+
+/// Asserts that an action named `name`, of the type `A`, doesn't take the name of a built-in action
+/// that it isn't, which the renderer would show as the built-in.
+///
+/// # Panics
+///
+/// When it does.
+pub(super) fn assert_not_builtin<A: 'static>(name: &str) {
+    let builtins = [
+        TypeId::of::<EditAction>(),
+        TypeId::of::<ViewAction>(),
+        TypeId::of::<DeleteAction>(),
+        TypeId::of::<DeleteBulkAction>(),
+    ];
+    assert!(
+        builtins.contains(&TypeId::of::<A>()) || BuiltinActionName::ALL.iter().all(|builtin| builtin.as_str() != name),
+        "the action `{name}` takes the name of a built-in action: rename its type",
+    );
+}

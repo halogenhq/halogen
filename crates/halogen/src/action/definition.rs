@@ -1,5 +1,6 @@
 use super::modal::Modal;
 use super::trigger::{Trigger, trigger_methods};
+use super::url::UrlFn;
 use crate::form::{Form, FormComponent, IntoComponents};
 use crate::schema;
 
@@ -25,6 +26,10 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) visible: Option<Box<RecordFn<M>>>,
     pub(super) disabled: Option<Box<RecordFn<M>>>,
     pub(super) authorization_tooltip: bool,
+    deselect_records_after_completion: bool,
+    pub(super) in_modal: bool,
+    /// The page that a built-in action, such as `EditAction`, opens for a record instead of running.
+    pub(super) url: Option<Box<UrlFn<M>>>,
 }
 
 impl<M, I: 'static> ActionDefinition<M, I> {
@@ -38,6 +43,9 @@ impl<M, I: 'static> ActionDefinition<M, I> {
             visible: None,
             disabled: None,
             authorization_tooltip: false,
+            deselect_records_after_completion: false,
+            in_modal: false,
+            url: None,
         }
     }
 
@@ -83,6 +91,27 @@ impl<M, I: 'static> ActionDefinition<M, I> {
         self
     }
 
+    /// Clears the table's selection once the bulk action has run, as a bulk delete does. The
+    /// selection stays by default, so that another bulk action can run on the same records.
+    pub fn deselect_records_after_completion(mut self) -> Self {
+        self.deselect_records_after_completion = true;
+        self
+    }
+
+    /// Shows the record's View page in a modal over the current page instead of going to it, for the
+    /// built-in `ViewAction`: `actions.add_with::<ViewAction>(|definition| definition.in_modal())`.
+    pub fn in_modal(mut self) -> Self {
+        self.in_modal = true;
+        self
+    }
+
+    /// Opens `url`'s page for a record instead of running the action, as the built-in `EditAction`
+    /// opens the edit page. A request that runs the action anyway still runs its `handle`.
+    pub(super) fn url(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self {
+        self.url = Some(Box::new(url));
+        self
+    }
+
     /// The action's schema, named `name`.
     pub(super) fn to_schema(&self, name: &str) -> schema::Action {
         let mut action = schema::Action {
@@ -94,6 +123,8 @@ impl<M, I: 'static> ActionDefinition<M, I> {
             tooltip: self.trigger.tooltip.clone(),
             requires_confirmation: self.requires_confirmation,
             schema: self.form.as_ref().map(|form| form.to_schema().components),
+            deselect_records_after_completion: self.deselect_records_after_completion,
+            in_modal: self.in_modal,
             ..schema::Action::default()
         };
         self.modal.apply(&mut action);

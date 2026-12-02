@@ -1475,7 +1475,17 @@ modalWidth?: ModalWidth | null,
  */
 slideOver?: boolean,
 /**
+ * Whether the action shows its page, such as the record's View page, in a modal over the current
+ * page instead of going to it.
+ */
+inModal?: boolean,
+/**
+ * Whether a bulk action clears the selection once it has run.
+ */
+deselectRecordsAfterCompletion?: boolean,
+/**
  * Whether the action runs on the queue, reporting its progress, rather than during the request.
+ * Always false in v1, which runs every action during the request.
  */
 queued?: boolean,
 /**
@@ -1487,6 +1497,14 @@ keyBindings?: Array<string>, };
  * How an action's trigger shows, as Filament's `button()`, `link()` and `iconButton()` set it.
  */
 export type ActionView = "button" | "link" | "iconButton";
+
+/**
+ * The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
+ * `EditAction` and `ViewAction` lead to a record's pages, `DeleteAction` deletes a record, and
+ * `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. Any other
+ * action's name is the host's, which the renderer can't know, and which can't be one of these.
+ */
+export type BuiltinActionName = "edit" | "view" | "delete";
 
 /**
  * How wide a modal is at most, by Tailwind's names for the sizes, as Filament's `Width` names them.

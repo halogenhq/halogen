@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::action::ActionResult;
+use crate::action::{ActionResult, BulkOutcome};
 use crate::form::FieldAccess;
 use crate::schema::{self, Icon};
 
@@ -22,10 +22,10 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 ///
 /// Every method that reads or writes records checks the policy: `view_any` for `index` and
 /// `matching_keys`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
-/// `view_record`, `update` for `edit_record` and `update`, and `delete` for `destroy` and for each
-/// record of `destroy_many`, and the action's own `authorize` for `run_action`. The relationship
-/// methods read the related models' records through those models' resources, which the panel
-/// authorizes.
+/// `view_record`, `update` for `edit_record` and `update`, and the action's own `authorize` for
+/// `run_action` and for each record of `run_bulk_action`, such as `delete` for the built-in
+/// `DeleteAction` and `DeleteBulkAction`. The relationship methods read the related models' records
+/// through those models' resources, which the panel authorizes.
 ///
 /// Every method that reads records reads only those of the resource's query scope, its optional
 /// `query` function: a key outside it is a `404`, as a key that no record has. A write's
@@ -154,15 +154,8 @@ pub trait Resource<U>: Send + Sync + 'static {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, Update>;
-    fn destroy<'a>(&'a self, user: &'a U, key: &'a str, database_transactions: bool) -> BoxFuture<'a, ()>;
-
-    /// Deletes the records one by one, so that each gets its own policy check, hooks, events and
-    /// transaction. Returns how many were deleted: invalid keys, missing records, records the
-    /// policy denies and records whose delete fails are skipped.
-    fn destroy_many<'a>(&'a self, user: &'a U, keys: &'a [String], database_transactions: bool) -> BoxFuture<'a, u64>;
-
-    /// Runs the record action named `action` on the record whose route key is `key`, with the
-    /// modal's `input`, and dispatches [`ActionRan`](crate::events::ActionRan). An unknown action is a
+    /// Runs the record action named `action`, one of the rows' or of the edit or View page's
+    /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches [`ActionRan`](crate::events::ActionRan). An unknown action is a
     /// `404`, as is a key outside the query scope, and an action that the record doesn't offer the
     /// user is a `403` (see [`RecordAction::authorize`](crate::action::RecordAction::authorize)). The
     /// action runs in a transaction when `database_transactions` is set.
@@ -174,6 +167,22 @@ pub trait Resource<U>: Send + Sync + 'static {
         input: Map<String, Value>,
         database_transactions: bool,
     ) -> BoxFuture<'a, ActionResult>;
+
+    /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
+    /// modal's `input`, loading them [`BULK_CHUNK`](crate::action::BULK_CHUNK) at a time. Each record
+    /// gets its own check of the action, transaction and
+    /// [`BulkActionRan`](crate::events::BulkActionRan), so that a record whose run fails leaves the
+    /// others written. An unknown action is a `404`, and invalid input a `422`. Invalid keys, keys
+    /// outside the query scope, records that the action doesn't allow and records whose run fails
+    /// are counted in the outcome rather than failing the run.
+    fn run_bulk_action<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        keys: &'a [String],
+        input: Map<String, Value>,
+        database_transactions: bool,
+    ) -> BoxFuture<'a, BulkOutcome>;
 }
 
 /// The model and the user of a resource, which its actions are typed by.
@@ -181,6 +190,40 @@ pub trait Resource<U>: Send + Sync + 'static {
 pub trait ModelResource: Send + Sync + 'static {
     type Model: Send + Sync + 'static;
     type User: Send + Sync + 'static;
+
+    /// Whether `user` may `ability` `record` under the resource's policy, which the built-in actions
+    /// ask.
+    fn check(
+        user: &Self::User,
+        record: &Self::Model,
+        ability: RecordAbility,
+    ) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// The URL of the list.
+    fn index_url() -> laravel::Result<String>;
+
+    /// The URL of `page` of `record`.
+    fn record_url(record: &Self::Model, page: RecordPage) -> laravel::Result<String>;
+
+    /// Deletes `record` through the model, so that its hooks and events run, and dispatches
+    /// [`RecordDeleted`](crate::events::RecordDeleted).
+    fn delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
+}
+
+/// What a policy lets a user do to a record, which [`ModelResource::check`] asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecordAbility {
+    /// The policy's `view`, or its `update` when it has no `view`.
+    View,
+    Update,
+    Delete,
+}
+
+/// A page of one record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecordPage {
+    Edit,
+    View,
 }
 
 /// What a user may do to a record, by the names the pages use: `view`, `update` and `delete`, when
@@ -200,6 +243,9 @@ pub struct IndexRecords {
     /// What each record action is on each record of the page, by route key and then by action
     /// name. A record that hides an action has no state for it.
     pub record_actions: BTreeMap<String, BTreeMap<String, schema::RecordActionState>>,
+    /// The names of the bulk actions that each record of the page allows, by route key. Only a
+    /// record that allows one can be selected.
+    pub bulk_actions: BTreeMap<String, Vec<String>>,
 }
 
 /// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]
@@ -208,8 +254,11 @@ pub struct IndexRecords {
 pub struct FormRecord {
     /// The record, projected.
     pub record: Value,
-    /// What the user may do to the record.
-    pub can: Abilities,
+    /// The actions in the page's header: `DeleteAction` on the edit page, `EditAction` on the View
+    /// page.
+    pub header_actions: Vec<schema::ActionItem>,
+    /// What each of them is on the record, by name. The record doesn't show one without a state.
+    pub action_states: BTreeMap<String, schema::RecordActionState>,
 }
 
 /// The record that [`Resource::store`] or [`Resource::update`] saved, which the pages redirect to.

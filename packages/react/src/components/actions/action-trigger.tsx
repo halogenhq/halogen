@@ -2,11 +2,12 @@ import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
+import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { textColor } from '@/components/columns/color';
-import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useTranslator } from '@/lib/i18n';
 import type { Action, ActionView, RecordActionState } from '@/types';
 
 type TriggerProps = {
@@ -18,6 +19,8 @@ type TriggerProps = {
     running: boolean;
     /** Runs the action, or opens its modal, from the trigger that the focus returns to. */
     onRun: (trigger: HTMLElement) => void;
+    /** Whether the action runs on the selected records, which a built-in action's label tells. */
+    bulk?: boolean;
 };
 
 /**
@@ -25,10 +28,12 @@ type TriggerProps = {
  * record's URL. A disabled action stays focusable, so that its tooltip can tell why. An icon button is named by the
  * action's label, which is also its tooltip unless the action sets another.
  */
-export function ActionTrigger({ action, state, view: fallback, running, onRun }: TriggerProps) {
+export function ActionTrigger({ action, state, view: fallback, running, onRun, bulk }: TriggerProps) {
     const { panel } = usePage().props;
+    const t = useTranslator();
+    const label = actionLabel(action, t, bulk);
     const view = action.view ?? fallback;
-    const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' ? action.label : undefined);
+    const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' ? label : undefined);
     const props = {
         variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : buttonVariant(action),
         size: view === 'iconButton' ? 'icon-sm' : 'sm',
@@ -37,29 +42,30 @@ export function ActionTrigger({ action, state, view: fallback, running, onRun }:
             view !== 'button' && action.color && textColor(action.color),
             'data-disabled:cursor-not-allowed data-disabled:opacity-50',
         ),
-        'aria-label': view === 'iconButton' ? action.label : undefined,
+        'aria-label': view === 'iconButton' ? label : undefined,
     } satisfies ComponentProps<typeof Button>;
     const content = (
         <>
-            {running ? <LoaderCircleIcon className="animate-spin" /> : action.icon && <Icon name={action.icon} />}
-            {view !== 'iconButton' && action.label}
+            {running ? <LoaderCircleIcon className="animate-spin" /> : <ActionIcon action={action} />}
+            {view !== 'iconButton' && label}
         </>
     );
-    const trigger = state.url ? (
-        <Button {...props} nativeButton={false} render={link(state.url, action, panel.path)}>
-            {content}
-        </Button>
-    ) : (
-        <Button
-            {...props}
-            disabled={state.disabled === true || running}
-            focusableWhenDisabled
-            aria-busy={running || undefined}
-            onClick={(event) => onRun(event.currentTarget)}
-        >
-            {content}
-        </Button>
-    );
+    const trigger =
+        state.url && !action.inModal ? (
+            <Button {...props} nativeButton={false} render={link(state.url, action, panel.path)}>
+                {content}
+            </Button>
+        ) : (
+            <Button
+                {...props}
+                disabled={state.disabled === true || running}
+                focusableWhenDisabled
+                aria-busy={running || undefined}
+                onClick={(event) => onRun(event.currentTarget)}
+            >
+                {content}
+            </Button>
+        );
     if (!tooltip) return trigger;
     return (
         <Tooltip>
@@ -69,7 +75,7 @@ export function ActionTrigger({ action, state, view: fallback, running, onRun }:
     );
 }
 
-type MenuItemProps = Omit<TriggerProps, 'view' | 'onRun'> & {
+type MenuItemProps = Omit<TriggerProps, 'view' | 'onRun' | 'bulk'> & {
     /** Runs the action, or opens its modal. The menu closes, so the focus returns to its trigger. */
     onRun: () => void;
 };
@@ -77,11 +83,12 @@ type MenuItemProps = Omit<TriggerProps, 'view' | 'onRun'> & {
 /** An action in a group's menu. A disabled one shows why under its label. */
 export function ActionMenuItem({ action, state, running, onRun }: MenuItemProps) {
     const { panel } = usePage().props;
+    const t = useTranslator();
     const content = (
         <>
-            {running ? <LoaderCircleIcon className="animate-spin" /> : action.icon && <Icon name={action.icon} />}
+            {running ? <LoaderCircleIcon className="animate-spin" /> : <ActionIcon action={action} />}
             <span className="flex flex-col">
-                {action.label}
+                {actionLabel(action, t)}
                 {state.disabled && state.tooltip && (
                     <span className="text-xs text-muted-foreground">{state.tooltip}</span>
                 )}
@@ -89,7 +96,7 @@ export function ActionMenuItem({ action, state, running, onRun }: MenuItemProps)
         </>
     );
     const variant = action.color === 'danger' ? 'destructive' : 'default';
-    if (state.url)
+    if (state.url && !action.inModal)
         return (
             <DropdownMenuItem variant={variant} render={link(state.url, action, panel.path)}>
                 {content}
@@ -108,7 +115,15 @@ export function ActionMenuItem({ action, state, running, onRun }: MenuItemProps)
  */
 function link(url: string, action: Action, panelPath: string) {
     if (action.shouldOpenUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
+    // A built-in action's page is the panel's, at the path of the URL that the application's own URL builds.
+    if (builtinName(action)) return <Link href={pathOf(url)} />;
     return isPanelUrl(url, panelPath) ? <Link href={url} /> : <a href={url} />;
+}
+
+/** A URL's path and query, relative or absolute, on the page's origin. */
+export function pathOf(url: string) {
+    const target = new URL(url, window.location.href);
+    return target.pathname + target.search;
 }
 
 /** Whether `url`, relative or absolute, leads to a page of the panel at `panelPath` on the page's origin. */

@@ -4,6 +4,7 @@ import { DataTable } from '@/components/data-table';
 import { Button } from '@/components/ui/button';
 import { translator } from '@/lib/i18n';
 import type {
+    BulkActionNames,
     LayoutProps,
     RecordAbilities,
     RecordActionStates,
@@ -20,11 +21,12 @@ type Props = {
     can: RecordAbilities;
     recordUrls?: RecordUrls;
     recordActions?: RecordActionStates;
+    bulkActions?: BulkActionNames;
     query: TableQuery;
     canCreate: boolean;
 };
 
-export default function Index({ resource, records, can, recordUrls, recordActions, query }: Props) {
+export default function Index({ resource, records, can, recordUrls, recordActions, bulkActions, query }: Props) {
     return (
         <DataTable
             resource={resource}
@@ -32,6 +34,7 @@ export default function Index({ resource, records, can, recordUrls, recordAction
             can={can}
             recordUrls={recordUrls}
             recordActions={recordActions}
+            bulkActions={bulkActions}
             query={query}
         />
     );

@@ -13,32 +13,13 @@ import {
     type PaginationState,
     type SortingState,
 } from '@tanstack/react-table';
-import {
-    ArrowDownIcon,
-    ArrowUpDownIcon,
-    ArrowUpIcon,
-    CircleHelpIcon,
-    Columns3Icon,
-    PencilIcon,
-    SearchIcon,
-    Trash2Icon,
-} from 'lucide-react';
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CircleHelpIcon, Columns3Icon, SearchIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { DataTablePagination, isCursorPaginator } from '@/components/data-table-pagination';
 import { TableFilters } from '@/components/filters/table-filters';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { DataTableBulkBar, SelectPageCheckbox, SelectRowCheckbox } from '@/components/data-table-bulk-bar';
 import { Button } from '@/components/ui/button';
@@ -46,8 +27,6 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -56,10 +35,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
-import { recordKey, recordTitle, recordUrl } from '@/lib/record';
+import { recordKey, recordUrl } from '@/lib/record';
 import type {
     Alignment,
     Breakpoint,
+    BulkActionNames,
     Column,
     RecordAbilities,
     RecordAbility,
@@ -85,6 +65,7 @@ type Props = {
     can: RecordAbilities;
     recordUrls?: RecordUrls;
     recordActions?: RecordActionStates;
+    bulkActions?: BulkActionNames;
     query: TableQuery;
 };
 type Params = Record<string, string | number | undefined>;
@@ -95,6 +76,7 @@ const HOVER_PREFETCH_MAX_ROWS = 50;
 const NO_RECORD_URLS: RecordUrls = {};
 const NO_RECORD_ACTIONS: RecordActionStates = {};
 const NO_STATES: RecordActionStates[string] = {};
+const NO_BULK_ACTIONS: BulkActionNames = {};
 
 /**
  * The selection column's cells. A checkbox is smaller than WCAG's 24px target, so it keeps that much space clear of
@@ -118,12 +100,10 @@ export function DataTable({
     can,
     recordUrls = NO_RECORD_URLS,
     recordActions = NO_RECORD_ACTIONS,
+    bulkActions = NO_BULK_ACTIONS,
     query,
 }: Props) {
-    const {
-        props: { panel },
-        url,
-    } = usePage();
+    const { panel } = usePage().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const key = (record: ResourceRecord) => recordKey(resource, record);
@@ -143,9 +123,10 @@ export function DataTable({
     };
     const linkedColumns = resource.table.columns.filter(isLinkable).map((column) => column.name);
     const prefetch = records.per_page > HOVER_PREFETCH_MAX_ROWS ? 'click' : true;
-    const selectable = records.data.some((record) => allows(record, 'delete'));
+    // A record can be selected when it allows one of the table's bulk actions.
+    const isSelectable = (record: ResourceRecord) => Object.hasOwn(bulkActions, key(record));
+    const selectable = records.data.some(isSelectable);
     const [search, setSearch] = useState(query.search ?? '');
-    const [deleting, setDeleting] = useState<{ record: ResourceRecord; index: number } | null>(null);
     const visibilityKey = `halogen:columns:${panel.path}/${resource.slug}`;
     const [columnVisibility, setColumnVisibility] = useState(() =>
         storedVisibility(visibilityKey, resource.table.columns),
@@ -153,9 +134,6 @@ export function DataTable({
     const schemaColumns = new Map(resource.table.columns.map((column) => [column.name, column]));
     const selection = useBulkSelection(query);
     const tableElement = useRef<HTMLTableElement>(null);
-    // The trigger of the menu that opened the delete dialog, where the focus returns when the dialog closes. The
-    // menu item that opened it is gone by then.
-    const deleteTrigger = useRef<HTMLElement | null>(null);
     const runner = useActionRunner(resource.slug, base);
 
     const visit = (changes: Params) => {
@@ -175,7 +153,7 @@ export function DataTable({
             preserveState: true,
             preserveScroll: true,
             replace: true,
-            only: ['records', 'can', 'recordUrls', 'recordActions', 'query'],
+            only: ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions', 'query'],
         });
     };
 
@@ -231,37 +209,17 @@ export function DataTable({
                     id: 'actions',
                     header: () => <span className="sr-only">{t('table.actions.label')}</span>,
                     enableHiding: false,
-                    cell: ({ row }) => {
-                        const url = recordUrl(base, resource, row.original);
-                        const editable = allows(row.original, 'update');
-                        const deletable = allows(row.original, 'delete');
-                        return (
-                            <RecordActions
-                                items={resource.table.recordActions}
-                                states={recordActions[key(row.original)] ?? NO_STATES}
-                                recordUrl={url}
-                                runner={runner}
-                                view="link"
-                                menuItems={
-                                    editable || deletable
-                                        ? (trigger) => (
-                                              <BuiltinItems
-                                                  editUrl={editable ? `${url}/edit` : null}
-                                                  onDelete={
-                                                      deletable
-                                                          ? () => {
-                                                                deleteTrigger.current = trigger();
-                                                                setDeleting({ record: row.original, index: row.index });
-                                                            }
-                                                          : null
-                                                  }
-                                              />
-                                          )
-                                        : undefined
-                                }
-                            />
-                        );
-                    },
+                    cell: ({ row }) => (
+                        <RecordActions
+                            items={resource.table.recordActions}
+                            states={recordActions[key(row.original)] ?? NO_STATES}
+                            resource={resource}
+                            record={row.original}
+                            recordUrl={recordUrl(base, resource, row.original)}
+                            runner={runner}
+                            view="link"
+                        />
+                    ),
                 }),
             ]),
         [resource, base, can, recordUrls, recordActions, runner.running, selectable, prefetch, t],
@@ -279,7 +237,7 @@ export function DataTable({
         columns,
         data: records.data,
         getRowId: key,
-        enableRowSelection: (row) => allows(row.original, 'delete'),
+        enableRowSelection: (row) => isSelectable(row.original),
         manualSorting: true,
         manualPagination: true,
         enableMultiSort: false,
@@ -352,7 +310,8 @@ export function DataTable({
                 records={records}
                 query={query}
                 base={base}
-                onDeleted={() => tableElement.current?.caption?.focus()}
+                runner={runner}
+                onDeselected={() => tableElement.current?.caption?.focus()}
             />
 
             <div className="overflow-hidden rounded-lg border">
@@ -436,75 +395,7 @@ export function DataTable({
             <DataTablePagination records={records} onChange={visit} />
 
             {runner.modal}
-
-            <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
-                <AlertDialogContent
-                    // A deleted row's trigger is gone, and the focus moves to the row that takes its place instead.
-                    finalFocus={() => (deleteTrigger.current?.isConnected ? deleteTrigger.current : false)}
-                >
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t('table.delete.heading', {
-                                title: deleting ? recordTitle(resource, deleting.record) : resource.modelLabel,
-                            })}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t('table.delete.description', { label: resource.modelLabel })}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            onClick={() => {
-                                if (deleting)
-                                    router.delete(recordUrl(base, resource, deleting.record), {
-                                        preserveScroll: true,
-                                        invalidateCacheTags: resourceCacheTag(resource.slug),
-                                        // On another URL, such as the list without its search, the focus is
-                                        // the visit's, on the page's heading.
-                                        onSuccess: (next) => {
-                                            if (next.url === url) focusRow(tableElement.current, deleting.index);
-                                        },
-                                    });
-                                setDeleting(null);
-                            }}
-                        >
-                            {t('actions.delete')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
         </div>
-    );
-}
-
-type BuiltinItemsProps = {
-    /** The record's edit page, when the user may update it. */
-    editUrl: string | null;
-    /** Opens the delete dialog, when the user may delete the record. */
-    onDelete: (() => void) | null;
-};
-
-/** The row menu's Edit and Delete, which follow the record's actions there. */
-function BuiltinItems({ editUrl, onDelete }: BuiltinItemsProps) {
-    const t = useTranslator();
-    return (
-        <>
-            {editUrl && (
-                <DropdownMenuItem render={<Link href={editUrl} />}>
-                    <PencilIcon />
-                    {t('actions.edit')}
-                </DropdownMenuItem>
-            )}
-            {editUrl && onDelete && <DropdownMenuSeparator />}
-            {onDelete && (
-                <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                    <Trash2Icon />
-                    {t('actions.delete')}
-                </DropdownMenuItem>
-            )}
-        </>
     );
 }
 
@@ -563,22 +454,6 @@ function ariaSort(direction: false | 'asc' | 'desc') {
     if (direction === 'asc') return 'ascending';
     if (direction === 'desc') return 'descending';
     return 'none';
-}
-
-/**
- * Focuses the row now at `index` after a delete, which is the one that followed the deleted row, or else the last
- * row, or else the table's caption. In the row, the focus goes to the link that leads to the record, or else to its
- * first control.
- */
-function focusRow(table: HTMLTableElement | null, index: number) {
-    if (!table) return;
-    const rows = table.querySelectorAll<HTMLElement>('tr[data-record-row]');
-    const row = rows[Math.min(index, rows.length - 1)];
-    const target =
-        row?.querySelector<HTMLElement>('a[href]:not([tabindex="-1"])') ??
-        row?.querySelector<HTMLElement>('button, [tabindex="0"]') ??
-        table.caption;
-    target?.focus();
 }
 
 /** Whether a cell may be a link: one with its own button, such as a copyable text's, can't hold one. */

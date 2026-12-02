@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { router } from '@inertiajs/react';
+import { http, router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
-import type { Action, ActionItem, RecordActionState } from '@/types';
+import type { Action, ActionItem, RecordActionState, Resource } from '@/types';
 
 afterEach(() => {
     cleanup();
@@ -23,6 +23,20 @@ const changeAuthor: Action = {
     modalSubmitActionLabel: 'Change author',
     slideOver: true,
 };
+const edit: Action = { name: 'edit', label: 'Edit', requiresConfirmation: false, icon: 'pencil' };
+const destroy: Action = {
+    name: 'delete',
+    label: 'Delete',
+    requiresConfirmation: true,
+    color: 'danger',
+    icon: 'trash',
+};
+const resource = {
+    slug: 'posts',
+    modelLabel: 'post',
+    recordRouteKeyName: 'id',
+    recordTitleAttribute: 'title',
+} as Resource;
 const openOriginal: Action = {
     name: 'open-original',
     label: 'Open original',
@@ -30,7 +44,7 @@ const openOriginal: Action = {
     shouldOpenUrlInNewTab: true,
 };
 
-function renderActions(items: ActionItem[], states: Record<string, RecordActionState>, menuItems?: () => string) {
+function renderActions(items: ActionItem[], states: Record<string, RecordActionState>) {
     function Row() {
         const runner = useActionRunner('posts', '/admin/posts');
         return (
@@ -38,10 +52,11 @@ function renderActions(items: ActionItem[], states: Record<string, RecordActionS
                 <RecordActions
                     items={items}
                     states={states}
+                    resource={resource}
+                    record={{ id: 1, title: 'Hello' }}
                     recordUrl="/admin/posts/1"
                     runner={runner}
                     view="link"
-                    menuItems={menuItems}
                 />
                 {runner.modal}
             </>
@@ -110,12 +125,11 @@ describe('RecordActions', () => {
         expect(button.getAttribute('aria-disabled')).toBe('true');
     });
 
-    it('groups actions in a menu that the built-in items join, and links a URL action', async () => {
-        renderActions(
-            [archive, { group: [changeAuthor, openOriginal] }],
-            { archive: {}, 'open-original': { url: 'https://example.com/hello' } },
-            () => 'Built-in',
-        );
+    it('groups actions in a menu, and links a URL action', async () => {
+        renderActions([archive, { group: [changeAuthor, openOriginal] }], {
+            archive: {},
+            'open-original': { url: 'https://example.com/hello' },
+        });
         expect(screen.getAllByRole('button', { name: 'Open actions' })).toHaveLength(1);
         await openMenu(screen.getByRole('button', { name: 'Open actions' }));
         const items = await screen.findAllByRole('menuitem');
@@ -123,12 +137,60 @@ describe('RecordActions', () => {
         expect(items[0].getAttribute('href')).toBe('https://example.com/hello');
         expect(items[0].getAttribute('target')).toBe('_blank');
         expect(items[0].getAttribute('rel')).toBe('noopener noreferrer');
-        expect(screen.getByText('Built-in')).not.toBeNull();
     });
 
-    it('shows the built-in items in a menu of their own without a default group', () => {
-        renderActions([archive, { group: [openOriginal], label: 'More' }], { archive: {} }, () => 'Built-in');
+    it('hides a menu whose actions the record shows none of', () => {
+        renderActions([archive, { group: [openOriginal], label: 'More' }], { archive: {} });
         expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
-        expect(screen.getByRole('button', { name: 'Open actions' })).not.toBeNull();
+    });
+
+    it("links the built-in Edit to its page by path, in the panel's words", async () => {
+        renderActions([{ group: [edit, destroy] }], {
+            edit: { url: 'https://app.test/admin/posts/1/edit' },
+            delete: {},
+        });
+        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
+        const items = await screen.findAllByRole('menuitem');
+        expect(items.map((item) => item.textContent)).toEqual(['Edit', 'Delete']);
+        expect(items[0].getAttribute('href')).toBe('/admin/posts/1/edit');
+    });
+
+    it('asks to confirm the built-in Delete of the record by its title', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([destroy], { delete: {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        });
+        const dialog = await screen.findByRole('alertdialog');
+        expect(dialog.textContent).toContain('Delete Hello?');
+        expect(dialog.textContent).toContain('This post will be permanently deleted.');
+        fireEvent.click(screen.getAllByRole('button', { name: 'Delete' }).at(-1)!);
+        expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/delete', {}, expect.anything());
+    });
+
+    it('shows the built-in View in a modal from a partial reload of the View page', async () => {
+        const request = vi.fn().mockResolvedValue({
+            data: JSON.stringify({
+                component: 'Halogen/Resources/View',
+                props: {
+                    resource: { ...resource, form: { columns: {}, components: [] } },
+                    record: { id: 1, title: 'Hello' },
+                    optionLabels: {},
+                },
+            }),
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const view: Action = { name: 'view', label: 'View', requiresConfirmation: false, inModal: true };
+        renderActions([view], { view: { url: 'https://app.test/admin/posts/1' } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'View' }));
+        });
+        expect(await screen.findByText('View Hello')).not.toBeNull();
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({
+                url: '/admin/posts/1',
+                headers: expect.objectContaining({ 'X-Inertia-Partial-Component': 'Halogen/Resources/View' }),
+            }),
+        );
     });
 });

@@ -1,4 +1,5 @@
 use halogen::Icon;
+use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction};
 use halogen::form::{Derive, Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
@@ -29,5 +30,15 @@ impl CategoryResource {
             ))
             .cursor_paginate()
             .without_create_another()
+    }
+
+    /// A category shows little, so its row opens it in a modal rather than on its own page.
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.group(
+            ActionGroup::new()
+                .add_with::<ViewAction>(|definition| definition.in_modal())
+                .add::<EditAction>()
+                .add::<DeleteAction>(),
+        )
     }
 }

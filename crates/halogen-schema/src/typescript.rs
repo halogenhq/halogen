@@ -108,6 +108,7 @@ fn generate() -> String {
         Filter,
         Action,
         ActionView,
+        BuiltinActionName,
         ModalWidth,
         ActionGroup,
         ActionItem,
