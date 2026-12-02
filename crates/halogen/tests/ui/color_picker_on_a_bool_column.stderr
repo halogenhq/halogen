@@ -1,0 +1,29 @@
+error[E0277]: a text field can't edit a column of type `bool`
+ --> tests/ui/color_picker_on_a_bool_column.rs:8:62
+  |
+8 |     let _ = Form::<Post>::new().components([ColorPicker::new(Post::published)]);
+  |                                             ---------------- ^^^^^^^^^^^^^^^ this column isn't text
+  |                                             |
+  |                                             required by a bound introduced by this call
+  |
+  = help: the trait `Text` is not implemented for `bool`
+  = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+help: the following other types implement trait `Text`
+ --> src/model_column.rs
+  |
+  | impl Text for String {
+  | ^^^^^^^^^^^^^^^^^^^^ `String`
+...
+  | impl Text for Option<String> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+  | impl Text for PasswordHash {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
+note: required by a bound in `halogen::form::ColorPicker::<M>::new`
+ --> src/form/fields/color_picker.rs
+  |
+  | impl<M> ColorPicker<M> {
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         C::Value: Text,
+  |                   ^^^^ required by this bound in `ColorPicker::<M>::new`

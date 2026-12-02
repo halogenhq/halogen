@@ -1,1 +1,0 @@
-import{c as e}from"./button-BYQeelu1.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};

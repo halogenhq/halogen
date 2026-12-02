@@ -1,0 +1,26 @@
+error[E0277]: a time picker can't edit a column of type `String`
+ --> tests/ui/time_picker_on_a_text_column.rs:8:61
+  |
+8 |     let _ = Form::<Post>::new().components([TimePicker::new(Post::opens_at)]);
+  |                                             --------------- ^^^^^^^^^^^^^^ this column isn't a `civil::Time`
+  |                                             |
+  |                                             required by a bound introduced by this call
+  |
+  = help: the trait `Time` is not implemented for `String`
+  = note: `TimePicker` takes a `civil::Time` or `Option<civil::Time>` column; use `DateTimePicker` for `Timestamp` and `civil::Date`
+help: the following other types implement trait `Time`
+ --> src/model_column.rs
+  |
+  | impl Time for civil::Time {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::time::Time`
+...
+  | impl Time for Option<civil::Time> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<jiff::civil::time::Time>`
+note: required by a bound in `halogen::form::TimePicker::<M>::new`
+ --> src/form/fields/time_picker.rs
+  |
+  | impl<M> TimePicker<M> {
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         C::Value: Time,
+  |                   ^^^^ required by this bound in `TimePicker::<M>::new`

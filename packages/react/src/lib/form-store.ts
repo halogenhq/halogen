@@ -6,9 +6,11 @@ import { resolveFields, type FieldState } from '@/lib/expr';
 import { useTranslator } from '@/lib/i18n';
 import {
     isBuiltin,
+    isContent,
     isEntry,
     isLayout,
     type AnyComponent,
+    type ColorPicker,
     type Conflict,
     type FieldBase,
     type FieldComponent,
@@ -34,6 +36,8 @@ export type FormStore = {
     values: FormStoreValues;
     /** What each field's conditions make of it. A disabled or read-only field submits nothing either (see `isLocked`). */
     states: Map<string, FieldState>;
+    /** The values the form would submit now, which the conditions of a layout or a callout read. */
+    submitted: FormStoreValues;
     /** The server's errors, and the error of each field whose conditions never settle. */
     errors: Record<string, string>;
     /** Whether a value differs from the one it started with, or was last saved with. */
@@ -82,7 +86,11 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
     // `FormDataConvertible`, so the form's own type stays loose and the store types its values.
     const form = useForm<Record<string, any>>(initialValues(fields, record));
     const { data, errors, isDirty, processing, setData, transform } = form;
-    const { states, unsettled } = useMemo(() => resolveForm(fields, data, operation), [fields, data, operation]);
+    const {
+        states,
+        unsettled,
+        values: submitted,
+    } = useMemo(() => resolveForm(fields, data, operation), [fields, data, operation]);
     const t = useTranslator();
     // The form's defaults, which Inertia doesn't expose, and the version of the record they are the values of.
     const base = useRef<FormStoreValues>(data);
@@ -151,6 +159,7 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
         fields,
         values: data,
         states,
+        submitted,
         // A field whose conditions never settle is left out, as the server rejects it.
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
         isDirty,
@@ -290,11 +299,21 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
             return json === '' || json === undefined ? null : json;
         case 'Radio':
             return json === '' || json === undefined ? null : json;
+        case 'ToggleButtons':
+            if (component.multiple) return Array.isArray(json) ? json : [];
+            return json === '' || json === undefined ? null : json;
         case 'Toggle':
         case 'Checkbox':
             return value === true;
         case 'DateTimePicker':
+        case 'TimePicker':
             return typeof value === 'string' && value !== '' ? value : null;
+        case 'ColorPicker':
+            return textValue(component, value == null ? '' : String(value));
+        case 'TagsInput':
+            return Array.isArray(json) ? json : [];
+        case 'KeyValue':
+            return typeof json === 'object' && json !== null && !Array.isArray(json) ? json : {};
         case 'Hidden':
             return json;
         default:
@@ -303,7 +322,7 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
 }
 
 /** The value of a text: `null` for an empty text of a nullable column, so that clearing it stores no value. */
-export function textValue(component: TextInput | Textarea, text: string) {
+export function textValue(component: TextInput | Textarea | ColorPicker, text: string) {
     return component.nullable && text === '' ? null : text;
 }
 
@@ -344,7 +363,7 @@ export function shownComponents(components: AnyComponent[], operation: Operation
 /** The built-in fields that `operation`'s page shows, inside layouts or not. Entries write nothing, so they aren't. */
 export function shownFields(components: AnyComponent[], operation: Operation): FieldComponent[] {
     return shownComponents(components, operation).flatMap((component) => {
-        if (!isBuiltin(component) || isEntry(component)) return [];
+        if (!isBuiltin(component) || isEntry(component) || isContent(component)) return [];
         return isLayout(component) ? shownFields(component.children, operation) : [component];
     });
 }
