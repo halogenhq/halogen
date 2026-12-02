@@ -111,21 +111,21 @@ assert_eq!(title["maxLength"], 255);
 
 ## Writing records
 
-`store`, `update` and `destroy` send what the panel's forms send: the form's input as JSON. A successful write redirects to the list page:
+`store`, `update` and `destroy` send what the panel's forms send: the form's input as JSON. A successful create or save redirects to the record's edit page, or to the list page when the policy no longer lets the user update the record. A delete redirects to the list page:
 
 ```rust
 app.halogen()
     .store::<PostResource>(json!({ "user_id": author.id, "title": "Hello" }))
     .acting_as(&author)
     .await
-    .assert_redirect_to("/admin/posts");
+    .assert_redirect_contains("/edit");
 app.assert_database_has("posts", json!({ "title": "Hello" })).await;
 
 app.halogen()
     .update::<PostResource>(post.id, json!({ "title": "Renamed" }))
     .acting_as(&author)
     .await
-    .assert_redirect_to("/admin/posts");
+    .assert_redirect_to(app.halogen().edit_url::<PostResource>(post.id));
 
 app.halogen()
     .destroy::<PostResource>(post.id)

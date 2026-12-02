@@ -448,13 +448,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ::std::vec::Vec<#index_row>,
                 ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
             )> {
-                let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
                 let mut rows = ::std::vec::Vec::with_capacity(records.len());
                 let mut can = ::std::collections::BTreeMap::new();
                 for model in records {
                     let record = to_json(model)?;
-                    let key = ::halogen::table::option_text(&record[route_key]).ok_or_else(|| ::laravel::abort(500))?;
-                    can.insert(key, abilities(user, model).await?);
+                    can.insert(route_key(&record)?, abilities(user, model).await?);
                     rows.push(row(record));
                 }
                 ::core::result::Result::Ok((rows, can))
@@ -470,6 +468,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     can.push("delete");
                 }
                 ::core::result::Result::Ok(can)
+            }
+
+            /// The record that a create or an update saved: its route key, which the page redirects
+            /// to, and what the user may now do to it.
+            async fn saved(user: &#user, record: &ResourceModel) -> ::laravel::Result<::halogen::SavedRecord> {
+                ::core::result::Result::Ok(::halogen::SavedRecord {
+                    key: route_key(&to_json(record)?)?,
+                    can: abilities(user, record).await?,
+                })
             }
 
             /// Inserts the record that a create's input describes, through the model's setters,
@@ -501,13 +508,13 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             fn route_keys(
                 records: ::std::vec::Vec<ResourceModel>,
             ) -> ::laravel::Result<::std::vec::Vec<::std::string::String>> {
-                let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                records
-                    .iter()
-                    .map(|record| {
-                        ::halogen::table::option_text(&to_json(record)?[route_key]).ok_or_else(|| ::laravel::abort(500))
-                    })
-                    .collect()
+                records.iter().map(|record| route_key(&to_json(record)?)).collect()
+            }
+
+            /// The route key of a record's JSON.
+            fn route_key(record: &Value) -> ::laravel::Result<::std::string::String> {
+                let name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                ::halogen::table::option_text(&record[name]).ok_or_else(|| ::laravel::abort(500))
             }
 
             /// The record that a URL names by its route key, which the schema advertises as
@@ -799,7 +806,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     &'a self,
                     user: &'a #user,
                     input: Map<String, Value>,
-                ) -> ::halogen::BoxFuture<'a, Value> {
+                ) -> ::halogen::BoxFuture<'a, ::halogen::SavedRecord> {
                     ::std::boxed::Box::pin(async move {
                         check(#create_ability, user).await?.authorize()?;
                         let form = validate(
@@ -810,7 +817,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             input,
                         )
                         .await?;
-                        to_json(&create_record(form).await?)
+                        saved(user, &create_record(form).await?).await
                     })
                 }
 
@@ -819,7 +826,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     user: &'a #user,
                     key: &'a str,
                     input: Map<String, Value>,
-                ) -> ::halogen::BoxFuture<'a, Value> {
+                ) -> ::halogen::BoxFuture<'a, ::halogen::SavedRecord> {
                     ::std::boxed::Box::pin(async move {
                         let mut record = find(key).await?;
                         check_record(#update_ability, user, &record).await?.authorize()?;
@@ -832,7 +839,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         )
                         .await?;
                         update_record(&mut record, form).await?;
-                        to_json(&record)
+                        saved(user, &record).await
                     })
                 }
 

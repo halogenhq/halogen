@@ -103,12 +103,16 @@ async fn a_secret_behind_a_password_input_never_reaches_the_edit_page(app: Appli
             )
             .acting_as(&admin)
     };
-    update("").await.assert_redirect_to("/admin/users");
+    update("")
+        .await
+        .assert_redirect_to(format!("/admin/users/{}/edit", tess.id));
     assert_eq!(
         User::find_or_fail(tess.id).await?.recovery_code.as_deref(),
         Some("rc_secret")
     );
-    update("rc_rotated").await.assert_redirect_to("/admin/users");
+    update("rc_rotated")
+        .await
+        .assert_redirect_to(format!("/admin/users/{}/edit", tess.id));
     assert_eq!(
         User::find_or_fail(tess.id).await?.recovery_code.as_deref(),
         Some("rc_rotated")
