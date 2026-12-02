@@ -92,7 +92,7 @@ async fn textarea_writes_a_nullable_text_column(app: Application) -> laravel::Re
     assert_eq!(body["component"], "Textarea");
     assert_eq!(body["nullable"], true);
     assert_eq!(body["maxLength"], 5_000);
-    assert_eq!(body["columnSpan"], "full");
+    assert_eq!(body["columnSpan"], json!({ "default": "full" }));
     assert_eq!(body["rows"], 6);
     assert_eq!(body["autosize"], true);
 
@@ -938,7 +938,7 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
     assert!(section.get("collapsed").is_none() && section.get("name").is_none());
     assert_eq!(children(section), ["published", "published_at"]);
     let grid = layout("Grid");
-    assert_eq!(grid["columns"], 2);
+    assert_eq!(grid["columns"], json!({ "md": 2 }));
     assert!(grid.get("columnSpan").is_none());
     assert_eq!(children(grid), ["status", "tags"]);
     assert_eq!(create.form_field("published")["component"], "Toggle");

@@ -1,6 +1,7 @@
 use halogen::entries::TextEntry;
 use halogen::form::{
-    Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea, Toggle, field,
+    Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
+    Toggle, field,
 };
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::{Color, Icon};
@@ -25,10 +26,15 @@ impl PostResource {
                 .required()
                 .hidden_on(Operation::Edit),
             TextInput::new(Post::title).required().max_length(255),
-            Grid::new().columns(2).schema((
-                Select::new(Post::status).options(STATUSES).default("draft"),
-                Select::new(Post::tags).options(TAGS).multiple().searchable(),
-            )),
+            Grid::new()
+                .columns(Breakpoints {
+                    md: Some(2),
+                    ..Breakpoints::default()
+                })
+                .schema((
+                    Select::new(Post::status).options(STATUSES).default("draft"),
+                    Select::new(Post::tags).options(TAGS).multiple().searchable(),
+                )),
             Textarea::new(Post::body)
                 .max_length(5_000)
                 .rows(6)
