@@ -146,8 +146,10 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
     let index = app.halogen().index::<UserResource>().acting_as(&admin).await;
     let page = index.assert_halogen();
     let once = &page.page().metadata.once_props;
-    let (key, state) = once.first().expect("the schema is a once prop");
-    assert!(key.starts_with("halogen.schema.users."), "{key}");
+    let (key, state) = once
+        .iter()
+        .find(|(key, _)| key.starts_with("halogen.schema.users."))
+        .expect("the schema is a once prop");
     assert_eq!(state.prop, "resource");
 
     let create = app
@@ -759,7 +761,7 @@ async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> la
         .map(ToString::to_string)
         .chain(["not-a-key".to_owned()])
         .collect();
-    let deleted = PostResource::new().destroy_many(&admin, &keys).await?;
+    let deleted = PostResource::new().destroy_many(&admin, &keys, true).await?;
     assert_eq!(deleted, 2, "the published post and the bad keys are skipped");
     events.assert_dispatched_times::<Deleted<Post>>(2);
     app.assert_database_has("posts", json!({ "id": published.id })).await;
@@ -917,7 +919,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
     let first = Category::create().name("First").slug("first").await?;
     Category::create().name("Second").slug("second").await?;
     let keys = ["first", "second", "missing", &first.id.to_string()].map(str::to_owned);
-    let deleted = CategoryResource::new().destroy_many(&admin, &keys).await?;
+    let deleted = CategoryResource::new().destroy_many(&admin, &keys, true).await?;
     assert_eq!(deleted, 2, "records are found by slug, not by id");
     Ok(())
 }
@@ -1388,4 +1390,35 @@ mod nullable_sort {
     fn cursor_tables_refuse_to_sort_by_a_nullable_column() {
         CategoryTreeResource::new();
     }
+}
+
+#[laravel::test]
+async fn a_delete_from_the_list_keeps_its_search_filters_and_page(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let posts = Post::factory().for_(Post::user, &admin).count(4).create().await?;
+    let list = "/admin/posts?search=a&filter%5Bpublished%5D=0&page=2";
+
+    let delete = |post: &Post, from: &str| {
+        app.halogen()
+            .destroy::<PostResource>(post.id)
+            .acting_as(&admin)
+            .from(from)
+    };
+    delete(&posts[0], list).await.assert_redirect_to(list);
+    delete(&posts[1], &format!("http://localhost{list}"))
+        .await
+        .assert_redirect_to(list);
+    // The redirect stays on the panel's own list, whatever origin the `Referer` names.
+    delete(&posts[2], &format!("https://elsewhere.test{list}"))
+        .await
+        .assert_redirect_to(list);
+
+    // From the record's own page, the list starts afresh rather than going back to the deleted record.
+    delete(&posts[3], &app.halogen().edit_url::<PostResource>(posts[3].id))
+        .await
+        .assert_redirect_to("/admin/posts");
+    for post in &posts {
+        app.assert_database_missing("posts", json!({ "id": post.id })).await;
+    }
+    Ok(())
 }

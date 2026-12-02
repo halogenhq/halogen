@@ -5,5 +5,5 @@ mod users;
 
 pub use announcements::AnnouncementResource;
 pub use categories::CategoryResource;
-pub use posts::PostResource;
+pub use posts::{MAX_DRAFTS, PostResource};
 pub use users::UserResource;

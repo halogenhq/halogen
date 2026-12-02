@@ -19,17 +19,17 @@ help: the trait `FormComponent<Post>` is not implemented for `halogen::form::Tex
    | field!(TextInput<V, S>);
    | ----------------------- in this macro invocation
    = help: for that trait implementation, expected `Comment`, found `Post`
-   = note: required for `(halogen::form::Toggle<Post>, halogen::form::TextInput<Comment, String>)` to implement `IntoComponents<Post, (form::list::Tuple, halogen::form::Toggle<Post>, halogen::form::TextInput<Comment, String>)>`
-note: required by a bound in `halogen::form::Section::<M>::schema`
+   = note: required for `(halogen::form::Toggle<Post>, halogen::form::TextInput<Comment, String>)` to implement `IntoComponents<(dyn FormComponent<Post> + 'static), (form::list::Tuple, halogen::form::Toggle<Post>, halogen::form::TextInput<Comment, String>)>`
+note: required by a bound in `halogen::form::Section::<C>::schema`
   --> src/form/layouts/section.rs
    |
-   | impl<M: 'static> Section<M> {
+   | impl<C: ?Sized> Section<C> {
 ...
-   |     pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
-   |                                                 ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Section::<M>::schema`
+   |     pub fn schema<K>(mut self, components: impl IntoComponents<C, K>) -> Self {
+   |                                                 ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Section::<C>::schema`
    = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: `halogen::form::Grid<Comment>` isn't a component of a `Form<Post>`
+error[E0277]: `halogen::form::Grid<dyn FormComponent<Comment>>` isn't a component of a `Form<Post>`
   --> tests/ui/section_with_a_field_of_another_model.rs:13:44
    |
 13 |     let _ = Form::<Post>::new().components([Grid::new().columns(3).schema([TextInput::new(Comment::body)])]);
@@ -38,18 +38,18 @@ error[E0277]: `halogen::form::Grid<Comment>` isn't a component of a `Form<Post>`
    |                                 required by a bound introduced by this call
    |
    = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
-help: the trait `FormComponent<Post>` is not implemented for `halogen::form::Grid<Comment>`
-      but trait `FormComponent<Comment>` is implemented for it
+help: the trait `FormComponent<Post>` is not implemented for `Grid<dyn FormComponent<Comment>>`
+      but trait `FormComponent<Comment>` is implemented for `Grid<(dyn FormComponent<Comment> + 'static)>`
   --> src/form/layouts/grid.rs
    |
-   | impl<M: 'static> FormComponent<M> for Grid<M> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | impl<M: 'static> FormComponent<M> for Grid<dyn FormComponent<M>> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = help: for that trait implementation, expected `Comment`, found `Post`
-   = note: required for `[halogen::form::Grid<Comment>; 1]` to implement `IntoComponents<Post, (form::list::Iter, halogen::form::Grid<Comment>)>`
+   = note: required for `[halogen::form::Grid<dyn FormComponent<Comment>>; 1]` to implement `IntoComponents<(dyn FormComponent<Post> + 'static), (form::list::Iter, halogen::form::Grid<dyn FormComponent<Comment>>)>`
 note: required by a bound in `halogen::form::Form::<M>::components`
   --> src/form/mod.rs
    |
    | impl<M: 'static> Form<M> {
 ...
-   |     pub fn components<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
-   |                                                     ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`
+   |     pub fn components<K>(mut self, components: impl IntoComponents<dyn FormComponent<M>, K>) -> Self {
+   |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`

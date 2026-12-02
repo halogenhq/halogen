@@ -54,13 +54,21 @@ export type TableQuery = {
 };
 
 /** What the user may do to a record, as the `can` props name it. */
-export type RecordAbility = 'update' | 'delete';
+export type RecordAbility = 'view' | 'update' | 'delete';
 
 /** What the user may do to each record of the list page, by route key. */
 export type RecordAbilities = Record<string, RecordAbility[]>;
 
+/**
+ * The URLs that a table's `record_url` gives the list page's rows, by route key: `null` for a row that isn't a link.
+ * A row the table gives no URL links to its record's page.
+ */
+export type RecordUrls = Record<string, string | null>;
+
 export type SharedData = {
     panel: Panel;
+    /** The messages of the panel's locale, by key: Halogen's `en` catalog under the host's translations. */
+    translations: Record<string, string>;
     auth: { user: PanelUser | null };
 };
 

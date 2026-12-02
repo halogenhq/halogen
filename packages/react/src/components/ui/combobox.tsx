@@ -6,6 +6,7 @@ import { cn } from 'cn';
 
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
+import { useTranslator } from '@/lib/i18n';
 import { ChevronDownIcon, XIcon, CheckIcon } from 'lucide-react';
 
 const Combobox = ComboboxPrimitive.Root;
@@ -28,10 +29,12 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
 }
 
 function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
+    const t = useTranslator();
     return (
         <ComboboxPrimitive.Clear
             data-slot="combobox-clear"
             render={<InputGroupButton variant="ghost" size="icon-xs" />}
+            aria-label={t('actions.clear')}
             className={cn(className)}
             {...props}
         >
@@ -51,6 +54,7 @@ function ComboboxInput({
     showTrigger?: boolean;
     showClear?: boolean;
 }) {
+    const t = useTranslator();
     return (
         <InputGroup className={cn('w-auto', className)}>
             <ComboboxPrimitive.Input render={<InputGroupInput disabled={disabled} />} {...props} />
@@ -60,6 +64,7 @@ function ComboboxInput({
                         size="icon-xs"
                         variant="ghost"
                         render={<ComboboxTrigger />}
+                        aria-label={t('forms.fields.select.show_options')}
                         data-slot="input-group-button"
                         className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
                         disabled={disabled}
@@ -174,11 +179,11 @@ function ComboboxChip({
     className,
     children,
     showRemove = true,
-    removeLabel = 'Remove',
+    removeLabel,
     ...props
 }: ComboboxPrimitive.Chip.Props & {
     showRemove?: boolean;
-    removeLabel?: string;
+    removeLabel: string;
 }) {
     return (
         <ComboboxPrimitive.Chip

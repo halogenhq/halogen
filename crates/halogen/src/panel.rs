@@ -1,12 +1,17 @@
+use std::fmt::Display;
 use std::sync::Arc;
 
 use laravel::auth::{Ability, Authenticatable};
-use laravel::container::Registrar;
+use laravel::container::{Container, Registrar};
 use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
+use laravel::http::Request;
 use serde::Serialize;
+use serde_json::{Map, Value};
 
+use crate::i18n::{self, Translator};
 use crate::resource::{BoxAbility, Resource};
+use crate::schema::{self, ActionItem};
 
 const ASSETS: Embedded = laravel::embed!("dist");
 
@@ -16,9 +21,16 @@ pub struct Panel<U> {
     pub(crate) brand_name: &'static str,
     pub(crate) login: bool,
     pub(crate) encrypt_history: bool,
+    pub(crate) database_transactions: bool,
     pub(crate) access: BoxAbility<U>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
+    pub(crate) locale: &'static str,
+    pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
+    pub(crate) translator: Arc<Translator>,
 }
+
+/// Picks a request's locale from the request and its logged-in user.
+pub(crate) type BoxLocaleResolver<U> = Arc<dyn Fn(&Request, Option<&U>) -> Option<String> + Send + Sync>;
 
 impl<U: Authenticatable + Serialize> Panel<U> {
     /// Creates a panel that lets in the users the `access` policy method allows, such as
@@ -33,8 +45,12 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             brand_name: "Admin",
             login: true,
             encrypt_history: true,
+            database_transactions: false,
             access: BoxAbility::new(access),
             resources: Vec::new(),
+            locale: i18n::FALLBACK,
+            locale_resolver: None,
+            translator: Arc::default(),
         }
     }
 
@@ -65,9 +81,96 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    pub fn resource(mut self, resource: impl Resource<U>) -> Self {
+    /// Wraps each write in a database transaction on the model's connection: the policy check,
+    /// the validation, the resource's `before_*` and `after_*` hooks, and the write with the
+    /// model's hooks, so that an error in any of them, such as a failing `after_save`, rolls the
+    /// write back. A resource overrides it with `#[halogen::resource(.., database_transactions = false)]`.
+    ///
+    /// A model event's listeners still run after the commit, unless marked `#[listener(at_dispatch)]`.
+    ///
+    /// An update that carries the edit page's version runs in a transaction either way, since the
+    /// version check locks the row until the write ends.
+    pub fn database_transactions(mut self) -> Self {
+        self.database_transactions = true;
+        self
+    }
+
+    /// Shows the panel in `locale`, a BCP 47 tag such as `vi` or `pt-BR`. It defaults to `en`, the
+    /// locale of the messages that Halogen ships; another needs its messages from
+    /// [`translations`](Self::translations), or the panel fails to boot. `<html lang dir>` follows the
+    /// locale, and the catalog's `layout.direction` message sets the direction, `ltr` or `rtl`.
+    pub fn locale(mut self, locale: &'static str) -> Self {
+        self.locale = locale;
+        self
+    }
+
+    /// Picks each request's locale, such as from the user's settings or the `Accept-Language`
+    /// header. A request whose locale is `None`, or has no messages, gets the panel's
+    /// [`locale`](Self::locale). A tag without messages of its own takes its language's, as `vi-VN`
+    /// takes `vi`'s.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
+    ///     .locale_using(|_request, user: Option<&User>| user.map(|user| user.locale.clone()))
+    /// ```
+    pub fn locale_using<F>(mut self, resolve: F) -> Self
+    where
+        F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
+    {
+        self.locale_resolver = Some(Arc::new(resolve));
+        self
+    }
+
+    /// Adds `locale`'s messages, or rewords some of Halogen's: a JSON object from the keys of
+    /// Halogen's `en` catalog to messages, such as `{ "resources.created": "Đã tạo." }`. A key
+    /// that the object leaves out keeps its `en` message. Pass `en` to reword the English messages.
+    ///
+    /// # Panics
+    ///
+    /// When `locale` isn't a language tag, or `json` isn't an object of strings, or names a key that
+    /// Halogen has no message for, so that a misspelt key fails at boot.
+    pub fn translations(mut self, locale: &str, json: &str) -> Self {
+        Arc::make_mut(&mut self.translator).add(locale, json);
+        self
+    }
+
+    /// Adds a resource.
+    ///
+    /// # Panics
+    ///
+    /// When one of the resource's labels is empty, so that the panel fails to boot: its navigation
+    /// label, or the label of a form field or entry, a column, a filter or an action. Assistive
+    /// technology names a control by its label, so a control without one can't be told apart.
+    pub fn resource<R: Resource<U>>(mut self, resource: R) -> Self {
+        let unlabeled = unlabeled(&resource.schema());
+        if !unlabeled.is_empty() {
+            let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
+            panic!(
+                "{name} has an empty label on {}: give each a label, as in `.label(\"Title\")`",
+                unlabeled.join(", "),
+            );
+        }
         self.resources.push(Arc::new(resource));
         self
+    }
+
+    /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
+    pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
+        i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
+    }
+
+    /// The locale of `request`: the one that [`locale_using`](Self::locale_using) picks, when it has
+    /// messages, or else the panel's.
+    pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
+        if let Some(resolve) = &self.locale_resolver {
+            let user = request.user::<U>().await?;
+            if let Some(locale) = resolve(request, user.as_ref()).and_then(|locale| self.translator.negotiate(&locale))
+            {
+                return Ok(locale);
+            }
+        }
+        Ok(self.translator.negotiate(self.locale).unwrap_or(i18n::FALLBACK))
     }
 
     pub(crate) fn url(&self, path: &str) -> String {
@@ -81,21 +184,36 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
-    /// Whether `user` may see the related records of the relationship select on `field`: the
-    /// panel has a resource for the related model, whose policy allows them to `view_any`. `None`
-    /// when `field` isn't a relationship select of `resource`.
-    pub(crate) async fn can_view_related(
+    /// The resources of the related models of `resource`'s relationships that the panel has, by
+    /// foreign key column, whatever the user may see of them: their query scopes bound the records
+    /// a write may choose.
+    pub(crate) fn related_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
+        resource
+            .relationships()
+            .into_iter()
+            .filter_map(|(field, model)| {
+                let related = self.resources.iter().find(|r| r.model() == model)?;
+                Some((field, &**related))
+            })
+            .collect()
+    }
+
+    /// The resource of the related model of `resource`'s relationship on `field`, when the panel
+    /// has one whose policy allows `user` to `view_any`. None otherwise, and when `field` isn't a
+    /// relationship of `resource`.
+    pub(crate) async fn related(
         &self,
         user: &U,
         resource: &dyn Resource<U>,
         field: &str,
-    ) -> laravel::Result<Option<bool>> {
-        let Some((_, related)) = resource.relationships().into_iter().find(|(name, _)| *name == field) else {
-            return Ok(None);
-        };
-        match self.resources.iter().find(|r| r.model() == related) {
-            Some(related) => Ok(Some(related.can_view_any(user).await?)),
-            None => Ok(Some(false)),
+    ) -> laravel::Result<Option<&dyn Resource<U>>> {
+        let related = self
+            .related_resources(resource)
+            .into_iter()
+            .find(|(name, _)| *name == field);
+        match related {
+            Some((_, related)) if related.can_view_any(user).await? => Ok(Some(related)),
+            _ => Ok(None),
         }
     }
 }
@@ -109,6 +227,10 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
 
         let panel = self.clone();
         app.routing().routes(move |route| crate::routes::routes(route, &panel));
+    }
+
+    async fn boot(&self, _app: &Container) -> laravel::Result<()> {
+        self.translator.panel_locale(self.locale).map(drop)
     }
 }
 
@@ -130,10 +252,72 @@ impl<U> Clone for Panel<U> {
             brand_name: self.brand_name,
             login: self.login,
             encrypt_history: self.encrypt_history,
+            database_transactions: self.database_transactions,
             access: self.access.clone(),
             resources: self.resources.clone(),
+            locale: self.locale,
+            locale_resolver: self.locale_resolver.clone(),
+            translator: Arc::clone(&self.translator),
         }
     }
+}
+
+/// What has an empty label in a resource's schema, such as "the form field `title` (TextInput)".
+fn unlabeled(schema: &schema::Resource) -> Vec<String> {
+    let mut unlabeled = Vec::new();
+    if is_blank(&schema.navigation_label) {
+        unlabeled.push("its navigation label".to_owned());
+    }
+    for component in &schema.form.components {
+        unlabeled_fields(&component.component, &component.props, "the form", &mut unlabeled);
+    }
+    let table = &schema.table;
+    for column in table.columns.iter().filter(|column| is_blank(&column.label)) {
+        unlabeled.push(format!("the column `{}`", column.name));
+    }
+    for filter in table.filters.iter().filter(|filter| is_blank(&filter.label)) {
+        unlabeled.push(format!("the filter `{}`", filter.name));
+    }
+    let items = [&table.record_actions, &table.toolbar_actions, &table.header_actions];
+    let actions = items.into_iter().flatten().flat_map(|item| match item {
+        ActionItem::Action(action) => std::slice::from_ref(&**action),
+        ActionItem::Group(group) => &group.group[..],
+    });
+    for action in actions {
+        let owner = format!("the action `{}`", action.name);
+        for component in action.schema.iter().flatten() {
+            unlabeled_fields(
+                &component.component,
+                &component.props,
+                &format!("{owner}'s modal"),
+                &mut unlabeled,
+            );
+        }
+        if is_blank(&action.label) {
+            unlabeled.push(owner);
+        }
+    }
+    unlabeled
+}
+
+/// Adds a form component to `unlabeled` when it is a field or entry with an empty label, and its
+/// children when it is a layout. A `Hidden` field shows nothing, so it needs no label.
+fn unlabeled_fields(component: &str, props: &Map<String, Value>, owner: &str, unlabeled: &mut Vec<String>) {
+    if let (Some(Value::String(name)), Some(Value::String(label))) = (props.get("name"), props.get("label"))
+        && component != "Hidden"
+        && is_blank(label)
+    {
+        unlabeled.push(format!("{owner}'s `{name}` ({component})"));
+    }
+    for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
+        if let (Some(Value::String(component)), Some(props)) = (child.get("component"), child.as_object()) {
+            unlabeled_fields(component, props, owner, unlabeled);
+        }
+    }
+}
+
+fn is_blank(label: &str) -> bool {
+    label.trim().is_empty()
 }
 
 /// A panel access rule that lets in every logged-in user, for development only.
@@ -143,4 +327,86 @@ impl<U> Clone for Panel<U> {
 /// `AdminPolicy::view_panel` checking an `is_admin` column.
 pub fn any_user<U>(_user: &U) -> bool {
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entries::TextEntry;
+    use crate::form::{Form, Hidden, Section, TextInput};
+    use crate::model_column::fixtures::Post;
+    use crate::schema::{Action, ActionGroup, Component};
+    use crate::table::{Table, TernaryFilter, TextColumn};
+
+    fn resource(form: Form<Post>, table: Table<Post>) -> schema::Resource {
+        schema::Resource {
+            navigation_label: "Posts".into(),
+            form: form.to_schema(),
+            table: table.to_schema(),
+            ..schema::Resource::default()
+        }
+    }
+
+    fn action(name: &str, label: &str) -> Action {
+        Action {
+            name: name.into(),
+            label: label.into(),
+            ..Action::default()
+        }
+    }
+
+    #[test]
+    fn labels_default_to_the_column_names() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            Section::new("Details").schema((TextEntry::new(Post::CREATED_AT),)),
+        ));
+        let table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::TITLE),))
+            .filters((TernaryFilter::new(Post::PUBLISHED),));
+        assert!(unlabeled(&resource(form, table)).is_empty());
+    }
+
+    #[test]
+    fn empty_labels_are_named_wherever_they_are() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).label(""),
+            Hidden::new(Post::VIEWS).label(""),
+            Section::new("Details").schema((TextEntry::new(Post::CREATED_AT).label("  "),)),
+        ));
+        let table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::TITLE).label(""),))
+            .filters((TernaryFilter::new(Post::PUBLISHED).label(""),));
+        let mut schema = resource(form, table);
+        schema.navigation_label = String::new();
+        let input = Component {
+            component: "TextInput".into(),
+            props: [("name".into(), "reason".into()), ("label".into(), "".into())]
+                .into_iter()
+                .collect(),
+        };
+        schema.table.record_actions = vec![
+            Action {
+                schema: Some(vec![input]),
+                ..action("publish", "Publish")
+            }
+            .into(),
+            ActionItem::Group(ActionGroup {
+                group: vec![action("archive", "")],
+            }),
+        ];
+
+        assert_eq!(
+            unlabeled(&schema),
+            [
+                "its navigation label",
+                "the form's `title` (TextInput)",
+                "the form's `created_at` (TextEntry)",
+                "the column `title`",
+                "the filter `published`",
+                "the action `publish`'s modal's `reason` (TextInput)",
+                "the action `archive`",
+            ]
+        );
+    }
 }

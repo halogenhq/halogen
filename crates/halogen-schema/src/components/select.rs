@@ -60,7 +60,7 @@ mod tests {
     fn round_trips_and_converts_into_an_open_component() {
         let author = Component::from(Select {
             field: FieldBase {
-                column_span: Some(ColumnSpan::Columns(1)),
+                column_span: ColumnSpan::Columns(1).into(),
                 ..field("author_id")
             },
             relationship: Some(Relationship {
@@ -69,7 +69,7 @@ mod tests {
             ..Select::default()
         });
         assert_eq!(author.component, "Select");
-        assert_eq!(author.props["columnSpan"], json!(1));
+        assert_eq!(author.props["columnSpan"], json!({ "sm": 1 }));
         assert_eq!(author.props["relationship"], json!({ "titleAttribute": "name" }));
         for absent in ["nullable", "options", "searchable", "multiple"] {
             assert!(!author.props.contains_key(absent), "{absent}");

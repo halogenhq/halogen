@@ -1,10 +1,19 @@
 use halogen::form::{DateTimePicker, Form, Radio, TextInput, Toggle, field};
-use halogen::table::{IconColumn, Table, TextColumn};
+use halogen::table::{IconColumn, SortDirection, Table, TextColumn};
 use halogen::{Color, Icon};
 
 use crate::models::{Announcement, AnnouncementPolicy};
 
-#[halogen::resource(model = Announcement, policy = AnnouncementPolicy, navigation_icon = Icon::Megaphone, record_title_attribute = "title")]
+/// Opts out of the panel's transactions: a save from the edit page still runs in one, for its
+/// version check.
+#[halogen::resource(
+    model = Announcement,
+    policy = AnnouncementPolicy,
+    navigation_icon = Icon::Megaphone,
+    record_title_attribute = "title",
+    version = Announcement::lock_version,
+    database_transactions = false
+)]
 impl AnnouncementResource {
     /// The create page starts with the defaults of `audience` and `pinned`, which disable `team`
     /// and require `pinned_until`. A create that leaves them out gets the same defaults, so the
@@ -32,11 +41,17 @@ impl AnnouncementResource {
     }
 
     fn table(table: Table<Announcement>) -> Table<Announcement> {
-        table.columns((
-            TextColumn::new(Announcement::title).sortable().searchable(),
-            TextColumn::new(Announcement::team).badge(),
-            IconColumn::new(Announcement::pinned).boolean(),
-            TextColumn::new(Announcement::pinned_until).date_time(),
-        ))
+        table
+            .columns((
+                TextColumn::new(Announcement::title).sortable().searchable(),
+                TextColumn::new(Announcement::team).badge(),
+                IconColumn::new(Announcement::pinned).boolean(),
+                TextColumn::new(Announcement::pinned_until).date_time(),
+                TextColumn::new(Announcement::created_at)
+                    .date_time()
+                    .label("Created")
+                    .sortable(),
+            ))
+            .default_sort(Announcement::created_at, SortDirection::Desc)
     }
 }

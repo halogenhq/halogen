@@ -111,7 +111,7 @@ assert_eq!(title["maxLength"], 255);
 
 ## Writing records
 
-`store`, `update` and `destroy` send what the panel's forms send: the form's input as JSON. A successful create or save redirects to the record's edit page, or to the list page when the policy no longer lets the user update the record. A delete redirects to the list page:
+`store`, `update` and `destroy` send what the panel's forms send: the form's input as JSON. A successful create or save redirects to the record's edit page, or when the policy no longer lets the user update the record, to its View page if they may view it and to the list page otherwise. A write that the policy denies, or that a resource hook halts with a client error, redirects back with a danger toast. A delete redirects to the list page, with the search, filters and page it had when the request comes from it (`.from("/admin/posts?page=2")`):
 
 ```rust
 app.halogen()
@@ -242,6 +242,42 @@ let options = app
 assert_eq!(options, json!([{ "value": ann.id.to_string(), "label": "Ann" }]));
 ```
 
+## Write events
+
+Each create, update and delete dispatches `RecordCreated`, `RecordUpdated` or `RecordDeleted` from `halogen::events`. Record them with the framework's event fake, and assert on them with `assert_write_event`:
+
+```rust
+use halogen::events::RecordUpdated;
+use laravel::event;
+
+let events = event::fake();
+app.halogen()
+    .update::<PostResource>(post.id, json!({ "title": "New" }))
+    .acting_as(&author)
+    .await
+    .assert_redirect();
+assert_write_event::<RecordUpdated>(&events, |event| {
+    event.actor == json!(author.id) && event.change("title").is_some_and(|change| change.new == "New")
+});
+```
+
+Inside the panel's transaction, the fake records an event when the transaction commits, so a write that a hook rolled back records none.
+
+## Stale saves
+
+The edit page's record carries its version, `record.version`. An update that sends a version the record has moved past writes nothing and goes back with a `conflict` flash:
+
+```rust
+app.halogen()
+    .update::<PostResource>(post.id, json!({ "title": "Mine", "version": opened }))
+    .acting_as(&author)
+    .from(&edit)
+    .follow_redirects()
+    .await
+    .assert_halogen()
+    .flash("conflict.theirs.title", "Theirs");
+```
+
 ## Reference
 
 `app.halogen()` returns a `TestPanel`. Its requests, with the URLs they send to for `PostResource` on a panel at `/admin`:
@@ -251,6 +287,7 @@ assert_eq!(options, json!([{ "value": ann.id.to_string(), "label": "Ann" }]));
 | `index::<PostResource>()` | `GET /admin/posts` |
 | `create::<PostResource>()` | `GET /admin/posts/create` |
 | `store::<PostResource>(input)` | `POST /admin/posts` with `input` as JSON |
+| `show::<PostResource>(key)` | `GET /admin/posts/{key}`, the View page |
 | `edit::<PostResource>(key)` | `GET /admin/posts/{key}/edit` |
 | `update::<PostResource>(key, input)` | `PATCH /admin/posts/{key}` with `input` as JSON |
 | `destroy::<PostResource>(key)` | `DELETE /admin/posts/{key}` |
@@ -258,6 +295,6 @@ assert_eq!(options, json!([{ "value": ann.id.to_string(), "label": "Ann" }]));
 | `destroy_all::<PostResource>()` | `POST /admin/posts/bulk-deletions` with `{ "all": true }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 
-`search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.
+`search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`) and `SubmitsHalogenForms` (`request.submitted_from(page)`).
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`) and `SubmitsHalogenForms` (`request.submitted_from(page)`). The prelude also brings `assert_write_event`.

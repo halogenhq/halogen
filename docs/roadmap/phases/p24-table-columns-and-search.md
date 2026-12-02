@@ -19,4 +19,4 @@
 - The demo posts table shows the author's name (sortable and searchable), a comment count, money formatting, and a cost column visible only to admins (feature test that it is absent from props for others).
 - A table with no searchable column renders no search box.
 - "rust release" matches records containing both words.
-- `ImageColumn::new(Post::cover)` with neither `alt` nor `decorative` fails, at compile time or at boot as T35.3 decided.
+- `ImageColumn::new(Post::cover)` with neither `alt` nor `decorative` fails to compile (trybuild), as D37 decided.

@@ -1,6 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useTranslator } from '@/lib/i18n';
 import type { CursorPaginator, Paginator } from '@/types';
 
 /** The page sizes of the selector, as `halogen::table::PER_PAGE_OPTIONS`. The server caps any size at 100. */
@@ -19,6 +20,7 @@ export function isCursorPaginator<T>(records: Paginator<T> | CursorPaginator<T>)
 }
 
 export function DataTablePagination<T>({ records, onChange }: Props<T>) {
+    const t = useTranslator();
     const sizes = [...new Set([...PER_PAGE_OPTIONS, records.per_page])].sort((a, b) => a - b);
     const items = sizes.map((size) => ({ value: String(size), label: String(size) }));
 
@@ -27,27 +29,30 @@ export function DataTablePagination<T>({ records, onChange }: Props<T>) {
     let next: PaginationChanges | null;
     let position: string | null = null;
     if (isCursorPaginator(records)) {
-        summary = records.data.length ? `Showing ${records.data.length} results` : 'No results';
+        const count = records.data.length;
+        summary = count ? t('table.pagination.results', { count }) : t('table.pagination.empty');
         previous = records.prev_cursor ? { cursor: records.prev_cursor } : null;
         next = records.next_cursor ? { cursor: records.next_cursor } : null;
     } else {
-        summary = records.total ? `Showing ${records.from} to ${records.to} of ${records.total} results` : 'No results';
+        summary = records.total
+            ? t('table.pagination.range', { from: records.from ?? 0, to: records.to ?? 0, count: records.total })
+            : t('table.pagination.empty');
         previous = records.current_page > 1 ? { page: records.current_page - 1 } : null;
         next = records.current_page < records.last_page ? { page: records.current_page + 1 } : null;
-        position = `Page ${records.current_page} of ${Math.max(records.last_page, 1)}`;
+        position = t('table.pagination.page', { page: records.current_page, pages: Math.max(records.last_page, 1) });
     }
 
     return (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span>{summary}</span>
             <div className="flex flex-wrap items-center gap-2">
-                <span>Rows per page</span>
+                <span>{t('table.pagination.per_page')}</span>
                 <Select
                     items={items}
                     value={String(records.per_page)}
                     onValueChange={(value) => onChange({ per_page: Number(value), page: undefined, cursor: undefined })}
                 >
-                    <SelectTrigger aria-label="Rows per page" size="sm" className="w-18">
+                    <SelectTrigger aria-label={t('table.pagination.per_page')} size="sm" className="w-18">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -60,11 +65,11 @@ export function DataTablePagination<T>({ records, onChange }: Props<T>) {
                 </Select>
                 <Button variant="outline" size="sm" disabled={!previous} onClick={() => previous && onChange(previous)}>
                     <ChevronLeftIcon />
-                    Previous
+                    {t('table.pagination.previous')}
                 </Button>
                 {position && <span>{position}</span>}
                 <Button variant="outline" size="sm" disabled={!next} onClick={() => next && onChange(next)}>
-                    Next
+                    {t('table.pagination.next')}
                     <ChevronRightIcon />
                 </Button>
             </div>

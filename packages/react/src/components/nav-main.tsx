@@ -10,6 +10,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { linkCacheTags } from '@/lib/cache-tags';
+import { useTranslator } from '@/lib/i18n';
 import type { NavigationItem } from '@/types';
 
 type NavLink = { url: string; label: string; icon: ReactNode; active: boolean };
@@ -27,13 +28,19 @@ function matches(pattern: string, url: string): boolean {
 export function NavMain() {
     const { url, props } = usePage();
     const { path, navigation } = props.panel;
+    const t = useTranslator();
     const link = (item: NavigationItem): NavLink => ({
         url: item.url,
         label: item.label,
         icon: item.icon ? <Icon name={item.icon} /> : <FileTextIcon />,
         active: matches(item.activePattern, url),
     });
-    const dashboard: NavLink = { url: path, label: 'Dashboard', icon: <LayoutGridIcon />, active: url === path };
+    const dashboard: NavLink = {
+        url: path,
+        label: t('pages.dashboard.title'),
+        icon: <LayoutGridIcon />,
+        active: url === path,
+    };
     // The Dashboard leads the unlabelled group, which holds the items without a group.
     const groups = [
         {

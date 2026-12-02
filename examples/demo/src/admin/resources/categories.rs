@@ -26,5 +26,6 @@ impl CategoryResource {
                 TextColumn::new(Category::slug).sortable(),
             ))
             .cursor_paginate()
+            .without_create_another()
     }
 }

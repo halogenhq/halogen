@@ -9,12 +9,13 @@ use laravel::session::StartSession;
 use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::{auth, bulk_deletions, dashboard, field_options, resources};
-use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated};
+use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated, SetLocale};
 
 pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let web = MiddlewareGroup::new()
         .with(EncryptCookies::default())
         .with(StartSession)
+        .with(SetLocale(panel.clone()))
         .with(PreventRequestForgery::new())
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())));
     let head = Head::new()
@@ -46,6 +47,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route.get("/{resource}/create", resources::create::<U>);
                 route.post("/{resource}", resources::store::<U>);
                 route.post("/{resource}/bulk-deletions", bulk_deletions::store::<U>);
+                route.get("/{resource}/{key}", resources::show::<U>);
                 route.get("/{resource}/{key}/edit", resources::edit::<U>);
                 route.patch("/{resource}/{key}", resources::update::<U>);
                 route.delete("/{resource}/{key}", resources::destroy::<U>);

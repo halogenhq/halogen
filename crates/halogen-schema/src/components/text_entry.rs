@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::ColumnSpan;
+use super::{Breakpoints, ColumnSpan};
 use crate::Operation;
 
 /// Read-only text under a label, which writes nothing. The record carries its value under its
@@ -22,8 +22,12 @@ pub struct TextEntry {
     pub placeholder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_text: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub column_span: Option<ColumnSpan>,
+    /// How many of its grid's columns the component spans, which defaults to what its grid sets.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub column_span: Breakpoints<ColumnSpan>,
+    /// The column of its grid that the component starts at.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub column_start: Breakpoints<u8>,
 }
 
 builtin!(TextEntry);

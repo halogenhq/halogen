@@ -12,7 +12,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | `packages/react` | `@halogenhq/react`, the renderer: `pages/`, `layouts/`, `components/` (`ui/` is shadcn), `hooks/`, `types/`. It builds into `crates/halogen/dist`. |
 | `examples/demo` | A Laravel for Rust host app for feature and E2E tests |
 | `docs/roadmap` | Roadmap, phase specs (`phases/*.md`) and decisions (`decisions.md`) |
-| `docs/spike` | The S4 typed-writes spike, which the resource macro's write path is built on |
+| `docs/spike` | Spike records: S4 (typed writes, which the resource macro's write path is built on) and S5 (typed relations, with its workspace until T24.1 lands the bridge) |
 | `.claude/references` | Local clones of the latest reference repos (gitignored) |
 
 ## Commands

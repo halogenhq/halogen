@@ -15,12 +15,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { useInitials } from '@/hooks/use-initials';
+import { useTranslator } from '@/lib/i18n';
 
 export function NavUser() {
     const { panel, auth } = usePage().props;
     const { isMobile } = useSidebar();
     const { theme, setTheme } = useTheme();
     const initials = useInitials();
+    const t = useTranslator();
     if (!auth.user) return null;
     const { name, email } = auth.user;
 
@@ -32,7 +34,7 @@ export function NavUser() {
                         render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}
                     >
                         <Avatar className="size-8 rounded-lg">
-                            <AvatarFallback className="rounded-lg">{initials(name)}</AvatarFallback>
+                            <AvatarFallback className="rounded-lg text-foreground">{initials(name)}</AvatarFallback>
                         </Avatar>
                         <div className="grid flex-1 text-left text-sm leading-tight">
                             <span className="truncate font-medium">{name}</span>
@@ -42,19 +44,19 @@ export function NavUser() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="min-w-56" side={isMobile ? 'bottom' : 'right'} align="end">
                         <DropdownMenuGroup>
-                            <DropdownMenuLabel>Appearance</DropdownMenuLabel>
+                            <DropdownMenuLabel>{t('layout.user_menu.appearance')}</DropdownMenuLabel>
                             <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
                                 <DropdownMenuRadioItem value="light">
                                     <SunIcon />
-                                    Light
+                                    {t('layout.user_menu.theme.light')}
                                 </DropdownMenuRadioItem>
                                 <DropdownMenuRadioItem value="dark">
                                     <MoonIcon />
-                                    Dark
+                                    {t('layout.user_menu.theme.dark')}
                                 </DropdownMenuRadioItem>
                                 <DropdownMenuRadioItem value="system">
                                     <MonitorIcon />
-                                    System
+                                    {t('layout.user_menu.theme.system')}
                                 </DropdownMenuRadioItem>
                             </DropdownMenuRadioGroup>
                         </DropdownMenuGroup>
@@ -66,7 +68,7 @@ export function NavUser() {
                             }
                         >
                             <LogOutIcon />
-                            Log out
+                            {t('layout.user_menu.logout')}
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>

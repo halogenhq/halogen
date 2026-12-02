@@ -6,6 +6,7 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
+use super::Breakpoints;
 use crate::{Expr, Operation};
 
 /// The props every built-in field has.
@@ -27,8 +28,12 @@ pub struct FieldBase {
     pub placeholder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_text: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub column_span: Option<ColumnSpan>,
+    /// How many of its grid's columns the component spans, which defaults to what its grid sets.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub column_span: Breakpoints<ColumnSpan>,
+    /// The column of its grid that the component starts at.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub column_start: Breakpoints<u8>,
     /// The value the create page starts with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
@@ -46,7 +51,7 @@ pub struct FieldBase {
     pub disabled_when: Option<Expr>,
 }
 
-/// How many grid columns a field spans: a number, or `"full"` for every column.
+/// How many grid columns a component spans: a number, or `"full"` for every column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(TS), ts(type = "number | \"full\""))]
 pub enum ColumnSpan {

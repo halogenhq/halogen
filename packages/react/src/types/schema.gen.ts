@@ -7,6 +7,10 @@ export const VERSION = 1;
  */
 export type Panel = { path: string, brandName: string, loginField: string,
 /**
+ * The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
+ */
+locale: string,
+/**
  * The sidebar: the links to the resources the current user can view, in groups.
  */
 navigation: Array<NavigationGroup>, };
@@ -100,7 +104,12 @@ export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabe
 /**
  * The create and edit form of a resource.
  */
-export type Form = { components: Array<Component>, };
+export type Form = {
+/**
+ * The columns that the form lays its components out in. Each spans all of them unless it sets
+ * its `columnSpan`.
+ */
+columns: Breakpoints<number>, components: Array<Component>, };
 
 /**
  * A form component, such as a field or a layout.
@@ -119,7 +128,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "DatePicker" } & DatePicker | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid;
 
 /**
  * The props every built-in field has.
@@ -136,7 +145,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -159,7 +176,17 @@ requiredWhen?: Expr | null,
 disabledWhen?: Expr | null, };
 
 /**
- * How many grid columns a field spans: a number, or `"full"` for every column.
+ * A value that follows the width of the screen. Each value holds from its breakpoint up, until the
+ * next one sets another: `default` below `sm`, then Tailwind's `sm` (40rem), `md` (48rem), `lg`
+ * (64rem) and `xl` (80rem).
+ *
+ * A plain value converts into one that holds from `sm` up, which is how a grid of `columns(3)`
+ * keeps one column on phones.
+ */
+export type Breakpoints<T> = { default?: T, sm?: T, md?: T, lg?: T, xl?: T, };
+
+/**
+ * How many grid columns a component spans: a number, or `"full"` for every column.
  */
 export type ColumnSpan = number | "full";
 
@@ -220,7 +247,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -276,7 +311,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -329,7 +372,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -400,7 +451,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -423,8 +482,8 @@ requiredWhen?: Expr | null,
 disabledWhen?: Expr | null, };
 
 /**
- * A date and time input. The wire carries an instant as an RFC 3339 string, or without a time, a
- * calendar date as `YYYY-MM-DD`.
+ * A date and time input, which a date picker is too. The wire carries an instant as an RFC 3339
+ * string, or without a time, a calendar date as `YYYY-MM-DD`.
  */
 export type DateTimePicker = {
 /**
@@ -432,6 +491,14 @@ export type DateTimePicker = {
  * shifts.
  */
 withoutTime?: boolean,
+/**
+ * The earliest date the input accepts, as `YYYY-MM-DD`. An instant's date is its date in UTC.
+ */
+minDate?: string | null,
+/**
+ * The latest date the input accepts, as `YYYY-MM-DD`. An instant's date is its date in UTC.
+ */
+maxDate?: string | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -443,7 +510,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -484,7 +559,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -515,9 +598,19 @@ export type Radio = {
  */
 nullable?: boolean,
 /**
- * The options, in the order they are shown.
+ * The options, in the order they are shown. A `boolean` radio without options offers `true`
+ * and `false`, which the renderer labels with the catalog's `values.true` and `values.false`.
  */
 options?: Array<SelectOption>,
+/**
+ * The text shown under an option's label, keyed by the option's value.
+ */
+descriptions?: { [key in string]: string },
+/**
+ * Whether the options are `true` and `false`, which the renderer sends as booleans rather than
+ * as the text of their values.
+ */
+boolean?: boolean,
 /**
  * Whether the options are laid out in a row rather than stacked.
  */
@@ -533,52 +626,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
 /**
- * The value the create page starts with.
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-default?: JsonValue | null,
+columnSpan?: Breakpoints<ColumnSpan>,
 /**
- * Shows the field only while the condition holds.
+ * The column of its grid that the component starts at.
  */
-visibleWhen?: Expr | null,
-/**
- * Hides the field while the condition holds.
- */
-hiddenWhen?: Expr | null,
-/**
- * Requires a value while the condition holds, on top of `required` and `requiredOn`.
- */
-requiredWhen?: Expr | null,
-/**
- * Disables the field while the condition holds. A disabled field submits nothing.
- */
-disabledWhen?: Expr | null, };
-
-/**
- * A calendar date input. The wire carries the date as `YYYY-MM-DD`, which no time zone shifts.
- */
-export type DatePicker = {
-/**
- * The earliest date the input accepts, as `YYYY-MM-DD`.
- */
-minDate?: string | null,
-/**
- * The latest date the input accepts, as `YYYY-MM-DD`.
- */
-maxDate?: string | null,
-/**
- * The column the field writes, which is also the input's key.
- */
-name: string, label: string,
-/**
- * Whether both the create and the edit page require a value.
- */
-required: boolean,
-/**
- * The one page that requires a value, when only one does, such as a password required on create.
- */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -617,7 +673,15 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
 /**
  * The value the create page starts with.
  */
@@ -651,7 +715,15 @@ name: string, label: string, hiddenOn?: Array<Operation>,
 /**
  * Text shown when the entry has no value, as on the create page.
  */
-placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
+placeholder?: string | null, helperText?: string | null,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
 
 /**
  * A titled group of components, which the user can collapse when it is `collapsible`. Its
@@ -669,17 +741,26 @@ collapsed?: boolean,
 /**
  * How many of its parent's grid columns the section spans. It defaults to all of them.
  */
-columnSpan?: ColumnSpan | null, children: Array<Component>, };
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the section starts at.
+ */
+columnStart?: Breakpoints<number>, children: Array<Component>, };
 
 /**
- * Lays out components in `columns` columns, on screens wide enough for them. Each component
- * spans one column unless it sets its `columnSpan`.
+ * Lays out components in as many columns as `columns` sets for the width of the screen, and in one
+ * column below its first breakpoint. Each component spans one column unless it sets its
+ * `columnSpan`.
  */
-export type Grid = { columns: number,
+export type Grid = { columns: Breakpoints<number>,
 /**
  * How many of its parent's grid columns the grid spans. It defaults to all of them.
  */
-columnSpan?: ColumnSpan | null, children: Array<Component>, };
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the grid starts at.
+ */
+columnStart?: Breakpoints<number>, children: Array<Component>, };
 
 /**
  * The list page of a resource.
@@ -700,13 +781,26 @@ headerActions: Array<ActionItem>,
 /**
  * Refreshes the records as they change.
  */
-live?: Live | null, };
+live?: Live | null,
+/**
+ * The sort of a list whose query asks for none.
+ */
+defaultSort?: DefaultSort | null,
+/**
+ * Whether the create page offers "Create & create another".
+ */
+createAnother?: boolean, };
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and
  * with `auto` it refreshes at once.
  */
 export type Live = { auto?: boolean, };
+
+/**
+ * The column a table is sorted by when its query asks for no sort, and the direction.
+ */
+export type DefaultSort = { column: string, descending: boolean, };
 
 /**
  * A table column. `component` names the renderer, for example `TextColumn`, and the remaining

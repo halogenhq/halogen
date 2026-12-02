@@ -6,7 +6,7 @@ error: missing `policy`: expected `#[halogen::resource(model = Post, policy = Po
   |
   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error: unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, `navigation_label`, `navigation_icon`, `record_title_attribute` or `without_projection`
+error: unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, `navigation_label`, `navigation_icon`, `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version` or `without_version_check`
   --> tests/ui/bad_arguments.rs:18:56
    |
 18 | #[halogen::resource(model = Post, policy = PostPolicy, label = "Post")]
@@ -17,6 +17,18 @@ error: `without_projection` takes no value
    |
 29 | #[halogen::resource(model = Post, policy = PostPolicy, without_projection = true)]
    |                                                        ^^^^^^^^^^^^^^^^^^
+
+error: `view` takes `true` or `false`
+  --> tests/ui/bad_arguments.rs:40:56
+   |
+40 | #[halogen::resource(model = Post, policy = PostPolicy, view = "yes")]
+   |                                                        ^^^^^^^^^^^^
+
+error: `version` names the column that versions the records, which `without_version_check` doesn't check: remove one of them
+  --> tests/ui/bad_arguments.rs:51:66
+   |
+51 | #[halogen::resource(model = Post, policy = PostPolicy, version = Post::user_id, without_version_check)]
+   |                                                                  ^^^^^^^^^^^^^
 
 warning: unused import: `halogen::form::Form`
  --> tests/ui/bad_arguments.rs:3:5

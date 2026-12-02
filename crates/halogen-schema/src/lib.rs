@@ -63,6 +63,8 @@ pub struct Panel {
     pub path: String,
     pub brand_name: String,
     pub login_field: String,
+    /// The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
+    pub locale: String,
     /// The sidebar: the links to the resources the current user can view, in groups.
     pub navigation: Vec<NavigationGroup>,
 }
@@ -90,6 +92,9 @@ pub struct Resource {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Form {
+    /// The columns that the form lays its components out in. Each spans all of them unless it sets
+    /// its `columnSpan`.
+    pub columns: Breakpoints<u8>,
     pub components: Vec<Component>,
 }
 
@@ -141,6 +146,20 @@ pub struct Table {
     /// Refreshes the records as they change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<Live>,
+    /// The sort of a list whose query asks for none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_sort: Option<DefaultSort>,
+    /// Whether the create page offers "Create & create another".
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub create_another: bool,
+}
+
+/// The column a table is sorted by when its query asks for no sort, and the direction.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct DefaultSort {
+    pub column: String,
+    pub descending: bool,
 }
 
 /// How a page refreshes what it shows when records change: by default it offers a refresh, and
@@ -215,6 +234,7 @@ mod tests {
             record_route_key_name: "id".into(),
             record_title_attribute: Some("name".into()),
             form: Form {
+                columns: 2.into(),
                 components: vec![Component {
                     component: "TextInput".into(),
                     props: props(json!({
@@ -252,6 +272,11 @@ mod tests {
                 toolbar_actions: vec![],
                 header_actions: vec![],
                 live: None,
+                default_sort: Some(DefaultSort {
+                    column: "created_at".into(),
+                    descending: true,
+                }),
+                create_another: true,
             },
         }
     }
@@ -262,6 +287,7 @@ mod tests {
         assert_eq!(json["v"], json!(1));
         assert_eq!(json["pluralModelLabel"], json!("users"));
         assert_eq!(json["recordTitleAttribute"], json!("name"));
+        assert_eq!(json["form"]["columns"], json!({ "sm": 2 }));
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
         assert_eq!(json["table"]["columns"][0]["format"], json!("since"));
@@ -270,6 +296,11 @@ mod tests {
         assert_eq!(json["table"]["headerActions"], json!([]));
         assert!(json["table"]["recordActions"][0].get("icon").is_none());
         assert!(json["table"].get("live").is_none());
+        assert_eq!(
+            json["table"]["defaultSort"],
+            json!({ "column": "created_at", "descending": true })
+        );
+        assert_eq!(json["table"]["createAnother"], json!(true));
         assert!(json.get("navigationIcon").is_none());
     }
 
@@ -285,6 +316,7 @@ mod tests {
             path: "/admin".into(),
             brand_name: "Halogen".into(),
             login_field: "email".into(),
+            locale: "pt-BR".into(),
             navigation: vec![NavigationGroup {
                 items: vec![NavigationItem {
                     label: "Users".into(),
@@ -298,6 +330,7 @@ mod tests {
         });
         assert_eq!(panel["brandName"], json!("Halogen"));
         assert_eq!(panel["loginField"], json!("email"));
+        assert_eq!(panel["locale"], json!("pt-BR"));
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
     }
 

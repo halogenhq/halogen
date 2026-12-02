@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
-import { resolveForm, UNSETTLED, useFormStore, type FormStore } from '@/lib/form-store';
-import type { AnyComponent, ResourceRecord } from '@/types';
+import { resolveForm, useFormStore, type FormStore } from '@/lib/form-store';
+import type { AnyComponent, Breakpoints, ResourceRecord } from '@/types';
 
 afterEach(cleanup);
 
@@ -23,11 +23,11 @@ const components = [
 ] as AnyComponent[];
 
 /** Renders the form over its store, and keeps the latest store in `store.current`. */
-function renderForm(record?: ResourceRecord, schema: AnyComponent[] = components) {
+function renderForm(record?: ResourceRecord, schema: AnyComponent[] = components, columns?: Breakpoints<number>) {
     const store: { current?: FormStore } = {};
     function Form() {
         store.current = useFormStore(schema, record ? 'edit' : 'create', record);
-        return <FormRenderer store={store.current} resourceUrl="/admin/posts" />;
+        return <FormRenderer store={store.current} resourceUrl="/admin/posts" columns={columns} />;
     }
     render(<Form />);
     return store as { current: FormStore };
@@ -90,7 +90,7 @@ describe('FormRenderer', () => {
         const code = screen.getByLabelText('Code');
         expect(code.getAttribute('aria-describedby')).toBe('code-error');
         expect(code).toHaveProperty('disabled', true);
-        expect(document.getElementById('code-error')?.textContent).toBe(UNSETTLED);
+        expect(document.getElementById('code-error')?.textContent).toBe("This field's conditions never settle.");
     });
 
     it("shows an entry's value from the record, which the form never submits", () => {
@@ -104,5 +104,76 @@ describe('FormRenderer', () => {
         cleanup();
         renderForm(undefined, schema);
         expect(screen.queryByRole('group', { name: 'Words' })).toBeNull();
+    });
+});
+
+describe('FormRenderer layout', () => {
+    /** The custom properties that the element sets, by name. */
+    function properties(element: HTMLElement) {
+        return Object.fromEntries(Array.from(element.style, (name) => [name, element.style.getPropertyValue(name)]));
+    }
+
+    /** The grid item that holds the control labelled `label`. */
+    function item(label: string) {
+        return screen.getByLabelText(label).closest<HTMLElement>('[data-slot="grid"] > *')!;
+    }
+
+    it('lays the form out in two columns from sm up, which each component spans unless it sets its span', () => {
+        renderForm();
+        const form = document.querySelector<HTMLElement>('[data-slot="grid"]')!;
+        expect(form.className).toContain('grid-cols-(--grid-columns) sm:grid-cols-(--grid-columns-sm)');
+        expect(form.className).not.toContain('md:');
+        expect(properties(form)).toEqual({
+            '--grid-columns': 'repeat(1, minmax(0, 1fr))',
+            '--grid-columns-sm': 'repeat(2, minmax(0, 1fr))',
+        });
+        expect(item('Title').className).toBe('min-w-0 col-(--grid-column)');
+        expect(properties(item('Title'))).toEqual({ '--grid-column': '1 / -1' });
+    });
+
+    it("sets the form's columns at the breakpoints where they change", () => {
+        renderForm(undefined, components.slice(0, 1), { md: 2, xl: 3 });
+        expect(properties(document.querySelector<HTMLElement>('[data-slot="grid"]')!)).toEqual({
+            '--grid-columns': 'repeat(1, minmax(0, 1fr))',
+            '--grid-columns-md': 'repeat(2, minmax(0, 1fr))',
+            '--grid-columns-xl': 'repeat(3, minmax(0, 1fr))',
+        });
+        expect(properties(item('Title'))).toEqual({ '--grid-column': '1 / -1' });
+    });
+
+    it("places a grid's components by breakpoint, within its columns", () => {
+        const schema = [
+            {
+                component: 'Grid',
+                columns: { md: 2, lg: 3 },
+                children: [
+                    { component: 'TextInput', name: 'title', label: 'Title', required: false },
+                    {
+                        component: 'TextInput',
+                        name: 'slug',
+                        label: 'Slug',
+                        required: false,
+                        columnSpan: { default: 'full', lg: 1 },
+                        columnStart: { md: 2 },
+                    },
+                    { component: 'TextInput', name: 'code', label: 'Code', required: false, columnSpan: { sm: 5 } },
+                ],
+            },
+        ] as AnyComponent[];
+        renderForm(undefined, schema);
+        const grid = item('Title').parentElement!;
+        expect(grid.className).toContain('grid-cols-(--grid-columns) md:grid-cols-(--grid-columns-md)');
+        expect(properties(grid)).toEqual({
+            '--grid-columns': 'repeat(1, minmax(0, 1fr))',
+            '--grid-columns-md': 'repeat(2, minmax(0, 1fr))',
+            '--grid-columns-lg': 'repeat(3, minmax(0, 1fr))',
+        });
+        expect(properties(item('Title'))).toEqual({
+            '--grid-column': '1 / -1',
+            '--grid-column-md': 'span 1 / span 1',
+        });
+        expect(item('Slug').className).toBe('min-w-0 col-(--grid-column) md:col-(--grid-column-md)');
+        expect(properties(item('Slug'))).toEqual({ '--grid-column': '1 / -1', '--grid-column-md': '2 / span 1' });
+        expect(properties(item('Code'))).toEqual({ '--grid-column': '1 / -1' });
     });
 });

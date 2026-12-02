@@ -41,6 +41,7 @@ Under `web()`, panel routes inherit the host's Inertia middleware. Its version c
 MiddlewareGroup::new()
     .with(EncryptCookies::default())
     .with(StartSession)                 // must run before Inertia: Inertia reads the session
+    .with(SetLocale(panel.clone()))     // after the session, which holds the user; before anything that shows text
     .with(PreventRequestForgery::new())
     .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
 ```

@@ -11,6 +11,7 @@ import {
     InputGroupText,
 } from '@/components/ui/input-group';
 import { descriptionId, errorId, numberValue, textValue } from '@/lib/form-store';
+import { useTranslator } from '@/lib/i18n';
 import type { FieldProps, TextInput } from '@/types';
 
 /**
@@ -27,6 +28,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const isPassword = component.type === 'password';
     const revealable = isPassword && !!component.revealable;
     const [revealed, setRevealed] = useState(false);
+    const t = useTranslator();
     const [numberText, setNumberText] = useNumberText(value);
 
     const input = {
@@ -61,7 +63,8 @@ export function TextInputField(props: FieldProps<TextInput>) {
         <Field data-invalid={!!error}>
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
             {prefix || suffix || revealable ? (
-                <InputGroup>
+                // A disabled group is inactive as a whole, its prefix and suffix included.
+                <InputGroup aria-disabled={disabled || undefined}>
                     <InputGroupInput {...input} />
                     {prefix && (
                         <InputGroupAddon align="inline-start">
@@ -74,7 +77,9 @@ export function TextInputField(props: FieldProps<TextInput>) {
                             {revealable && (
                                 <InputGroupButton
                                     size="icon-xs"
-                                    aria-label={revealed ? 'Hide password' : 'Show password'}
+                                    aria-label={t(
+                                        revealed ? 'forms.fields.password.hide' : 'forms.fields.password.show',
+                                    )}
                                     aria-controls={id}
                                     aria-pressed={revealed}
                                     disabled={disabled}

@@ -1,7 +1,7 @@
 use proc_macro2::{Span, TokenStream};
 use syn::meta::ParseNestedMeta;
 use syn::parse::Parser;
-use syn::{Expr, ExprLit, Lit, LitStr, Path};
+use syn::{Expr, ExprLit, Lit, LitBool, LitStr, Path};
 
 /// The arguments of `#[halogen::resource(..)]`.
 pub struct Args {
@@ -17,14 +17,23 @@ pub struct Args {
     pub record_title_attribute: Option<LitStr>,
     /// Sends the pages whole records rather than the attributes they show.
     pub without_projection: bool,
+    /// The policy has a `view` method, which authorizes the View page. Without it, `update` does.
+    pub view: bool,
+    /// Overrides the panel's `database_transactions()` for this resource's writes.
+    pub database_transactions: Option<bool>,
+    /// The integer column, such as `Post::lock_version`, that versions the records, and that each
+    /// save increments. Without it, `updated_at` does, or else a hash of the edit page's record.
+    pub version: Option<Path>,
+    /// Saves without checking that the record is still at the version the edit page showed.
+    pub without_version_check: bool,
 }
 
 const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPolicy)]`";
 
 impl Args {
     pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
-        let (mut model, mut policy, mut user) = (None, None, None);
-        let mut without_projection = false;
+        let (mut model, mut policy, mut user, mut version) = (None, None, None, None);
+        let (mut without_projection, mut without_version_check) = (false, false);
         let mut navigation_icon = None;
         let mut strings: [(&str, Option<LitStr>); 5] = [
             ("slug", None),
@@ -33,6 +42,7 @@ impl Args {
             ("navigation_label", None),
             ("record_title_attribute", None),
         ];
+        let mut bools: [(&str, Option<LitBool>); 2] = [("view", None), ("database_transactions", None)];
 
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             let set = |slot: &mut Option<Path>, meta: &ParseNestedMeta| -> syn::Result<()> {
@@ -65,15 +75,23 @@ impl Args {
                 navigation_icon = Some(icon);
                 return Ok(());
             }
-            if meta.path.is_ident("without_projection") {
-                if without_projection {
-                    return Err(meta.error("duplicate argument"));
+            if meta.path.is_ident("version") {
+                return set(&mut version, &meta);
+            }
+            for (name, flag) in [
+                ("without_projection", &mut without_projection),
+                ("without_version_check", &mut without_version_check),
+            ] {
+                if meta.path.is_ident(name) {
+                    if *flag {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    if !meta.input.is_empty() && !meta.input.peek(syn::Token![,]) {
+                        return Err(meta.error(format!("`{name}` takes no value")));
+                    }
+                    *flag = true;
+                    return Ok(());
                 }
-                if !meta.input.is_empty() && !meta.input.peek(syn::Token![,]) {
-                    return Err(meta.error("`without_projection` takes no value"));
-                }
-                without_projection = true;
-                return Ok(());
             }
             for (name, slot) in &mut strings {
                 if meta.path.is_ident(name) {
@@ -84,12 +102,33 @@ impl Args {
                     return Ok(());
                 }
             }
+            for (name, slot) in &mut bools {
+                if meta.path.is_ident(name) {
+                    if slot.is_some() {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    *slot = Some(
+                        meta.value()?
+                            .parse()
+                            .map_err(|_| meta.error(format!("`{name}` takes `true` or `false`")))?,
+                    );
+                    return Ok(());
+                }
+            }
             Err(meta.error(
                 "unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, \
-                 `navigation_label`, `navigation_icon`, `record_title_attribute` or `without_projection`",
+                 `navigation_label`, `navigation_icon`, `record_title_attribute`, `without_projection`, `view`, \
+                 `database_transactions`, `version` or `without_version_check`",
             ))
         });
         parser.parse2(tokens)?;
+        if let (Some(version), true) = (&version, without_version_check) {
+            return Err(syn::Error::new_spanned(
+                version,
+                "`version` names the column that versions the records, which `without_version_check` doesn't check: \
+                 remove one of them",
+            ));
+        }
 
         let missing = |name: &str| syn::Error::new(Span::call_site(), format!("missing `{name}`: {USAGE}"));
         let [
@@ -99,6 +138,7 @@ impl Args {
             navigation_label,
             record_title_attribute,
         ] = strings.map(|(_, value)| value);
+        let [view, database_transactions] = bools.map(|(_, value)| value.map(|value| value.value));
         Ok(Self {
             model: model.ok_or_else(|| missing("model"))?,
             policy: policy.ok_or_else(|| missing("policy"))?,
@@ -110,6 +150,10 @@ impl Args {
             navigation_icon,
             record_title_attribute,
             without_projection,
+            view: view.unwrap_or(false),
+            database_transactions,
+            version,
+            without_version_check,
         })
     }
 }

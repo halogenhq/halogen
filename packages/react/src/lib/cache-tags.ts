@@ -8,9 +8,18 @@ export function resourceCacheTag(slug: string): string {
     return `halogen:${slug}`;
 }
 
-/** The cache tags of a prefetched link: its resource's when the URL leads into one of the panel's resources. */
-export function linkCacheTags(panelPath: string, url: string): string[] {
-    if (!url.startsWith(`${panelPath}/`)) return [];
-    const [slug] = url.slice(panelPath.length + 1).split(/[/?#]/);
+/** The cache tag of a record's pages, which a write to the record alone may invalidate. */
+export function recordCacheTag(slug: string, key: string): string {
+    return `${resourceCacheTag(slug)}:${key}`;
+}
+
+/**
+ * The cache tags of a prefetched link: its resource's when the URL, relative or absolute, leads into one of the
+ * panel's resources on the origin of `base`, the page's URL.
+ */
+export function linkCacheTags(panelPath: string, url: string, base: string = window.location.href): string[] {
+    const target = new URL(url, base);
+    if (target.origin !== new URL(base).origin || !target.pathname.startsWith(`${panelPath}/`)) return [];
+    const [slug] = target.pathname.slice(panelPath.length + 1).split('/');
     return slug ? [resourceCacheTag(slug)] : [];
 }

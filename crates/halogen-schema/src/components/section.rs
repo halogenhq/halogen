@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{ColumnSpan, is_false};
+use super::{Breakpoints, ColumnSpan, is_false};
 use crate::Component;
 
 /// A titled group of components, which the user can collapse when it is `collapsible`. Its
@@ -22,8 +22,11 @@ pub struct Section {
     #[serde(default, skip_serializing_if = "is_false")]
     pub collapsed: bool,
     /// How many of its parent's grid columns the section spans. It defaults to all of them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub column_span: Option<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub column_span: Breakpoints<ColumnSpan>,
+    /// The column of its parent's grid that the section starts at.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub column_start: Breakpoints<u8>,
     pub children: Vec<Component>,
 }
 
@@ -45,7 +48,6 @@ mod tests {
             description: Some("When readers see the post.".into()),
             collapsible: true,
             collapsed: true,
-            column_span: None,
             children: vec![
                 TextInput {
                     field: field("slug"),
@@ -58,6 +60,7 @@ mod tests {
                 }
                 .into(),
             ],
+            ..Section::default()
         });
         let json = round_trip(section.clone());
         assert_eq!(
@@ -78,11 +81,15 @@ mod tests {
 
         let plain = round_trip(BuiltinComponent::Section(Section {
             heading: "Details".into(),
+            column_start: Breakpoints {
+                md: Some(2),
+                ..Breakpoints::default()
+            },
             ..Section::default()
         }));
         assert_eq!(
             plain,
-            json!({ "component": "Section", "heading": "Details", "children": [] })
+            json!({ "component": "Section", "heading": "Details", "columnStart": { "md": 2 }, "children": [] })
         );
     }
 }

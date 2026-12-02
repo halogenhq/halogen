@@ -1,0 +1,291 @@
+//! The panel's messages, looked up by key in the catalog of the request's locale.
+//!
+//! Every text that Halogen shows, on the server or in the renderer, is a message in a catalog: a
+//! flat JSON object from keys, such as `resources.created`, to messages, such as `"Created."`. A
+//! message names its values as `:name`, and one that depends on a count has a form for each of the
+//! locale's CLDR plural categories, under `key.one`, `key.other` and so on, which the renderer picks
+//! with `Intl.PluralRules`.
+//!
+//! Halogen ships the `en` catalog, `resources/lang/en.json`, which every other locale falls back to
+//! key by key. A host adds a locale, or rewords some of Halogen's messages, with
+//! [`Panel::translations`](crate::Panel::translations). laravel-rust has no translation module yet
+//! (upstream ask U7), so Halogen keeps its own.
+
+use std::collections::BTreeMap;
+use std::fmt::{Display, Write};
+use std::hash::{DefaultHasher, Hash, Hasher};
+
+use serde_json::{Map, Value};
+
+/// The locale of the catalog that Halogen ships.
+pub(crate) const FALLBACK: &str = "en";
+
+/// The context key of the request's locale. It is hidden, so that it stays out of the logs, and the
+/// jobs that the request dispatches inherit it.
+const LOCALE: &str = "halogen.locale";
+
+const PLURAL_CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
+
+/// The panel's catalogs, by BCP 47 tag.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Translator {
+    catalogs: BTreeMap<String, BTreeMap<String, String>>,
+    version: u64,
+}
+
+impl Default for Translator {
+    fn default() -> Self {
+        let mut translator = Self {
+            catalogs: BTreeMap::new(),
+            version: 0,
+        };
+        translator.add(FALLBACK, include_str!("../../resources/lang/en.json"));
+        translator
+    }
+}
+
+impl Translator {
+    /// Adds `locale`'s messages, or replaces the messages of the keys they name.
+    ///
+    /// # Panics
+    ///
+    /// When `locale` isn't a language tag, when `json` isn't an object of strings, or when it names
+    /// a key that Halogen has no message for, such as a misspelt one.
+    pub(crate) fn add(&mut self, locale: &str, json: &str) {
+        let tag = locale.replace('_', "-");
+        assert!(
+            !tag.is_empty()
+                && tag
+                    .split('-')
+                    .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric())),
+            "`{locale}` isn't a language tag, such as `vi` or `pt-BR`",
+        );
+        let messages: BTreeMap<String, String> = serde_json::from_str(json)
+            .unwrap_or_else(|error| panic!("the `{tag}` translations aren't a JSON object of messages: {error}"));
+        if let Some(fallback) = self.catalogs.get(FALLBACK) {
+            let unknown: Vec<_> = messages
+                .keys()
+                .filter(|key| !is_known(fallback, key))
+                .map(|key| format!("`{key}`"))
+                .collect();
+            assert!(
+                unknown.is_empty(),
+                "the `{tag}` translations name messages that Halogen doesn't have: {}",
+                unknown.join(", "),
+            );
+        }
+        let tag = self.find(&tag).map_or(tag, str::to_owned);
+        self.catalogs.entry(tag).or_default().extend(messages);
+
+        let mut hasher = DefaultHasher::new();
+        self.catalogs.hash(&mut hasher);
+        self.version = hasher.finish();
+    }
+
+    /// The tag of the catalog for `requested`, such as `vi` for `vi-VN`: the catalog of the same tag,
+    /// or else of its language. Tags compare case-insensitively, and `_` stands for `-`.
+    pub(crate) fn negotiate(&self, requested: &str) -> Option<&str> {
+        let requested = requested.trim().replace('_', "-");
+        self.find(&requested)
+            .or_else(|| self.find(requested.split('-').next()?))
+    }
+
+    /// The tag of the catalog for the panel's [`locale`](crate::Panel::locale), or an error, which
+    /// stops the application from booting, when the locale has no messages.
+    pub(crate) fn panel_locale(&self, locale: &str) -> laravel::Result<&str> {
+        self.negotiate(locale).ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "the panel's locale `{locale}` has no messages: add them with `Panel::translations(\"{locale}\", ..)`"
+            ))
+        })
+    }
+
+    fn find(&self, tag: &str) -> Option<&str> {
+        self.catalogs
+            .keys()
+            .find(|locale| locale.eq_ignore_ascii_case(tag))
+            .map(String::as_str)
+    }
+
+    /// The message of `key` in `locale`, or else in `en`, or else the key itself.
+    pub(crate) fn message<'a>(&'a self, locale: &str, key: &'a str) -> &'a str {
+        [locale, FALLBACK]
+            .into_iter()
+            .find_map(|locale| self.catalogs.get(locale)?.get(key))
+            .map_or(key, String::as_str)
+    }
+
+    /// `locale`'s messages over `en`'s: the catalog that the renderer looks its messages up in.
+    pub(crate) fn catalog(&self, locale: &str) -> Map<String, Value> {
+        let mut catalog = Map::new();
+        for locale in [FALLBACK, locale] {
+            for (key, message) in self.catalogs.get(locale).into_iter().flatten() {
+                catalog.insert(key.clone(), Value::String(message.clone()));
+            }
+        }
+        catalog
+    }
+
+    /// Changes whenever a catalog does, so that a browser that kept a catalog knows when to fetch it again.
+    pub(crate) fn version(&self) -> u64 {
+        self.version
+    }
+}
+
+/// Whether `en` has a message for `key`, or for the plural message that `key` is a form of.
+fn is_known(fallback: &BTreeMap<String, String>, key: &str) -> bool {
+    fallback.contains_key(key)
+        || key.rsplit_once('.').is_some_and(|(base, category)| {
+            PLURAL_CATEGORIES.contains(&category) && fallback.contains_key(&format!("{base}.other"))
+        })
+}
+
+/// Replaces each `:name` in `message` with the value that `replacements` gives `name`, in one pass,
+/// so that a value can't bring in another placeholder. An unknown `:name` stays as it is.
+pub(crate) fn replace(message: &str, replacements: &[(&str, &dyn Display)]) -> String {
+    let mut text = String::with_capacity(message.len());
+    let mut rest = message;
+    while let Some(colon) = rest.find(':') {
+        text.push_str(&rest[..colon]);
+        let after = &rest[colon + 1..];
+        let length = after
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(after.len());
+        match replacements.iter().find(|(name, _)| *name == &after[..length]) {
+            Some((_, value)) if length > 0 => {
+                let _ = write!(text, "{value}");
+                rest = &after[length..];
+            }
+            _ => {
+                text.push(':');
+                rest = after;
+            }
+        }
+    }
+    text.push_str(rest);
+    text
+}
+
+/// The locale of the current request, as the panel's `SetLocale` middleware resolved it, or `en`
+/// outside a panel's request.
+pub(crate) fn locale() -> String {
+    laravel::context::get_hidden(LOCALE).unwrap_or_else(|| FALLBACK.to_owned())
+}
+
+pub(crate) fn set_locale(locale: &str) {
+    laravel::context::add_hidden(LOCALE, locale);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn translator() -> Translator {
+        let mut translator = Translator::default();
+        translator.add(
+            "vi",
+            r#"{ "resources.created": "Đã tạo.", "table.pagination.results.other": ":count" }"#,
+        );
+        translator
+    }
+
+    #[test]
+    fn looks_messages_up_in_the_locale_then_in_english() {
+        let translator = translator();
+        assert_eq!(translator.message("vi", "resources.created"), "Đã tạo.");
+        assert_eq!(translator.message("vi", "resources.saved"), "Saved.");
+        assert_eq!(translator.message("en", "resources.created"), "Created.");
+        assert_eq!(translator.message("vi", "no.such.key"), "no.such.key");
+    }
+
+    #[test]
+    fn overrides_english_and_changes_the_version() {
+        let mut translator = Translator::default();
+        let version = translator.version();
+        translator.add("en", r#"{ "resources.created": "Added." }"#);
+        assert_eq!(translator.message("en", "resources.created"), "Added.");
+        assert_ne!(translator.version(), version);
+    }
+
+    #[test]
+    fn negotiates_a_tag_or_its_language() {
+        let mut translator = translator();
+        translator.add("pt_BR", "{}");
+        assert_eq!(translator.negotiate("vi-VN"), Some("vi"));
+        assert_eq!(translator.negotiate("VI"), Some("vi"));
+        assert_eq!(translator.negotiate("pt-br"), Some("pt-BR"));
+        assert_eq!(translator.negotiate("pt_BR"), Some("pt-BR"));
+        assert_eq!(translator.negotiate("fr-FR"), None);
+    }
+
+    #[test]
+    fn a_panel_locale_without_messages_fails_the_boot() {
+        let translator = translator();
+        assert_eq!(translator.panel_locale("vi-VN").ok(), Some("vi"));
+        let error = translator.panel_locale("fr").unwrap_err().to_string();
+        assert!(
+            error.contains("the panel's locale `fr` has no messages: add them with `Panel::translations(\"fr\", ..)`"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn shares_the_locales_messages_over_englishs() {
+        let catalog = translator().catalog("vi");
+        assert_eq!(catalog["resources.created"], "Đã tạo.");
+        assert_eq!(catalog["resources.saved"], "Saved.");
+        assert_eq!(catalog["layout.direction"], "ltr");
+        assert_eq!(catalog.len(), Translator::default().catalog(FALLBACK).len());
+    }
+
+    #[test]
+    #[should_panic(expected = "the `vi` translations name messages that Halogen doesn't have: `resources.creatd`")]
+    fn rejects_a_misspelt_key() {
+        Translator::default().add("vi", r#"{ "resources.creatd": "Đã tạo." }"#);
+    }
+
+    #[test]
+    fn accepts_every_plural_form_of_a_plural_message() {
+        Translator::default().add(
+            "ar",
+            r#"{ "table.pagination.results.few": ":count", "layout.direction": "rtl" }"#,
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "aren't a JSON object of messages")]
+    fn rejects_a_catalog_that_isnt_an_object_of_strings() {
+        Translator::default().add("vi", r#"{ "resources.created": 1 }"#);
+    }
+
+    #[test]
+    #[should_panic(expected = "`v i` isn't a language tag")]
+    fn rejects_a_tag_that_isnt_one() {
+        Translator::default().add("v i", "{}");
+    }
+
+    #[test]
+    fn replaces_placeholders_in_one_pass() {
+        let message = "Deleted :deleted, skipped :skipped: :unknown at 10:30.";
+        assert_eq!(
+            replace(message, &[("deleted", &4), ("skipped", &":deleted")]),
+            "Deleted 4, skipped :deleted: :unknown at 10:30."
+        );
+        assert_eq!(
+            replace("Page :page of :pages", &[("page", &1), ("pages", &3)]),
+            "Page 1 of 3"
+        );
+    }
+
+    #[test]
+    fn every_english_message_is_a_string_and_ltr() {
+        let translator = Translator::default();
+        assert_eq!(translator.message(FALLBACK, "layout.direction"), "ltr");
+        assert!(
+            translator
+                .catalog(FALLBACK)
+                .values()
+                .all(|message| !message.as_str().unwrap_or_default().is_empty())
+        );
+    }
+}

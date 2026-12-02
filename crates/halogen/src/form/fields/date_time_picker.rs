@@ -1,9 +1,13 @@
 use std::marker::PhantomData;
 
+use laravel::time::tz::Offset;
+use laravel::time::{Timestamp, civil};
+use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::form::input::is_date;
-use crate::form::{Field, field};
+use crate::form::{Field, FormValue, field};
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema;
 
@@ -13,25 +17,77 @@ use crate::schema;
 /// to the input, and sends it back as an RFC 3339 string. On a `Date` column, or with
 /// [`without_time`](Self::without_time), it picks a date only and sends it as `YYYY-MM-DD`, which no
 /// time zone shifts. An empty input sends `null`.
-pub struct DateTimePicker<M> {
+///
+/// ```ignore
+/// DateTimePicker::new(Post::published_at).min_date(civil::date(2020, 1, 1))
+/// DatePicker::new(Post::starts_on).default(civil::date(2026, 1, 1))
+/// ```
+pub struct DateTimePicker<M, V> {
     field: Field,
     without_time: bool,
-    model: PhantomData<fn() -> M>,
+    min_date: Option<civil::Date>,
+    max_date: Option<civil::Date>,
+    model: PhantomData<fn() -> (M, V)>,
 }
 
-impl<M> DateTimePicker<M> {
-    pub fn new<C>(column: C) -> Self
+/// A date picker: [`DateTimePicker::new(column).without_time()`](DateTimePicker::without_time), as
+/// Filament names it. It has no builder of its own, so a date picker takes every modifier of a
+/// date and time picker.
+pub enum DatePicker {}
+
+impl DatePicker {
+    #[expect(
+        clippy::new_ret_no_self,
+        reason = "a date picker is a date and time picker without the time"
+    )]
+    pub fn new<M, C>(column: C) -> DateTimePicker<M, C::Value>
     where
         C: ModelColumn<M>,
-        C::Value: DateTime,
+        C::Value: DateTime + FormValue,
     {
+        DateTimePicker::new(column).without_time()
+    }
+}
+
+impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
+    pub fn new<C>(column: C) -> Self
+    where
+        C: ModelColumn<M, Value = V>,
+    {
+        let mut field = Field::new(column.name(), <V as DateTime>::NULLABLE);
+        if V::WITHOUT_TIME {
+            field.rules_mut().add(Rule::date());
+        }
         Self {
-            field: Field::new(column.name(), <C::Value as DateTime>::NULLABLE),
-            without_time: <C::Value as DateTime>::WITHOUT_TIME,
+            field,
+            without_time: V::WITHOUT_TIME,
+            min_date: None,
+            max_date: None,
             model: PhantomData,
         }
     }
 
+    /// Sets the value the create page starts with, which a create also writes when the input leaves
+    /// the field out: a `civil::Date`, or on a `Timestamp` column, a `Timestamp`, or after
+    /// [`without_time`](Self::without_time), a `civil::Date` too. A required column needs one, unless
+    /// the field is required on create.
+    ///
+    /// # Panics
+    ///
+    /// When the value isn't one the column takes, so that the panel fails to boot.
+    #[track_caller]
+    pub fn default<D: Serialize>(mut self, value: D) -> Self {
+        let name = self.field.name();
+        let value = serde_json::to_value(value)
+            .ok()
+            .filter(|value| V::decode(self.field.dehydrate_state(value.clone())).is_some())
+            .unwrap_or_else(|| panic!("the default of the `{name}` picker isn't a value of its column"));
+        self.field.set_default(value);
+        self
+    }
+}
+
+impl<M, V> DateTimePicker<M, V> {
     /// Picks a date only. On a `Timestamp` column, the field writes midnight UTC of the chosen date,
     /// so that the date reads the same in every time zone. A `Date` column picks a date only anyway.
     pub fn without_time(mut self) -> Self {
@@ -42,15 +98,34 @@ impl<M> DateTimePicker<M> {
         self
     }
 
+    /// Rejects dates before `date`. The browser's picker doesn't offer them either. An instant's date
+    /// is its date in UTC, where a date without a time is stored too. Each call adds a bound, so the
+    /// latest of them holds.
+    pub fn min_date(mut self, date: civil::Date) -> Self {
+        self.min_date = self.min_date.max(Some(date));
+        self.field.rules_mut().add(Rule::custom(Bound::Min(date)));
+        self
+    }
+
+    /// Rejects dates after `date`, as [`min_date`](Self::min_date) rejects dates before it. Each call
+    /// adds a bound, so the earliest of them holds.
+    pub fn max_date(mut self, date: civil::Date) -> Self {
+        self.max_date = Some(self.max_date.map_or(date, |max| max.min(date)));
+        self.field.rules_mut().add(Rule::custom(Bound::Max(date)));
+        self
+    }
+
     fn to_builtin(&self) -> schema::DateTimePicker {
         schema::DateTimePicker {
             field: self.field.base(),
             without_time: self.without_time,
+            min_date: self.min_date.map(|date| date.to_string()),
+            max_date: self.max_date.map(|date| date.to_string()),
         }
     }
 }
 
-field!(DateTimePicker);
+field!(DateTimePicker<V>);
 
 /// The instant a `Timestamp` column stores for the date `YYYY-MM-DD`: its midnight in UTC. Any other
 /// value is left for the column to reject.
@@ -61,23 +136,85 @@ fn midnight_utc(value: Value) -> Value {
     }
 }
 
+/// The earliest or latest date a picker accepts. laravel-rust's `after_or_equal` and
+/// `before_or_equal` compare with another field, never with a literal date. Input that is neither a
+/// date nor an instant is left for the column to reject.
+#[derive(Debug, Clone, Copy)]
+enum Bound {
+    Min(civil::Date),
+    Max(civil::Date),
+}
+
+impl ValidationRule for Bound {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        let Some(InputValue::String(text)) = field.value else {
+            return Ok(());
+        };
+        let date = if is_date(text) {
+            text.parse::<civil::Date>().ok()
+        } else {
+            text.parse::<Timestamp>()
+                .ok()
+                .map(|at| Offset::UTC.to_datetime(at).date())
+        };
+        match (*self, date) {
+            (Self::Min(min), Some(date)) if date < min => Err(field.reject(
+                Message::new("The :attribute field must be a date after or equal to :date.")
+                    .with("date", min.to_string()),
+            )),
+            (Self::Max(max), Some(date)) if date > max => Err(field.reject(
+                Message::new("The :attribute field must be a date before or equal to :date.")
+                    .with("date", max.to_string()),
+            )),
+            _ => Ok(()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    use laravel::validation::ValidationError;
     use serde_json::json;
 
     use super::*;
     use crate::form::{Form, FormComponent, Operation};
     use crate::model_column::fixtures::Post;
 
-    fn schema(picker: DateTimePicker<Post>) -> Value {
+    fn schema<V: 'static>(picker: DateTimePicker<Post, V>) -> Value {
         serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap()
+    }
+
+    fn input(value: Value) -> serde_json::Map<String, Value> {
+        let Value::Object(input) = value else { unreachable!() };
+        input
+    }
+
+    /// The errors of `input`, validated without waiting, as rules without the database don't.
+    fn errors(form: &Form<Post>, value: Value) -> Vec<String> {
+        let input = input(value);
+        let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+        let mut validation = pin!(rules.validate(&input));
+        let Poll::Ready(result) = validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
+            panic!("validation waited");
+        };
+        match result {
+            Ok(_) => Vec::new(),
+            Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
+            Err(error) => panic!("validation failed to run: {error:?}"),
+        }
     }
 
     #[test]
     fn a_date_column_picks_a_date_only() {
         let expires = DateTimePicker::new(Post::EXPIRES_ON);
         assert!(expires.without_time && expires.field.is_nullable());
-        assert_eq!(schema(expires)["withoutTime"], json!(true));
+        let expires = schema(expires);
+        assert_eq!(expires["withoutTime"], json!(true));
+        assert_eq!(expires["label"], json!("Expires on"));
+        assert_eq!(expires.get("minDate"), None);
 
         let published = schema(DateTimePicker::new(Post::PUBLISHED_AT));
         assert_eq!(published.get("withoutTime"), None);
@@ -85,36 +222,139 @@ mod tests {
     }
 
     #[test]
-    fn a_timestamp_without_time_writes_midnight_utc() {
-        let form = Form::<Post>::new().components((DateTimePicker::new(Post::PUBLISHED_AT).without_time(),));
+    fn a_date_picker_is_a_date_time_picker_without_time() {
         assert_eq!(
-            schema(DateTimePicker::new(Post::PUBLISHED_AT).without_time())["withoutTime"],
-            json!(true)
+            schema(DatePicker::new(Post::EXPIRES_ON)),
+            schema(DateTimePicker::new(Post::EXPIRES_ON))
         );
-        let Value::Object(input) = json!({ "published_at": "2026-12-02" }) else {
-            unreachable!()
-        };
         assert_eq!(
-            form.dehydrate(Operation::Edit, input, None).unwrap()["published_at"],
+            schema(DatePicker::new(Post::PUBLISHED_AT)),
+            schema(DateTimePicker::new(Post::PUBLISHED_AT).without_time())
+        );
+        assert_eq!(
+            schema(DatePicker::new(Post::PUBLISHED_AT))["component"],
+            "DateTimePicker"
+        );
+    }
+
+    #[test]
+    fn a_timestamp_without_time_writes_midnight_utc() {
+        let form = Form::<Post>::new().components((DatePicker::new(Post::PUBLISHED_AT),));
+        assert_eq!(
+            form.dehydrate(Operation::Edit, input(json!({ "published_at": "2026-12-02" })), None)
+                .unwrap()["published_at"],
             json!("2026-12-02T00:00:00Z")
         );
         for kept in [json!(null), json!("2026-12-02T10:00:00Z"), json!("soon")] {
-            let Value::Object(input) = json!({ "published_at": kept.clone() }) else {
-                unreachable!()
-            };
             assert_eq!(
-                form.dehydrate(Operation::Edit, input, None).unwrap()["published_at"],
+                form.dehydrate(Operation::Edit, input(json!({ "published_at": kept.clone() })), None)
+                    .unwrap()["published_at"],
                 kept
             );
         }
 
-        let Value::Object(input) = json!({ "expires_on": "2026-12-02" }) else {
-            unreachable!()
-        };
-        let dates = Form::<Post>::new().components((DateTimePicker::new(Post::EXPIRES_ON).without_time(),));
+        let dates = Form::<Post>::new().components((DatePicker::new(Post::EXPIRES_ON),));
         assert_eq!(
-            dates.dehydrate(Operation::Edit, input, None).unwrap()["expires_on"],
+            dates
+                .dehydrate(Operation::Edit, input(json!({ "expires_on": "2026-12-02" })), None)
+                .unwrap()["expires_on"],
             json!("2026-12-02")
+        );
+    }
+
+    #[test]
+    fn a_default_is_a_value_of_the_column() {
+        let on = civil::date(2026, 6, 1);
+        assert_eq!(
+            schema(DatePicker::new(Post::EXPIRES_ON).default(on))["default"],
+            json!("2026-06-01")
+        );
+        assert_eq!(
+            schema(DatePicker::new(Post::PUBLISHED_AT).default(on))["default"],
+            json!("2026-06-01")
+        );
+        let at: Timestamp = "2026-06-01T10:30:00Z".parse().unwrap();
+        assert_eq!(
+            schema(DateTimePicker::new(Post::PUBLISHED_AT).default(at))["default"],
+            json!("2026-06-01T10:30:00Z")
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the default of the `expires_on` picker isn't a value of its column")]
+    fn a_date_column_takes_no_instant() {
+        let at: Timestamp = "2026-06-01T10:30:00Z".parse().unwrap();
+        let _ = DatePicker::new(Post::EXPIRES_ON).default(at);
+    }
+
+    #[test]
+    #[should_panic(expected = "the default of the `published_at` picker isn't a value of its column")]
+    fn a_timestamp_with_time_takes_no_date() {
+        let _ = DateTimePicker::new(Post::PUBLISHED_AT).default(civil::date(2026, 6, 1));
+    }
+
+    #[test]
+    fn bounds_hint_the_strictest_dates() {
+        let picker = DatePicker::new(Post::EXPIRES_ON)
+            .min_date(civil::date(2026, 1, 1))
+            .min_date(civil::date(2025, 1, 1))
+            .max_date(civil::date(2026, 12, 31))
+            .max_date(civil::date(2027, 6, 30));
+        let picker = schema(picker);
+        assert_eq!(picker["minDate"], json!("2026-01-01"));
+        assert_eq!(picker["maxDate"], json!("2026-12-31"));
+    }
+
+    #[test]
+    fn dates_are_validated_within_the_bounds() {
+        let form = Form::<Post>::new().components((DatePicker::new(Post::EXPIRES_ON)
+            .label("Expiry")
+            .min_date(civil::date(2026, 1, 1))
+            .max_date(civil::date(2026, 12, 31)),));
+        for valid in [json!("2026-01-01"), json!("2026-12-31"), json!(null)] {
+            assert_eq!(errors(&form, json!({ "expires_on": valid })), Vec::<String>::new());
+        }
+        assert_eq!(
+            errors(&form, json!({ "expires_on": "2025-12-31" })),
+            ["The expiry field must be a date after or equal to 2026-01-01."]
+        );
+        assert_eq!(
+            errors(&form, json!({ "expires_on": "2027-01-01" })),
+            ["The expiry field must be a date before or equal to 2026-12-31."]
+        );
+        for invalid in ["2026-02-30", "2026-06-01T00:00:00Z", "01/06/2026"] {
+            assert_eq!(
+                errors(&form, json!({ "expires_on": invalid })),
+                ["The expiry field must be a valid date."],
+                "{invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn instants_are_bounded_by_their_date_in_utc() {
+        let form = Form::<Post>::new().components((DateTimePicker::new(Post::PUBLISHED_AT)
+            .min_date(civil::date(2026, 1, 1))
+            .max_date(civil::date(2026, 12, 31)),));
+        for valid in [
+            "2026-01-01T00:00:00Z",
+            "2026-01-01T07:00:00+07:00",
+            "2026-12-31T23:59:59Z",
+            "2027-01-01T06:00:00+07:00",
+        ] {
+            assert_eq!(
+                errors(&form, json!({ "published_at": valid })),
+                Vec::<String>::new(),
+                "{valid}"
+            );
+        }
+        assert_eq!(
+            errors(&form, json!({ "published_at": "2026-01-01T06:59:59+07:00" })),
+            ["The published at field must be a date after or equal to 2026-01-01."]
+        );
+        assert_eq!(
+            errors(&form, json!({ "published_at": "2027-01-01T00:00:00Z" })),
+            ["The published at field must be a date before or equal to 2026-12-31."]
         );
     }
 }

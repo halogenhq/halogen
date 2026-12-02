@@ -16,6 +16,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { descriptionId, errorId } from '@/lib/form-store';
+import { useTranslator } from '@/lib/i18n';
 import type { FieldProps, Select, SelectOption } from '@/types';
 
 /**
@@ -188,6 +189,7 @@ function SearchableSingle({ choice, value, onChange }: SingleProps) {
 }
 
 function SearchableMultiple({ choice, value, onChange }: ListProps) {
+    const t = useTranslator();
     const anchor = useComboboxAnchor();
 
     return (
@@ -205,7 +207,10 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
                 <ComboboxValue>
                     {(chosen: SelectOption[]) =>
                         chosen.map((option) => (
-                            <ComboboxChip key={option.value} removeLabel={`Remove ${option.label}`}>
+                            <ComboboxChip
+                                key={option.value}
+                                removeLabel={t('forms.fields.select.remove', { label: option.label })}
+                            >
                                 {option.label}
                             </ComboboxChip>
                         ))
@@ -238,6 +243,7 @@ function RelationshipSingle({ choice, value, onChange, label, url }: SingleProps
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
     const [search, setSearch] = useState<string | null>(null);
+    const t = useTranslator();
 
     useEffect(() => {
         if (search === null) return;
@@ -291,8 +297,12 @@ function RelationshipSingle({ choice, value, onChange, label, url }: SingleProps
                 if (details.reason === 'input-change' || details.reason === 'input-clear') setSearch(text);
             }}
         >
-            <SearchInput choice={choice} placeholder={choice.placeholder ?? 'Search…'} />
-            <Options empty={loading ? 'Searching…' : failed ? "The options couldn't be loaded." : undefined} />
+            <SearchInput choice={choice} placeholder={choice.placeholder ?? t('forms.fields.select.search')} />
+            <Options
+                empty={
+                    loading ? t('forms.fields.select.searching') : failed ? t('forms.fields.select.failed') : undefined
+                }
+            />
         </Combobox>
     );
 }
@@ -327,9 +337,10 @@ function SearchInput({ choice, placeholder = choice.placeholder }: { choice: Cho
 }
 
 function Options({ anchor, empty }: { anchor?: RefObject<HTMLDivElement | null>; empty?: string }) {
+    const t = useTranslator();
     return (
         <ComboboxContent anchor={anchor}>
-            <ComboboxEmpty>{empty ?? 'No options found.'}</ComboboxEmpty>
+            <ComboboxEmpty>{empty ?? t('forms.fields.select.empty')}</ComboboxEmpty>
             <ComboboxList>
                 {(option: SelectOption) => (
                     <ComboboxItem key={option.value} value={option}>

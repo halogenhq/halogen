@@ -162,7 +162,7 @@ impl PostResource {
 
 A few things happen here:
 
-- `Select::relationship(Post::user_id, User::name)` lists users by name, searches them as you type, and checks that the chosen user exists. Its options come from the panel's `UserResource`, so only users whose `UserPolicy::view_any` allows it see them.
+- `Select::relationship(Post::user_id, User::name)` lists users by name, searches them as you type, and checks that the chosen user exists. Its options come from the panel's `UserResource`, so only users whose `UserPolicy::view_any` allows it see them. A create or save may only choose a user that `UserResource` reaches, within its `query` scope when it has one: any other is a field error.
 - `hidden_on(Operation::Edit)` hides the author on the edit page. A hidden field is neither validated nor written there, so an edit can't change a post's author.
 - `Select::new(Post::status).options(STATUSES)` allows only those values, on the server as well as in the browser. `options` panics at boot if a value doesn't fit the column's type, so a typo fails fast.
 - `Textarea::new(Post::body)` writes `NULL` when it's left empty, because `body` is an `Option<String>`.
@@ -212,6 +212,8 @@ Add the list page to the resource:
 Only `title` is searchable and only `title` and `created_at` are sortable: the list endpoint ignores a search or sort on any other column, whatever the URL says. A `TernaryFilter` on a `bool` filters on its value, and on any other nullable column, such as `published_at`, on whether it is set. The filters' state lives in the URL, as in `/admin/posts?filter[published]=1&sort=-created_at`, so a filtered list can be bookmarked and shared.
 
 For a table that grows large, add `.cursor_paginate()` after `.filters(..)`. It pages with previous and next only, after a cursor, so deep pages stay fast and the table is never counted. A cursor can't point past a `NULL`, so in a cursor-paginated table only make columns that never hold `NULL` sortable.
+
+`.default_sort(Post::created_at, SortDirection::Desc)` sorts a list whose URL asks for no sort, and the header shows its arrow. Each row links to the post's edit page, or to its View page for a user who may only view it, and prefetches that page as the pointer passes over it. Link rows elsewhere with `.record_url(|post: &Post| format!("/blog/{}", post.slug))`, which accepts only relative and `http(s)` URLs, or not at all with `.without_record_url()`. The create page offers "Create & create another", which saves and returns to a blank form; `.without_create_another()` leaves it out. Elsewhere in your app, `PostResource::url(ResourcePage::Edit(&post.id))` gives a page's URL, with the key typed as the post's route key.
 
 ## Registering the resource
 

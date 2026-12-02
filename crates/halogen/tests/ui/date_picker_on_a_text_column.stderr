@@ -1,0 +1,30 @@
+error[E0277]: a date component can't show a column of type `String`
+ --> tests/ui/date_picker_on_a_text_column.rs:8:61
+  |
+8 |     let _ = Form::<Post>::new().components([DatePicker::new(Post::title)]);
+  |                                             --------------- ^^^^^^^^^^^ this column isn't a `Timestamp` or a `Date`
+  |                                             |
+  |                                             required by a bound introduced by this call
+  |
+  = help: the trait `DateTime` is not implemented for `String`
+  = note: date components take a `Timestamp` or `civil::Date` column, or an `Option` of one
+help: the following other types implement trait `DateTime`
+ --> src/model_column.rs
+  |
+  | impl DateTime for Timestamp {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::timestamp::Timestamp`
+...
+  | impl DateTime for civil::Date {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::date::Date`
+...
+  | impl<T: DateTime> DateTime for Option<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+note: required by a bound in `DatePicker::new`
+ --> src/form/fields/date_time_picker.rs
+  |
+  | impl DatePicker {
+...
+  |     pub fn new<M, C>(column: C) -> DateTimePicker<M, C::Value>
+...
+  |         C::Value: DateTime + FormValue,
+  |                   ^^^^^^^^ required by this bound in `DatePicker::new`

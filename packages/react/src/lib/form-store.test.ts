@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
     initialValue,
     initialValues,
+    mergeConflict,
     numberValue,
     resolveForm,
     shownFields,
     textValue,
-    UNSETTLED,
 } from '@/lib/form-store';
 import type { AnyComponent, FieldBase, FieldComponent } from '@/types';
 
@@ -35,8 +35,9 @@ describe('initialValue', () => {
         ['a switch', field('Toggle'), true, true],
         ['no switch', field('Toggle'), null, false],
         ['no checkbox', field('Checkbox'), undefined, false],
-        ['a date', field('DatePicker'), '2026-12-02T00:00:00Z', '2026-12-02'],
-        ['no date', field('DatePicker'), '', null],
+        ['a date', field('DateTimePicker', { withoutTime: true }), '2026-12-02', '2026-12-02'],
+        ['no date', field('DateTimePicker', { withoutTime: true }), '', null],
+        ['a boolean radio choice', field('Radio', { boolean: true }), false, false],
         ['an instant', field('DateTimePicker'), '2026-12-02T10:30:00.123456Z', '2026-12-02T10:30:00.123456Z'],
         ['no instant', field('DateTimePicker'), undefined, null],
         ['a hidden value', field('Hidden'), { a: [1] }, { a: [1] }],
@@ -87,7 +88,6 @@ describe('resolveForm', () => {
         const { unsettled, values } = resolveForm(cycle, { a: 'x' });
         expect(unsettled).toEqual(['a']);
         expect(values).toEqual({});
-        expect(UNSETTLED).toMatch(/never settle/);
     });
 });
 
@@ -129,5 +129,38 @@ describe('shownFields', () => {
         ];
         expect(shownFields(components, 'create').map(({ name }) => name)).toEqual(['title', 'password', 'published']);
         expect(shownFields(components, 'edit').map(({ name }) => name)).toEqual(['title', 'published']);
+    });
+});
+
+describe('mergeConflict', () => {
+    const fields = [
+        field('TextInput', { name: 'title' }),
+        field('Textarea', { name: 'body', nullable: true }),
+        field('Toggle', { name: 'published' }),
+        field('TextInput', { name: 'password', type: 'password' }),
+    ];
+    const base = { title: 'Hello', body: 'Text', published: false, password: '' };
+
+    it('adopts their changes to the fields this form left alone, with no conflict', () => {
+        const mine = { ...base, body: 'My text', password: 'a new one' };
+        const theirs = { id: 1, title: 'Their title', body: 'Text', published: true };
+        expect(mergeConflict(fields, base, mine, theirs)).toEqual({
+            base: { title: 'Their title', body: 'Text', published: true, password: '' },
+            values: { title: 'Their title', body: 'My text', published: true, password: 'a new one' },
+            conflicts: [],
+        });
+    });
+
+    it("keeps this form's value of a field that both changed, and lists the conflict", () => {
+        const mine = { ...base, title: 'My title' };
+        const theirs = { title: 'Their title', body: null, published: false };
+        const merge = mergeConflict(fields, base, mine, theirs);
+        expect(merge.values).toEqual({ ...base, title: 'My title', body: null });
+        expect(merge.conflicts).toEqual([{ field: fields[0], mine: 'My title', theirs: 'Their title' }]);
+    });
+
+    it('sees no conflict where both made the same change', () => {
+        const mine = { ...base, published: true };
+        expect(mergeConflict(fields, base, mine, { ...base, published: true }).conflicts).toEqual([]);
     });
 });

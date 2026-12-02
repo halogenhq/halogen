@@ -8,7 +8,10 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use sqlx::types::Json;
 
+use super::rules::attribute;
 use super::{Form, Operation};
+use crate::Resource;
+use crate::table::option_text;
 
 /// A column type that a form field can write, and the type its JSON input decodes into, which the
 /// model's setter for the column accepts.
@@ -244,6 +247,46 @@ impl FormInput {
             .validate(&input)
             .await?;
         Ok(Self::new(input, &form.writable(operation)))
+    }
+
+    /// Checks that each relationship select that the input writes chooses a record that the
+    /// related model's resource gives `user`, in its query scope. `relationships` names each
+    /// select's column with its related model's title column, and `related` the resources of the
+    /// related models, by column. A select without a resource in `related`, a null value, and on an
+    /// update, the value that `record` already holds, aren't checked.
+    ///
+    /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
+    /// the field.
+    pub async fn check_relationships<M: 'static, U: 'static>(
+        &self,
+        form: &Form<M>,
+        user: &U,
+        relationships: &[(&'static str, &'static str)],
+        related: &[(&str, &dyn Resource<U>)],
+        record: Option<&Map<String, Value>>,
+    ) -> laravel::Result<()> {
+        let mut errors = InvalidInput::new();
+        for &(field, title) in relationships {
+            let (Some((_, resource)), Some(value)) = (
+                related.iter().find(|(column, _)| *column == field),
+                self.values.get(field).filter(|value| !value.is_null()),
+            ) else {
+                continue;
+            };
+            let current = record.and_then(|record| record.get(field)).and_then(option_text);
+            if current.is_some_and(|current| option_text(value) == Some(current)) {
+                continue;
+            }
+            if resource.record_option(user, title, value).await?.is_none() {
+                let label = form
+                    .fields()
+                    .find(|candidate| candidate.name() == field)
+                    .map(|field| field.label());
+                let label = attribute(&label.unwrap_or_default());
+                errors.add(field, format!("The selected {label} is invalid."));
+            }
+        }
+        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 
     /// The decoded value of `field`. `None` when it wasn't sent, or when it doesn't decode, which

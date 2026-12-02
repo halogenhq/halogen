@@ -1,0 +1,1 @@
+function e(e){return`halogen:${e}`}function t(t,n){return`${e(t)}:${n}`}function n(t,n,r=window.location.href){let i=new URL(n,r);if(i.origin!==new URL(r).origin||!i.pathname.startsWith(`${t}/`))return[];let[a]=i.pathname.slice(t.length+1).split(`/`);return a?[e(a)]:[]}export{t as n,e as r,n as t};
