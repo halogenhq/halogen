@@ -31,6 +31,10 @@ pub struct Post {
     #[default]
     pub visibility: String,
     pub starts_on: Option<civil::Date>,
+    /// Where the post was written: `panel` when in the admin panel, through its hidden field, and
+    /// `import` otherwise.
+    #[default]
+    pub source: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

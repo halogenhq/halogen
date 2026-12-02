@@ -1,4 +1,6 @@
-use halogen::form::{Checkbox, DateTimePicker, Form, NumberInput, Operation, Radio, Select, TextInput, Textarea, Toggle};
+use halogen::form::{
+    Checkbox, DateTimePicker, Form, Hidden, NumberInput, Operation, Placeholder, Radio, Select, TextInput, Textarea, Toggle,
+};
 use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
 
@@ -47,6 +49,10 @@ impl PostResource {
                 .default("public")
                 .inline(),
             halogen::form::DatePicker::new(Post::starts_on).min_date(laravel::time::civil::date(2020, 1, 1)),
+            Hidden::new(Post::source).default("panel"),
+            Placeholder::new("created_at")
+                .label("Created")
+                .hidden_on(Operation::Create),
         ))
     }
 
