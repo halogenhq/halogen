@@ -91,7 +91,7 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3 | R4, P22, S5 | todo |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3 | P22, R4 | todo |
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3 | R2, R4 | todo |
-| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3 | R2 | in progress |
+| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3 | R2 | review |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4 | M3 | todo |
 | P13 | Database notifications | M4 | M3 | todo |
 | P14 | Auth pages: password reset, email verification, profile | M4 | M3 | todo |
