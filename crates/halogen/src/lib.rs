@@ -15,8 +15,8 @@ pub use halogen_schema as schema;
 pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Ternary, Text};
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
-    Abilities, BoxAbility, BoxFuture, BoxRecordAbility, EditRecord, IndexRecords, Labels, Resource, TableQuery,
-    decode_key, edit_attributes, index_attributes, parse_key, project,
+    Abilities, BoxFuture, EditRecord, IndexRecords, Labels, Resource, TableQuery, decode_key, edit_attributes,
+    index_attributes, parse_key, project,
 };
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
