@@ -2,22 +2,23 @@
 
 mod expr;
 mod field;
-pub mod fields;
+mod fields;
 mod input;
-pub mod layouts;
-pub mod rules;
+mod layouts;
+mod rules;
 
 pub use expr::{Condition, FieldRef, field};
 pub use field::Field;
 pub(crate) use field::field;
 pub use fields::checkbox::Checkbox;
-pub use fields::date_picker::DatePicker;
+pub use fields::date_picker::{CalendarDate, DatePicker};
 pub use fields::date_time_picker::DateTimePicker;
 pub use fields::hidden::Hidden;
 pub use fields::number_input::NumberInput;
-pub use fields::password::Password;
+pub use fields::password::{Hashed, Password};
 pub use fields::placeholder::Placeholder;
 pub use fields::radio::Radio;
+pub use fields::relation::{OPTIONS_LIMIT, option_of};
 pub use fields::select::Select;
 pub use fields::text_input::TextInput;
 pub use fields::textarea::Textarea;
@@ -25,6 +26,7 @@ pub use fields::toggle::Toggle;
 pub use input::{FormInput, FormValue, List};
 pub use layouts::grid::Grid;
 pub use layouts::section::Section;
+pub use rules::SchemaError;
 use serde_json::{Map, Value};
 
 use crate::schema;

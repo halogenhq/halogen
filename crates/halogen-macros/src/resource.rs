@@ -162,7 +162,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 let records = #related::query()
                     .when_some(search, |query, term| query.filter(title.contains(term)))
                     .order_by(title.asc())
-                    .limit(::halogen::form::fields::relation::OPTIONS_LIMIT)
+                    .limit(::halogen::form::OPTIONS_LIMIT)
                     .get()
                     .await?;
                 let key = <#related as ::laravel::model::Model>::META.key.name();
@@ -170,7 +170,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     .iter()
                     .map(|record| {
                         let record = ::halogen::json::to_value(record)?;
-                        ::core::result::Result::Ok(::halogen::form::fields::relation::option_of(
+                        ::core::result::Result::Ok(::halogen::form::option_of(
                             &record,
                             key,
                             ::laravel::model::Column::name(&title),
@@ -193,7 +193,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 };
                 let key = <#related as ::laravel::model::Model>::META.key.name();
                 return ::core::result::Result::Ok(::core::option::Option::Some(
-                    ::halogen::form::fields::relation::option_of(
+                    ::halogen::form::option_of(
                         &::halogen::json::to_value(&record)?,
                         key,
                         ::laravel::model::Column::name(&#related::#title),

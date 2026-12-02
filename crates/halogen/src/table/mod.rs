@@ -1,9 +1,9 @@
 //! The list page of a resource, built from columns and filters bound to typed model columns.
 
 mod column;
-pub mod columns;
+mod columns;
 mod filter;
-pub mod filters;
+mod filters;
 mod pagination;
 
 pub use column::Column;

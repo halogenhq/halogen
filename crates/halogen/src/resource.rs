@@ -35,7 +35,7 @@ pub trait Resource<U>: Send + Sync + 'static {
     fn relationships(&self) -> Vec<(&'static str, TypeId)>;
 
     /// The options of the relationship select on `field`: at most
-    /// [`OPTIONS_LIMIT`](crate::form::fields::relation::OPTIONS_LIMIT) related records whose title
+    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) related records whose title
     /// contains `search`, ordered by title. None when `field` isn't a relationship select.
     fn relationship_options<'a>(
         &'a self,
