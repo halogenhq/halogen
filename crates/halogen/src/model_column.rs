@@ -116,6 +116,42 @@ impl<T: DateTime> DateTime for Option<T> {
     const WITHOUT_TIME: bool = T::WITHOUT_TIME;
 }
 
+/// A column type that `NumberInput` can edit: an integer or a float, or an `Option` of one.
+#[diagnostic::on_unimplemented(
+    message = "a number field can't edit a column of type `{Self}`",
+    label = "this column isn't a number",
+    note = "`NumberInput` takes an `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of one"
+)]
+pub trait Numeric {
+    /// The column's number type, without its `Option`, which bounds and defaults are written in.
+    type Number: Copy + Into<laravel::validation::Number> + Into<serde_json::Value> + 'static;
+
+    /// Whether the column takes `null`.
+    const NULLABLE: bool;
+
+    /// Whether the column holds whole numbers only.
+    const INTEGER: bool;
+}
+
+macro_rules! numeric {
+    ($integer:literal: $($ty:ty),*) => {
+        $(impl Numeric for $ty {
+            type Number = $ty;
+            const NULLABLE: bool = false;
+            const INTEGER: bool = $integer;
+        })*
+    };
+}
+
+numeric!(true: i16, i32, i64);
+numeric!(false: f32, f64);
+
+impl<T: Numeric> Numeric for Option<T> {
+    type Number = T::Number;
+    const NULLABLE: bool = true;
+    const INTEGER: bool = T::INTEGER;
+}
+
 /// A column type that `TernaryFilter` can split three ways: a `bool` or `Option<bool>` on its value,
 /// or any other nullable column, whose "true" means "not null".
 #[diagnostic::on_unimplemented(

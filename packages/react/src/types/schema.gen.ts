@@ -38,7 +38,7 @@ export type Operation = "create" | "edit";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "NumberInput" } & NumberInput;
 
 /**
  * The props every built-in field has.
@@ -321,6 +321,55 @@ export type DateTimePicker = {
  * shifts.
  */
 withoutTime?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
+
+/**
+ * A number input. The wire carries the value as a JSON number, or `null` for an empty input.
+ */
+export type NumberInput = {
+/**
+ * Whether the column takes `null`, which the renderer sends for an empty input.
+ */
+nullable?: boolean,
+/**
+ * Whether the value must be a whole number. The input then steps by 1 unless `step` says otherwise.
+ */
+integer?: boolean, min?: number, max?: number,
+/**
+ * The interval the input's arrows step by. Without it, a decimal input takes any value.
+ */
+step?: number,
 /**
  * The column the field writes, which is also the input's key.
  */
