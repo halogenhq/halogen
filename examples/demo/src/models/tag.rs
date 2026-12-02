@@ -35,8 +35,10 @@ impl TagPolicy {
         true
     }
 
-    pub fn update(_user: &User, _tag: &Tag) -> bool {
-        true
+    /// `@tag-readers.test` users list the tags but don't change them, nor attach them to a post or
+    /// detach them from it in its Tags tab.
+    pub fn update(user: &User, _tag: &Tag) -> bool {
+        !user.email.ends_with("@tag-readers.test")
     }
 
     pub fn delete(_user: &User, _tag: &Tag) -> bool {

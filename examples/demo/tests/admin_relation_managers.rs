@@ -384,3 +384,50 @@ async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Res
         .assert_status(403);
     Ok(())
 }
+
+#[laravel::test]
+async fn a_tag_the_user_may_not_update_is_neither_attached_nor_detached(app: Application) -> laravel::Result<()> {
+    let author = user("tess@tag-readers.test").await?;
+    let post = post(&author, "Tagged").await?;
+    let rust = Tag::create().name("Rust").await?;
+    let laravel = Tag::create().name("Laravel").await?;
+    post.tags().attach([&rust]).await?;
+    let tags = app
+        .halogen::<User>()
+        .relation_manager::<PostResource, TagsRelationManager>(post.id);
+    let from = tags.page_url();
+
+    // The row offers neither Edit nor Detach, which the tag policy's `update` denies.
+    let page = tags.page().acting_as(&author).await.assert_halogen();
+    let states = page
+        .prop(&format!("{}.recordActions", tags.prop()))
+        .expect("the rows' actions");
+    assert_eq!(states[rust.id.to_string()], json!({}));
+
+    let events = event::fake();
+    tags.call_action::<DetachAction>(rust.id)
+        .acting_as(&author)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "This action is unauthorized.");
+    tags.link::<AttachAction>([laravel.id])
+        .acting_as(&author)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "This action is unauthorized.");
+    let linked: Vec<String> = post
+        .tags()
+        .query()
+        .get()
+        .await?
+        .into_iter()
+        .map(|tag| tag.name)
+        .collect();
+    assert_eq!(linked, ["Rust"], "the join table is unchanged");
+    events.assert_not_dispatched::<ActionRan>();
+    Ok(())
+}

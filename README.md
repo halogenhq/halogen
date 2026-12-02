@@ -227,7 +227,7 @@ fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>
 
 The manager's records are the user's posts that `PostResource` gives the panel user, under its `query` scope and its policy, so the panel needs a resource of the related model. The user's own `update` authorizes the tab on the edit page, where a post created through the manager is the user's. On the View page, the managers only show their records. Each tab's table loads when the tab first shows; `managers.add_with::<PostsRelationManager>(RelationManager::eager)` sends it with the page.
 
-The rows offer Edit and Delete, and the header New, unless the manager lists its own: `fn header_actions(actions: HeaderActions) -> HeaderActions` takes `CreateAction`, and for a `#[belongs_to_many]` relation `AttachAction`, and `fn record_actions(actions: RecordActions) -> RecordActions` takes `EditAction`, `DeleteAction` and `DetachAction`. A manager with `foreign_key = Post::reviewer_id` can also `AssociateAction` existing records and `DissociateAction` them, which needs a nullable foreign key.
+The rows offer Edit and Delete, and the header New, unless the manager lists its own: `fn header_actions(actions: HeaderActions) -> HeaderActions` takes `CreateAction`, and for a `#[belongs_to_many]` relation `AttachAction`, and `fn record_actions(actions: RecordActions) -> RecordActions` takes `EditAction`, `DeleteAction` and `DetachAction`. A manager with `foreign_key = Post::reviewer_id` can also `AssociateAction` existing records and `DissociateAction` them, which needs a nullable foreign key. Editing, attaching, detaching, associating and dissociating a record each need the related policy's `update` on it.
 
 ## Running the panel
 

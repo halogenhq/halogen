@@ -369,12 +369,14 @@ pub trait ManagerRecordAction {
 pub struct CreateAction;
 
 /// Attaches existing records to the owner from a relation manager's header, through its
-/// `#[belongs_to_many]` relation's join table: a modal searches the related resource's records that
-/// the owner has none of yet, by the manager's `record_title_attribute`.
+/// `#[belongs_to_many]` relation's join table, for the users whom the related policy's `update`
+/// allows on each record. A modal searches the related resource's records that the owner has none of
+/// yet, by the manager's `record_title_attribute`.
 pub struct AttachAction;
 
 /// Detaches a record from the owner, after the user confirms, by deleting its row of the
-/// `#[belongs_to_many]` relation's join table. The record itself stays.
+/// `#[belongs_to_many]` relation's join table, for the users whom the related policy's `update`
+/// allows. The record itself stays.
 pub struct DetachAction;
 
 /// Associates existing records with the owner from a relation manager's header, by setting their

@@ -405,9 +405,14 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         }
     });
     let link_arms = {
-        let attach = uses.attach.map(
-            |_| quote!(::halogen::relation_manager::ManagerAction::Attach => attach(scope.owner, &record).await?,),
-        );
+        let attach = uses.attach.map(|_| {
+            quote! {
+                ::halogen::relation_manager::ManagerAction::Attach => {
+                    allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                    attach(scope.owner, &record).await?;
+                }
+            }
+        });
         let associate = uses.associate.map(|_| {
             quote! {
                 ::halogen::relation_manager::ManagerAction::Associate => {
@@ -508,6 +513,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
     let detach_arm = uses.detach.map(|_| {
         quote! {
             ::halogen::relation_manager::ManagerAction::Detach => {
+                allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                 detach(scope.owner, &record).await?;
                 ran(scope, user, action, &record, &record).await?;
             }
@@ -745,6 +751,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             for action in resource.record_actions.iter() {
                 let allowed = match action {
                     ::halogen::relation_manager::ManagerAction::Edit
+                    | ::halogen::relation_manager::ManagerAction::Detach
                     | ::halogen::relation_manager::ManagerAction::Dissociate => {
                         allows(scope, user, model, ::halogen::RecordAbility::Update).await?.allowed()
                     }
