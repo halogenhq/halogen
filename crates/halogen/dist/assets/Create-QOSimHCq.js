@@ -1,0 +1,1 @@
+import{t as e}from"./resource-form-C8uYx3rg.js";import{b as t}from"./app-Dmm9r9zl.js";var n=t();function r({resource:t}){return(0,n.jsx)(e,{resource:t})}r.layout=({resource:e,panel:t})=>({title:`Create ${e.modelLabel.replace(/(^|\s)\S/g,e=>e.toUpperCase())}`,breadcrumbs:[{title:e.navigationLabel,href:`${t.path}/${e.slug}`},{title:`Create`}]});export{r as default};

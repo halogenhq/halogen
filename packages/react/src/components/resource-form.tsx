@@ -35,7 +35,12 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
             className="max-w-2xl rounded-lg border bg-card p-6"
         >
             <FieldGroup>
-                <FormRenderer store={store} resourceUrl={base} optionLabels={optionLabels} />
+                <FormRenderer
+                    store={store}
+                    resourceUrl={base}
+                    optionLabels={optionLabels}
+                    columns={resource.form.columns}
+                />
                 <div className="flex gap-2">
                     <Button type="submit" disabled={store.processing}>
                         {record ? 'Save changes' : 'Create'}

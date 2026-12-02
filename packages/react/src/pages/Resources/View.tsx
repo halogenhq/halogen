@@ -19,7 +19,12 @@ export default function View({ resource, record, optionLabels }: Props) {
     const store = useFormStore(resource.form.components, 'view', record);
     return (
         <div className="max-w-2xl rounded-lg border bg-card p-6">
-            <FormRenderer store={store} resourceUrl={`${panel.path}/${resource.slug}`} optionLabels={optionLabels} />
+            <FormRenderer
+                store={store}
+                resourceUrl={`${panel.path}/${resource.slug}`}
+                optionLabels={optionLabels}
+                columns={resource.form.columns}
+            />
         </div>
     );
 }
