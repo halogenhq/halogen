@@ -2,6 +2,7 @@ import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core'
 import { useForm } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveFields, type FieldState } from '@/lib/expr';
+import { useTranslator } from '@/lib/i18n';
 import {
     isBuiltin,
     isEntry,
@@ -50,9 +51,6 @@ export type FieldConflict = { field: FieldComponent; mine: FormDataConvertible; 
 
 type Submission = { method: 'post' | 'patch'; url: string; options?: UseFormSubmitOptions };
 
-/** The error of a field whose conditions never settle, which the form then leaves out, as the server rejects it. */
-export const UNSETTLED = "This field's conditions never settle.";
-
 /**
  * The form store of `operation`'s page over `components`, starting from `record` or the fields' defaults.
  *
@@ -67,6 +65,7 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
     const form = useForm<Record<string, any>>(initialValues(fields, record));
     const { data, errors, isDirty, processing, setData, transform } = form;
     const { states, unsettled } = useMemo(() => resolveForm(fields, data), [fields, data]);
+    const t = useTranslator();
     // The form's defaults, which Inertia doesn't expose, and the version of the record they are the values of.
     const base = useRef<FormStoreValues>(data);
     const version = useRef(record?.version as Conflict['version'] | undefined);
@@ -130,7 +129,8 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
         fields,
         values: data,
         states,
-        errors: { ...Object.fromEntries(unsettled.map((name) => [name, UNSETTLED])), ...errors },
+        // A field whose conditions never settle is left out, as the server rejects it.
+        errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
         isDirty,
         processing,
         // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.

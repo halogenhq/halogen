@@ -47,7 +47,7 @@ pub async fn login<U: PanelUser>(
         _ => {
             rate_limit::hit(&key, LOGIN_LIMIT).await?;
             return Err(InvalidInput::new()
-                .with(U::LOGIN_FIELD, "These credentials do not match our records.")
+                .with(U::LOGIN_FIELD, panel.trans("auth.login.failed", &[]))
                 .into());
         }
     };

@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
 import { Button } from '@/components/ui/button';
+import { translator } from '@/lib/i18n';
 import type { LayoutProps, RecordAbilities, RecordUrls, Records, Resource, SharedData, TableQuery } from '@/types';
 
 type Props = {
@@ -17,12 +18,15 @@ export default function Index({ resource, records, can, recordUrls, query }: Pro
     return <DataTable resource={resource} records={records} can={can} recordUrls={recordUrls} query={query} />;
 }
 
-Index.layout = ({ resource, canCreate, panel }: Props & SharedData): LayoutProps => ({
-    title: resource.navigationLabel,
-    actions: canCreate && (
-        <Button render={<Link href={`${panel.path}/${resource.slug}/create`} />}>
-            <PlusIcon />
-            New {resource.modelLabel}
-        </Button>
-    ),
-});
+Index.layout = (props: Props & SharedData): LayoutProps => {
+    const { resource, canCreate, panel } = props;
+    return {
+        title: resource.navigationLabel,
+        actions: canCreate && (
+            <Button render={<Link href={`${panel.path}/${resource.slug}/create`} />}>
+                <PlusIcon />
+                {translator(props)('resources.actions.new', { label: resource.modelLabel })}
+            </Button>
+        ),
+    };
+};

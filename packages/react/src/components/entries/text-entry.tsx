@@ -1,4 +1,5 @@
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
+import { useTranslator, type Translator } from '@/lib/i18n';
 import type { TextEntry } from '@/types';
 
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -9,7 +10,7 @@ const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
  */
 export function TextEntryView({ component, value }: { component: TextEntry; value: unknown }) {
     const { name, label, helperText, placeholder } = component;
-    const text = display(value);
+    const text = display(value, useTranslator());
 
     return (
         <Field role="group" aria-labelledby={`${name}-label`}>
@@ -23,10 +24,12 @@ export function TextEntryView({ component, value }: { component: TextEntry; valu
 }
 
 /** The text of `value`, or `undefined` when it has none. */
-function display(value: unknown): string | undefined {
+function display(value: unknown, t: Translator): string | undefined {
     if (value === null || value === undefined || value === '') return undefined;
-    if (Array.isArray(value)) return value.length ? value.map((item) => display(item) ?? '—').join(', ') : undefined;
-    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (Array.isArray(value)) {
+        return value.length ? value.map((item) => display(item, t) ?? '—').join(', ') : undefined;
+    }
+    if (typeof value === 'boolean') return t(value ? 'values.true' : 'values.false');
     if (typeof value === 'string' && instant.test(value)) {
         const date = new Date(value);
         if (!Number.isNaN(date.getTime())) {

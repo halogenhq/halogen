@@ -5,6 +5,7 @@ import { badgeColor, forValue, textColor } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useTranslator, type Translator } from '@/lib/i18n';
 import type { DateFormat, TextColumn } from '@/types';
 
 const formats = {
@@ -29,6 +30,7 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
  * text on hover, and `copyable` adds a copy button.
  */
 export function TextColumnCell({ column, value }: ColumnCellProps<TextColumn>) {
+    const t = useTranslator();
     if (isBlank(value)) return <Placeholder />;
     const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
     const tone = forValue(column.colors, value)?.color ?? column.color ?? undefined;
@@ -42,7 +44,12 @@ export function TextColumnCell({ column, value }: ColumnCellProps<TextColumn>) {
                 <span className={tone && textColor(tone)}>{content}</span>
             )}
             {column.copyable && (
-                <Button variant="ghost" size="icon-xs" aria-label={`Copy ${column.label}`} onClick={() => copy(text)}>
+                <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t('table.copy', { label: column.label })}
+                    onClick={() => copy(text, t)}
+                >
                     <CopyIcon />
                 </Button>
             )}
@@ -87,11 +94,11 @@ function since(date: Date) {
     return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(Math.round(seconds / size), unit);
 }
 
-async function copy(text: string) {
+async function copy(text: string, t: Translator) {
     try {
         await navigator.clipboard.writeText(text);
-        toast.success('Copied to the clipboard');
+        toast.success(t('table.copied'));
     } catch {
-        toast.error('Could not copy to the clipboard');
+        toast.error(t('table.copy_failed'));
     }
 }

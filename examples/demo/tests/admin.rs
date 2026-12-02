@@ -146,8 +146,10 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
     let index = app.halogen().index::<UserResource>().acting_as(&admin).await;
     let page = index.assert_halogen();
     let once = &page.page().metadata.once_props;
-    let (key, state) = once.first().expect("the schema is a once prop");
-    assert!(key.starts_with("halogen.schema.users."), "{key}");
+    let (key, state) = once
+        .iter()
+        .find(|(key, _)| key.starts_with("halogen.schema.users."))
+        .expect("the schema is a once prop");
     assert_eq!(state.prop, "resource");
 
     let create = app

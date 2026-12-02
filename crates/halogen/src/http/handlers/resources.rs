@@ -77,9 +77,11 @@ pub async fn store<U: PanelUser>(
         .find(&slug)?
         .store(&user, input, panel.database_transactions)
         .await;
-    respond(stored, "Created.", |saved| match query.another {
-        true => panel.url(&format!("/{slug}/create")),
-        false => saved_url(&panel, &slug, &saved),
+    respond(stored, panel.trans("resources.created", &[]), |saved| {
+        match query.another {
+            true => panel.url(&format!("/{slug}/create")),
+            false => saved_url(&panel, &slug, &saved),
+        }
     })
 }
 
@@ -195,7 +197,9 @@ pub async fn update<U: PanelUser>(
         }
         Err(error) => Err(error),
     };
-    respond(saved, "Saved.", |saved| saved_url(&panel, &slug, &saved))
+    respond(saved, panel.trans("resources.saved", &[]), |saved| {
+        saved_url(&panel, &slug, &saved)
+    })
 }
 
 pub async fn destroy<U: PanelUser>(
@@ -207,7 +211,9 @@ pub async fn destroy<U: PanelUser>(
         .find(&slug)?
         .destroy(&user, &key, panel.database_transactions)
         .await;
-    respond(destroyed, "Deleted.", |()| panel.url(&format!("/{slug}")))
+    respond(destroyed, panel.trans("resources.deleted", &[]), |()| {
+        panel.url(&format!("/{slug}"))
+    })
 }
 
 /// Where a saved record's page goes, as Filament's create and edit pages do: to the record's edit
@@ -224,11 +230,12 @@ fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) ->
     }
 }
 
-/// A write redirects to the URL that `to` gives its result. A write that the policy denies, or that
-/// a resource hook halts with a client error such as `laravel::abort_with(409, "..")`, shows the
-/// error's message as a toast on the previous page rather than replacing it with an error page. A
-/// missing record stays a `404`, and invalid input a `422` with the fields' errors.
-fn respond<T>(result: laravel::Result<T>, message: &str, to: impl FnOnce(T) -> String) -> laravel::Result<Redirect> {
+/// A write redirects to the URL that `to` gives its result, with `message` as a toast. A write that
+/// the policy denies, or that a resource hook halts with a client error such as
+/// `laravel::abort_with(409, "..")`, shows the error's message as a toast on the previous page rather
+/// than replacing it with an error page. A missing record stays a `404`, and invalid input a `422`
+/// with the fields' errors.
+fn respond<T>(result: laravel::Result<T>, message: String, to: impl FnOnce(T) -> String) -> laravel::Result<Redirect> {
     match result {
         Ok(value) => {
             Notification::new(message).status(Status::Success).send()?;

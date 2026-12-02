@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore } from '@/lib/form-store';
+import { useTranslator } from '@/lib/i18n';
 import { recordUrl } from '@/lib/record';
 import type { Resource, ResourceRecord } from '@/types';
 
@@ -20,6 +21,7 @@ const ANOTHER = 'another';
  */
 export function ResourceForm({ resource, record, optionLabels }: Props) {
     const { panel } = usePage().props;
+    const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record);
     const invalidateCacheTags = resourceCacheTag(resource.slug);
@@ -48,15 +50,15 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
                 />
                 <div className="flex gap-2">
                     <Button type="submit" disabled={store.processing}>
-                        {record ? 'Save changes' : 'Create'}
+                        {t(record ? 'resources.form.save' : 'resources.form.create')}
                     </Button>
                     {!record && resource.table.createAnother && (
                         <Button type="submit" name={ANOTHER} variant="outline" disabled={store.processing}>
-                            Create &amp; create another
+                            {t('resources.form.create_another')}
                         </Button>
                     )}
                     <Button variant="outline" render={<Link href={base} />}>
-                        Cancel
+                        {t('actions.cancel')}
                     </Button>
                 </div>
             </FieldGroup>

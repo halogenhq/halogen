@@ -7,6 +7,10 @@ export const VERSION = 1;
  */
 export type Panel = { path: string, brandName: string, loginField: string,
 /**
+ * The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
+ */
+locale: string,
+/**
  * The sidebar: the links to the resources the current user can view, in groups.
  */
 navigation: Array<NavigationGroup>, };

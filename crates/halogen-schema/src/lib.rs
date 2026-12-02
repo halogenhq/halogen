@@ -63,6 +63,8 @@ pub struct Panel {
     pub path: String,
     pub brand_name: String,
     pub login_field: String,
+    /// The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
+    pub locale: String,
     /// The sidebar: the links to the resources the current user can view, in groups.
     pub navigation: Vec<NavigationGroup>,
 }
@@ -314,6 +316,7 @@ mod tests {
             path: "/admin".into(),
             brand_name: "Halogen".into(),
             login_field: "email".into(),
+            locale: "pt-BR".into(),
             navigation: vec![NavigationGroup {
                 items: vec![NavigationItem {
                     label: "Users".into(),
@@ -327,6 +330,7 @@ mod tests {
         });
         assert_eq!(panel["brandName"], json!("Halogen"));
         assert_eq!(panel["loginField"], json!("email"));
+        assert_eq!(panel["locale"], json!("pt-BR"));
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
     }
 

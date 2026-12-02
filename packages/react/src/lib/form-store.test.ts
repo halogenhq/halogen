@@ -7,7 +7,6 @@ import {
     resolveForm,
     shownFields,
     textValue,
-    UNSETTLED,
 } from '@/lib/form-store';
 import type { AnyComponent, FieldBase, FieldComponent } from '@/types';
 
@@ -89,7 +88,6 @@ describe('resolveForm', () => {
         const { unsettled, values } = resolveForm(cycle, { a: 'x' });
         expect(unsettled).toEqual(['a']);
         expect(values).toEqual({});
-        expect(UNSETTLED).toMatch(/never settle/);
     });
 });
 

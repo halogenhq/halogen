@@ -13,6 +13,7 @@ import {
 import { Field, FieldContent, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { FieldConflict } from '@/lib/form-store';
+import { useTranslator, type Translator } from '@/lib/i18n';
 import type { FieldComponent } from '@/types';
 
 type Props = {
@@ -31,6 +32,7 @@ type Choice = 'mine' | 'theirs';
  * this form's values chosen.
  */
 export function ConflictDialog({ conflicts, onResolve, onDismiss }: Props) {
+    const t = useTranslator();
     const [choices, setChoices] = useState<Record<string, Choice>>({});
     const choice = (name: string) => choices[name] ?? 'mine';
 
@@ -43,11 +45,8 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss }: Props) {
         >
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Someone else saved this record</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        Their changes to the other fields are in the form. Choose which value to keep where you both
-                        changed a field.
-                    </AlertDialogDescription>
+                    <AlertDialogTitle>{t('forms.conflict.heading')}</AlertDialogTitle>
+                    <AlertDialogDescription>{t('forms.conflict.description')}</AlertDialogDescription>
                 </AlertDialogHeader>
                 {conflicts.map(({ field, mine, theirs }) => (
                     <FieldSet key={field.name}>
@@ -61,8 +60,8 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss }: Props) {
                         >
                             {(
                                 [
-                                    ['mine', 'Keep mine', mine],
-                                    ['theirs', 'Take theirs', theirs],
+                                    ['mine', t('forms.conflict.mine'), mine],
+                                    ['theirs', t('forms.conflict.theirs'), theirs],
                                 ] as const
                             ).map(([value, label, shown]) => {
                                 const id = `conflict-${field.name}-${value}`;
@@ -74,7 +73,7 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss }: Props) {
                                                 {label}
                                             </FieldLabel>
                                             <p className="line-clamp-3 text-sm break-words text-muted-foreground">
-                                                {display(field, shown)}
+                                                {display(field, shown, t)}
                                             </p>
                                         </FieldContent>
                                     </Field>
@@ -84,7 +83,7 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss }: Props) {
                     </FieldSet>
                 ))}
                 <AlertDialogFooter>
-                    <AlertDialogCancel>Keep editing</AlertDialogCancel>
+                    <AlertDialogCancel>{t('forms.conflict.keep_editing')}</AlertDialogCancel>
                     <AlertDialogAction
                         onClick={() =>
                             onResolve(
@@ -92,7 +91,7 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss }: Props) {
                             )
                         }
                     >
-                        Save
+                        {t('actions.save')}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
@@ -101,11 +100,11 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss }: Props) {
 }
 
 /** A field's value as text: an option's label, yes or no, or the value itself. */
-function display(field: FieldComponent, value: FormDataConvertible): string {
+function display(field: FieldComponent, value: FormDataConvertible, t: Translator): string {
     if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) {
-        return 'Empty';
+        return t('values.empty');
     }
-    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (typeof value === 'boolean') return t(value ? 'values.true' : 'values.false');
     const options = 'options' in field ? (field.options ?? []) : [];
     const label = (value: unknown) => options.find((option) => option.value === String(value))?.label ?? String(value);
     if (Array.isArray(value)) return value.map(label).join(', ');

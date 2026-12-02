@@ -67,6 +67,8 @@ export type RecordUrls = Record<string, string | null>;
 
 export type SharedData = {
     panel: Panel;
+    /** The messages of the panel's locale, by key: Halogen's `en` catalog under the host's translations. */
+    translations: Record<string, string>;
     auth: { user: PanelUser | null };
 };
 

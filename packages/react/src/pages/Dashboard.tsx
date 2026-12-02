@@ -1,6 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { linkCacheTags } from '@/lib/cache-tags';
+import { translator } from '@/lib/i18n';
+import type { LayoutProps, SharedData } from '@/types';
 
 export default function Dashboard() {
     const { panel } = usePage().props;
@@ -22,4 +24,4 @@ export default function Dashboard() {
     );
 }
 
-Dashboard.layout = { title: 'Dashboard' };
+Dashboard.layout = (props: SharedData): LayoutProps => ({ title: translator(props)('pages.dashboard.title') });

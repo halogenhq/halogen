@@ -1,10 +1,11 @@
 import './css/app.css';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { createInertiaApp } from '@inertiajs/react';
+import type { Page } from '@inertiajs/core';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { ThemeProvider } from 'next-themes';
 import type { ComponentType, ReactNode } from 'react';
 import { Toaster } from '@/components/ui/sonner';
-import type { LayoutProps } from '@/types';
+import type { LayoutProps, SharedData } from '@/types';
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
 
@@ -19,6 +20,15 @@ function layoutOf(name: string): keyof typeof layouts | null {
     if (name === 'Halogen/Error') return null;
     return name.startsWith('Halogen/Auth/') ? 'auth' : 'app';
 }
+
+/** Keeps `<html lang dir>`, which the server writes on the first page, on the locale of the page a visit shows. */
+function followLocale({ detail: { page } }: { detail: { page: Page<SharedData> } }) {
+    const { panel, translations } = page.props;
+    document.documentElement.lang = panel?.locale ?? 'en';
+    document.documentElement.dir = translations?.['layout.direction'] ?? 'ltr';
+}
+router.on('navigate', followLocale);
+router.on('success', followLocale);
 
 void createInertiaApp({
     resolve: async (name) => {

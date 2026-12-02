@@ -5,6 +5,7 @@ pub mod entries;
 pub mod events;
 pub mod form;
 mod http;
+mod i18n;
 mod model_column;
 mod notification;
 mod panel;

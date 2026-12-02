@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Trash2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { resourceCacheTag } from '@/lib/cache-tags';
+import { useTranslator } from '@/lib/i18n';
 import type { Records, Resource, TableQuery } from '@/types';
 
 /** The parts of a TanStack table and row with `rowSelectionFeature` that selection needs. */
@@ -28,10 +29,11 @@ type SelectableTable = {
 type SelectableRow = { getIsSelected: () => boolean; toggleSelected: (value?: boolean) => void };
 
 export function SelectPageCheckbox({ table }: { table: SelectableTable }) {
+    const t = useTranslator();
     const all = table.getIsAllPageRowsSelected();
     return (
         <Checkbox
-            aria-label="Select page"
+            aria-label={t('table.selection.select_page')}
             checked={all}
             indeterminate={!all && table.getIsSomePageRowsSelected()}
             onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked)}
@@ -40,9 +42,10 @@ export function SelectPageCheckbox({ table }: { table: SelectableTable }) {
 }
 
 export function SelectRowCheckbox({ row }: { row: SelectableRow }) {
+    const t = useTranslator();
     return (
         <Checkbox
-            aria-label="Select row"
+            aria-label={t('table.selection.select_row')}
             checked={row.getIsSelected()}
             onCheckedChange={(checked) => row.toggleSelected(checked)}
         />
@@ -65,12 +68,19 @@ type Props = {
  * The server deletes record by record under the `delete` policy and flashes how many it deleted and skipped.
  */
 export function DataTableBulkBar({ table, selection, resource, records, query, base, onDeleted }: Props) {
+    const t = useTranslator();
+    const plural = new Intl.PluralRules(usePage().props.panel.locale);
     const [confirming, setConfirming] = useState(false);
     const { allMatching, setAllMatching, clear } = selection;
     const selected = table.getSelectedRowIds();
     const total = isCursorPaginator(records) ? null : records.total;
     const count = allMatching && total !== null ? total : selected.length;
-    const label = (n: number) => `${n} ${n === 1 ? resource.modelLabel : resource.pluralModelLabel}`;
+    // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.
+    const label = (count: number) =>
+        t('table.records', {
+            count,
+            label: plural.select(count) === 'one' ? resource.modelLabel : resource.pluralModelLabel,
+        });
 
     useEffect(() => {
         if (allMatching && !table.getIsAllPageRowsSelected()) table.toggleAllPageRowsSelected(true);
@@ -100,13 +110,13 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
     return (
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-sm">
-                <span className="font-medium">{count} selected</span>
+                <span className="font-medium">{t('table.selection.count', { count })}</span>
                 <Button variant="ghost" size="sm" onClick={clear}>
-                    Clear
+                    {t('actions.clear')}
                 </Button>
                 <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setConfirming(true)}>
                     <Trash2Icon />
-                    Delete selected
+                    {t('table.selection.delete')}
                 </Button>
             </div>
 
@@ -114,16 +124,16 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
                 <div className="flex flex-wrap items-center justify-center gap-1 rounded-lg bg-muted px-3 py-2 text-sm">
                     {allMatching ? (
                         <>
-                            <span>All {label(count)} matching are selected.</span>
+                            <span>{t('table.selection.all_matching', { records: label(count) })}</span>
                             <Button variant="link" size="sm" onClick={clear}>
-                                Clear selection
+                                {t('table.selection.clear')}
                             </Button>
                         </>
                     ) : (
                         <>
-                            <span>All {label(pageCount)} on this page are selected.</span>
+                            <span>{t('table.selection.all_on_page', { records: label(pageCount) })}</span>
                             <Button variant="link" size="sm" onClick={() => setAllMatching(true)}>
-                                Select all {label(total ?? 0)} matching
+                                {t('table.selection.select_all', { records: label(total ?? 0) })}
                             </Button>
                         </>
                     )}
@@ -133,16 +143,15 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
             <AlertDialog open={confirming} onOpenChange={setConfirming}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Delete {label(count)}?</AlertDialogTitle>
+                        <AlertDialogTitle>{t('table.bulk_delete.heading', { records: label(count) })}</AlertDialogTitle>
                         <AlertDialogDescription>
-                            The selected {resource.pluralModelLabel} will be permanently deleted. Any you aren't allowed
-                            to delete are skipped.
+                            {t('table.bulk_delete.description', { label: resource.pluralModelLabel })}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                         <AlertDialogAction variant="destructive" onClick={destroy}>
-                            Delete
+                            {t('actions.delete')}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
