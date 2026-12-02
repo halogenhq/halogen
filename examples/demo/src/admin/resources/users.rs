@@ -7,7 +7,7 @@ use crate::models::{User, UserPolicy};
 #[halogen::resource(model = User, policy = UserPolicy, navigation_icon = Icon::Users, record_title_attribute = "name")]
 impl UserResource {
     fn form(form: Form<User>) -> Form<User> {
-        form.schema((
+        form.components((
             TextInput::new(User::name).required().max_length(255),
             TextInput::new(User::email).email().required().unique(),
             Password::new(User::password)
