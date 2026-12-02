@@ -3,7 +3,7 @@ use halogen::form::{
     Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
     Toggle, field,
 };
-use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{Breakpoint, IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::{Color, Icon};
 use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
@@ -158,6 +158,18 @@ impl PostResource {
                     .label("Created")
                     .sortable()
                     .toggleable(),
+            ))
+            .columns((
+                TextColumn::new(Post::status).badge().labels(STATUSES).toggleable(),
+                TextColumn::new(Post::reading_time)
+                    .numeric(0)
+                    .suffix(" min")
+                    .visible_from(Breakpoint::Md)
+                    .toggleable_hidden_by_default(),
+                TextColumn::new(Post::cost)
+                    .money("USD")
+                    .placeholder("Not costed")
+                    .visible_when(PostPolicy::view_cost),
             ))
             .filters((
                 TernaryFilter::new(Post::published),
