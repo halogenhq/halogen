@@ -2,6 +2,8 @@ import { formDataToObject, type FormDataConvertible } from '@inertiajs/core';
 import { cn } from 'cn';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
+import * as hidden from '@/components/fields/hidden';
+import * as placeholder from '@/components/fields/placeholder';
 import * as select from '@/components/fields/select';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
@@ -77,7 +79,7 @@ export function FormRenderer({ components, operation, record, errors, resourceUr
                 return (
                     <fieldset
                         key={component.name}
-                        hidden={state.hidden}
+                        hidden={state.hidden || component.component === 'Hidden'}
                         disabled={state.hidden || state.disabled}
                         className={cn(
                             'min-w-0 [&:disabled_[data-slot=switch]]:cursor-not-allowed [&:disabled_[data-slot=switch]]:opacity-50',
@@ -124,6 +126,10 @@ function BuiltinField({
             return <toggle.ToggleField component={component} value={value} error={error} />;
         case 'DateTimePicker':
             return <dateTimePicker.DateTimePickerField component={component} value={value} error={error} />;
+        case 'Hidden':
+            return <hidden.HiddenField component={component} value={value} />;
+        case 'Placeholder':
+            return <placeholder.PlaceholderField component={component} value={value} />;
         default:
             return unreachable(component);
     }
@@ -162,6 +168,10 @@ function transform(component: BuiltinComponent, value: FormDataConvertible) {
             return toggle.transform(component, value);
         case 'DateTimePicker':
             return dateTimePicker.transform(component, value);
+        case 'Hidden':
+            return hidden.transform(component, value);
+        case 'Placeholder':
+            return placeholder.transform();
         default:
             return unreachable(component);
     }

@@ -1,0 +1,1 @@
+import{t as e}from"./resource-form-D7XucyPw.js";import{m as t}from"./app-kiL3GY8L.js";var n=t();function r({resource:t}){return(0,n.jsx)(e,{resource:t})}r.layout=({resource:e,panel:t})=>({title:`Create ${e.modelLabel}`,breadcrumbs:[{title:e.navigationLabel,href:`${t.path}/${e.slug}`},{title:`Create`}]});export{r as default};
