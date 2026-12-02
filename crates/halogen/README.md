@@ -6,7 +6,7 @@ You declare resources in Rust with fluent builders bound to your models' typed c
 
 ```rust
 use halogen::form::{Form, TextInput, Toggle};
-use halogen::table::{BooleanColumn, Table, TextColumn};
+use halogen::table::{IconColumn, Table, TextColumn};
 
 use crate::models::{Post, PostPolicy};
 
@@ -22,7 +22,7 @@ impl PostResource {
     fn table(table: Table<Post>) -> Table<Post> {
         table.columns((
             TextColumn::new(Post::title).sortable().searchable(),
-            BooleanColumn::new(Post::published),
+            IconColumn::new(Post::published).boolean(),
         ))
     }
 }

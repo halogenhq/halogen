@@ -2,7 +2,8 @@
 mod support;
 
 use halogen::form::{Checkbox, DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
-use halogen::table::{BadgeColumn, BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::{Color, Icon};
 use laravel::hash::PasswordHash;
 use laravel::time::{Timestamp, civil};
 use sqlx::types::Json;
@@ -50,9 +51,18 @@ fn main() {
         .columns((
             TextColumn::new(Post::id).sortable(),
             TextColumn::new(Post::title).searchable(),
-            BadgeColumn::new(Post::body).searchable().toggleable(),
-            BooleanColumn::new(Post::published),
-            DateColumn::new(Post::published_at).sortable(),
+            TextColumn::new(Post::body).badge().searchable().toggleable(),
+            TextColumn::new(Post::title).badge().colors([("draft", Color::Gray)]).color(Color::Primary),
+            TextColumn::new(Post::status).colors([(Some("draft".to_owned()), Color::Gray)]),
+            TextColumn::new(Post::published).badge().colors([(true, Color::Success)]),
+            IconColumn::new(Post::published).boolean(),
+            IconColumn::new(Post::published).true_icon(Icon::Eye).false_color(Color::Gray),
+            IconColumn::new(Post::id).icons([(1, Icon::Star)]).colors([(1, Color::Warning)]),
+            TextColumn::new(Post::published_at).date_time().sortable(),
+            TextColumn::new(Post::created_at).since(),
+            TextColumn::new(Post::expires_on).date(),
+            TextColumn::new(Post::starts_on).date(),
+            TextColumn::new(Post::created_at).time(),
         ))
         .filters((
             TernaryFilter::new(Post::published),

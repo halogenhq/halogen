@@ -1,4 +1,5 @@
-use serde_json::{Map, Value};
+use serde::Serialize;
+use serde_json::Value;
 
 use crate::model_column::label_for;
 use crate::schema;
@@ -12,7 +13,6 @@ pub struct Column {
     sortable: bool,
     searchable: bool,
     toggleable: bool,
-    props: Map<String, Value>,
 }
 
 impl Column {
@@ -23,7 +23,6 @@ impl Column {
             sortable: false,
             searchable: false,
             toggleable: false,
-            props: Map::new(),
         }
     }
 
@@ -43,21 +42,21 @@ impl Column {
         self.searchable
     }
 
-    /// Sets a prop only this column type knows about.
-    pub(crate) fn prop(&mut self, key: &str, value: impl Into<Value>) {
-        self.props.insert(key.to_owned(), value.into());
-    }
-
-    pub(crate) fn to_schema(&self, component: &str) -> schema::Column {
-        schema::Column {
-            component: component.into(),
+    pub(crate) fn base(&self) -> schema::ColumnBase {
+        schema::ColumnBase {
             name: self.name.into(),
             label: self.label(),
             sortable: self.sortable,
             searchable: self.searchable,
             toggleable: self.toggleable,
-            props: self.props.clone(),
         }
+    }
+
+    /// A value of this column as the record carries it, which a color or an icon is keyed by.
+    #[track_caller]
+    pub(crate) fn value(&self, value: impl Serialize) -> Value {
+        serde_json::to_value(value)
+            .unwrap_or_else(|error| panic!("a value of the `{}` column must serialize to JSON: {error}", self.name))
     }
 
     pub(crate) fn set_label(&mut self, label: String) {
@@ -78,12 +77,11 @@ impl Column {
 }
 
 /// Gives a column type the modifiers every column has, and makes it a [`TableColumn`](super::TableColumn).
-/// The type must be `$ty<M>` with a `column: Column` member, or `$ty<M, V>` when it records the column's
-/// value type `V`, as `column!(TextColumn<V>, ..)` declares. Only such a type can offer `searchable`,
-/// which needs `V: Searchable`.
+/// The type must be `$ty<M, V>`, where `V` is the column's value type, with a `column: Column` member
+/// and a `to_builtin` method that returns its typed schema, such as `schema::TextColumn`.
 macro_rules! column {
-    ($ty:ident $(<$value:ident>)?, $component:literal) => {
-        impl<M $(, $value)?> $ty<M $(, $value)?> {
+    ($ty:ident) => {
+        impl<M, V> $ty<M, V> {
             /// Sets the header. It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<String>) -> Self {
                 self.column.set_label(label.into());
@@ -103,9 +101,9 @@ macro_rules! column {
             }
         }
 
-        impl<M: 'static $(, $value: 'static)?> $crate::table::TableColumn<M> for $ty<M $(, $value)?> {
+        impl<M: 'static, V: 'static> $crate::table::TableColumn<M> for $ty<M, V> {
             fn to_schema(&self) -> $crate::schema::Column {
-                self.column.to_schema($component)
+                self.to_builtin().into()
             }
 
             fn column(&self) -> &$crate::table::Column {

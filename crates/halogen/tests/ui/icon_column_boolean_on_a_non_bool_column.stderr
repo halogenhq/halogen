@@ -1,0 +1,45 @@
+error[E0277]: a boolean component can't show a column of type `String`
+  --> tests/ui/icon_column_boolean_on_a_non_bool_column.rs:10:38
+   |
+10 |         IconColumn::new(Post::title).boolean(),
+   |                                      ^^^^^^^ this column isn't `bool`
+   |
+   = help: the trait `Boolean` is not implemented for `String`
+   = note: `Toggle`, `Checkbox` and `IconColumn::boolean` take a `bool` column
+help: the trait `Boolean` is implemented for `bool`
+  --> src/model_column.rs
+   |
+   | impl Boolean for bool {}
+   | ^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::table::IconColumn::<M, V>::boolean`
+  --> src/table/columns/icon_column.rs
+   |
+   | impl<M, V> IconColumn<M, V> {
+...
+   |     pub fn boolean(mut self) -> Self
+   |     where
+   |         V: Boolean,
+   |            ^^^^^^^ required by this bound in `IconColumn::<M, V>::boolean`
+
+error[E0277]: a boolean component can't show a column of type `Option<bool>`
+  --> tests/ui/icon_column_boolean_on_a_non_bool_column.rs:11:41
+   |
+11 |         IconColumn::new(Post::featured).true_color(Color::Info),
+   |                                         ^^^^^^^^^^ this column isn't `bool`
+   |
+   = help: the trait `Boolean` is not implemented for `Option<bool>`
+   = note: `Toggle`, `Checkbox` and `IconColumn::boolean` take a `bool` column
+help: the trait `Boolean` is implemented for `bool`
+  --> src/model_column.rs
+   |
+   | impl Boolean for bool {}
+   | ^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::table::IconColumn::<M, V>::true_color`
+  --> src/table/columns/icon_column.rs
+   |
+   | impl<M, V> IconColumn<M, V> {
+...
+   |     pub fn true_color(mut self, color: Color) -> Self
+   |     where
+   |         V: Boolean,
+   |            ^^^^^^^ required by this bound in `IconColumn::<M, V>::true_color`
