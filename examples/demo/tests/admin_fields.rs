@@ -28,7 +28,7 @@ async fn text_inputs_hint_and_validate_their_variants(app: Application) -> larav
         .await
         .assert_halogen();
     assert_eq!(users.form_field("email")["type"], "email");
-    assert_eq!(users.form_field("password")["component"], "Password");
+    assert_eq!(users.form_field("password")["type"], "password");
     let categories = app
         .halogen()
         .create::<CategoryResource>()
@@ -235,8 +235,12 @@ async fn toggles_write_booleans_and_reject_anything_else(app: Application) -> la
     assert_eq!(published["label"], "Published");
     assert_eq!(published["required"], false);
     assert_eq!(published["default"], false);
-    assert_eq!(published["onLabel"], "Visible on the site");
-    assert_eq!(published["offLabel"], "Hidden");
+    assert_eq!(
+        (&published["onIcon"], &published["offIcon"]),
+        (&json!("eye"), &json!("eye-off"))
+    );
+    assert_eq!(published["onColor"], "success");
+    assert!(published.get("inline").is_none());
 
     app.halogen()
         .store::<PostResource>(json!({ "user_id": author.id.to_string(), "title": "Switched on", "published": true }))
@@ -506,7 +510,7 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
 }
 
 #[laravel::test]
-async fn number_inputs_write_numbers_within_their_bounds(app: Application) -> laravel::Result<()> {
+async fn text_inputs_on_number_columns_write_numbers_within_their_bounds(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
     let create = app
@@ -516,11 +520,17 @@ async fn number_inputs_write_numbers_within_their_bounds(app: Application) -> la
         .await
         .assert_halogen();
     let reading_time = create.form_field("reading_time");
-    assert_eq!(reading_time["component"], "NumberInput");
-    assert_eq!((&reading_time["min"], &reading_time["max"]), (&json!(1), &json!(600)));
     assert_eq!(
-        (&reading_time["integer"], &reading_time["nullable"]),
-        (&json!(true), &json!(true))
+        (&reading_time["component"], &reading_time["type"]),
+        (&json!("TextInput"), &json!("number"))
+    );
+    assert_eq!(
+        (&reading_time["minValue"], &reading_time["maxValue"]),
+        (&json!(1), &json!(600))
+    );
+    assert_eq!(
+        (&reading_time["inputMode"], &reading_time["nullable"]),
+        (&json!("numeric"), &json!(true))
     );
 
     app.halogen()
@@ -773,11 +783,13 @@ async fn passwords_are_masked_and_hashed_on_save(app: Application) -> laravel::R
         .await
         .assert_halogen();
     let password = users.form_field("password");
-    assert_eq!(password["component"], "Password");
+    assert_eq!(
+        (&password["component"], &password["type"]),
+        (&json!("TextInput"), &json!("password"))
+    );
     assert_eq!(password["revealable"], true);
     assert_eq!(password["requiredOn"], json!(["create"]));
     assert_eq!(password["minLength"], 8);
-    // The demo shows it on edit, where a password field is hidden by default.
     assert!(password.get("hiddenOn").is_none());
 
     for invalid in ["", "short"] {
@@ -824,7 +836,7 @@ async fn passwords_are_masked_and_hashed_on_save(app: Application) -> laravel::R
 }
 
 #[laravel::test]
-async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Application) -> laravel::Result<()> {
+async fn hidden_fields_write_their_value_and_text_entries_show_the_record(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
     let create = app
@@ -837,7 +849,7 @@ async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Applica
     assert_eq!(source["component"], "Hidden");
     assert_eq!(source["default"], "panel");
     let created = create.form_field("created_at");
-    assert_eq!(created["component"], "Placeholder");
+    assert_eq!(created["component"], "TextEntry");
     assert_eq!(created["label"], "Created");
     assert_eq!(created["hiddenOn"], json!(["create"]));
 
@@ -862,7 +874,7 @@ async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Applica
         .assert_redirect_to("/admin/posts");
     assert_eq!(Post::find_or_fail(imported.id).await?.source, "import");
 
-    // A placeholder writes nothing, even when it is named after a column.
+    // An entry writes nothing, even when it shows a column.
     app.halogen()
         .update::<PostResource>(
             post.id,
@@ -879,6 +891,15 @@ async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Applica
         .assert_halogen()
         .equals("record.source", "panel")
         .has("record.created_at");
+
+    // A state entry shows what it computes from the record.
+    let counted = create!(Post::factory() { user: &author, body: "Three short words" }).await?;
+    app.halogen()
+        .edit::<PostResource>(counted.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.word_count", 3);
     Ok(())
 }
 

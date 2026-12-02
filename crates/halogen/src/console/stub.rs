@@ -43,7 +43,7 @@ impl Resource<'_> {
                 .model
                 .fields
                 .iter()
-                .filter(|f| (!f.hidden || f.kind == Kind::Password) && !f.is_relation && f.name != "deleted_at")
+                .filter(|f| (!f.hidden || f.kind == Kind::PasswordHash) && !f.is_relation && f.name != "deleted_at")
             {
                 let name = &field.name;
                 let column = format!("{model}::{name}");
@@ -53,7 +53,7 @@ impl Resource<'_> {
                     ".required()"
                 };
                 // A create can't leave a required password out, so the form asks for one there.
-                if field.kind == Kind::Password {
+                if field.kind == Kind::PasswordHash {
                     if !required.is_empty() {
                         form_imports.extend(["Operation", "TextInput"]);
                         fields.push(format!(

@@ -119,7 +119,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "NumberInput" } & NumberInput | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "DatePicker" } & DatePicker | { "component": "Password" } & Password | { "component": "Hidden" } & Hidden | { "component": "Placeholder" } & Placeholder | { "component": "Section" } & Section | { "component": "Grid" } & Grid;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "DatePicker" } & DatePicker | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid;
 
 /**
  * The props every built-in field has.
@@ -164,13 +164,18 @@ disabledWhen?: Expr | null, };
 export type ColumnSpan = number | "full";
 
 /**
- * A single-line text input.
+ * A single-line input of text or a number. A number input's value is a JSON number, or `null` for
+ * an empty input.
  */
 export type TextInput = {
 /**
  * The input's `type`. It defaults to `text`.
  */
 type?: TextInputType | null,
+/**
+ * Whether a button shows and hides a password as typed.
+ */
+revealable?: boolean,
 /**
  * Whether the column takes `null`, which the renderer sends for an empty input.
  */
@@ -180,9 +185,22 @@ nullable?: boolean, maxLength?: number | null, minLength?: number | null,
  */
 pattern?: string | null,
 /**
- * The keyboard that the browser shows.
+ * The keyboard that the browser shows. A number input whose mode is `numeric` steps by 1.
  */
 inputMode?: InputMode | null,
+/**
+ * The smallest number a number input takes.
+ */
+minValue?: number,
+/**
+ * The largest number a number input takes.
+ */
+maxValue?: number,
+/**
+ * The interval a number input's arrows step by. Without it, an integer steps by 1 and a decimal
+ * takes any value.
+ */
+step?: number,
 /**
  * Text shown before the input, such as a URL's start.
  */
@@ -224,7 +242,7 @@ requiredWhen?: Expr | null,
  */
 disabledWhen?: Expr | null, };
 
-export type TextInputType = "email" | "password";
+export type TextInputType = "email" | "number" | "password";
 
 /**
  * A text input's `inputMode`.
@@ -352,13 +370,25 @@ titleAttribute: string, };
  */
 export type Toggle = {
 /**
- * Text shown beside the switch while it is on.
+ * The icon in the switch's thumb while it is on.
  */
-onLabel?: string | null,
+onIcon?: Icon | null,
 /**
- * Text shown beside the switch while it is off.
+ * The icon in the switch's thumb while it is off.
  */
-offLabel?: string | null,
+offIcon?: Icon | null,
+/**
+ * The switch's color while it is on. It defaults to `primary`.
+ */
+onColor?: Color | null,
+/**
+ * The switch's color while it is off. It defaults to `gray`.
+ */
+offColor?: Color | null,
+/**
+ * Whether the label sits beside the switch, rather than above it as other fields' labels do.
+ */
+inline?: boolean,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -402,55 +432,6 @@ export type DateTimePicker = {
  * shifts.
  */
 withoutTime?: boolean,
-/**
- * The column the field writes, which is also the input's key.
- */
-name: string, label: string,
-/**
- * Whether both the create and the edit page require a value.
- */
-required: boolean,
-/**
- * The one page that requires a value, when only one does, such as a password required on create.
- */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
-/**
- * The value the create page starts with.
- */
-default?: JsonValue | null,
-/**
- * Shows the field only while the condition holds.
- */
-visibleWhen?: Expr | null,
-/**
- * Hides the field while the condition holds.
- */
-hiddenWhen?: Expr | null,
-/**
- * Requires a value while the condition holds, on top of `required` and `requiredOn`.
- */
-requiredWhen?: Expr | null,
-/**
- * Disables the field while the condition holds. A disabled field submits nothing.
- */
-disabledWhen?: Expr | null, };
-
-/**
- * A number input. The wire carries the value as a JSON number, or `null` for an empty input.
- */
-export type NumberInput = {
-/**
- * Whether the column takes `null`, which the renderer sends for an empty input.
- */
-nullable?: boolean,
-/**
- * Whether the value must be a whole number. The input then steps by 1 unless `step` says otherwise.
- */
-integer?: boolean, min?: number, max?: number,
-/**
- * The interval the input's arrows step by. Without it, a decimal input takes any value.
- */
-step?: number,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -620,53 +601,9 @@ requiredWhen?: Expr | null,
 disabledWhen?: Expr | null, };
 
 /**
- * A masked input for a password, which the record never fills and which is hashed on save.
- */
-export type Password = {
-/**
- * Whether a button shows and hides the typed password.
- */
-revealable?: boolean, maxLength?: number | null, minLength?: number | null,
-/**
- * A regex that the whole value must match, as the input's `pattern` checks it.
- */
-pattern?: string | null,
-/**
- * The column the field writes, which is also the input's key.
- */
-name: string, label: string,
-/**
- * Whether both the create and the edit page require a value.
- */
-required: boolean,
-/**
- * The one page that requires a value, when only one does, such as a password required on create.
- */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
-/**
- * The value the create page starts with.
- */
-default?: JsonValue | null,
-/**
- * Shows the field only while the condition holds.
- */
-visibleWhen?: Expr | null,
-/**
- * Hides the field while the condition holds.
- */
-hiddenWhen?: Expr | null,
-/**
- * Requires a value while the condition holds, on top of `required` and `requiredOn`.
- */
-requiredWhen?: Expr | null,
-/**
- * Disables the field while the condition holds. A disabled field submits nothing.
- */
-disabledWhen?: Expr | null, };
-
-/**
  * A field that shows nothing and writes its value: the record's own on the edit page, or its
- * `default` on the create page.
+ * `default` on the create page. The value is client-controlled: the browser sends it like any
+ * other input, so the server must not trust it.
  */
 export type Hidden = {
 /**
@@ -703,42 +640,18 @@ requiredWhen?: Expr | null,
 disabledWhen?: Expr | null, };
 
 /**
- * Read-only text under a label, which writes nothing: its `content`, or else the record's value of
- * the attribute it is named after.
+ * Read-only text under a label, which writes nothing. The record carries its value under its
+ * `name`: an attribute of the record, or a state that the server computes from it.
  */
-export type Placeholder = { content?: string | null,
+export type TextEntry = {
 /**
- * The column the field writes, which is also the input's key.
+ * The key of the entry's value in the record.
  */
-name: string, label: string,
+name: string, label: string, hiddenOn?: Array<Operation>,
 /**
- * Whether both the create and the edit page require a value.
+ * Text shown when the entry has no value, as on the create page.
  */
-required: boolean,
-/**
- * The one page that requires a value, when only one does, such as a password required on create.
- */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null,
-/**
- * The value the create page starts with.
- */
-default?: JsonValue | null,
-/**
- * Shows the field only while the condition holds.
- */
-visibleWhen?: Expr | null,
-/**
- * Hides the field while the condition holds.
- */
-hiddenWhen?: Expr | null,
-/**
- * Requires a value while the condition holds, on top of `required` and `requiredOn`.
- */
-requiredWhen?: Expr | null,
-/**
- * Disables the field while the condition holds. A disabled field submits nothing.
- */
-disabledWhen?: Expr | null, };
+placeholder?: string | null, helperText?: string | null, columnSpan?: ColumnSpan | null, };
 
 /**
  * A titled group of components, which the user can collapse when it is `collapsible`. Its

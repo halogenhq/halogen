@@ -1,11 +1,9 @@
 import { cn } from 'cn';
+import * as textEntry from '@/components/entries/text-entry';
 import * as checkbox from '@/components/fields/checkbox';
 import * as datePicker from '@/components/fields/date-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import * as grid from '@/components/fields/grid';
-import * as numberInput from '@/components/fields/number-input';
-import * as password from '@/components/fields/password';
-import * as placeholder from '@/components/fields/placeholder';
 import * as radio from '@/components/fields/radio';
 import * as section from '@/components/fields/section';
 import * as select from '@/components/fields/select';
@@ -16,6 +14,7 @@ import type { FieldState } from '@/lib/expr';
 import { descriptionId, errorId, shownComponents, shownFields, type FormStore } from '@/lib/form-store';
 import {
     isBuiltin,
+    isEntry,
     isLayout,
     type AnyComponent,
     type ColumnSpan,
@@ -41,7 +40,8 @@ const settled: FieldState = { hidden: false, required: false, disabled: false };
  * Renders the store's form. Each field shows its value in the store and writes it back, and the store evaluates the
  * fields' `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen` as the user edits it, without a request. A
  * conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
- * validate it. Layouts nest components in their `children`, whose fields the form submits as its own.
+ * validate it. Layouts nest components in their `children`, whose fields the form submits as its own. Entries show
+ * the record's value under their name, and submit nothing.
  */
 export function FormRenderer({ store, resourceUrl, optionLabels = {} }: Props) {
     return (
@@ -82,6 +82,13 @@ function Items({
             return (
                 <div key={`layout-${index}`} className={cn('min-w-0', span.className)} style={span.style}>
                     <Layout component={component} context={context} />
+                </div>
+            );
+        }
+        if (isEntry(component)) {
+            return (
+                <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
+                    <textEntry.TextEntryView component={component} value={context.store.record?.[component.name]} />
                 </div>
             );
         }
@@ -170,23 +177,12 @@ function BuiltinField({
             return <toggle.ToggleField component={component} {...props} />;
         case 'DateTimePicker':
             return <dateTimePicker.DateTimePickerField component={component} {...props} />;
-        case 'NumberInput':
-            return <numberInput.NumberInputField component={component} {...props} />;
         case 'Checkbox':
             return <checkbox.CheckboxField component={component} {...props} />;
         case 'Radio':
             return <radio.RadioField component={component} {...props} />;
         case 'DatePicker':
             return <datePicker.DatePickerField component={component} {...props} />;
-        case 'Password':
-            return <password.PasswordField component={component} {...props} />;
-        case 'Placeholder':
-            return (
-                <placeholder.PlaceholderField
-                    component={component}
-                    value={store.record ? store.record[name] : component.default}
-                />
-            );
         default:
             return unreachable(component);
     }

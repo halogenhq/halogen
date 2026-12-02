@@ -14,13 +14,10 @@ pub use fields::checkbox::Checkbox;
 pub use fields::date_picker::{CalendarDate, DatePicker};
 pub use fields::date_time_picker::DateTimePicker;
 pub use fields::hidden::Hidden;
-pub use fields::number_input::NumberInput;
-pub use fields::password::{Hashed, Password};
-pub use fields::placeholder::Placeholder;
 pub use fields::radio::Radio;
 pub use fields::relation::{OPTIONS_LIMIT, option_of};
 pub use fields::select::Select;
-pub use fields::text_input::TextInput;
+pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
 pub use fields::textarea::Textarea;
 pub use fields::toggle::Toggle;
 pub use input::{FormInput, FormValue, List};
@@ -28,10 +25,13 @@ pub use layouts::grid::Grid;
 pub use layouts::section::Section;
 pub use rules::SchemaError;
 
+use serde_json::{Map, Value};
+
+use crate::entries::Entry;
 use crate::schema;
 pub use crate::schema::Operation;
 
-/// A component of a `Form<M>`: a field, or a layout that holds fields.
+/// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a component of a `Form<{M}>`",
     label = "this component isn't bound to a column of `{M}`",
@@ -42,6 +42,11 @@ pub trait FormComponent<M>: Send + Sync + 'static {
 
     /// The fields the component writes: the field itself, or a layout's fields.
     fn fields(&self) -> Vec<&Field>;
+
+    /// The entries the component shows: the entry itself, or a layout's entries.
+    fn entries(&self) -> Vec<&dyn Entry<M>> {
+        Vec::new()
+    }
 }
 
 impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
@@ -51,6 +56,10 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 
     fn fields(&self) -> Vec<&Field> {
         (**self).fields()
+    }
+
+    fn entries(&self) -> Vec<&dyn Entry<M>> {
+        (**self).entries()
     }
 }
 
@@ -83,6 +92,22 @@ impl<M: 'static> Form<M> {
         self.components.iter().flat_map(|component| component.fields())
     }
 
+    /// The values that the entries shown on `operation`'s page show of `record`, by name, which the
+    /// page receives in the record. `attributes` is the record as its model serializes it.
+    pub fn entry_states(
+        &self,
+        operation: Operation,
+        record: &M,
+        attributes: &Map<String, Value>,
+    ) -> Map<String, Value> {
+        self.components
+            .iter()
+            .flat_map(|component| component.entries())
+            .filter(|entry| !entry.is_hidden_on(operation))
+            .map(|entry| (entry.name().to_owned(), entry.state(record, attributes)))
+            .collect()
+    }
+
     /// The columns that `operation` may write: the fields that aren't hidden on its page.
     pub fn writable(&self, operation: Operation) -> Vec<&'static str> {
         self.fields()
@@ -96,9 +121,9 @@ impl<M: 'static> Form<M> {
     pub(crate) fn dehydrate(
         &self,
         operation: Operation,
-        input: serde_json::Map<String, serde_json::Value>,
-        record: Option<&serde_json::Map<String, serde_json::Value>>,
-    ) -> laravel::Result<serde_json::Map<String, serde_json::Value>> {
+        input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+    ) -> laravel::Result<Map<String, Value>> {
         Ok(self.resolve(operation, input, record)?.1)
     }
 

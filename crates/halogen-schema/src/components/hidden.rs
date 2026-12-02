@@ -6,7 +6,8 @@ use ts_rs::TS;
 use super::FieldBase;
 
 /// A field that shows nothing and writes its value: the record's own on the edit page, or its
-/// `default` on the create page.
+/// `default` on the create page. The value is client-controlled: the browser sends it like any
+/// other input, so the server must not trust it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]

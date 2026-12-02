@@ -1,6 +1,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+use halogen::entries::TextEntry;
 use halogen::form::{Checkbox, DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::{Color, Icon};
@@ -22,6 +23,10 @@ support::model!(Post {
     status: Option<String>,
     tags: Json<Vec<String>>,
     scores: Option<Vec<i64>>,
+    views: i32,
+    reading_time: Option<i16>,
+    rating: Option<f64>,
+    weight: f32,
 });
 
 fn main() {
@@ -38,7 +43,12 @@ fn main() {
     let _ = Form::<Post>::new().components((
         TextInput::new(Post::title).prefix("https://").suffix(".com"),
         Textarea::new(Post::body).rows(3).autosize(),
-        Toggle::new(Post::published).on_label("On").off_label("Off"),
+        Toggle::new(Post::published)
+            .on_icon(Icon::Eye)
+            .off_icon(Icon::EyeOff)
+            .on_color(Color::Success)
+            .off_color(Color::Danger)
+            .inline(false),
         Checkbox::new(Post::published).default(true).accepted(),
         DateTimePicker::new(Post::expires_on),
         DateTimePicker::new(Post::starts_on).without_time(),
@@ -46,6 +56,19 @@ fn main() {
         Select::new(Post::status).options([("draft", "Draft")]).default("draft"),
         Select::new(Post::tags).options([("rust", "Rust")]).multiple().searchable(),
         Select::new(Post::scores).options([(1, "One")]).multiple(),
+    ));
+    let _ = Form::<Post>::new().components((
+        TextInput::new(Post::views).numeric().min_value(0),
+        TextInput::new(Post::views).max_value(1_000).step(10).default(5),
+        TextInput::new(Post::reading_time).min_value(1).default(5),
+        TextInput::new(Post::rating).integer().min_value(0.5).default(4.5),
+        TextInput::new(Post::weight).step(0.5),
+        TextInput::new(Post::secret).password().revealable().min_length(8),
+        TextInput::new(Post::title).password().revealable(),
+        TextInput::new(Post::body).numeric().default("12"),
+        TextEntry::new(Post::created_at).label("Created"),
+        TextEntry::new(Post::tags),
+        TextEntry::state("words", |_: &Post| 3),
     ));
     let _ = Table::<Post>::new()
         .columns((

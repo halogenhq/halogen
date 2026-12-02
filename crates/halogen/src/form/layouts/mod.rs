@@ -4,6 +4,7 @@
 pub(super) mod grid;
 pub(super) mod section;
 
+use crate::entries::Entry;
 use crate::form::{Field, FormComponent};
 use crate::schema;
 
@@ -13,4 +14,8 @@ fn children_schema<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<
 
 fn children_fields<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&Field> {
     components.iter().flat_map(|component| component.fields()).collect()
+}
+
+fn children_entries<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&dyn Entry<M>> {
+    components.iter().flat_map(|component| component.entries()).collect()
 }

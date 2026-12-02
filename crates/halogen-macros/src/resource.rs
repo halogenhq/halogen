@@ -73,11 +73,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         }),
     };
 
-    let BoundColumns {
-        columns,
-        relationships,
-        placeholders,
-    } = bound_columns(model, form);
+    let BoundColumns { columns, relationships } = bound_columns(model, form);
     let BoundColumns {
         columns: table_columns,
         relationships: table_relationships,
@@ -204,7 +200,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     let projection = if *without_projection {
         Projection::whole()
     } else {
-        Projection::rows(&args, resource, &shown_columns(model, table), &columns, &placeholders)?
+        Projection::rows(&args, resource, &shown_columns(model, table), &columns)?
     };
     let Projection {
         rows: row_structs,
@@ -780,8 +776,20 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         let model = find(key).await?;
                         check_record(#update_ability, user, &model).await?.authorize()?;
                         let record = to_json(&model)?;
+                        let entries = match &record {
+                            Value::Object(attributes) => self.form.entry_states(
+                                ::halogen::form::Operation::Edit,
+                                &model,
+                                attributes,
+                            ),
+                            _ => Map::new(),
+                        };
+                        let mut record = #edit_record_of;
+                        if let Value::Object(record) = &mut record {
+                            record.extend(entries);
+                        }
                         ::core::result::Result::Ok(::halogen::EditRecord {
-                            record: #edit_record_of,
+                            record,
                             can: abilities(user, &model).await?,
                         })
                     })
@@ -933,15 +941,10 @@ impl Projection {
     /// doesn't declare can't reach it, because the struct has no field for it. The values are the
     /// record's as its model serializes it, so the model's `#[serde(skip)]` and custom serializers
     /// still keep secrets out. Each struct also leaves out, at run time, the fields that the built
-    /// table or form shows no value of: a column that `table()` adds in a branch that didn't run,
-    /// passwords, whose inputs start blank, and placeholders with content of their own.
-    fn rows(
-        args: &Args,
-        resource: &Ident,
-        shown_columns: &[Ident],
-        form_columns: &[Ident],
-        placeholders: &[LitStr],
-    ) -> syn::Result<Self> {
+    /// table or form shows no value of: a column that `table()` adds in a branch that didn't run, and
+    /// passwords, whose inputs start blank. The form's entries add their values to the edit page's
+    /// record after it.
+    fn rows(args: &Args, resource: &Ident, shown_columns: &[Ident], form_columns: &[Ident]) -> syn::Result<Self> {
         let (model, user) = (
             &args.model.segments.last().expect("a path has a segment").ident,
             &args.user,
@@ -964,13 +967,6 @@ impl Projection {
         for column in form_columns {
             RowField::push(&mut edit, column.clone(), column_name(column));
         }
-        // A name that no field can have isn't the model's, and `new` rejects a placeholder that
-        // would show it.
-        for name in placeholders {
-            if let Some(ident) = attribute(name) {
-                RowField::push(&mut edit, ident, quote!(#name));
-            }
-        }
 
         let base = resource.to_string();
         let base = base
@@ -988,7 +984,7 @@ impl Projection {
             &edit_record,
             &format!(
                 "The record of `{resource}`'s edit page: its route key, its title, and its attributes that the form's \
-                 fields and placeholders show."
+                 fields show."
             ),
             &edit,
         );
@@ -1026,8 +1022,7 @@ impl Projection {
                 for name in &resource.edit_attributes {
                     ::core::assert!(
                         name == route_key || edit_keys.contains(&name.as_str()),
-                        "{} can't show `{name}` on the edit page: write its column as `{}::{name}`, or a \
-                         placeholder's name as a string literal, in `form()`",
+                        "{} can't show `{name}` on the edit page: write its column as `{}::{name}` in `form()`",
                         ::core::stringify!(#resource),
                         ::core::stringify!(#model),
                     );

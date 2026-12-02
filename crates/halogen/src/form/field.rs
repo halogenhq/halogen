@@ -191,10 +191,6 @@ impl Field {
         }
     }
 
-    pub(crate) fn show_on(&mut self, operation: Operation) {
-        self.hidden_on.retain(|hidden| *hidden != operation);
-    }
-
     pub(crate) fn set_placeholder(&mut self, placeholder: String) {
         self.placeholder = Some(placeholder);
     }
@@ -247,11 +243,12 @@ fn is_blank(value: &Value) -> bool {
 }
 
 /// Gives a field type the modifiers every field has, and makes it a [`FormComponent`](super::FormComponent).
-/// The type must be `$ty<M>`, or `$ty<M, V>` when written `field!($ty<V>)`, with a `field: Field`
-/// member and a `to_builtin` method that returns its typed schema, such as `schema::TextInput`.
+/// The type must be `$ty<M>`, or `$ty<M, V, ..>` when written `field!($ty<V, ..>)`, with a
+/// `field: Field` member and a `to_builtin` method that returns its typed schema, such as
+/// `schema::TextInput`.
 macro_rules! field {
-    ($ty:ident $(<$v:ident>)?) => {
-        impl<M $(, $v)?> $ty<M $(, $v)?> {
+    ($ty:ident $(<$($v:ident),+>)?) => {
+        impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
             /// Sets the label. It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<String>) -> Self {
                 self.field.set_label(label.into());
@@ -344,7 +341,7 @@ macro_rules! field {
             }
         }
 
-        impl<M: 'static $(, $v: 'static)?> $crate::form::FormComponent<M> for $ty<M $(, $v)?> {
+        impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
             fn to_schema(&self) -> $crate::schema::Component {
                 self.to_builtin().into()
             }

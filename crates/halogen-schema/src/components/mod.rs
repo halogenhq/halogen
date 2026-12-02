@@ -52,14 +52,12 @@ mod field;
 mod grid;
 mod hidden;
 mod icon_column;
-mod number_input;
 mod panel_user;
-mod password;
-mod placeholder;
 mod radio;
 mod section;
 mod select;
 mod text_column;
+mod text_entry;
 mod text_input;
 mod textarea;
 mod toggle;
@@ -72,14 +70,12 @@ pub use field::{ColumnSpan, FieldBase};
 pub use grid::Grid;
 pub use hidden::Hidden;
 pub use icon_column::{IconColumn, ValueIcon};
-pub use number_input::NumberInput;
 pub use panel_user::PanelUser;
-pub use password::Password;
-pub use placeholder::Placeholder;
 pub use radio::Radio;
 pub use section::Section;
 pub use select::{Relationship, Select, SelectOption};
 pub use text_column::{DateFormat, TextColumn};
+pub use text_entry::TextEntry;
 pub use text_input::{InputMode, TextInput, TextInputType};
 pub use textarea::Textarea;
 pub use toggle::Toggle;
@@ -98,13 +94,11 @@ pub enum BuiltinComponent {
     Select(Select),
     Toggle(Toggle),
     DateTimePicker(DateTimePicker),
-    NumberInput(NumberInput),
     Checkbox(Checkbox),
     Radio(Radio),
     DatePicker(DatePicker),
-    Password(Password),
     Hidden(Hidden),
-    Placeholder(Placeholder),
+    TextEntry(TextEntry),
     Section(Section),
     Grid(Grid),
 }

@@ -138,24 +138,31 @@ impl ValidationRule for Numeric {
     }
 }
 
-/// Gives a text field the rules on its length and format, each with its client hint.
+/// Gives a text field the rules on its length and format, each with its client hint. A field over
+/// more than text, written `text_rules!($ty<V, ..> where V: Text)`, gets them for text columns only.
 macro_rules! text_rules {
-    ($ty:ident) => {
-        impl<M> $ty<M> {
+    ($ty:ident $(<$($p:ident),+> where $v:ident: $bound:path)?) => {
+        impl<M $($(, $p)+)?> $ty<M $($(, $p)+)?> {
             /// Allows at most `max` characters.
-            pub fn max_length(mut self, max: usize) -> Self {
+            pub fn max_length(mut self, max: usize) -> Self
+            $(where $v: $bound)?
+            {
                 self.field.rules_mut().max_length(max);
                 self
             }
 
             /// Requires at least `min` characters, when a value is given.
-            pub fn min_length(mut self, min: usize) -> Self {
+            pub fn min_length(mut self, min: usize) -> Self
+            $(where $v: $bound)?
+            {
                 self.field.rules_mut().min_length(min);
                 self
             }
 
             /// Requires exactly `length` characters, when a value is given.
-            pub fn length(self, length: usize) -> Self {
+            pub fn length(self, length: usize) -> Self
+            $(where $v: $bound)?
+            {
                 self.min_length(length).max_length(length)
             }
 
@@ -168,7 +175,9 @@ macro_rules! text_rules {
             ///
             /// When `pattern` isn't a valid regex, so that the panel fails to boot.
             #[track_caller]
-            pub fn regex(mut self, pattern: &str) -> Self {
+            pub fn regex(mut self, pattern: &str) -> Self
+            $(where $v: $bound)?
+            {
                 self.field.rules_mut().regex(pattern);
                 self
             }

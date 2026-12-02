@@ -104,9 +104,9 @@ pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
     unique(record_keys(schema).chain(columns))
 }
 
-/// The attributes that the edit page receives of the record: its route key, its title, the form's
-/// fields other than passwords, whose inputs start blank, and the attributes that its placeholders
-/// without content show.
+/// The attributes that the edit page receives of the record: its route key, its title, and the
+/// form's fields other than passwords, whose inputs start blank. The form's entries add their own
+/// values to it (see [`Form::entry_states`](crate::form::Form::entry_states)).
 pub fn edit_attributes(schema: &schema::Resource) -> Vec<String> {
     let mut fields = Vec::new();
     for component in &schema.form.components {
@@ -127,10 +127,9 @@ fn record_keys(schema: &schema::Resource) -> impl Iterator<Item = String> {
 /// The names of a form component's fields that the edit page shows a value of, and of its children's
 /// in a layout.
 fn form_attributes(component: &str, props: &Map<String, Value>, names: &mut Vec<String>) {
-    let shows_content = component == "Placeholder" && props.contains_key("content");
-    let is_password =
-        component == "Password" || (component == "TextInput" && props.get("type") == Some(&"password".into()));
-    if let (Some(Value::String(name)), false) = (props.get("name"), shows_content || is_password) {
+    let is_entry = component == "TextEntry";
+    let is_password = component == "TextInput" && props.get("type") == Some(&"password".into());
+    if let (Some(Value::String(name)), false) = (props.get("name"), is_entry || is_password) {
         names.push(name.clone());
     }
     for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
@@ -336,14 +335,15 @@ mod tests {
     }
 
     fn post_schema(record_title_attribute: Option<&str>) -> schema::Resource {
-        use crate::form::{Form, Grid, Placeholder, TextInput, Textarea};
+        use crate::entries::TextEntry;
+        use crate::form::{Form, Grid, TextInput, Textarea};
         use crate::model_column::fixtures::Post;
         use crate::table::{Table, TextColumn};
 
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE),
-            Grid::new().schema((Textarea::new(Post::BODY), Placeholder::new("created_at"))),
-            Placeholder::new("notice").content("Shown as it is."),
+            Grid::new().schema((Textarea::new(Post::BODY), TextEntry::new(Post::CREATED_AT))),
+            TextEntry::state("notice", |_| "Shown as it is."),
         ));
         let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE), TextColumn::new(Post::ID)));
         schema::Resource {
@@ -366,23 +366,20 @@ mod tests {
     }
 
     #[test]
-    fn the_edit_page_receives_the_form_fields_and_what_placeholders_show() {
-        assert_eq!(
-            edit_attributes(&post_schema(Some("title"))),
-            ["id", "title", "body", "created_at"]
-        );
+    fn the_edit_page_receives_the_form_fields_but_not_the_entries() {
+        assert_eq!(edit_attributes(&post_schema(Some("title"))), ["id", "title", "body"]);
     }
 
     #[test]
     fn the_edit_page_receives_no_password() {
-        use crate::form::{Form, Grid, Operation, Password, TextInput};
+        use crate::form::{Form, Grid, TextInput};
         use crate::model_column::fixtures::Post;
 
         let mut schema = post_schema(None);
         schema.form = Form::<Post>::new()
             .components((
                 TextInput::new(Post::TITLE).password(),
-                Grid::new().schema((Password::new(Post::SECRET).visible_on(Operation::Edit),)),
+                Grid::new().schema((TextInput::new(Post::SECRET).email(),)),
             ))
             .to_schema();
         assert_eq!(edit_attributes(&schema), ["id"]);

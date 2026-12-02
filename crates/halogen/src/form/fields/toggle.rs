@@ -2,14 +2,17 @@ use std::marker::PhantomData;
 
 use crate::form::{Field, field};
 use crate::model_column::{Boolean, ModelColumn};
-use crate::schema;
+use crate::schema::{self, Color, Icon};
 
 /// An on/off switch, bound to a `bool` column. It starts off, so a create that leaves it out
-/// writes `false`.
+/// writes `false`. Its label sits beside it unless [`inline(false)`](Self::inline) puts it above.
 pub struct Toggle<M> {
     field: Field,
-    on_label: Option<String>,
-    off_label: Option<String>,
+    on_icon: Option<Icon>,
+    off_icon: Option<Icon>,
+    on_color: Option<Color>,
+    off_color: Option<Color>,
+    inline: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -23,8 +26,11 @@ impl<M> Toggle<M> {
         field.set_default(false.into());
         Self {
             field,
-            on_label: None,
-            off_label: None,
+            on_icon: None,
+            off_icon: None,
+            on_color: None,
+            off_color: None,
+            inline: true,
             model: PhantomData,
         }
     }
@@ -35,23 +41,45 @@ impl<M> Toggle<M> {
         self
     }
 
-    /// Shows `label` beside the switch while it is on, such as "Published".
-    pub fn on_label(mut self, label: impl Into<String>) -> Self {
-        self.on_label = Some(label.into());
+    /// Shows `icon` in the switch while it is on, such as `Icon::Eye`.
+    pub fn on_icon(mut self, icon: Icon) -> Self {
+        self.on_icon = Some(icon);
         self
     }
 
-    /// Shows `label` beside the switch while it is off, such as "Draft".
-    pub fn off_label(mut self, label: impl Into<String>) -> Self {
-        self.off_label = Some(label.into());
+    /// Shows `icon` in the switch while it is off, such as `Icon::EyeOff`.
+    pub fn off_icon(mut self, icon: Icon) -> Self {
+        self.off_icon = Some(icon);
+        self
+    }
+
+    /// Colors the switch while it is on. It is `Color::Primary` by default.
+    pub fn on_color(mut self, color: Color) -> Self {
+        self.on_color = Some(color);
+        self
+    }
+
+    /// Colors the switch while it is off. It is `Color::Gray` by default.
+    pub fn off_color(mut self, color: Color) -> Self {
+        self.off_color = Some(color);
+        self
+    }
+
+    /// Sets whether the label sits beside the switch, as it does by default, or above it, as other
+    /// fields' labels do.
+    pub fn inline(mut self, inline: bool) -> Self {
+        self.inline = inline;
         self
     }
 
     fn to_builtin(&self) -> schema::Toggle {
         schema::Toggle {
             field: self.field.base(),
-            on_label: self.on_label.clone(),
-            off_label: self.off_label.clone(),
+            on_icon: self.on_icon,
+            off_icon: self.off_icon,
+            on_color: self.on_color,
+            off_color: self.off_color,
+            inline: self.inline,
         }
     }
 }
@@ -81,12 +109,21 @@ mod tests {
     }
 
     #[test]
-    fn a_toggle_names_its_states() {
-        let toggle = Toggle::new(Post::PUBLISHED).on_label("Published").off_label("Draft");
+    fn a_toggle_shows_its_states_with_icons_and_colors() {
+        let toggle = Toggle::new(Post::PUBLISHED)
+            .on_icon(Icon::Eye)
+            .off_icon(Icon::EyeOff)
+            .on_color(Color::Success)
+            .off_color(Color::Danger)
+            .inline(false);
         let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&toggle)).unwrap();
         assert_eq!(
-            (&schema["onLabel"], &schema["offLabel"]),
-            (&json!("Published"), &json!("Draft"))
+            (&schema["onIcon"], &schema["offIcon"]),
+            (&json!("eye"), &json!("eye-off"))
+        );
+        assert_eq!(
+            (&schema["onColor"], &schema["offColor"], &schema["inline"]),
+            (&json!("success"), &json!("danger"), &json!(false))
         );
     }
 }
