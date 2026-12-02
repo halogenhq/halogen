@@ -1,11 +1,13 @@
 //! The create and edit form of a resource, built from fields bound to typed model columns.
 
+mod expr;
 mod field;
 pub mod fields;
 mod input;
 pub mod layouts;
 pub mod rules;
 
+pub use expr::{Condition, FieldRef, field};
 pub use field::Field;
 pub(crate) use field::field;
 pub use fields::checkbox::Checkbox;
@@ -92,15 +94,20 @@ impl<M: 'static> Form<M> {
             .collect()
     }
 
-    /// Keeps the input that `operation` writes: the values of the fields it doesn't hide, except the
-    /// blank ones of fields that are only written when filled, such as a password. Each value is the
-    /// one its field writes (see [`Field::dehydrate_state`]).
+    /// Keeps the input that `operation` writes: the values of the fields it doesn't hide, and that no
+    /// condition hides or disables over the input, except the blank ones of fields that are only
+    /// written when filled, such as a password. Each value is the one its field writes (see
+    /// [`Field::dehydrate_state`]).
     pub fn dehydrate(&self, operation: Operation, input: Map<String, Value>) -> Map<String, Value> {
+        let states = self.resolve(operation, &input);
         input
             .into_iter()
             .filter_map(|(key, value)| {
                 let field = self.fields().find(|field| {
-                    field.name() == key && !field.is_hidden_on(operation) && field.is_dehydrated(&value)
+                    field.name() == key
+                        && !field.is_hidden_on(operation)
+                        && !states.is_excluded(&key)
+                        && field.is_dehydrated(&value)
                 })?;
                 let value = field.dehydrate_state(value);
                 Some((key, value))

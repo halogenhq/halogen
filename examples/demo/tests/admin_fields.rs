@@ -294,7 +294,7 @@ async fn date_time_pickers_read_and_write_iso_strings(app: Application) -> larav
 
     app.halogen()
         .store::<PostResource>(
-            json!({ "user_id": author.id, "title": "Scheduled", "published_at": "2026-12-02T17:30:00+07:00" }),
+            json!({ "user_id": author.id, "title": "Scheduled", "published": true, "published_at": "2026-12-02T17:30:00+07:00" }),
         )
         .acting_as(&author)
         .await
@@ -316,7 +316,7 @@ async fn date_time_pickers_read_and_write_iso_strings(app: Application) -> larav
         app.halogen()
             .update::<PostResource>(
                 post.id,
-                json!({ "user_id": author.id, "title": "Scheduled", "published_at": published_at }),
+                json!({ "user_id": author.id, "title": "Scheduled", "published": true, "published_at": published_at }),
             )
             .acting_as(&author)
     };
@@ -335,7 +335,7 @@ async fn date_time_pickers_read_and_write_iso_strings(app: Application) -> larav
     app.halogen()
         .update::<PostResource>(
             post.id,
-            json!({ "user_id": author.id, "title": "Scheduled", "published_at": null }),
+            json!({ "user_id": author.id, "title": "Scheduled", "published": true, "published_at": null }),
         )
         .acting_as(&author)
         .await
@@ -948,7 +948,7 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
     let invalid = [
         (json!({ "status": "archived" }), "status"),
         (json!({ "published": "on" }), "published"),
-        (json!({ "published_at": "soon" }), "published_at"),
+        (json!({ "published": true, "published_at": "soon" }), "published_at"),
     ];
     for (mut input, name) in invalid {
         input["title"] = json!("Laid out");

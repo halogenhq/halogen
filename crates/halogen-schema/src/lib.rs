@@ -14,10 +14,12 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 mod components;
+mod expr;
 #[cfg(test)]
 mod typescript;
 
 pub use components::*;
+pub use expr::Expr;
 
 /// The schema version carried by every [`Resource`] as `v`.
 pub const VERSION: u32 = 1;
@@ -176,37 +178,6 @@ pub struct Action {
     /// Input collected in a modal before the action runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub form: Option<Form>,
-}
-
-/// A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and
-/// `disabledWhen` props of a field. The browser evaluates it as the user edits the form, and the
-/// server evaluates it again on the submitted values.
-///
-/// The values are the ones the form submits, so a field that submits nothing, because it is hidden
-/// or disabled, reads as `null`, and so does a name that is not a field. Every evaluator must agree
-/// with the cases in `fixtures/expr-cases.json`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
-#[serde(tag = "op", rename_all = "camelCase")]
-pub enum Expr {
-    /// The value is `true`.
-    IsTrue { field: String },
-    /// The value equals `value`. Numbers compare by value, and a number equals a string that writes
-    /// it in plain decimal (`-?[0-9]+(\.[0-9]+)?`), such as `2` and `"2.0"`, since a select submits
-    /// its options as strings. Lists compare item by item and objects key by key.
-    Eq { field: String, value: Value },
-    /// The value equals one of `values`, as [`Eq`](Self::Eq) compares them. A list value, such as a
-    /// multiple select's, holds when one of its items does.
-    IsIn { field: String, values: Vec<Value> },
-    /// The value is not `null`, a string of only whitespace, an empty list or an empty object, as
-    /// Laravel's `filled` sees it. `false` and `0` are filled.
-    Filled { field: String },
-    /// Every condition holds. With none, it holds.
-    And { exprs: Vec<Expr> },
-    /// At least one condition holds. With none, it doesn't.
-    Or { exprs: Vec<Expr> },
-    /// The condition doesn't hold.
-    Not { expr: Box<Expr> },
 }
 
 #[cfg(test)]
@@ -371,30 +342,5 @@ mod tests {
             json!({ "op": "eq", "field": "status", "value": "archived" })
         );
         assert!(featured.get("hiddenWhen").is_none() && featured.get("requiredWhen").is_none());
-    }
-
-    /// The fixture that the Rust and the TypeScript evaluators share holds valid expressions.
-    #[test]
-    fn expression_fixture_holds_valid_expressions() {
-        #[derive(Deserialize)]
-        struct Fixture {
-            cases: Vec<Case>,
-        }
-        #[derive(Deserialize)]
-        struct Case {
-            name: String,
-            expr: Expr,
-        }
-        let fixture: Fixture = serde_json::from_str(include_str!("../fixtures/expr-cases.json")).unwrap();
-        assert!(!fixture.cases.is_empty());
-        for case in fixture.cases {
-            let json = serde_json::to_value(&case.expr).unwrap();
-            assert_eq!(
-                serde_json::from_value::<Expr>(json).unwrap(),
-                case.expr,
-                "{}",
-                case.name
-            );
-        }
     }
 }
