@@ -53,3 +53,21 @@ async fn resource_pages_have_typed_urls(app: Application) -> laravel::Result<()>
     );
     Ok(())
 }
+
+#[laravel::test]
+async fn a_prefetch_isnt_the_page_a_guest_returns_to(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    let prefetch = app
+        .halogen::<User>()
+        .index::<PostResource>()
+        .header("purpose", "prefetch")
+        .await;
+    prefetch.assert_redirect_to("/admin/login");
+    app.post("/admin/login")
+        .with_cookies_from(&prefetch)
+        .json(json!({ "email": user.email, "password": "password" }))
+        .await
+        .assert_redirect_to("/admin");
+    Ok(())
+}

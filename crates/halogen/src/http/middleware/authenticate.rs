@@ -14,7 +14,8 @@ impl<U: PanelUser> Middleware for Authenticate<U> {
             if !self.0.login || request.expects_json() {
                 return laravel::auth::Authenticate.handle(request, next).await;
             }
-            if *request.method() == Method::GET {
+            // A prefetch, such as of a hovered row, isn't a page the guest asked to return to.
+            if *request.method() == Method::GET && !request.prefetch() {
                 request.session()?.put("url.intended", request.full_url());
             }
             return Ok(Redirect::to(self.0.url("/login")).into_response());
