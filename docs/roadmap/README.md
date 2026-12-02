@@ -24,7 +24,7 @@ If a milestone slips, cut scope from the bottom of its phase list rather than mo
 | [P2](phases/p2-resource-macro.md) | `#[halogen::resource]` and builder validation | M1 | 2 lanes | P1 | 6–9 d | 12-17 → 12-24 | done |
 | [P3](phases/p3-core-fields.md) | 6 core field types | M1 | Fan-out, 6 lanes | P2 | 3–4 d | 12-28 → 12-31 | done |
 | [P4](phases/p4-table.md) | Table: columns, filters, bulk delete, per-page, code splitting | M1 | Fan-out, 5 lanes | P2 (parallel with P3) | 3–4 d | 12-28 → 12-31 | done |
-| [P5](phases/p5-release.md) | Generator, install command, README, demo, publish 0.1.0 | M1 | 3 lanes, then a release step | P3, P4 | 4–6 d | 01-04 → 01-12 | todo |
+| [P5](phases/p5-release.md) | Generator, install command, README, demo, publish 0.1.0 | M1 | 3 lanes, then a release step | P3, P4 | 4–6 d | 01-04 → 01-12 | in progress |
 | [P6](phases/p6-more-fields.md) | Remaining fields (Number, Checkbox, Radio, Date, Password, Hidden, Placeholder, Section/Grid) | M2 | Fan-out | P5 | 3 d | 01-13 → 01-15 | todo |
 | [P7](phases/p7-reactivity.md) | `visible_when` / `required_when` / `disabled_when` expressions, dependent options | M2 | 2 lanes | P5 | 3 d | 01-13 → 01-18 | todo |
 | [P8](phases/p8-actions.md) | Actions, modals, confirmation, bulk-action API | M2 | 2 lanes | P7 | 4–5 d | 01-19 → 01-25 | todo |
