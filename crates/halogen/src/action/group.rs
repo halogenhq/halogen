@@ -1,5 +1,5 @@
 use super::trigger::{Trigger, trigger_methods};
-use super::{Action, RecordAction, UrlAction, assert_new};
+use super::{Action, Definition, RecordAction, UrlAction, assert_new};
 use crate::resource::ModelResource;
 use crate::schema;
 
@@ -29,9 +29,18 @@ impl<R: ModelResource> ActionGroup<R> {
     /// # Panics
     ///
     /// As [`Actions::add`](super::Actions::add) does.
-    pub fn add<A: Action<R>>(mut self) -> Self {
+    pub fn add<A: Action<R>>(self) -> Self {
+        self.add_with::<A>(|definition| definition)
+    }
+
+    /// Adds the action `A` to the menu, with its definition as `configure` changes it.
+    ///
+    /// # Panics
+    ///
+    /// As [`Actions::add_with`](super::Actions::add_with) does.
+    pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
         assert_new(self.actions.iter(), A::NAME);
-        self.actions.push(RecordAction::new::<A>());
+        self.actions.push(RecordAction::new::<A>(configure));
         self
     }
 

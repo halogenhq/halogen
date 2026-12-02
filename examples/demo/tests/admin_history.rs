@@ -63,7 +63,7 @@ async fn logging_out_clears_the_history(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn the_edit_page_tells_whether_the_record_may_be_deleted(app: Application) -> laravel::Result<()> {
+async fn the_edit_page_offers_delete_where_the_policy_allows(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let draft = create!(Post::factory() { user: &user }).await?;
     let published = create!(Post::factory().published() { user: &user }).await?;
@@ -73,12 +73,13 @@ async fn the_edit_page_tells_whether_the_record_may_be_deleted(app: Application)
         .acting_as(&user)
         .await
         .assert_halogen()
-        .equals("can", json!({ "delete": true }));
+        .equals("headerActions.0.name", "delete")
+        .equals("actionStates", json!({ "delete": {} }));
     app.halogen()
         .edit::<PostResource>(published.id)
         .acting_as(&user)
         .await
         .assert_halogen()
-        .equals("can", json!({ "delete": false }));
+        .equals("actionStates", json!({}));
     Ok(())
 }

@@ -16,7 +16,7 @@ mod routes;
 pub mod table;
 pub mod testing;
 
-pub use action::{Action, ActionDefinition, ActionResult, Input};
+pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
 pub use halogen_macros::{Action, Input, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
@@ -26,8 +26,8 @@ pub use model_column::{
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
-    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, ModelResource, Resource, SavedRecord, TableQuery, Update,
-    decode_key, edit_attributes, index_attributes, parse_key, version_token,
+    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, ModelResource, RecordAbility, RecordPage, Resource,
+    SavedRecord, TableQuery, Update, decode_key, edit_attributes, index_attributes, parse_key, version_token,
 };
 pub use resource_url::ResourcePage;
 pub use table::HasLabel;

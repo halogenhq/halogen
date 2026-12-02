@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use laravel::inertia::{self, Page, Prop, props};
 use laravel::prelude::*;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::form::FieldAccess;
 use crate::http::PanelUser;
@@ -36,6 +36,7 @@ pub async fn index<U: PanelUser>(
         can,
         record_urls,
         record_actions,
+        bulk_actions,
     } = resource.index(&user, query.clone()).await?;
     Ok(inertia::render(
         "Halogen/Resources/Index",
@@ -45,6 +46,7 @@ pub async fn index<U: PanelUser>(
             can => can,
             recordUrls => record_urls,
             recordActions => record_actions,
+            bulkActions => bulk_actions,
             query => query,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
         },
@@ -95,46 +97,59 @@ pub async fn store<U: PanelUser>(
 }
 
 /// The View page: the record's form, read-only, under the policy's `view`, or its `update` when the
-/// resource declares no `view`.
+/// resource declares no `view`, with `EditAction` in its header.
 pub async fn show<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let FormRecord { mut record, can } = resource.view_record(&user, &key).await?;
-    let (schema, access) = form_schema(&**resource, &user).await?;
-    hide_fields(&access, &mut record);
-    let option_labels = option_labels(&panel, &user, &**resource, &schema, &record, Operation::View).await?;
-    Ok(inertia::render(
-        "Halogen/Resources/View",
-        props! {
-            resource => schema_prop(&schema)?,
-            record => record,
-            optionLabels => option_labels,
-            can => json!({ "update": can.contains(&"update"), "delete": can.contains(&"delete") }),
-        },
-    )
-    .without_ssr())
+    let record = resource.view_record(&user, &key).await?;
+    record_page(&panel, &user, &**resource, record, Operation::View).await
 }
 
+/// The edit page, under the policy's `update`, with `DeleteAction` in its header.
 pub async fn edit<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let FormRecord { mut record, can } = resource.edit_record(&user, &key).await?;
-    let (schema, access) = form_schema(&**resource, &user).await?;
+    let record = resource.edit_record(&user, &key).await?;
+    record_page(&panel, &user, &**resource, record, Operation::Edit).await
+}
+
+/// The edit or View page of `record`: its form as the user may see it, the record without the
+/// fields they may not see, the labels of its relationship selects' records, and its header's
+/// actions with what each is on the record.
+async fn record_page<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    record: FormRecord,
+    operation: Operation,
+) -> laravel::Result<Page> {
+    let FormRecord {
+        mut record,
+        header_actions,
+        action_states,
+        ..
+    } = record;
+    let (schema, access) = form_schema(resource, user).await?;
     hide_fields(&access, &mut record);
-    let option_labels = option_labels(&panel, &user, &**resource, &schema, &record, Operation::Edit).await?;
+    let option_labels = option_labels(panel, user, resource, &schema, &record, operation).await?;
+    let component = match operation {
+        Operation::View => "Halogen/Resources/View",
+        _ => "Halogen/Resources/Edit",
+    };
     Ok(inertia::render(
-        "Halogen/Resources/Edit",
+        component,
         props! {
             resource => schema_prop(&schema)?,
             record => record,
             optionLabels => option_labels,
-            can => json!({ "delete": can.contains(&"delete") }),
+            headerActions => header_actions,
+            actionStates => action_states,
         },
     )
     .without_ssr())
@@ -238,45 +253,6 @@ pub async fn update<U: PanelUser>(
     })
 }
 
-/// Deletes the record, then goes to the list: with the search, filters and page that it had when
-/// the delete came from it, as the bulk delete keeps them, and without them from any other page,
-/// such as the deleted record's own.
-pub async fn destroy<U: PanelUser>(
-    panel: Inject<Panel<U>>,
-    Authenticated(user): Authenticated<U>,
-    Params((slug, key)): Params<(String, String)>,
-    request: Request,
-) -> laravel::Result<Redirect> {
-    let destroyed = panel
-        .find(&slug)?
-        .destroy(&user, &key, panel.database_transactions)
-        .await;
-    respond(destroyed, panel.trans("resources.deleted", &[]), |()| {
-        let list = panel.url(&format!("/{slug}"));
-        match request.header("referer").and_then(|referer| list_query(referer, &list)) {
-            Some(query) => format!("{list}?{query}"),
-            None => list,
-        }
-    })
-}
-
-/// The query string of `referer` when it is the list at `list`, ignoring the origin, which the
-/// application's URL may not share with the request's. The redirect rebuilds the URL from `list`,
-/// so a forged `Referer` can't lead elsewhere.
-fn list_query<'a>(referer: &'a str, list: &str) -> Option<&'a str> {
-    let (path, query) = path_and_query(referer).split_once('?')?;
-    (path == path_and_query(list) && !query.is_empty()).then_some(query)
-}
-
-/// A URL's path and query, without its scheme, host and fragment.
-fn path_and_query(url: &str) -> &str {
-    let url = url.split_once('#').map_or(url, |(url, _)| url);
-    match url.split_once("://") {
-        Some((_, rest)) => rest.find(['/', '?']).map_or("", |start| &rest[start..]),
-        None => url,
-    }
-}
-
 /// Where a saved record's page goes, as Filament's create and edit pages do: to the record's edit
 /// page, at its key as saved, or to its View page when the user may no longer edit it but may view
 /// it, or else to the list.
@@ -310,30 +286,5 @@ fn respond<T>(result: laravel::Result<T>, message: String, to: impl FnOnce(T) ->
             Ok(Redirect::back())
         }
         Err(error) => Err(error),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_delete_keeps_the_query_of_the_list_it_came_from() {
-        let list = "http://localhost/admin/posts";
-        assert_eq!(list_query("http://localhost/admin/posts?page=2", list), Some("page=2"));
-        assert_eq!(
-            list_query("https://app.test/admin/posts?search=a#top", list),
-            Some("search=a")
-        );
-        assert_eq!(list_query("/admin/posts?search=a", list), Some("search=a"));
-        for referer in [
-            "http://localhost/admin/posts",
-            "http://localhost/admin/posts?",
-            "http://localhost/admin/posts/1/edit?tab=2",
-            "http://localhost/admin/posts-archive?page=2",
-            "http://localhost?admin/posts",
-        ] {
-            assert_eq!(list_query(referer, list), None, "{referer}");
-        }
     }
 }

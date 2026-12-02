@@ -55,12 +55,45 @@ pub struct Action {
     /// Whether the modal slides over from the side of the page, rather than opening in its middle.
     #[serde(default, skip_serializing_if = "is_false")]
     pub slide_over: bool,
+    /// Whether the action shows its page, such as the record's View page, in a modal over the current
+    /// page instead of going to it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub in_modal: bool,
+    /// Whether a bulk action clears the selection once it has run.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub deselect_records_after_completion: bool,
     /// Whether the action runs on the queue, reporting its progress, rather than during the request.
+    /// Always false in v1, which runs every action during the request.
     #[serde(default, skip_serializing_if = "is_false")]
     pub queued: bool,
     /// The keyboard shortcuts that run the action, such as `mod+s`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub key_bindings: Vec<String>,
+}
+
+/// The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
+/// `EditAction` and `ViewAction` lead to a record's pages, `DeleteAction` deletes a record, and
+/// `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. Any other
+/// action's name is the host's, which the renderer can't know, and which can't be one of these.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum BuiltinActionName {
+    Edit,
+    View,
+    Delete,
+}
+
+impl BuiltinActionName {
+    pub const ALL: [Self; 3] = [Self::Edit, Self::View, Self::Delete];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Edit => "edit",
+            Self::View => "view",
+            Self::Delete => "delete",
+        }
+    }
 }
 
 /// How an action's trigger shows, as Filament's `button()`, `link()` and `iconButton()` set it.
@@ -192,6 +225,8 @@ mod tests {
             modal_icon: Some(Icon::Send),
             modal_width: Some(ModalWidth::TwoExtraLarge),
             slide_over: true,
+            in_modal: true,
+            deselect_records_after_completion: true,
             queued: true,
             key_bindings: vec!["mod+p".into()],
             ..publish()
@@ -203,8 +238,17 @@ mod tests {
         assert_eq!(action["modalIcon"], json!("send"));
         assert_eq!(action["modalWidth"], json!("2xl"));
         assert_eq!(action["slideOver"], json!(true));
+        assert_eq!(action["inModal"], json!(true));
+        assert_eq!(action["deselectRecordsAfterCompletion"], json!(true));
         assert_eq!(action["queued"], json!(true));
         assert_eq!(action["keyBindings"], json!(["mod+p"]));
+    }
+
+    #[test]
+    fn the_builtin_names_are_their_wire_names() {
+        for name in BuiltinActionName::ALL {
+            assert_eq!(serde_json::to_value(name).unwrap(), json!(name.as_str()));
+        }
     }
 
     #[test]

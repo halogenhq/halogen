@@ -1,0 +1,271 @@
+use std::any::Any;
+use std::future::Future;
+use std::marker::PhantomData;
+
+use laravel::auth::Access;
+use serde_json::{Map, Value};
+
+use super::builtin::assert_not_builtin;
+use super::definition::RecordFn;
+use super::{ActionDefinition, ActionName, Input, check_modal, validate};
+use crate::form::Form;
+use crate::resource::{BoxFuture, ModelResource};
+use crate::schema;
+
+/// How many selected records a bulk action loads at once.
+pub const BULK_CHUNK: usize = 100;
+
+/// An action on the selected records of the resource `R`, such as publishing the selected posts. It
+/// is declared as an [`Action`](super::Action) is, and runs on each record on its own:
+///
+/// ```ignore
+/// #[derive(Action)]
+/// pub struct PublishSelected;
+///
+/// impl BulkAction<PostResource> for PublishSelected {
+///     type Input = ();
+///
+///     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
+///         definition.icon(Icon::Send).requires_confirmation().visible(|post| !post.published)
+///     }
+///
+///     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+///         Ok(PostPolicy::publish(user, post))
+///     }
+///
+///     async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
+///         post.update().published(true).await
+///     }
+/// }
+/// ```
+///
+/// The panel authorizes each record: a record that `authorize` denies, or that the definition's
+/// `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record
+/// that allows one of the table's bulk actions can be selected. Each record runs in its own
+/// transaction, when the panel has them, and dispatches
+/// [`BulkActionRan`](crate::events::BulkActionRan); an error from `handle` rolls that record back and
+/// counts it as failed. The toast then sums up the [`BulkOutcome`].
+///
+/// The input is validated once, and is `Serialize` and `DeserializeOwned` so that a queued bulk
+/// action can carry it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a bulk action of `{R}`",
+    label = "no `impl halogen::action::BulkAction<{R}>` for this type",
+    note = "implement `halogen::action::BulkAction<{R}>` for `{Self}`, and add it to the resource's `toolbar_actions`"
+)]
+pub trait BulkAction<R: ModelResource>: ActionName + Send + Sync + 'static {
+    /// What the action's modal collects, which `handle` receives for every record.
+    type Input: Input + Sync;
+
+    /// How the action shows, as [`Action::definition`](super::Action::definition) does. Its
+    /// `visible` and `disabled` closures skip the records they hide or disable.
+    fn definition(definition: ActionDefinition<R::Model, Self::Input>) -> ActionDefinition<R::Model, Self::Input>;
+
+    /// Whether `user` may run the action on `record`.
+    fn authorize(user: &R::User, record: &R::Model) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// Runs the action on `record`, one of the selected records, with the modal's validated `input`.
+    fn handle(
+        record: &mut R::Model,
+        user: &R::User,
+        input: &Self::Input,
+    ) -> impl Future<Output = laravel::Result<()>> + Send;
+}
+
+/// How a run of a bulk action went: of the `total` selected records, how many it ran on and how many
+/// failed. The others were skipped.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BulkOutcome {
+    pub total: u64,
+    pub succeeded: u64,
+    pub failed: u64,
+}
+
+impl BulkOutcome {
+    pub fn new(total: usize) -> Self {
+        Self {
+            total: total as u64,
+            ..Self::default()
+        }
+    }
+
+    /// The records that the run didn't write: those it skipped, because their keys were invalid or
+    /// out of the user's reach, or the action doesn't allow them, and those it failed on.
+    pub fn unprocessed(&self) -> u64 {
+        self.total - self.succeeded
+    }
+}
+
+/// The bulk actions of the resource `R`, which the table offers on its selected records.
+pub struct BulkActions<R: ModelResource> {
+    actions: Vec<BulkRecordAction<R>>,
+}
+
+impl<R: ModelResource> BulkActions<R> {
+    pub fn new() -> Self {
+        Self { actions: Vec::new() }
+    }
+
+    /// Adds the bulk action `A`.
+    ///
+    /// # Panics
+    ///
+    /// When the resource has a bulk action of the same name, and when the action's modal can't be
+    /// submitted, as [`Actions::add`](super::Actions::add) checks.
+    pub fn add<A: BulkAction<R>>(mut self) -> Self {
+        assert_not_builtin::<A>(A::NAME);
+        assert!(
+            self.actions.iter().all(|action| action.name() != A::NAME),
+            "the bulk action `{}` is added twice",
+            A::NAME,
+        );
+        let definition = A::definition(ActionDefinition::new());
+        check_modal(A::NAME, definition.form.as_ref());
+        self.actions.push(BulkRecordAction {
+            schema: definition.to_schema(A::NAME),
+            visible: definition.visible,
+            disabled: definition.disabled,
+            runner: Box::new(Typed::<A, R> {
+                form: definition.form,
+                action: PhantomData,
+            }),
+        });
+        self
+    }
+
+    /// The actions as the table's `toolbarActions`.
+    pub fn to_schema(&self) -> Vec<schema::ActionItem> {
+        self.actions.iter().map(|action| action.schema.clone().into()).collect()
+    }
+
+    /// The bulk action named `name`. An unknown name is a `404`.
+    pub fn find(&self, name: &str) -> laravel::Result<&BulkRecordAction<R>> {
+        self.actions
+            .iter()
+            .find(|action| action.name() == name)
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The names of the bulk actions that `record` allows `user` to run on it.
+    pub async fn allowed(&self, user: &R::User, record: &R::Model) -> laravel::Result<Vec<String>> {
+        let mut names = Vec::new();
+        for action in &self.actions {
+            if action.allows(user, record).await? {
+                names.push(action.name().to_owned());
+            }
+        }
+        Ok(names)
+    }
+}
+
+impl<R: ModelResource> Default for BulkActions<R> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A bulk action that [`BulkActions::add`] registered, with its type erased.
+pub struct BulkRecordAction<R: ModelResource> {
+    schema: schema::Action,
+    visible: Option<Box<RecordFn<R::Model>>>,
+    disabled: Option<Box<RecordFn<R::Model>>>,
+    runner: Box<dyn BulkRunner<R>>,
+}
+
+impl<R: ModelResource> BulkRecordAction<R> {
+    /// The action's wire name, such as `publish-selected`.
+    pub fn name(&self) -> &str {
+        &self.schema.name
+    }
+
+    /// Whether `user` may run the action on `record`: its `visible` closure shows it, its
+    /// `disabled` closure doesn't disable it, and `authorize` allows it.
+    pub async fn allows(&self, user: &R::User, record: &R::Model) -> laravel::Result<bool> {
+        let shown = self.visible.as_ref().is_none_or(|visible| visible(record))
+            && !self.disabled.as_ref().is_some_and(|disabled| disabled(record));
+        Ok(shown && self.runner.authorize(user, record).await?.allowed())
+    }
+
+    /// Validates `input` against the action's modal, once for every record that the run then runs
+    /// on.
+    pub async fn prepare(&self, user: &R::User, input: Map<String, Value>) -> laravel::Result<BulkRun<'_, R>> {
+        Ok(BulkRun {
+            action: self,
+            input: self.runner.prepare(user, input).await?,
+        })
+    }
+}
+
+/// A run of a bulk action, with its validated input, which [`BulkRecordAction::prepare`] starts.
+pub struct BulkRun<'a, R: ModelResource> {
+    action: &'a BulkRecordAction<R>,
+    input: Box<dyn Any + Send + Sync>,
+}
+
+impl<R: ModelResource> BulkRun<'_, R> {
+    /// The action's wire name.
+    pub fn name(&self) -> &str {
+        self.action.name()
+    }
+
+    /// Whether `user` may run the action on `record`.
+    pub async fn allows(&self, user: &R::User, record: &R::Model) -> laravel::Result<bool> {
+        self.action.allows(user, record).await
+    }
+
+    /// Runs the action on `record`, which [`allows`](Self::allows) it.
+    pub async fn run(&self, user: &R::User, record: &mut R::Model) -> laravel::Result<()> {
+        self.action.runner.run(user, record, &*self.input).await
+    }
+}
+
+/// The typed half of a [`BulkRecordAction`].
+trait BulkRunner<R: ModelResource>: Send + Sync {
+    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access>;
+
+    fn prepare<'a>(&'a self, user: &'a R::User, input: Map<String, Value>)
+    -> BoxFuture<'a, Box<dyn Any + Send + Sync>>;
+
+    fn run<'a>(
+        &'a self,
+        user: &'a R::User,
+        record: &'a mut R::Model,
+        input: &'a (dyn Any + Send + Sync),
+    ) -> BoxFuture<'a, ()>;
+}
+
+struct Typed<A: BulkAction<R>, R: ModelResource> {
+    form: Option<Form<A::Input>>,
+    action: PhantomData<fn() -> (A, R)>,
+}
+
+impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R> for Typed<A, R> {
+    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access> {
+        Box::pin(A::authorize(user, record))
+    }
+
+    fn prepare<'a>(
+        &'a self,
+        user: &'a R::User,
+        input: Map<String, Value>,
+    ) -> BoxFuture<'a, Box<dyn Any + Send + Sync>> {
+        Box::pin(async move {
+            let input: A::Input = validate(self.form.as_ref(), user, input).await?;
+            Ok(Box::new(input) as Box<dyn Any + Send + Sync>)
+        })
+    }
+
+    fn run<'a>(
+        &'a self,
+        user: &'a R::User,
+        record: &'a mut R::Model,
+        input: &'a (dyn Any + Send + Sync),
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let input = input
+                .downcast_ref::<A::Input>()
+                .expect("a run's input is its action's, which `prepare` decoded");
+            A::handle(record, user, input).await
+        })
+    }
+}

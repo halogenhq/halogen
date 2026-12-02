@@ -37,7 +37,7 @@ When conventions disagree, this order wins: the Rust API Guidelines, then larave
 | Rust | snake_case modules and functions; UpperCamelCase types; SCREAMING_SNAKE_CASE constants; predicates `is_`, `has_`, `can_`, `should_`; opt-outs `without_` | `can_view_any`, `without_login`, `LOGIN_LIMIT` |
 | Handlers and middleware | Laravel resource verbs; framework middleware names | `index` … `destroy`, `show_login`; `HandleInertiaRequests` |
 | Views, assets, session | Lowercase namespace | `halogen::app`, `/vendor/halogen/*` |
-| URLs | Laravel resource routes, kebab-case segments, plural slugs | `/admin/posts/{key}/edit`, `/admin/posts/bulk-deletions` |
+| URLs | Laravel resource routes, kebab-case segments, plural slugs | `/admin/posts/{key}/edit`, `/admin/posts/bulk-actions/delete` |
 | Query string | snake_case | `search`, `sort=-name`, `filter[verified]=1`, `page`, `per_page` |
 | Halogen JSON | camelCase, Filament property names | `modelLabel`, `recordTitleAttribute`, `recordRouteKeyName` |
 | Record attributes, framework JSON | Left as stored or as the framework emits them | `created_at`; paginator `current_page` |

@@ -3,6 +3,7 @@
 use app::admin::resources::{MAX_DRAFTS, PostResource, UserResource};
 use app::models::{Post, User};
 use halogen::Status;
+use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -35,25 +36,25 @@ async fn authors_reach_only_their_own_posts(app: Application) -> laravel::Result
         panel.show::<PostResource>(bobs_published.id),
         panel.edit::<PostResource>(bobs.id),
         panel.update::<PostResource>(bobs.id, json!({ "title": "Taken over" })),
-        panel.destroy::<PostResource>(bobs.id),
+        panel.call_action::<PostResource, DeleteAction>(bobs.id, ()),
     ] {
         request.acting_as(&ann).await.assert_not_found();
     }
 
     app.halogen()
-        .destroy_many::<PostResource>([bobs.id, anns.id])
+        .call_bulk_action::<PostResource, DeleteBulkAction>([bobs.id, anns.id], ())
         .acting_as(&ann)
         .from("/admin/posts")
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted 1, skipped 1.");
+        .assert_notified(Status::Warning, "Deleted 1, skipped 1.");
     app.assert_database_has("posts", json!({ "id": bobs.id })).await;
     app.assert_database_missing("posts", json!({ "id": anns.id })).await;
 
     let ann_draft = create!(Post::factory() { user: &ann }).await?;
     app.halogen()
-        .destroy_all::<PostResource>()
+        .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
         .acting_as(&ann)
         .from("/admin/posts")
         .follow_redirects()
@@ -134,13 +135,17 @@ async fn the_view_page_shows_a_record_the_user_may_view(app: Application) -> lar
         .resource("posts")
         .equals("record.id", published.id)
         .equals("record.title", "Bob's news")
-        .equals("can", json!({ "update": false, "delete": false }));
+        .equals("headerActions.0.name", "edit")
+        .equals("actionStates", json!({}));
     app.halogen()
         .show::<PostResource>(own.id)
         .acting_as(&ann)
         .await
         .assert_halogen()
-        .equals("can", json!({ "update": true, "delete": true }));
+        .equals(
+            "actionStates",
+            json!({ "edit": { "url": format!("http://localhost/admin/posts/{}/edit", own.id) } }),
+        );
 
     // The policy's `view` decides, not `update`: another's draft is neither.
     app.halogen()

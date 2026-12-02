@@ -1,11 +1,13 @@
 mod change_author;
 mod publish;
+mod publish_selected;
 
 use halogen::Icon;
 use halogen::action::UrlAction;
 
 pub use change_author::{ChangeAuthor, ChangeAuthorInput};
 pub use publish::{Publish, PublishInput};
+pub use publish_selected::PublishSelected;
 
 use crate::models::Post;
 

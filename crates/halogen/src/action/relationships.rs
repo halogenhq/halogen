@@ -24,6 +24,7 @@ struct RelationshipSelect<'a> {
 pub(crate) fn unrelated_selects(schema: &schema::Resource) -> Vec<String> {
     let form = relationship_selects(&schema.form.components);
     actions(&schema.table.record_actions)
+        .chain(actions(&schema.table.toolbar_actions))
         .flat_map(|action| {
             relationship_selects(action.schema.as_deref().unwrap_or_default())
                 .into_iter()
@@ -38,7 +39,14 @@ pub(crate) fn unrelated_selects(schema: &schema::Resource) -> Vec<String> {
         .collect()
 }
 
-/// Checks that each relationship select of the modal of `resource`'s action named `action` chooses,
+/// Which of a table's actions a run is of: a record's, or the selected records'.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Run {
+    Record,
+    Bulk,
+}
+
+/// Checks that each relationship select of the modal of `resource`'s `run` action named `action` chooses,
 /// in `input`, a record that the form's select on its column may choose: one of the related
 /// resource's query scope for `user`, where `related` holds the related resources by column. Any
 /// other value is a `422` with the `exists` rule's message. An unknown action is left to the run,
@@ -46,12 +54,17 @@ pub(crate) fn unrelated_selects(schema: &schema::Resource) -> Vec<String> {
 pub(crate) async fn check_relationships<U: 'static>(
     resource: &dyn Resource<U>,
     user: &U,
+    run: Run,
     action: &str,
     input: &Map<String, Value>,
     related: &[(&str, &dyn Resource<U>)],
 ) -> laravel::Result<()> {
     let schema = resource.schema();
-    let Some(action) = actions(&schema.table.record_actions).find(|candidate| candidate.name == action) else {
+    let items = match run {
+        Run::Record => &schema.table.record_actions,
+        Run::Bulk => &schema.table.toolbar_actions,
+    };
+    let Some(action) = actions(items).find(|candidate| candidate.name == action) else {
         return Ok(());
     };
     let mut errors = InvalidInput::new();
