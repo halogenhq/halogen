@@ -13,18 +13,12 @@ use laravel::validation::{Rule, Rules};
 
 use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
 use crate::jobs::NotePostSaved;
-use crate::models::{Category, Post, PostPolicy, User};
+use crate::models::{Category, Post, PostPolicy, Tag, User};
 
 /// The most drafts one user may hold. A create past it halts with a toast.
 pub const MAX_DRAFTS: u64 = 20;
 
 const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
-const TAGS: [(&str, &str); 4] = [
-    ("rust", "Rust"),
-    ("laravel", "Laravel"),
-    ("react", "React"),
-    ("release", "Release"),
-];
 
 #[halogen::resource(model = Post, policy = PostPolicy, view = true, navigation_icon = Icon::Newspaper, record_title_attribute = "title")]
 impl PostResource {
@@ -96,7 +90,7 @@ impl PostResource {
                 })
                 .schema((
                     Select::new(Post::status).options(STATUSES).default("draft"),
-                    Select::new(Post::tags).options(TAGS).multiple().searchable(),
+                    Select::belongs_to_many(Post::tags, Tag::name),
                 )),
             Textarea::new(Post::body)
                 .max_length(5_000)

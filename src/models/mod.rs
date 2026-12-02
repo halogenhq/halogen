@@ -4,6 +4,7 @@ mod category;
 mod comment;
 mod meetup;
 mod post;
+mod tag;
 mod user;
 
 pub use announcement::{Announcement, AnnouncementPolicy};
@@ -12,4 +13,5 @@ pub use category::{Category, CategoryPolicy};
 pub use comment::{Comment, CommentPolicy};
 pub use meetup::{Meetup, MeetupPolicy};
 pub use post::{Post, PostFactory, PostPolicy};
+pub use tag::{Tag, TagPolicy};
 pub use user::{User, UserFactory, UserPolicy};
