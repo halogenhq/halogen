@@ -269,7 +269,7 @@ DateTimePicker::new(Post::published_at).label("Publish on").helper_text("Leave e
 
 ## Troubleshooting
 
-- **"the trait bound `laravel::model::Column<Post, String>: ModelColumn<_>` is not satisfied"** on every builder: the model is missing its `halogen::columns!(Post);` line.
+- **"`laravel::model::Column<Post, String>` isn't a column of `_`"** on every builder: the model is missing its `halogen::columns!(Post);` line.
 - **"a boolean component can't show a column of type `String`"**, or "a text field can't edit a column of type `bool`": the field or column doesn't fit the column's type. The error's note names the ones that do, such as `Toggle` for a `bool`.
 - **The application panics at boot with "a create could leave out `title`, whose column the model requires"**: a column that isn't an `Option` nor `#[default]` needs a field that the create page requires, with `required()` or `required_on(Operation::Create)`, or that has a `default(..)`. Halogen checks this when the panel boots, so the mistake can't reach a user as a failed INSERT.
 - **A missing policy method** is a compile error that names it. A resource's policy needs `view_any`, `create`, `update` and `delete`.

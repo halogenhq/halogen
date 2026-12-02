@@ -1,0 +1,26 @@
+error[E0277]: `laravel::model::Column<Post, std::string::String>` isn't a column of `support::User`
+ --> tests/ui/relationship_column_of_another_model.rs:8:80
+  |
+8 |     let _ = Table::<Post>::new().columns((TextColumn::relationship(Post::user, Post::title),));
+  |                                           ------------------------             ^^^^^^^^^^^ expected a column of `support::User`
+  |                                           |
+  |                                           required by a bound introduced by this call
+  |
+  = help: the trait `ModelColumn<support::User>` is not implemented for `laravel::model::Column<Post, std::string::String>`
+  = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+  = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<support::User>` is implemented for `laravel::model::Column<support::User, T>`
+ --> tests/ui/support/mod.rs
+  |
+  | halogen::columns!(User, Post, Category);
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::table::TextColumn::<M, V, Related>::relationship`
+ --> $WORKSPACE/crates/halogen/src/table/columns/text_column.rs
+  |
+  | impl<M, V> TextColumn<M, V, Related> {
+...
+  |     pub fn relationship<R, Q, C>(_relation: R, column: C) -> Self
+...
+  |         C: ModelColumn<<M as HasRelation<R>>::Related, Value = V>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `TextColumn::<M, V, Related>::relationship`
+  = note: this error originates in the macro `halogen::columns` (in Nightly builds, run with -Z macro-backtrace for more info)

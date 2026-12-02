@@ -10,13 +10,14 @@ pub use column::Column;
 pub(crate) use column::column;
 pub use columns::icon_column::IconColumn;
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
-pub use columns::text_column::{Computed, HasLabel, Stored, TextColumn};
+pub use columns::text_column::{Aggregated, Computed, Counted, HasLabel, Related, Stored, TextColumn};
 pub(crate) use filter::filter;
 pub use filter::{Constraint, Filter};
 pub use filters::select_filter::{MAX_RELATIONSHIP_OPTIONS, SelectFilter, option_text};
 pub use filters::ternary_filter::TernaryFilter;
 pub use pagination::{MAX_PER_PAGE, PER_PAGE_OPTIONS, PaginationMode};
 
+pub use crate::model_column::{RelationKey, RelationValue};
 pub use crate::schema::{Alignment, Breakpoint};
 
 use std::sync::Arc;
@@ -37,6 +38,8 @@ pub trait TableColumn<M>: Send + Sync + 'static {
     fn to_schema(&self) -> schema::Column;
 
     fn column(&self) -> &Column;
+
+    fn column_mut(&mut self) -> &mut Column;
 
     /// The value that the column computes from `record`, which a computed column shows rather than
     /// one of the record's attributes.
@@ -68,6 +71,10 @@ impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
 
     fn column(&self) -> &Column {
         (**self).column()
+    }
+
+    fn column_mut(&mut self) -> &mut Column {
+        (**self).column_mut()
     }
 
     fn state(&self, record: &M) -> Option<Value> {
@@ -113,6 +120,8 @@ pub struct Table<M> {
     withheld: Vec<&'static str>,
     /// Whether `visible_to` checked the columns' `visible_when` for a user.
     visibility_checked: bool,
+    /// The names of the relation columns, which `#[halogen::resource]` reads from their paths.
+    relation_keys: Vec<RelationKey>,
     filters: Vec<Arc<dyn TableFilter<M>>>,
     pagination_mode: PaginationMode,
     default_sort: Option<(&'static str, SortDirection)>,
@@ -162,6 +171,7 @@ impl<M: 'static> Table<M> {
             columns: Vec::new(),
             withheld: Vec::new(),
             visibility_checked: false,
+            relation_keys: Vec::new(),
             filters: Vec::new(),
             pagination_mode: PaginationMode::Default,
             default_sort: None,
@@ -170,10 +180,26 @@ impl<M: 'static> Table<M> {
         }
     }
 
+    /// The table that `#[halogen::resource]` builds, which names its relation columns by `keys`,
+    /// read from the paths of their relations in the resource's `table()`.
+    pub fn with_relation_keys(keys: impl IntoIterator<Item = RelationKey>) -> Self {
+        Self {
+            relation_keys: keys.into_iter().collect(),
+            ..Self::new()
+        }
+    }
+
     /// Adds columns after the ones the table already has. Pass a tuple to mix column types, or an
     /// array or `Vec` of one type.
+    ///
+    /// # Panics
+    ///
+    /// When a relation column's relation has no name, because the table isn't a
+    /// `#[halogen::resource]`'s, or its `table()` doesn't write the relation as a path.
+    #[track_caller]
     pub fn columns<K>(mut self, columns: impl IntoColumns<M, K>) -> Self {
-        for column in columns.into_columns() {
+        for mut column in columns.into_columns() {
+            column.column_mut().name_relation(&self.relation_keys);
             let base = column.column();
             if base.is_hidden() || base.has_visibility_check() {
                 self.withheld.push(base.name());
@@ -211,6 +237,7 @@ impl<M: 'static> Table<M> {
             columns,
             withheld,
             visibility_checked: true,
+            relation_keys: self.relation_keys.clone(),
             filters: self.filters.clone(),
             pagination_mode: self.pagination_mode,
             default_sort: self.default_sort,
@@ -268,7 +295,8 @@ impl<M: 'static> Table<M> {
             .filter(|column| self.visibility_checked || !column.column().has_visibility_check())
     }
 
-    fn iter_columns(&self) -> impl Iterator<Item = &Column> {
+    /// The columns the table shows.
+    pub fn iter_columns(&self) -> impl Iterator<Item = &Column> {
         self.shown_columns().map(|column| column.column())
     }
 
