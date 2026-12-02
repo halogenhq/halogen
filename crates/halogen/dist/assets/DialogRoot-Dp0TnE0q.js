@@ -1,0 +1,1 @@
+import{At as e}from"./useRender-2dlVqKtI.js";import{s as t}from"./DialogTitle-NA36hZ-Y.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};
