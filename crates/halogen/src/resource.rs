@@ -21,8 +21,9 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// `update`, and `delete` for `destroy` and for each record of `destroy_many`. The relationship
 /// methods read the related models' records, which the panel authorizes with those models' resources.
 ///
-/// The pages receive a projection of each record rather than the whole model: the attributes that
-/// [`index_attributes`] and [`edit_attributes`] name.
+/// The pages receive a projection of each record rather than the whole model: a row struct that
+/// `#[halogen::resource]` generates, of the attributes that [`index_attributes`] and
+/// [`edit_attributes`] name.
 pub trait Resource<U>: Send + Sync + 'static {
     fn slug(&self) -> &str;
     fn navigation_label(&self) -> &str;
@@ -147,18 +148,6 @@ fn unique(names: impl Iterator<Item = String>) -> Vec<String> {
         }
     }
     unique
-}
-
-/// The attributes of `record`, the record as its model serializes it, that are named `names`. An
-/// attribute that the model doesn't serialize, such as a `#[serde(skip)]` secret, is left out.
-pub fn project(record: Value, names: &[String]) -> Map<String, Value> {
-    let Value::Object(mut record) = record else {
-        return Map::new();
-    };
-    names
-        .iter()
-        .filter_map(|name| record.remove(name).map(|value| (name.clone(), value)))
-        .collect()
 }
 
 /// The names a resource shows for its model, derived from the model's name as Filament does: the
@@ -397,19 +386,6 @@ mod tests {
             ))
             .to_schema();
         assert_eq!(edit_attributes(&schema), ["id"]);
-    }
-
-    #[test]
-    fn a_projection_keeps_only_what_the_model_serializes() {
-        use serde_json::json;
-
-        let names: Vec<String> = ["id", "title", "secret"].map(String::from).into();
-        let record = json!({ "id": 1, "title": "Hello", "api_token": "x" });
-        assert_eq!(
-            Value::Object(project(record, &names)),
-            json!({ "id": 1, "title": "Hello" })
-        );
-        assert!(project(Value::Null, &names).is_empty());
     }
 
     #[test]
