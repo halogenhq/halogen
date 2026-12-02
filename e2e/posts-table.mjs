@@ -1,5 +1,6 @@
-// E2E for the demo Posts table: search, sort, the ternary and select filters, bulk delete with a
-// policy-denied row, per-page switching, cursor pages, and the persistent layout.
+// E2E for the demo Posts table: search, sort, the ternary and select filters, row actions and
+// selection gated by the policy, bulk delete, per-page switching, cursor pages, and the persistent
+// layout.
 //
 // Seed a fresh demo database with `seed.sql` after `migrate:fresh --seed`, start the demo on a
 // free port >= 8001, then run:
@@ -47,7 +48,12 @@ page.on('request', (request) => {
 });
 
 const rows = () => page.locator('tbody tr');
-const titles = () => page.locator('tbody tr td:nth-child(3)').allInnerTexts();
+/** The titles of the rows, from the column headed Title, since the selection column comes and goes. */
+async function titles() {
+    const headers = await page.locator('thead th').allInnerTexts();
+    const column = headers.findIndex((header) => header.trim() === 'Title') + 1;
+    return page.locator(`tbody tr td:nth-child(${column})`).allInnerTexts();
+}
 
 /** Runs `action` and waits for the Inertia visit whose URL matches `pattern` to render. */
 async function visit(pattern, action) {
@@ -130,22 +136,50 @@ try {
     const bobs = await titles();
     check(bobs.length === 3 && bobs.every((title) => title.startsWith('Bob post')), 'the select filter keeps Bob’s posts');
 
-    // Bulk delete with a row the policy denies.
+    // The policy lets Test User neither edit nor delete Bob's posts, so their rows offer nothing.
+    check(
+        (await page.getByRole('checkbox').count()) === 0 &&
+            (await page.getByRole('button', { name: 'Open actions' }).count()) === 0,
+        'rows the user may neither edit nor delete have no checkbox and no actions',
+    );
+
+    // A published post may be edited but not deleted.
     await visit(/filter\[user_id\]=1/, () => choose('Author', 'Test User'));
     await visit(/per_page=100/, () => choose('Rows per page', '100'));
-    for (const title of ['Published post', 'Draft 01', 'Draft 02']) {
+    const published = rows().filter({ hasText: 'Published post' });
+    check(
+        (await published.getByRole('checkbox', { name: 'Select row' }).count()) === 0,
+        'a row whose delete the policy denies has no checkbox',
+    );
+    await published.getByRole('button', { name: 'Open actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).waitFor();
+    check(
+        (await page.getByRole('menuitem', { name: 'Delete' }).count()) === 0,
+        'a row whose delete the policy denies has an Edit item and no Delete item',
+    );
+    await page.keyboard.press('Escape');
+
+    // Bulk delete of selected rows.
+    for (const title of ['Draft 01', 'Draft 02']) {
         await rows().filter({ hasText: title }).getByRole('checkbox', { name: 'Select row' }).click();
     }
-    await page.getByText('3 selected').waitFor();
+    await page.getByText('2 selected').waitFor();
     await page.getByRole('button', { name: 'Delete selected' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await page.getByText('Deleted 2, skipped 1.').waitFor();
+    await page.getByText('Deleted 2.').waitFor();
     await page.waitForFunction(() => !document.body.innerText.includes('Draft 01'));
     const remaining = await titles();
     check(
         remaining.includes('Published post') && !remaining.includes('Draft 02'),
-        'bulk delete removes the drafts, skips the published post and says so',
+        'bulk delete removes the selected drafts',
     );
+
+    // Selecting the page selects only the rows the user may delete.
+    await page.getByRole('checkbox', { name: 'Select page' }).click();
+    const selected = page.getByText(`${remaining.length - 1} selected`);
+    await selected.waitFor();
+    check(await selected.isVisible(), 'selecting the page leaves out the published post');
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
 
     check(viteRequests.length === 0, 'no requests go to a Vite dev server');
     check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
