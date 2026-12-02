@@ -59,7 +59,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 /**
  * How many grid columns a field spans: a number, or `"full"` for every column.
@@ -109,7 +125,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 export type TextInputType = "email" | "password";
 
@@ -149,7 +181,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 /**
  * A choice among options, or among the records of a related model.
@@ -186,7 +234,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 /**
  * One option of a [`Select`]. The value is the text the browser sends for it.
@@ -229,7 +293,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 /**
  * A date and time input. The wire carries an instant as an RFC 3339 string, or without a time, a
@@ -256,7 +336,23 @@ requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string
 /**
  * The value the create page starts with.
  */
-default?: JsonValue | null, };
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null, };
 
 /**
  * The list page of a resource.
@@ -293,9 +389,14 @@ export type Action = { name: string, label: string, icon?: string | null, color?
 form?: Form | null, };
 
 /**
- * A condition on the form's values, for props such as `visibleWhen`. Reserved for P7, which
- * defines the operators.
+ * A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and
+ * `disabledWhen` props of a field. The browser evaluates it as the user edits the form, and the
+ * server evaluates it again on the submitted values.
+ *
+ * The values are the ones the form submits, so a field that submits nothing, because it is hidden
+ * or disabled, reads as `null`, and so does a name that is not a field. Every evaluator must agree
+ * with the cases in `fixtures/expr-cases.json`.
  */
-export type Expr = { op: string, field: string, value: JsonValue, };
+export type Expr = { "op": "isTrue", field: string, } | { "op": "eq", field: string, value: JsonValue, } | { "op": "isIn", field: string, values: Array<JsonValue>, } | { "op": "filled", field: string, } | { "op": "and", exprs: Array<Expr>, } | { "op": "or", exprs: Array<Expr>, } | { "op": "not", expr: Expr, };
 
 export type JsonValue = number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null;

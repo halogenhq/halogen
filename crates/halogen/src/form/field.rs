@@ -123,6 +123,7 @@ impl Field {
             helper_text: self.helper_text.clone(),
             column_span: self.column_span,
             default: self.default.clone(),
+            ..FieldBase::default()
         }
     }
 
