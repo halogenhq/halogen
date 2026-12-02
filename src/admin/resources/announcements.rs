@@ -4,12 +4,15 @@ use halogen::{Color, Icon};
 
 use crate::models::{Announcement, AnnouncementPolicy};
 
+/// Opts out of the panel's transactions: a save from the edit page still runs in one, for its
+/// version check.
 #[halogen::resource(
     model = Announcement,
     policy = AnnouncementPolicy,
     navigation_icon = Icon::Megaphone,
     record_title_attribute = "title",
-    version = Announcement::lock_version
+    version = Announcement::lock_version,
+    database_transactions = false
 )]
 impl AnnouncementResource {
     /// The create page starts with the defaults of `audience` and `pinned`, which disable `team`
