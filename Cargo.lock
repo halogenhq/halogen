@@ -1044,7 +1044,6 @@ dependencies = [
  "laravel-rust",
  "mimalloc",
  "serde_json",
- "tracing",
 ]
 
 [[package]]
