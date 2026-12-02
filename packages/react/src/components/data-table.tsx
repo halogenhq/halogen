@@ -24,6 +24,7 @@ import {
     Trash2Icon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { DataTablePagination, isCursorPaginator } from '@/components/data-table-pagination';
@@ -155,6 +156,7 @@ export function DataTable({
     // The trigger of the menu that opened the delete dialog, where the focus returns when the dialog closes. The
     // menu item that opened it is gone by then.
     const deleteTrigger = useRef<HTMLElement | null>(null);
+    const runner = useActionRunner(resource.slug, base);
 
     const visit = (changes: Params) => {
         const params: Params = {
@@ -238,8 +240,7 @@ export function DataTable({
                                 items={resource.table.recordActions}
                                 states={recordActions[key(row.original)] ?? NO_STATES}
                                 recordUrl={url}
-                                resourceUrl={base}
-                                slug={resource.slug}
+                                runner={runner}
                                 view="link"
                                 menuItems={
                                     editable || deletable
@@ -263,7 +264,7 @@ export function DataTable({
                     },
                 }),
             ]),
-        [resource, base, can, recordUrls, recordActions, selectable, prefetch, t],
+        [resource, base, can, recordUrls, recordActions, runner.running, selectable, prefetch, t],
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
@@ -433,6 +434,8 @@ export function DataTable({
             </div>
 
             <DataTablePagination records={records} onChange={visit} />
+
+            {runner.modal}
 
             <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
                 <AlertDialogContent

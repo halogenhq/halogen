@@ -20,8 +20,8 @@ type Props = {
     /** The group's actions that the record shows. */
     actions: Action[];
     states: Record<string, RecordActionState>;
-    /** The action that is running, if any. */
-    running: string | null;
+    /** The name of the action that is running, if any. */
+    running?: string;
     /** Runs an action, or opens its modal, which returns the focus to the menu's trigger. */
     onRun: (action: Action, trigger: HTMLElement | null) => void;
     /** Items that follow the actions, such as the row's Edit and Delete, given the menu's trigger. */
@@ -65,7 +65,8 @@ export function ActionGroupMenu({ group, actions, states, running, onRun, extra 
             ) : (
                 menuTrigger
             )}
-            <DropdownMenuContent align="end">
+            {/* As wide as its longest label, rather than as its trigger. */}
+            <DropdownMenuContent align="end" className="w-max!">
                 {actions.map((action) => (
                     <ActionMenuItem
                         key={action.name}

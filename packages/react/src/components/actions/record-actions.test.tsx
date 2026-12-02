@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import type { Action, ActionItem, RecordActionState } from '@/types';
 
@@ -30,17 +31,23 @@ const openOriginal: Action = {
 };
 
 function renderActions(items: ActionItem[], states: Record<string, RecordActionState>, menuItems?: () => string) {
-    render(
-        <RecordActions
-            items={items}
-            states={states}
-            recordUrl="/admin/posts/1"
-            resourceUrl="/admin/posts"
-            slug="posts"
-            view="link"
-            menuItems={menuItems}
-        />,
-    );
+    function Row() {
+        const runner = useActionRunner('posts', '/admin/posts');
+        return (
+            <>
+                <RecordActions
+                    items={items}
+                    states={states}
+                    recordUrl="/admin/posts/1"
+                    runner={runner}
+                    view="link"
+                    menuItems={menuItems}
+                />
+                {runner.modal}
+            </>
+        );
+    }
+    render(<Row />);
 }
 
 /** Opens the menu of `trigger`, as a pointer does. */

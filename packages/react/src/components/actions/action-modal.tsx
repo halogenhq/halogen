@@ -57,6 +57,8 @@ export type ActionModalProps = {
     onOpenChange: (open: boolean) => void;
     /** Where the focus returns when the modal closes: the trigger, or the menu's when a menu item opened it. */
     finalFocus: () => HTMLElement | false;
+    /** Runs once the modal has closed and its animation has ended. */
+    onClosed: () => void;
 };
 
 /**
@@ -69,7 +71,7 @@ export function ActionModal(props: ActionModalProps) {
     return props.action.schema?.length ? <FormModal {...props} /> : <ConfirmationModal {...props} />;
 }
 
-function ConfirmationModal({ action, url, slug, open, onOpenChange, finalFocus }: ActionModalProps) {
+function ConfirmationModal({ action, url, slug, open, onOpenChange, finalFocus, onClosed }: ActionModalProps) {
     const t = useTranslator();
     const [processing, setProcessing] = useState(false);
     const text = modalText(action, t);
@@ -86,7 +88,11 @@ function ConfirmationModal({ action, url, slug, open, onOpenChange, finalFocus }
             },
         );
     return (
-        <AlertDialog open={open} onOpenChange={(next) => !processing && onOpenChange(next)}>
+        <AlertDialog
+            open={open}
+            onOpenChange={(next) => !processing && onOpenChange(next)}
+            onOpenChangeComplete={(next) => !next && onClosed()}
+        >
             <AlertDialogContent className={WIDTHS[action.modalWidth ?? 'md']} finalFocus={finalFocus}>
                 <AlertDialogHeader>
                     <ModalIcon action={action} />
@@ -111,13 +117,14 @@ function ConfirmationModal({ action, url, slug, open, onOpenChange, finalFocus }
 }
 
 function FormModal(props: ActionModalProps) {
-    const { action, open, onOpenChange, finalFocus } = props;
+    const { action, open, onOpenChange, finalFocus, onClosed } = props;
+    const onOpenChangeComplete = (next: boolean) => !next && onClosed();
     const t = useTranslator();
     const text = modalText(action, t);
     const icon = <ModalIcon action={action} />;
     if (action.slideOver)
         return (
-            <Sheet open={open} onOpenChange={onOpenChange}>
+            <Sheet open={open} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete}>
                 <SheetContent className={WIDTHS[action.modalWidth ?? 'md']} finalFocus={finalFocus}>
                     <SheetHeader className="pr-12">
                         {icon}
@@ -135,7 +142,7 @@ function FormModal(props: ActionModalProps) {
             </Sheet>
         );
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete}>
             <DialogContent className={WIDTHS[action.modalWidth ?? '2xl']} finalFocus={finalFocus}>
                 <DialogHeader className="pr-8">
                     {icon}

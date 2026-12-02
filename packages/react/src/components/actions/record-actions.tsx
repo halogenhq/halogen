@@ -1,14 +1,8 @@
-import { router } from '@inertiajs/react';
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
+import type { ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import { resourceCacheTag } from '@/lib/cache-tags';
 import type { Action, ActionGroup, ActionItem, ActionView, RecordActionState } from '@/types';
-
-// Loaded when a modal first opens, since it brings the form renderer and its fields, which a list doesn't show.
-const ActionModal = lazy(() =>
-    import('@/components/actions/action-modal').then((module) => ({ default: module.ActionModal })),
-);
 
 type Props = {
     /** The schema's actions, such as the table's `recordActions`. */
@@ -17,9 +11,7 @@ type Props = {
     states: Record<string, RecordActionState>;
     /** The record's URL, under which its actions run. */
     recordUrl: string;
-    /** The resource's URL, under which the modals' relationship selects search their options. */
-    resourceUrl: string;
-    slug: string;
+    runner: ActionRunner;
     /** How an action's trigger shows when the action doesn't say. */
     view: ActionView;
     /**
@@ -33,31 +25,14 @@ const NO_GROUP: ActionGroup = { group: [] };
 
 /**
  * A record's actions: each that the record shows, as its trigger or in its group's menu. An action without a modal
- * runs at once, spinning its trigger; one that asks for confirmation or has fields opens its modal first. A run
- * invalidates the resource's cached pages, and the server's toast tells how it went.
+ * runs at once, spinning its trigger; one that asks for confirmation or has fields opens its modal first.
  */
-export function RecordActions({ items, states, recordUrl, resourceUrl, slug, view, menuItems }: Props) {
-    const [modal, setModal] = useState<{ action: Action; trigger: HTMLElement | null } | null>(null);
-    const [open, setOpen] = useState(false);
-    const [running, setRunning] = useState<string | null>(null);
-    const runUrl = (action: Action) => `${recordUrl}/actions/${encodeURIComponent(action.name)}`;
-    const run = (action: Action, trigger: HTMLElement | null) => {
-        if (action.requiresConfirmation || action.schema?.length) {
-            setModal({ action, trigger });
-            setOpen(true);
-            return;
-        }
-        router.post(
-            runUrl(action),
-            {},
-            {
-                preserveScroll: true,
-                invalidateCacheTags: resourceCacheTag(slug),
-                onStart: () => setRunning(action.name),
-                onFinish: () => setRunning(null),
-            },
-        );
-    };
+export function RecordActions({ items, states, recordUrl, runner, view, menuItems }: Props) {
+    const url = (action: Action) => `${recordUrl}/actions/${encodeURIComponent(action.name)}`;
+    const run = (action: Action, trigger: HTMLElement | null) => runner.run(action, url(action), trigger);
+    const running = items
+        .flatMap((item) => ('group' in item ? item.group : [item]))
+        .find((action) => runner.running === url(action))?.name;
     const menu = items.reduce((last, item, index) => ('group' in item && isDefaultMenu(item) ? index : last), -1);
 
     return (
@@ -87,29 +62,7 @@ export function RecordActions({ items, states, recordUrl, resourceUrl, slug, vie
                 ),
             )}
             {menu === -1 && menuItems && (
-                <ActionGroupMenu
-                    group={NO_GROUP}
-                    actions={[]}
-                    states={states}
-                    running={null}
-                    onRun={run}
-                    extra={menuItems}
-                />
-            )}
-            {modal && (
-                <Suspense>
-                    <ActionModal
-                        action={modal.action}
-                        url={runUrl(modal.action)}
-                        resourceUrl={resourceUrl}
-                        slug={slug}
-                        open={open}
-                        onOpenChange={setOpen}
-                        // A menu item that opened the modal is gone by then, so the focus returns to the menu's
-                        // trigger.
-                        finalFocus={() => (modal.trigger?.isConnected ? modal.trigger : false)}
-                    />
-                </Suspense>
+                <ActionGroupMenu group={NO_GROUP} actions={[]} states={states} onRun={run} extra={menuItems} />
             )}
         </div>
     );
