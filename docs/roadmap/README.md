@@ -2,7 +2,9 @@
 
 Status legend: `todo` · `in progress` · `review` · `done` · `blocked`
 
-**Release gate (D8, D16):** nothing is published or pushed until every must-v1 phase below is complete and verified. Should-v1 phases ship in 1.x minors. The local `v0.1.0` tag marks milestone M1 and is not a release.
+**Release gate (D8, D16):**
+- Nothing is published to crates.io or npm until every must-v1 phase below is complete and verified.
+- The repository stays private until launch, and all work lands through pull requests. Should-v1 phases ship in 1.x minors. The local `v0.1.0` tag marks milestone M1 and is not a release.
 
 The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defines the must-v1 set, the redo phases (R1–R4), the new phases (P22–P38), and the scope additions for P6–P21. Specs for P11–P21 must include their additions from section 5 of that document.
 
@@ -117,6 +119,6 @@ Run the workflow by path: `.claude/workflows/halogen-phase.js` with args `{ "pha
 4. **Review:** Codex runs a standard review and an adversarial review, both read-only, through codex-plugin-cc. If either review fails, the run stops.
 5. **Fix:** one agent verifies and fixes the findings, closes lane gaps, runs the full checks and records the status.
 
-The maintainer merges the branch into `main`. Agents never push, publish or merge to `main`.
+After the run, the orchestrator verifies the branch, pushes it, and opens a PR against `main` on `halogenhq/halogen`. Once CI passes, it merges the PR and pulls `main`. Lane agents never push, publish or merge.
 
 The commercial roadmap is in `commercial.md`, which is gitignored.
