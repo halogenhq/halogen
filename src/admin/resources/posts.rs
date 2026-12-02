@@ -1,3 +1,4 @@
+use halogen::action::Actions;
 use halogen::entries::TextEntry;
 use halogen::form::{
     Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
@@ -8,6 +9,7 @@ use halogen::{Color, Icon};
 use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
 
+use crate::admin::actions::Publish;
 use crate::jobs::NotePostSaved;
 use crate::models::{Post, PostPolicy, User};
 
@@ -165,6 +167,10 @@ impl PostResource {
                 SelectFilter::relationship(Post::user_id, User::name).label("Author"),
             ))
             .cursor_paginate()
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Publish>()
     }
 }
 
