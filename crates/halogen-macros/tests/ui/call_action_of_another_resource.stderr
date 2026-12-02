@@ -1,0 +1,14 @@
+error[E0277]: `Unpublish` isn't an action of `PostResource`
+  --> tests/ui/call_action_of_another_resource.rs:57:27
+   |
+57 |     let _ = app.halogen().call_action::<PostResource, Unpublish>(1, ());
+   |                           ^^^^^^^^^^^ no `impl halogen::Action<PostResource>` for this type
+   |
+   = note: implement `halogen::Action<PostResource>` for `Unpublish`, and add it to the resource's `record_actions`
+help: the trait `Action<PostResource>` is not implemented for `Unpublish`
+      but trait `Action<CategoryResource>` is implemented for it
+  --> tests/ui/call_action_of_another_resource.rs:40:1
+   |
+40 | impl Action<CategoryResource> for Unpublish {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `CategoryResource`, found `PostResource`

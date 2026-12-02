@@ -4,10 +4,11 @@ use std::marker::PhantomData;
 use laravel::Application;
 use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
-use crate::Resource;
+use crate::action::Action;
 use crate::resource::key_segment;
+use crate::{ModelResource, Resource};
 
 /// Requests to a panel's resources, named after the resource's actions, such as
 /// `app.halogen().edit::<PostResource>(post.id)`. Each returns the framework's `TestRequest`, to
@@ -146,6 +147,24 @@ impl<'a, U> TestPanel<'a, U> {
     #[track_caller]
     pub fn options<R: Resource<U> + Default>(&self, field: &str) -> TestRequest {
         self.app.get(self.url::<R>(&format!("/fields/{field}/options")))
+    }
+
+    /// Runs the action `A` on the record whose route key is `key`, with the `input` its modal
+    /// collects, as the row's action does: `call_action::<PostResource, Publish>(post.id, ())`. An
+    /// action that isn't one of the resource's fails to compile (D26).
+    #[track_caller]
+    pub fn call_action<R, A>(&self, key: impl Display, input: A::Input) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: Action<R>,
+    {
+        let input = match serde_json::to_value(input) {
+            Ok(Value::Object(input)) => input,
+            Ok(_) => Map::new(),
+            Err(error) => panic!("the input of `{}` doesn't serialize: {error}", A::NAME),
+        };
+        let path = format!("/actions/{}", A::NAME);
+        self.app.post(self.record_url::<R>(key, &path)).json(input)
     }
 
     #[track_caller]

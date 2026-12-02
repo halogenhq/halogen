@@ -1,0 +1,10 @@
+error[E0425]: cannot find type `Unpublish` in this scope
+  --> tests/ui/call_action_that_does_not_exist.rs:24:55
+   |
+24 |     let _ = app.halogen().call_action::<PostResource, Unpublish>(1, ());
+   |                                                       ^^^^^^^^^ not found in this scope
+   |
+help: you might be missing a type parameter
+   |
+23 | fn unpublish<Unpublish>(app: &laravel::Application) {
+   |             +++++++++++

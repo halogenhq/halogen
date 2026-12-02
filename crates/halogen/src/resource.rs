@@ -12,6 +12,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
+use crate::action::ActionResult;
 use crate::schema::{self, Icon};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
@@ -21,8 +22,9 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// Every method that reads or writes records checks the policy: `view_any` for `index` and
 /// `matching_keys`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
 /// `view_record`, `update` for `edit_record` and `update`, and `delete` for `destroy` and for each
-/// record of `destroy_many`. The relationship methods read the related models' records through
-/// those models' resources, which the panel authorizes.
+/// record of `destroy_many`, and the action's own `authorize` for `run_action`. The relationship
+/// methods read the related models' records through those models' resources, which the panel
+/// authorizes.
 ///
 /// Every method that reads records reads only those of the resource's query scope, its optional
 /// `query` function: a key outside it is a `404`, as a key that no record has. A write's
@@ -143,6 +145,27 @@ pub trait Resource<U>: Send + Sync + 'static {
     /// transaction. Returns how many were deleted: invalid keys, missing records, records the
     /// policy denies and records whose delete fails are skipped.
     fn destroy_many<'a>(&'a self, user: &'a U, keys: &'a [String], database_transactions: bool) -> BoxFuture<'a, u64>;
+
+    /// Runs the record action named `action` on the record whose route key is `key`, with the
+    /// modal's `input`, and dispatches [`ActionRan`](crate::events::ActionRan). An unknown action is a
+    /// `404`, as is a key outside the query scope, and an action that the record doesn't offer the
+    /// user is a `403` (see [`RecordAction::authorize`](crate::action::RecordAction::authorize)). The
+    /// action runs in a transaction when `database_transactions` is set.
+    fn run_action<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        action: &'a str,
+        input: Map<String, Value>,
+        database_transactions: bool,
+    ) -> BoxFuture<'a, ActionResult>;
+}
+
+/// The model and the user of a resource, which its actions are typed by.
+/// `#[halogen::resource]` implements it.
+pub trait ModelResource: Send + Sync + 'static {
+    type Model: Send + Sync + 'static;
+    type User: Send + Sync + 'static;
 }
 
 /// What a user may do to a record, by the names the pages use: `view`, `update` and `delete`, when

@@ -1,7 +1,8 @@
 //! The events of a panel's writes (D25), which audit logs, notifications and plugins listen to.
 //!
 //! A resource dispatches [`RecordCreated`], [`RecordUpdated`] and [`RecordDeleted`] after each write
-//! of a record, inside the write's database transaction when the panel has one. A listener marked
+//! of a record, and [`ActionRan`] after each run of an action on one, inside the write's database
+//! transaction when the panel has one. A listener marked
 //! `#[listener(at_dispatch)]` then runs inside it too, so that its own writes, such as an audit row,
 //! commit or roll back with the record. Other listeners run once the transaction commits.
 //!
@@ -93,6 +94,33 @@ write_event!(
     /// A panel deleted a record. Its changes hold the value each of the form's fields had.
     RecordDeleted
 );
+
+/// A panel ran an action on a record (D26). Its changes hold the form's fields whose columns the
+/// action changed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct ActionRan {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The resource's slug, such as `posts`.
+    pub resource: String,
+    /// The record's key, such as `42`.
+    pub key: Value,
+    /// The key of the user who ran the action.
+    pub actor: Value,
+    /// The action's wire name, such as `publish`.
+    pub action: String,
+    /// The columns of the form's fields that the action changed.
+    pub changes: Vec<FieldChange>,
+}
+
+impl ActionRan {
+    /// The change of `field`, if the action changed it.
+    pub fn change(&self, field: &str) -> Option<&FieldChange> {
+        self.changes.iter().find(|change| change.field == field)
+    }
+}
+
+impl WriteEvent for ActionRan {}
 
 /// One of the write events, which
 /// [`assert_write_event`](crate::testing::assert_write_event) asserts.
