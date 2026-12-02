@@ -858,7 +858,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
                     }
                     ::halogen::table::PaginationMode::Cursor => {
-                        let page = cursor_page(builder, per_page).await?;
+                        let page = cursor_page(builder, per_page, query.cursor).await?;
                         let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                         let mut rows = rows.into_iter();
                         (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
@@ -905,11 +905,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 builder.simple_paginate(per_page).page(page).await
             }
 
+            /// The page after or before `cursor`, the table's own, or the first page without one: never
+            /// the request's `cursor`, which another table on the page may own.
             async fn cursor_page(
                 builder: ::laravel::db::Builder<ResourceModel>,
                 per_page: u64,
+                cursor: ::core::option::Option<::std::string::String>,
             ) -> ::laravel::Result<::laravel::pagination::CursorPaginator<ResourceModel>> {
-                builder.cursor_paginate(per_page).await
+                // Text that isn't a cursor reads as the first page.
+                builder.cursor_paginate(per_page).cursor(cursor.unwrap_or_default()).await
             }
 
             /// The rows of a page's records, with the values of the `shown` relation columns, what

@@ -489,6 +489,9 @@ pub struct TableQuery {
     pub sort: Option<String>,
     pub descending: bool,
     pub page: Option<u64>,
+    /// The page of a cursor-paginated table, `?cursor=..`, which the table reads from here rather
+    /// than from the request, so that a relation manager's `posts[cursor]` pages its own table.
+    pub cursor: Option<String>,
     pub per_page: Option<u64>,
     /// The filters' values, by filter name: one for `filter[name]`, and a list for a repeated
     /// `filter[name][]`, of at most [`MAX_FILTER_VALUES`] values, and the open tab under [`TAB`].
@@ -510,6 +513,7 @@ impl TableQuery {
                     table.sort = Some(value.trim_start_matches('-').to_owned());
                 }
                 "page" => table.page = value.parse().ok(),
+                "cursor" => table.cursor = Some(value.to_owned()),
                 "per_page" => table.per_page = value.parse().ok(),
                 TAB => {
                     table.filters.insert(TAB.to_owned(), value.into());

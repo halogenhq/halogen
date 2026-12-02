@@ -81,6 +81,7 @@ export type TableQuery = {
     sort: string | null;
     descending: boolean;
     page: number | null;
+    cursor: string | null;
     perPage: number | null;
     filters: Record<string, FilterValue>;
 };

@@ -534,6 +534,10 @@ mod tests {
         assert_eq!(table.filters["mine"], FilterValue::One("1".into()));
         assert_eq!(TableQuery::parse_in(query, "tags").page, Some(3));
         assert_eq!(TableQuery::parse_in(query, "comments"), TableQuery::default());
+
+        let cursors = "cursor=outer&posts[cursor]=inner";
+        assert_eq!(TableQuery::parse_in(cursors, "posts").cursor.as_deref(), Some("inner"));
+        assert_eq!(TableQuery::parse_in(cursors, "tags").cursor, None);
     }
 
     #[test]
