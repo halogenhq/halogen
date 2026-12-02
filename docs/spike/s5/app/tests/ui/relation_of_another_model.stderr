@@ -1,0 +1,17 @@
+error[E0271]: type mismatch resolving `<[TextColumn<User>; 1] as IntoIterator>::Item == TextColumn<Post>`
+ --> tests/ui/relation_of_another_model.rs:5:42
+  |
+5 |     let _ = Table::<Post>::new().columns([TextColumn::count(User::posts)]);
+  |                                  ------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `TextColumn<Post>`, found `TextColumn<User>`
+  |                                  |
+  |                                  required by a bound introduced by this call
+  |
+  = note: expected struct `TextColumn<Post>`
+             found struct `TextColumn<User>`
+note: required by a bound in `Table::<M>::columns`
+ --> $WORKSPACE/halogen-relations/src/lib.rs
+  |
+  | impl<M> Table<M> {
+...
+  |     pub fn columns(mut self, columns: impl IntoIterator<Item = TextColumn<M>>) -> Self {
+  |                                                         ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Table::<M>::columns`
