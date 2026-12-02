@@ -41,6 +41,7 @@ import type {
     Breakpoint,
     BulkActionNames,
     Column,
+    FilterValue,
     RecordAbilities,
     RecordAbility,
     RecordActionStates,
@@ -68,7 +69,7 @@ type Props = {
     bulkActions?: BulkActionNames;
     query: TableQuery;
 };
-type Params = Record<string, string | number | undefined>;
+type Params = Record<string, FilterValue | number | undefined>;
 
 /** Prefetching on hover costs a request per row the pointer crosses, so a long page prefetches on mousedown only. */
 const HOVER_PREFETCH_MAX_ROWS = 50;

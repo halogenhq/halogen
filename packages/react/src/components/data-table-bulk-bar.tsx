@@ -86,7 +86,10 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
     // With every matching record selected, the search and filters of the query string pick the records.
     const params = new URLSearchParams();
     if (query.search) params.set('search', query.search);
-    for (const [name, value] of Object.entries(query.filters)) params.set(`filter[${name}]`, value);
+    for (const [name, value] of Object.entries(query.filters)) {
+        if (Array.isArray(value)) for (const item of value) params.append(`filter[${name}][]`, item);
+        else params.set(`filter[${name}]`, value);
+    }
     const url = (action: Action) => {
         const url = `${base}/bulk-actions/${encodeURIComponent(action.name)}`;
         return allMatching && params.size ? `${url}?${params}` : url;

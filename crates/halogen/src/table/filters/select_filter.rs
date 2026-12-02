@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 use crate::form::FormValue;
 use crate::model_column::ModelColumn;
 use crate::schema;
-use crate::table::{Constraint, Filter, TableFilter, filter};
+use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
 /// The most records a relationship filter offers. It lists the first ones by title.
 pub const MAX_RELATIONSHIP_OPTIONS: u64 = 1000;
@@ -118,11 +118,21 @@ impl<M: 'static> TableFilter<M> for SelectFilter<M> {
         &self.filter
     }
 
-    fn constraint(&self, value: &str) -> Option<Constraint> {
-        if !self.options.is_empty() && !self.options.iter().any(|option| option == value) {
-            return None;
+    /// One value keeps the records equal to it, and a list those equal to one of its values. The
+    /// values that aren't options, or don't decode as the column's type, are ignored.
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
+        let column = self.filter.column()?;
+        let decode = |value: &str| {
+            let is_option = self.options.is_empty() || self.options.iter().any(|option| option == value);
+            is_option.then(|| (self.decode)(value)).flatten()
+        };
+        match value {
+            FilterValue::One(value) => Some(Constraint::Equals(column, decode(value)?)),
+            FilterValue::Many(values) => {
+                let values: Vec<Value> = values.iter().filter_map(|value| decode(value)).collect();
+                (!values.is_empty()).then_some(Constraint::In(column, values))
+            }
         }
-        Some(Constraint::Equals(self.filter.column(), (self.decode)(value)?))
     }
 }
 
@@ -150,10 +160,10 @@ mod tests {
             })
         );
         assert_eq!(
-            filter.constraint("world"),
+            filter.constraint(&"world".into()),
             Some(Constraint::Equals("title", json!("world")))
         );
-        assert_eq!(filter.constraint("other"), None);
+        assert_eq!(filter.constraint(&"other".into()), None);
     }
 
     #[test]
@@ -163,18 +173,32 @@ mod tests {
             serde_json::to_value(filter.to_schema()).unwrap()["options"],
             json!({ "1": "One", "2": "Two" })
         );
-        assert_eq!(filter.constraint("2"), Some(Constraint::Equals("id", json!(2))));
-        assert_eq!(filter.constraint("3"), None);
+        assert_eq!(filter.constraint(&"2".into()), Some(Constraint::Equals("id", json!(2))));
+        assert_eq!(filter.constraint(&"3".into()), None);
 
         let any = SelectFilter::<Post>::new(Post::ID);
-        assert_eq!(any.constraint("7"), Some(Constraint::Equals("id", json!(7))));
-        assert_eq!(any.constraint("seven"), None);
+        assert_eq!(any.constraint(&"7".into()), Some(Constraint::Equals("id", json!(7))));
+        assert_eq!(any.constraint(&"seven".into()), None);
+    }
+
+    #[test]
+    fn a_list_keeps_the_records_equal_to_one_of_its_valid_values() {
+        let filter = SelectFilter::<Post>::new(Post::ID).options([(1, "One"), (2, "Two"), (3, "Three")]);
+        assert_eq!(
+            filter.constraint(&["1", "x", "3", "4"].into()),
+            Some(Constraint::In("id", vec![json!(1), json!(3)]))
+        );
+        assert_eq!(filter.constraint(&["4", "x"].into()), None);
+        assert_eq!(filter.constraint(&FilterValue::Many(Vec::new())), None);
     }
 
     #[test]
     fn a_nullable_column_filters_on_its_value() {
         let filter = SelectFilter::<Post>::new(Post::BODY);
-        assert_eq!(filter.constraint("x"), Some(Constraint::Equals("body", json!("x"))));
+        assert_eq!(
+            filter.constraint(&"x".into()),
+            Some(Constraint::Equals("body", json!("x")))
+        );
     }
 
     #[test]
@@ -192,7 +216,7 @@ mod tests {
         assert_eq!(schema["name"], json!("id"));
         assert_eq!(schema["relationship"], json!({ "titleAttribute": "title" }));
         assert!(schema.get("options").is_none());
-        assert_eq!(filter.constraint("4"), Some(Constraint::Equals("id", json!(4))));
-        assert_eq!(filter.constraint("x"), None);
+        assert_eq!(filter.constraint(&"4".into()), Some(Constraint::Equals("id", json!(4))));
+        assert_eq!(filter.constraint(&"x".into()), None);
     }
 }

@@ -1,3 +1,4 @@
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::model_column::label_for;
@@ -8,7 +9,7 @@ use crate::schema;
 #[derive(Debug, Clone)]
 pub struct Filter {
     name: &'static str,
-    column: &'static str,
+    column: Option<&'static str>,
     label: Option<String>,
     props: Map<String, Value>,
 }
@@ -16,8 +17,16 @@ pub struct Filter {
 impl Filter {
     pub(crate) fn new(column: &'static str) -> Self {
         Self {
-            name: column,
-            column,
+            column: Some(column),
+            ..Self::query(column)
+        }
+    }
+
+    /// A filter on no column, which the resource's `#[filter(name)]` method applies.
+    pub(crate) fn query(name: &'static str) -> Self {
+        Self {
+            name,
+            column: None,
             label: None,
             props: Map::new(),
         }
@@ -28,8 +37,9 @@ impl Filter {
         self.name
     }
 
-    /// The model column the filter constrains.
-    pub fn column(&self) -> &'static str {
+    /// The model column the filter constrains, or `None` for a [`QueryFilter`](super::QueryFilter),
+    /// whose method constrains the query as it likes.
+    pub fn column(&self) -> Option<&'static str> {
         self.column
     }
 
@@ -60,6 +70,54 @@ impl Filter {
     }
 }
 
+/// The most values that one filter takes from a repeated `filter[name][]`. The query string's
+/// further values are ignored, so that it can't expand into an unbounded list.
+pub const MAX_FILTER_VALUES: usize = 1000;
+
+/// A filter's value in the query string: `filter[name]=value` holds one, and a repeated
+/// `filter[name][]=value` a list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum FilterValue {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl FilterValue {
+    /// The value, unless it is a list.
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Self::One(value) => Some(value),
+            Self::Many(_) => None,
+        }
+    }
+
+    /// The values: the one value, or the list.
+    pub fn values(&self) -> &[String] {
+        match self {
+            Self::One(value) => std::slice::from_ref(value),
+            Self::Many(values) => values,
+        }
+    }
+
+    /// Whether the value turns a checkbox or a toggle on: `1` or `true`.
+    pub fn is_on(&self) -> bool {
+        matches!(self.as_str(), Some("1" | "true"))
+    }
+}
+
+impl From<&str> for FilterValue {
+    fn from(value: &str) -> Self {
+        Self::One(value.to_owned())
+    }
+}
+
+impl<const N: usize> From<[&str; N]> for FilterValue {
+    fn from(values: [&str; N]) -> Self {
+        Self::Many(values.map(str::to_owned).to_vec())
+    }
+}
+
 /// What a filter's value asks of the list query. The host turns it into a database condition,
 /// because `halogen` builds without a database driver.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,6 +125,16 @@ pub enum Constraint {
     IsNull(&'static str),
     IsNotNull(&'static str),
     Equals(&'static str, Value),
+    /// The column holds one of the values.
+    In(&'static str, Vec<Value>),
+    Gt(&'static str, Value),
+    Gte(&'static str, Value),
+    Lt(&'static str, Value),
+    Lte(&'static str, Value),
+    /// The column lies between the two values, inclusive.
+    Between(&'static str, Value, Value),
+    /// The resource's `#[filter(name)]` method constrains the query, given the filter's value.
+    Query(&'static str, FilterValue),
 }
 
 /// Gives a filter type the modifiers every filter has. The type must be `$ty<M>` with a
@@ -90,3 +158,25 @@ macro_rules! filter {
 }
 
 pub(crate) use filter;
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_value_is_one_or_a_list() {
+        let one = FilterValue::from("1");
+        assert_eq!(one.as_str(), Some("1"));
+        assert_eq!(one.values(), ["1"]);
+        assert!(one.is_on() && FilterValue::from("true").is_on());
+        assert_eq!(serde_json::to_value(&one).unwrap(), json!("1"));
+
+        let many = FilterValue::from(["draft", "published"]);
+        assert_eq!(many.as_str(), None);
+        assert_eq!(many.values(), ["draft", "published"]);
+        assert!(!many.is_on() && !FilterValue::from("0").is_on() && !FilterValue::from(["1"]).is_on());
+        assert_eq!(serde_json::to_value(&many).unwrap(), json!(["draft", "published"]));
+    }
+}

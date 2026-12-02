@@ -109,6 +109,11 @@ pub fn input(item: TokenStream) -> TokenStream {
 /// a `404`. It also bounds the relationships whose related model this resource manages: the options
 /// they offer, and the records their selects may write.
 ///
+/// Each `QueryFilter::new("mine")` of the table needs a method marked `#[filter("mine")]`, of the
+/// form `fn mine(query: Builder<Post>, user: &User, value: &FilterValue) -> Builder<Post>`, which
+/// constrains the list's query while the filter is on. A `QueryFilter::new` with a literal name
+/// and no such method is a compile error, and `new` panics on any other mismatch.
+///
 /// Optional hooks run inside the write, and its transaction when the panel has one: `before_create(user)`,
 /// `after_create(record, user)`, and on an update `before_save(record, user)` and
 /// `after_save(record, user)`. Each returns `laravel::Result<()>` and may be `async`. An error halts

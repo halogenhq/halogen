@@ -13,7 +13,7 @@ use crate::columns::{
 
 pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let args = Args::parse(args)?;
-    let block: ItemImpl = syn::parse2(item)?;
+    let mut block: ItemImpl = syn::parse2(item)?;
     if let Some((_, trait_, _)) = &block.trait_ {
         return Err(syn::Error::new_spanned(
             trait_,
@@ -47,6 +47,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         ..
     } = &args;
     let model_name = &model.segments.last().expect("a path has a segment").ident;
+    let user_name = &user.segments.last().expect("a path has a segment").ident;
+    let filter_signature =
+        format!("(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>");
+    let filter_methods = filter_methods(&mut block.items, &filter_signature)?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -66,6 +70,23 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     };
     let form = required("form", "Form")?;
     let table = required("table", "Table")?;
+    for name in query_filter_names(table) {
+        if !filter_methods.iter().any(|method| method.name.value() == name.value()) {
+            return Err(syn::Error::new_spanned(
+                &name,
+                format!(
+                    "`QueryFilter::new({name:?})` needs a method that applies it: \
+                     `#[filter({name:?})] fn {ident}{filter_signature}` in this `impl`",
+                    name = name.value(),
+                    ident = filter_ident(&name),
+                ),
+            ));
+        }
+    }
+    let filter_names: Vec<&LitStr> = filter_methods.iter().map(|method| &method.name).collect();
+    let filter_calls = filter_methods.iter().map(|FilterMethod { name, method }| {
+        quote_spanned!(method.span()=> #name => #resource::#method(builder, user, value),)
+    });
     let rules = match function("rules") {
         Some(rules) => {
             let name = &rules.sig.ident;
@@ -511,6 +532,22 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     }
                     let table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
                     #relation_checks
+                    let filters: &[&str] = &[#(#filter_names),*];
+                    let query_filters = table.query_filters();
+                    for name in &query_filters {
+                        ::core::assert!(
+                            filters.contains(name),
+                            "{} can't apply `QueryFilter::new({name:?})`: add a `#[filter({name:?})]` method",
+                            ::core::stringify!(#resource),
+                        );
+                    }
+                    for name in filters {
+                        ::core::assert!(
+                            query_filters.contains(name),
+                            "{}'s `#[filter({name:?})]` method applies no filter: add `QueryFilter::new({name:?})` to `table()`",
+                            ::core::stringify!(#resource),
+                        );
+                    }
                     for name in table.searchable_columns() {
                         ::core::assert!(
                             can_search(name),
@@ -636,10 +673,32 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         ));
                     }
                 }
-                for condition in table.constraints(&query.filters).into_iter().filter_map(condition) {
-                    builder = builder.filter(condition);
+                for constraint in table.constraints(&query.filters) {
+                    builder = match constraint {
+                        ::halogen::table::Constraint::Query(name, value) => query_filter(builder, name, &value, user),
+                        constraint => match condition(constraint) {
+                            ::core::option::Option::Some(condition) => builder.filter(condition),
+                            ::core::option::Option::None => builder,
+                        },
+                    };
                 }
                 builder
+            }
+
+            /// Applies the `QueryFilter` named `name` through the resource's `#[filter(name)]` method.
+            fn query_filter(
+                builder: ::laravel::db::Builder<ResourceModel>,
+                name: &str,
+                value: &::halogen::table::FilterValue,
+                user: &#user,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                match name {
+                    #(#filter_calls)*
+                    _ => {
+                        let _ = (value, user);
+                        builder
+                    }
+                }
             }
 
             /// The page of records that the table's search, filters, sort and page select. A page
@@ -1276,15 +1335,39 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ::laravel::db::col(::std::format!("{}.{name}", <ResourceModel as ::laravel::model::Model>::META.table))
             }
 
+            /// The condition of a filter's constraint, or `None` for a value that isn't a boolean, a
+            /// string or a number, and for a `QueryFilter`'s, which its method applies.
             fn condition(constraint: ::halogen::table::Constraint) -> ::core::option::Option<::laravel::db::Condition> {
                 use ::halogen::table::Constraint;
                 ::core::option::Option::Some(match constraint {
                     Constraint::IsNull(name) => column(name).is_null(),
                     Constraint::IsNotNull(name) => column(name).is_not_null(),
-                    Constraint::Equals(name, Value::Bool(value)) => column(name).eq(value),
-                    Constraint::Equals(name, Value::String(value)) => column(name).eq(value),
-                    Constraint::Equals(name, Value::Number(value)) => column(name).eq(value.as_i64()?),
-                    Constraint::Equals(..) => return ::core::option::Option::None,
+                    Constraint::Equals(name, value) => column(name).eq(literal(value)?),
+                    Constraint::In(name, values) => column(name).is_in(
+                        values
+                            .into_iter()
+                            .map(literal)
+                            .collect::<::core::option::Option<::std::vec::Vec<_>>>()?,
+                    ),
+                    Constraint::Gt(name, value) => column(name).gt(literal(value)?),
+                    Constraint::Gte(name, value) => column(name).ge(literal(value)?),
+                    Constraint::Lt(name, value) => column(name).lt(literal(value)?),
+                    Constraint::Lte(name, value) => column(name).le(literal(value)?),
+                    Constraint::Between(name, low, high) => column(name).between(literal(low)?, literal(high)?),
+                    Constraint::Query(..) => return ::core::option::Option::None,
+                })
+            }
+
+            /// A filter's value as a bound value: a boolean, a string, or a whole or decimal number.
+            fn literal(value: Value) -> ::core::option::Option<::laravel::db::Expr> {
+                ::core::option::Option::Some(match value {
+                    Value::Bool(value) => ::laravel::db::expr(value),
+                    Value::String(value) => ::laravel::db::expr(value),
+                    Value::Number(value) => match value.as_i64() {
+                        ::core::option::Option::Some(value) => ::laravel::db::expr(value),
+                        ::core::option::Option::None => ::laravel::db::expr(value.as_f64()?),
+                    },
+                    _ => return ::core::option::Option::None,
                 })
             }
 
@@ -2065,6 +2148,99 @@ fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
     };
     calls.visit_block(&table.block);
     calls.columns
+}
+
+/// A method that applies a `QueryFilter` of the table, as in `#[filter("mine")] fn mine(..)`.
+struct FilterMethod {
+    name: LitStr,
+    method: Ident,
+}
+
+/// The methods that `#[filter("name")]` marks, whose attributes it takes off, since the compiler
+/// knows no `filter` attribute. `signature` is a filter method's, after its name, for the errors.
+fn filter_methods(items: &mut [ImplItem], signature: &str) -> syn::Result<Vec<FilterMethod>> {
+    let mut methods: Vec<FilterMethod> = Vec::new();
+    for item in items {
+        let ImplItem::Fn(function) = item else {
+            continue;
+        };
+        let (marks, attrs) = std::mem::take(&mut function.attrs)
+            .into_iter()
+            .partition::<Vec<_>, _>(|attr| attr.path().is_ident("filter"));
+        function.attrs = attrs;
+        let ident = &function.sig.ident;
+        let mut marks = marks.into_iter();
+        let Some(mark) = marks.next() else {
+            continue;
+        };
+        if let Some(extra) = marks.next() {
+            return Err(syn::Error::new_spanned(
+                extra,
+                "a method applies one filter: remove this `#[filter]`",
+            ));
+        }
+        let name: LitStr = mark.parse_args().map_err(|error| {
+            syn::Error::new(
+                error.span(),
+                format!("expected the filter's name, as in `#[filter(\"mine\")] fn {ident}{signature}`"),
+            )
+        })?;
+        if let Some(asyncness) = function.sig.asyncness {
+            return Err(syn::Error::new_spanned(
+                asyncness,
+                format!(
+                    "a filter builds the query rather than running it, so it isn't `async`: `fn {ident}{signature}`"
+                ),
+            ));
+        }
+        if methods.iter().any(|method| method.name.value() == name.value()) {
+            return Err(syn::Error::new_spanned(
+                &name,
+                format!("another method already applies the filter {:?}", name.value()),
+            ));
+        }
+        methods.push(FilterMethod {
+            name,
+            method: ident.clone(),
+        });
+    }
+    Ok(methods)
+}
+
+/// The names of the `QueryFilter::new("name")` calls in `table()`.
+fn query_filter_names(table: &syn::ImplItemFn) -> Vec<LitStr> {
+    struct Calls(Vec<LitStr>);
+
+    impl<'ast> Visit<'ast> for Calls {
+        fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(path) = &*call.func
+                && let [.., filter, new] = &path.path.segments.iter().collect::<Vec<_>>()[..]
+                && filter.ident == "QueryFilter"
+                && new.ident == "new"
+                && let Some(syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(name),
+                    ..
+                })) = call.args.first()
+            {
+                self.0.push(name.clone());
+            }
+            visit::visit_expr_call(self, call);
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    let mut calls = Calls(Vec::new());
+    calls.visit_block(&table.block);
+    calls.0
+}
+
+/// A method name for the filter `name`, as `has_comments` for `has-comments`.
+fn filter_ident(name: &LitStr) -> String {
+    name.value()
+        .chars()
+        .map(|character| if character.is_alphanumeric() { character } else { '_' })
+        .collect()
 }
 
 /// The typed write of a create or an update: one setter call per form column on the builder,

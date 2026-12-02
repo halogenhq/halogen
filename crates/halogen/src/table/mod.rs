@@ -12,7 +12,8 @@ pub use columns::icon_column::IconColumn;
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::text_column::{Aggregated, Computed, Counted, HasLabel, Related, Stored, TextColumn};
 pub(crate) use filter::filter;
-pub use filter::{Constraint, Filter};
+pub use filter::{Constraint, Filter, FilterValue, MAX_FILTER_VALUES};
+pub use filters::query_filter::QueryFilter;
 pub use filters::select_filter::{MAX_RELATIONSHIP_OPTIONS, SelectFilter, option_text};
 pub use filters::ternary_filter::TernaryFilter;
 pub use pagination::{MAX_PER_PAGE, PER_PAGE_OPTIONS, PaginationMode};
@@ -27,6 +28,7 @@ pub const MAX_SEARCH_LENGTH: usize = 1000;
 /// can't expand into an unbounded number of conditions.
 pub const MAX_SEARCH_TERMS: usize = 50;
 
+use std::borrow::Borrow;
 use std::sync::Arc;
 
 use serde_json::{Map, Value};
@@ -68,7 +70,7 @@ pub trait TableFilter<M>: Send + Sync + 'static {
 
     /// What the query-string value asks of the list query, or `None` to ignore a value the filter
     /// doesn't understand.
-    fn constraint(&self, value: &str) -> Option<Constraint>;
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint>;
 }
 
 impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
@@ -98,7 +100,7 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
         (**self).filter()
     }
 
-    fn constraint(&self, value: &str) -> Option<Constraint> {
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         (**self).constraint(value)
     }
 }
@@ -348,11 +350,11 @@ impl<M: 'static> Table<M> {
         self.withheld.contains(&name) && !self.iter_columns().any(|column| column.name() == name)
     }
 
-    /// The filters the table offers: those on a column it doesn't withhold.
+    /// The filters the table offers: the query filters, and those on a column it doesn't withhold.
     fn shown_filters(&self) -> impl Iterator<Item = &Arc<dyn TableFilter<M>>> {
         self.filters
             .iter()
-            .filter(|filter| !self.is_withheld(filter.filter().column()))
+            .filter(|filter| filter.filter().column().is_none_or(|column| !self.is_withheld(column)))
     }
 
     /// The filter that reads `filter[name]`.
@@ -455,13 +457,23 @@ impl<M: 'static> Table<M> {
 
     /// The constraints that the `filter[..]` values of a query string ask for. Unknown filters and
     /// values are ignored.
-    pub fn constraints<K: AsRef<str>, V: AsRef<str>>(
+    pub fn constraints<K: AsRef<str>, V: Borrow<FilterValue>>(
         &self,
         values: impl IntoIterator<Item = (K, V)>,
     ) -> Vec<Constraint> {
         values
             .into_iter()
-            .filter_map(|(name, value)| self.filter_named(name.as_ref())?.constraint(value.as_ref()))
+            .filter_map(|(name, value)| self.filter_named(name.as_ref())?.constraint(value.borrow()))
+            .collect()
+    }
+
+    /// The names of the table's [`QueryFilter`]s, each of which the resource's `#[filter(name)]`
+    /// method applies.
+    pub fn query_filters(&self) -> Vec<&'static str> {
+        self.filters
+            .iter()
+            .filter(|filter| filter.filter().column().is_none())
+            .map(|filter| filter.filter().name())
             .collect()
     }
 
@@ -471,7 +483,7 @@ impl<M: 'static> Table<M> {
     pub fn fill_relationship_options(&self, schema: &mut schema::Table, column: &str, options: Map<String, Value>) {
         for (filter, filter_schema) in self.shown_filters().zip(&mut schema.filters) {
             let props = &mut filter_schema.props;
-            if filter.filter().column() == column
+            if filter.filter().column() == Some(column)
                 && props.contains_key("relationship")
                 && !props.contains_key("options")
             {
@@ -638,6 +650,31 @@ mod tests {
             ))
     }
 
+    /// The `filter[..]` values of a query string, one per filter.
+    fn on<const N: usize>(values: [(&'static str, &'static str); N]) -> BTreeMap<&'static str, FilterValue> {
+        values.into_iter().map(|(name, value)| (name, value.into())).collect()
+    }
+
+    #[test]
+    fn query_filters_are_shown_and_constrain_through_their_method() {
+        let table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::RATING).hidden(),))
+            .filters((
+                QueryFilter::new("rating").toggle(),
+                SelectFilter::new(Post::TITLE).options([("a", "A"), ("b", "B")]),
+            ));
+        assert_eq!(table.query_filters(), ["rating"]);
+        assert_eq!(names(&table.to_schema().filters), [json!("rating"), json!("title")]);
+        let values = BTreeMap::from([("rating", FilterValue::from("1")), ("title", ["a", "b"].into())]);
+        assert_eq!(
+            table.constraints(&values),
+            [
+                Constraint::Query("rating", "1".into()),
+                Constraint::In("title", vec![json!("a"), json!("b")]),
+            ]
+        );
+    }
+
     #[test]
     fn columns_and_filters_serialize() {
         let schema = serde_json::to_value(table().to_schema()).unwrap();
@@ -674,7 +711,7 @@ mod tests {
             table
                 .filters
                 .iter()
-                .map(|filter| filter.filter().column())
+                .filter_map(|filter| filter.filter().column())
                 .collect::<Vec<_>>(),
             ["published_at", "published", "title"]
         );
@@ -719,7 +756,7 @@ mod tests {
 
     #[test]
     fn filter_values_become_constraints() {
-        let values = BTreeMap::from([
+        let values = on([
             ("scheduled", "0"),
             ("published", "true"),
             ("title", "Hello"),
@@ -734,10 +771,10 @@ mod tests {
             ]
         );
         assert_eq!(
-            table().constraints([("scheduled", "1")]),
+            table().constraints(on([("scheduled", "1")])),
             [Constraint::IsNotNull("published_at")]
         );
-        assert!(table().constraints([("scheduled", "maybe")]).is_empty());
+        assert!(table().constraints(on([("scheduled", "maybe")])).is_empty());
     }
 
     #[test]
@@ -829,11 +866,11 @@ mod tests {
     fn a_nullable_bool_is_filtered_on_its_value() {
         let table = Table::<Post>::new().filters([TernaryFilter::new(Post::FEATURED)]);
         assert_eq!(
-            table.constraints([("featured", "1")]),
+            table.constraints(on([("featured", "1")])),
             [Constraint::Equals("featured", json!(true))]
         );
         assert_eq!(
-            table.constraints([("featured", "0")]),
+            table.constraints(on([("featured", "0")])),
             [Constraint::Equals("featured", json!(false))]
         );
     }
@@ -882,7 +919,7 @@ mod tests {
 
     #[test]
     fn a_column_shows_only_to_the_users_its_ability_allows() {
-        let values = [("rated", "1"), ("has_body", "1"), ("featured", "1")];
+        let values = on([("rated", "1"), ("has_body", "1"), ("featured", "1")]);
         for table in [rated(), ready(rated().visible_to(&Viewer { is_admin: false })).unwrap()] {
             let schema = table.to_schema();
             assert_eq!(names(&schema.columns), [json!("title")]);
@@ -891,7 +928,10 @@ mod tests {
             assert_eq!(table.sortable_columns(), ["title"]);
             assert_eq!(table.searchable_columns(), ["title"]);
             assert_eq!(table.sort_columns("rating"), None);
-            assert_eq!(table.constraints(values), [Constraint::Equals("featured", json!(true))]);
+            assert_eq!(
+                table.constraints(&values),
+                [Constraint::Equals("featured", json!(true))]
+            );
             assert!(table.is_withheld("rating") && table.is_withheld("body") && !table.is_withheld("title"));
         }
 
@@ -904,7 +944,7 @@ mod tests {
         assert_eq!(table.sortable_columns(), ["title", "rating"]);
         assert_eq!(table.searchable_columns(), ["title"]);
         assert_eq!(table.sort_columns("rating"), Some(vec!["rating"]));
-        assert_eq!(table.constraints(values).len(), 2);
+        assert_eq!(table.constraints(&values).len(), 2);
         assert!(!table.is_withheld("rating") && table.is_withheld("body"));
     }
 
@@ -919,7 +959,7 @@ mod tests {
         assert!(!table.is_withheld("body"));
         assert_eq!(names(&table.to_schema().columns), [json!("body")]);
         assert!(table.searchable_columns().is_empty());
-        assert_eq!(table.constraints([("body", "1")]), [Constraint::IsNotNull("body")]);
+        assert_eq!(table.constraints(on([("body", "1")])), [Constraint::IsNotNull("body")]);
     }
 
     #[test]

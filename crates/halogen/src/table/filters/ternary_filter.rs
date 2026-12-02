@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use crate::model_column::{ModelColumn, Ternary};
 use crate::schema;
-use crate::table::{Constraint, Filter, TableFilter, filter};
+use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
 /// Filters on yes, no or either: a `bool` or `Option<bool>` column on its value, or another nullable
 /// column on whether it is set.
@@ -65,9 +65,9 @@ impl<M: 'static> TableFilter<M> for TernaryFilter<M> {
         &self.filter
     }
 
-    fn constraint(&self, value: &str) -> Option<Constraint> {
-        let column = self.filter.column();
-        let value = match value {
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
+        let column = self.filter.column()?;
+        let value = match value.as_str()? {
             "1" | "true" => true,
             "0" | "false" => false,
             _ => return None,
@@ -111,11 +111,12 @@ mod tests {
     fn values_other_than_yes_and_no_are_ignored() {
         let filter = TernaryFilter::<Post>::new(Post::PUBLISHED);
         assert_eq!(
-            filter.constraint("false"),
+            filter.constraint(&"false".into()),
             Some(Constraint::Equals("published", json!(false)))
         );
         for value in ["", "2", "yes", "TRUE"] {
-            assert_eq!(filter.constraint(value), None, "{value:?}");
+            assert_eq!(filter.constraint(&value.into()), None, "{value:?}");
         }
+        assert_eq!(filter.constraint(&["1"].into()), None);
     }
 }

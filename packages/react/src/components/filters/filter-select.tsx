@@ -1,12 +1,15 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
-import type { Filter } from '@/types';
+import type { Filter, FilterValue } from '@/types';
 
 export type FilterProps = {
     filter: Filter;
-    /** The filter's `filter[name]` value, or `undefined` when the table isn't filtered by it. */
-    value: string | undefined;
-    onChange: (value: string | undefined) => void;
+    /**
+     * The filter's `filter[name]` value, its `filter[name][]` values, or `undefined` when the table isn't filtered by
+     * it.
+     */
+    value: FilterValue | undefined;
+    onChange: (value: FilterValue | undefined) => void;
 };
 
 export type FilterOption = { value: string; label: string };
@@ -20,7 +23,7 @@ export function FilterSelect({ filter, value, onChange, options }: FilterProps &
     return (
         <Select
             items={items}
-            value={value ?? ''}
+            value={typeof value === 'string' ? value : ''}
             onValueChange={(next) => onChange((next as string | null) || undefined)}
         >
             <SelectTrigger aria-label={filter.label} className="w-48">

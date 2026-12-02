@@ -44,13 +44,16 @@ export type CursorPaginator<T> = {
 /** A table's page of records: numbered with a total, or by cursor. */
 export type Records = Paginator<ResourceRecord> | CursorPaginator<ResourceRecord>;
 
+/** A filter's value in the query string: one for `filter[name]`, or a list for a repeated `filter[name][]`. */
+export type FilterValue = string | string[];
+
 export type TableQuery = {
     search: string | null;
     sort: string | null;
     descending: boolean;
     page: number | null;
     perPage: number | null;
-    filters: Record<string, string>;
+    filters: Record<string, FilterValue>;
 };
 
 /** What the user may do to a record, as the `can` props name it. */
