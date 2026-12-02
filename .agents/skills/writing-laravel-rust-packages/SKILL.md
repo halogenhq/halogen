@@ -91,7 +91,7 @@ MiddlewareGroup::new()
   - Check access, then `auth.login(&user).remember(r)`.
   - Throttle with `rate_limit::check/hit/clear(key, Limit::per_minute(5))`.
   - Return `InvalidInput::new().with(field, msg)` with `.into()`.
-- **Policies are function items.** Erase them with `BoxAbility::new(Policy::fn)` / `BoxRecordAbility::new(Policy::fn)`; these work for sync and async methods. Then call `.check(user[, record]).await?.authorize()?` (403 with the policy's message) or `.allowed()`.
+- **Policies are function items** that implement `laravel::auth::Ability`, sync or async. The resource macro calls them directly; the panel's access rule is erased into the crate-private `BoxAbility`. Call `.check(Some(user), record).await?.authorize()?` (403 with the policy's message) or `.allowed()`.
 - **Guests on JSON or app-login routes:** delegate to `laravel::auth::Authenticate.handle(request, next)`. `auth::unauthenticated()` is not public.
 
 ## Config, commands, migrations

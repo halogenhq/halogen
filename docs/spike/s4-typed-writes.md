@@ -360,6 +360,6 @@ Halogen doesn't need U1 for v0.1: the generated per-field setters cover it. Drop
 The workspace that reproduced these results was removed in R5. Its evidence lives on in the code that replaced it:
 
 - `#[halogen::resource]` generates the write path in [`crates/halogen-macros/src/resource.rs`](../../crates/halogen-macros/src/resource.rs): `take`, `create_record`, `update_record` and `write`.
-- `FormValue` and `FormInput` are in [`crates/halogen/src/form/input.rs`](../../crates/halogen/src/form/input.rs), with the unit tests of tests 9–12.
+- `FormValue` and `FormInput` are in [`crates/halogen/src/form/input.rs`](../../crates/halogen/src/form/input.rs), with the unit tests of tests 9–12. `FormInput::new` is private now: `FormInput::validate` validates the form's rules and builds the `FormInput` in one step.
 - The demo's feature tests cover tests 1–6 through the panel's routes: `posts_are_created_through_the_model_hooks_and_events` and `posts_are_updated_through_the_model_hooks_under_policy` in `examples/demo/tests/admin.rs`, among others.
 - Limitation 9 is closed: the panel checks at boot that a create can't leave out a column the model requires (`crates/halogen/src/form/rules.rs`).

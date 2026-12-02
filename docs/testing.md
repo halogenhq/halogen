@@ -87,7 +87,7 @@ A panel mounted elsewhere with `Panel::path("/backoffice")` needs the same path:
 | `form_field("title")` | Returns the field's props, to assert on: `form_field("title")["maxLength"]`. |
 | `toast("success", "Saved.")` | The toast the page shows. |
 
-The page also has `equals`, `has`, `has_count`, `missing`, `flash` and `prop` from the framework's `AssertablePage`, and they chain with Halogen's assertions. The page dereferences to `AssertablePage` for the rest.
+The page also has `equals`, `has`, `has_count` and `missing` from the framework's `AssertablePage`, and they chain with Halogen's assertions. The page dereferences to `AssertablePage` for the rest, such as `prop` and `flash`.
 
 ```rust
 let page = app
