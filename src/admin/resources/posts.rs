@@ -1,6 +1,6 @@
 use halogen::form::{
-    Checkbox, DateTimePicker, Form, Grid, Hidden, NumberInput, Operation, Placeholder, Radio, Section, Select, TextInput,
-    Textarea, Toggle, field,
+    Checkbox, DateTimePicker, Form, Grid, Hidden, NumberInput, Operation, Placeholder, Radio, Section, Select,
+    TextInput, Textarea, Toggle, field,
 };
 use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::validation::{Rule, Rules};
