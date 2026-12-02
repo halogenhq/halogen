@@ -24,6 +24,7 @@ import {
     XIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { TableFilters } from '@/components/filters/table-filters';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -45,9 +46,8 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { Column, Filter, Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
+import type { Column, Paginator, Resource, ResourceRecord, TableQuery } from '@/types';
 
 const features = tableFeatures({ rowSortingFeature, rowPaginationFeature, columnVisibilityFeature });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
@@ -169,30 +169,11 @@ export function DataTable({ resource, records, query }: Props) {
                         className="pl-8"
                     />
                 </div>
-                {resource.table.filters.map((filter) => {
-                    const items = [{ value: '', label: `${filter.label}: all` }, ...filterOptions(filter)];
-                    return (
-                        <Select
-                            key={filter.name}
-                            items={items}
-                            value={query.filters[filter.name] ?? ''}
-                            onValueChange={(value) =>
-                                visit({ [`filter[${filter.name}]`]: (value as string) || undefined, page: undefined })
-                            }
-                        >
-                            <SelectTrigger aria-label={filter.label} className="w-48">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {items.map((item) => (
-                                    <SelectItem key={item.value} value={item.value}>
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    );
-                })}
+                <TableFilters
+                    filters={resource.table.filters}
+                    values={query.filters}
+                    onChange={(name, value) => visit({ [`filter[${name}]`]: value, page: undefined })}
+                />
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto" />}>
                         <Columns3Icon />
@@ -344,16 +325,4 @@ function format(value: unknown, column: Column) {
     if (column.component === 'DateColumn') return new Date(String(value)).toLocaleString();
     if (column.component === 'BadgeColumn') return <Badge variant="secondary">{String(value)}</Badge>;
     return String(value);
-}
-
-/** A `TernaryFilter` offers yes and no, and a `SelectFilter` its `options` (value to label). */
-function filterOptions(filter: Filter) {
-    if (filter.component === 'TernaryFilter') {
-        return [
-            { value: '1', label: `${filter.label}: yes` },
-            { value: '0', label: `${filter.label}: no` },
-        ];
-    }
-    const options = filter.options && typeof filter.options === 'object' ? filter.options : {};
-    return Object.entries(options).map(([value, label]) => ({ value, label: `${filter.label}: ${String(label)}` }));
 }
