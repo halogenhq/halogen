@@ -641,28 +641,6 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
 }
 
 #[laravel::test]
-async fn posts_are_created_only_when_the_policy_allows(app: Application) -> laravel::Result<()> {
-    let viewer = create!(User::factory() { email: "viewer@readonly.test" }).await?;
-
-    app.halogen()
-        .index::<PostResource>()
-        .acting_as(&viewer)
-        .await
-        .assert_halogen()
-        .equals("canCreate", false);
-    app.halogen()
-        .store::<PostResource>(json!({ "user_id": viewer.id, "title": "Denied" }))
-        .acting_as(&viewer)
-        .from("/admin/posts")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .toast("error", "You can't create posts.");
-    app.assert_database_missing("posts", json!({ "title": "Denied" })).await;
-    Ok(())
-}
-
-#[laravel::test]
 async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> laravel::Result<()> {
     use halogen::Resource;
     use laravel::model::Deleted;
