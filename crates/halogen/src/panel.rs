@@ -91,6 +91,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 
 impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     fn register(&self, app: &mut Registrar) {
+        app.discover(env!("CARGO_CRATE_NAME"));
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.routing().assets("halogen", ASSETS);
         app.instance(self.clone());
