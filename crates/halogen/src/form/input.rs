@@ -196,7 +196,7 @@ pub struct FormInput {
 
 impl FormInput {
     /// Keeps only the fields in `writable`. Every other key is dropped.
-    pub fn new(mut values: Map<String, Value>, writable: &[&str]) -> Self {
+    fn new(mut values: Map<String, Value>, writable: &[&str]) -> Self {
         values.retain(|field, _| writable.contains(&field.as_str()));
         Self {
             values,
