@@ -139,19 +139,16 @@ impl Resource<'_> {
         out += &format!("#[halogen::resource({args})]\n");
         out += &format!("impl {model}Resource {{\n");
         out += &format!("    fn form(form: Form<{model}>) -> Form<{model}> {{\n");
-        out += &match fields.is_empty() {
-            true => "        form\n".to_owned(),
-            false => format!("        form.schema({})\n", tuple(&fields, 12)),
+        out += &match fields.len() {
+            0 => "        form\n".to_owned(),
+            1..=MAX_TUPLE => format!("        form.schema({})\n", tuple(&fields, 12)),
+            _ => format!("        form{}\n", calls("schema", &fields)),
         };
         out += "    }\n\n";
         out += &format!("    fn table(table: Table<{model}>) -> Table<{model}> {{\n");
         out += "        table";
-        if !columns.is_empty() {
-            out += &format!("\n            .columns({})", tuple(&columns, 16));
-        }
-        if !filters.is_empty() {
-            out += &format!("\n            .filters({})", tuple(&filters, 16));
-        }
+        out += &calls("columns", &columns);
+        out += &calls("filters", &filters);
         out += "\n    }\n}\n";
         out
     }
@@ -202,6 +199,18 @@ fn list<S: AsRef<str>>(items: &BTreeSet<S>) -> String {
         [one] => (*one).to_owned(),
         many => format!("{{{}}}", many.join(", ")),
     }
+}
+
+/// The largest tuple of fields, columns or filters that the builders take.
+const MAX_TUPLE: usize = 16;
+
+/// `.method((..))` on its own line, repeated for each `MAX_TUPLE` items, since each call adds to
+/// the ones before it.
+fn calls(method: &str, items: &[String]) -> String {
+    items
+        .chunks(MAX_TUPLE)
+        .map(|chunk| format!("\n            .{method}({})", tuple(chunk, 16)))
+        .collect()
 }
 
 /// A tuple with one item per line, indented by `indent` spaces.
@@ -317,6 +326,31 @@ impl TagResource {
 }
 ";
         assert_eq!(resource.render(), expected);
+    }
+
+    #[test]
+    fn long_lists_are_split_into_tuples_the_builders_take() {
+        let fields: String = (1..=20).map(|i| format!("pub flag_{i:02}: bool, ")).collect();
+        let model = Model::parse(&format!("struct Tag {{ {fields} }}"), "Tag").unwrap();
+        let resource = Resource {
+            model: &model,
+            policy_module: "crate::models",
+            generate: true,
+            relations: &[],
+        };
+        let code = resource.render();
+        for (call, tuples) in [
+            ("form\n            .schema((", 1),
+            (".schema((", 2),
+            (".columns((", 2),
+            (".filters((", 2),
+        ] {
+            assert_eq!(code.matches(call).count(), tuples, "{call} in {code}");
+        }
+        let first = code.find(".columns((").unwrap();
+        let second = code[first + 1..].find(".columns((").unwrap() + first + 1;
+        assert_eq!(code[first..second].matches("BooleanColumn::new").count(), MAX_TUPLE);
+        assert!(code.contains("Toggle::new(Tag::flag_16),\n            ))"));
     }
 
     #[test]
