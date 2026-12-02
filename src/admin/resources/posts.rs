@@ -5,7 +5,7 @@ use halogen::form::{
     Toggle, field,
 };
 use halogen::table::{
-    Breakpoint, FilterValue, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn,
+    Breakpoint, FilterValue, FiltersLayout, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn,
 };
 use halogen::{Color, Icon};
 use laravel::db::Builder;
@@ -220,9 +220,10 @@ impl PostResource {
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::published_at).name("scheduled"),
                 SelectFilter::relationship(Post::user_id, User::name).label("Author"),
-                SelectFilter::new(Post::status).options(STATUSES),
+                SelectFilter::new(Post::status).options(STATUSES).multiple(),
                 QueryFilter::new("mine").label("My posts").toggle(),
             ))
+            .filters_layout(FiltersLayout::AboveContent)
             .cursor_paginate()
             .searchable([Post::id])
     }

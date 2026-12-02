@@ -196,7 +196,7 @@ try {
     await page.getByRole('checkbox', { name: 'Select page' }).click();
     await page.getByRole('button', { name: 'Delete selected' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await page.getByText('No categories found.').waitFor();
+    await page.getByText('No categories match').waitFor();
     await page.waitForFunction(() => document.activeElement?.tagName === 'CAPTION');
     check(true, 'a delete that leaves no row focuses the caption');
 
