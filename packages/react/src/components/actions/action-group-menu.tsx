@@ -1,7 +1,8 @@
 import { cn } from 'cn';
 import { MoreHorizontalIcon } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { Fragment, useRef } from 'react';
 import { ActionMenuItem } from '@/components/actions/action-trigger';
+import { builtinName } from '@/components/actions/builtin-actions';
 import { textColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
@@ -24,19 +25,17 @@ type Props = {
     running?: string;
     /** Runs an action, or opens its modal, which returns the focus to the menu's trigger. */
     onRun: (action: Action, trigger: HTMLElement | null) => void;
-    /** Items that follow the actions, such as the row's Edit and Delete, given the menu's trigger. */
-    extra?: (trigger: () => HTMLElement | null) => ReactNode;
 };
 
 /**
  * A group's actions in a dropdown menu. Its trigger is an icon button named "Open actions" unless the group sets its
- * label, icon or view. A menu with nothing to offer isn't shown.
+ * label, icon or view. The built-in Delete is set apart from the actions before it. A menu with nothing to offer
+ * isn't shown.
  */
-export function ActionGroupMenu({ group, actions, states, running, onRun, extra }: Props) {
+export function ActionGroupMenu({ group, actions, states, running, onRun }: Props) {
     const t = useTranslator();
     const trigger = useRef<HTMLButtonElement>(null);
-    const extraItems = extra?.(() => trigger.current);
-    if (actions.length === 0 && !extraItems) return null;
+    if (actions.length === 0) return null;
 
     const view = group.view ?? 'iconButton';
     const label = group.label ?? t('table.actions.open');
@@ -67,17 +66,17 @@ export function ActionGroupMenu({ group, actions, states, running, onRun, extra 
             )}
             {/* As wide as its longest label, rather than as its trigger. */}
             <DropdownMenuContent align="end" className="w-max!">
-                {actions.map((action) => (
-                    <ActionMenuItem
-                        key={action.name}
-                        action={action}
-                        state={states[action.name]}
-                        running={running === action.name}
-                        onRun={() => onRun(action, trigger.current)}
-                    />
+                {actions.map((action, index) => (
+                    <Fragment key={action.name}>
+                        {index > 0 && builtinName(action) === 'delete' && <DropdownMenuSeparator />}
+                        <ActionMenuItem
+                            action={action}
+                            state={states[action.name]}
+                            running={running === action.name}
+                            onRun={() => onRun(action, trigger.current)}
+                        />
+                    </Fragment>
                 ))}
-                {actions.length > 0 && extraItems && <DropdownMenuSeparator />}
-                {extraItems}
             </DropdownMenuContent>
         </DropdownMenu>
     );

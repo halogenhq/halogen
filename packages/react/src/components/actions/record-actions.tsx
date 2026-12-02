@@ -1,39 +1,40 @@
-import type { ReactNode } from 'react';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
-import type { ActionRunner } from '@/components/actions/action-runner';
+import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
-import type { Action, ActionGroup, ActionItem, ActionView, RecordActionState } from '@/types';
+import { builtinName } from '@/components/actions/builtin-actions';
+import { useTranslator, type Translator } from '@/lib/i18n';
+import { recordTitle } from '@/lib/record';
+import type { Action, ActionItem, ActionView, RecordActionState, Resource, ResourceRecord } from '@/types';
 
 type Props = {
     /** The schema's actions, such as the table's `recordActions`. */
     items: ActionItem[];
     /** What each action is on the record, by name. The record doesn't show an action without one. */
     states: Record<string, RecordActionState>;
+    resource: Resource;
+    record: ResourceRecord;
     /** The record's URL, under which its actions run. */
     recordUrl: string;
     runner: ActionRunner;
     /** How an action's trigger shows when the action doesn't say. */
     view: ActionView;
-    /**
-     * The built-in items, such as Edit and Delete, given the trigger of their menu. They join the last group whose
-     * trigger is the default "Open actions" one, or else show in such a menu of their own.
-     */
-    menuItems?: (trigger: () => HTMLElement | null) => ReactNode;
 };
-
-const NO_GROUP: ActionGroup = { group: [] };
 
 /**
  * A record's actions: each that the record shows, as its trigger or in its group's menu. An action without a modal
- * runs at once, spinning its trigger; one that asks for confirmation or has fields opens its modal first.
+ * runs at once, spinning its trigger; one that asks for confirmation or has fields opens its modal first. The built-in
+ * Edit and View are links to the record's pages, and the built-in Delete asks to confirm the record's deletion.
  */
-export function RecordActions({ items, states, recordUrl, runner, view, menuItems }: Props) {
-    const url = (action: Action) => `${recordUrl}/actions/${encodeURIComponent(action.name)}`;
-    const run = (action: Action, trigger: HTMLElement | null) => runner.run(action, url(action), trigger);
+export function RecordActions({ items, states, resource, record, recordUrl, runner, view }: Props) {
+    const t = useTranslator();
+    // An action that shows its page in a modal opens the page's URL; any other runs at its endpoint.
+    const url = (action: Action) =>
+        (action.inModal && states[action.name]?.url) || `${recordUrl}/actions/${encodeURIComponent(action.name)}`;
+    const run = (action: Action, trigger: HTMLElement | null) =>
+        runner.run(action, url(action), trigger, wording(action, resource, record, t));
     const running = items
         .flatMap((item) => ('group' in item ? item.group : [item]))
         .find((action) => runner.running === url(action))?.name;
-    const menu = items.reduce((last, item, index) => ('group' in item && isDefaultMenu(item) ? index : last), -1);
 
     return (
         <div className="flex items-center justify-end gap-3">
@@ -46,7 +47,6 @@ export function RecordActions({ items, states, recordUrl, runner, view, menuItem
                         states={states}
                         running={running}
                         onRun={run}
-                        extra={index === menu ? menuItems : undefined}
                     />
                 ) : (
                     states[item.name] && (
@@ -61,14 +61,15 @@ export function RecordActions({ items, states, recordUrl, runner, view, menuItem
                     )
                 ),
             )}
-            {menu === -1 && menuItems && (
-                <ActionGroupMenu group={NO_GROUP} actions={[]} states={states} onRun={run} extra={menuItems} />
-            )}
         </div>
     );
 }
 
-/** Whether a group's trigger is the default "Open actions" icon button, which the built-in items join. */
-function isDefaultMenu(group: ActionGroup) {
-    return !group.label && !group.icon && !group.view && !group.color && !group.tooltip;
+/** The built-in Delete's modal, which names the record it deletes. */
+function wording(action: Action, resource: Resource, record: ResourceRecord, t: Translator): RunOptions {
+    if (builtinName(action) !== 'delete') return {};
+    return {
+        heading: t('table.delete.heading', { title: recordTitle(resource, record) }),
+        description: t('table.delete.description', { label: resource.modelLabel }),
+    };
 }

@@ -1,7 +1,8 @@
-import type { Page } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { LoaderCircleIcon, TriangleExclamationPointIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { body, failed, type RunOptions } from '@/components/actions/action-runner';
+import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { FormRenderer } from '@/components/form-renderer';
 import { Icon } from '@/components/icon';
 import {
@@ -53,6 +54,8 @@ export type ActionModalProps = {
     resourceUrl: string;
     /** The resource's slug, whose cached pages a run invalidates. */
     slug: string;
+    /** A bulk action's selection, the page's wording of the modal, and what follows a run. */
+    options: RunOptions;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     /** Where the focus returns when the modal closes: the trigger, or the menu's when a menu item opened it. */
@@ -71,22 +74,19 @@ export function ActionModal(props: ActionModalProps) {
     return props.action.schema?.length ? <FormModal {...props} /> : <ConfirmationModal {...props} />;
 }
 
-function ConfirmationModal({ action, url, slug, open, onOpenChange, finalFocus, onClosed }: ActionModalProps) {
+function ConfirmationModal(props: ActionModalProps) {
+    const { action, url, slug, options, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
     const [processing, setProcessing] = useState(false);
-    const text = modalText(action, t);
+    const text = modalText(action, options, t);
     const run = () =>
-        router.post(
-            url,
-            {},
-            {
-                preserveScroll: true,
-                invalidateCacheTags: resourceCacheTag(slug),
-                onStart: () => setProcessing(true),
-                onFinish: () => setProcessing(false),
-                onSuccess: (page) => !failed(page) && onOpenChange(false),
-            },
-        );
+        router.post(url, body(options.selection, {}), {
+            preserveScroll: true,
+            invalidateCacheTags: resourceCacheTag(slug),
+            onStart: () => setProcessing(true),
+            onFinish: () => setProcessing(false),
+            onSuccess: (page) => !failed(page) && succeeded(props),
+        });
     return (
         <AlertDialog
             open={open}
@@ -117,10 +117,10 @@ function ConfirmationModal({ action, url, slug, open, onOpenChange, finalFocus, 
 }
 
 function FormModal(props: ActionModalProps) {
-    const { action, open, onOpenChange, finalFocus, onClosed } = props;
+    const { action, options, open, onOpenChange, finalFocus, onClosed } = props;
     const onOpenChangeComplete = (next: boolean) => !next && onClosed();
     const t = useTranslator();
-    const text = modalText(action, t);
+    const text = modalText(action, options, t);
     const icon = <ModalIcon action={action} />;
     if (action.slideOver)
         return (
@@ -173,7 +173,8 @@ type ActionFormProps = ActionModalProps & {
  * The modal's fields, on a form store of their own that starts from their defaults each time the modal opens, and
  * that submits their values as the action's input.
  */
-function ActionForm({ components, url, resourceUrl, slug, onOpenChange, submit, className, footer }: ActionFormProps) {
+function ActionForm(props: ActionFormProps) {
+    const { components, url, resourceUrl, slug, options, onOpenChange, submit, className, footer } = props;
     const t = useTranslator();
     const store = useFormStore(components, 'create');
     return (
@@ -181,11 +182,16 @@ function ActionForm({ components, url, resourceUrl, slug, onOpenChange, submit, 
             className="contents"
             onSubmit={(event) => {
                 event.preventDefault();
-                store.submit('post', url, {
-                    preserveScroll: true,
-                    invalidateCacheTags: resourceCacheTag(slug),
-                    onSuccess: (page) => !failed(page) && onOpenChange(false),
-                });
+                store.submit(
+                    'post',
+                    url,
+                    {
+                        preserveScroll: true,
+                        invalidateCacheTags: resourceCacheTag(slug),
+                        onSuccess: (page) => !failed(page) && succeeded(props),
+                    },
+                    (input) => body(options.selection, input),
+                );
             }}
         >
             <FieldGroup className={className}>
@@ -225,17 +231,27 @@ function ModalIcon({ action }: { action: Action }) {
     );
 }
 
-/** The modal's heading, description and submit label, with their defaults. */
-function modalText(action: Action, t: Translator) {
-    return {
-        heading: action.modalHeading ?? action.label,
-        description:
-            action.modalDescription ?? (action.requiresConfirmation ? t('actions.modal.confirmation') : undefined),
-        submit: action.modalSubmitActionLabel ?? t(action.requiresConfirmation ? 'actions.confirm' : 'actions.submit'),
-    };
+/** Closes the modal once its action has run, and runs what follows the run. */
+function succeeded({ options, onOpenChange }: ActionModalProps) {
+    onOpenChange(false);
+    options.onSuccess?.();
 }
 
-/** Whether a run that landed back on the page failed: the action halted with an error, which a danger toast tells. */
-function failed(page: Page) {
-    return page.flash?.toast?.status === 'danger';
+/**
+ * The modal's heading, description and submit label, with their defaults: the page's wording, then the action's, then
+ * its label and the panel's. A built-in action submits with its own label, such as "Delete".
+ */
+function modalText(action: Action, options: RunOptions, t: Translator) {
+    const label = actionLabel(action, t, options.selection !== undefined);
+    return {
+        heading: options.heading ?? action.modalHeading ?? label,
+        description:
+            options.description ??
+            action.modalDescription ??
+            (action.requiresConfirmation ? t('actions.modal.confirmation') : undefined),
+        submit:
+            action.modalSubmitActionLabel ??
+            (builtinName(action) ? actionLabel(action, t) : undefined) ??
+            t(action.requiresConfirmation ? 'actions.confirm' : 'actions.submit'),
+    };
 }

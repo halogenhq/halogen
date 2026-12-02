@@ -44,7 +44,13 @@ export type FormStore = {
      * user hasn't edited them.
      */
     setValue: (name: string, value: FormDataConvertible) => void;
-    submit: (method: 'post' | 'patch', url: string, options?: UseFormSubmitOptions) => void;
+    /** Submits the values, which `wrap` may place in a larger body, such as a bulk action's beside its selection. */
+    submit: (
+        method: 'post' | 'patch',
+        url: string,
+        options?: UseFormSubmitOptions,
+        wrap?: (values: FormStoreValues) => object,
+    ) => void;
     /** The fields that both this form and a save that overtook it changed, which wait for the user's choice. */
     conflicts: FieldConflict[];
     /** Takes their values of the conflicting fields that `theirs` names, keeps this form's of the others, and saves. */
@@ -56,7 +62,12 @@ export type FormStore = {
 /** A field that both this form and a save that overtook it changed: its value here, and theirs. */
 export type FieldConflict = { field: FieldComponent; mine: FormDataConvertible; theirs: FormDataConvertible };
 
-type Submission = { method: 'post' | 'patch'; url: string; options?: UseFormSubmitOptions };
+type Submission = {
+    method: 'post' | 'patch';
+    url: string;
+    options?: UseFormSubmitOptions;
+    wrap?: (values: FormStoreValues) => object;
+};
 
 /**
  * The form store of `operation`'s page over `components`, starting from `record` or the fields' defaults.
@@ -89,12 +100,13 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
         form.setData(from);
     };
 
-    const submit: FormStore['submit'] = (method, url, options) => {
-        last.current = { method, url, options };
+    const submit: FormStore['submit'] = (method, url, options, wrap) => {
+        last.current = { method, url, options, wrap };
         const mine = data;
         transform((values: FormStoreValues) => {
-            const submitted = resolveForm(fields, values, operation).values;
-            return version.current === undefined ? submitted : { ...submitted, version: version.current };
+            const resolved = resolveForm(fields, values, operation).values;
+            const submitted = version.current === undefined ? resolved : { ...resolved, version: version.current };
+            return wrap ? wrap(submitted) : submitted;
         });
         form.submit(method, url, {
             ...options,
@@ -128,7 +140,7 @@ export function useFormStore(components: AnyComponent[], operation: Operation, r
     useEffect(() => {
         if (resubmit && !processing) {
             setResubmit(null);
-            submit(resubmit.method, resubmit.url, resubmit.options);
+            submit(resubmit.method, resubmit.url, resubmit.options, resubmit.wrap);
         }
     });
 

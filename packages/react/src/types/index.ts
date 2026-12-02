@@ -71,6 +71,12 @@ export type RecordUrls = Record<string, string | null>;
  */
 export type RecordActionStates = Record<string, Record<string, RecordActionState>>;
 
+/**
+ * The names of the bulk actions that each record of the list page allows, by route key. A record without any can't be
+ * selected.
+ */
+export type BulkActionNames = Record<string, string[]>;
+
 export type SharedData = {
     panel: Panel;
     /** The messages of the panel's locale, by key: Halogen's `en` catalog under the host's translations. */

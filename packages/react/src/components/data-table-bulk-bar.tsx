@@ -1,23 +1,14 @@
-import { router, usePage } from '@inertiajs/react';
-import { Trash2Icon } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { usePage } from '@inertiajs/react';
+import { useEffect } from 'react';
+import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
+import { ActionTrigger } from '@/components/actions/action-trigger';
+import { builtinName } from '@/components/actions/builtin-actions';
 import { isCursorPaginator } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
-import { resourceCacheTag } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
-import type { Records, Resource, TableQuery } from '@/types';
+import type { Action, Records, Resource, TableQuery } from '@/types';
 
 /** The parts of a TanStack table and row with `rowSelectionFeature` that selection needs. */
 type SelectableTable = {
@@ -59,18 +50,21 @@ type Props = {
     records: Records;
     query: TableQuery;
     base: string;
-    /** Moves the focus once the selected records are deleted, since the bar and its button are gone. */
-    onDeleted: () => void;
+    runner: ActionRunner;
+    /** Moves the focus once a bulk action clears the selection, since the bar and its buttons are gone. */
+    onDeselected: () => void;
 };
 
+const NO_STATE = {};
+
 /**
- * The selection's count and bulk delete, with the banner that extends a selected page to every matching record.
- * The server deletes record by record under the `delete` policy and flashes how many it deleted and skipped.
+ * The selection's count and the table's bulk actions, with the banner that extends a selected page to every matching
+ * record. The server runs an action record by record, skipping those it doesn't allow, and flashes how many it ran
+ * on and skipped.
  */
-export function DataTableBulkBar({ table, selection, resource, records, query, base, onDeleted }: Props) {
+export function DataTableBulkBar({ table, selection, resource, records, query, base, runner, onDeselected }: Props) {
     const t = useTranslator();
     const plural = new Intl.PluralRules(usePage().props.panel.locale);
-    const [confirming, setConfirming] = useState(false);
     const { allMatching, setAllMatching, clear } = selection;
     const selected = table.getSelectedRowIds();
     const total = isCursorPaginator(records) ? null : records.total;
@@ -88,20 +82,28 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
 
     if (count === 0) return null;
 
-    const destroy = () => {
-        const params = new URLSearchParams();
-        if (query.search) params.set('search', query.search);
-        for (const [name, value] of Object.entries(query.filters)) params.set(`filter[${name}]`, value);
-        const url = allMatching && params.size ? `${base}/bulk-deletions?${params}` : `${base}/bulk-deletions`;
-        router.post(url, allMatching ? { all: true } : { keys: selected }, {
-            preserveScroll: true,
-            invalidateCacheTags: resourceCacheTag(resource.slug),
+    // With every matching record selected, the search and filters of the query string pick the records.
+    const params = new URLSearchParams();
+    if (query.search) params.set('search', query.search);
+    for (const [name, value] of Object.entries(query.filters)) params.set(`filter[${name}]`, value);
+    const url = (action: Action) => {
+        const url = `${base}/bulk-actions/${encodeURIComponent(action.name)}`;
+        return allMatching && params.size ? `${url}?${params}` : url;
+    };
+    const run = (action: Action, trigger: HTMLElement) => {
+        const options: RunOptions = {
+            selection: allMatching ? { all: true } : { keys: selected },
             onSuccess: () => {
+                if (!action.deselectRecordsAfterCompletion) return;
                 clear();
-                onDeleted();
+                onDeselected();
             },
-        });
-        setConfirming(false);
+        };
+        if (builtinName(action) === 'delete') {
+            options.heading = t('table.bulk_delete.heading', { records: label(count) });
+            options.description = t('table.bulk_delete.description', { label: resource.pluralModelLabel });
+        }
+        runner.run(action, url(action), trigger, options);
     };
 
     const pageCount = records.data.length;
@@ -114,10 +116,22 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
                 <Button variant="ghost" size="sm" onClick={clear}>
                     {t('actions.clear')}
                 </Button>
-                <Button variant="destructive" size="sm" className="ml-auto" onClick={() => setConfirming(true)}>
-                    <Trash2Icon />
-                    {t('table.selection.delete')}
-                </Button>
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                    {resource.table.toolbarActions.map(
+                        (item) =>
+                            !('group' in item) && (
+                                <ActionTrigger
+                                    key={item.name}
+                                    action={item}
+                                    state={NO_STATE}
+                                    view="button"
+                                    bulk
+                                    running={runner.running === url(item)}
+                                    onRun={(trigger) => run(item, trigger)}
+                                />
+                            ),
+                    )}
+                </div>
             </div>
 
             {(canSelectAll || allMatching) && (
@@ -139,23 +153,6 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
                     )}
                 </div>
             )}
-
-            <AlertDialog open={confirming} onOpenChange={setConfirming}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('table.bulk_delete.heading', { records: label(count) })}</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t('table.bulk_delete.description', { label: resource.pluralModelLabel })}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
-                        <AlertDialogAction variant="destructive" onClick={destroy}>
-                            {t('actions.delete')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
         </div>
     );
 }
