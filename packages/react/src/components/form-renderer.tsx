@@ -6,6 +6,7 @@ import * as datePicker from '@/components/fields/date-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
 import * as numberInput from '@/components/fields/number-input';
 import * as radio from '@/components/fields/radio';
+import * as password from '@/components/fields/password';
 import * as select from '@/components/fields/select';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
@@ -136,6 +137,8 @@ function BuiltinField({
             return <radio.RadioField component={component} value={value} error={error} />;
         case 'DatePicker':
             return <datePicker.DatePickerField component={component} value={value} error={error} />;
+        case 'Password':
+            return <password.PasswordField component={component} value={value} error={error} />;
         default:
             return unreachable(component);
     }
@@ -182,6 +185,8 @@ function transform(component: BuiltinComponent, value: FormDataConvertible) {
             return radio.transform(component, value);
         case 'DatePicker':
             return datePicker.transform(component, value);
+        case 'Password':
+            return password.transform(component, value);
         default:
             return unreachable(component);
     }

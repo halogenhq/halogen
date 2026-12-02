@@ -75,6 +75,7 @@ fn generate() -> String {
         Checkbox,
         Radio,
         DatePicker,
+        Password,
         Table,
         Column,
         Filter,

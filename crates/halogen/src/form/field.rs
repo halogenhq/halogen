@@ -146,6 +146,10 @@ impl Field {
         }
     }
 
+    pub(crate) fn show_on(&mut self, operation: Operation) {
+        self.hidden_on.retain(|hidden| *hidden != operation);
+    }
+
     pub(crate) fn set_placeholder(&mut self, placeholder: String) {
         self.placeholder = Some(placeholder);
     }

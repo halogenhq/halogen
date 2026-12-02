@@ -34,6 +34,7 @@ mod date_time_picker;
 mod field;
 mod number_input;
 mod radio;
+mod password;
 mod select;
 mod text_input;
 mod textarea;
@@ -45,6 +46,7 @@ pub use date_time_picker::DateTimePicker;
 pub use field::{ColumnSpan, FieldBase};
 pub use number_input::NumberInput;
 pub use radio::Radio;
+pub use password::Password;
 pub use select::{Relationship, Select, SelectOption};
 pub use text_input::{InputMode, TextInput, TextInputType};
 pub use textarea::Textarea;
@@ -68,6 +70,7 @@ pub enum BuiltinComponent {
     Checkbox(Checkbox),
     Radio(Radio),
     DatePicker(DatePicker),
+    Password(Password),
 }
 
 impl From<BuiltinComponent> for Component {

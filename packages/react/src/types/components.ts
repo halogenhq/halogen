@@ -19,6 +19,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     Checkbox: true,
     Radio: true,
     DatePicker: true,
+    Password: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {

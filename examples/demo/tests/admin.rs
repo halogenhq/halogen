@@ -91,7 +91,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
         .equals("auth.user.id", user.id)
         .missing("auth.user.password");
     assert_eq!(page.form_field("name")["component"], "TextInput");
-    assert_eq!(page.form_field("password")["type"], "password");
+    assert_eq!(page.form_field("password")["component"], "Password");
 
     app.get("/admin")
         .acting_as(&user)

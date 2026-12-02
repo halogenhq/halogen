@@ -28,7 +28,7 @@ async fn text_inputs_hint_and_validate_their_variants(app: Application) -> larav
         .await
         .assert_halogen();
     assert_eq!(users.form_field("email")["type"], "email");
-    assert_eq!(users.form_field("password")["type"], "password");
+    assert_eq!(users.form_field("password")["component"], "Password");
     let categories = app
         .halogen()
         .create::<CategoryResource>()
@@ -759,5 +759,66 @@ async fn date_pickers_write_dates_within_their_bounds(app: Application) -> larav
         .await
         .assert_redirect_to("/admin/posts");
     assert_eq!(Post::find_or_fail(post.id).await?.starts_on, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn passwords_are_masked_and_hashed_on_save(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+
+    let users = app
+        .halogen()
+        .create::<UserResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    let password = users.form_field("password");
+    assert_eq!(password["component"], "Password");
+    assert_eq!(password["revealable"], true);
+    assert_eq!(password["requiredOn"], json!(["create"]));
+    assert_eq!(password["minLength"], 8);
+    // The demo shows it on edit, where a password field is hidden by default.
+    assert!(password.get("hiddenOn").is_none());
+
+    for invalid in ["", "short"] {
+        app.halogen()
+            .store::<UserResource>(json!({ "name": "Pat", "email": "pat@example.com", "password": invalid }))
+            .acting_as(&admin)
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&["password"]);
+    }
+    app.halogen()
+        .store::<UserResource>(json!({ "name": "Pat", "email": "pat@example.com", "password": "correct horse" }))
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/admin/users");
+    app.assert_database_missing(
+        "users",
+        json!({ "email": "pat@example.com", "password": "correct horse" }),
+    )
+    .await;
+    let pat = User::first_where(User::email.eq("pat@example.com"))
+        .await?
+        .expect("the user was created");
+    assert!(laravel::hash::check("correct horse", pat.password.as_ref()).await);
+
+    app.halogen()
+        .edit::<UserResource>(pat.id)
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .form_has_field("password")
+        .missing("record.password");
+    app.halogen()
+        .update::<UserResource>(
+            pat.id,
+            json!({ "name": "Pat", "email": "pat@example.com", "password": "battery staple" }),
+        )
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/admin/users");
+    let pat = User::find_or_fail(pat.id).await?;
+    assert!(laravel::hash::check("battery staple", pat.password.as_ref()).await);
     Ok(())
 }
