@@ -1,5 +1,6 @@
 pub mod handlers;
 pub mod middleware;
+pub(crate) mod precognition;
 
 use laravel::auth::Authenticatable;
 use serde::Serialize;

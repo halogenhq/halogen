@@ -10,6 +10,7 @@ use sqlx::types::Json;
 
 use super::{Form, Operation};
 use crate::Resource;
+use crate::http::precognition::Precognition;
 use crate::table::option_text;
 
 /// A column type that a form field can write, and the type its JSON input decodes into, which the
@@ -228,6 +229,9 @@ impl FormInput {
     /// value (see [`Select::options_from`](crate::form::Select::options_from)). The errors
     /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
     /// JSON request with the errors.
+    ///
+    /// A Precognition request validates only the fields it names, and keeps only those (see
+    /// [`check_relationships`](Self::check_relationships)).
     #[expect(clippy::too_many_arguments, reason = "the generated write path passes each of them")]
     pub async fn validate<M: 'static, U: Send + Sync + 'static, R: Into<Rule>>(
         form: &Form<M>,
@@ -253,11 +257,23 @@ impl FormInput {
             .fold(rules, |rules, field| {
                 rules.field(field.name(), [field.field_rules().required()])
             });
-        form.extend_rules(rules, operation, &states, unique)
-            .validate(&input)
-            .await?;
-        form.check_dependent_options(operation, &input, record).await?;
-        Ok(Self::new(input, &form.writable(operation)))
+        let precognition = Precognition::current();
+        let only = |result| match &precognition {
+            Some(precognition) => precognition.only_errors(result),
+            None => result,
+        };
+        only(
+            form.extend_rules(rules, operation, &states, unique)
+                .validate(&input)
+                .await
+                .map_err(laravel::Error::from),
+        )?;
+        only(form.check_dependent_options(operation, &input, record).await)?;
+        let mut input = Self::new(input, &form.writable(operation));
+        if let Some(precognition) = precognition {
+            input.values.retain(|field, _| precognition.validates(field));
+        }
+        Ok(input)
     }
 
     /// Checks that each relationship select that the input writes chooses a record that the
@@ -267,7 +283,8 @@ impl FormInput {
     /// update, the value that `record` already holds, aren't checked.
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
-    /// the field.
+    /// the field. It is the save's last check before it writes, so a Precognition request stops here
+    /// once its input is valid (D29).
     pub async fn check_relationships<M: 'static, U: 'static>(
         &self,
         form: &Form<M>,
@@ -297,7 +314,10 @@ impl FormInput {
                 errors.add(field, format!("The selected {label} is invalid."));
             }
         }
-        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+        if !errors.is_empty() {
+            return Err(errors.into());
+        }
+        Precognition::stop()
     }
 
     /// The decoded value of `field`. `None` when it wasn't sent, or when it doesn't decode, which
