@@ -120,7 +120,7 @@ They match or exceed Filament 6.x, and typed builders let Halogen enforce them a
 
 Nothing is published to crates.io or npm until the must-v1 set (D16) is complete and verified.
 
-The repository `halogenhq/halogen` is private until the launch, and all work lands through pull requests. Each phase branch is pushed, a PR is opened, CI must pass, and then the PR is merged into `main`.
+The repository `halogenhq/halogen` is private until the launch, and all work lands through pull requests. Each phase branch passes the full checks locally, then is pushed and opened as a PR, which is merged into `main` straight away. For now, CI runs alongside the merge rather than gating it.
 
 The local `v0.1.0` tag marks milestone M1. It is not a release, it is not pushed, and versions are set at release time.
 

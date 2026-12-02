@@ -119,6 +119,6 @@ Run the workflow by path: `.claude/workflows/halogen-phase.js` with args `{ "pha
 4. **Review:** Codex runs a standard review and an adversarial review, both read-only, through codex-plugin-cc. If either review fails, the run stops.
 5. **Fix:** one agent verifies and fixes the findings, closes lane gaps, runs the full checks and records the status.
 
-After the run, the orchestrator verifies the branch, pushes it, and opens a PR against `main` on `halogenhq/halogen`. Once CI passes, it merges the PR and pulls `main`. Lane agents never push, publish or merge.
+After the run, the orchestrator verifies the branch with the full checks, pushes it, opens a PR against `main` on `halogenhq/halogen`, merges it straight away and pulls `main`. Lane agents never push, publish or merge.
 
 The commercial roadmap is in `commercial.md`, which is gitignored.
