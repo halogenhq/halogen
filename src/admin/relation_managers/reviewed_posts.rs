@@ -7,7 +7,7 @@ use halogen::table::{Table, TextColumn};
 use crate::models::{Post, User};
 
 /// The posts a user reviews, which their edit page assigns to them and takes off them, among the
-/// posts that the post resource gives the editor.
+/// posts that the post resource gives the editor, paged by cursor.
 #[halogen::relation_manager(
     relationship = User::reviewed_posts,
     foreign_key = Post::reviewer_id,
@@ -21,10 +21,12 @@ impl ReviewedPostsRelationManager {
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((
-            TextColumn::new(Post::title).searchable(),
-            TextColumn::relationship(Post::user, User::name).label("Author"),
-        ))
+        table
+            .columns((
+                TextColumn::new(Post::title).searchable(),
+                TextColumn::relationship(Post::user, User::name).label("Author"),
+            ))
+            .cursor_paginate()
     }
 
     fn header_actions(actions: HeaderActions) -> HeaderActions {

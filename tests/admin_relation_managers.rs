@@ -458,3 +458,41 @@ async fn a_managers_select_loads_the_options_of_another_fields_value(app: Applic
     options("status", news.id).await.assert_status(404);
     Ok(())
 }
+
+#[laravel::test]
+async fn a_cursor_paginated_manager_pages_by_its_own_cursor(app: Application) -> laravel::Result<()> {
+    let reviewer = user("paging@example.test").await?;
+    for n in 1..=11 {
+        let mut reviewed = post(&reviewer, &format!("Review {n:02}")).await?;
+        reviewed.update().reviewer_id(Some(reviewer.id)).await?;
+    }
+    let reviews = app
+        .halogen::<User>()
+        .relation_manager::<UserResource, ReviewedPostsRelationManager>(reviewer.id);
+    let prop = reviews.prop();
+
+    let first = reviews.page().acting_as(&reviewer).await.assert_halogen();
+    assert_eq!(titles(&first, &prop, "title").len(), 10);
+    let next = first
+        .prop(&format!("{prop}.records.next_cursor"))
+        .and_then(Value::as_str)
+        .expect("a next page")
+        .to_owned();
+
+    // `reviewed_posts[cursor]` pages the Reviews table, and a `cursor` of the page's own pages nothing.
+    let second = reviews
+        .clone()
+        .query([("cursor", next.as_str())])
+        .page()
+        .acting_as(&reviewer)
+        .await
+        .assert_halogen();
+    assert_eq!(titles(&second, &prop, "title"), ["Review 11"]);
+    let outer = app
+        .get(format!("{}&cursor={next}", reviews.page_url()))
+        .acting_as(&reviewer)
+        .await
+        .assert_halogen();
+    assert_eq!(titles(&outer, &prop, "title").len(), 10);
+    Ok(())
+}
