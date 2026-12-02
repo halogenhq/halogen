@@ -153,8 +153,8 @@ pub(crate) struct FieldState {
 }
 
 /// What the conditions of a form's fields make of them over one submitted input: the fields that
-/// submit nothing, because a condition hides or disables them, and those that `required_when`
-/// requires.
+/// submit nothing, because they are locked or a condition hides or disables them, and those that
+/// `required_when` requires.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FieldStates {
     excluded: HashSet<&'static str>,
@@ -162,16 +162,29 @@ pub(crate) struct FieldStates {
 }
 
 impl FieldStates {
-    /// Evaluates the conditions of `fields`, those a page shows, over `values`. A field that a
-    /// condition hides or disables submits nothing, which can change the other fields' conditions,
-    /// so this repeats until no field's state changes, as the browser does before it submits.
+    /// Evaluates the conditions of `fields`, those a page shows, over `values`. A field that is
+    /// `locked`, such as a disabled or read-only one, submits nothing, and so does one that a
+    /// condition hides or disables, which can change the other fields' conditions, so this repeats
+    /// until no field's state changes, as the browser does before it submits.
     ///
     /// Conditions that read one another in a cycle may never settle (see [`condition_cycle`]): when
     /// a round per field, and one more, leave some field's state still changing, this fails with
     /// the fields whose state the last round changed, in form order, rather than pick one of the
     /// states they alternate between.
-    pub(crate) fn resolve(fields: &[&Field], values: &Map<String, Value>) -> Result<Self, Vec<&'static str>> {
-        let mut states = Self::default();
+    pub(crate) fn resolve(
+        fields: &[&Field],
+        values: &Map<String, Value>,
+        locked: impl Fn(&Field) -> bool,
+    ) -> Result<Self, Vec<&'static str>> {
+        let locked: HashSet<&'static str> = fields
+            .iter()
+            .filter(|field| locked(field))
+            .map(|field| field.name())
+            .collect();
+        let mut states = Self {
+            excluded: locked.clone(),
+            required: HashSet::new(),
+        };
         if !fields.iter().any(|field| field.has_conditions()) {
             return Ok(states);
         }
@@ -185,7 +198,7 @@ impl FieldStates {
         let mut changed = Vec::new();
         for _ in 0..=fields.len() {
             let values = values_without(&states.excluded);
-            let mut excluded = HashSet::new();
+            let mut excluded = locked.clone();
             states.required.clear();
             for field in fields {
                 let state = field.state(&values);
@@ -211,8 +224,8 @@ impl FieldStates {
         Err(unsettled)
     }
 
-    /// Whether a condition hides or disables the field, which then submits nothing: it is neither
-    /// validated nor written.
+    /// Whether the field is locked, or a condition hides or disables it, so that it submits nothing:
+    /// it is neither validated nor written.
     pub(crate) fn is_excluded(&self, name: &str) -> bool {
         self.excluded.contains(name)
     }
@@ -287,7 +300,7 @@ mod tests {
     use laravel::validation::InvalidInput;
 
     use super::*;
-    use crate::form::{DateTimePicker, Form, FormComponent, Operation, Select, TextInput, Toggle};
+    use crate::form::{DateTimePicker, FieldAccess, Form, FormComponent, Operation, Select, TextInput, Toggle};
     use crate::model_column::fixtures::Post;
 
     fn json<M>(condition: Condition<M>) -> Value {
@@ -379,7 +392,9 @@ mod tests {
     }
 
     fn resolve(form: &Form<Post>, input: Value) -> FieldStates {
-        form.resolve(Operation::Create, values(input), None).unwrap().0
+        form.resolve(Operation::Create, values(input), None, &FieldAccess::default())
+            .unwrap()
+            .0
     }
 
     #[test]
@@ -417,7 +432,9 @@ mod tests {
         // Hidden while filled, then shown once it submits nothing: rather than keep whichever
         // state the last round left, the server rejects the input, as the browser leaves the field out.
         let unsettled = |form: &Form<Post>, input| {
-            let error = form.resolve(Operation::Create, values(input), None).unwrap_err();
+            let error = form
+                .resolve(Operation::Create, values(input), None, &FieldAccess::default())
+                .unwrap_err();
             assert_eq!(error.status(), laravel::http::StatusCode::UNPROCESSABLE_ENTITY);
             let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
             invalid.errors().clone().into_iter().collect::<Vec<_>>()
@@ -543,7 +560,7 @@ mod tests {
                     .map(str::to_owned)
                     .collect()
             };
-            match FieldStates::resolve(&fields, &case.values) {
+            match FieldStates::resolve(&fields, &case.values, |_| false) {
                 Ok(states) => {
                     assert_eq!(case.unsettled, None, "{}", case.name);
                     assert_eq!(

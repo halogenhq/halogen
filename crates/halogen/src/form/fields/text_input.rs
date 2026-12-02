@@ -4,9 +4,9 @@ use laravel::validation::Rule;
 use serde_json::{Number, Value};
 
 use crate::form::rules::text_rules;
-use crate::form::{Field, field};
+use crate::form::{Field, RuleKind, derived, field};
 use crate::model_column::{ModelColumn, Numeric, Text, TextInputValue};
-use crate::schema::{self, InputMode, TextInputType};
+use crate::schema::{self, Icon, InputMode, TextInputType};
 
 /// A single-line input, bound to a text, password hash or number column (see [`TextInputValue`]).
 ///
@@ -31,6 +31,8 @@ pub struct TextInput<M, V, S = Unmasked> {
     step: Option<Number>,
     prefix: Option<String>,
     suffix: Option<String>,
+    prefix_icon: Option<Icon>,
+    suffix_icon: Option<Icon>,
     model: PhantomData<fn() -> M>,
     value: PhantomData<fn() -> (V, S)>,
 }
@@ -59,21 +61,9 @@ impl<M, V> TextInput<M, V> {
         C: ModelColumn<M, Value = V>,
         C::Value: TextInputValue,
     {
-        let mut input = Self {
-            field: Field::new(column.name(), V::NULLABLE),
-            input_type: None,
-            masked: V::PASSWORD,
-            number: None,
-            is_revealable: false,
-            min_value: None,
-            max_value: None,
-            step: None,
-            prefix: None,
-            suffix: None,
-            model: PhantomData,
-            value: PhantomData,
-        };
+        let mut input = Self::with_field(Field::new(column.name(), V::NULLABLE));
         if V::PASSWORD {
+            input.masked = true;
             input.field.dehydrate_when_filled();
         }
         if V::NUMBER {
@@ -81,6 +71,41 @@ impl<M, V> TextInput<M, V> {
             input = if V::INTEGER { input.integer() } else { input.numeric() };
         }
         input
+    }
+
+    fn with_field(field: Field) -> Self {
+        Self {
+            field,
+            input_type: None,
+            masked: false,
+            number: None,
+            is_revealable: false,
+            min_value: None,
+            max_value: None,
+            step: None,
+            prefix: None,
+            suffix: None,
+            prefix_icon: None,
+            suffix_icon: None,
+            model: PhantomData,
+            value: PhantomData,
+        }
+    }
+}
+
+impl<M> TextInput<M, String> {
+    /// A text input that no column holds, named `name`, such as the `password_confirmation` that
+    /// [`confirmed`](Self::confirmed) on `password` compares with:
+    ///
+    /// ```ignore
+    /// TextInput::new(User::password).password().confirmed(),
+    /// TextInput::virtual_field("password_confirmation").label("Confirm password").password(),
+    /// ```
+    ///
+    /// Its rules validate it as any other field's, and the form never writes it. The edit page starts
+    /// it empty, and the View page, which shows the record, leaves it out.
+    pub fn virtual_field(name: &'static str) -> Self {
+        Self::with_field(Field::new_virtual(name))
     }
 }
 
@@ -103,6 +128,8 @@ impl<M, V> TextInput<M, V, Unmasked> {
             step: self.step,
             prefix: self.prefix,
             suffix: self.suffix,
+            prefix_icon: self.prefix_icon,
+            suffix_icon: self.suffix_icon,
             model: PhantomData,
             value: PhantomData,
         }
@@ -124,7 +151,7 @@ impl<M, V, S> TextInput<M, V, S> {
         V: Text,
     {
         self.input_type = Some(TextInputType::Email);
-        self.field.rules_mut().add(Rule::email());
+        self.field.rules_mut().add(RuleKind::Email, Rule::email());
         self
     }
 
@@ -155,7 +182,7 @@ impl<M, V, S> TextInput<M, V, S> {
     {
         let rules = self.field.rules_mut();
         rules.input_mode(InputMode::Tel);
-        rules.add(Rule::regex(TEL).expect("the phone pattern is valid"));
+        rules.add(RuleKind::Regex, Rule::regex(TEL).expect("the phone pattern is valid"));
         self
     }
 
@@ -166,7 +193,7 @@ impl<M, V, S> TextInput<M, V, S> {
     {
         let rules = self.field.rules_mut();
         rules.input_mode(InputMode::Url);
-        rules.add(Rule::url(["http", "https"]));
+        rules.add(RuleKind::Url, Rule::url(["http", "https"]));
         self
     }
 
@@ -176,7 +203,7 @@ impl<M, V, S> TextInput<M, V, S> {
         V: Numeric,
     {
         self.min_value = json_number(min);
-        self.field.rules_mut().add(Rule::min_value(min));
+        self.field.rules_mut().add(RuleKind::MinValue, Rule::min_value(min));
         self
     }
 
@@ -186,12 +213,72 @@ impl<M, V, S> TextInput<M, V, S> {
         V: Numeric,
     {
         self.max_value = json_number(max);
-        self.field.rules_mut().add(Rule::max_value(max));
+        self.field.rules_mut().add(RuleKind::MaxValue, Rule::max_value(max));
+        self
+    }
+
+    /// Requires a multiple of `divisor`, which the input's arrows then step by unless
+    /// [`step`](Self::step) sets another interval.
+    pub fn multiple_of(mut self, divisor: V::Number) -> Self
+    where
+        V: Numeric,
+    {
+        if self.step.is_none() {
+            self.step = json_number(divisor);
+        }
+        self.field
+            .rules_mut()
+            .add(RuleKind::MultipleOf, Rule::multiple_of(divisor));
+        self
+    }
+
+    /// Requires a number greater than `column`'s field's, as in
+    /// `TextInput::new(Product::price).gt(Product::cost)`.
+    pub fn gt<C>(mut self, column: C) -> Self
+    where
+        V: Numeric,
+        C: ModelColumn<M>,
+        C::Value: Numeric,
+    {
+        self.field.rules_mut().add(RuleKind::Gt, Rule::gt(column.name()));
+        self
+    }
+
+    /// Requires a number greater than or equal to `column`'s field's.
+    pub fn gte<C>(mut self, column: C) -> Self
+    where
+        V: Numeric,
+        C: ModelColumn<M>,
+        C::Value: Numeric,
+    {
+        self.field.rules_mut().add(RuleKind::Gte, Rule::gte(column.name()));
+        self
+    }
+
+    /// Requires a number less than `column`'s field's.
+    pub fn lt<C>(mut self, column: C) -> Self
+    where
+        V: Numeric,
+        C: ModelColumn<M>,
+        C::Value: Numeric,
+    {
+        self.field.rules_mut().add(RuleKind::Lt, Rule::lt(column.name()));
+        self
+    }
+
+    /// Requires a number less than or equal to `column`'s field's.
+    pub fn lte<C>(mut self, column: C) -> Self
+    where
+        V: Numeric,
+        C: ModelColumn<M>,
+        C::Value: Numeric,
+    {
+        self.field.rules_mut().add(RuleKind::Lte, Rule::lte(column.name()));
         self
     }
 
     /// Sets the interval that the input's arrows step by, such as `0.01` for money. Only the browser
-    /// checks it: add `rule(Rule::multiple_of(..))` for the server to.
+    /// checks it: [`multiple_of`](Self::multiple_of) checks it on the server too.
     pub fn step(mut self, step: V::Number) -> Self
     where
         V: Numeric,
@@ -209,6 +296,18 @@ impl<M, V, S> TextInput<M, V, S> {
     /// Shows text after the input, such as a unit. It isn't part of the value.
     pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
         self.suffix = Some(suffix.into());
+        self
+    }
+
+    /// Shows an icon before the input, after the [`prefix`](Self::prefix).
+    pub fn prefix_icon(mut self, icon: Icon) -> Self {
+        self.prefix_icon = Some(icon);
+        self
+    }
+
+    /// Shows an icon after the input, before the [`suffix`](Self::suffix).
+    pub fn suffix_icon(mut self, icon: Icon) -> Self {
+        self.suffix_icon = Some(icon);
         self
     }
 
@@ -242,11 +341,14 @@ impl<M, V, S> TextInput<M, V, S> {
             step: self.step.clone(),
             prefix: self.prefix.clone(),
             suffix: self.suffix.clone(),
+            prefix_icon: self.prefix_icon,
+            suffix_icon: self.suffix_icon,
         }
     }
 }
 
 field!(TextInput<V, S>);
+derived!(TextInput<V, S>);
 text_rules!(TextInput<V, S> where V: Text);
 
 /// A value that [`TextInput::default`] takes for a column of type `V`: text for a text column, and

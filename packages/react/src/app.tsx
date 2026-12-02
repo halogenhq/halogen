@@ -30,6 +30,14 @@ function followLocale({ detail: { page } }: { detail: { page: Page<SharedData> }
 router.on('navigate', followLocale);
 router.on('success', followLocale);
 router.on('flash', ({ detail: { flash } }) => void (flash.toast && toast(flash.toast)));
+// An action over its rate limit answers 429 with the toast that tells when to try again: the page stays and shows it,
+// rather than the error page that the response renders.
+router.on('httpException', ({ detail: { response } }) => {
+    const flash = typeof response.data === 'object' ? (response.data as Partial<Page>).flash : undefined;
+    if (response.status !== 429 || !flash?.toast) return;
+    void toast(flash.toast);
+    return false;
+});
 
 const Toaster = lazy(() => import('@/components/ui/sonner').then(({ Toaster }) => ({ default: Toaster })));
 

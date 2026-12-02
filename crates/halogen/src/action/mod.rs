@@ -1,0 +1,1153 @@
+//! Actions: typed operations that a user runs on a record from the panel (D26).
+//!
+//! An action is a type that implements [`Action`] for a resource, and derives its wire name:
+//!
+//! ```ignore
+//! use halogen::{Action, ActionDefinition, ActionResult, Input, Notification, Status};
+//! use laravel::auth::Access;
+//! use serde::{Deserialize, Serialize};
+//!
+//! #[derive(Action)]
+//! pub struct Publish;
+//!
+//! #[derive(Input, Serialize, Deserialize)]
+//! pub struct PublishInput {
+//!     pub published_at: Option<Timestamp>,
+//! }
+//!
+//! impl Action<PostResource> for Publish {
+//!     type Input = PublishInput;
+//!
+//!     fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
+//!         definition
+//!             .label("Publish")
+//!             .requires_confirmation()
+//!             .schema((DateTimePicker::new(PublishInput::published_at),))
+//!             .visible(|post| !post.published)
+//!     }
+//!
+//!     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+//!         Ok(PostPolicy::publish(user, post))
+//!     }
+//!
+//!     async fn handle(post: &mut Post, _user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
+//!         post.update().published(true).published_at(input.published_at.unwrap_or_else(Timestamp::now)).await?;
+//!         Ok(ActionResult {
+//!             notification: Some(Notification::new("Published.").status(Status::Success)),
+//!             ..ActionResult::default()
+//!         })
+//!     }
+//! }
+//! ```
+//!
+//! The resource lists its record actions in `fn record_actions(actions: Actions<Self>) -> Actions<Self>`,
+//! which `#[halogen::resource]` calls: `actions.add::<Publish>()`. They are declared on the resource
+//! rather than on its `Table<Post>`, because an action is typed by the resource, which knows the
+//! user, while the table only knows the model. [`ActionGroup`] shows several in one dropdown menu,
+//! and [`UrlAction`] opens a page for the record instead of running on the server:
+//!
+//! ```ignore
+//! actions.add::<Publish>().group(
+//!     ActionGroup::new()
+//!         .add::<ChangeAuthor>()
+//!         .add_url(UrlAction::new("View on blog").url(|post: &Post| format!("/blog/{}", post.slug))),
+//! )
+//! ```
+//!
+//! An action that asks for confirmation or has fields opens a modal first, which its definition's
+//! `modal_*` methods and [`slide_over`](ActionDefinition::slide_over) shape.
+//!
+//! The table's selected records run [`BulkAction`]s, which the resource lists in
+//! `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>`, and [`BulkActionGroup`]
+//! shows several in one dropdown menu.
+//!
+//! Halogen's own actions are types too: [`EditAction`], [`ViewAction`] and [`DeleteAction`] on a
+//! record, and [`DeleteBulkAction`] on the selected ones. A resource without `record_actions` shows
+//! Edit and Delete in each row's menu, and one without `toolbar_actions` offers Delete on the
+//! selected records. The edit page's header shows Delete, and the View page's shows Edit.
+//!
+//! Nothing that reaches the server is identified by a string in code: the endpoint finds the action
+//! by the name its type derives, and a test calls it as `call_action::<PostResource, Publish>(..)`.
+//! A URL action has no endpoint, so it needs no type.
+
+mod builtin;
+mod bulk;
+mod definition;
+mod group;
+mod input;
+mod modal;
+mod relationships;
+mod trigger;
+mod url;
+
+use std::any::TypeId;
+use std::collections::BTreeMap;
+use std::future::Future;
+use std::marker::PhantomData;
+
+use laravel::auth::Access;
+use laravel::rate_limit::{self, Limit};
+use serde_json::{Map, Value};
+
+use self::builtin::assert_not_builtin;
+pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, ViewAction};
+pub use self::bulk::{BULK_CHUNK, BulkAction, BulkActionGroup, BulkActions, BulkOutcome, BulkRecordAction, BulkRun};
+pub use self::definition::ActionDefinition;
+use self::definition::RecordFn;
+pub use self::group::ActionGroup;
+pub use self::input::{Input, InputField, Normalize, decode_input};
+pub use self::relationships::Relationships;
+pub(crate) use self::relationships::unrelated_selects;
+pub use self::url::UrlAction;
+use self::url::{UrlFn, safe_url};
+use crate::form::{Form, Operation};
+use crate::http::PanelUser;
+use crate::resource::{BoxFuture, ModelResource};
+pub use crate::schema::ModalWidth;
+use crate::schema::Status;
+use crate::{Notification, Panel, schema};
+
+/// The definition of the action `A` of the resource `R`.
+pub type Definition<A, R> = ActionDefinition<<R as ModelResource>::Model, <A as Action<R>>::Input>;
+
+/// The name of an action on the wire: its type's name in kebab case, such as `publish-selected`
+/// for `PublishSelected`. `#[derive(halogen::Action)]` implements it, so a renamed action shows in
+/// the schema.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no action name",
+    label = "derive the name of this action",
+    note = "add `#[derive(halogen::Action)]` to `{Self}`"
+)]
+pub trait ActionName {
+    const NAME: &'static str;
+}
+
+/// An action on the records of the resource `R`, such as publishing a post.
+///
+/// `authorize` decides whether the user may run the action on a record, usually through a policy
+/// method; a record it denies doesn't offer the action, and a request that runs it anyway gets a
+/// `403` with the denial's message. `handle` runs the action: it writes the record through the
+/// model, as `post.update().published(true).await`, so the model's hooks and events run.
+///
+/// The panel runs `handle` inside the resource's write transaction, when the panel has one, and
+/// dispatches [`ActionRan`](crate::events::ActionRan) after it with the changes to the form's
+/// columns. An error from `handle` rolls the write back; a client error such as
+/// `laravel::abort_with(409, "..")` shows its message as a danger toast.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't an action of `{R}`",
+    label = "no `impl halogen::Action<{R}>` for this type",
+    note = "implement `halogen::Action<{R}>` for `{Self}`, and add it to the resource's `record_actions`"
+)]
+pub trait Action<R: ModelResource>: ActionName + Send + Sync + 'static {
+    /// What the action's modal collects, which `handle` receives: `()` for no modal, or a struct
+    /// that derives `halogen::Input`.
+    type Input: Input;
+
+    /// How the action shows, and on which records, built on `definition`, as a resource's `form`
+    /// builds on the form it is given, so that the closures' records are typed.
+    fn definition(definition: ActionDefinition<R::Model, Self::Input>) -> ActionDefinition<R::Model, Self::Input>;
+
+    /// Whether `user` may run the action on `record`. `Access::deny`'s message is the error of a
+    /// request that runs it anyway, and the tooltip of an action marked `authorization_tooltip()`.
+    fn authorize(user: &R::User, record: &R::Model) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// Runs the action on `record`, with the modal's validated `input`.
+    fn handle(
+        record: &mut R::Model,
+        user: &R::User,
+        input: Self::Input,
+    ) -> impl Future<Output = laravel::Result<ActionResult>> + Send;
+}
+
+/// What a run of an action leads to: the toast it shows, and the page it goes to, such as
+/// `PostResource::url(ResourcePage::Edit(&post.id))?`. Without a redirect, the user stays on the page
+/// the action ran from.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ActionResult {
+    pub notification: Option<Notification>,
+    pub redirect: Option<String>,
+}
+
+/// The record actions of the resource `R`, in the order the rows show them: actions, and groups of
+/// them in a dropdown menu.
+pub struct Actions<R: ModelResource> {
+    entries: Vec<Entry<R>>,
+}
+
+enum Entry<R: ModelResource> {
+    Action(Box<RecordAction<R>>),
+    Group(ActionGroup<R>),
+}
+
+impl<R: ModelResource> Actions<R> {
+    pub fn new() -> Self {
+        Self { entries: Vec::new() }
+    }
+
+    /// Adds the action `A`.
+    ///
+    /// # Panics
+    ///
+    /// When the resource has an action of the same name, when `A` takes the name of a built-in action
+    /// that it isn't, or when the action's modal can't be submitted: its fields' conditions read one
+    /// another in a cycle, or a field is `unique`, which an action's input has no table to check
+    /// against.
+    pub fn add<A: Action<R>>(self) -> Self {
+        self.add_with::<A>(|definition| definition)
+    }
+
+    /// Adds the action `A`, with its definition as `configure` changes it, such as a built-in
+    /// action's: `actions.add_with::<ViewAction>(|definition| definition.in_modal())`.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does, and when the definition opens a page in a modal for an action
+    /// other than `ViewAction`.
+    pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
+        assert_new(self.actions(), A::NAME);
+        self.entries
+            .push(Entry::Action(Box::new(RecordAction::new::<A>(configure))));
+        self
+    }
+
+    /// Adds the URL action `action`, which opens a page rather than running on the server.
+    ///
+    /// # Panics
+    ///
+    /// When the resource has an action of the same name, or when `action` has no URL.
+    pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
+        assert_new(self.actions(), &action.name);
+        self.entries
+            .push(Entry::Action(Box::new(RecordAction::from_url(action))));
+        self
+    }
+
+    /// Adds `group`, whose actions show in one dropdown menu.
+    ///
+    /// # Panics
+    ///
+    /// When the resource has an action of the same name as one of the group's.
+    pub fn group(mut self, group: ActionGroup<R>) -> Self {
+        for action in &group.actions {
+            assert_new(self.actions(), action.name());
+        }
+        self.entries.push(Entry::Group(group));
+        self
+    }
+
+    /// The actions as the table's `recordActions`, with every field of their modals.
+    pub fn to_schema(&self) -> Vec<schema::ActionItem> {
+        self.entries
+            .iter()
+            .map(|entry| match entry {
+                Entry::Action(action) => action.schema.clone().into(),
+                Entry::Group(group) => schema::ActionItem::Group(group.to_schema()),
+            })
+            .collect()
+    }
+
+    /// The actions as `user` sees them, which the pages receive: their modals without the fields that
+    /// `visible_to` hides from the user, and with those that `editable_by` keeps them from changing
+    /// read-only.
+    pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
+        let mut items = Vec::with_capacity(self.entries.len());
+        for entry in &self.entries {
+            items.push(match entry {
+                Entry::Action(action) => action.schema_for(user).await?.into(),
+                Entry::Group(group) => {
+                    let mut schema = group.to_schema();
+                    for (action, action_schema) in group.actions.iter().zip(&mut schema.group) {
+                        *action_schema = action.schema_for(user).await?;
+                    }
+                    schema::ActionItem::Group(schema)
+                }
+            });
+        }
+        Ok(items)
+    }
+
+    /// The action named `name`, which runs on the server. A name that no such action has, such as a
+    /// URL action's, is a `404`.
+    pub fn find(&self, name: &str) -> laravel::Result<&RecordAction<R>> {
+        self.actions()
+            .find(|action| action.name() == name && matches!(action.kind, Kind::Run(..)))
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// What each action is on `record` for `user`, by name, as the page receives it beside the
+    /// record: the actions that the record hides are left out.
+    pub async fn states(
+        &self,
+        user: &R::User,
+        record: &R::Model,
+    ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
+        let mut states = BTreeMap::new();
+        for action in self.actions() {
+            if let Some(state) = action.record_state(user, record).await? {
+                states.insert(action.name().to_owned(), state);
+            }
+        }
+        Ok(states)
+    }
+
+    /// Every action, in groups or not.
+    fn actions(&self) -> impl Iterator<Item = &RecordAction<R>> {
+        self.entries.iter().flat_map(|entry| match entry {
+            Entry::Action(action) => std::slice::from_ref(&**action),
+            Entry::Group(group) => &group.actions[..],
+        })
+    }
+}
+
+/// Asserts that no action of `actions` is named `name`, so that each name finds one action.
+fn assert_new<'a, R: ModelResource>(mut actions: impl Iterator<Item = &'a RecordAction<R>>, name: &str) {
+    assert!(
+        actions.all(|action| action.name() != name),
+        "the action `{name}` is added twice",
+    );
+}
+
+impl<R: ModelResource> Default for Actions<R> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// An action that [`Actions::add`] or [`Actions::add_url`] registered, with its type erased.
+pub struct RecordAction<R: ModelResource> {
+    schema: schema::Action,
+    visible: Option<Box<RecordFn<R::Model>>>,
+    disabled: Option<Box<RecordFn<R::Model>>>,
+    authorization_tooltip: bool,
+    rate_limit: Option<Limit>,
+    kind: Kind<R>,
+}
+
+/// What an action does: run on the server, or open a URL. A built-in action that runs, such as
+/// `EditAction`, may open its page for a record instead.
+enum Kind<R: ModelResource> {
+    Run(Box<dyn Runner<R>>, Option<Box<UrlFn<R::Model>>>),
+    Url(Box<UrlFn<R::Model>>),
+}
+
+/// Whether a record offers an action to a user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ActionState {
+    /// The row offers the action.
+    Enabled,
+    /// The row shows the action, disabled, with the tooltip that tells why.
+    Disabled { tooltip: Option<String> },
+    /// The row doesn't show the action.
+    Hidden,
+}
+
+impl<R: ModelResource> RecordAction<R> {
+    fn new<A: Action<R>>(configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
+        assert_not_builtin::<A>(A::NAME);
+        let definition = configure(A::definition(ActionDefinition::new()));
+        check_modal(A::NAME, definition.form.as_ref());
+        assert!(
+            !definition.in_modal || TypeId::of::<A>() == TypeId::of::<ViewAction>(),
+            "the action `{}` can't open in a modal: only `ViewAction` has a page to show in one",
+            A::NAME,
+        );
+        let schema = definition.to_schema(A::NAME);
+        let runner = Box::new(Typed::<A, R> {
+            form: definition.form,
+            action: PhantomData,
+        });
+        Self {
+            schema,
+            visible: definition.visible,
+            disabled: definition.disabled,
+            authorization_tooltip: definition.authorization_tooltip,
+            rate_limit: definition.rate_limit,
+            kind: Kind::Run(runner, definition.url),
+        }
+    }
+
+    fn from_url(action: UrlAction<R::Model>) -> Self {
+        assert_not_builtin::<UrlAction<R::Model>>(&action.name);
+        let schema = action.to_schema();
+        let url = action.url.unwrap_or_else(|| {
+            panic!(
+                "the URL action `{}` has no URL: give it one with `.url(|record| ..)`",
+                action.name
+            )
+        });
+        Self {
+            schema,
+            visible: action.visible,
+            disabled: None,
+            authorization_tooltip: false,
+            rate_limit: None,
+            kind: Kind::Url(url),
+        }
+    }
+
+    /// The action's wire name, such as `publish`.
+    pub fn name(&self) -> &str {
+        &self.schema.name
+    }
+
+    /// The action's schema, with its modal as `user` may see it.
+    async fn schema_for(&self, user: &R::User) -> laravel::Result<schema::Action> {
+        let mut schema = self.schema.clone();
+        if let Kind::Run(runner, _) = &self.kind {
+            schema.schema = runner.modal_for(user).await?;
+        }
+        Ok(schema)
+    }
+
+    /// Whether `record` offers the action to `user`: hidden when its `visible` closure says so, or
+    /// when `authorize` denies, unless the action shows the denial as a tooltip; disabled when its
+    /// `disabled` closure says so. A URL action is hidden on the records that it gives no URL that
+    /// it may open.
+    pub async fn state(&self, user: &R::User, record: &R::Model) -> laravel::Result<ActionState> {
+        if !self.is_visible(record) {
+            return Ok(ActionState::Hidden);
+        }
+        let runner = match &self.kind {
+            Kind::Run(runner, _) => runner,
+            Kind::Url(url) => {
+                return Ok(match safe_url(url, record) {
+                    Some(_) => ActionState::Enabled,
+                    None => ActionState::Hidden,
+                });
+            }
+        };
+        if let Err(denial) = runner.authorize(user, record).await?.authorize() {
+            return Ok(match self.authorization_tooltip {
+                true => ActionState::Disabled {
+                    tooltip: Some(denial.to_string()),
+                },
+                false => ActionState::Hidden,
+            });
+        }
+        Ok(match self.is_disabled(record) {
+            true => ActionState::Disabled { tooltip: None },
+            false => ActionState::Enabled,
+        })
+    }
+
+    /// What the action is on `record` for `user`, as the page receives it: `None` when the record
+    /// hides it, and the URL of a URL action or of a built-in action that opens a page. A disabled
+    /// action has no URL, so that its trigger can't open the page.
+    pub async fn record_state(
+        &self,
+        user: &R::User,
+        record: &R::Model,
+    ) -> laravel::Result<Option<schema::RecordActionState>> {
+        Ok(match self.state(user, record).await? {
+            ActionState::Hidden => None,
+            ActionState::Disabled { tooltip } => Some(schema::RecordActionState {
+                disabled: true,
+                tooltip,
+                url: None,
+            }),
+            ActionState::Enabled => Some(schema::RecordActionState {
+                url: match &self.kind {
+                    Kind::Url(url) | Kind::Run(_, Some(url)) => safe_url(url, record),
+                    Kind::Run(_, None) => None,
+                },
+                ..schema::RecordActionState::default()
+            }),
+        })
+    }
+
+    /// Checks that `record` offers the action to `user`. A request for an action that the record
+    /// hides or disables is a `403`, with the message of `authorize`'s denial. A URL action has no
+    /// endpoint: a request for one is a `404`.
+    pub async fn authorize(&self, user: &R::User, record: &R::Model) -> laravel::Result<()> {
+        let Kind::Run(runner, _) = &self.kind else {
+            return Err(laravel::abort(404));
+        };
+        if !self.is_visible(record) || self.is_disabled(record) {
+            return Err(laravel::abort(403));
+        }
+        runner.authorize(user, record).await?.authorize()
+    }
+
+    /// Validates `input` against the action's modal, checks its relationship selects against
+    /// `relationships`, decodes it into the action's input and runs the action on `record`. Call
+    /// [`authorize`](Self::authorize) first.
+    pub async fn run(
+        &self,
+        user: &R::User,
+        record: &mut R::Model,
+        input: Map<String, Value>,
+        relationships: &Relationships<'_, R::User>,
+    ) -> laravel::Result<ActionResult> {
+        match &self.kind {
+            Kind::Run(runner, _) => runner.run(user, record, input, relationships).await,
+            Kind::Url(_) => Err(laravel::abort(404)),
+        }
+    }
+
+    fn is_visible(&self, record: &R::Model) -> bool {
+        self.visible.as_ref().is_none_or(|visible| visible(record))
+    }
+
+    fn is_disabled(&self, record: &R::Model) -> bool {
+        self.disabled.as_ref().is_some_and(|disabled| disabled(record))
+    }
+}
+
+impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
+    /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
+    /// the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
+    pub async fn throttle(&self, user: &R::User, slug: &str, key: &str) -> laravel::Result<()> {
+        throttle(self.rate_limit, user, &format!("{slug}|{}|{key}", self.name())).await
+    }
+}
+
+/// Counts a run of an action by `user` against its `limit`, under the panel, the user and `scope`,
+/// which names the resource, the action and its records. A run over the limit is
+/// [`TooManyAttempts`](rate_limit::TooManyAttempts), a `429`, and flashes a danger toast that tells
+/// when to try again, which the page shows without leaving.
+async fn throttle<U: PanelUser>(limit: Option<Limit>, user: &U, scope: &str) -> laravel::Result<()> {
+    let Some(limit) = limit else {
+        return Ok(());
+    };
+    let (panel, actor) = crate::events::origin(user)?;
+    let Err(too_many) = rate_limit::attempt(&format!("halogen.action:{panel}|{scope}|{actor}"), limit).await? else {
+        return Ok(());
+    };
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    let seconds = too_many.retry_after().as_millis().div_ceil(1000).max(1);
+    Notification::new(panel.trans("actions.throttled.title", &[]))
+        .body(panel.trans("actions.throttled.body", &[("seconds", &seconds)]))
+        .status(Status::Danger)
+        .send()?;
+    Err(too_many.into())
+}
+
+/// The typed half of a [`RecordAction`]: the action's own `authorize` and `handle`.
+trait Runner<R: ModelResource>: Send + Sync {
+    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access>;
+
+    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
+
+    fn run<'a>(
+        &'a self,
+        user: &'a R::User,
+        record: &'a mut R::Model,
+        input: Map<String, Value>,
+        relationships: &'a Relationships<'a, R::User>,
+    ) -> BoxFuture<'a, ActionResult>;
+}
+
+struct Typed<A: Action<R>, R: ModelResource> {
+    form: Option<Form<A::Input>>,
+    action: PhantomData<fn() -> (A, R)>,
+}
+
+impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
+    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access> {
+        Box::pin(A::authorize(user, record))
+    }
+
+    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
+        Box::pin(modal_for(self.form.as_ref(), user))
+    }
+
+    fn run<'a>(
+        &'a self,
+        user: &'a R::User,
+        record: &'a mut R::Model,
+        input: Map<String, Value>,
+        relationships: &'a Relationships<'a, R::User>,
+    ) -> BoxFuture<'a, ActionResult> {
+        Box::pin(async move {
+            let input = validate::<A::Input, _>(self.form.as_ref(), user, input, relationships).await?;
+            A::handle(record, user, input).await
+        })
+    }
+}
+
+/// Checks that the modal `form` of the action `name` can be submitted.
+///
+/// # Panics
+///
+/// When its fields' conditions read one another in a cycle, or a field is `unique`, which an
+/// action's input has no table to check against.
+fn check_modal<I: 'static>(name: &str, form: Option<&Form<I>>) {
+    let Some(form) = form else {
+        return;
+    };
+    if let Err(error) = form.check(&[]) {
+        panic!("the action `{name}`'s modal: {error}");
+    }
+    if let Some(field) = form.fields().find(|field| field.is_unique()) {
+        panic!(
+            "the action `{name}` can't check that `{}` is unique: an action's input has no table",
+            field.name(),
+        );
+    }
+}
+
+/// The fields of the modal `form` as `user` may see them (see [`Form::schema_for`]).
+async fn modal_for<I: 'static, U: Send + Sync + 'static>(
+    form: Option<&Form<I>>,
+    user: &U,
+) -> laravel::Result<Option<Vec<schema::Component>>> {
+    match form {
+        Some(form) => Ok(Some(form.schema_for(user).await?.0.components)),
+        None => Ok(None),
+    }
+}
+
+/// Validates `input` against the modal's `form`, as a create form validates `user`'s input, checks
+/// that its relationship selects choose records that `relationships` offer, and decodes what the
+/// form writes into the action's input. Without a modal, the input is empty.
+async fn validate<I: Input, U: Send + Sync + 'static>(
+    form: Option<&Form<I>>,
+    user: &U,
+    input: Map<String, Value>,
+    relationships: &Relationships<'_, U>,
+) -> laravel::Result<I> {
+    let Some(form) = form else {
+        return I::decode(Map::new());
+    };
+    let access = form.access(user).await?;
+    let (states, values) = form.resolve(Operation::Create, input, None, &access)?;
+    form.extend_rules(
+        laravel::validation::Rules::new(),
+        Operation::Create,
+        &states,
+        |_| -> laravel::validation::Rule { unreachable!("`Actions::add` rejects a unique field") },
+    )
+    .validate(&values)
+    .await?;
+    relationships.check(user, &form.to_schema().components, &values).await?;
+    I::decode(values)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    use laravel::auth::Access;
+    use serde::{Deserialize, Serialize};
+    use serde_json::json;
+
+    use super::*;
+    use crate::form::TextInput;
+    use crate::resource::{RecordAbility, RecordPage};
+
+    /// Runs a future that never waits, as these actions and their validation don't.
+    fn ready<F: Future>(future: F) -> F::Output {
+        match pin!(future).as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(output) => output,
+            Poll::Pending => panic!("the future waited"),
+        }
+    }
+
+    #[derive(Clone)]
+    struct Note {
+        title: String,
+    }
+
+    struct Notes;
+
+    impl ModelResource for Notes {
+        type Model = Note;
+        type User = ();
+
+        async fn check(_user: &(), note: &Note, ability: RecordAbility) -> laravel::Result<Access> {
+            Ok(match (ability, note.title.as_str()) {
+                (RecordAbility::Delete, "kept") => Access::deny("Kept notes stay."),
+                _ => Access::allow(),
+            })
+        }
+
+        fn index_url() -> laravel::Result<String> {
+            Ok("/notes".into())
+        }
+
+        fn record_url(note: &Note, page: RecordPage) -> laravel::Result<String> {
+            Ok(match page {
+                RecordPage::Edit => format!("/notes/{}/edit", note.title),
+                RecordPage::View => format!("/notes/{}", note.title),
+            })
+        }
+
+        async fn delete(_user: &(), _note: &Note) -> laravel::Result<()> {
+            Ok(())
+        }
+    }
+
+    struct Publish;
+
+    impl ActionName for Publish {
+        const NAME: &'static str = "publish";
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct PublishInput {
+        note: String,
+    }
+
+    impl Input for PublishInput {
+        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
+            decode_input(values, &[])
+        }
+    }
+
+    impl PublishInput {
+        const NOTE: InputField<Self, String> = InputField::new("note");
+    }
+
+    impl Action<Notes> for Publish {
+        type Input = PublishInput;
+
+        fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
+            definition
+                .requires_confirmation()
+                .schema((TextInput::new(PublishInput::NOTE).required().max_length(10),))
+                .visible(|note| note.title != "hidden")
+                .disabled(|note| note.title == "locked")
+        }
+
+        async fn authorize(_user: &(), note: &Note) -> laravel::Result<Access> {
+            Ok(match note.title.as_str() {
+                "theirs" => Access::deny("Not yours."),
+                _ => Access::allow(),
+            })
+        }
+
+        async fn handle(note: &mut Note, _user: &(), input: PublishInput) -> laravel::Result<ActionResult> {
+            note.title = input.note;
+            Ok(ActionResult::default())
+        }
+    }
+
+    struct Archive;
+
+    impl ActionName for Archive {
+        const NAME: &'static str = "archive";
+    }
+
+    impl Action<Notes> for Archive {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
+            definition.label("Put away").authorization_tooltip()
+        }
+
+        async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+            Ok(Access::deny("Archived notes stay."))
+        }
+
+        async fn handle(_note: &mut Note, _user: &(), _input: ()) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::default())
+        }
+    }
+
+    fn note(title: &str) -> Note {
+        Note { title: title.into() }
+    }
+
+    fn actions() -> Actions<Notes> {
+        Actions::new().add::<Publish>().add::<Archive>()
+    }
+
+    fn input(value: Value) -> Map<String, Value> {
+        match value {
+            Value::Object(map) => map,
+            _ => unreachable!(),
+        }
+    }
+
+    #[test]
+    fn actions_are_the_table_record_actions() {
+        let schema = serde_json::to_value(actions().to_schema()).unwrap();
+        assert_eq!(schema[0]["name"], json!("publish"));
+        assert_eq!(schema[0]["label"], json!("Publish"));
+        assert_eq!(schema[0]["requiresConfirmation"], json!(true));
+        assert_eq!(schema[0]["schema"][0]["name"], json!("note"));
+        assert_eq!(
+            schema[1],
+            json!({ "name": "archive", "label": "Put away", "requiresConfirmation": false })
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `publish` is added twice")]
+    fn an_action_is_added_once() {
+        let _ = Actions::<Notes>::new().add::<Publish>().add::<Publish>();
+    }
+
+    #[test]
+    fn an_unknown_action_is_not_found() {
+        let actions = actions();
+        assert_eq!(
+            actions.find("unpublish").err().map(|error| error.status().as_u16()),
+            Some(404)
+        );
+    }
+
+    #[test]
+    fn a_record_offers_an_action_that_its_closures_and_policy_allow() {
+        let actions = actions();
+        let (publish, archive) = (actions.find("publish").unwrap(), actions.find("archive").unwrap());
+        let state = |action: &RecordAction<Notes>, title: &str| ready(action.state(&(), &note(title))).unwrap();
+        assert_eq!(state(publish, "mine"), ActionState::Enabled);
+        assert_eq!(state(publish, "hidden"), ActionState::Hidden);
+        assert_eq!(state(publish, "theirs"), ActionState::Hidden);
+        assert_eq!(state(publish, "locked"), ActionState::Disabled { tooltip: None });
+        assert_eq!(
+            state(archive, "mine"),
+            ActionState::Disabled {
+                tooltip: Some("Archived notes stay.".into())
+            }
+        );
+
+        let denial = |title: &str| ready(publish.authorize(&(), &note(title))).err();
+        assert!(denial("mine").is_none());
+        for title in ["hidden", "theirs", "locked"] {
+            assert_eq!(denial(title).map(|error| error.status().as_u16()), Some(403), "{title}");
+        }
+        assert_eq!(denial("theirs").unwrap().to_string(), "Not yours.");
+    }
+
+    #[test]
+    fn a_run_validates_and_decodes_the_input() {
+        let actions = actions();
+        let publish = actions.find("publish").unwrap();
+        let mut record = note("mine");
+        for invalid in [json!({ "note": "far too long" }), json!({})] {
+            let error = ready(publish.run(&(), &mut record, input(invalid), &Relationships::none())).unwrap_err();
+            assert_eq!(error.status().as_u16(), 422);
+        }
+        assert_eq!(record.title, "mine");
+
+        ready(publish.run(
+            &(),
+            &mut record,
+            input(json!({ "note": "Done", "extra": 1 })),
+            &Relationships::none(),
+        ))
+        .unwrap();
+        assert_eq!(record.title, "Done");
+    }
+
+    fn view() -> UrlAction<Note> {
+        UrlAction::new("View on blog")
+            .url(|note: &Note| (note.title != "draft").then(|| format!("/blog/{}", note.title)))
+            .open_url_in_new_tab()
+    }
+
+    fn grouped() -> Actions<Notes> {
+        Actions::new()
+            .add::<Archive>()
+            .group(ActionGroup::new().label("More").add::<Publish>().add_url(view()))
+    }
+
+    #[test]
+    fn a_group_shows_its_actions_in_one_menu() {
+        let schema = serde_json::to_value(grouped().to_schema()).unwrap();
+        assert_eq!(schema[0]["name"], json!("archive"));
+        assert_eq!(schema[1]["label"], json!("More"));
+        assert_eq!(schema[1]["group"][0]["name"], json!("publish"));
+        assert_eq!(schema[1]["group"][1]["name"], json!("view-on-blog"));
+        assert_eq!(schema[1]["group"][1]["shouldOpenUrlInNewTab"], json!(true));
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `publish` is added twice")]
+    fn a_grouped_action_is_added_once() {
+        let _ = Actions::<Notes>::new()
+            .add::<Publish>()
+            .group(ActionGroup::new().add::<Publish>());
+    }
+
+    #[test]
+    #[should_panic(expected = "the URL action `view-on-blog` has no URL")]
+    fn a_url_action_has_a_url() {
+        let _ = Actions::<Notes>::new().add_url(UrlAction::new("View on blog"));
+    }
+
+    #[test]
+    fn a_url_action_has_no_endpoint() {
+        let actions = grouped();
+        assert!(actions.find("publish").is_ok());
+        assert_eq!(
+            actions.find("view-on-blog").err().map(|error| error.status().as_u16()),
+            Some(404)
+        );
+    }
+
+    #[test]
+    fn each_record_gets_the_state_of_the_actions_it_shows() {
+        let actions = grouped();
+        let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
+        assert_eq!(
+            states("mine"),
+            json!({
+                "archive": { "disabled": true, "tooltip": "Archived notes stay." },
+                "publish": {},
+                "view-on-blog": { "url": "/blog/mine" },
+            })
+        );
+        assert_eq!(
+            states("draft"),
+            json!({
+                "archive": { "disabled": true, "tooltip": "Archived notes stay." },
+                "publish": {},
+            })
+        );
+        assert_eq!(
+            states("hidden"),
+            json!({
+                "archive": { "disabled": true, "tooltip": "Archived notes stay." },
+                "view-on-blog": { "url": "/blog/hidden" },
+            })
+        );
+    }
+
+    struct Edit;
+
+    impl ActionName for Edit {
+        const NAME: &'static str = "edit";
+    }
+
+    impl Action<Notes> for Edit {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
+            definition
+        }
+
+        async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(_note: &mut Note, _user: &(), _input: ()) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::default())
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `edit` takes the name of a built-in action")]
+    fn an_action_does_not_take_a_builtin_name() {
+        let _ = Actions::<Notes>::new().add::<Edit>();
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `view` takes the name of a built-in action")]
+    fn a_url_action_does_not_take_a_builtin_name() {
+        let _ = Actions::<Notes>::new().add_url(UrlAction::new("View").url(|_: &Note| None::<String>));
+    }
+
+    #[test]
+    fn the_builtin_page_actions_open_their_pages() {
+        let actions = Actions::<Notes>::new().add::<EditAction>().add::<ViewAction>();
+        let schema = serde_json::to_value(actions.to_schema()).unwrap();
+        assert_eq!(
+            schema[0],
+            json!({ "name": "edit", "label": "Edit", "icon": "pencil", "requiresConfirmation": false })
+        );
+        assert_eq!(schema[1]["name"], json!("view"));
+
+        let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
+        assert_eq!(
+            states("mine"),
+            json!({
+                "edit": { "url": "/notes/mine/edit" },
+                "view": { "url": "/notes/mine" },
+            })
+        );
+
+        let edit = actions.find("edit").unwrap();
+        let result = ready(edit.run(&(), &mut note("mine"), Map::new(), &Relationships::none())).unwrap();
+        assert_eq!(result.redirect.as_deref(), Some("/notes/mine/edit"));
+    }
+
+    #[test]
+    fn a_modal_shows_each_user_the_fields_they_may_see_and_change() {
+        fn nobody(_: &()) -> bool {
+            false
+        }
+        let hidden = Actions::<Notes>::new().add_with::<Publish>(|definition| {
+            definition.schema((TextInput::new(PublishInput::NOTE).visible_to(nobody),))
+        });
+        assert_eq!(
+            serde_json::to_value(hidden.to_schema()).unwrap()[0]["schema"][0]["name"],
+            json!("note")
+        );
+        let schema = serde_json::to_value(ready(hidden.to_schema_for(&())).unwrap()).unwrap();
+        assert_eq!(schema[0]["schema"], json!([]));
+
+        let locked = Actions::<Notes>::new().group(ActionGroup::new().add_with::<Publish>(|definition| {
+            definition.schema((TextInput::new(PublishInput::NOTE).editable_by(nobody),))
+        }));
+        let schema = serde_json::to_value(ready(locked.to_schema_for(&())).unwrap()).unwrap();
+        assert_eq!(schema[0]["group"][0]["schema"][0]["readOnly"], json!(true));
+    }
+
+    #[test]
+    fn a_disabled_page_action_has_no_url() {
+        let actions = Actions::<Notes>::new()
+            .add_with::<EditAction>(|definition| definition.disabled(|note| note.title == "locked"));
+        let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
+        assert_eq!(states("mine"), json!({ "edit": { "url": "/notes/mine/edit" } }));
+        assert_eq!(states("locked"), json!({ "edit": { "disabled": true } }));
+    }
+
+    #[test]
+    fn view_shows_the_record_in_a_modal_when_asked() {
+        let actions = Actions::<Notes>::new()
+            .add_with::<ViewAction>(|definition| definition.in_modal())
+            .group(ActionGroup::new().add::<EditAction>());
+        let schema = serde_json::to_value(actions.to_schema()).unwrap();
+        assert_eq!(schema[0]["inModal"], json!(true));
+        assert!(schema[1]["group"][0].get("inModal").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `publish` can't open in a modal")]
+    fn only_view_opens_in_a_modal() {
+        let _ = Actions::<Notes>::new().add_with::<Publish>(|definition| definition.in_modal());
+    }
+
+    struct RenameSelected;
+
+    impl ActionName for RenameSelected {
+        const NAME: &'static str = "rename-selected";
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct RenameInput {
+        title: String,
+    }
+
+    impl Input for RenameInput {
+        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
+            decode_input(values, &[])
+        }
+    }
+
+    impl RenameInput {
+        const TITLE: InputField<Self, String> = InputField::new("title");
+    }
+
+    impl BulkAction<Notes> for RenameSelected {
+        type Input = RenameInput;
+
+        fn definition(definition: ActionDefinition<Note, RenameInput>) -> ActionDefinition<Note, RenameInput> {
+            definition
+                .schema((TextInput::new(RenameInput::TITLE).required(),))
+                .visible(|note| note.title != "hidden")
+                .deselect_records_after_completion()
+        }
+
+        async fn authorize(_user: &(), note: &Note) -> laravel::Result<Access> {
+            Ok(match note.title.as_str() {
+                "theirs" => Access::deny("Not yours."),
+                _ => Access::allow(),
+            })
+        }
+
+        async fn handle(note: &mut Note, _user: &(), input: &RenameInput) -> laravel::Result<()> {
+            note.title.clone_from(&input.title);
+            Ok(())
+        }
+    }
+
+    fn bulk_actions() -> BulkActions<Notes> {
+        BulkActions::new().add::<RenameSelected>().add::<DeleteBulkAction>()
+    }
+
+    #[test]
+    fn bulk_actions_are_the_table_toolbar_actions() {
+        let schema = serde_json::to_value(bulk_actions().to_schema()).unwrap();
+        assert_eq!(schema[0]["name"], json!("rename-selected"));
+        assert_eq!(schema[0]["schema"][0]["name"], json!("title"));
+        assert_eq!(schema[0]["deselectRecordsAfterCompletion"], json!(true));
+        assert!(schema[0].get("queued").is_none());
+        assert_eq!(schema[1]["name"], json!("delete"));
+        assert_eq!(schema[1]["label"], json!("Delete"));
+        assert_eq!(schema[1]["deselectRecordsAfterCompletion"], json!(true));
+    }
+
+    #[test]
+    fn a_bulk_action_group_shows_its_actions_in_one_menu() {
+        let actions = BulkActions::<Notes>::new().group(
+            BulkActionGroup::new()
+                .label("More")
+                .add::<RenameSelected>()
+                .add::<DeleteBulkAction>(),
+        );
+        let schema = serde_json::to_value(actions.to_schema()).unwrap();
+        assert_eq!(schema[0]["label"], json!("More"));
+        assert_eq!(schema[0]["group"][0]["name"], json!("rename-selected"));
+        assert_eq!(schema[0]["group"][1]["name"], json!("delete"));
+        assert!(actions.find("rename-selected").is_ok());
+        assert_eq!(
+            ready(actions.allowed(&(), &note("mine"))).unwrap(),
+            ["rename-selected", "delete"]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the bulk action `delete` is added twice")]
+    fn a_grouped_bulk_action_is_added_once() {
+        let _ = BulkActions::<Notes>::new()
+            .add::<DeleteBulkAction>()
+            .group(BulkActionGroup::new().add::<DeleteBulkAction>());
+    }
+
+    #[test]
+    #[should_panic(expected = "the bulk action `rename-selected` is added twice")]
+    fn a_bulk_action_is_added_once() {
+        let _ = BulkActions::<Notes>::new()
+            .add::<RenameSelected>()
+            .add::<RenameSelected>();
+    }
+
+    #[test]
+    fn a_record_allows_the_bulk_actions_that_its_closures_and_policy_allow() {
+        let actions = bulk_actions();
+        let allowed = |title: &str| ready(actions.allowed(&(), &note(title))).unwrap();
+        assert_eq!(allowed("mine"), ["rename-selected", "delete"]);
+        assert_eq!(allowed("hidden"), ["delete"]);
+        assert_eq!(allowed("theirs"), ["delete"]);
+        assert_eq!(allowed("kept"), ["rename-selected"]);
+        assert_eq!(
+            actions
+                .find("publish-selected")
+                .err()
+                .map(|error| error.status().as_u16()),
+            Some(404)
+        );
+    }
+
+    #[test]
+    fn a_bulk_run_validates_its_input_once_and_runs_on_each_record() {
+        let actions = bulk_actions();
+        let rename = actions.find("rename-selected").unwrap();
+        let error = ready(rename.prepare(&(), Map::new(), &Relationships::none()))
+            .err()
+            .unwrap();
+        assert_eq!(error.status().as_u16(), 422);
+
+        let run = ready(rename.prepare(&(), input(json!({ "title": "Done" })), &Relationships::none())).unwrap();
+        let mut notes = [note("a"), note("b")];
+        for note in &mut notes {
+            ready(run.run(&(), note)).unwrap();
+        }
+        assert!(notes.iter().all(|note| note.title == "Done"));
+    }
+
+    #[test]
+    fn an_outcome_counts_what_it_did_not_write() {
+        let outcome = BulkOutcome {
+            succeeded: 2,
+            failed: 1,
+            ..BulkOutcome::new(5)
+        };
+        assert_eq!(outcome.unprocessed(), 3);
+    }
+}

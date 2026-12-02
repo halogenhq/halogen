@@ -35,7 +35,13 @@
     "actions.clear": "Clear",
     "actions.delete": "Delete",
     "actions.edit": "Edit",
+    "actions.view": "View",
     "actions.save": "Save",
+    "actions.confirm": "Confirm",
+    "actions.submit": "Submit",
+    "actions.modal.confirmation": "Are you sure you would like to do this?",
+    "actions.throttled.title": "Too many attempts",
+    "actions.throttled.body": "Please try again in :seconds seconds.",
 
     "values.true": "Yes",
     "values.false": "No",
@@ -76,12 +82,15 @@
     "table.columns": "Columns",
     "table.actions.label": "Actions",
     "table.actions.open": "Open actions",
+    "table.actions.open_bulk": "Bulk actions",
     "table.empty": "No :label found.",
     "table.filters.all": "All",
     "table.filters.indicator": ":label: :value",
     "table.copy": "Copy :label",
     "table.copied": "Copied to the clipboard",
     "table.copy_failed": "Could not copy to the clipboard",
+    "table.list.more.one": "and :count more",
+    "table.list.more.other": "and :count more",
     "table.delete.heading": "Delete :title?",
     "table.delete.description": "This :label will be permanently deleted.",
     "table.pagination.results.one": "Showing :count result",
@@ -104,7 +113,9 @@
     "table.bulk_delete.heading": "Delete :records?",
     "table.bulk_delete.description": "The selected :label will be permanently deleted. Any you aren't allowed to delete are skipped.",
 
-    "bulk_deletions.too_many": "Select at most :max records to delete at once.",
-    "bulk_deletions.deleted": "Deleted :deleted.",
-    "bulk_deletions.deleted_and_skipped": "Deleted :deleted, skipped :skipped."
+    "bulk_actions.too_many": "Select at most :max records at once.",
+    "bulk_actions.ran": ":label: done for :count.",
+    "bulk_actions.ran_and_skipped": ":label: done for :count, skipped :skipped.",
+    "bulk_actions.deleted": "Deleted :deleted.",
+    "bulk_actions.deleted_and_skipped": "Deleted :deleted, skipped :skipped."
 }

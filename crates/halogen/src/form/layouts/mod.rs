@@ -5,11 +5,20 @@ pub(super) mod grid;
 pub(super) mod section;
 
 use crate::entries::Entry;
-use crate::form::{Field, FormComponent};
+use crate::form::{Field, FieldAccess, FormComponent};
 use crate::schema::{self, Breakpoints};
 
-fn children_schema<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<schema::Component> {
-    components.iter().map(|component| component.to_schema()).collect()
+/// The schemas of a layout's components as one user may see them, by their `access`. `None` when
+/// it hides every one of them, so that the layout isn't shown empty.
+fn children_schema<M: 'static>(
+    components: &[Box<dyn FormComponent<M>>],
+    access: &FieldAccess,
+) -> Option<Vec<schema::Component>> {
+    let children: Vec<_> = components
+        .iter()
+        .filter_map(|component| component.to_schema_for(access))
+        .collect();
+    (!children.is_empty() || components.is_empty()).then_some(children)
 }
 
 fn children_fields<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&Field> {

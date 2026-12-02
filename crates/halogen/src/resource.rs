@@ -12,6 +12,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
+use crate::action::{ActionResult, BulkOutcome};
+use crate::form::FieldAccess;
 use crate::schema::{self, Icon};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
@@ -20,9 +22,10 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 ///
 /// Every method that reads or writes records checks the policy: `view_any` for `index` and
 /// `matching_keys`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
-/// `view_record`, `update` for `edit_record` and `update`, and `delete` for `destroy` and for each
-/// record of `destroy_many`. The relationship methods read the related models' records through
-/// those models' resources, which the panel authorizes.
+/// `view_record`, `update` for `edit_record` and `update`, and the action's own `authorize` for
+/// `run_action` and for each record of `run_bulk_action`, such as `delete` for the built-in
+/// `DeleteAction` and `DeleteBulkAction`. The relationship methods read the related models' records
+/// through those models' resources, which the panel authorizes.
 ///
 /// Every method that reads records reads only those of the resource's query scope, its optional
 /// `query` function: a key outside it is a `404`, as a key that no record has. A write's
@@ -41,6 +44,17 @@ pub trait Resource<U>: Send + Sync + 'static {
     fn navigation_label(&self) -> &str;
     fn navigation_icon(&self) -> Option<Icon>;
     fn schema(&self) -> schema::Resource;
+
+    /// The form of the pages as `user` may see it, and what they may do with its fields: without
+    /// the fields that `visible_to` hides from them, and with those that `editable_by` keeps them
+    /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
+    fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
+
+    /// The table's record and bulk actions as `user` sees them, which the schema of every page
+    /// carries: their modals without the fields that `visible_to` hides from the user, and with
+    /// those that `editable_by` keeps them from changing read-only (see
+    /// [`Actions::to_schema_for`](crate::action::Actions::to_schema_for)).
+    fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions>;
 
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
@@ -70,6 +84,15 @@ pub trait Resource<U>: Send + Sync + 'static {
         related: &'a dyn Resource<U>,
         value: &'a Value,
     ) -> BoxFuture<'a, Option<schema::SelectOption>>;
+
+    /// The options of the select on `field` whose options depend on another field, for that
+    /// field's value `parent` (see [`Select::options_from`](crate::form::Select::options_from)).
+    /// None when `field` isn't such a select.
+    fn dependent_options<'a>(
+        &'a self,
+        field: &'a str,
+        parent: Value,
+    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
 
     /// This resource's records as the options of another resource's relationship: at most `limit`
     /// of those in the user's query scope whose `title` column contains `search`, ordered by it,
@@ -137,12 +160,94 @@ pub trait Resource<U>: Send + Sync + 'static {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, Update>;
-    fn destroy<'a>(&'a self, user: &'a U, key: &'a str, database_transactions: bool) -> BoxFuture<'a, ()>;
+    /// Runs the record action named `action`, one of the rows' or of the edit or View page's
+    /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches
+    /// [`ActionRan`](crate::events::ActionRan). An unknown action is a `404`, as is a key outside the
+    /// query scope, an action that the record doesn't offer the user is a `403` (see
+    /// [`RecordAction::authorize`](crate::action::RecordAction::authorize)), a run over the action's
+    /// rate limit is a `429`, and invalid input a `422`, as is a modal's relationship select that
+    /// chooses a record outside the scope of its resource in `related`, as for
+    /// [`update`](Self::update).
+    ///
+    /// The action runs in a transaction when `database_transactions` is set, on the record read
+    /// again, locked until the transaction ends, and authorized again, so that a run that came
+    /// first, such as a change of owner, can't leave it to a user who may no longer run it.
+    fn run_action<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        action: &'a str,
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+        database_transactions: bool,
+    ) -> BoxFuture<'a, ActionResult>;
 
-    /// Deletes the records one by one, so that each gets its own policy check, hooks, events and
-    /// transaction. Returns how many were deleted: invalid keys, missing records, records the
-    /// policy denies and records whose delete fails are skipped.
-    fn destroy_many<'a>(&'a self, user: &'a U, keys: &'a [String], database_transactions: bool) -> BoxFuture<'a, u64>;
+    /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
+    /// modal's `input`, loading them [`BULK_CHUNK`](crate::action::BULK_CHUNK) at a time. Each record
+    /// gets its own transaction, in which it is read again, locked, and checked again against the
+    /// action, as [`run_action`](Self::run_action) does, and its own
+    /// [`BulkActionRan`](crate::events::BulkActionRan), so that a record whose run fails leaves the
+    /// others written. An unknown action is a `404`, a run over the action's rate limit a `429`, and
+    /// invalid input a `422`, as for `run_action`. Invalid keys, keys outside the query scope, records
+    /// that the action doesn't allow and records whose run fails are counted in the outcome rather
+    /// than failing the run.
+    fn run_bulk_action<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        keys: &'a [String],
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+        database_transactions: bool,
+    ) -> BoxFuture<'a, BulkOutcome>;
+}
+
+/// The table's actions as one user sees them, which [`Resource::table_actions_for`] returns.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TableActions {
+    pub record_actions: Vec<schema::ActionItem>,
+    pub toolbar_actions: Vec<schema::ActionItem>,
+}
+
+/// The model and the user of a resource, which its actions are typed by.
+/// `#[halogen::resource]` implements it.
+pub trait ModelResource: Send + Sync + 'static {
+    type Model: Send + Sync + 'static;
+    type User: Send + Sync + 'static;
+
+    /// Whether `user` may `ability` `record` under the resource's policy, which the built-in actions
+    /// ask.
+    fn check(
+        user: &Self::User,
+        record: &Self::Model,
+        ability: RecordAbility,
+    ) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// The URL of the list.
+    fn index_url() -> laravel::Result<String>;
+
+    /// The URL of `page` of `record`.
+    fn record_url(record: &Self::Model, page: RecordPage) -> laravel::Result<String>;
+
+    /// Deletes `record` through the model, so that its hooks and events run, and dispatches
+    /// [`RecordDeleted`](crate::events::RecordDeleted).
+    fn delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
+}
+
+/// What a policy lets a user do to a record, which [`ModelResource::check`] asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecordAbility {
+    /// The policy's `view`, or its `update` when it has no `view`.
+    View,
+    Update,
+    Delete,
+}
+
+/// A page of one record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecordPage {
+    Edit,
+    View,
 }
 
 /// What a user may do to a record, by the names the pages use: `view`, `update` and `delete`, when
@@ -159,6 +264,12 @@ pub struct IndexRecords {
     /// Where the rows that the table's `record_url` gives a URL lead, by route key: `None` for a row
     /// that isn't a link. Any other row links to its record's page.
     pub record_urls: BTreeMap<String, Option<String>>,
+    /// What each record action is on each record of the page, by route key and then by action
+    /// name. A record that hides an action has no state for it.
+    pub record_actions: BTreeMap<String, BTreeMap<String, schema::RecordActionState>>,
+    /// The names of the bulk actions that each record of the page allows, by route key. Only a
+    /// record that allows one can be selected.
+    pub bulk_actions: BTreeMap<String, Vec<String>>,
 }
 
 /// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]
@@ -167,8 +278,11 @@ pub struct IndexRecords {
 pub struct FormRecord {
     /// The record, projected.
     pub record: Value,
-    /// What the user may do to the record.
-    pub can: Abilities,
+    /// The actions in the page's header: `DeleteAction` on the edit page, `EditAction` on the View
+    /// page.
+    pub header_actions: Vec<schema::ActionItem>,
+    /// What each of them is on the record, by name. The record doesn't show one without a state.
+    pub action_states: BTreeMap<String, schema::RecordActionState>,
 }
 
 /// The record that [`Resource::store`] or [`Resource::update`] saved, which the pages redirect to.
@@ -205,10 +319,13 @@ pub fn version_token(column: Option<Value>, projected: &Value) -> Value {
     })
 }
 
-/// The attributes that the list page receives of each record: its route key, its title and the
-/// table's columns.
+/// The attributes that the list page receives of each record: its route key, its title, and the
+/// table's columns with the columns of their descriptions.
 pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
-    let columns = schema.table.columns.iter().map(|column| column.name.clone());
+    let columns = schema.table.columns.iter().flat_map(|column| {
+        let description = column.props.get("description").and_then(Value::as_str);
+        std::iter::once(column.name.clone()).chain(description.map(Into::into))
+    });
     unique(record_keys(schema).chain(columns))
 }
 
@@ -470,7 +587,10 @@ mod tests {
             Grid::new().schema((Textarea::new(Post::BODY), TextEntry::new(Post::CREATED_AT))),
             TextEntry::state("notice", |_| "Shown as it is."),
         ));
-        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE), TextColumn::new(Post::ID)));
+        let table = Table::<Post>::new().columns((
+            TextColumn::new(Post::TITLE).description(Post::BODY),
+            TextColumn::new(Post::ID),
+        ));
         schema::Resource {
             v: schema::Version,
             slug: "posts".into(),
@@ -485,9 +605,12 @@ mod tests {
     }
 
     #[test]
-    fn the_list_receives_the_key_the_title_and_the_table_columns() {
-        assert_eq!(index_attributes(&post_schema(None)), ["id", "title"]);
-        assert_eq!(index_attributes(&post_schema(Some("slug"))), ["id", "slug", "title"]);
+    fn the_list_receives_the_key_the_title_and_the_table_columns_with_their_descriptions() {
+        assert_eq!(index_attributes(&post_schema(None)), ["id", "title", "body"]);
+        assert_eq!(
+            index_attributes(&post_schema(Some("slug"))),
+            ["id", "slug", "title", "body"]
+        );
     }
 
     #[test]

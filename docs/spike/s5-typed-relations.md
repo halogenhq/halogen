@@ -77,15 +77,17 @@ impl<R: ::laravel::model::Relation<Post>> ::halogen::HasRelation<R> for Post {
 3. **Names come from paths only.** This is the same rule as S4's limitation 1 for columns.
 4. **A relation of another model is reported at the list, not at the relation.** M is inferred from the relation method, so the mismatch shows up where the builder joins the table. `IntoColumns`' and `IntoFilters`' messages already say which model is expected.
 
-## The spike crate
+## Where it lives now
 
-`docs/spike/s5/` is its own workspace root, so the main workspace never builds it. Run it with `cargo test --manifest-path docs/spike/s5/Cargo.toml`.
+P24 (T24.1) landed the bridge, and removed the spike's workspace (D36). Its evidence lives on in the code that replaced it:
 
-- **`halogen-relations`** stands in for the additions to `crates/halogen`. It doesn't even depend on `laravel-rust`. It holds `HasRelation`, `columns!` with the extra impl, `RelationId`, `RelationName`, and minimal `Table`, `TextColumn`, `SelectFilter`, `RelationManager`, `Relations` and `Panel`. `ModelColumn` and `Searchable` are copies of `crates/halogen/src/model_column.rs`, so that the compile-fail snapshots only point into the spike's workspace.
-- **`app`** is a host with `database-postgres`. It holds:
-  - copies of the demo's `User` and `Post`, trimmed, with `User::posts`, `Post::comments` and a `Comment` model added;
-  - `generated.rs`, the host code that `#[halogen::resource]` would generate, written by hand;
-  - `tests/lookup.rs`, four tests: each form finds its related resource by model, names come from the paths, and a relation that the resource didn't name has none;
-  - `tests/ui`: one pass case with the three forms, and the four fail cases.
-
-Results: 4 passed, plus the trybuild test (1 pass, 4 fail), on 0.1.2 and on 0.1.4 with the same snapshots. `cargo clippy --workspace --all-targets -- -D warnings` was clean. Delete `docs/spike/s5/` once P24 lands the bridge in `crates/halogen` (D36), as R5 did for S4.
+- **The bridge:** `HasRelation` and the extra impl in `halogen::columns!` are in [`crates/halogen/src/model_column.rs`](../../crates/halogen/src/model_column.rs), as above. `ModelColumn` adopted the spike's `on_unimplemented` message, worded for any related column: "a relationship's column is a column of its related model".
+- **Names:** a relation column's name holds its relation's name, as in `user__name` and `comments_count`, the keys laravel-rust serializes aggregates under. The spike's `RelationName` gave a relation only its name. A table column's name is a `&'static str`, which its sort, search and filter whitelists hold, so the macro emits the whole name instead: one `RelationKey::new(Post::comments, RelationValue::Count, "comments_count")` per relation column, keyed by the relation method's `TypeId` and the value the column shows. `#[halogen::resource]` builds its table with `Table::with_relation_keys`, which names each relation column as it is added. A relation column of any other table has no name, and panics there, at boot.
+- **Columns:** `TextColumn::relationship`, `count`, `exists`, `sum` and `avg` are in [`crates/halogen/src/table/columns/text_column.rs`](../../crates/halogen/src/table/columns/text_column.rs), bounded as the three forms above. Their `S` parameter types what the table can do with them: `Related` sorts and searches, `Counted` sorts, and `Aggregated` does neither.
+- **Host code:** `relations` in [`crates/halogen-macros/src/resource.rs`](../../crates/halogen-macros/src/resource.rs) generates it, naming only public items:
+  - loads with `Builder::with`, `with_count`, `with_exists`, `with_sum` and `with_avg` (`relation.rs:669-811`), only for the relation columns that the user's table shows;
+  - reads each value from the relation field, as in `post.comments.count()` and `post.user.try_loaded()`, into the row struct's field of the column's name;
+  - searches a relationship's text column with `Relation::exists_where`;
+  - sorts by a relationship's column through a left join on the `#[belongs_to]` relation's foreign key, which `Meta::columns` names through `Field::relations`, and by a count through `Relation::count`. The panel checks at boot that a sortable relationship column has a `#[belongs_to]` relation, and that a cursor-paginated table sorts by neither a count nor a relationship column that can be NULL.
+- **Tests:** the unit tests of `text_column.rs`; `crates/halogen-macros/tests/rows.rs` for the row fields, the names and the boot checks; the compile-fail cases `relationship_column_of_another_model`, `relationship_column_searchable_on_a_timestamp` and `aggregate_column_sortable` in `crates/halogen-macros/tests/ui`; and the demo's `examples/demo/tests/admin_relationship_columns.rs`, whose posts table shows the author's name, sortable and searchable, and the comment count.
+- **Still to adopt:** `SelectFilter::relationship(Post::user, User::name)` and the related-model lookup in the panel (T25.2), `RelationManager::new(User::posts)` (P9), `Repeater::has_many` (T32.2) and `TextEntry::relationship` (T33.2). They take the same bounds; the fail cases above record their errors.

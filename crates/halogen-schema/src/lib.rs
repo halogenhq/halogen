@@ -22,7 +22,7 @@ mod notification;
 #[cfg(test)]
 mod typescript;
 
-pub use action::{Action, ActionGroup, ActionItem};
+pub use action::{Action, ActionGroup, ActionItem, ActionView, BuiltinActionName, ModalWidth, RecordActionState};
 pub use color::Color;
 pub use components::*;
 pub use expr::Expr;
@@ -152,6 +152,10 @@ pub struct Table {
     /// Whether the create page offers "Create & create another".
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub create_another: bool,
+    /// Whether the table can be searched: it has a column to search in. Otherwise the page shows no
+    /// search input.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub searchable: bool,
 }
 
 /// The column a table is sorted by when its query asks for no sort, and the direction.
@@ -186,6 +190,17 @@ pub struct Column {
     pub sortable: bool,
     pub searchable: bool,
     pub toggleable: bool,
+    /// The props of every column that the table lays out, as [`ColumnBase`] describes them.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub toggled_hidden_by_default: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<Alignment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible_from: Option<Breakpoint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub header_tooltip: Option<String>,
     #[serde(flatten)]
     pub props: Map<String, Value>,
 }
@@ -255,6 +270,7 @@ mod tests {
                     searchable: false,
                     toggleable: true,
                     props: props(json!({ "format": "since" })),
+                    ..Column::default()
                 }],
                 filters: vec![Filter {
                     component: "TernaryFilter".into(),
@@ -265,7 +281,7 @@ mod tests {
                 record_actions: vec![ActionItem::from(Action {
                     name: "publish".into(),
                     label: "Publish".into(),
-                    color: Some("success".into()),
+                    color: Some(Color::Success),
                     requires_confirmation: true,
                     ..Action::default()
                 })],
@@ -277,6 +293,7 @@ mod tests {
                     descending: true,
                 }),
                 create_another: true,
+                searchable: true,
             },
         }
     }
@@ -292,6 +309,7 @@ mod tests {
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
         assert_eq!(json["table"]["columns"][0]["format"], json!("since"));
         assert_eq!(json["table"]["recordActions"][0]["requiresConfirmation"], json!(true));
+        assert_eq!(json["table"]["recordActions"][0]["color"], json!("success"));
         assert_eq!(json["table"]["toolbarActions"], json!([]));
         assert_eq!(json["table"]["headerActions"], json!([]));
         assert!(json["table"]["recordActions"][0].get("icon").is_none());
@@ -301,6 +319,13 @@ mod tests {
             json!({ "column": "created_at", "descending": true })
         );
         assert_eq!(json["table"]["createAnother"], json!(true));
+        assert_eq!(json["table"]["searchable"], json!(true));
+        assert!(
+            serde_json::to_value(Table::default())
+                .unwrap()
+                .get("searchable")
+                .is_none()
+        );
         assert!(json.get("navigationIcon").is_none());
     }
 

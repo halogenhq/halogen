@@ -11,7 +11,7 @@ Halogen's pages are ordinary Inertia responses, so you test a panel with the fea
 - [Writing records](#writing-records)
 - [Validation errors](#validation-errors)
 - [Notifications and denied writes](#notifications-and-denied-writes)
-- [Bulk deletes](#bulk-deletes)
+- [Actions](#actions)
 - [Relationship select options](#relationship-select-options)
 - [Reference](#reference)
 
@@ -111,7 +111,7 @@ assert_eq!(title["maxLength"], 255);
 
 ## Writing records
 
-`store`, `update` and `destroy` send what the panel's forms send: the form's input as JSON. A successful create or save redirects to the record's edit page, or when the policy no longer lets the user update the record, to its View page if they may view it and to the list page otherwise. A write that the policy denies, or that a resource hook halts with a client error, redirects back with a danger toast. A delete redirects to the list page, with the search, filters and page it had when the request comes from it (`.from("/admin/posts?page=2")`):
+`store` and `update` send what the panel's forms send: the form's input as JSON. A successful create or save redirects to the record's edit page, or when the policy no longer lets the user update the record, to its View page if they may view it and to the list page otherwise. A write that the policy denies, or that a resource hook halts with a client error, redirects back with a danger toast. A delete runs the built-in `DeleteAction` (see [Actions](#actions)), and redirects to the list page, with the search, filters and page it had when the request comes from it (`.from("/admin/posts?page=2")`):
 
 ```rust
 app.halogen()
@@ -128,7 +128,7 @@ app.halogen()
     .assert_redirect_to(app.halogen().edit_url::<PostResource>(post.id));
 
 app.halogen()
-    .destroy::<PostResource>(post.id)
+    .call_action::<PostResource, DeleteAction>(post.id, ())
     .acting_as(&author)
     .await
     .assert_redirect_to("/admin/posts");
@@ -173,13 +173,13 @@ A write flashes a notification, shown as a toast, for the page it redirects to: 
 
 ```rust
 app.halogen()
-    .destroy::<PostResource>(published.id)
+    .update::<PostResource>(theirs.id, json!({ "title": "Mine" }))
     .acting_as(&author)
     .from("/admin/posts")
     .follow_redirects()
     .await
     .assert_halogen()
-    .assert_notified(Status::Danger, "Unpublish the post before deleting it.");
+    .assert_notified(Status::Danger, "You can only edit your own posts.");
 ```
 
 To assert on the redirect too, send the next request with the cookies of the first:
@@ -187,7 +187,7 @@ To assert on the redirect too, send the next request with the cookies of the fir
 ```rust
 let denied = app
     .halogen()
-    .destroy::<PostResource>(published.id)
+    .update::<PostResource>(theirs.id, json!({ "title": "Mine" }))
     .acting_as(&author)
     .from("/admin/posts")
     .await;
@@ -198,34 +198,58 @@ app.halogen()
     .with_cookies_from(&denied)
     .await
     .assert_halogen()
-    .assert_notified(Status::Danger, "Unpublish the post before deleting it.")
-    .assert_can_see_table_records([published.id]);
+    .assert_notified(Status::Danger, "You can only edit your own posts.");
 ```
 
-## Bulk deletes
+## Actions
 
-`destroy_many` deletes the records with the given route keys, as the table's bulk delete does. `destroy_all` deletes every record the list matches, as "select all" does, scoped by `search` and `filter`:
+`call_action` runs a record action, typed by the resource and the action, with the input its modal collects. The built-in `EditAction`, `ViewAction` and `DeleteAction` run as any other. A record that doesn't offer the action, because its `visible` closure or its policy says so, answers `403`, since the page never sends that request:
 
 ```rust
+use halogen::action::DeleteAction;
+
 app.halogen()
-    .destroy_many::<PostResource>([first.id, second.id])
+    .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
     .acting_as(&author)
     .from("/admin/posts")
     .follow_redirects()
     .await
     .assert_halogen()
-    .assert_notified(Status::Success, "Deleted 2.");
+    .assert_notified(Status::Success, "Published.");
+
+app.halogen()
+    .call_action::<PostResource, DeleteAction>(published.id, ())
+    .acting_as(&author)
+    .await
+    .assert_forbidden();
+```
+
+`call_bulk_action` runs a bulk action on the records with the given route keys, as the table's selection does, and `call_bulk_action_on_matching` on every record the list matches, as "select all" does, scoped by `search` and `filter`. The run skips the records that the action doesn't allow, and its toast sums up what it did: a success when it ran on every record, a warning when it skipped some, and a danger when it ran on none:
+
+```rust
+use halogen::action::DeleteBulkAction;
+
+app.halogen()
+    .call_bulk_action::<PostResource, DeleteBulkAction>([first.id, published.id], ())
+    .acting_as(&author)
+    .from("/admin/posts")
+    .follow_redirects()
+    .await
+    .assert_halogen()
+    .assert_notified(Status::Warning, "Deleted 1, skipped 1.");
 
 app.halogen()
     .filter("user_id", author.id)
-    .destroy_all::<PostResource>()
+    .call_bulk_action_on_matching::<PostResource, PublishSelected>(())
     .acting_as(&author)
     .from("/admin/posts")
     .follow_redirects()
     .await
     .assert_halogen()
-    .assert_count_table_records(0);
+    .assert_notified(Status::Success, "Publish selected: done for 2.");
 ```
+
+An action that isn't one of the resource's, or the wrong kind of action, fails to compile.
 
 ## Relationship select options
 
@@ -244,7 +268,7 @@ assert_eq!(options, json!([{ "value": ann.id.to_string(), "label": "Ann" }]));
 
 ## Write events
 
-Each create, update and delete dispatches `RecordCreated`, `RecordUpdated` or `RecordDeleted` from `halogen::events`. Record them with the framework's event fake, and assert on them with `assert_write_event`:
+Each create, update and delete dispatches `RecordCreated`, `RecordUpdated` or `RecordDeleted` from `halogen::events`, each run of an action `ActionRan`, and each record that a bulk action runs on `BulkActionRan`. Record them with the framework's event fake, and assert on them with `assert_write_event`:
 
 ```rust
 use halogen::events::RecordUpdated;
@@ -290,9 +314,9 @@ app.halogen()
 | `show::<PostResource>(key)` | `GET /admin/posts/{key}`, the View page |
 | `edit::<PostResource>(key)` | `GET /admin/posts/{key}/edit` |
 | `update::<PostResource>(key, input)` | `PATCH /admin/posts/{key}` with `input` as JSON |
-| `destroy::<PostResource>(key)` | `DELETE /admin/posts/{key}` |
-| `destroy_many::<PostResource>(keys)` | `POST /admin/posts/bulk-deletions` with `{ "keys": [...] }` |
-| `destroy_all::<PostResource>()` | `POST /admin/posts/bulk-deletions` with `{ "all": true }` |
+| `call_action::<PostResource, Publish>(key, input)` | `POST /admin/posts/{key}/actions/publish` with `input` as JSON |
+| `call_bulk_action::<PostResource, PublishSelected>(keys, input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "keys": [...], "input": {...} }` |
+| `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "all": true, "input": {...} }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 
 `search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.

@@ -6,8 +6,8 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::Breakpoints;
-use crate::{Expr, Operation};
+use super::{Breakpoints, is_false};
+use crate::{Expr, Icon, Operation};
 
 /// The props every built-in field has.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -24,10 +24,32 @@ pub struct FieldBase {
     pub required_on: Vec<Operation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
+    /// Whether every page shows the field disabled. A disabled field submits nothing, and the server
+    /// neither validates nor writes it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub disabled: bool,
+    /// The pages that show the field disabled, when not all of them do.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled_on: Vec<Operation>,
+    /// Whether the field shows its value without letting the user change it. Like a disabled field,
+    /// it submits nothing.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub read_only: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_text: Option<String>,
+    /// A short note beside the label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint_icon: Option<Icon>,
+    /// Whether the label is only read out to screen readers.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hidden_label: bool,
+    /// Whether the page focuses the field when it opens.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub autofocus: bool,
     /// How many of its grid's columns the component spans, which defaults to what its grid sets.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub column_span: Breakpoints<ColumnSpan>,
@@ -49,6 +71,32 @@ pub struct FieldBase {
     /// Disables the field while the condition holds. A disabled field submits nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disabled_when: Option<Expr>,
+    /// Fills the field from another field's value as the user types it, until the user edits this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derive_from: Option<DeriveFrom>,
+}
+
+/// Where a field takes its value from while the user hasn't edited it: another field's value, as
+/// `using` turns it into this one's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct DeriveFrom {
+    /// The field whose value this one follows.
+    pub field: String,
+    pub using: Derive,
+}
+
+/// How a field's value follows another's, in the browser.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum Derive {
+    /// The value as a URL slug, as `laravel::str::Str::slug` writes it: "Hello, World!" is `hello-world`.
+    Slug,
+    /// The value as it is.
+    Copy,
+    /// The value in lowercase.
+    Lowercase,
 }
 
 /// How many grid columns a component spans: a number, or `"full"` for every column.
@@ -101,6 +149,42 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn behaviour_and_presentation_are_left_out_unless_set() {
+        let plain = serde_json::to_value(field("slug")).unwrap();
+        for absent in [
+            "disabled",
+            "disabledOn",
+            "readOnly",
+            "hint",
+            "hintIcon",
+            "hiddenLabel",
+            "autofocus",
+            "deriveFrom",
+        ] {
+            assert!(plain.get(absent).is_none(), "{absent}");
+        }
+        let slug = FieldBase {
+            disabled_on: vec![Operation::Edit],
+            read_only: true,
+            hint: Some("Lowercase".into()),
+            hint_icon: Some(Icon::Info),
+            hidden_label: true,
+            autofocus: true,
+            derive_from: Some(DeriveFrom {
+                field: "title".into(),
+                using: Derive::Slug,
+            }),
+            ..field("slug")
+        };
+        let json = serde_json::to_value(&slug).unwrap();
+        assert_eq!(json["disabledOn"], json!(["edit"]));
+        assert_eq!(json["readOnly"], json!(true));
+        assert_eq!(json["hintIcon"], json!("info"));
+        assert_eq!(json["deriveFrom"], json!({ "field": "title", "using": "slug" }));
+        assert_eq!(serde_json::from_value::<FieldBase>(json).unwrap(), slug);
+    }
 
     #[test]
     fn rejects_invalid_column_spans() {

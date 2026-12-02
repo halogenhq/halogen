@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, Color, Icon, ValueColor, ValueIcon};
-use crate::table::{Column, column};
+use crate::table::{Column, TableColumn, column};
 
 /// Shows a column's value as an icon. `V` is the column's value type: a `bool` column shows a check
 /// or a cross with [`boolean`](Self::boolean), and any other column the icon that
@@ -27,6 +27,12 @@ impl<M, V> IconColumn<M, V> {
             builtin: schema::IconColumn::default(),
             model: PhantomData,
         }
+    }
+
+    /// Lets users sort the table by this column.
+    pub fn sortable(mut self) -> Self {
+        self.column.set_sortable();
+        self
     }
 
     /// Shows `true` as a check in the success color and `false` as a cross in the danger color.
@@ -120,7 +126,21 @@ impl<M, V> IconColumn<M, V> {
     }
 }
 
-column!(IconColumn);
+column!(IconColumn<V>);
+
+impl<M: 'static, V: 'static> TableColumn<M> for IconColumn<M, V> {
+    fn to_schema(&self) -> schema::Column {
+        self.to_builtin().into()
+    }
+
+    fn column(&self) -> &Column {
+        &self.column
+    }
+
+    fn column_mut(&mut self) -> &mut Column {
+        &mut self.column
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -128,7 +148,6 @@ mod tests {
 
     use super::*;
     use crate::model_column::fixtures::Post;
-    use crate::table::TableColumn;
 
     fn schema<V: 'static>(column: IconColumn<Post, V>) -> Value {
         serde_json::to_value(column.to_schema()).unwrap()

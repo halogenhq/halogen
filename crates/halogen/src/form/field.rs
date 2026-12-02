@@ -1,11 +1,21 @@
+use std::any::{Any, type_name};
+use std::fmt;
+use std::sync::Arc;
+
+use laravel::auth::{Ability, Access};
 use laravel::validation::Rule;
 use serde_json::{Map, Value};
 
 use super::Operation;
 use super::expr::{FieldState, fields_read};
+use super::fields::select::OptionsFrom;
 use super::rules::FieldRules;
+use crate::BoxFuture;
 use crate::model_column::label_for;
-use crate::schema::{Breakpoints, ColumnSpan, Expr, FieldBase};
+use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon};
+
+/// The pages a field can be on.
+const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
 
 /// What every form field shares: the column it writes, its label, visibility and conditions, and
 /// the rules that validate its input. The write path reads it to know which columns a form may write.
@@ -14,19 +24,33 @@ pub struct Field {
     name: &'static str,
     label: Option<String>,
     hidden_on: Vec<Operation>,
+    visible_on: Vec<Operation>,
+    disabled_on: Vec<Operation>,
+    read_only: bool,
     placeholder: Option<String>,
     helper_text: Option<String>,
+    hint: Option<String>,
+    hint_icon: Option<Icon>,
+    hidden_label: bool,
+    autofocus: bool,
     column_span: Breakpoints<ColumnSpan>,
     column_start: Breakpoints<u8>,
     nullable: bool,
     default: Option<Value>,
     rules: FieldRules,
     dehydrated_when_filled: bool,
-    dehydrate_using: Option<fn(Value) -> Value>,
+    format: Vec<StateFn>,
+    dehydrate: Vec<StateFn>,
     visible_when: Option<Expr>,
     hidden_when: Option<Expr>,
     required_when: Option<Expr>,
     disabled_when: Option<Expr>,
+    derive_from: Option<DeriveFrom>,
+    visible_to: Option<FieldAbility>,
+    editable_by: Option<FieldAbility>,
+    options_from: Option<OptionsFrom>,
+    is_virtual: bool,
+    unique_where: Option<UniqueWhere>,
 }
 
 impl Field {
@@ -36,20 +60,43 @@ impl Field {
             name,
             label: None,
             hidden_on: Vec::new(),
+            visible_on: Vec::new(),
+            disabled_on: Vec::new(),
+            read_only: false,
             placeholder: None,
             helper_text: None,
+            hint: None,
+            hint_icon: None,
+            hidden_label: false,
+            autofocus: false,
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
             nullable,
             default: None,
             rules: FieldRules::default(),
             dehydrated_when_filled: false,
-            dehydrate_using: None,
+            format: Vec::new(),
+            dehydrate: Vec::new(),
             visible_when: None,
             hidden_when: None,
             required_when: None,
             disabled_when: None,
+            derive_from: None,
+            visible_to: None,
+            editable_by: None,
+            options_from: None,
+            is_virtual: false,
+            unique_where: None,
         }
+    }
+
+    /// A field that no column holds, named `name`, such as `password_confirmation`. The form
+    /// validates it and never writes it, and the View page, which shows the record, leaves it out.
+    pub(crate) fn new_virtual(name: &'static str) -> Self {
+        let mut field = Self::new(name, false);
+        field.is_virtual = true;
+        field.hide_on(Operation::View);
+        field
     }
 
     /// The column's name, which is also the input's key.
@@ -80,14 +127,56 @@ impl Field {
         self.rules.is_unique()
     }
 
-    pub fn is_hidden_on(&self, operation: Operation) -> bool {
-        self.hidden_on.contains(&operation)
+    /// Whether no column holds the field, which the form then never writes, as a
+    /// `TextInput::virtual_field` is.
+    pub fn is_virtual(&self) -> bool {
+        self.is_virtual
     }
 
-    /// Whether a condition can hide or disable the field, which then submits nothing, so that a
-    /// create may leave it out.
-    pub(crate) fn is_conditional(&self) -> bool {
-        self.visible_when.is_some() || self.hidden_when.is_some() || self.disabled_when.is_some()
+    /// The column's `unique` rule as the field's `unique_where` changes it, or else `rule` as it is.
+    /// `U` is laravel-rust's `Unique` builder, which `#[halogen::resource]` builds for the column.
+    pub fn modify_unique<U: 'static>(&self, rule: U) -> U {
+        match self
+            .unique_where
+            .as_ref()
+            .and_then(|modify| modify.0.downcast_ref::<ModifyUnique<U>>())
+        {
+            Some(modify) => modify(rule),
+            None => rule,
+        }
+    }
+
+    /// Whether `operation`'s page leaves the field out, through `hidden_on` or `visible_on`.
+    pub fn is_hidden_on(&self, operation: Operation) -> bool {
+        self.hidden_on.contains(&operation) || (!self.visible_on.is_empty() && !self.visible_on.contains(&operation))
+    }
+
+    /// Whether `operation`'s page shows the field disabled, through `disabled` or `disabled_on`.
+    pub fn is_disabled_on(&self, operation: Operation) -> bool {
+        self.disabled_on.contains(&operation)
+    }
+
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+
+    /// Whether `operation` may write the field: its page shows it, and neither disabled nor
+    /// read-only. A field that the user may not change, or that a condition hides or disables, is
+    /// still left out on the request (see [`Form::access`](super::Form::access)).
+    pub fn is_writable_on(&self, operation: Operation) -> bool {
+        !self.is_hidden_on(operation) && !self.is_disabled_on(operation) && !self.read_only
+    }
+
+    /// Whether a create can leave the field out: it is hidden, disabled or read-only on the create
+    /// page, a condition can hide or disable it, or a policy method can keep a user from seeing or
+    /// changing it.
+    pub(crate) fn can_be_left_out(&self) -> bool {
+        !self.is_writable_on(Operation::Create)
+            || self.visible_when.is_some()
+            || self.hidden_when.is_some()
+            || self.disabled_when.is_some()
+            || self.visible_to.is_some()
+            || self.editable_by.is_some()
     }
 
     /// The value the create page starts with, which a create also writes when the input leaves
@@ -103,12 +192,25 @@ impl Field {
     }
 
     /// The value the field validates and writes for the input `value`, such as midnight UTC for the
-    /// date of a timestamp picked without its time.
+    /// date of a timestamp picked without its time, after its `dehydrate_state` hooks.
     pub fn dehydrate_state(&self, value: Value) -> Value {
-        match self.dehydrate_using {
-            Some(dehydrate) => dehydrate(value),
-            None => value,
-        }
+        self.dehydrate.iter().fold(value, |value, hook| (hook.0)(value))
+    }
+
+    /// The value the edit and View pages show for the record's `value`, after its `format_state`
+    /// hooks.
+    pub fn format_state(&self, value: Value) -> Value {
+        self.format.iter().fold(value, |value, hook| (hook.0)(value))
+    }
+
+    /// Whether `user` may see the field, as its `visible_to` decides.
+    pub(crate) async fn is_visible_to(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+        allows(self.visible_to.as_ref(), user).await
+    }
+
+    /// Whether `user` may change the field, as its `editable_by` decides.
+    pub(crate) async fn is_editable_by(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+        allows(self.editable_by.as_ref(), user).await
     }
 
     /// The rules that validate the field's input on both pages: `required` first when both require
@@ -126,6 +228,7 @@ impl Field {
     /// The props every built-in field has.
     pub(crate) fn base(&self) -> FieldBase {
         let required = self.is_required();
+        let disabled = OPERATIONS.iter().all(|operation| self.is_disabled_on(*operation));
         FieldBase {
             name: self.name.into(),
             label: self.label(),
@@ -135,9 +238,19 @@ impl Field {
             } else {
                 self.rules.required_on().to_vec()
             },
-            hidden_on: self.hidden_on.clone(),
+            hidden_on: OPERATIONS
+                .into_iter()
+                .filter(|operation| self.is_hidden_on(*operation))
+                .collect(),
+            disabled,
+            disabled_on: if disabled { Vec::new() } else { self.disabled_on.clone() },
+            read_only: self.read_only,
             placeholder: self.placeholder.clone(),
             helper_text: self.helper_text.clone(),
+            hint: self.hint.clone(),
+            hint_icon: self.hint_icon,
+            hidden_label: self.hidden_label,
+            autofocus: self.autofocus,
             column_span: self.column_span,
             column_start: self.column_start,
             default: self.default.clone(),
@@ -145,12 +258,16 @@ impl Field {
             hidden_when: self.hidden_when.clone(),
             required_when: self.required_when.clone(),
             disabled_when: self.disabled_when.clone(),
+            derive_from: self.derive_from.clone(),
         }
     }
 
     /// Whether the field has any condition, which the server then evaluates on the input.
     pub(crate) fn has_conditions(&self) -> bool {
-        self.is_conditional() || self.required_when.is_some()
+        self.visible_when.is_some()
+            || self.hidden_when.is_some()
+            || self.disabled_when.is_some()
+            || self.required_when.is_some()
     }
 
     /// The fields whose values the conditions that can hide or disable this field read.
@@ -189,9 +306,25 @@ impl Field {
     }
 
     pub(crate) fn hide_on(&mut self, operation: Operation) {
-        if !self.hidden_on.contains(&operation) {
-            self.hidden_on.push(operation);
+        push_once(&mut self.hidden_on, operation);
+    }
+
+    pub(crate) fn show_on(&mut self, operation: Operation) {
+        push_once(&mut self.visible_on, operation);
+    }
+
+    pub(crate) fn disable_on(&mut self, operation: Operation) {
+        push_once(&mut self.disabled_on, operation);
+    }
+
+    pub(crate) fn disable(&mut self) {
+        for operation in OPERATIONS {
+            self.disable_on(operation);
         }
+    }
+
+    pub(crate) fn set_read_only(&mut self) {
+        self.read_only = true;
     }
 
     pub(crate) fn set_placeholder(&mut self, placeholder: String) {
@@ -200,6 +333,22 @@ impl Field {
 
     pub(crate) fn set_helper_text(&mut self, helper_text: String) {
         self.helper_text = Some(helper_text);
+    }
+
+    pub(crate) fn set_hint(&mut self, hint: String) {
+        self.hint = Some(hint);
+    }
+
+    pub(crate) fn set_hint_icon(&mut self, icon: Icon) {
+        self.hint_icon = Some(icon);
+    }
+
+    pub(crate) fn hide_label(&mut self) {
+        self.hidden_label = true;
+    }
+
+    pub(crate) fn set_autofocus(&mut self) {
+        self.autofocus = true;
     }
 
     pub(crate) fn set_column_span(&mut self, span: Breakpoints<ColumnSpan>) {
@@ -218,8 +367,12 @@ impl Field {
         self.dehydrated_when_filled = true;
     }
 
-    pub(crate) fn dehydrate_using(&mut self, dehydrate: fn(Value) -> Value) {
-        self.dehydrate_using = Some(dehydrate);
+    pub(crate) fn add_format(&mut self, format: impl Fn(Value) -> Value + Send + Sync + 'static) {
+        self.format.push(StateFn(Arc::new(format)));
+    }
+
+    pub(crate) fn add_dehydrate(&mut self, dehydrate: impl Fn(Value) -> Value + Send + Sync + 'static) {
+        self.dehydrate.push(StateFn(Arc::new(dehydrate)));
     }
 
     pub(crate) fn set_visible_when(&mut self, expr: Expr) {
@@ -234,8 +387,57 @@ impl Field {
         self.required_when = Some(expr);
     }
 
+    /// Requires the field while `expr` holds too, besides while its `required_when` does.
+    pub(crate) fn add_required_when(&mut self, expr: Expr) {
+        self.required_when = Some(match self.required_when.take() {
+            Some(Expr::Or { mut exprs }) => {
+                exprs.push(expr);
+                Expr::Or { exprs }
+            }
+            Some(required) => Expr::Or {
+                exprs: vec![required, expr],
+            },
+            None => expr,
+        });
+    }
+
+    pub(crate) fn set_unique_where<U: 'static>(&mut self, modify: impl Fn(U) -> U + Send + Sync + 'static) {
+        let modify: ModifyUnique<U> = Box::new(modify);
+        self.unique_where = Some(UniqueWhere(Arc::new(modify)));
+    }
+
     pub(crate) fn set_disabled_when(&mut self, expr: Expr) {
         self.disabled_when = Some(expr);
+    }
+
+    pub(crate) fn set_derive_from(&mut self, field: &'static str, using: Derive) {
+        self.derive_from = Some(DeriveFrom {
+            field: field.into(),
+            using,
+        });
+    }
+
+    pub(crate) fn set_visible_to(&mut self, ability: FieldAbility) {
+        self.visible_to = Some(ability);
+    }
+
+    pub(crate) fn set_editable_by(&mut self, ability: FieldAbility) {
+        self.editable_by = Some(ability);
+    }
+
+    /// The options of a select that depend on another field's value.
+    pub(crate) fn options_from(&self) -> Option<&OptionsFrom> {
+        self.options_from.as_ref()
+    }
+
+    pub(crate) fn set_options_from(&mut self, options: OptionsFrom) {
+        self.options_from = Some(options);
+    }
+}
+
+fn push_once(operations: &mut Vec<Operation>, operation: Operation) {
+    if !operations.contains(&operation) {
+        operations.push(operation);
     }
 }
 
@@ -249,10 +451,85 @@ fn is_blank(value: &Value) -> bool {
     }
 }
 
+/// The closure of `unique_where`, a [`ModifyUnique`] over laravel-rust's `Unique` builder, which
+/// `halogen` can't name, as it builds without a database driver.
+#[derive(Clone)]
+struct UniqueWhere(Arc<dyn Any + Send + Sync>);
+
+type ModifyUnique<U> = Box<dyn Fn(U) -> U + Send + Sync>;
+
+impl fmt::Debug for UniqueWhere {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("UniqueWhere")
+    }
+}
+
+/// A column's value as the JSON that a rule compares the input with.
+#[track_caller]
+pub(crate) fn rule_value(value: impl serde::Serialize) -> Value {
+    serde_json::to_value(value)
+        .unwrap_or_else(|error| panic!("a rule can't compare with a value that isn't JSON: {error}"))
+}
+
+/// A hook on a field's JSON value, from `format_state` or `dehydrate_state`.
+#[derive(Clone)]
+struct StateFn(Arc<dyn Fn(Value) -> Value + Send + Sync>);
+
+impl fmt::Debug for StateFn {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("StateFn")
+    }
+}
+
+type CheckFn = dyn for<'a> Fn(&'a (dyn Any + Send + Sync)) -> BoxFuture<'a, Access> + Send + Sync;
+
+/// A `#[policy]` method without a record, such as `PostPolicy::publish`, that decides whether a
+/// user may see or change a field. A form doesn't name the panel's user type, so the method is
+/// boxed over any user: a user of another type than the one it checks is a server error.
+#[derive(Clone)]
+pub(crate) struct FieldAbility(Arc<CheckFn>);
+
+impl FieldAbility {
+    pub(crate) fn new<U, A, Mk>(ability: A) -> Self
+    where
+        U: Send + Sync + 'static,
+        A: Ability<U, (), Mk> + 'static,
+    {
+        Self(Arc::new(move |user| {
+            Box::pin(async move {
+                let Some(user) = user.downcast_ref::<U>() else {
+                    return Err(laravel::abort_with(
+                        500,
+                        format!(
+                            "a field's policy method checks a `{}`, not the panel's user",
+                            type_name::<U>()
+                        ),
+                    ));
+                };
+                ability.check(Some(user), ()).await
+            })
+        }))
+    }
+}
+
+impl fmt::Debug for FieldAbility {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("FieldAbility")
+    }
+}
+
+/// Whether `ability` allows `user`, or there is none.
+async fn allows(ability: Option<&FieldAbility>, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+    match ability {
+        Some(ability) => Ok((ability.0)(user).await?.allowed()),
+        None => Ok(true),
+    }
+}
+
 /// Gives a field type the modifiers every field has, and makes it a [`FormComponent`](super::FormComponent).
 /// The type must be `$ty<M>`, or `$ty<M, V, ..>` when written `field!($ty<V, ..>)`, with a
 /// `field: Field` member and a `to_builtin` method that returns its typed schema, such as
-/// `schema::TextInput`.
+/// `schema::TextInput`, whose `field` member holds its `FieldBase`.
 macro_rules! field {
     ($ty:ident $(<$($v:ident),+>)?) => {
         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
@@ -282,9 +559,192 @@ macro_rules! field {
                 self
             }
 
+            /// Requires a value that no other record has in the column, among the rows that `modify`
+            /// leaves to check, as in `unique_where(|rule| rule.filter(Post::team_id.eq(team)))`.
+            /// `modify` takes laravel-rust's `Unique` builder for the column, which ignores the edited
+            /// record already.
+            pub fn unique_where(
+                mut self,
+                modify: impl Fn(<M as $crate::HasUniqueRule>::Unique) -> <M as $crate::HasUniqueRule>::Unique
+                    + Send
+                    + Sync
+                    + 'static,
+            ) -> Self
+            where
+                M: $crate::HasUniqueRule,
+            {
+                self.field.rules_mut().unique();
+                self.field.set_unique_where(modify);
+                self
+            }
+
+            /// Requires the same value in the field named after this one with `_confirmation`, such
+            /// as `TextInput::virtual_field("password_confirmation")` for `password`.
+            pub fn confirmed(mut self) -> Self {
+                self.field
+                    .rules_mut()
+                    .add($crate::form::RuleKind::Confirmed, ::laravel::validation::Rule::confirmed());
+                self
+            }
+
+            /// Requires the same value as `column`'s field, as in `same(User::email)`.
+            pub fn same<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
+                self.field
+                    .rules_mut()
+                    .add($crate::form::RuleKind::Same, ::laravel::validation::Rule::same(column.name()));
+                self
+            }
+
+            /// Requires a value while `column`'s field holds `value`, as in
+            /// `required_if(Post::status, Status::Published)`: a shorthand for
+            /// `required_when(field(column).eq(value))`, which the browser checks too. It adds to the
+            /// field's other `required_if` and `required_when`: any of them requires it.
+            ///
+            /// # Panics
+            ///
+            /// When `value` doesn't serialize to JSON, so that the panel fails to boot.
+            #[track_caller]
+            pub fn required_if<C: $crate::ModelColumn<M>>(mut self, column: C, value: impl Into<C::Value>) -> Self
+            where
+                C::Value: ::serde::Serialize,
+            {
+                let value = $crate::form::field::rule_value(value.into());
+                self.field.add_required_when($crate::schema::Expr::Eq {
+                    field: column.name().into(),
+                    value,
+                });
+                self
+            }
+
+            /// Requires the field to be left empty, as Laravel's `prohibited` does.
+            pub fn prohibited(mut self) -> Self {
+                self.field
+                    .rules_mut()
+                    .add($crate::form::RuleKind::Prohibited, ::laravel::validation::Rule::prohibited());
+                self
+            }
+
+            /// Requires the field to be left empty while `column`'s field holds `value`.
+            ///
+            /// # Panics
+            ///
+            /// When `value` doesn't serialize to JSON, so that the panel fails to boot.
+            #[track_caller]
+            pub fn prohibited_if<C: $crate::ModelColumn<M>>(mut self, column: C, value: impl Into<C::Value>) -> Self
+            where
+                C::Value: ::serde::Serialize,
+            {
+                let value = $crate::form::field::rule_value(value.into());
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::ProhibitedIf,
+                    ::laravel::validation::Rule::prohibited_if(column.name(), value),
+                );
+                self
+            }
+
+            /// Requires the field to be left empty unless `column`'s field holds `value`.
+            ///
+            /// # Panics
+            ///
+            /// When `value` doesn't serialize to JSON, so that the panel fails to boot.
+            #[track_caller]
+            pub fn prohibited_unless<C: $crate::ModelColumn<M>>(
+                mut self,
+                column: C,
+                value: impl Into<C::Value>,
+            ) -> Self
+            where
+                C::Value: ::serde::Serialize,
+            {
+                let value = $crate::form::field::rule_value(value.into());
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::ProhibitedUnless,
+                    ::laravel::validation::Rule::prohibited_unless(column.name(), value),
+                );
+                self
+            }
+
+            /// Requires `column`'s field to be left empty while this one is filled. Each call adds a
+            /// column.
+            pub fn prohibits<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::Prohibits,
+                    ::laravel::validation::Rule::prohibits([column.name()]),
+                );
+                self
+            }
+
+            /// Names the field `attribute` in its validation messages, rather than by its label, as
+            /// in "The post title field is required."
+            pub fn validation_attribute(mut self, attribute: impl Into<String>) -> Self {
+                self.field.rules_mut().set_attribute(attribute.into());
+                self
+            }
+
+            /// Replaces the message of the field's rules of the kind `kind`, which may name the field
+            /// as `:attribute`, as in
+            /// `validation_message(RuleKind::Unique, "Another post already has this :attribute.")`.
+            pub fn validation_message(mut self, kind: $crate::form::RuleKind, message: impl Into<String>) -> Self {
+                self.field.rules_mut().set_message(kind, message.into());
+                self
+            }
+
             /// Hides the field on the create or edit page. A hidden field is neither validated nor written.
             pub fn hidden_on(mut self, operation: $crate::form::Operation) -> Self {
                 self.field.hide_on(operation);
+                self
+            }
+
+            /// Shows the field on `operation`'s page only, or with more calls, on their pages only,
+            /// and hides it on the others, as [`hidden_on`](Self::hidden_on) does.
+            pub fn visible_on(mut self, operation: $crate::form::Operation) -> Self {
+                self.field.show_on(operation);
+                self
+            }
+
+            /// Shows the field disabled on every page. A disabled field submits nothing: the server
+            /// neither validates nor writes it, whatever the request sends, so an edit keeps the
+            /// record's value and a create leaves the column to its database default or a hook. Its
+            /// `default` only sets the value the create page shows.
+            pub fn disabled(mut self) -> Self {
+                self.field.disable();
+                self
+            }
+
+            /// Shows the field disabled on `operation`'s page, as [`disabled`](Self::disabled) does
+            /// on every page.
+            pub fn disabled_on(mut self, operation: $crate::form::Operation) -> Self {
+                self.field.disable_on(operation);
+                self
+            }
+
+            /// Shows the field's value without letting the user change it. Like a disabled field, it
+            /// submits nothing, and the server neither validates nor writes it.
+            pub fn read_only(mut self) -> Self {
+                self.field.set_read_only();
+                self
+            }
+
+            /// Shows the field only to the users that `ability` allows, a `#[policy]` method without
+            /// a record such as `PostPolicy::publish`, which the server calls when it builds the page
+            /// and again when it validates. For any other user, the pages leave the field and its
+            /// value out, and the server neither validates nor writes it.
+            pub fn visible_to<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            where
+                U: Send + Sync + 'static,
+            {
+                self.field.set_visible_to($crate::form::field::FieldAbility::new(ability));
+                self
+            }
+
+            /// Lets only the users that `ability` allows change the field, as
+            /// [`visible_to`](Self::visible_to) lets them see it. Any other user sees it read-only,
+            /// and the server neither validates nor writes it.
+            pub fn editable_by<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            where
+                U: Send + Sync + 'static,
+            {
+                self.field.set_editable_by($crate::form::field::FieldAbility::new(ability));
                 self
             }
 
@@ -316,6 +776,27 @@ macro_rules! field {
                 self
             }
 
+            /// Turns the record's value into the one the edit and View pages show, such as cents
+            /// into a price. Pair it with [`dehydrate_state`](Self::dehydrate_state), which turns
+            /// the page's value back. Each call adds a hook after the earlier ones.
+            pub fn format_state(
+                mut self,
+                format: impl Fn(::serde_json::Value) -> ::serde_json::Value + Send + Sync + 'static,
+            ) -> Self {
+                self.field.add_format(format);
+                self
+            }
+
+            /// Turns the submitted value into the one the field validates and writes, such as a
+            /// price into cents. Each call adds a hook after the earlier ones.
+            pub fn dehydrate_state(
+                mut self,
+                dehydrate: impl Fn(::serde_json::Value) -> ::serde_json::Value + Send + Sync + 'static,
+            ) -> Self {
+                self.field.add_dehydrate(dehydrate);
+                self
+            }
+
             pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
                 self.field.set_placeholder(placeholder.into());
                 self
@@ -324,6 +805,30 @@ macro_rules! field {
             /// Shows a hint below the field.
             pub fn helper_text(mut self, text: impl Into<String>) -> Self {
                 self.field.set_helper_text(text.into());
+                self
+            }
+
+            /// Shows a short note beside the label, such as "Optional".
+            pub fn hint(mut self, hint: impl Into<String>) -> Self {
+                self.field.set_hint(hint.into());
+                self
+            }
+
+            /// Shows an icon beside the label, before the [`hint`](Self::hint).
+            pub fn hint_icon(mut self, icon: $crate::Icon) -> Self {
+                self.field.set_hint_icon(icon);
+                self
+            }
+
+            /// Hides the label from sight. Screen readers still read it out.
+            pub fn hidden_label(mut self) -> Self {
+                self.field.hide_label();
+                self
+            }
+
+            /// Focuses the field when the page opens. The first such field of the page takes it.
+            pub fn autofocus(mut self) -> Self {
+                self.field.set_autofocus();
                 self
             }
 
@@ -354,7 +859,7 @@ macro_rules! field {
             /// Adds a validation rule for the field's input, such as `Rule::alpha_dash()`. The browser
             /// doesn't see it, so prefer a modifier such as `max_length` where there is one.
             pub fn rule(mut self, rule: impl Into<::laravel::validation::Rule>) -> Self {
-                self.field.rules_mut().add(rule.into());
+                self.field.rules_mut().add_custom(rule.into());
                 self
             }
         }
@@ -364,6 +869,18 @@ macro_rules! field {
                 self.to_builtin().into()
             }
 
+            fn to_schema_for(
+                &self,
+                access: &$crate::form::FieldAccess,
+            ) -> ::core::option::Option<$crate::schema::Component> {
+                if access.is_hidden(self.field.name()) {
+                    return ::core::option::Option::None;
+                }
+                let mut builtin = self.to_builtin();
+                builtin.field.read_only |= access.is_read_only(self.field.name());
+                ::core::option::Option::Some(builtin.into())
+            }
+
             fn fields(&self) -> Vec<&$crate::form::Field> {
                 vec![&self.field]
             }
@@ -371,4 +888,27 @@ macro_rules! field {
     };
 }
 
-pub(crate) use field;
+/// Gives a text field [`derive_from`](crate::form::TextInput::derive_from), which fills it in the
+/// browser from another text field.
+macro_rules! derived {
+    ($ty:ident $(<$($v:ident),+>)?) => {
+        impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
+            /// Fills the field from `column`'s field as the user types into that one, as `using`
+            /// turns its value, until the user edits this field, as in
+            /// `TextInput::new(Post::slug).derive_from(Post::title, Derive::Slug)`. A field whose
+            /// value isn't the one it would derive from the other's when the page opens, such as a
+            /// slug edited before, starts edited. The browser derives the value, and the server
+            /// validates it as any other.
+            pub fn derive_from<C>(mut self, column: C, using: $crate::form::Derive) -> Self
+            where
+                C: $crate::ModelColumn<M>,
+                C::Value: $crate::Text,
+            {
+                self.field.set_derive_from(column.name(), using);
+                self
+            }
+        }
+    };
+}
+
+pub(crate) use {derived, field};

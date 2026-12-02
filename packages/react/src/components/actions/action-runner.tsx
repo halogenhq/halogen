@@ -1,0 +1,144 @@
+import type { Page } from '@inertiajs/core';
+import { router } from '@inertiajs/react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { resourceCacheTag } from '@/lib/cache-tags';
+import type { Action } from '@/types';
+
+// Loaded when a modal first opens, since it brings the form renderer and its fields, which a list doesn't show.
+const ActionModal = lazy(() =>
+    import('@/components/actions/action-modal').then((module) => ({ default: module.ActionModal })),
+);
+const ViewModal = lazy(() =>
+    import('@/components/actions/view-modal').then((module) => ({ default: module.ViewModal })),
+);
+
+/** The records a bulk action runs on: the selected ones, or every one that the list's search and filters match. */
+export type Selection = { keys: string[] } | { all: true };
+
+/** How a run goes beyond its action and endpoint. */
+export type RunOptions = {
+    /** The records of a bulk action, which the run posts beside the modal's input. */
+    selection?: Selection;
+    /** The modal's heading and description where the page words them, such as for a built-in delete. */
+    heading?: string;
+    description?: string;
+    /** Runs once the action has run without failing. */
+    onSuccess?: () => void;
+};
+
+/** Runs the actions of a page's records, and holds the one modal that they open. */
+export type ActionRunner = {
+    /**
+     * Runs `action` at its endpoint `url`, or opens its modal first when it asks for confirmation or has fields, from
+     * the `trigger` that the focus returns to. An action that shows its page in a modal, such as `ViewAction`, opens
+     * the page at `url` there.
+     */
+    run: (action: Action, url: string, trigger: HTMLElement | null, options?: RunOptions) => void;
+    /** The endpoint of the action that is running without a modal, whose trigger spins. */
+    running: string | null;
+    /** The modal of the action that the user opened, which the page renders once. */
+    modal: ReactNode;
+};
+
+type Opened = {
+    action: Action;
+    url: string;
+    trigger: HTMLElement | null;
+    /** The trigger's row, and its place among the table's rows, which a delete takes away. */
+    scope: HTMLElement | null;
+    index: number;
+    options: RunOptions;
+};
+
+/**
+ * The runner of the actions of the resource `slug`, whose relationship selects search under `resourceUrl`. A run
+ * invalidates the resource's cached pages, and the server's toast tells how it went.
+ *
+ * The modal lives with the page rather than with its trigger: the run re-renders the record, which may remount the
+ * trigger's cell or take the trigger away. The focus then goes to the first control of the trigger's row, or of the
+ * row that took the place of a deleted one, or else to the table's caption.
+ */
+export function useActionRunner(slug: string, resourceUrl: string): ActionRunner {
+    const [opened, setOpened] = useState<Opened | null>(null);
+    const [open, setOpen] = useState(false);
+    const [running, setRunning] = useState<string | null>(null);
+
+    // The props of either modal: the URL it opens or runs, and where the focus goes once it closes.
+    const shared = (opened: Opened) => ({
+        url: opened.url,
+        open,
+        onOpenChange: setOpen,
+        // A menu item that opened the modal is gone by then, so the focus returns to the menu's trigger.
+        finalFocus: () => (opened.trigger?.isConnected ? opened.trigger : nearest(opened)),
+        onClosed: () => {
+            const target = nearest(opened);
+            if (target && document.activeElement === document.body) target.focus();
+        },
+    });
+
+    const run: ActionRunner['run'] = (action, url, trigger, options = {}) => {
+        if (action.inModal || action.requiresConfirmation || action.schema?.length) {
+            const scope = trigger?.closest<HTMLElement>('tr[data-record-row]') ?? null;
+            const rows = scope?.closest('table')?.querySelectorAll('tr[data-record-row]');
+            const index = rows ? Array.prototype.indexOf.call(rows, scope) : -1;
+            setOpened({ action, url, trigger, scope, index, options });
+            setOpen(true);
+            return;
+        }
+        router.post(url, body(options.selection, {}), {
+            preserveScroll: true,
+            invalidateCacheTags: resourceCacheTag(slug),
+            onStart: () => setRunning(url),
+            onFinish: () => setRunning(null),
+            onSuccess: (page) => !failed(page) && options.onSuccess?.(),
+        });
+    };
+
+    const modal = opened && (
+        <Suspense>
+            {opened.action.inModal ? (
+                <ViewModal {...shared(opened)} />
+            ) : (
+                <ActionModal
+                    action={opened.action}
+                    resourceUrl={resourceUrl}
+                    slug={slug}
+                    options={opened.options}
+                    {...shared(opened)}
+                />
+            )}
+        </Suspense>
+    );
+    return { run, running, modal };
+}
+
+/** The JSON that a run posts: a record action's input, or a bulk action's selection with its input. */
+export function body<T>(selection: Selection | undefined, input: T) {
+    return selection ? { ...selection, input } : input;
+}
+
+/** Whether a run that landed back on the page failed: the action halted with an error, which a danger toast tells. */
+export function failed(page: Page) {
+    return page.flash?.toast?.status === 'danger';
+}
+
+/**
+ * Where the focus goes once a modal closes when its trigger is gone: the first control of the trigger's row, or of
+ * the row now at its place, which followed a deleted row, or else the last row, or else the table's caption.
+ */
+function nearest({ scope, index }: Opened): HTMLElement | false {
+    if (scope?.isConnected) return firstControl(scope) ?? scope.closest('table')?.caption ?? false;
+    const table = document.querySelector<HTMLTableElement>('table:has(> caption)');
+    if (!table) return false;
+    const rows = table.querySelectorAll<HTMLElement>('tr[data-record-row]');
+    const row = index >= 0 ? rows[Math.min(index, rows.length - 1)] : undefined;
+    return (row && firstControl(row)) ?? table.caption ?? false;
+}
+
+/** A row's link to its record, or else its first control. */
+function firstControl(row: HTMLElement) {
+    return (
+        row.querySelector<HTMLElement>('a[href]:not([tabindex="-1"])') ??
+        row.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]')
+    );
+}

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+    followers,
     initialValue,
     initialValues,
+    isLocked,
     mergeConflict,
     numberValue,
     resolveForm,
@@ -74,10 +76,10 @@ describe('resolveForm', () => {
 
     it('leaves out the fields that conditions hide or disable', () => {
         const values = { published: false, published_at: '2026-12-02T10:30:00Z', slug: 'a' };
-        const { states, values: submitted } = resolveForm(fields, values);
+        const { states, values: submitted } = resolveForm(fields, values, 'create');
         expect(states.get('published_at')?.hidden).toBe(true);
         expect(submitted).toEqual({ published: false, slug: 'a' });
-        expect(resolveForm(fields, { ...values, published: true }).values).toEqual({
+        expect(resolveForm(fields, { ...values, published: true }, 'create').values).toEqual({
             published: true,
             published_at: '2026-12-02T10:30:00Z',
         });
@@ -85,9 +87,46 @@ describe('resolveForm', () => {
 
     it('names the fields whose conditions never settle', () => {
         const cycle = [field('TextInput', { name: 'a', hiddenWhen: { op: 'filled', field: 'a' } })];
-        const { unsettled, values } = resolveForm(cycle, { a: 'x' });
+        const { unsettled, values } = resolveForm(cycle, { a: 'x' }, 'create');
         expect(unsettled).toEqual(['a']);
         expect(values).toEqual({});
+    });
+
+    it("leaves out the fields locked on the page, which the others' conditions read as null", () => {
+        const locked = [
+            field('Toggle', { name: 'published', disabledOn: ['edit'] }),
+            field('DateTimePicker', { name: 'published_at', visibleWhen: published }),
+            field('TextInput', { name: 'code', readOnly: true }),
+        ];
+        const values = { published: true, published_at: '2026-12-02T10:30:00Z', code: 'A1' };
+        expect(resolveForm(locked, values, 'create').values).toEqual({
+            published: true,
+            published_at: '2026-12-02T10:30:00Z',
+        });
+        const { states, values: submitted } = resolveForm(locked, values, 'edit');
+        expect(states.get('published_at')?.hidden).toBe(true);
+        expect(submitted).toEqual({});
+    });
+});
+
+describe('isLocked', () => {
+    it('holds for a field disabled on the page, or read-only', () => {
+        expect(isLocked(field('TextInput', { disabled: true }), 'create')).toBe(true);
+        expect(isLocked(field('TextInput', { disabledOn: ['edit'] }), 'create')).toBe(false);
+        expect(isLocked(field('TextInput', { disabledOn: ['edit'] }), 'edit')).toBe(true);
+        expect(isLocked(field('Toggle', { readOnly: true }), 'create')).toBe(true);
+        expect(isLocked(field('Toggle'), 'edit')).toBe(false);
+    });
+});
+
+describe('followers', () => {
+    const slug = field('TextInput', { name: 'slug', deriveFrom: { field: 'title', using: 'slug' } });
+    const fields = [field('TextInput', { name: 'title' }), slug];
+
+    it('are the fields whose value is the one they derive', () => {
+        expect(followers(fields, { title: '', slug: '' })).toEqual(new Set(['slug']));
+        expect(followers(fields, { title: 'Hello World', slug: 'hello-world' })).toEqual(new Set(['slug']));
+        expect(followers(fields, { title: 'Hello World', slug: 'hello' })).toEqual(new Set());
     });
 });
 

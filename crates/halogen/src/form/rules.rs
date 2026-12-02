@@ -11,21 +11,86 @@ use serde_json::{Map, Value};
 use crate::schema::InputMode;
 
 use super::expr::{FieldStates, condition_cycle};
-use super::{Field, Form, Operation};
+use super::{Field, FieldAccess, Form, Operation};
+
+/// A rule that a field's modifiers add, whose message [`validation_message`] replaces, as in
+/// `validation_message(RuleKind::Unique, "This slug is taken.")`. A rule added with `rule(..)` has
+/// no kind: give it its message with `Rule::message`.
+///
+/// [`validation_message`]: crate::form::TextInput::validation_message
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum RuleKind {
+    /// `required`, `required_on`, `required_when` and `required_if`, and the value a create needs
+    /// for a column that the model requires.
+    Required,
+    Unique,
+    MaxLength,
+    MinLength,
+    /// `regex` and `tel`.
+    Regex,
+    Email,
+    Url,
+    Numeric,
+    Integer,
+    MinValue,
+    MaxValue,
+    MultipleOf,
+    /// `one_of`, and the options of a select or a radio.
+    OneOf,
+    NotOneOf,
+    Alpha,
+    AlphaNum,
+    AlphaDash,
+    Uuid,
+    Ip,
+    Json,
+    HexColor,
+    Confirmed,
+    Same,
+    Gt,
+    Gte,
+    Lt,
+    Lte,
+    Date,
+    MinDate,
+    MaxDate,
+    After,
+    AfterOrEqual,
+    Before,
+    BeforeOrEqual,
+    Accepted,
+    Declined,
+    Prohibited,
+    ProhibitedIf,
+    ProhibitedUnless,
+    Prohibits,
+}
 
 /// What validates one field: whether it is required and unique, its rules in the order they were
-/// declared, and the client hints for them, which the field's schema carries. `Rules` can't be read
-/// back or serialized (laravel/rust-framework#369), so the hints are kept beside the rules they mirror.
+/// declared with their kinds, the messages and the name that replace the rules' own, and the client
+/// hints for the rules, which the field's schema carries. `Rules` can't be read back or serialized
+/// (laravel/rust-framework#369), so the hints are kept beside the rules they mirror.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FieldRules {
     required_on: Vec<Operation>,
     unique: bool,
-    rules: Vec<Rule>,
+    rules: Vec<(Option<RuleKind>, Rule)>,
+    messages: Vec<(RuleKind, String)>,
+    attribute: Option<String>,
     max_length: Option<usize>,
     min_length: Option<usize>,
-    pattern: Option<String>,
+    patterns: Vec<String>,
     input_mode: Option<InputMode>,
 }
+
+/// The patterns that the browser checks a value against for the text rules that have one. Each
+/// matches the whole value, as the `regex` rule's check does.
+const ALPHA: &str = r"[\p{L}\p{M}]+";
+const ALPHA_NUM: &str = r"[\p{L}\p{M}\p{N}]+";
+const ALPHA_DASH: &str = r"[\p{L}\p{M}\p{N}_\-]+";
+const UUID: &str = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+const HEX_COLOR: &str = r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})";
 
 impl FieldRules {
     pub(crate) fn require_on(&mut self, operation: Operation) {
@@ -50,8 +115,20 @@ impl FieldRules {
         self.min_length
     }
 
+    /// The pattern of the field's text rules: theirs when it has one, or else one that matches a
+    /// value that matches all of theirs.
     pub(crate) fn pattern_hint(&self) -> Option<String> {
-        self.pattern.clone()
+        match &self.patterns[..] {
+            [] => None,
+            [pattern] => Some(pattern.clone()),
+            patterns => Some(
+                patterns
+                    .iter()
+                    .map(|pattern| format!("(?=(?:{pattern})$)"))
+                    .chain([".*".to_owned()])
+                    .collect(),
+            ),
+        }
     }
 
     pub(crate) fn input_mode_hint(&self) -> Option<InputMode> {
@@ -66,25 +143,83 @@ impl FieldRules {
         self.unique = true;
     }
 
-    pub(crate) fn add(&mut self, rule: Rule) {
-        self.rules.push(rule);
+    /// Adds a rule of the kind `kind`.
+    pub(crate) fn add(&mut self, kind: RuleKind, rule: Rule) {
+        self.rules.push((Some(kind), rule));
+    }
+
+    /// Adds a rule of the field's `rule(..)`, which has no kind.
+    pub(crate) fn add_custom(&mut self, rule: Rule) {
+        self.rules.push((None, rule));
+    }
+
+    /// Adds a rule of the kind `kind` that the browser checks with `pattern` too.
+    fn add_with_pattern(&mut self, kind: RuleKind, rule: Rule, pattern: &str) {
+        self.patterns.push(pattern.to_owned());
+        self.add(kind, rule);
+    }
+
+    pub(crate) fn set_message(&mut self, kind: RuleKind, message: String) {
+        self.messages.retain(|(known, _)| *known != kind);
+        self.messages.push((kind, message));
+    }
+
+    pub(crate) fn set_attribute(&mut self, attribute: String) {
+        self.attribute = Some(attribute);
+    }
+
+    /// The name that messages give the field labelled `label`: its `validation_attribute`, or else
+    /// the label as [`attribute`] words it.
+    pub(crate) fn attribute(&self, label: &str) -> String {
+        self.attribute.clone().unwrap_or_else(|| attribute(label))
+    }
+
+    /// `rule`, of the kind `kind`, with the message that `validation_message` gave the kind.
+    pub(crate) fn with_message(&self, kind: RuleKind, rule: Rule) -> Rule {
+        match self.messages.iter().find(|(known, _)| *known == kind) {
+            Some((_, message)) => rule.message(message.clone()),
+            None => rule,
+        }
+    }
+
+    pub(crate) fn required(&self) -> Rule {
+        self.with_message(RuleKind::Required, Rule::required())
     }
 
     pub(crate) fn max_length(&mut self, max: usize) {
         self.max_length = Some(max);
-        self.add(Rule::max_length(max));
+        self.add(RuleKind::MaxLength, Rule::max_length(max));
     }
 
     pub(crate) fn min_length(&mut self, min: usize) {
         self.min_length = Some(min);
-        self.add(Rule::min_length(min));
+        self.add(RuleKind::MinLength, Rule::min_length(min));
     }
 
     #[track_caller]
     pub(crate) fn regex(&mut self, pattern: &str) {
         let rule = Rule::regex(pattern).unwrap_or_else(|error| panic!("invalid regex `{pattern}`: {error}"));
-        self.pattern = Some(pattern.to_owned());
-        self.add(rule);
+        self.add_with_pattern(RuleKind::Regex, rule, pattern);
+    }
+
+    pub(crate) fn alpha(&mut self) {
+        self.add_with_pattern(RuleKind::Alpha, Rule::alpha(), ALPHA);
+    }
+
+    pub(crate) fn alpha_num(&mut self) {
+        self.add_with_pattern(RuleKind::AlphaNum, Rule::alpha_num(), ALPHA_NUM);
+    }
+
+    pub(crate) fn alpha_dash(&mut self) {
+        self.add_with_pattern(RuleKind::AlphaDash, Rule::alpha_dash(), ALPHA_DASH);
+    }
+
+    pub(crate) fn uuid(&mut self) {
+        self.add_with_pattern(RuleKind::Uuid, Rule::uuid(None), UUID);
+    }
+
+    pub(crate) fn hex_color(&mut self) {
+        self.add_with_pattern(RuleKind::HexColor, Rule::hex_color(), HEX_COLOR);
     }
 
     pub(crate) fn input_mode(&mut self, mode: InputMode) {
@@ -93,27 +228,31 @@ impl FieldRules {
 
     pub(crate) fn numeric(&mut self) {
         self.input_mode(InputMode::Decimal);
-        self.add(Rule::custom(Numeric::Decimal));
+        self.add(RuleKind::Numeric, Rule::custom(Numeric::Decimal));
     }
 
     pub(crate) fn integer(&mut self) {
         self.input_mode(InputMode::Numeric);
-        self.add(Rule::custom(Numeric::Integer));
+        self.add(RuleKind::Integer, Rule::custom(Numeric::Integer));
     }
 
     /// Allows only the options' `values`, or with `list`, only lists of them, for a `Select` or a
     /// `Radio`.
     pub(crate) fn one_of_options(&mut self, values: Vec<String>, list: bool) {
-        self.add(Rule::custom(OneOfOptions { values, list }));
+        self.add(RuleKind::OneOf, Rule::custom(OneOfOptions { values, list }));
     }
 
-    /// `required` when `required` is set, then the declared rules. `unique` isn't one of them: only
-    /// the resource can build it, because it queries the model's table.
+    /// `required` when `required` is set, then the declared rules, each with the message that
+    /// `validation_message` gave its kind. `unique` isn't one of them: only the resource can build
+    /// it, because it queries the model's table.
     pub(crate) fn rules(&self, required: bool) -> Vec<Rule> {
         required
-            .then(Rule::required)
+            .then(|| self.required())
             .into_iter()
-            .chain(self.rules.iter().cloned())
+            .chain(self.rules.iter().map(|(kind, rule)| match kind {
+                Some(kind) => self.with_message(*kind, rule.clone()),
+                None => rule.clone(),
+            }))
             .collect()
     }
 }
@@ -223,11 +362,157 @@ macro_rules! text_rules {
                 self.field.rules_mut().regex(pattern);
                 self
             }
+
+            /// Requires letters only, of any script, as Laravel's `alpha` does. The browser checks
+            /// it too.
+            pub fn alpha(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().alpha();
+                self
+            }
+
+            /// Requires letters and digits only, of any script. The browser checks it too.
+            pub fn alpha_num(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().alpha_num();
+                self
+            }
+
+            /// Requires letters, digits, dashes and underscores only, of any script. The browser
+            /// checks it too.
+            pub fn alpha_dash(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().alpha_dash();
+                self
+            }
+
+            /// Requires a UUID, such as `7c9e6679-7425-40de-944b-e07fc1f90ae7`. The browser checks
+            /// it too.
+            pub fn uuid(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().uuid();
+                self
+            }
+
+            /// Requires an IPv4 or IPv6 address.
+            pub fn ip(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().add($crate::form::RuleKind::Ip, ::laravel::validation::Rule::ip());
+                self
+            }
+
+            /// Requires valid JSON text.
+            pub fn json(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().add($crate::form::RuleKind::Json, ::laravel::validation::Rule::json());
+                self
+            }
+
+            /// Requires a color such as `#f59e0b`: a `#` and 3, 4, 6 or 8 hexadecimal digits. The
+            /// browser checks it too.
+            pub fn hex_color(mut self) -> Self
+            $(where $v: $bound)?
+            {
+                self.field.rules_mut().hex_color();
+                self
+            }
+
+            /// Allows only one of `values`, as Laravel's `in` does (`in` is a Rust keyword, and
+            /// laravel-rust names the rule `one_of` too). A `Select` or a `Radio` checks its options
+            /// without it.
+            pub fn one_of(mut self, values: impl IntoIterator<Item = impl Into<String>>) -> Self
+            $(where $v: $bound)?
+            {
+                self.field
+                    .rules_mut()
+                    .add($crate::form::RuleKind::OneOf, ::laravel::validation::Rule::one_of(values));
+                self
+            }
+
+            /// Rejects each of `values`, as Laravel's `not_in` does.
+            pub fn not_one_of(mut self, values: impl IntoIterator<Item = impl Into<String>>) -> Self
+            $(where $v: $bound)?
+            {
+                self.field
+                    .rules_mut()
+                    .add($crate::form::RuleKind::NotOneOf, ::laravel::validation::Rule::not_one_of(values));
+                self
+            }
         }
     };
 }
 
 pub(crate) use text_rules;
+
+/// Gives a date field the rules that compare its date with another date field's, written
+/// `date_rules!($ty<V, ..> where V: DateTime)`. The other field must be on the form, for the input
+/// to hold its value.
+macro_rules! date_rules {
+    ($ty:ident <$($p:ident),+> where $v:ident: $bound:path) => {
+        impl<M, $($p),+> $ty<M, $($p),+> where $v: $bound {
+            /// Requires a date after `column`'s, as in
+            /// `DateTimePicker::new(Event::ends_at).after(Event::starts_at)`.
+            pub fn after<C>(mut self, column: C) -> Self
+            where
+                C: $crate::ModelColumn<M>,
+                C::Value: $bound,
+            {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::After,
+                    ::laravel::validation::Rule::after(column.name()),
+                );
+                self
+            }
+
+            /// Requires a date after or equal to `column`'s.
+            pub fn after_or_equal<C>(mut self, column: C) -> Self
+            where
+                C: $crate::ModelColumn<M>,
+                C::Value: $bound,
+            {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::AfterOrEqual,
+                    ::laravel::validation::Rule::after_or_equal(column.name()),
+                );
+                self
+            }
+
+            /// Requires a date before `column`'s.
+            pub fn before<C>(mut self, column: C) -> Self
+            where
+                C: $crate::ModelColumn<M>,
+                C::Value: $bound,
+            {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::Before,
+                    ::laravel::validation::Rule::before(column.name()),
+                );
+                self
+            }
+
+            /// Requires a date before or equal to `column`'s.
+            pub fn before_or_equal<C>(mut self, column: C) -> Self
+            where
+                C: $crate::ModelColumn<M>,
+                C::Value: $bound,
+            {
+                self.field.rules_mut().add(
+                    $crate::form::RuleKind::BeforeOrEqual,
+                    ::laravel::validation::Rule::before_or_equal(column.name()),
+                );
+                self
+            }
+        }
+    };
+}
+
+pub(crate) use date_rules;
 
 impl<M: 'static> Form<M> {
     /// `operation`'s rules without the fields' conditions.
@@ -254,11 +539,12 @@ impl<M: 'static> Form<M> {
             .fold(rules, |rules, field| {
                 let name = field.name();
                 let required = field.is_required_on(operation) || states.is_required(name);
+                let field_rules = field.field_rules();
                 let rules = rules
-                    .field(name, field.field_rules().rules(required))
-                    .label(name, attribute(&field.label()));
+                    .field(name, field_rules.rules(required))
+                    .label(name, field_rules.attribute(&field.label()));
                 let rules = if field.is_unique() {
-                    rules.field(name, [unique(name)])
+                    rules.field(name, [field_rules.with_message(RuleKind::Unique, unique(name).into())])
                 } else {
                     rules
                 };
@@ -279,7 +565,7 @@ impl<M: 'static> Form<M> {
         record: Option<&Map<String, Value>>,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
-        let (states, input) = self.resolve(operation, input, record)?;
+        let (states, input) = self.resolve(operation, input, record, &FieldAccess::default())?;
         self.extend_rules(Rules::new(), operation, &states, unique)
             .validate(&input)
             .await?;
@@ -289,13 +575,15 @@ impl<M: 'static> Form<M> {
     /// The states of the fields that `operation`'s page shows, and the values it writes, over
     /// `input`. The conditions see the values the page starts with for the fields that the input
     /// leaves out: on create, their `default`, which the create also writes, and on edit, their
-    /// value in `record`, which the edit doesn't write back. Fails with a `422` on the fields whose
-    /// conditions never settle.
+    /// value in `record`, which the edit doesn't write back. A field that the page shows disabled
+    /// or read-only, or that the user's `access` locks, submits nothing, whatever the input holds.
+    /// Fails with a `422` on the fields whose conditions never settle.
     pub(crate) fn resolve(
         &self,
         operation: Operation,
         input: Map<String, Value>,
         record: Option<&Map<String, Value>>,
+        access: &FieldAccess,
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
         let mut values = input.clone();
@@ -308,14 +596,15 @@ impl<M: 'static> Form<M> {
                 values.entry(field.name()).or_insert_with(|| start.clone());
             }
         }
-        let states = FieldStates::resolve(&fields, &values).map_err(|unsettled| {
+        let locked = |field: &Field| !field.is_writable_on(operation) || access.is_locked(field.name());
+        let states = FieldStates::resolve(&fields, &values, locked).map_err(|unsettled| {
             let mut errors = InvalidInput::new();
             for name in unsettled {
                 let label = fields
                     .iter()
                     .find(|field| field.name() == name)
-                    .map(|field| field.label());
-                let label = attribute(&label.unwrap_or_default());
+                    .map(|field| field.field_rules().attribute(&field.label()))
+                    .unwrap_or_default();
                 errors.add(name, format!("The {label} field's conditions never settle."));
             }
             laravel::Error::from(errors)
@@ -346,9 +635,9 @@ impl<M: 'static> Form<M> {
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
     ///   or have a `default`, so that the create page asks for a value that the INSERT would otherwise
-    ///   fail without. A field hidden on create isn't written there, and neither is one that a
-    ///   condition can hide or disable, so its `default` only states that a `creating` hook gives the
-    ///   column a value.
+    ///   fail without. A field hidden, disabled or read-only on create isn't written there, and
+    ///   neither is one that a condition or a policy method can hide or lock, so its `default` only
+    ///   states that a `creating` hook gives the column a value.
     pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
         let fields: Vec<&Field> = self.fields().collect();
         if let Some(cycle) = condition_cycle(&fields) {
@@ -357,11 +646,7 @@ impl<M: 'static> Form<M> {
         let fields: Vec<_> = fields
             .into_iter()
             .filter(|field| required.contains(&field.name()) && field.default_value().is_none())
-            .filter(|field| {
-                field.is_hidden_on(Operation::Create)
-                    || field.is_conditional()
-                    || !field.is_required_on(Operation::Create)
-            })
+            .filter(|field| field.can_be_left_out() || !field.is_required_on(Operation::Create))
             .map(Field::name)
             .collect();
         if fields.is_empty() {
@@ -426,7 +711,7 @@ impl Error for SchemaError {}
 
 /// How messages name a field: its label, lowercased as Filament does, except for an acronym such
 /// as "ID".
-pub(super) fn attribute(label: &str) -> String {
+pub(crate) fn attribute(label: &str) -> String {
     let mut chars = label.chars();
     match (chars.next(), chars.next()) {
         (Some(first), second) if !second.is_some_and(char::is_uppercase) => {
@@ -446,7 +731,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{DateTimePicker, Select, TextInput, Textarea, Toggle, field};
+    use crate::form::{Checkbox, DateTimePicker, Select, TextInput, Textarea, Toggle, field};
     use crate::model_column::fixtures::Post;
 
     /// Runs a future that never waits, as validation without database rules doesn't.
@@ -983,6 +1268,271 @@ mod tests {
         assert_eq!(components[3]["inputMode"], json!("numeric"));
         assert_eq!(components[4]["type"], json!("email"));
         assert_eq!(components[5]["default"], json!(true));
+    }
+
+    /// The messages of `value`'s errors on `operation`, by field.
+    fn messages(form: &Form<Post>, operation: Operation, value: Value) -> Vec<(String, Vec<String>)> {
+        match ready(form.validate(operation, input(value), None, no_unique)) {
+            Ok(_) => Vec::new(),
+            Err(error) => error
+                .downcast_ref::<InvalidInput>()
+                .expect("an error bag")
+                .errors()
+                .clone()
+                .into_iter()
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn a_virtual_field_is_validated_but_never_written_nor_shown_on_the_view_page() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::SECRET).password().confirmed(),
+            TextInput::virtual_field("secret_confirmation").password(),
+        ));
+        let confirmation = form.fields().nth(1).unwrap();
+        assert!(confirmation.is_virtual() && !form.fields().next().unwrap().is_virtual());
+        assert!(confirmation.is_hidden_on(Operation::View) && !confirmation.is_hidden_on(Operation::Edit));
+        assert_eq!(form.writable(Operation::Create), ["secret"]);
+
+        assert_eq!(
+            messages(
+                &form,
+                Operation::Create,
+                json!({ "secret": "hunter22", "secret_confirmation": "hunter2" })
+            ),
+            [(
+                "secret".to_owned(),
+                vec!["The secret field confirmation does not match.".to_owned()]
+            )]
+        );
+        assert_eq!(
+            validated(
+                &form,
+                Operation::Create,
+                json!({ "secret": "hunter22", "secret_confirmation": "hunter22" })
+            ),
+            Ok(json!({ "secret": "hunter22", "secret_confirmation": "hunter22" })),
+        );
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        assert_eq!(schema["components"][1]["name"], json!("secret_confirmation"));
+        assert_eq!(schema["components"][1]["type"], json!("password"));
+    }
+
+    #[test]
+    fn cross_field_rules_compare_with_other_fields() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).same(Post::BODY),
+            Textarea::new(Post::BODY)
+                .required_if(Post::TITLE, "Draft")
+                .prohibited_if(Post::PUBLISHED, true),
+            Toggle::new(Post::PUBLISHED),
+            TextInput::new(Post::VIEWS).gt(Post::RATING).multiple_of(5),
+            TextInput::new(Post::RATING),
+            DateTimePicker::new(Post::PUBLISHED_AT).after(Post::CREATED_AT),
+            DateTimePicker::new(Post::CREATED_AT),
+        ));
+        let fields = |value| {
+            messages(&form, Operation::Create, value)
+                .into_iter()
+                .map(|(field, _)| field)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            fields(json!({
+                "title": "Draft",
+                "published": false,
+                "views": 10,
+                "rating": 4.5,
+                "published_at": "2026-12-01T00:00:00Z",
+                "created_at": "2026-12-02T00:00:00Z",
+            })),
+            ["title", "body", "published_at"]
+        );
+        assert_eq!(
+            fields(json!({ "title": "Post", "body": "Hello", "published": true, "views": 3, "rating": 4.5 })),
+            ["title", "body", "views"]
+        );
+        assert!(
+            fields(json!({
+                "title": "Hello",
+                "body": "Hello",
+                "published": false,
+                "views": 10,
+                "rating": 4.5,
+                "published_at": "2026-12-03T00:00:00Z",
+                "created_at": "2026-12-02T00:00:00Z",
+            }))
+            .is_empty()
+        );
+
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        assert_eq!(
+            schema["components"][1]["requiredWhen"],
+            json!({ "op": "eq", "field": "title", "value": "Draft" })
+        );
+        assert_eq!(schema["components"][3]["step"], json!(5));
+    }
+
+    #[test]
+    fn required_if_adds_to_required_when() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            Textarea::new(Post::BODY)
+                .required_when(field(Post::TITLE).eq("Draft"))
+                .required_if(Post::TITLE, "Review")
+                .required_if(Post::TITLE, "Final"),
+        ));
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        assert_eq!(schema["components"][1]["requiredWhen"]["op"], json!("or"));
+        assert_eq!(
+            schema["components"][1]["requiredWhen"]["exprs"]
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
+        for title in ["Draft", "Review", "Final"] {
+            assert_eq!(
+                errors(&form, Operation::Create, json!({ "title": title })).len(),
+                0,
+                "rules alone"
+            );
+            assert_eq!(
+                validated(&form, Operation::Create, json!({ "title": title })),
+                Err(vec!["body".to_owned()])
+            );
+        }
+        assert!(validated(&form, Operation::Create, json!({ "title": "Other" })).is_ok());
+    }
+
+    #[test]
+    fn text_rules_check_the_format_and_give_the_browser_their_patterns() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE)
+                .alpha_dash()
+                .one_of(["draft-1", "draft-2", "é_3"]),
+            TextInput::new(Post::BODY).hex_color(),
+        ));
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        assert_eq!(schema["components"][0]["pattern"], json!(r"[\p{L}\p{M}\p{N}_\-]+"));
+        assert_eq!(
+            schema["components"][1]["pattern"],
+            json!("#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+        );
+        assert_eq!(
+            errors(&form, Operation::Create, json!({ "title": "é_3", "body": "#f59e0b" })).len(),
+            0
+        );
+        assert_eq!(
+            errors(
+                &form,
+                Operation::Create,
+                json!({ "title": "draft 3", "body": "f59e0b" })
+            ),
+            [
+                (
+                    "title".to_owned(),
+                    vec![
+                        "The title field must only contain letters, numbers, dashes, and underscores.".to_owned(),
+                        "The selected title is invalid.".to_owned(),
+                    ]
+                ),
+                (
+                    "body".to_owned(),
+                    vec!["The body field must be a valid hexadecimal color.".to_owned()]
+                ),
+            ]
+        );
+        let json = Form::<Post>::new().components((Textarea::new(Post::BODY).json(),));
+        assert_eq!(errors(&json, Operation::Create, json!({ "body": "[1, 2]" })).len(), 0);
+        assert_eq!(
+            errors(&json, Operation::Create, json!({ "body": "[1, 2" }))[0].1,
+            ["The body field must be a valid JSON string."]
+        );
+
+        let several = Form::<Post>::new().components((TextInput::new(Post::TITLE)
+            .uuid()
+            .regex("^[0-9a-f-]+$")
+            .not_one_of(["00000000-0000-0000-0000-000000000000"]),));
+        let schema = serde_json::to_value(several.to_schema()).unwrap();
+        assert_eq!(
+            schema["components"][0]["pattern"],
+            json!(format!("(?=(?:{UUID})$)(?=(?:^[0-9a-f-]+$)$).*"))
+        );
+        assert_eq!(
+            errors(
+                &several,
+                Operation::Create,
+                json!({ "title": "00000000-0000-0000-0000-000000000000" })
+            )[0]
+            .1,
+            ["The selected title is invalid."]
+        );
+    }
+
+    #[test]
+    fn validation_messages_and_attributes_replace_the_rules_own() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE)
+                .required()
+                .max_length(5)
+                .unique()
+                .validation_attribute("headline")
+                .validation_message(RuleKind::MaxLength, "Keep the :attribute under :max characters.")
+                .validation_message(RuleKind::Unique, "Another post has this :attribute."),
+            TextInput::new(Post::VIEWS).validation_message(RuleKind::Integer, "Whole :attribute only."),
+            Checkbox::new(Post::PUBLISHED)
+                .accepted()
+                .validation_message(RuleKind::Accepted, "Publish it."),
+        ));
+        let errors = |value| {
+            let unique = |_| Rule::custom(Taken);
+            let Err(ValidationError::Invalid(invalid)) =
+                ready(form.rules(Operation::Create, unique).validate(&input(value)))
+            else {
+                panic!("the input is invalid");
+            };
+            invalid.errors().clone().into_iter().collect::<Vec<_>>()
+        };
+        assert_eq!(
+            errors(json!({ "views": 1.5, "published": false })),
+            [
+                ("title".to_owned(), vec!["The headline field is required.".to_owned()]),
+                ("views".to_owned(), vec!["Whole views only.".to_owned()]),
+                ("published".to_owned(), vec!["Publish it.".to_owned()]),
+            ]
+        );
+        assert_eq!(
+            errors(json!({ "title": "Far too long", "published": true }))[0].1,
+            [
+                "Keep the headline under 5 characters.",
+                "Another post has this headline.",
+            ]
+        );
+    }
+
+    /// A `unique` rule that every value fails, as one that finds the value taken.
+    #[derive(Debug, Clone, Copy)]
+    struct Taken;
+
+    impl ValidationRule for Taken {
+        async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+            Err(field.reject(Message::new("The :attribute has already been taken.")))
+        }
+    }
+
+    #[test]
+    fn unique_where_changes_the_columns_unique_rule() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).unique_where(|rule| format!("{rule} where team_id = 7")),
+            TextInput::new(Post::BODY).unique(),
+        ));
+        let [title, body] = [0, 1].map(|index| form.fields().nth(index).unwrap());
+        assert!(title.is_unique() && body.is_unique());
+        assert_eq!(title.modify_unique("unique".to_owned()), "unique where team_id = 7");
+        assert_eq!(title.modify_unique(7), 7, "a rule of another type is left as it is");
+        assert_eq!(body.modify_unique("unique".to_owned()), "unique");
     }
 
     #[test]

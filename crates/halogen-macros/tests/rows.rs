@@ -10,6 +10,8 @@ mod models {
 use halogen::entries::TextEntry;
 use halogen::form::{Form, Select, TextInput, Textarea};
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use laravel::auth::policy;
+use laravel::model::{BelongsTo, HasMany, model};
 use serde_json::{Value, json};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
@@ -190,4 +192,176 @@ fn a_row_leaves_out_what_the_model_does_not_serialize() {
 )]
 fn a_shown_column_must_be_written_as_a_column_of_the_model() {
     IndirectColumnResource::new();
+}
+
+/// An article with an author and replies, which the relation columns below show.
+#[model]
+pub struct Article {
+    pub id: i64,
+    pub user_id: i64,
+    pub title: String,
+
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    #[has_many]
+    pub replies: HasMany<Reply>,
+}
+
+#[model]
+pub struct Reply {
+    pub id: i64,
+    pub article_id: i64,
+    pub votes: i32,
+    pub rating: Option<f64>,
+}
+
+halogen::columns!(Article, Reply);
+
+pub struct ArticlePolicy;
+
+#[policy]
+impl ArticlePolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _article: &Article) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _article: &Article) -> bool {
+        true
+    }
+}
+
+#[halogen::resource(model = Article, policy = ArticlePolicy)]
+impl ArticleResource {
+    fn form(form: Form<Article>) -> Form<Article> {
+        form
+    }
+
+    fn table(table: Table<Article>) -> Table<Article> {
+        table.columns((
+            TextColumn::new(Article::title),
+            TextColumn::relationship(Article::user, User::name)
+                .label("Author")
+                .sortable()
+                .searchable(),
+            TextColumn::count(Article::replies).sortable(),
+            TextColumn::exists(Article::replies),
+            TextColumn::sum(Article::replies, Reply::votes),
+            TextColumn::avg(Article::replies, Reply::rating),
+            TextColumn::computed("shouted", |article: &Article| article.title.to_uppercase()),
+        ))
+    }
+}
+
+#[test]
+fn relation_columns_are_named_after_their_relations_and_have_row_fields() {
+    let articles = ArticleResource::new();
+    assert_eq!(
+        articles.index_attributes,
+        [
+            "id",
+            "title",
+            "user__name",
+            "replies_count",
+            "replies_exists",
+            "replies_sum_votes",
+            "replies_avg_rating",
+            "shouted",
+        ]
+    );
+    assert_eq!(articles.table.searchable_columns(), ["user__name"]);
+    assert_eq!(articles.table.sortable_columns(), ["user__name", "replies_count"]);
+
+    let record = json!({
+        "id": 1,
+        "user_id": 2,
+        "title": "Hello",
+        "user": { "id": 2, "name": "Ann" },
+        "user__name": "Ann",
+        "replies_count": 3,
+        "replies_exists": true,
+        "replies_sum_votes": 7,
+        "replies_avg_rating": null,
+    });
+    let mut row = ArticleIndexRow::new(record.clone(), &every_attribute(&record));
+    row.states = serde_json::Map::from_iter([("shouted".to_owned(), json!("HELLO"))]);
+    assert_eq!(
+        serde_json::to_value(row).unwrap(),
+        json!({
+            "id": 1,
+            "title": "Hello",
+            "user__name": "Ann",
+            "replies_count": 3,
+            "replies_exists": true,
+            "replies_sum_votes": 7,
+            "replies_avg_rating": null,
+            "shouted": "HELLO",
+        })
+    );
+}
+
+#[halogen::resource(model = Article, policy = ArticlePolicy)]
+impl CursorCountResource {
+    fn form(form: Form<Article>) -> Form<Article> {
+        form
+    }
+
+    fn table(table: Table<Article>) -> Table<Article> {
+        table
+            .columns((TextColumn::count(Article::replies).sortable(),))
+            .cursor_paginate()
+    }
+}
+
+#[test]
+#[should_panic(
+    expected = "CursorCountResource can't sort by `replies_count`: a cursor-paginated table can't sort by a count"
+)]
+fn a_cursor_paginated_table_cant_sort_by_a_count() {
+    CursorCountResource::new();
+}
+
+#[halogen::resource(model = Article, policy = ArticlePolicy)]
+impl CursorAuthorResource {
+    fn form(form: Form<Article>) -> Form<Article> {
+        form
+    }
+
+    fn table(table: Table<Article>) -> Table<Article> {
+        table
+            .columns((TextColumn::relationship(Article::user, User::name).sortable(),))
+            .cursor_paginate()
+    }
+}
+
+#[test]
+fn a_cursor_paginated_table_sorts_by_a_required_relationships_column() {
+    CursorAuthorResource::new();
+}
+
+#[halogen::resource(model = Article, policy = ArticlePolicy)]
+impl SortedRepliesResource {
+    fn form(form: Form<Article>) -> Form<Article> {
+        form
+    }
+
+    fn table(table: Table<Article>) -> Table<Article> {
+        table.columns((TextColumn::relationship(Article::replies, Reply::votes).sortable(),))
+    }
+}
+
+#[test]
+#[should_panic(
+    expected = "SortedRepliesResource can't sort by `replies__votes`: a table sorts by a related record's column \
+                through a `#[belongs_to]` relation"
+)]
+fn a_table_sorts_by_a_related_column_only_through_a_belongs_to_relation() {
+    SortedRepliesResource::new();
 }

@@ -63,7 +63,19 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     index.equals("records.data.0.title", "Hello");
     assert_eq!(
         attributes(index.prop("records.data.0")),
-        ["created_at", "id", "published", "published_at", "slug", "title"]
+        [
+            "canonical_url",
+            "comments_count",
+            "created_at",
+            "id",
+            "published",
+            "published_at",
+            "reading_time",
+            "slug",
+            "status",
+            "title",
+            "user__name"
+        ]
     );
 
     let edit = app

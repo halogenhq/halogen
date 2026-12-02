@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { FormDataConvertible } from '@inertiajs/core';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { http } from '@inertiajs/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxField } from '@/components/fields/checkbox';
@@ -10,7 +11,7 @@ import { SelectField } from '@/components/fields/select';
 import { TextInputField } from '@/components/fields/text-input';
 import { TextareaField } from '@/components/fields/textarea';
 import { ToggleField } from '@/components/fields/toggle';
-import type { FieldBase, FieldProps } from '@/types';
+import type { FieldBase, FieldProps, SelectOption } from '@/types';
 
 afterEach(cleanup);
 
@@ -234,6 +235,29 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
+    it("shows an instant in the field's time zone, without seconds when it asks", () => {
+        const component = { ...base, timezone: 'Asia/Ho_Chi_Minh', withoutSeconds: true };
+        const { onChange } = controlled('2026-12-02T03:30:15Z', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '2026-12-02T10:30');
+        expect(input.getAttribute('step')).toBe('60');
+        expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
+        fireEvent.change(input, { target: { value: '2026-12-02T11:00' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-02T04:00:00.000Z');
+    });
+
+    it("writes a wall time at the zone's offset on its date, across daylight saving", () => {
+        const component = { ...base, timezone: 'America/New_York' };
+        const { onChange } = controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: '2026-03-08T03:30:00' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-03-08T07:30:00.000Z');
+        fireEvent.change(input, { target: { value: '2026-11-01T12:00:00' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-11-01T17:00:00.000Z');
+    });
+
     it('bounds an instant by the start and the end of its dates in UTC, in local time', () => {
         const component = { ...base, minDate: '2026-01-01', maxDate: '2026-12-31' };
         controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
@@ -326,5 +350,64 @@ describe('SelectField', () => {
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
         fireEvent.click(await screen.findByRole('option', { name: 'Draft' }));
         expect(onChange).toHaveBeenLastCalledWith(['published', 'draft']);
+    });
+});
+
+describe('SelectField with options from another field', () => {
+    const url = '/admin/posts';
+    const cities: Record<string, SelectOption[]> = {
+        '1': [
+            { value: '10', label: 'Paris' },
+            { value: '11', label: 'Lyon' },
+        ],
+        '2': [{ value: '20', label: 'Berlin' }],
+    };
+    const component = { ...base, name: 'city_id', nullable: true, optionsFrom: 'country_id' };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    /** Renders the city select under a country of `initial`, which `setParent` changes, over the endpoint's cities. */
+    function dependent(initial: FormDataConvertible) {
+        const request = vi.fn(async ({ params }: { params: { parent: string } }) => ({
+            data: JSON.stringify(cities[params.parent] ?? []),
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        let set: (parent: FormDataConvertible) => void = () => {};
+        function City(props: Contract) {
+            const [parent, setParent] = useState(initial);
+            set = setParent;
+            return <SelectField component={component} optionsUrl={url} parentValue={parent} {...props} />;
+        }
+        const { onChange } = controlled('10', (props) => <City {...props} />);
+        const parents = () => request.mock.calls.map(([config]) => config.params.parent);
+        return { onChange, parents, setParent: (parent: FormDataConvertible) => act(() => set(parent)) };
+    }
+
+    it("loads the parent's options and drops a choice that a new parent doesn't offer", async () => {
+        const { onChange, parents, setParent } = dependent(1);
+        const trigger = screen.getByRole('combobox');
+        await waitFor(() => expect(trigger.textContent).toContain('Paris'));
+        expect(parents()).toEqual(['1']);
+
+        setParent(2);
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
+        expect(parents()).toEqual(['1', '2']);
+        fireEvent.click(trigger);
+        press(await screen.findByRole('option', { name: 'Berlin' }));
+        expect(onChange).toHaveBeenLastCalledWith('20');
+
+        setParent(null);
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
+        expect(parents()).toEqual(['1', '2']);
+    });
+
+    it('waits for the parent to settle, and keeps a choice that its options include', async () => {
+        const { onChange, parents, setParent } = dependent(1);
+        await waitFor(() => expect(parents()).toEqual(['1']));
+        setParent(2);
+        setParent(1);
+        await waitFor(() => expect(parents()).toEqual(['1', '1']));
+        await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('Paris'));
+        expect(onChange).not.toHaveBeenCalled();
     });
 });

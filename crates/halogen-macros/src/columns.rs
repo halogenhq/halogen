@@ -1,3 +1,6 @@
+use proc_macro2::Span;
+use quote::format_ident;
+use syn::ext::IdentExt;
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, ExprMethodCall, Ident, ItemFn, Path};
 
@@ -29,15 +32,80 @@ pub fn bound_columns(model: &Path, form: &syn::ImplItemFn) -> BoundColumns {
     finder.found
 }
 
-/// The columns that `table()` passes to `columns(..)`, in order and without repeats: those the list
-/// page shows. A filter binds a column too, but the page receives no value of it.
-pub fn shown_columns(model: &Path, table: &syn::ImplItemFn) -> Vec<Ident> {
+/// What `table()` passes to `columns(..)`: what the list page shows. A filter binds a column too,
+/// but the page receives no value of it.
+pub struct ShownColumns {
+    /// The model's columns, in order and without repeats, with those that a column shows as its
+    /// description, as in `TextColumn::new(Post::title).description(Post::body)`.
+    pub columns: Vec<Ident>,
+    /// The relation columns, in order and without repeats.
+    pub relations: Vec<RelationColumn>,
+}
+
+/// A relation column, such as `TextColumn::relationship(Post::user, User::name)` or
+/// `TextColumn::count(Post::comments)`.
+pub struct RelationColumn {
+    /// The relation: `user`.
+    pub relation: Ident,
+    pub value: RelationValue,
+}
+
+/// What a relation column shows of the records that its relation relates.
+pub enum RelationValue {
+    /// `relationship(Post::user, User::name)`: a column of the related record.
+    Column(RelatedColumn),
+    /// `count(Post::comments)`.
+    Count,
+    /// `exists(Post::comments)`.
+    Exists,
+    /// `sum(Post::comments, Comment::votes)`.
+    Sum(RelatedColumn),
+    /// `avg(Post::comments, Comment::rating)`.
+    Avg(RelatedColumn),
+}
+
+/// A column of the related model, as in `User::name`.
+pub struct RelatedColumn {
+    /// The related model: `User`.
+    pub model: Path,
+    /// The column: `name`.
+    pub column: Ident,
+}
+
+impl RelationColumn {
+    /// The column's name, which its row field holds, as laravel-rust names aggregates: `user__name`,
+    /// `comments_count`, `comments_exists`, `comments_sum_votes` or `comments_avg_rating`.
+    pub fn key(&self) -> String {
+        let relation = self.relation.unraw();
+        match &self.value {
+            RelationValue::Column(related) => format!("{relation}__{}", related.column.unraw()),
+            RelationValue::Count => format!("{relation}_count"),
+            RelationValue::Exists => format!("{relation}_exists"),
+            RelationValue::Sum(related) => format!("{relation}_sum_{}", related.column.unraw()),
+            RelationValue::Avg(related) => format!("{relation}_avg_{}", related.column.unraw()),
+        }
+    }
+
+    /// The row field that holds the column's value.
+    pub fn ident(&self) -> Ident {
+        format_ident!("{}", self.key(), span = self.relation.span())
+    }
+
+    pub fn span(&self) -> Span {
+        self.relation.span()
+    }
+}
+
+pub fn shown_columns(model: &Path, table: &syn::ImplItemFn) -> ShownColumns {
     let mut shown = Shown {
         model,
-        columns: Vec::new(),
+        shown: ShownColumns {
+            columns: Vec::new(),
+            relations: Vec::new(),
+        },
     };
     shown.visit_block(&table.block);
-    shown.columns
+    shown.shown
 }
 
 struct Finder<'a> {
@@ -66,6 +134,48 @@ impl<'a> Finder<'a> {
             _ => None,
         }
     }
+
+    /// The relation column that `call` builds, as in `TextColumn::count(Post::comments)`, when its
+    /// relation is one of the model's.
+    fn relation_column(&self, call: &ExprCall) -> Option<RelationColumn> {
+        let constructor = relation_constructor(call)?;
+        let relation = self.column(call.args.first())?.clone();
+        let related = || {
+            let Some(Expr::Path(column)) = call.args.iter().nth(1) else {
+                return None;
+            };
+            let mut model = column.path.clone();
+            let column = model.segments.pop()?.into_value().ident;
+            model.segments.pop_punct();
+            (!model.segments.is_empty()).then_some(RelatedColumn { model, column })
+        };
+        let value = match constructor.as_str() {
+            "relationship" => RelationValue::Column(related()?),
+            "count" => RelationValue::Count,
+            "exists" => RelationValue::Exists,
+            "sum" => RelationValue::Sum(related()?),
+            _ => RelationValue::Avg(related()?),
+        };
+        Some(RelationColumn { relation, value })
+    }
+}
+
+/// The constructor that `call` builds a relation column with, as `count` in
+/// `TextColumn::count(Post::comments)`.
+fn relation_constructor(call: &ExprCall) -> Option<String> {
+    let Expr::Path(function) = &*call.func else {
+        return None;
+    };
+    match function.path.segments.iter().collect::<Vec<_>>()[..] {
+        [.., component, constructor]
+            if component.ident.to_string().ends_with("Column")
+                && ["relationship", "count", "exists", "sum", "avg"]
+                    .contains(&constructor.ident.to_string().as_str()) =>
+        {
+            Some(constructor.ident.to_string())
+        }
+        _ => None,
+    }
 }
 
 /// Whether `call` builds an entry, such as `TextEntry::new(Post::created_at)`.
@@ -81,8 +191,9 @@ fn is_entry(call: &ExprCall) -> bool {
 
 impl<'ast> Visit<'ast> for Finder<'_> {
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
-        // An entry holds no field, so its arguments, such as a state's closure, bind no column.
-        if is_entry(call) {
+        // An entry holds no field, so its arguments, such as a state's closure, bind no column, and a
+        // relation column's arguments are relations and the related model's columns.
+        if is_entry(call) || relation_constructor(call).is_some() {
             return;
         }
         if let Some(column) = self.column(call.args.first()) {
@@ -125,23 +236,70 @@ impl<'ast> Visit<'ast> for Finder<'_> {
 
 struct Shown<'a> {
     model: &'a Path,
-    columns: Vec<Ident>,
+    shown: ShownColumns,
 }
 
 impl<'ast> Visit<'ast> for Shown<'_> {
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
         if call.method == "columns" {
             let mut finder = Finder::new(self.model);
+            let mut relations = Relations {
+                finder: Finder::new(self.model),
+                found: Vec::new(),
+            };
+            let mut descriptions = Descriptions(Finder::new(self.model));
             for argument in &call.args {
                 finder.visit_expr(argument);
+                relations.visit_expr(argument);
+                descriptions.visit_expr(argument);
             }
+            finder.found.columns.extend(descriptions.0.found.columns);
             for column in finder.found.columns {
-                if !self.columns.contains(&column) {
-                    self.columns.push(column);
+                if !self.shown.columns.contains(&column) {
+                    self.shown.columns.push(column);
+                }
+            }
+            for relation in relations.found {
+                if !self.shown.relations.iter().any(|known| known.key() == relation.key()) {
+                    self.shown.relations.push(relation);
                 }
             }
         }
         visit::visit_expr_method_call(self, call);
+    }
+
+    fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
+}
+
+/// The columns that the `description(..)` calls of a `columns(..)` call's arguments show.
+struct Descriptions<'a>(Finder<'a>);
+
+impl<'ast> Visit<'ast> for Descriptions<'_> {
+    fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
+        if call.method == "description"
+            && let Some(column) = self.0.column(call.args.first())
+            && !self.0.found.columns.contains(column)
+        {
+            self.0.found.columns.push(column.clone());
+        }
+        visit::visit_expr_method_call(self, call);
+    }
+
+    fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
+}
+
+/// The relation columns of a `columns(..)` call's arguments.
+struct Relations<'a> {
+    finder: Finder<'a>,
+    found: Vec<RelationColumn>,
+}
+
+impl<'ast> Visit<'ast> for Relations<'_> {
+    fn visit_expr_call(&mut self, call: &'ast ExprCall) {
+        match self.finder.relation_column(call) {
+            Some(relation) => self.found.push(relation),
+            None => visit::visit_expr_call(self, call),
+        }
     }
 
     fn visit_item_fn(&mut self, _: &'ast ItemFn) {}

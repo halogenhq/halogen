@@ -1,28 +1,87 @@
+use std::any::Any;
+use std::sync::Arc;
+
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::model_column::label_for;
-use crate::schema;
+use crate::model_column::{RelationKey, RelationSource, RelationValue, label_for};
+use crate::resource::BoxAbility;
+use crate::schema::{self, Alignment, Breakpoint};
 
-/// What every table column shares: the model column it shows, its label, and whether users can
-/// sort, search and hide it. The list query reads it to whitelist sorting and searching.
+/// What every table column shares: the value it shows, its label, whether users can sort, search
+/// and hide it, and who sees it. The list query reads it to whitelist sorting and searching.
 #[derive(Debug, Clone)]
 pub struct Column {
     name: &'static str,
+    source: Source,
     label: Option<String>,
     sortable: bool,
     searchable: bool,
     toggleable: bool,
+    toggled_hidden_by_default: bool,
+    alignment: Option<Alignment>,
+    width: Option<String>,
+    visible_from: Option<Breakpoint>,
+    header_tooltip: Option<String>,
+    hidden: bool,
+    /// The `BoxAbility<U>` of `visible_when`. The table isn't generic over the user, so it is checked
+    /// against the user type that [`Table::visible_to`](super::Table::visible_to) is called with.
+    visible_when: Option<Arc<dyn Any + Send + Sync>>,
+    /// The model columns that a sort by this column orders by, when they aren't the column itself.
+    sort_columns: Vec<&'static str>,
+    /// The model column whose value shows below the column's own.
+    description: Option<&'static str>,
+}
+
+/// Where a column's value comes from.
+#[derive(Debug, Clone, Copy)]
+enum Source {
+    /// The record's attribute of the column's name.
+    Attribute,
+    /// What the column computes from the record.
+    Computed,
+    /// A relation of the record. The column is named once the table knows the relation's name.
+    Relation(RelationSource),
 }
 
 impl Column {
+    /// A column of the model column `name`.
     pub(crate) fn new(name: &'static str) -> Self {
+        Self::of(name, Source::Attribute)
+    }
+
+    /// A column named `name` of a value computed from the record.
+    pub(crate) fn computed(name: &'static str) -> Self {
+        Self::of(name, Source::Computed)
+    }
+
+    /// A column of a relation, which [`name_relation`](Self::name_relation) names.
+    pub(crate) fn relation(source: RelationSource) -> Self {
+        let name = match source.value() {
+            RelationValue::Column(name) | RelationValue::Sum(name) | RelationValue::Avg(name) => name,
+            RelationValue::Count => "count",
+            RelationValue::Exists => "exists",
+        };
+        Self::of(name, Source::Relation(source))
+    }
+
+    fn of(name: &'static str, source: Source) -> Self {
         Self {
             name,
+            source,
             label: None,
             sortable: false,
             searchable: false,
             toggleable: false,
+            toggled_hidden_by_default: false,
+            alignment: None,
+            width: None,
+            visible_from: None,
+            header_tooltip: None,
+            hidden: false,
+            visible_when: None,
+            sort_columns: Vec::new(),
+            description: None,
         }
     }
 
@@ -42,6 +101,36 @@ impl Column {
         self.searchable
     }
 
+    /// Whether the column shows what it computes from the record, rather than one of its attributes.
+    pub fn is_computed(&self) -> bool {
+        matches!(self.source, Source::Computed)
+    }
+
+    /// Whether the column is left out of every user's table.
+    pub fn is_hidden(&self) -> bool {
+        self.hidden
+    }
+
+    /// Whether the column shows only to the users whom its `visible_when` allows.
+    pub fn has_visibility_check(&self) -> bool {
+        self.visible_when.is_some()
+    }
+
+    /// The model columns that a sort by this column orders by.
+    pub fn sort_columns(&self) -> Vec<&'static str> {
+        if self.sort_columns.is_empty() {
+            vec![self.name]
+        } else {
+            self.sort_columns.clone()
+        }
+    }
+
+    /// The model column whose value the column shows below its own, which the list's records carry
+    /// too.
+    pub fn description(&self) -> Option<&'static str> {
+        self.description
+    }
+
     pub(crate) fn base(&self) -> schema::ColumnBase {
         schema::ColumnBase {
             name: self.name.into(),
@@ -49,7 +138,31 @@ impl Column {
             sortable: self.sortable,
             searchable: self.searchable,
             toggleable: self.toggleable,
+            toggled_hidden_by_default: self.toggled_hidden_by_default,
+            alignment: self.alignment,
+            width: self.width.clone(),
+            visible_from: self.visible_from,
+            header_tooltip: self.header_tooltip.clone(),
         }
+    }
+
+    /// Whether `visible_when`, if any, allows `user` to see the column.
+    ///
+    /// # Panics
+    ///
+    /// When `visible_when` checks another user type than `U`, the panel's.
+    pub(crate) async fn is_visible_to<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<bool> {
+        let Some(ability) = &self.visible_when else {
+            return Ok(true);
+        };
+        let ability = ability.downcast_ref::<BoxAbility<U>>().unwrap_or_else(|| {
+            panic!(
+                "the `visible_when` of the `{}` column checks another user than the panel's `{}`",
+                self.name,
+                std::any::type_name::<U>()
+            )
+        });
+        Ok(ability.check(user).await?.allowed())
     }
 
     /// A value of this column as the record carries it, which a color or an icon is keyed by.
@@ -57,6 +170,27 @@ impl Column {
     pub(crate) fn value(&self, value: impl Serialize) -> Value {
         serde_json::to_value(value)
             .unwrap_or_else(|error| panic!("a value of the `{}` column must serialize to JSON: {error}", self.name))
+    }
+
+    /// Names a relation column as `keys` name its relation and value, such as `user__name`. Any other
+    /// column keeps its name.
+    ///
+    /// # Panics
+    ///
+    /// When `keys` don't name the relation, which `#[halogen::resource]` reads from its path, so
+    /// that the panel fails to boot.
+    #[track_caller]
+    pub(crate) fn name_relation(&mut self, keys: &[RelationKey]) {
+        let Source::Relation(source) = self.source else {
+            return;
+        };
+        self.name = source.key(keys).unwrap_or_else(|| {
+            panic!(
+                "a table can't name the relation column of `{}`: write its relation as a path, as in \
+                 `TextColumn::count(Post::comments)`, in the `table()` of a `#[halogen::resource]`",
+                self.name
+            )
+        });
     }
 
     pub(crate) fn set_label(&mut self, label: String) {
@@ -67,47 +201,121 @@ impl Column {
         self.sortable = true;
     }
 
+    pub(crate) fn add_sort_columns(&mut self, columns: impl IntoIterator<Item = &'static str>) {
+        self.sortable = true;
+        self.sort_columns.extend(columns);
+    }
+
     pub(crate) fn set_searchable(&mut self) {
         self.searchable = true;
     }
 
-    pub(crate) fn set_toggleable(&mut self) {
+    pub(crate) fn set_toggleable(&mut self, hidden_by_default: bool) {
         self.toggleable = true;
+        self.toggled_hidden_by_default = hidden_by_default;
+    }
+
+    pub(crate) fn set_alignment(&mut self, alignment: Alignment) {
+        self.alignment = Some(alignment);
+    }
+
+    /// The alignment the column has unless it sets one, such as the end for numbers.
+    pub(crate) fn default_alignment(&mut self, alignment: Alignment) {
+        self.alignment.get_or_insert(alignment);
+    }
+
+    pub(crate) fn set_width(&mut self, width: String) {
+        self.width = Some(width);
+    }
+
+    pub(crate) fn set_visible_from(&mut self, breakpoint: Breakpoint) {
+        self.visible_from = Some(breakpoint);
+    }
+
+    pub(crate) fn set_header_tooltip(&mut self, tooltip: String) {
+        self.header_tooltip = Some(tooltip);
+    }
+
+    pub(crate) fn set_description(&mut self, column: &'static str) {
+        self.description = Some(column);
+    }
+
+    pub(crate) fn set_hidden(&mut self) {
+        self.hidden = true;
+    }
+
+    pub(crate) fn set_visible_when<U: Send + Sync + 'static>(&mut self, ability: BoxAbility<U>) {
+        self.visible_when = Some(Arc::new(ability));
     }
 }
 
-/// Gives a column type the modifiers every column has, and makes it a [`TableColumn`](super::TableColumn).
-/// The type must be `$ty<M, V>`, where `V` is the column's value type, with a `column: Column` member
-/// and a `to_builtin` method that returns its typed schema, such as `schema::TextColumn`.
+/// Gives a column type the modifiers every column has. The type must be `$ty<M, $params..>`, with a
+/// `column: Column` member. Each type adds `sortable` itself, since a computed column sorts by other
+/// columns, and implements [`TableColumn`](super::TableColumn).
 macro_rules! column {
-    ($ty:ident) => {
-        impl<M, V> $ty<M, V> {
+    ($ty:ident<$($param:ident),*>) => {
+        impl<M, $($param),*> $ty<M, $($param),*> {
             /// Sets the header. It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<String>) -> Self {
                 self.column.set_label(label.into());
                 self
             }
 
-            /// Lets users sort the table by this column.
-            pub fn sortable(mut self) -> Self {
-                self.column.set_sortable();
-                self
-            }
-
             /// Lets users hide this column.
             pub fn toggleable(mut self) -> Self {
-                self.column.set_toggleable();
+                self.column.set_toggleable(false);
                 self
             }
-        }
 
-        impl<M: 'static, V: 'static> $crate::table::TableColumn<M> for $ty<M, V> {
-            fn to_schema(&self) -> $crate::schema::Column {
-                self.to_builtin().into()
+            /// Lets users show this column, which starts hidden. The browser remembers each user's
+            /// choice for the panel's resource.
+            pub fn toggleable_hidden_by_default(mut self) -> Self {
+                self.column.set_toggleable(true);
+                self
             }
 
-            fn column(&self) -> &$crate::table::Column {
-                &self.column
+            /// Leaves the column out of the table: out of its schema, the records the page receives,
+            /// and its search, sorts and filters.
+            pub fn hidden(mut self) -> Self {
+                self.column.set_hidden();
+                self
+            }
+
+            /// Shows the column only to the users whom `ability` allows, a policy method that takes
+            /// no record, as in `PostPolicy::view_cost`. It is checked on each request. To anyone
+            /// else, the column is [`hidden`](Self::hidden).
+            pub fn visible_when<U, F, K>(mut self, ability: F) -> Self
+            where
+                U: Send + Sync + 'static,
+                F: ::laravel::auth::Ability<U, (), K> + 'static,
+                K: 'static,
+            {
+                self.column.set_visible_when($crate::resource::BoxAbility::new(ability));
+                self
+            }
+
+            /// Aligns the header and the cells, as in `Alignment::End`.
+            pub fn alignment(mut self, alignment: $crate::schema::Alignment) -> Self {
+                self.column.set_alignment(alignment);
+                self
+            }
+
+            /// Sets the column's CSS width, as in `"1%"` or `"12rem"`.
+            pub fn width(mut self, width: impl Into<String>) -> Self {
+                self.column.set_width(width.into());
+                self
+            }
+
+            /// Shows the column only on screens from `breakpoint` up, as in `Breakpoint::Md`.
+            pub fn visible_from(mut self, breakpoint: $crate::schema::Breakpoint) -> Self {
+                self.column.set_visible_from(breakpoint);
+                self
+            }
+
+            /// Shows `tooltip` on hover or focus of the header.
+            pub fn header_tooltip(mut self, tooltip: impl Into<String>) -> Self {
+                self.column.set_header_tooltip(tooltip.into());
+                self
             }
         }
     };

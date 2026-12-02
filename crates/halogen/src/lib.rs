@@ -1,5 +1,6 @@
 //! Halogen: a type-safe admin panel framework for Laravel for Rust.
 
+pub mod action;
 mod console;
 pub mod entries;
 pub mod events;
@@ -15,17 +16,23 @@ mod routes;
 pub mod table;
 pub mod testing;
 
-pub use halogen_macros::resource;
+pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
+pub use halogen_macros::{Action, Input, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
-pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Ternary, Text, TextInputValue};
+pub use model_column::{
+    Boolean, DateTime, HasRelation, HasUniqueRule, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text,
+    TextInputValue,
+};
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
-    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Resource, SavedRecord, TableQuery, Update, decode_key,
-    edit_attributes, index_attributes, parse_key, version_token,
+    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, ModelResource, RecordAbility, RecordPage, Resource,
+    SavedRecord, TableActions, TableQuery, Update, decode_key, edit_attributes, index_attributes, parse_key,
+    version_token,
 };
 pub use resource_url::ResourcePage;
+pub use table::HasLabel;
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.
@@ -33,7 +40,7 @@ pub mod json {
     pub use serde::de::DeserializeOwned;
     /// For the `Serialize` impls of the row structs that `#[halogen::resource]` generates.
     pub use serde::{Serialize, Serializer};
-    pub use serde_json::{Map, to_value};
+    pub use serde_json::{Map, from_str, from_value, to_value};
 
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
     // and compiler errors then spell `String` as `std::string::String`.

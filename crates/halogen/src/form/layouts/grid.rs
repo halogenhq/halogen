@@ -1,6 +1,6 @@
 use super::{at_least_one, children_entries, children_fields, children_schema};
 use crate::entries::Entry;
-use crate::form::{Field, FormComponent, IntoComponents};
+use crate::form::{Field, FieldAccess, FormComponent, IntoComponents};
 use crate::schema::{self, Breakpoints, ColumnSpan};
 
 /// Lays out its components in columns: two from the `sm` breakpoint up unless set with
@@ -69,6 +69,18 @@ impl<C: ?Sized> Grid<C> {
     }
 }
 
+impl<C: ?Sized> Grid<C> {
+    fn with_children(&self, children: Vec<schema::Component>) -> schema::Component {
+        schema::Grid {
+            columns: self.columns,
+            column_span: self.column_span,
+            column_start: self.column_start,
+            children,
+        }
+        .into()
+    }
+}
+
 impl<C: ?Sized> Default for Grid<C> {
     fn default() -> Self {
         Self::new()
@@ -77,13 +89,11 @@ impl<C: ?Sized> Default for Grid<C> {
 
 impl<M: 'static> FormComponent<M> for Grid<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
-        schema::Grid {
-            columns: self.columns,
-            column_span: self.column_span,
-            column_start: self.column_start,
-            children: children_schema(&self.components),
-        }
-        .into()
+        self.with_children(children_schema(&self.components, &FieldAccess::default()).unwrap_or_default())
+    }
+
+    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
+        children_schema(&self.components, access).map(|children| self.with_children(children))
     }
 
     fn fields(&self) -> Vec<&Field> {

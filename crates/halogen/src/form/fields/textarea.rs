@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use crate::form::rules::text_rules;
-use crate::form::{Field, field};
+use crate::form::{Field, derived, field};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema;
 
@@ -61,6 +61,7 @@ impl<M> Textarea<M> {
 }
 
 field!(Textarea);
+derived!(Textarea);
 text_rules!(Textarea);
 
 #[cfg(test)]

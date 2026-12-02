@@ -1,5 +1,6 @@
 import { Checkbox as CheckboxControl } from '@/components/ui/checkbox';
-import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { FieldHeading } from '@/components/fields/field-label';
+import { Field, FieldContent, FieldDescription, FieldError } from '@/components/ui/field';
 import { descriptionId, errorId } from '@/lib/form-store';
 import type { Checkbox, FieldProps } from '@/types';
 
@@ -9,7 +10,7 @@ import type { Checkbox, FieldProps } from '@/types';
  */
 export function CheckboxField(props: FieldProps<Checkbox>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { name, label, helperText, accepted } = component;
+    const { name, helperText, accepted } = component;
 
     return (
         <Field orientation="horizontal" data-invalid={!!error}>
@@ -25,7 +26,7 @@ export function CheckboxField(props: FieldProps<Checkbox>) {
                 aria-describedby={ariaDescribedBy}
             />
             <FieldContent>
-                <FieldLabel htmlFor={id}>{label}</FieldLabel>
+                <FieldHeading component={component} id={id} />
                 {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
                 <FieldError id={errorId(id)}>{error}</FieldError>
             </FieldContent>

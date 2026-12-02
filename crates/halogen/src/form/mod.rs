@@ -9,26 +9,29 @@ mod rules;
 
 pub use expr::{Condition, FieldRef, field};
 pub use field::Field;
-pub(crate) use field::field;
+pub(crate) use field::{derived, field};
 pub use fields::checkbox::Checkbox;
 pub use fields::date_time_picker::{DatePicker, DateTimePicker};
 pub use fields::hidden::Hidden;
 pub use fields::radio::Radio;
 pub use fields::relation::{OPTIONS_LIMIT, option_of};
-pub use fields::select::Select;
+pub use fields::select::{ParentValue, Select};
 pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
 pub use fields::textarea::Textarea;
 pub use fields::toggle::Toggle;
 pub use input::{FormInput, FormValue, List};
 pub use layouts::grid::Grid;
 pub use layouts::section::Section;
-pub use rules::SchemaError;
+pub(crate) use rules::attribute;
+pub use rules::{RuleKind, SchemaError};
+
+use std::any::Any;
 
 use serde_json::{Map, Value};
 
 use crate::entries::Entry;
 use crate::schema;
-pub use crate::schema::{Breakpoints, ColumnSpan, Operation};
+pub use crate::schema::{Breakpoints, ColumnSpan, Derive, Operation};
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
 #[diagnostic::on_unimplemented(
@@ -38,6 +41,13 @@ pub use crate::schema::{Breakpoints, ColumnSpan, Operation};
 )]
 pub trait FormComponent<M>: Send + Sync + 'static {
     fn to_schema(&self) -> schema::Component;
+
+    /// The component as one user may see it, by their `access`: without the fields hidden from
+    /// them, and with those they may not change read-only. `None` when it hides the component.
+    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
+        let _ = access;
+        Some(self.to_schema())
+    }
 
     /// The fields the component writes: the field itself, or a layout's fields.
     fn fields(&self) -> Vec<&Field>;
@@ -51,6 +61,10 @@ pub trait FormComponent<M>: Send + Sync + 'static {
 impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
         (**self).to_schema()
+    }
+
+    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
+        (**self).to_schema_for(access)
     }
 
     fn fields(&self) -> Vec<&Field> {
@@ -123,10 +137,12 @@ impl<M: 'static> Form<M> {
             .collect()
     }
 
-    /// The columns that `operation` may write: the fields that aren't hidden on its page.
+    /// The columns that `operation` may write: the fields that its page shows, neither disabled nor
+    /// read-only, and not virtual. A request may write fewer: those that a user may change, and that no condition
+    /// hides or disables.
     pub fn writable(&self, operation: Operation) -> Vec<&'static str> {
         self.fields()
-            .filter(|field| !field.is_hidden_on(operation))
+            .filter(|field| field.is_writable_on(operation) && !field.is_virtual())
             .map(Field::name)
             .collect()
     }
@@ -139,13 +155,89 @@ impl<M: 'static> Form<M> {
         input: Map<String, Value>,
         record: Option<&Map<String, Value>>,
     ) -> laravel::Result<Map<String, Value>> {
-        Ok(self.resolve(operation, input, record)?.1)
+        Ok(self.resolve(operation, input, record, &FieldAccess::default())?.1)
+    }
+
+    /// What `user` may do with the fields: the policy methods of their `visible_to` and
+    /// `editable_by`, called with `user`.
+    pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
+        let user: &(dyn Any + Send + Sync) = user;
+        let mut access = FieldAccess::default();
+        for field in self.fields() {
+            if !field.is_visible_to(user).await? {
+                access.hidden.push(field.name());
+            } else if !field.is_editable_by(user).await? {
+                access.read_only.push(field.name());
+            }
+        }
+        Ok(access)
+    }
+
+    /// The record as the edit and View pages show it: each field's value after its `format_state`.
+    /// A field that the record leaves out, such as a password, stays out.
+    pub fn format_states(&self, mut record: Value) -> Value {
+        if let Value::Object(attributes) = &mut record {
+            for field in self.fields() {
+                if let Some(value) = attributes.get_mut(field.name()) {
+                    *value = field.format_state(value.take());
+                }
+            }
+        }
+        record
     }
 
     pub fn to_schema(&self) -> schema::Form {
+        self.to_schema_for(&FieldAccess::default())
+    }
+
+    /// The form as one user may see it, by their `access` (see [`FormComponent::to_schema_for`]).
+    pub fn to_schema_for(&self, access: &FieldAccess) -> schema::Form {
         schema::Form {
             columns: self.columns,
-            components: self.components.iter().map(|component| component.to_schema()).collect(),
+            components: self
+                .components
+                .iter()
+                .filter_map(|component| component.to_schema_for(access))
+                .collect(),
+        }
+    }
+
+    /// The form as `user` may see it, and what they may do with its fields, which
+    /// [`Resource::form_for`](crate::Resource::form_for) returns.
+    pub async fn schema_for<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<(schema::Form, FieldAccess)> {
+        let access = self.access(user).await?;
+        Ok((self.to_schema_for(&access), access))
+    }
+}
+
+/// What one user may do with a form's fields, as [`Form::access`] finds it: the fields that
+/// `visible_to` hides from them, and those that `editable_by` keeps them from changing. The pages
+/// leave the hidden ones out, and show the others read-only. The server neither validates nor
+/// writes either.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FieldAccess {
+    hidden: Vec<&'static str>,
+    read_only: Vec<&'static str>,
+}
+
+impl FieldAccess {
+    pub fn is_hidden(&self, field: &str) -> bool {
+        self.hidden.contains(&field)
+    }
+
+    pub fn is_read_only(&self, field: &str) -> bool {
+        self.read_only.contains(&field)
+    }
+
+    /// Whether the user may not write the field: it is hidden from them, or read-only.
+    pub fn is_locked(&self, field: &str) -> bool {
+        self.is_hidden(field) || self.is_read_only(field)
+    }
+
+    /// Removes the hidden fields' values from `record`, such as the record of an edit page.
+    pub fn hide_in(&self, record: &mut Map<String, Value>) {
+        for field in &self.hidden {
+            record.remove(*field);
         }
     }
 }
@@ -228,11 +320,40 @@ tuples!(tuple_components);
 
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
     use laravel::validation::Rule;
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::Icon;
     use crate::model_column::fixtures::Post;
+
+    fn ready<F: Future>(future: F) -> F::Output {
+        let mut future = pin!(future);
+        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(output) => output,
+            Poll::Pending => panic!("the future waited"),
+        }
+    }
+
+    fn object(value: Value) -> Map<String, Value> {
+        let Value::Object(map) = value else { unreachable!() };
+        map
+    }
+
+    struct Editor {
+        admin: bool,
+    }
+
+    fn is_admin(editor: &Editor) -> bool {
+        editor.admin
+    }
+
+    async fn never(_: &Editor) -> laravel::Result<bool> {
+        Ok(false)
+    }
 
     fn form() -> Form<Post> {
         Form::new().components((
@@ -328,6 +449,133 @@ mod tests {
         assert_eq!(rules.len(), 2);
         assert_eq!(format!("{:?}", rules[0]), format!("{:?}", Rule::required()));
         assert!(form.fields().nth(1).unwrap().rules().is_empty());
+    }
+
+    #[test]
+    fn disabled_and_read_only_fields_are_shown_but_never_written() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).required().disabled(),
+            Textarea::new(Post::BODY).disabled_on(Operation::Edit),
+            Toggle::new(Post::PUBLISHED).read_only().default(true),
+            TextInput::new(Post::SECRET).visible_on(Operation::Create),
+            DateTimePicker::new(Post::PUBLISHED_AT).visible_when(field(Post::PUBLISHED).is_true()),
+        ));
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        assert_eq!(schema["components"][0]["disabled"], json!(true));
+        assert!(schema["components"][0].get("disabledOn").is_none());
+        assert_eq!(schema["components"][1]["disabledOn"], json!(["edit"]));
+        assert_eq!(schema["components"][2]["readOnly"], json!(true));
+        assert_eq!(schema["components"][3]["hiddenOn"], json!(["edit", "view"]));
+
+        assert_eq!(form.writable(Operation::Create), ["body", "secret", "published_at"]);
+        assert_eq!(form.writable(Operation::Edit), ["published_at"]);
+        let sent = || object(json!({ "title": "x", "body": "y", "published": true, "published_at": null }));
+        assert_eq!(
+            Value::Object(form.dehydrate(Operation::Edit, sent(), None).unwrap()),
+            json!({}),
+            "a read-only switch submits nothing, so the picker it shows is hidden"
+        );
+        assert_eq!(
+            Value::Object(form.dehydrate(Operation::Create, sent(), None).unwrap()),
+            json!({ "body": "y" }),
+            "nor does its default count"
+        );
+        assert_eq!(form.check(&["title"]), Err(SchemaError::RequiredColumns(vec!["title"])));
+    }
+
+    #[test]
+    fn presentation_reaches_the_schema() {
+        let input = TextInput::new(Post::TITLE)
+            .hint("Shown in lists")
+            .hint_icon(Icon::Info)
+            .hidden_label()
+            .autofocus()
+            .prefix_icon(Icon::Pencil)
+            .suffix_icon(Icon::Check);
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&input)).unwrap();
+        assert_eq!(
+            (
+                &schema["hint"],
+                &schema["hintIcon"],
+                &schema["prefixIcon"],
+                &schema["suffixIcon"]
+            ),
+            (
+                &json!("Shown in lists"),
+                &json!("info"),
+                &json!("pencil"),
+                &json!("check")
+            )
+        );
+        assert_eq!(
+            (&schema["hiddenLabel"], &schema["autofocus"]),
+            (&json!(true), &json!(true))
+        );
+        let slug = Textarea::new(Post::BODY).derive_from(Post::TITLE, Derive::Copy);
+        assert_eq!(
+            serde_json::to_value(FormComponent::<Post>::to_schema(&slug)).unwrap()["deriveFrom"],
+            json!({ "field": "title", "using": "copy" })
+        );
+    }
+
+    #[test]
+    fn state_hooks_format_the_record_and_dehydrate_the_input() {
+        let cents = |value: Value| json!(value.as_f64().map(|price| (price * 100.0).round() as i64));
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::VIEWS)
+                .format_state(|value| json!(value.as_i64().map(|cents| cents as f64 / 100.0)))
+                .dehydrate_state(cents),
+            TextInput::new(Post::TITLE).dehydrate_state(|value| json!(value.as_str().map(str::trim))),
+        ));
+        assert_eq!(
+            form.format_states(json!({ "id": 1, "views": 1250, "title": " A " })),
+            json!({ "id": 1, "views": 12.5, "title": " A " })
+        );
+        assert_eq!(
+            Value::Object(
+                form.dehydrate(Operation::Edit, object(json!({ "views": 12.5, "title": " A " })), None)
+                    .unwrap()
+            ),
+            json!({ "views": 1250, "title": "A" })
+        );
+    }
+
+    #[test]
+    fn field_authorization_hides_and_locks_fields_per_user() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).required(),
+            Section::new("Admin").schema((
+                Toggle::new(Post::PUBLISHED).visible_to(is_admin),
+                Textarea::new(Post::BODY).editable_by(is_admin),
+            )),
+            Section::new("Never").schema((TextInput::new(Post::SECRET).visible_to(never),)),
+        ));
+        let admin = ready(form.access(&Editor { admin: true })).unwrap();
+        assert!(!admin.is_hidden("published") && !admin.is_locked("body"));
+        assert!(admin.is_hidden("secret"));
+        let access = ready(form.access(&Editor { admin: false })).unwrap();
+        assert!(access.is_hidden("published") && access.is_read_only("body") && access.is_locked("body"));
+
+        let schema = serde_json::to_value(form.to_schema_for(&access)).unwrap();
+        let components = schema["components"].as_array().unwrap();
+        assert_eq!(components.len(), 2, "a section whose every field is hidden is left out");
+        assert_eq!(components[1]["children"].as_array().unwrap().len(), 1);
+        assert_eq!(components[1]["children"][0]["readOnly"], json!(true));
+
+        let mut record = object(json!({ "title": "A", "published": true, "body": "B" }));
+        access.hide_in(&mut record);
+        assert_eq!(Value::Object(record), json!({ "title": "A", "body": "B" }));
+
+        let input = object(json!({ "title": "A", "published": true, "body": "B" }));
+        let (_, written) = form.resolve(Operation::Edit, input, None, &access).unwrap();
+        assert_eq!(Value::Object(written), json!({ "title": "A" }));
+        assert!(form.check(&["body"]).is_err(), "a user may not change the field");
+    }
+
+    #[test]
+    fn a_policy_method_of_another_user_type_is_a_server_error() {
+        let form = Form::<Post>::new().components((Toggle::new(Post::PUBLISHED).visible_to(is_admin),));
+        assert_eq!(ready(form.access(&"guest")).unwrap_err().status(), 500);
     }
 
     #[test]

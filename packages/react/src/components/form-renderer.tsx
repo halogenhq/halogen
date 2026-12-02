@@ -1,5 +1,6 @@
+import { router } from '@inertiajs/react';
 import { cn } from 'cn';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import * as textEntry from '@/components/entries/text-entry';
 import * as checkbox from '@/components/fields/checkbox';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
@@ -12,7 +13,15 @@ import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import type { FieldState } from '@/lib/expr';
-import { descriptionId, errorId, shownComponents, shownFields, type FormStore } from '@/lib/form-store';
+import {
+    descriptionId,
+    errorId,
+    hintId,
+    isDisabled,
+    shownComponents,
+    shownFields,
+    type FormStore,
+} from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import {
     isBuiltin,
@@ -48,13 +57,14 @@ const settled: FieldState = { hidden: false, required: false, disabled: false };
  * fields' `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen` as the user edits it, without a request. A
  * conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
  * validate it. Layouts nest components in their `children`, whose fields the form submits as its own. Entries show
- * the record's value under their name, and submit nothing. A submit that fails validation focuses the first invalid
- * field.
+ * the record's value under their name, and submit nothing. The first field with `autofocus` takes the focus when the
+ * page opens, and a submit that fails validation focuses the first invalid field.
  */
 export function FormRenderer({ store, resourceUrl, optionLabels = {}, columns = formColumns }: Props) {
     const context = { store, resourceUrl, optionLabels, columns: grid.gridColumns(columns) };
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, store.processing, store.errors);
+    useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
     return (
         <grid.GridLayout ref={root} columns={context.columns}>
             <Items components={store.components} columns={context.columns} fallback="full" context={context} />
@@ -164,17 +174,26 @@ function BuiltinField({
     context: Context;
 }) {
     const { store, resourceUrl, optionLabels } = context;
-    const { name, helperText } = component;
+    const { name, helperText, hint, hintIcon } = component;
     const error = store.errors[name];
+    // A text input shows a read-only value as it is, and any other control, which has no read-only state, disabled.
+    const readOnly = !!component.readOnly && !showsReadOnly(component);
     const props = {
         value: store.values[name],
         onChange: (value: Parameters<FormStore['setValue']>[1]) => store.setValue(name, value),
         id: name,
         ariaDescribedBy:
-            [helperText && descriptionId(name), error && errorId(name)].filter(Boolean).join(' ') || undefined,
+            [helperText && descriptionId(name), (hint || hintIcon) && hintId(name), error && errorId(name)]
+                .filter(Boolean)
+                .join(' ') || undefined,
         error,
         // The View page shows the form read-only.
-        disabled: store.operation === 'view' || state.hidden || state.disabled,
+        disabled:
+            store.operation === 'view' ||
+            state.hidden ||
+            state.disabled ||
+            isDisabled(component, store.operation) ||
+            readOnly,
     };
     switch (component.component) {
         case 'TextInput':
@@ -188,6 +207,7 @@ function BuiltinField({
                     {...props}
                     optionsUrl={resourceUrl}
                     optionLabel={optionLabels[name]}
+                    parentValue={component.optionsFrom ? store.values[component.optionsFrom] : undefined}
                 />
             );
         case 'Toggle':
@@ -201,6 +221,31 @@ function BuiltinField({
         default:
             return unreachable(component);
     }
+}
+
+/** Whether the field's control shows a read-only value itself, as a text input does. */
+function showsReadOnly(component: FieldComponent) {
+    switch (component.component) {
+        case 'TextInput':
+        case 'Textarea':
+        case 'DateTimePicker':
+            return true;
+        default:
+            return false;
+    }
+}
+
+/**
+ * Focuses the control of the field `name` when the page opens: on a full load, and after a visit to the page, which
+ * otherwise focuses the page's heading.
+ */
+function useAutofocus(name: string | undefined) {
+    useEffect(() => {
+        if (!name) return;
+        const focus = () => document.getElementById(name)?.focus({ preventScroll: true });
+        focus();
+        return router.on('navigate', focus);
+    }, [name]);
 }
 
 /** The built-in as `operation`'s page shows it: `required` there when `requiredOn` names the page or `requiredWhen` holds. */

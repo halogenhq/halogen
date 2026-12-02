@@ -4,10 +4,11 @@ use std::marker::PhantomData;
 use laravel::Application;
 use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
-use crate::Resource;
+use crate::action::{Action, ActionName, BulkAction};
 use crate::resource::key_segment;
+use crate::{ModelResource, Resource};
 
 /// Requests to a panel's resources, named after the resource's actions, such as
 /// `app.halogen().edit::<PostResource>(post.id)`. Each returns the framework's `TestRequest`, to
@@ -121,26 +122,6 @@ impl<'a, U> TestPanel<'a, U> {
         self.app.patch(self.record_url::<R>(key, "")).json(input)
     }
 
-    /// Deletes the record whose route key is `key`.
-    #[track_caller]
-    pub fn destroy<R: Resource<U> + Default>(&self, key: impl Display) -> TestRequest {
-        self.app.delete(self.record_url::<R>(key, ""))
-    }
-
-    /// Deletes the records whose route keys are `keys`, as the table's bulk delete does.
-    #[track_caller]
-    pub fn destroy_many<R: Resource<U> + Default>(&self, keys: impl IntoIterator<Item = impl Display>) -> TestRequest {
-        let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
-        self.bulk_deletion::<R>(json!({ "keys": keys }))
-    }
-
-    /// Deletes every record that the list matches with the [`search`](Self::search) and
-    /// [`filter`](Self::filter)s, as the table's "select all" does.
-    #[track_caller]
-    pub fn destroy_all<R: Resource<U> + Default>(&self) -> TestRequest {
-        self.bulk_deletion::<R>(json!({ "all": true }))
-    }
-
     /// Fetches the options of the relationship select on `field`, filtered by the
     /// [`search`](Self::search).
     #[track_caller]
@@ -148,9 +129,50 @@ impl<'a, U> TestPanel<'a, U> {
         self.app.get(self.url::<R>(&format!("/fields/{field}/options")))
     }
 
+    /// Runs the action `A` on the record whose route key is `key`, with the `input` its modal
+    /// collects, as the row's action does: `call_action::<PostResource, Publish>(post.id, ())`. The
+    /// built-in actions run as any other, such as `call_action::<PostResource, DeleteAction>(post.id,
+    /// ())`. An action that isn't one of the resource's fails to compile (D26).
     #[track_caller]
-    fn bulk_deletion<R: Resource<U> + Default>(&self, input: serde_json::Value) -> TestRequest {
-        self.app.post(self.url::<R>("/bulk-deletions")).json(input)
+    pub fn call_action<R, A>(&self, key: impl Display, input: A::Input) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: Action<R>,
+    {
+        let path = format!("/actions/{}", A::NAME);
+        self.app
+            .post(self.record_url::<R>(key, &path))
+            .json(input_map(A::NAME, input))
+    }
+
+    /// Runs the bulk action `A` on the records whose route keys are `keys`, with the `input` its
+    /// modal collects, as the table's selection does:
+    /// `call_bulk_action::<PostResource, DeleteBulkAction>([first.id, second.id], ())`.
+    #[track_caller]
+    pub fn call_bulk_action<R, A>(&self, keys: impl IntoIterator<Item = impl Display>, input: A::Input) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: BulkAction<R>,
+    {
+        let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
+        self.bulk_action::<R, A>(json!({ "keys": keys, "input": input_map(A::NAME, input) }))
+    }
+
+    /// Runs the bulk action `A` on every record that the list matches with the
+    /// [`search`](Self::search) and [`filter`](Self::filter)s, as the table's "select all" does.
+    #[track_caller]
+    pub fn call_bulk_action_on_matching<R, A>(&self, input: A::Input) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: BulkAction<R>,
+    {
+        self.bulk_action::<R, A>(json!({ "all": true, "input": input_map(A::NAME, input) }))
+    }
+
+    #[track_caller]
+    fn bulk_action<R: Resource<U> + Default, A: ActionName>(&self, body: Value) -> TestRequest {
+        let path = format!("/bulk-actions/{}", A::NAME);
+        self.app.post(self.url::<R>(&path)).json(body)
     }
 
     fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
@@ -165,5 +187,15 @@ impl<'a, U> TestPanel<'a, U> {
             url.push_str(&self.query);
         }
         url
+    }
+}
+
+/// An action's input as the JSON object its modal submits.
+#[track_caller]
+fn input_map(action: &str, input: impl Serialize) -> Map<String, Value> {
+    match serde_json::to_value(input) {
+        Ok(Value::Object(input)) => input,
+        Ok(_) => Map::new(),
+        Err(error) => panic!("the input of `{action}` doesn't serialize: {error}"),
     }
 }

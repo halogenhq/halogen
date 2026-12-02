@@ -141,14 +141,25 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     ///
     /// When one of the resource's labels is empty, so that the panel fails to boot: its navigation
     /// label, or the label of a form field or entry, a column, a filter or an action. Assistive
-    /// technology names a control by its label, so a control without one can't be told apart.
+    /// technology names a control by its label, so a control without one can't be told apart. And
+    /// when a relationship select of an action's modal has none of the same column and title in the
+    /// form, whose records it chooses among.
     pub fn resource<R: Resource<U>>(mut self, resource: R) -> Self {
-        let unlabeled = unlabeled(&resource.schema());
+        let schema = resource.schema();
+        let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
+        let unlabeled = unlabeled(&schema);
         if !unlabeled.is_empty() {
-            let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
             panic!(
                 "{name} has an empty label on {}: give each a label, as in `.label(\"Title\")`",
                 unlabeled.join(", "),
+            );
+        }
+        let unrelated = crate::action::unrelated_selects(&schema);
+        if !unrelated.is_empty() {
+            panic!(
+                "{name}'s form has no relationship select of the same column and title as {}: an action's \
+                 relationship select chooses among the records that the form's does",
+                unrelated.join(", "),
             );
         }
         self.resources.push(Arc::new(resource));
@@ -393,6 +404,7 @@ mod tests {
             .into(),
             ActionItem::Group(ActionGroup {
                 group: vec![action("archive", "")],
+                ..ActionGroup::default()
             }),
         ];
 

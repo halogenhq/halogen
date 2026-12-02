@@ -44,6 +44,7 @@ macro_rules! builtin_column {
     };
 }
 
+mod alignment;
 mod breakpoints;
 mod checkbox;
 mod column;
@@ -52,6 +53,7 @@ mod field;
 mod grid;
 mod hidden;
 mod icon_column;
+mod image_column;
 mod panel_user;
 mod radio;
 mod section;
@@ -62,19 +64,21 @@ mod text_input;
 mod textarea;
 mod toggle;
 
-pub use breakpoints::Breakpoints;
+pub use alignment::Alignment;
+pub use breakpoints::{Breakpoint, Breakpoints};
 pub use checkbox::Checkbox;
-pub use column::{ColumnBase, ValueColor};
+pub use column::{ColumnBase, ValueColor, ValueLabel};
 pub use date_time_picker::DateTimePicker;
-pub use field::{ColumnSpan, FieldBase};
+pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase};
 pub use grid::Grid;
 pub use hidden::Hidden;
 pub use icon_column::{IconColumn, ValueIcon};
+pub use image_column::ImageColumn;
 pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use section::Section;
 pub use select::{Relationship, Select, SelectOption};
-pub use text_column::{DateFormat, TextColumn};
+pub use text_column::{DateFormat, NumberFormat, TextColumn};
 pub use text_entry::TextEntry;
 pub use text_input::{InputMode, TextInput, TextInputType};
 pub use textarea::Textarea;
@@ -119,9 +123,14 @@ impl From<BuiltinComponent> for Component {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(tag = "component")]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a built-in column only lives until it converts into a `Column`"
+)]
 pub enum BuiltinColumn {
     TextColumn(TextColumn),
     IconColumn(IconColumn),
+    ImageColumn(ImageColumn),
 }
 
 impl From<BuiltinColumn> for Column {

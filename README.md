@@ -219,18 +219,21 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 
 | Field | Column types | Modifiers of its own |
 |---|---|---|
-| `TextInput` | `String`, `Option<String>`, `PasswordHash`, or an integer or a float or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex`; on a number column, `min_value`, `max_value`, `step` |
-| `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex` |
+| `TextInput` | `String`, `Option<String>`, `PasswordHash`, or an integer or a float or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `ip`, `json`, `hex_color`, `one_of`, `not_one_of`; on a number column, `min_value`, `max_value`, `step`, `multiple_of`, and `gt`, `gte`, `lt` and `lte`, which compare with another number field |
+| `TextInput::virtual_field("password_confirmation")` | None: the form validates it and never writes it | as `TextInput` on a `String` column |
+| `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex`, and the text rules of `TextInput` |
 | `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>`, where it chooses several options | `options`, `default`, `searchable` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key column. The second column labels the options and is searched. | `searchable` |
 | `Radio` | Any column a form can write, except a list | `options`, `descriptions`, `default`, `inline`; on a `bool` column, `boolean` |
 | `Toggle` | `bool` | `default`, `on_icon`, `off_icon`, `on_color`, `off_color`, `inline` |
 | `Checkbox` | `bool` | `default`, `accepted`, `declined` |
-| `DateTimePicker` | `Timestamp` or `civil::Date`, or an `Option` of one | `without_time`, `default`, `min_date`, `max_date` |
+| `DateTimePicker` | `Timestamp` or `civil::Date`, or an `Option` of one | `without_time`, `default`, `min_date`, `max_date`, and `after`, `after_or_equal`, `before` and `before_or_equal`, which compare with another date field |
 | `DatePicker` | As `DateTimePicker`, which it is: `DatePicker::new(col)` is `DateTimePicker::new(col).without_time()` | As `DateTimePicker` |
 | `Hidden` | Any column a form can write | `default` |
 
-Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and panics with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex` and the input types are also checked in the browser.
+Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there.
+
+Every field also has rules that read other fields, each taking a typed column: `confirmed()`, which compares `password` with a `password_confirmation` field, `same(User::email)`, `required_if(Post::status, Status::Published)`, `prohibited`, `prohibited_if`, `prohibited_unless` and `prohibits`. `required_if` is `required_when(field(Post::status).eq(..))`, so the browser checks it too. `unique_where(|rule| rule.filter(Post::team_id.eq(team)))` checks uniqueness among the rows that the condition keeps, on laravel-rust's `Unique` builder. `validation_attribute("post title")` names the field in its messages, and `validation_message(RuleKind::Unique, "Another post has this :attribute.")` replaces the message of one kind of its rules. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and panics with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `hex_color`, a `multiple_of`'s step and the input types are also checked in the browser.
 
 A `TextInput` on a number column, such as `TextInput::new(Post::views).min_value(0)`, asks for a number and checks for one, a whole one on an integer column; its bounds and step are written in the column's number type. On a `PasswordHash` column it is masked and starts blank, and `password().revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number modifiers a number column, or the code doesn't compile.
 
@@ -275,12 +278,20 @@ Every field also has `visible_when`, `hidden_when`, `required_when` and `disable
 
 | Column | Column types | Modifiers of its own |
 |---|---|---|
-| `TextColumn` | Any | `searchable` (text columns only), `limit`, `copyable`, `badge`, `color`, `colors([(Status::Draft, Color::Gray)])` |
+| `TextColumn` | Any | `searchable` (text columns only), `limit`, `copyable`, `badge`, `color`, `colors([(Status::Draft, Color::Gray)])`, `labels([("review", "In review")])`, `prefix`, `suffix`, `placeholder`, `default`, `description(Post::slug)`, `icon`, `wrap`, `line_clamp`, `tooltip` |
+| `TextColumn` | An integer or a float, or an `Option` of one | also `numeric(2)`, `money("EUR")` |
 | `TextColumn` | `Timestamp`, `civil::Date`, or an `Option` of one | also `date`, `date_time`, `time`, `since` |
+| `TextColumn` | A list such as `Json<Vec<String>>` | also `list`, `limit_list(3)` |
+| `TextColumn::computed("word_count", \|post: &Post\| ..)` | What the closure returns | as `TextColumn`, and `sortable_by([Post::body])` rather than `sortable` and `searchable` |
 | `IconColumn` | Any | `icons([(Status::Draft, Icon::Pencil)])`, `colors` |
 | `IconColumn` | `bool` | also `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
+| `ImageColumn` | An image's URL, a `String`, or a list of them such as `Json<Vec<String>>`, or an `Option` of one | `alt("Cover")` or `decorative()`, which it needs; `circular`, `size(32)`, `default_url`; on a list, `stacked`, `limit(3)` |
 
-Every column also has `label`, `sortable` and `toggleable`, which lets users hide it. `colors` and `icons` take values of the column's own type, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins. A `TextColumn` shows a timestamp as it is stored until `date_time` or one of its siblings formats it in the viewer's locale and time zone. `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
+Every column also has `label`, `sortable`, `toggleable`, which lets users hide it, `toggleable_hidden_by_default`, `alignment(Alignment::End)`, `width("8rem")`, `visible_from(Breakpoint::Md)`, `header_tooltip`, `hidden` and `visible_when`. `colors`, `icons` and `labels` take values of the column's own type, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins; a type that implements `halogen::HasLabel` gives its labels with `Status::labels()`. A `TextColumn` shows a timestamp as it is stored until `date_time` or one of its siblings formats it in the viewer's locale and time zone, and a number until `numeric` or `money` does, aligned at the end. The browser remembers which columns each user hid, per panel and resource. `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
+
+An `ImageColumn` compiles only once `alt` describes its images or `decorative` says that they add nothing the row doesn't say, so every image has a text alternative.
+
+`visible_when(PostPolicy::view_cost)` shows a column only to the users whom a policy method allows, and `hidden()` to nobody. A column the user may not see leaves the page: the schema, the records and the table's search, sorts and filters on its column.
 
 ### Filters and pagination
 
@@ -294,7 +305,7 @@ Every filter also has `name`, the key it reads as `filter[name]` in the URL, and
 
 Tables page by number, with a total, and offer 10, 25, 50 or 100 rows per page. Call `.cursor_paginate()` on the table for previous and next pages only, which stay fast on large tables and never count the rows. In a cursor-paginated table, make only columns that never hold `NULL` sortable.
 
-A list with searchable columns has a search box over them, and every list has a bulk delete that checks the policy's `delete` for each selected record.
+A list with searchable columns has a search box over them, and a list without any has none. The search splits into words, and a record matches when each word, or each `"quoted phrase"`, is in one of those columns, so "rust release" finds "Release notes for Rust"; `.split_search_terms(false)` on the table searches for the whole text instead. `.searchable((Post::id, Post::slug))` on the table searches more columns, shown or not: a text column for the words it contains, and any other column for a word that decodes as its type and equals its value, such as a post's ID. Every list has a bulk delete that checks the policy's `delete` for each selected record.
 
 ## What Halogen doesn't do yet
 

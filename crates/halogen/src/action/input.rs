@@ -1,0 +1,151 @@
+use std::marker::PhantomData;
+
+use laravel::validation::InvalidInput;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value};
+
+use crate::ModelColumn;
+
+/// What an action's modal collects, which its `handle` receives. Derive it on a struct with named
+/// fields, beside serde's derives:
+///
+/// ```ignore
+/// #[derive(halogen::Input, Serialize, Deserialize)]
+/// pub struct PublishInput {
+///     pub published_at: Option<Timestamp>,
+/// }
+/// ```
+///
+/// The derive gives the struct a typed key per field, such as `PublishInput::published_at`, which
+/// the modal's fields take as their column: `DateTimePicker::new(PublishInput::published_at)`. The
+/// input is `Serialize` and `DeserializeOwned` so that a queued action can carry it. An action
+/// without a modal takes `()`.
+pub trait Input: Serialize + DeserializeOwned + Send + 'static {
+    /// Decodes the modal's validated values, which the derive does with [`decode_input`].
+    fn decode(values: Map<String, Value>) -> laravel::Result<Self>;
+}
+
+impl Input for () {
+    fn decode(_values: Map<String, Value>) -> laravel::Result<Self> {
+        Ok(())
+    }
+}
+
+/// A typed key of the input `S`, such as `PublishInput::published_at`, which `#[derive(halogen::Input)]`
+/// declares for each field, and which the fields of an action's modal take as their column.
+pub struct InputField<S, T> {
+    name: &'static str,
+    input: PhantomData<fn() -> (S, T)>,
+}
+
+impl<S, T> InputField<S, T> {
+    pub const fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            input: PhantomData,
+        }
+    }
+}
+
+impl<S, T> Clone for InputField<S, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<S, T> Copy for InputField<S, T> {}
+
+impl<S, T: 'static> ModelColumn<S> for InputField<S, T> {
+    type Value = T;
+
+    fn name(&self) -> &'static str {
+        self.name
+    }
+}
+
+/// How a field's value is brought to the value its type deserializes from, as a form field writes
+/// it: a number from a numeric string, which a select sends, for instance. `None` when the value is
+/// invalid for the field.
+pub type Normalize = fn(Value) -> Option<Value>;
+
+/// Decodes an input from the modal's validated `values`: each field in `fields` is normalized
+/// first, and a value that isn't valid for its field is that field's error, a `422`. The values are
+/// then deserialized into `I`, so the struct's serde attributes, such as `#[serde(default)]`,
+/// apply; a payload that still doesn't fit the struct is a `400`.
+pub fn decode_input<I: DeserializeOwned>(
+    mut values: Map<String, Value>,
+    fields: &[(&'static str, Normalize)],
+) -> laravel::Result<I> {
+    let mut errors = InvalidInput::new();
+    for &(name, normalize) in fields {
+        let Some(value) = values.remove(name) else {
+            continue;
+        };
+        match normalize(value) {
+            Some(value) => {
+                values.insert(name.to_owned(), value);
+            }
+            None => {
+                errors.add(name, format!("The {} field is invalid.", name.replace('_', " ")));
+            }
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors.into());
+    }
+    serde_json::from_value(Value::Object(values))
+        .map_err(|_| laravel::abort_with(400, "The action's input is invalid."))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde::Deserialize;
+    use serde_json::json;
+
+    use super::*;
+    use crate::form::FormValue;
+
+    #[derive(Debug, PartialEq, Deserialize)]
+    struct Assign {
+        user_id: i64,
+        #[serde(default)]
+        note: Option<String>,
+    }
+
+    fn values(value: Value) -> Map<String, Value> {
+        match value {
+            Value::Object(map) => map,
+            _ => unreachable!(),
+        }
+    }
+
+    const FIELDS: &[(&str, Normalize)] = &[("user_id", |value| {
+        serde_json::to_value(<i64 as FormValue>::decode(value)?).ok()
+    })];
+
+    #[test]
+    fn fields_decode_as_their_form_fields_write_them() {
+        let input: Assign = decode_input(values(json!({ "user_id": "7" })), FIELDS).unwrap();
+        assert_eq!(input, Assign { user_id: 7, note: None });
+    }
+
+    #[test]
+    fn an_invalid_field_is_a_field_error() {
+        let error = decode_input::<Assign>(values(json!({ "user_id": "seven" })), FIELDS).unwrap_err();
+        assert_eq!(error.status().as_u16(), 422);
+        assert_eq!(error.to_string(), "The user id field is invalid.");
+    }
+
+    #[test]
+    fn an_input_that_does_not_fit_the_struct_is_a_bad_request() {
+        let error = decode_input::<Assign>(values(json!({})), FIELDS).unwrap_err();
+        assert_eq!(error.status().as_u16(), 400);
+    }
+
+    #[test]
+    fn input_fields_are_typed_keys() {
+        const NOTE: InputField<Assign, Option<String>> = InputField::new("note");
+        assert_eq!(ModelColumn::<Assign>::name(&NOTE), "note");
+    }
+}

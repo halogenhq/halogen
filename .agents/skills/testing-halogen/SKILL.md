@@ -35,11 +35,14 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
 5. Committed scenarios live in `examples/demo/e2e/`, and each says at its top which data it expects:
    - `posts-table.mjs` covers the Posts table, on a fresh database seeded with `examples/demo/e2e/seed.sql` after `migrate:fresh --seed`. It deletes records, so reseed before running it again.
    - `reactivity.mjs` covers the field conditions of the Post form, after `migrate:fresh --seed`.
+   - `dependent-options.mjs` covers the Post form's subcategory, whose options follow the chosen category, on the create and edit pages, after `migrate:fresh --seed`.
    - `list-visits.mjs` covers the icon chunks, the table's partial reloads and cache-tag invalidation, after `migrate:fresh --seed`.
    - `passwords.mjs` covers the User form's password input across a server error and saves, after `migrate:fresh --seed`.
    - `responsive-grid.mjs` covers the Post form's responsive grid at widths on both sides of `md`, after `migrate:fresh --seed`.
    - `conflict-merge.mjs` covers stale saves of the User form from two sessions: the silent merge and the conflict dialog, after `migrate:fresh --seed`.
    - `accessibility.mjs` runs axe-core (from `packages/react/node_modules`) on the login, list, create, edit and View pages in light and dark mode, and covers the skip link, focus after visits, failed saves, dialogs and deletes, after `migrate:fresh --seed`.
+   - `field-behaviour.mjs` covers a category's slug following its name until edited, on the create and edit pages, and the Post form's disabled canonical URL with its hint, after `migrate:fresh --seed`.
+   - `action-modals.mjs` covers the posts' record actions: the row menu, the Change author modal with its relationship select, Publish's confirming modal and the focus after each, after `migrate:fresh --seed`.
    - `locale.mjs` covers a Vietnamese browser: `<html lang dir>`, the Vietnamese pages and the demo's `vi` toast override, and a visit after switching to English, after `migrate:fresh --seed`. It creates an announcement, so run it after `table-defaults.mjs`.
 
    Run one with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/<name>.mjs`.

@@ -3,8 +3,9 @@ use std::sync::Arc;
 
 use laravel::inertia::{self, Page, Prop, props};
 use laravel::prelude::*;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
+use crate::form::FieldAccess;
 use crate::http::PanelUser;
 use crate::resource::key_segment;
 use crate::schema::{self, Operation, Status};
@@ -23,12 +24,19 @@ pub async fn index<U: PanelUser>(
             related.push((column, resource));
         }
     }
-    let schema = resource.index_schema(&user, &related).await?;
+    // The list carries the form as the create page shows it, so that visiting that page doesn't
+    // send the schema again, and no field that the user may not see.
+    let schema = schema::Resource {
+        form: resource.form_for(&user).await?.0,
+        ..resource.index_schema(&user, &related).await?
+    };
     let query = TableQuery::parse(request.uri().query().unwrap_or_default()).with_default_sort(&schema.table);
     let IndexRecords {
         records,
         can,
         record_urls,
+        record_actions,
+        bulk_actions,
     } = resource.index(&user, query.clone()).await?;
     Ok(inertia::render(
         "Halogen/Resources/Index",
@@ -37,6 +45,8 @@ pub async fn index<U: PanelUser>(
             records => records,
             can => can,
             recordUrls => record_urls,
+            recordActions => record_actions,
+            bulkActions => bulk_actions,
             query => query,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
         },
@@ -53,8 +63,8 @@ pub async fn create<U: PanelUser>(
     if !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
-    let schema = schema_prop(&resource.schema())?;
-    Ok(inertia::render("Halogen/Resources/Create", props! { resource => schema }).without_ssr())
+    let (schema, _) = form_schema(&**resource, &user).await?;
+    Ok(inertia::render("Halogen/Resources/Create", props! { resource => schema_prop(&schema)? }).without_ssr())
 }
 
 /// The query string of a create: `_another=1` returns to a blank create form, as "Create & create
@@ -87,47 +97,86 @@ pub async fn store<U: PanelUser>(
 }
 
 /// The View page: the record's form, read-only, under the policy's `view`, or its `update` when the
-/// resource declares no `view`.
+/// resource declares no `view`, with `EditAction` in its header.
 pub async fn show<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let FormRecord { record, can } = resource.view_record(&user, &key).await?;
-    let schema = resource.schema();
-    let option_labels = option_labels(&panel, &user, &**resource, &schema, &record, Operation::View).await?;
-    Ok(inertia::render(
-        "Halogen/Resources/View",
-        props! {
-            resource => schema_prop(&schema)?,
-            record => record,
-            optionLabels => option_labels,
-            can => json!({ "update": can.contains(&"update"), "delete": can.contains(&"delete") }),
-        },
-    )
-    .without_ssr())
+    let record = resource.view_record(&user, &key).await?;
+    record_page(&panel, &user, &**resource, record, Operation::View).await
 }
 
+/// The edit page, under the policy's `update`, with `DeleteAction` in its header.
 pub async fn edit<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let FormRecord { record, can } = resource.edit_record(&user, &key).await?;
-    let schema = resource.schema();
-    let option_labels = option_labels(&panel, &user, &**resource, &schema, &record, Operation::Edit).await?;
+    let record = resource.edit_record(&user, &key).await?;
+    record_page(&panel, &user, &**resource, record, Operation::Edit).await
+}
+
+/// The edit or View page of `record`: its form as the user may see it, the record without the
+/// fields they may not see, the labels of its relationship selects' records, and its header's
+/// actions with what each is on the record.
+async fn record_page<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    record: FormRecord,
+    operation: Operation,
+) -> laravel::Result<Page> {
+    let FormRecord {
+        mut record,
+        header_actions,
+        action_states,
+        ..
+    } = record;
+    let (schema, access) = form_schema(resource, user).await?;
+    hide_fields(&access, &mut record);
+    let option_labels = option_labels(panel, user, resource, &schema, &record, operation).await?;
+    let component = match operation {
+        Operation::View => "Halogen/Resources/View",
+        _ => "Halogen/Resources/Edit",
+    };
     Ok(inertia::render(
-        "Halogen/Resources/Edit",
+        component,
         props! {
             resource => schema_prop(&schema)?,
             record => record,
             optionLabels => option_labels,
-            can => json!({ "delete": can.contains(&"delete") }),
+            headerActions => header_actions,
+            actionStates => action_states,
         },
     )
     .without_ssr())
+}
+
+/// The resource's schema, with its form and its table's actions as `user` may see them, and what
+/// they may do with its fields.
+async fn form_schema<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+) -> laravel::Result<(schema::Resource, FieldAccess)> {
+    let (form, access) = resource.form_for(user).await?;
+    let actions = resource.table_actions_for(user).await?;
+    let mut schema = schema::Resource {
+        form,
+        ..resource.schema()
+    };
+    schema.table.record_actions = actions.record_actions;
+    schema.table.toolbar_actions = actions.toolbar_actions;
+    Ok((schema, access))
+}
+
+/// Leaves the values of the fields that the user may not see out of `record`.
+fn hide_fields(access: &FieldAccess, record: &mut Value) {
+    if let Value::Object(record) = record {
+        access.hide_in(record);
+    }
 }
 
 /// The resource's schema as a prop that the browser keeps. Its key changes with its content, so a
@@ -142,8 +191,8 @@ fn schema_prop(schema: &schema::Resource) -> laravel::Result<Prop> {
 }
 
 /// The labels of the related records that the record's relationship selects have chosen, keyed by
-/// field, so that `operation`'s page shows them before any search. A field the page hides, or whose
-/// related records the user may not see, has none.
+/// field, so that `operation`'s page shows them before any search. A field the page hides or leaves
+/// out, or whose related records the user may not see, has none.
 async fn option_labels<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
@@ -154,6 +203,10 @@ async fn option_labels<U: PanelUser>(
 ) -> laravel::Result<Map<String, Value>> {
     let mut labels = Map::new();
     for (field, _) in resource.relationships() {
+        // A field that the user may not see has no value in the record.
+        let Some(value) = record.get(field) else {
+            continue;
+        };
         let hidden = schema.form.components.iter().any(|component| {
             component.props.get("name").and_then(Value::as_str) == Some(field)
                 && component
@@ -168,10 +221,7 @@ async fn option_labels<U: PanelUser>(
         let Some(related) = panel.related(user, resource, field).await? else {
             continue;
         };
-        if let Some(option) = resource
-            .relationship_option(user, field, related, &record[field])
-            .await?
-        {
+        if let Some(option) = resource.relationship_option(user, field, related, value).await? {
             labels.insert(field.to_owned(), Value::String(option.label));
         }
     }
@@ -193,7 +243,8 @@ pub async fn update<U: PanelUser>(
     // version or location change, and any other status that isn't a page opens its error modal.
     let saved = match updated {
         Ok(Update::Saved(saved)) => Ok(saved),
-        Ok(Update::Conflict(conflict)) => {
+        Ok(Update::Conflict(mut conflict)) => {
+            resource.form_for(&user).await?.1.hide_in(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back());
         }
@@ -202,45 +253,6 @@ pub async fn update<U: PanelUser>(
     respond(saved, panel.trans("resources.saved", &[]), |saved| {
         saved_url(&panel, &slug, &saved)
     })
-}
-
-/// Deletes the record, then goes to the list: with the search, filters and page that it had when
-/// the delete came from it, as the bulk delete keeps them, and without them from any other page,
-/// such as the deleted record's own.
-pub async fn destroy<U: PanelUser>(
-    panel: Inject<Panel<U>>,
-    Authenticated(user): Authenticated<U>,
-    Params((slug, key)): Params<(String, String)>,
-    request: Request,
-) -> laravel::Result<Redirect> {
-    let destroyed = panel
-        .find(&slug)?
-        .destroy(&user, &key, panel.database_transactions)
-        .await;
-    respond(destroyed, panel.trans("resources.deleted", &[]), |()| {
-        let list = panel.url(&format!("/{slug}"));
-        match request.header("referer").and_then(|referer| list_query(referer, &list)) {
-            Some(query) => format!("{list}?{query}"),
-            None => list,
-        }
-    })
-}
-
-/// The query string of `referer` when it is the list at `list`, ignoring the origin, which the
-/// application's URL may not share with the request's. The redirect rebuilds the URL from `list`,
-/// so a forged `Referer` can't lead elsewhere.
-fn list_query<'a>(referer: &'a str, list: &str) -> Option<&'a str> {
-    let (path, query) = path_and_query(referer).split_once('?')?;
-    (path == path_and_query(list) && !query.is_empty()).then_some(query)
-}
-
-/// A URL's path and query, without its scheme, host and fragment.
-fn path_and_query(url: &str) -> &str {
-    let url = url.split_once('#').map_or(url, |(url, _)| url);
-    match url.split_once("://") {
-        Some((_, rest)) => rest.find(['/', '?']).map_or("", |start| &rest[start..]),
-        None => url,
-    }
 }
 
 /// Where a saved record's page goes, as Filament's create and edit pages do: to the record's edit
@@ -276,30 +288,5 @@ fn respond<T>(result: laravel::Result<T>, message: String, to: impl FnOnce(T) ->
             Ok(Redirect::back())
         }
         Err(error) => Err(error),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_delete_keeps_the_query_of_the_list_it_came_from() {
-        let list = "http://localhost/admin/posts";
-        assert_eq!(list_query("http://localhost/admin/posts?page=2", list), Some("page=2"));
-        assert_eq!(
-            list_query("https://app.test/admin/posts?search=a#top", list),
-            Some("search=a")
-        );
-        assert_eq!(list_query("/admin/posts?search=a", list), Some("search=a"));
-        for referer in [
-            "http://localhost/admin/posts",
-            "http://localhost/admin/posts?",
-            "http://localhost/admin/posts/1/edit?tab=2",
-            "http://localhost/admin/posts-archive?page=2",
-            "http://localhost?admin/posts",
-        ] {
-            assert_eq!(list_query(referer, list), None, "{referer}");
-        }
     }
 }

@@ -145,7 +145,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -173,7 +199,26 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
+
+/**
+ * Where a field takes its value from while the user hasn't edited it: another field's value, as
+ * `using` turns it into this one's.
+ */
+export type DeriveFrom = {
+/**
+ * The field whose value this one follows.
+ */
+field: string, using: Derive, };
+
+/**
+ * How a field's value follows another's, in the browser.
+ */
+export type Derive = "slug" | "copy" | "lowercase";
 
 /**
  * A value that follows the width of the screen. Each value holds from its breakpoint up, until the
@@ -184,6 +229,18 @@ disabledWhen?: Expr | null, };
  * keeps one column on phones.
  */
 export type Breakpoints<T> = { default?: T, sm?: T, md?: T, lg?: T, xl?: T, };
+
+/**
+ * One of Tailwind's breakpoints, from which something holds: `sm` (40rem), `md` (48rem), `lg`
+ * (64rem) or `xl` (80rem).
+ */
+export type Breakpoint = "sm" | "md" | "lg" | "xl";
+
+/**
+ * How a column's header and cells align their content: at the start of the line, which is the
+ * default, in its center, or at its end, as numbers do.
+ */
+export type Alignment = "start" | "center" | "end";
 
 /**
  * How many grid columns a component spans: a number, or `"full"` for every column.
@@ -237,6 +294,14 @@ prefix?: string | null,
  */
 suffix?: string | null,
 /**
+ * An icon shown before the input, after the prefix.
+ */
+prefixIcon?: Icon | null,
+/**
+ * An icon shown after the input, before the suffix.
+ */
+suffixIcon?: Icon | null,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string, label: string,
@@ -247,7 +312,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -275,7 +366,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 export type TextInputType = "email" | "number" | "password";
 
@@ -311,7 +406,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -339,7 +460,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * A choice among options, or among the records of a related model.
@@ -362,6 +487,11 @@ searchable?: boolean,
  */
 multiple?: boolean, relationship?: Relationship | null,
 /**
+ * The field whose value the options depend on, which the renderer loads them for from the
+ * field-options endpoint.
+ */
+optionsFrom?: string | null,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string, label: string,
@@ -372,7 +502,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -400,7 +556,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * One option of a [`Select`]. The value is the text the browser sends for it.
@@ -451,7 +611,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -479,7 +665,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * A date and time input, which a date picker is too. The wire carries an instant as an RFC 3339
@@ -500,6 +690,15 @@ minDate?: string | null,
  */
 maxDate?: string | null,
 /**
+ * Whether the input picks hours and minutes only, without seconds.
+ */
+withoutSeconds?: boolean,
+/**
+ * The IANA time zone, such as `Asia/Ho_Chi_Minh`, that the input shows an instant in, rather
+ * than the browser's. The wire still carries the instant in UTC.
+ */
+timezone?: string | null, prefixIcon?: Icon | null, suffixIcon?: Icon | null,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string, label: string,
@@ -510,7 +709,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -538,7 +763,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * A checkbox with its label beside it.
@@ -559,7 +788,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -587,7 +842,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * A choice of one option among radio buttons, all shown at once.
@@ -626,7 +885,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -654,7 +939,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * A field that shows nothing and writes its value: the record's own on the edit page, or its
@@ -673,7 +962,33 @@ required: boolean,
 /**
  * The one page that requires a value, when only one does, such as a password required on create.
  */
-requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>, placeholder?: string | null, helperText?: string | null,
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -701,7 +1016,11 @@ requiredWhen?: Expr | null,
 /**
  * Disables the field while the condition holds. A disabled field submits nothing.
  */
-disabledWhen?: Expr | null, };
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * Read-only text under a label, which writes nothing. The record carries its value under its
@@ -789,7 +1108,12 @@ defaultSort?: DefaultSort | null,
 /**
  * Whether the create page offers "Create & create another".
  */
-createAnother?: boolean, };
+createAnother?: boolean,
+/**
+ * Whether the table can be searched: it has a column to search in. Otherwise the page shows no
+ * search input.
+ */
+searchable?: boolean, };
 
 /**
  * How a page refreshes what it shows when records change: by default it offers a refresh, and
@@ -809,13 +1133,17 @@ export type DefaultSort = { column: string, descending: boolean, };
  * The model is open so that plugins can add columns. Halogen's own are a [`BuiltinColumn`], with
  * typed props, which converts into this.
  */
-export type Column = { component: string, name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+export type Column = { component: string, name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * The props of every column that the table lays out, as [`ColumnBase`] describes them.
+ */
+toggledHiddenByDefault?: boolean, alignment?: Alignment | null, width?: string | null, visibleFrom?: Breakpoint | null, headerTooltip?: string | null, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 /**
  * A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
  * carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn;
+export type BuiltinColumn = { "component": "TextColumn" } & TextColumn | { "component": "IconColumn" } & IconColumn | { "component": "ImageColumn" } & ImageColumn;
 
 /**
  * The props every built-in column has.
@@ -824,7 +1152,27 @@ export type ColumnBase = {
 /**
  * The column the cell shows, which is also the record's key.
  */
-name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean, };
+name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
 
 /**
  * The color of the cells whose value is `value`, the column's value as the record carries it.
@@ -832,7 +1180,13 @@ name: string, label: string, sortable: boolean, searchable: boolean, toggleable:
 export type ValueColor = { value: JsonValue, color: Color, };
 
 /**
- * A column that shows its value as text, or as a badge, and a timestamp as a date.
+ * The text shown for the cells whose value is `value`, the column's value as the record carries it.
+ */
+export type ValueLabel = { value: JsonValue, label: string, };
+
+/**
+ * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
+ * timestamp as a date. A list shows its items, separated by commas or one per line.
  */
 export type TextColumn = {
 /**
@@ -856,9 +1210,81 @@ color?: Color | null, colors?: Array<ValueColor>,
  */
 format?: DateFormat | null,
 /**
+ * Shows a number in the viewer's locale, or an amount of money in a currency.
+ */
+numeric?: NumberFormat | null,
+/**
+ * Text before the value, such as a currency sign.
+ */
+prefix?: string | null,
+/**
+ * Text after the value, such as a unit.
+ */
+suffix?: string | null,
+/**
+ * The text shown for each value, in place of the value.
+ */
+labels?: Array<ValueLabel>,
+/**
+ * The text shown, muted, for a missing value.
+ */
+placeholder?: string | null,
+/**
+ * The value shown for a missing value, formatted as any other.
+ */
+default?: JsonValue | null,
+/**
+ * The record's attribute shown, smaller, below the value.
+ */
+description?: string | null,
+/**
+ * An icon before the value.
+ */
+icon?: Icon | null,
+/**
+ * Whether long text wraps onto more lines, rather than staying on one.
+ */
+wrap?: boolean,
+/**
+ * How many lines wrapped text shows before it is cut.
+ */
+lineClamp?: number | null,
+/**
+ * Whether a list shows one item per line, rather than separated by commas.
+ */
+list?: boolean,
+/**
+ * How many items of a list show, followed by how many more there are.
+ */
+limitList?: number | null,
+/**
+ * Text shown on hover or focus of a cell.
+ */
+tooltip?: string | null,
+/**
  * The column the cell shows, which is also the record's key.
  */
-name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean, };
+name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
 
 /**
  * How a [`TextColumn`] shows a timestamp or a date.
@@ -867,6 +1293,20 @@ name: string, label: string, sortable: boolean, searchable: boolean, toggleable:
  * `civil::Date` and Halogen's `DateTime` bound by their full paths.
  */
 export type DateFormat = "date" | "dateTime" | "time" | "since";
+
+/**
+ * How a [`TextColumn`] shows a number, with the browser's `Intl.NumberFormat`.
+ */
+export type NumberFormat = {
+/**
+ * How many digits follow the decimal separator. It defaults to the locale's, or to the
+ * currency's for money.
+ */
+decimalPlaces?: number | null,
+/**
+ * The ISO 4217 code of the currency of an amount of money, as in `"EUR"`.
+ */
+currency?: string | null, };
 
 /**
  * A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
@@ -896,12 +1336,90 @@ falseColor?: Color | null, icons?: Array<ValueIcon>, colors?: Array<ValueColor>,
 /**
  * The column the cell shows, which is also the record's key.
  */
-name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean, };
+name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
 
 /**
  * The icon of the cells whose value is `value`, the column's value as the record carries it.
  */
 export type ValueIcon = { value: JsonValue, icon: Icon, };
+
+/**
+ * A column that shows the image at its value's URL, or a stack of the images of a list of URLs.
+ * Each image has `alt` as its text alternative, or is `decorative` and has none.
+ */
+export type ImageColumn = {
+/**
+ * The text alternative of each image.
+ */
+alt?: string | null,
+/**
+ * Whether the images are decorative, with an empty `alt`, so assistive technology skips them.
+ */
+decorative?: boolean,
+/**
+ * Whether the images are cropped to circles.
+ */
+circular?: boolean,
+/**
+ * The height of each image, in CSS pixels. It defaults to 40.
+ */
+size?: number | null,
+/**
+ * The URL of the image shown for a missing value.
+ */
+defaultUrl?: string | null,
+/**
+ * Whether the images of a list overlap.
+ */
+stacked?: boolean,
+/**
+ * How many images of a list show, followed by how many more there are.
+ */
+limit?: number | null,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
 
 /**
  * A table filter, read from `filter[name]=value`. `component` names the renderer, for example
@@ -910,9 +1428,20 @@ export type ValueIcon = { value: JsonValue, icon: Icon, };
 export type Filter = { component: string, name: string, label: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 /**
- * An action a user can run, on a record, on the selected records or on a page.
+ * An action a user can run, on a record, on the selected records or on a page. `name` is its wire
+ * ID, which the server derives from the action's type, such as `publish-selected` for
+ * `PublishSelected`.
  */
-export type Action = { name: string, label: string, icon?: Icon | null, color?: string | null, requiresConfirmation: boolean,
+export type Action = { name: string, label: string, icon?: Icon | null, color?: Color | null,
+/**
+ * How the trigger shows, when not as its place shows actions: a link in a table's rows, a
+ * button in a page's header, an item in a group's menu.
+ */
+view?: ActionView | null,
+/**
+ * The trigger's tooltip. An icon button shows its label there unless this sets another.
+ */
+tooltip?: string | null, requiresConfirmation: boolean,
 /**
  * The components of the modal that collects the action's input before it runs.
  */
@@ -920,9 +1449,48 @@ schema?: Array<Component> | null,
 /**
  * The page the action opens instead of running on the server.
  */
-url?: string | null, modalHeading?: string | null, modalDescription?: string | null, modalSubmitActionLabel?: string | null,
+url?: string | null,
+/**
+ * Whether the action's URL opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * The modal's heading, which defaults to the action's label.
+ */
+modalHeading?: string | null,
+/**
+ * The text under the heading, which a confirmation defaults to asking whether to go on.
+ */
+modalDescription?: string | null,
+/**
+ * The label of the button that runs the action: "Confirm" for a confirmation, "Submit" otherwise.
+ */
+modalSubmitActionLabel?: string | null,
+/**
+ * The icon beside the heading, which a confirmation defaults to a warning sign.
+ */
+modalIcon?: Icon | null,
+/**
+ * How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
+ * fields.
+ */
+modalWidth?: ModalWidth | null,
+/**
+ * Whether the modal slides over from the side of the page, rather than opening in its middle.
+ */
+slideOver?: boolean,
+/**
+ * Whether the action shows its page, such as the record's View page, in a modal over the current
+ * page instead of going to it.
+ */
+inModal?: boolean,
+/**
+ * Whether a bulk action clears the selection once it has run.
+ */
+deselectRecordsAfterCompletion?: boolean,
 /**
  * Whether the action runs on the queue, reporting its progress, rather than during the request.
+ * Always false in v1, which runs every action during the request.
  */
 queued?: boolean,
 /**
@@ -931,14 +1499,59 @@ queued?: boolean,
 keyBindings?: Array<string>, };
 
 /**
- * Actions shown together in one dropdown menu.
+ * How an action's trigger shows, as Filament's `button()`, `link()` and `iconButton()` set it.
  */
-export type ActionGroup = { group: Array<Action>, };
+export type ActionView = "button" | "link" | "iconButton";
+
+/**
+ * The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
+ * `EditAction` and `ViewAction` lead to a record's pages, `DeleteAction` deletes a record, and
+ * `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. Any other
+ * action's name is the host's, which the renderer can't know, and which can't be one of these.
+ */
+export type BuiltinActionName = "edit" | "view" | "delete";
+
+/**
+ * How wide a modal is at most, by Tailwind's names for the sizes, as Filament's `Width` names them.
+ */
+export type ModalWidth = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | "6xl" | "7xl" | "full";
+
+/**
+ * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
+ * actions a button, unless `view` sets another.
+ */
+export type ActionGroup = { group: Array<Action>,
+/**
+ * The trigger's label, which defaults to "Open actions", or for bulk actions "Bulk actions".
+ */
+label?: string | null,
+/**
+ * The trigger's icon, which defaults to an ellipsis on an icon button.
+ */
+icon?: Icon | null, color?: Color | null, view?: ActionView | null, tooltip?: string | null, };
 
 /**
  * An entry of a list of actions: an action, or a group of them.
  */
 export type ActionItem = Action | ActionGroup;
+
+/**
+ * What an action is on one record, which the page receives per record beside the schema. A record
+ * that hides an action has no state for it.
+ */
+export type RecordActionState = {
+/**
+ * Whether the record shows the action disabled.
+ */
+disabled?: boolean,
+/**
+ * Why the action is disabled, such as the policy's denial.
+ */
+tooltip?: string | null,
+/**
+ * The page that a URL action opens for the record.
+ */
+url?: string | null, };
 
 /**
  * A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and
