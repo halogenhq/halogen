@@ -16,6 +16,7 @@ pub struct Panel<U> {
     pub(crate) brand_name: &'static str,
     pub(crate) login: bool,
     pub(crate) encrypt_history: bool,
+    pub(crate) database_transactions: bool,
     pub(crate) access: BoxAbility<U>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
 }
@@ -33,6 +34,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             brand_name: "Admin",
             login: true,
             encrypt_history: true,
+            database_transactions: false,
             access: BoxAbility::new(access),
             resources: Vec::new(),
         }
@@ -65,6 +67,17 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Wraps each write in a database transaction on the model's connection: the policy check,
+    /// the validation, the resource's `before_*` and `after_*` hooks, and the write with the
+    /// model's hooks, so that an error in any of them, such as a failing `after_save`, rolls the
+    /// write back. A resource overrides it with `#[halogen::resource(.., database_transactions = false)]`.
+    ///
+    /// A model event's listeners still run after the commit, unless marked `#[listener(at_dispatch)]`.
+    pub fn database_transactions(mut self) -> Self {
+        self.database_transactions = true;
+        self
+    }
+
     pub fn resource(mut self, resource: impl Resource<U>) -> Self {
         self.resources.push(Arc::new(resource));
         self
@@ -81,21 +94,21 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .ok_or_else(|| laravel::abort(404))
     }
 
-    /// Whether `user` may see the related records of the relationship select on `field`: the
-    /// panel has a resource for the related model, whose policy allows them to `view_any`. `None`
-    /// when `field` isn't a relationship select of `resource`.
-    pub(crate) async fn can_view_related(
+    /// The resource of the related model of `resource`'s relationship on `field`, when the panel
+    /// has one whose policy allows `user` to `view_any`. None otherwise, and when `field` isn't a
+    /// relationship of `resource`.
+    pub(crate) async fn related(
         &self,
         user: &U,
         resource: &dyn Resource<U>,
         field: &str,
-    ) -> laravel::Result<Option<bool>> {
-        let Some((_, related)) = resource.relationships().into_iter().find(|(name, _)| *name == field) else {
+    ) -> laravel::Result<Option<&dyn Resource<U>>> {
+        let Some((_, model)) = resource.relationships().into_iter().find(|(name, _)| *name == field) else {
             return Ok(None);
         };
-        match self.resources.iter().find(|r| r.model() == related) {
-            Some(related) => Ok(Some(related.can_view_any(user).await?)),
-            None => Ok(Some(false)),
+        match self.resources.iter().find(|r| r.model() == model) {
+            Some(related) if related.can_view_any(user).await? => Ok(Some(&**related)),
+            _ => Ok(None),
         }
     }
 }
@@ -130,6 +143,7 @@ impl<U> Clone for Panel<U> {
             brand_name: self.brand_name,
             login: self.login,
             encrypt_history: self.encrypt_history,
+            database_transactions: self.database_transactions,
             access: self.access.clone(),
             resources: self.resources.clone(),
         }

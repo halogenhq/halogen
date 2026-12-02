@@ -1,7 +1,7 @@
 use proc_macro2::{Span, TokenStream};
 use syn::meta::ParseNestedMeta;
 use syn::parse::Parser;
-use syn::{Expr, ExprLit, Lit, LitStr, Path};
+use syn::{Expr, ExprLit, Lit, LitBool, LitStr, Path};
 
 /// The arguments of `#[halogen::resource(..)]`.
 pub struct Args {
@@ -17,6 +17,10 @@ pub struct Args {
     pub record_title_attribute: Option<LitStr>,
     /// Sends the pages whole records rather than the attributes they show.
     pub without_projection: bool,
+    /// The policy has a `view` method, which authorizes the View page. Without it, `update` does.
+    pub view: bool,
+    /// Overrides the panel's `database_transactions()` for this resource's writes.
+    pub database_transactions: Option<bool>,
 }
 
 const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPolicy)]`";
@@ -33,6 +37,7 @@ impl Args {
             ("navigation_label", None),
             ("record_title_attribute", None),
         ];
+        let mut bools: [(&str, Option<LitBool>); 2] = [("view", None), ("database_transactions", None)];
 
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             let set = |slot: &mut Option<Path>, meta: &ParseNestedMeta| -> syn::Result<()> {
@@ -84,9 +89,23 @@ impl Args {
                     return Ok(());
                 }
             }
+            for (name, slot) in &mut bools {
+                if meta.path.is_ident(name) {
+                    if slot.is_some() {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    *slot = Some(
+                        meta.value()?
+                            .parse()
+                            .map_err(|_| meta.error(format!("`{name}` takes `true` or `false`")))?,
+                    );
+                    return Ok(());
+                }
+            }
             Err(meta.error(
                 "unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, \
-                 `navigation_label`, `navigation_icon`, `record_title_attribute` or `without_projection`",
+                 `navigation_label`, `navigation_icon`, `record_title_attribute`, `without_projection`, `view` or \
+                 `database_transactions`",
             ))
         });
         parser.parse2(tokens)?;
@@ -99,6 +118,7 @@ impl Args {
             navigation_label,
             record_title_attribute,
         ] = strings.map(|(_, value)| value);
+        let [view, database_transactions] = bools.map(|(_, value)| value.map(|value| value.value));
         Ok(Self {
             model: model.ok_or_else(|| missing("model"))?,
             policy: policy.ok_or_else(|| missing("policy"))?,
@@ -110,6 +130,8 @@ impl Args {
             navigation_icon,
             record_title_attribute,
             without_projection,
+            view: view.unwrap_or(false),
+            database_transactions,
         })
     }
 }

@@ -46,6 +46,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route.get("/{resource}/create", resources::create::<U>);
                 route.post("/{resource}", resources::store::<U>);
                 route.post("/{resource}/bulk-deletions", bulk_deletions::store::<U>);
+                route.get("/{resource}/{key}", resources::show::<U>);
                 route.get("/{resource}/{key}/edit", resources::edit::<U>);
                 route.patch("/{resource}/{key}", resources::update::<U>);
                 route.delete("/{resource}/{key}", resources::destroy::<U>);

@@ -18,9 +18,17 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// A model managed by a panel, which `#[halogen::resource]` implements.
 ///
 /// Every method that reads or writes records checks the policy: `view_any` for `index` and
-/// `matching_keys`, `create` for `store`, `update` for `show` (which backs the edit page) and
-/// `update`, and `delete` for `destroy` and for each record of `destroy_many`. The relationship
-/// methods read the related models' records, which the panel authorizes with those models' resources.
+/// `matching_keys`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
+/// `view_record`, `update` for `edit_record` and `update`, and `delete` for `destroy` and for each
+/// record of `destroy_many`. The relationship methods read the related models' records through
+/// those models' resources, which the panel authorizes.
+///
+/// Every method that reads records reads only those of the resource's query scope, its optional
+/// `query` function: a key outside it is a `404`, as a key that no record has.
+///
+/// The writes take whether the panel wraps them in a database transaction, as
+/// [`Panel::database_transactions`](crate::Panel::database_transactions) sets it. A resource may
+/// override it.
 ///
 /// The pages receive a projection of each record rather than the whole model: a row struct that
 /// `#[halogen::resource]` generates, of the attributes that [`index_attributes`] and
@@ -39,45 +47,90 @@ pub trait Resource<U>: Send + Sync + 'static {
     fn relationships(&self) -> Vec<(&'static str, TypeId)>;
 
     /// The options of the relationship select on `field`: at most
-    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) related records whose title
-    /// contains `search`, ordered by title. None when `field` isn't a relationship select.
+    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of the records of `related`, the related
+    /// model's resource, whose title contains `search`, ordered by title. None when `field` isn't a
+    /// relationship select.
     fn relationship_options<'a>(
         &'a self,
+        user: &'a U,
         field: &'a str,
+        related: &'a dyn Resource<U>,
         search: Option<&'a str>,
     ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
 
-    /// The option of the related record whose key is `value`, the value of the relationship select
-    /// on `field`. None when there is no such record.
+    /// The option of the record of `related` whose key is `value`, the value of the relationship
+    /// select on `field`. None when there is no such record.
     fn relationship_option<'a>(
         &'a self,
+        user: &'a U,
         field: &'a str,
+        related: &'a dyn Resource<U>,
         value: &'a Value,
+    ) -> BoxFuture<'a, Option<schema::SelectOption>>;
+
+    /// This resource's records as the options of another resource's relationship: at most `limit`
+    /// of those in the user's query scope whose `title` column contains `search`, ordered by it,
+    /// each labelled by it. `title` is a column of this resource's model.
+    fn record_options<'a>(
+        &'a self,
+        user: &'a U,
+        title: &'static str,
+        search: Option<&'a str>,
+        limit: u64,
+    ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
+
+    /// The option, labelled by its `title` column, of the record in the user's query scope whose
+    /// key is `key`. None when there is no such record.
+    fn record_option<'a>(
+        &'a self,
+        user: &'a U,
+        title: &'static str,
+        key: &'a Value,
     ) -> BoxFuture<'a, Option<schema::SelectOption>>;
 
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
-    /// The schema of the list page. A relationship filter whose column is in `related`, the
-    /// relationships whose records the user may see, offers those records; any other offers none.
-    fn index_schema<'a>(&'a self, related: &'a [&'a str]) -> BoxFuture<'a, schema::Resource>;
+    /// The schema of the list page. A relationship filter whose column is in `related`, with the
+    /// related model's resource, offers the records of that resource that the user may see; any
+    /// other offers none.
+    fn index_schema<'a>(
+        &'a self,
+        user: &'a U,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, schema::Resource>;
     fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, IndexRecords>;
 
     /// The route keys of the records that the query's search and filters match, at most `limit`
     /// of them, in key order. The sort and page are ignored.
     fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
-    fn show<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, EditRecord>;
-    fn store<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, SavedRecord>;
-    fn update<'a>(&'a self, user: &'a U, key: &'a str, input: Map<String, Value>) -> BoxFuture<'a, SavedRecord>;
-    fn destroy<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()>;
 
-    /// Deletes the records one by one, so that each gets its own policy check, hooks and events.
-    /// Returns how many were deleted: invalid keys, missing records, records the policy denies and
-    /// records whose delete fails are skipped.
-    fn destroy_many<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, u64>;
+    /// The record of the View page, which shows the form read-only.
+    fn view_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
+    /// The record of the edit page.
+    fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
+    fn store<'a>(
+        &'a self,
+        user: &'a U,
+        input: Map<String, Value>,
+        database_transactions: bool,
+    ) -> BoxFuture<'a, SavedRecord>;
+    fn update<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        input: Map<String, Value>,
+        database_transactions: bool,
+    ) -> BoxFuture<'a, SavedRecord>;
+    fn destroy<'a>(&'a self, user: &'a U, key: &'a str, database_transactions: bool) -> BoxFuture<'a, ()>;
+
+    /// Deletes the records one by one, so that each gets its own policy check, hooks, events and
+    /// transaction. Returns how many were deleted: invalid keys, missing records, records the
+    /// policy denies and records whose delete fails are skipped.
+    fn destroy_many<'a>(&'a self, user: &'a U, keys: &'a [String], database_transactions: bool) -> BoxFuture<'a, u64>;
 }
 
-/// What a user may do to a record, by the names the pages use: `update` and `delete`, when the
-/// policy allows them.
+/// What a user may do to a record, by the names the pages use: `view`, `update` and `delete`, when
+/// the policy allows them.
 pub type Abilities = Vec<&'static str>;
 
 /// A page of the list, which [`Resource::index`] returns.
@@ -89,9 +142,10 @@ pub struct IndexRecords {
     pub can: BTreeMap<String, Abilities>,
 }
 
-/// The record of the edit page, which [`Resource::show`] returns.
+/// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]
+/// return.
 #[derive(Debug, Clone, PartialEq)]
-pub struct EditRecord {
+pub struct FormRecord {
     /// The record, projected.
     pub record: Value,
     /// What the user may do to the record.
@@ -114,8 +168,8 @@ pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
     unique(record_keys(schema).chain(columns))
 }
 
-/// The attributes that the edit page receives of the record: its route key, its title, and the
-/// form's fields other than passwords, whose inputs start blank. The form's entries add their own
+/// The attributes that the edit and View pages receive of the record: its route key, its title, and
+/// the form's fields other than passwords, whose inputs start blank. The form's entries add their own
 /// values to it (see [`Form::entry_states`](crate::form::Form::entry_states)).
 pub fn edit_attributes(schema: &schema::Resource) -> Vec<String> {
     let mut fields = Vec::new();

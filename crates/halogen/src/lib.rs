@@ -19,7 +19,7 @@ pub use model_column::{Boolean, DateTime, ModelColumn, Numeric, Searchable, Tern
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
-    Abilities, BoxFuture, EditRecord, IndexRecords, Labels, Resource, SavedRecord, TableQuery, decode_key,
+    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Resource, SavedRecord, TableQuery, decode_key,
     edit_attributes, index_attributes, parse_key,
 };
 

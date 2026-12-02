@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::http::PanelUser;
 use crate::resource::key_segment;
 use crate::schema::{self, Operation, Status};
-use crate::{EditRecord, IndexRecords, Notification, Panel, Resource, SavedRecord, TableQuery};
+use crate::{FormRecord, IndexRecords, Notification, Panel, Resource, SavedRecord, TableQuery};
 
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
@@ -21,11 +21,11 @@ pub async fn index<U: PanelUser>(
     let IndexRecords { records, can } = resource.index(&user, query.clone()).await?;
     let mut related = Vec::new();
     for (column, _) in resource.relationships() {
-        if panel.can_view_related(&user, &*resource, column).await? == Some(true) {
-            related.push(column);
+        if let Some(resource) = panel.related(&user, &*resource, column).await? {
+            related.push((column, resource));
         }
     }
-    let schema = schema_prop(&resource.index_schema(&related).await?)?;
+    let schema = schema_prop(&resource.index_schema(&user, &related).await?)?;
     Ok(inertia::render(
         "Halogen/Resources/Index",
         props! {
@@ -58,8 +58,34 @@ pub async fn store<U: PanelUser>(
     Params(slug): Params<String>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Redirect> {
-    let stored = panel.find(&slug)?.store(&user, input).await;
+    let stored = panel
+        .find(&slug)?
+        .store(&user, input, panel.database_transactions)
+        .await;
     respond(stored, "Created.", |saved| saved_url(&panel, &slug, &saved))
+}
+
+/// The View page: the record's form, read-only, under the policy's `view`, or its `update` when the
+/// resource declares no `view`.
+pub async fn show<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, key)): Params<(String, String)>,
+) -> laravel::Result<Page> {
+    let resource = panel.find(&slug)?;
+    let FormRecord { record, can } = resource.view_record(&user, &key).await?;
+    let schema = resource.schema();
+    let option_labels = option_labels(&panel, &user, &**resource, &schema, &record, Operation::View).await?;
+    Ok(inertia::render(
+        "Halogen/Resources/View",
+        props! {
+            resource => schema_prop(&schema)?,
+            record => record,
+            optionLabels => option_labels,
+            can => json!({ "update": can.contains(&"update"), "delete": can.contains(&"delete") }),
+        },
+    )
+    .without_ssr())
 }
 
 pub async fn edit<U: PanelUser>(
@@ -68,9 +94,9 @@ pub async fn edit<U: PanelUser>(
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let EditRecord { record, can } = resource.show(&user, &key).await?;
+    let FormRecord { record, can } = resource.edit_record(&user, &key).await?;
     let schema = resource.schema();
-    let option_labels = option_labels(&panel, &user, &**resource, &schema, &record).await?;
+    let option_labels = option_labels(&panel, &user, &**resource, &schema, &record, Operation::Edit).await?;
     Ok(inertia::render(
         "Halogen/Resources/Edit",
         props! {
@@ -95,7 +121,7 @@ fn schema_prop(schema: &schema::Resource) -> laravel::Result<Prop> {
 }
 
 /// The labels of the related records that the record's relationship selects have chosen, keyed by
-/// field, so that the edit page shows them before any search. A field the edit page hides, or whose
+/// field, so that `operation`'s page shows them before any search. A field the page hides, or whose
 /// related records the user may not see, has none.
 async fn option_labels<U: PanelUser>(
     panel: &Panel<U>,
@@ -103,6 +129,7 @@ async fn option_labels<U: PanelUser>(
     resource: &dyn Resource<U>,
     schema: &schema::Resource,
     record: &Value,
+    operation: Operation,
 ) -> laravel::Result<Map<String, Value>> {
     let mut labels = Map::new();
     for (field, _) in resource.relationships() {
@@ -112,12 +139,18 @@ async fn option_labels<U: PanelUser>(
                     .props
                     .get("hiddenOn")
                     .and_then(Value::as_array)
-                    .is_some_and(|pages| pages.iter().any(|page| page == Operation::Edit.as_str()))
+                    .is_some_and(|pages| pages.iter().any(|page| page == operation.as_str()))
         });
-        if hidden || panel.can_view_related(user, resource, field).await? != Some(true) {
+        if hidden {
             continue;
         }
-        if let Some(option) = resource.relationship_option(field, &record[field]).await? {
+        let Some(related) = panel.related(user, resource, field).await? else {
+            continue;
+        };
+        if let Some(option) = resource
+            .relationship_option(user, field, related, &record[field])
+            .await?
+        {
             labels.insert(field.to_owned(), Value::String(option.label));
         }
     }
@@ -130,7 +163,10 @@ pub async fn update<U: PanelUser>(
     Params((slug, key)): Params<(String, String)>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Redirect> {
-    let updated = panel.find(&slug)?.update(&user, &key, input).await;
+    let updated = panel
+        .find(&slug)?
+        .update(&user, &key, input, panel.database_transactions)
+        .await;
     respond(updated, "Saved.", |saved| saved_url(&panel, &slug, &saved))
 }
 
@@ -139,29 +175,41 @@ pub async fn destroy<U: PanelUser>(
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Redirect> {
-    let destroyed = panel.find(&slug)?.destroy(&user, &key).await;
+    let destroyed = panel
+        .find(&slug)?
+        .destroy(&user, &key, panel.database_transactions)
+        .await;
     respond(destroyed, "Deleted.", |()| panel.url(&format!("/{slug}")))
 }
 
 /// Where a saved record's page goes, as Filament's create and edit pages do: to the record's edit
-/// page, at its key as saved, or to the list when the user may no longer edit it.
+/// page, at its key as saved, or to its View page when the user may no longer edit it but may view
+/// it, or else to the list.
 fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) -> String {
+    let key = key_segment(&saved.key);
     if saved.can.contains(&"update") {
-        panel.url(&format!("/{slug}/{}/edit", key_segment(&saved.key)))
+        panel.url(&format!("/{slug}/{key}/edit"))
+    } else if saved.can.contains(&"view") {
+        panel.url(&format!("/{slug}/{key}"))
     } else {
         panel.url(&format!("/{slug}"))
     }
 }
 
-/// A write redirects to the URL that `to` gives its result. A denied write shows a toast on the
-/// previous page rather than replacing it with an error page.
+/// A write redirects to the URL that `to` gives its result. A write that the policy denies, or that
+/// a resource hook halts with a client error such as `laravel::abort_with(409, "..")`, shows the
+/// error's message as a toast on the previous page rather than replacing it with an error page. A
+/// missing record stays a `404`, and invalid input a `422` with the fields' errors.
 fn respond<T>(result: laravel::Result<T>, message: &str, to: impl FnOnce(T) -> String) -> laravel::Result<Redirect> {
     match result {
         Ok(value) => {
             Notification::new(message).status(Status::Success).send()?;
             Ok(Redirect::to(to(value)))
         }
-        Err(error) if error.status() == StatusCode::FORBIDDEN => {
+        Err(error)
+            if error.status().is_client_error()
+                && ![StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY].contains(&error.status()) =>
+        {
             Notification::new(error.to_string()).status(Status::Danger).send()?;
             Ok(Redirect::back())
         }

@@ -17,6 +17,20 @@
 | T22.4 | **Stale-write protection (D24).** Edits carry a version token, and `update` rejects a stale save with a per-field merge instead of silently keeping the last write. See the notes below. Runs after T22.1, because it needs the transaction. | `crates/halogen-macros/src/{resource,args}.rs`, `crates/halogen/src/http/handlers/resources.rs`, `crates/halogen-schema/src/components/conflict.rs` (new), `packages/react/src/components/{resource-form,conflict-dialog}.tsx` (dialog new) | todo |
 | T22.5 | **Write events and the actor (D25).** Typed events dispatched inside the write transaction, and the actor in the request context. See the notes below. Runs after T22.1, because it needs the transaction. | `crates/halogen/src/events.rs` (new), `crates/halogen/src/lib.rs`, `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/http/middleware/authenticate.rs`, `crates/halogen/src/testing/events.rs` (new) | todo |
 
+**T22.1 notes**
+- **Finding: hooks and events inside `db::transaction`** (verified on laravel-rust 0.1.2, which the lock resolves):
+  - `db::transaction` runs the closure inside a task-local transaction frame (`REG/laravel-rust-database-0.1.2/src/db/transaction.rs:100`, `callbacks::scope`), and every query on the transaction's connection joins it, even one that doesn't go through `tx` (`LR/docs/database.md:763`).
+  - So the model's own write and its `Hooks` (`creating`, `updating`, ..), which run in the same task, join it, as do the `unique` and `exists` rules and the resource's hooks. The feature test `a_failing_after_save_rolls_the_write_back` shows it: the `updating` hook rewrites the slug, `after_save` fails, and the title and slug both roll back.
+  - Events dispatched inside the closure, model events included, wait for the outermost commit and are dropped on a rollback (`LR/docs/events.md:330`, `LR/docs/models.md:1588`). Only `#[listener(at_dispatch)]` listeners, or every listener of an `#[event(at_dispatch)]` event, run at dispatch inside the transaction and commit or roll back with it (`LR/docs/events.md:376-398`). T22.5 can rely on this.
+  - Only the transaction's connection joins. Halogen opens it on the model's connection (`Model::META.connection`, else the default), so a hook that writes to another connection, or queries from a `task::spawn`ed task (which fails inside a transaction), stays outside it.
+- **Shape:**
+  - `Panel::database_transactions()` is off by default, as Filament's. `#[halogen::resource(.., database_transactions = false)]` opts a resource out, and `= true` opts one in.
+  - The transaction wraps validate → `before_*` → write → `after_*` for creates and updates, and each delete, one transaction per record in a bulk delete. The policy check and the lookup run before it; T22.4's `lock_for_update` re-read goes inside.
+  - Hooks are `before_create(user)`, `after_create(record, user)`, `before_save(record, user)` and `after_save(record, user)`, returning `laravel::Result<()>`, sync or `async`. `before_save` sees the record as stored.
+  - An error halts the write. A client error other than `404` and `422`, such as `laravel::abort_with(409, "..")`, redirects back with its message as a danger toast, as a policy denial does. `InvalidInput` shows field errors; a server error stays an error page.
+  - Relationship options and filter options now come from the related model's resource (`Resource::record_options` and `record_option`), so they keep to its `query`. The `exists` rule of a relationship select still checks the whole related table; scoping it to the related resource is a follow-up.
+  - The list's `can` carries `view` (T22.2), so the table can link a row the user may view but not update to its View page.
+
 **T22.4 notes**
 - **The version token** is carried by the edit and View `record` (the `version` key reserved in R2.1, a field of the R2.4 row struct) and by inline-edit payloads (P26). It is:
   - an integer `version` column if the model has one;
