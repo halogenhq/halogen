@@ -41,12 +41,69 @@ macro_rules! columns {
     };
 }
 
-/// A column type that text fields such as `TextInput` and `Textarea` can edit. A `PasswordHash` is
-/// edited as a password: the form sends the plaintext, and the model's setter hashes it.
+/// A column type that `TextInput` can edit: text, a password hash or a number, or an `Option` of
+/// text or a number. The trait is sealed: Halogen knows how each one is typed, checked and written.
+#[diagnostic::on_unimplemented(
+    message = "a text input can't edit a column of type `{Self}`",
+    label = "this column isn't text or a number",
+    note = "`TextInput` takes a `String`, `PasswordHash`, `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of text or a number; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`"
+)]
+pub trait TextInputValue: sealed::Sealed {
+    /// Whether the column takes `null`, which an empty input then writes.
+    const NULLABLE: bool;
+
+    /// Whether the column holds a number, which the input asks for as one.
+    const NUMBER: bool;
+
+    /// Whether the column holds whole numbers only.
+    const INTEGER: bool;
+
+    /// Whether the column holds a password hash, which the input masks and never fills.
+    const PASSWORD: bool;
+}
+
+mod sealed {
+    pub trait Sealed {}
+}
+
+macro_rules! text_input_value {
+    ($($ty:ty => $nullable:literal, $number:literal, $integer:literal, $password:literal;)*) => {
+        $(
+            impl sealed::Sealed for $ty {}
+
+            impl TextInputValue for $ty {
+                const NULLABLE: bool = $nullable;
+                const NUMBER: bool = $number;
+                const INTEGER: bool = $integer;
+                const PASSWORD: bool = $password;
+            }
+        )*
+    };
+}
+
+text_input_value! {
+    String => false, false, false, false;
+    Option<String> => true, false, false, false;
+    PasswordHash => false, false, false, true;
+    i16 => false, true, true, false;
+    i32 => false, true, true, false;
+    i64 => false, true, true, false;
+    f32 => false, true, false, false;
+    f64 => false, true, false, false;
+    Option<i16> => true, true, true, false;
+    Option<i32> => true, true, true, false;
+    Option<i64> => true, true, true, false;
+    Option<f32> => true, true, false, false;
+    Option<f64> => true, true, false, false;
+}
+
+/// A column type that text fields can edit, and that text modifiers such as `max_length` and
+/// `email` apply to. A `PasswordHash` is edited as a password: the form sends the plaintext, and the
+/// model's setter hashes it.
 #[diagnostic::on_unimplemented(
     message = "a text field can't edit a column of type `{Self}`",
     label = "this column isn't text",
-    note = "text fields take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`"
+    note = "text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`"
 )]
 pub trait Text {
     /// Whether the column takes `null`, which an empty input then writes.
@@ -77,17 +134,18 @@ pub trait Searchable {}
 impl Searchable for String {}
 impl Searchable for Option<String> {}
 
-/// A column type that `Toggle`, `Checkbox` and `BooleanColumn` can show.
+/// A column type that `Toggle`, `Checkbox` and `IconColumn::boolean` can show.
 #[diagnostic::on_unimplemented(
     message = "a boolean component can't show a column of type `{Self}`",
     label = "this column isn't `bool`",
-    note = "`Toggle`, `Checkbox` and `BooleanColumn` take a `bool` column"
+    note = "`Toggle`, `Checkbox` and `IconColumn::boolean` take a `bool` column"
 )]
 pub trait Boolean {}
 
 impl Boolean for bool {}
 
-/// A column type that `DateTimePicker` and `DateColumn` can show: an instant, or a calendar date.
+/// A column type that `DateTimePicker` and `TextColumn::date_time` can show: an instant, or a calendar
+/// date.
 #[diagnostic::on_unimplemented(
     message = "a date component can't show a column of type `{Self}`",
     label = "this column isn't a `Timestamp` or a `Date`",
@@ -116,40 +174,30 @@ impl<T: DateTime> DateTime for Option<T> {
     const WITHOUT_TIME: bool = T::WITHOUT_TIME;
 }
 
-/// A column type that `NumberInput` can edit: an integer or a float, or an `Option` of one.
+/// A number column, an integer or a float or an `Option` of one, which number modifiers such as
+/// `TextInput::min_value` apply to.
 #[diagnostic::on_unimplemented(
-    message = "a number field can't edit a column of type `{Self}`",
+    message = "a number modifier can't apply to a column of type `{Self}`",
     label = "this column isn't a number",
-    note = "`NumberInput` takes an `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of one"
+    note = "`min_value`, `max_value` and `step` take an `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number"
 )]
 pub trait Numeric {
     /// The column's number type, without its `Option`, which bounds and defaults are written in.
     type Number: Copy + Into<laravel::validation::Number> + Into<serde_json::Value> + 'static;
-
-    /// Whether the column takes `null`.
-    const NULLABLE: bool;
-
-    /// Whether the column holds whole numbers only.
-    const INTEGER: bool;
 }
 
 macro_rules! numeric {
-    ($integer:literal: $($ty:ty),*) => {
+    ($($ty:ty),*) => {
         $(impl Numeric for $ty {
             type Number = $ty;
-            const NULLABLE: bool = false;
-            const INTEGER: bool = $integer;
         })*
     };
 }
 
-numeric!(true: i16, i32, i64);
-numeric!(false: f32, f64);
+numeric!(i16, i32, i64, f32, f64);
 
 impl<T: Numeric> Numeric for Option<T> {
     type Number = T::Number;
-    const NULLABLE: bool = true;
-    const INTEGER: bool = T::INTEGER;
 }
 
 /// A column type that `TernaryFilter` can split three ways: a `bool` or `Option<bool>` on its value,
@@ -214,6 +262,8 @@ pub(crate) mod fixtures {
     impl Post {
         pub const ID: Column<i64> = Column("id", PhantomData);
         pub const TITLE: Column<String> = Column("title", PhantomData);
+        pub const VIEWS: Column<i32> = Column("views", PhantomData);
+        pub const RATING: Column<Option<f64>> = Column("rating", PhantomData);
         pub const BODY: Column<Option<String>> = Column("body", PhantomData);
         pub const SECRET: Column<PasswordHash> = Column("secret", PhantomData);
         pub const PUBLISHED: Column<bool> = Column("published", PhantomData);

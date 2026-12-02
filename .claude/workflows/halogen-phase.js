@@ -25,7 +25,7 @@ const REPO = '/Users/ngoquocdat/Workspaces/halogen'
 const SEED = `${REPO}/.claude/target-seed`
 const SETUP = `export DATABASE_URL=\${HALOGEN_DATABASE_URL:-postgres://ngoquocdat@127.0.0.1/halogen_demo} && { [ -d target ] || cp -c -R ${SEED} target 2>/dev/null || true; }`
 const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs'
-const FULL_CHECKS = 'cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo check -p halogen; npm --prefix packages/react run check; npm --prefix packages/react run types:check; npm --prefix packages/react run build && git diff --exit-code crates/halogen/dist'
+const FULL_CHECKS = 'cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo check -p halogen; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros; npm --prefix packages/react run check; npm --prefix packages/react run types:check; npm --prefix packages/react run build && git diff --exit-code crates/halogen/dist'
 const RULES = `
 Follow AGENTS.md. In particular:
 - Repository: ${REPO}. In your worktree root, before any cargo or npm command, run: ${SETUP}

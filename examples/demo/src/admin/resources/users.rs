@@ -1,6 +1,6 @@
 use halogen::Icon;
-use halogen::form::{Form, Operation, Password, TextInput};
-use halogen::table::{DateColumn, Table, TernaryFilter, TextColumn};
+use halogen::form::{Form, Operation, TextInput};
+use halogen::table::{Table, TernaryFilter, TextColumn};
 
 use crate::models::{User, UserPolicy};
 
@@ -10,11 +10,11 @@ impl UserResource {
         form.components((
             TextInput::new(User::name).required().max_length(255),
             TextInput::new(User::email).email().required().unique(),
-            Password::new(User::password)
+            TextInput::new(User::password)
+                .password()
                 .revealable()
                 .required_on(Operation::Create)
-                .min_length(8)
-                .visible_on(Operation::Edit),
+                .min_length(8),
             TextInput::new(User::recovery_code).password().max_length(64),
         ))
     }
@@ -25,7 +25,7 @@ impl UserResource {
                 TextColumn::new(User::id).label("ID").sortable().toggleable(),
                 TextColumn::new(User::name).sortable().searchable(),
                 TextColumn::new(User::email).sortable().searchable().toggleable(),
-                DateColumn::new(User::created_at).sortable().toggleable(),
+                TextColumn::new(User::created_at).date_time().sortable().toggleable(),
             ))
             .filters([TernaryFilter::new(User::email_verified_at)
                 .name("verified")

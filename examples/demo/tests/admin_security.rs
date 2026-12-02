@@ -24,7 +24,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
 
     let index = app
         .halogen()
-        .query([("search", "tess@example.com")])
+        .search("tess@example.com")
         .index::<UserResource>()
         .acting_as(&admin)
         .await
@@ -33,7 +33,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
         .has_count("records.data", 1)
         .equals("records.data.0.email", "tess@example.com")
         .missing("records.data.0.api_token")
-        .equals("records.total", 1);
+        .assert_count_table_records(1);
     assert_eq!(
         attributes(index.prop("records.data.0")),
         ["created_at", "email", "id", "name"],
@@ -103,12 +103,16 @@ async fn a_secret_behind_a_password_input_never_reaches_the_edit_page(app: Appli
             )
             .acting_as(&admin)
     };
-    update("").await.assert_redirect_to("/admin/users");
+    update("")
+        .await
+        .assert_redirect_to(format!("/admin/users/{}/edit", tess.id));
     assert_eq!(
         User::find_or_fail(tess.id).await?.recovery_code.as_deref(),
         Some("rc_secret")
     );
-    update("rc_rotated").await.assert_redirect_to("/admin/users");
+    update("rc_rotated")
+        .await
+        .assert_redirect_to(format!("/admin/users/{}/edit", tess.id));
     assert_eq!(
         User::find_or_fail(tess.id).await?.recovery_code.as_deref(),
         Some("rc_rotated")
@@ -174,7 +178,7 @@ async fn relationship_filters_offer_only_the_records_the_user_may_see(app: Appli
     page.equals("resource.table.filters.2.name", "user_id")
         .equals("resource.table.filters.2.relationship.titleAttribute", "name")
         .equals("resource.table.filters.2.options", json!({}))
-        .has_count("records.data", 1);
+        .assert_count_table_records(1);
 
     // The form's author select is unchanged: its options still come from the endpoint, which
     // denies the guest.

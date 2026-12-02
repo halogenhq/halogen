@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::Resource;
+use crate::resource::key_segment;
 
 /// Requests to a panel's resources, named after the resource's actions, such as
 /// `app.halogen().edit::<PostResource>(post.id)`. Each returns the framework's `TestRequest`, to
@@ -36,8 +37,9 @@ impl<'a, U> TestPanel<'a, U> {
         self
     }
 
-    /// Adds a query string to the requests, such as `[("search", "rust"), ("filter[published]", "1")]`
-    /// for the list page, or for the bulk delete of every record that the list matches.
+    /// Adds a query string to the requests, such as `[("per_page", 25), ("page", 2)]` for the list
+    /// page. [`search`](Self::search), [`sort`](Self::sort) and [`filter`](Self::filter) add the
+    /// table's own keys.
     pub fn query<K: AsRef<str>, V: Display>(mut self, pairs: impl IntoIterator<Item = (K, V)>) -> Self {
         let mut query = form_urlencoded::Serializer::new(std::mem::take(&mut self.query));
         for (key, value) in pairs {
@@ -45,6 +47,22 @@ impl<'a, U> TestPanel<'a, U> {
         }
         self.query = query.finish();
         self
+    }
+
+    /// Searches the table, as its search box does: `?search=…`.
+    pub fn search(self, search: &str) -> Self {
+        self.query([("search", search)])
+    }
+
+    /// Sorts the table by a column, as clicking its header does: `sort("title")` sorts ascending,
+    /// and `sort("-title")` descending, as the query string spells it.
+    pub fn sort(self, column: &str) -> Self {
+        self.query([("sort", column)])
+    }
+
+    /// Sets the table's filter `name`, as the filters form does: `?filter[name]=value`.
+    pub fn filter(self, name: &str, value: impl Display) -> Self {
+        self.query([(format!("filter[{name}]"), value)])
     }
 
     /// The URL of the resource's list page, such as `/admin/posts`, with the query string.
@@ -59,7 +77,7 @@ impl<'a, U> TestPanel<'a, U> {
 
     /// The URL of the edit page of the record whose route key is `key`, such as `/admin/posts/1/edit`.
     pub fn edit_url<R: Resource<U> + Default>(&self, key: impl Display) -> String {
-        self.url::<R>(&format!("/{key}/edit"))
+        self.record_url::<R>(key, "/edit")
     }
 
     /// Visits the list page.
@@ -89,13 +107,13 @@ impl<'a, U> TestPanel<'a, U> {
     /// Updates the record whose route key is `key` from the form's `input`, as JSON.
     #[track_caller]
     pub fn update<R: Resource<U> + Default>(&self, key: impl Display, input: impl Serialize) -> TestRequest {
-        self.app.patch(self.url::<R>(&format!("/{key}"))).json(input)
+        self.app.patch(self.record_url::<R>(key, "")).json(input)
     }
 
     /// Deletes the record whose route key is `key`.
     #[track_caller]
     pub fn destroy<R: Resource<U> + Default>(&self, key: impl Display) -> TestRequest {
-        self.app.delete(self.url::<R>(&format!("/{key}")))
+        self.app.delete(self.record_url::<R>(key, ""))
     }
 
     /// Deletes the records whose route keys are `keys`, as the table's bulk delete does.
@@ -105,15 +123,15 @@ impl<'a, U> TestPanel<'a, U> {
         self.bulk_deletion::<R>(json!({ "keys": keys }))
     }
 
-    /// Deletes every record that the list matches with the [query](Self::query)'s search and
-    /// filters, as the table's "select all" does.
+    /// Deletes every record that the list matches with the [`search`](Self::search) and
+    /// [`filter`](Self::filter)s, as the table's "select all" does.
     #[track_caller]
     pub fn destroy_all<R: Resource<U> + Default>(&self) -> TestRequest {
         self.bulk_deletion::<R>(json!({ "all": true }))
     }
 
     /// Fetches the options of the relationship select on `field`, filtered by the
-    /// [query](Self::query)'s `search`.
+    /// [`search`](Self::search).
     #[track_caller]
     pub fn options<R: Resource<U> + Default>(&self, field: &str) -> TestRequest {
         self.app.get(self.url::<R>(&format!("/fields/{field}/options")))
@@ -122,6 +140,10 @@ impl<'a, U> TestPanel<'a, U> {
     #[track_caller]
     fn bulk_deletion<R: Resource<U> + Default>(&self, input: serde_json::Value) -> TestRequest {
         self.app.post(self.url::<R>("/bulk-deletions")).json(input)
+    }
+
+    fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
+        self.url::<R>(&format!("/{}{path}", key_segment(&key.to_string())))
     }
 
     fn url<R: Resource<U> + Default>(&self, path: &str) -> String {

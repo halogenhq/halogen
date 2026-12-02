@@ -125,7 +125,7 @@ The command reads the `User` struct in `src/models/user.rs` and:
 - writes `UserPolicy` in `src/policies/user.rs`, unless the model has a policy already, and exports it from `src/policies/mod.rs`.
 - writes `UserResource` in `src/admin/resources/users.rs`, exports it from `src/admin/resources/mod.rs`, and adds it to the panel in `src/admin/mod.rs`.
 
-With `--generate`, the resource gets a form field, a table column and a filter for each column that Halogen can show, chosen from its Rust type: `String` gets a `TextInput` and a searchable `TextColumn`, `bool` a `Toggle`, a `BooleanColumn` and a `TernaryFilter`, a `Timestamp` a `DateTimePicker` and a `DateColumn`, and a `*_id` column named after another model, such as `user_id`, a `Select::relationship` and a `SelectFilter`. The password gets a password input that the create page requires, and the remember token is left out. Without `--generate`, the form and the table start empty. The command never overwrites a resource unless you pass `--force`.
+With `--generate`, the resource gets a form field, a table column and a filter for each column that Halogen can show, chosen from its Rust type: `String` gets a `TextInput` and a searchable `TextColumn`, `bool` a `Toggle`, an `IconColumn::new(..).boolean()` and a `TernaryFilter`, a `Timestamp` a `DateTimePicker` and a `TextColumn::new(..).date_time()`, and a `*_id` column named after another model, such as `user_id`, a `Select::relationship` and a `SelectFilter`. The password gets a password input that the create page requires, and the remember token is left out. Without `--generate`, the form and the table start empty. The command never overwrites a resource unless you pass `--force`.
 
 ### The policy
 
@@ -146,7 +146,7 @@ The generated resource is a starting point to edit. Here is `src/admin/resources
 ```rust
 use halogen::Icon;
 use halogen::form::{Form, Operation, TextInput};
-use halogen::table::{DateColumn, Table, TernaryFilter, TextColumn};
+use halogen::table::{Table, TernaryFilter, TextColumn};
 
 use crate::models::User;
 use crate::policies::UserPolicy;
@@ -169,7 +169,7 @@ impl UserResource {
             .columns((
                 TextColumn::new(User::name).sortable().searchable(),
                 TextColumn::new(User::email).sortable().searchable(),
-                DateColumn::new(User::created_at).sortable().toggleable(),
+                TextColumn::new(User::created_at).date_time().sortable().toggleable(),
             ))
             .filters([TernaryFilter::new(User::email_verified_at)
                 .name("verified")
@@ -216,13 +216,12 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 
 | Field | Column types | Modifiers of its own |
 |---|---|---|
-| `TextInput` | `String`, `Option<String>`, `PasswordHash` | `email`, `password`, `tel`, `url`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex` |
+| `TextInput` | `String`, `Option<String>`, `PasswordHash`, or an integer or a float or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `default`, `min_length`, `max_length`, `length`, `regex`; on a number column, `min_value`, `max_value`, `step` |
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex` |
-| `NumberInput` | An integer or a float, or an `Option` of one | `min`, `max`, `step`, `integer`, `default` |
 | `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>`, where it chooses several options | `options`, `default`, `searchable` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key column. The second column labels the options and is searched. | `searchable` |
 | `Radio` | Any column a form can write, except a list | `options`, `default`, `inline` |
-| `Toggle` | `bool` | `default`, `on_label`, `off_label` |
+| `Toggle` | `bool` | `default`, `on_icon`, `off_icon`, `on_color`, `off_color`, `inline` |
 | `Checkbox` | `bool` | `default`, `accepted` |
 | `DateTimePicker` | `Timestamp` or `Option<Timestamp>` | |
 | `DatePicker` | `civil::Date` or `Option<civil::Date>` | `default`, `min_date`, `max_date` |
@@ -230,7 +229,11 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 
 Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and panics with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex` and the input types are also checked in the browser.
 
+A `TextInput` on a number column, such as `TextInput::new(Post::views).min_value(0)`, asks for a number and checks for one, a whole one on an integer column; its bounds and step are written in the column's number type. On a `PasswordHash` column it is masked and starts blank, and `password().revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number modifiers a number column, or the code doesn't compile.
+
 A `Hidden` field's value comes from the browser like any other input, so a user can change it. Don't use it for what users may not choose, such as the author of a post: check that with `rules`.
+
+A form can also show values it doesn't write, with an entry from `halogen::entries`: `TextEntry::new(Post::created_at)` shows the record's value of a column, and `TextEntry::state("word_count", |post: &Post| ..)` what a closure computes from the record. Entries are never validated or written, and have `label`, `hidden_on`, `placeholder`, `helper_text`, `column_span` and `column_span_full`.
 
 A resource may add rules that need the acting user or the record, with a `rules` function next to `form` and `table`:
 
@@ -269,12 +272,12 @@ Every field also has `visible_when`, `hidden_when`, `required_when` and `disable
 
 | Column | Column types | Modifiers of its own |
 |---|---|---|
-| `TextColumn` | Any | `searchable` (text columns only), `limit`, `copyable` |
-| `BadgeColumn` | Any | `searchable` (text columns only), `color`, `colors([("draft", Color::Gray)])` |
-| `BooleanColumn` | `bool` | `true_color`, `false_color` |
-| `DateColumn` | `Timestamp`, `civil::Date`, or an `Option` of one | `date`, `date_time` (the default), `time`, `since` |
+| `TextColumn` | Any | `searchable` (text columns only), `limit`, `copyable`, `badge`, `color`, `colors([(Status::Draft, Color::Gray)])` |
+| `TextColumn` | `Timestamp`, `civil::Date`, or an `Option` of one | also `date`, `date_time`, `time`, `since` |
+| `IconColumn` | Any | `icons([(Status::Draft, Icon::Pencil)])`, `colors` |
+| `IconColumn` | `bool` | also `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
 
-Every column also has `label`, `sortable` and `toggleable`, which lets users hide it. `Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
+Every column also has `label`, `sortable` and `toggleable`, which lets users hide it. `colors` and `icons` take values of the column's own type, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins. A `TextColumn` shows a timestamp as it is stored until `date_time` or one of its siblings formats it in the viewer's locale and time zone. `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
 
 ### Filters and pagination
 

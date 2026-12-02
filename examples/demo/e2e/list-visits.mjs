@@ -87,8 +87,10 @@ try {
     await page.getByRole('combobox', { name: 'Author' }).click();
     await page.getByRole('option', { name: 'Test User', exact: true }).click();
     await page.getByLabel('Title', { exact: true }).fill('Fresh from the cache test');
-    await page.getByRole('button', { name: 'Create post' }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.getByText('Created.').waitFor();
+    await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
+    check(true, "a create lands on the new post's edit page");
 
     await sidebarLink('Dashboard').click();
     await page.waitForURL(`${base}/admin`);

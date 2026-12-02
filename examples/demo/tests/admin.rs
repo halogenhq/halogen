@@ -92,7 +92,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
         .equals("auth.user.id", user.id)
         .missing("auth.user.password");
     assert_eq!(page.form_field("name")["component"], "TextInput");
-    assert_eq!(page.form_field("password")["component"], "Password");
+    assert_eq!(page.form_field("password")["type"], "password");
 
     app.get("/admin")
         .acting_as(&user)
@@ -208,17 +208,19 @@ async fn users_are_listed_with_search_sort_filter_and_pages(app: Application) ->
     let anna = create!(User::factory().unverified() { name: "Anna", email: "anna@example.com" }).await?;
 
     app.halogen()
-        .query([("search", "ann"), ("sort", "-name"), ("per_page", "2"), ("page", "1")])
+        .search("ann")
+        .sort("-name")
+        .query([("per_page", "2"), ("page", "1")])
         .index::<UserResource>()
         .acting_as(&admin)
         .await
         .assert_halogen()
         .resource("users")
-        .has_column("email")
-        .has_record(anna.id)
-        .missing_record(ann.id)
-        .missing_record(admin.id)
-        .equals("records.total", 3)
+        .assert_table_column_exists("email")
+        .assert_table_filter_exists("verified")
+        .assert_can_see_table_records([anna.id])
+        .assert_can_not_see_table_records([ann.id, admin.id])
+        .assert_count_table_records(3)
         .equals("records.data.0.name", "Annie")
         .equals("records.data.1.name", "Anna")
         .missing("records.data.0.password")
@@ -226,16 +228,17 @@ async fn users_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .equals("canCreate", true);
 
     app.halogen()
-        .query([("search", "ann"), ("filter[verified]", "0")])
+        .search("ann")
+        .filter("verified", 0)
         .index::<UserResource>()
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .equals("records.total", 1)
-        .has_record(anna.id);
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([anna.id]);
 
     app.halogen()
-        .query([("sort", "password")])
+        .sort("password")
         .index::<UserResource>()
         .acting_as(&admin)
         .await
@@ -279,7 +282,7 @@ async fn users_are_created_with_validation(app: Application) -> laravel::Result<
         }))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/users");
+        .assert_redirect_contains("/edit");
 
     let zed = User::first_where(User::email.eq("zed@example.com"))
         .await?
@@ -307,7 +310,7 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         .assert_halogen()
         .component("Halogen/Resources/Edit")
         .resource("users")
-        .has_record(other.id)
+        .equals("record.id", other.id)
         .equals("record.email", &other.email)
         .missing("record.password")
         .missing("record.remember_token");
@@ -325,7 +328,7 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         )
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/users");
+        .assert_redirect_to(format!("/admin/users/{}/edit", other.id));
     app.assert_database_has("users", json!({ "id": other.id, "name": "Renamed" }))
         .await;
     app.assert_database_has(
@@ -350,7 +353,7 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast(Status::Danger, "You can't delete yourself.");
+        .assert_notified(Status::Danger, "You can't delete yourself.");
     app.assert_database_has("users", json!({ "id": admin.id })).await;
 
     let deleted = app.halogen().destroy::<UserResource>(other.id).acting_as(&admin).await;
@@ -361,8 +364,8 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         .with_cookies_from(&deleted)
         .await
         .assert_halogen()
-        .toast(Status::Success, "Deleted.")
-        .missing_record(other.id);
+        .assert_notified(Status::Success, "Deleted.")
+        .assert_can_not_see_table_records([other.id]);
     app.assert_database_missing("users", json!({ "id": other.id })).await;
     app.halogen()
         .destroy::<UserResource>(424242)
@@ -386,7 +389,9 @@ async fn passwords_change_only_when_filled(app: Application) -> laravel::Result<
     };
 
     let before = User::find_or_fail(other.id).await?.password;
-    update("").await.assert_redirect_to("/admin/users");
+    update("")
+        .await
+        .assert_redirect_to(format!("/admin/users/{}/edit", other.id));
     let after = User::find_or_fail(other.id).await?.password;
     assert_eq!(
         after.as_ref(),
@@ -398,7 +403,9 @@ async fn passwords_change_only_when_filled(app: Application) -> laravel::Result<
         .await
         .assert_unprocessable()
         .assert_invalid(&["password"]);
-    update("changed123").await.assert_redirect_to("/admin/users");
+    update("changed123")
+        .await
+        .assert_redirect_to(format!("/admin/users/{}/edit", other.id));
     let reloaded = User::find_or_fail(other.id).await?;
     assert!(laravel::hash::check("changed123", reloaded.password.as_ref()).await);
     Ok(())
@@ -433,7 +440,7 @@ async fn creates_are_authorized_by_the_policy(app: Application) -> laravel::Resu
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .toast(Status::Danger, "You can't create users.");
+        .assert_notified(Status::Danger, "You can't create users.");
     app.assert_database_missing("users", json!({ "email": "new@example.com" }))
         .await;
     Ok(())
@@ -463,7 +470,7 @@ async fn updates_are_authorized_by_the_policy(app: Application) -> laravel::Resu
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .toast(Status::Danger, "This user is locked.");
+        .assert_notified(Status::Danger, "This user is locked.");
     app.assert_database_has(
         "users",
         json!({ "id": locked.id, "name": "Locked", "email": "kept@locked.test" }),
@@ -527,15 +534,16 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
     let laravel = create!(Post::factory() { user: &admin, title: "Laravel" }).await?;
 
     app.halogen()
-        .query([("search", "rust"), ("sort", "-title")])
+        .search("rust")
+        .sort("-title")
         .index::<PostResource>()
         .acting_as(&admin)
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
         .resource("posts")
-        .has_column("title")
-        .form_has_field("user_id")
+        .assert_table_column_exists("title")
+        .assert_form_field_exists("user_id")
         .equals("panel.navigation.0.items.1.label", "Posts")
         .equals("panel.navigation.0.items.1.url", "/admin/posts")
         .equals("panel.navigation.0.items.1.icon", "newspaper")
@@ -543,31 +551,31 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .equals("resource.modelLabel", "post")
         .equals("resource.pluralModelLabel", "posts")
         .equals("resource.recordTitleAttribute", "title")
-        .has_count("records.data", 2)
-        .has_record(tips.id)
-        .has_record(traps.id)
-        .missing_record(laravel.id)
+        .assert_count_table_records(2)
+        .assert_can_see_table_records([tips.id, traps.id])
+        .assert_can_not_see_table_records([laravel.id])
         .missing("records.total")
         .equals("records.data.0.title", "Rust traps")
         .equals("records.data.0.slug", "rust-traps")
         .equals("records.data.1.title", "Rust tips");
 
     app.halogen()
-        .query([("filter[published]", "1")])
+        .filter("published", 1)
         .index::<PostResource>()
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .has_count("records.data", 1)
-        .has_record(tips.id);
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([tips.id]);
 
     app.halogen()
-        .query([("filter[scheduled]", "0"), ("sort", "slug")])
+        .filter("scheduled", 0)
+        .sort("slug")
         .index::<PostResource>()
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .has_count("records.data", 2)
+        .assert_count_table_records(2)
         .equals("records.data.0.title", "Rust traps");
     Ok(())
 }
@@ -594,7 +602,7 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
         .await
         .assert_halogen()
         .resource("posts")
-        .toast(Status::Success, "Created.");
+        .assert_notified(Status::Success, "Created.");
 
     let post = Post::first_where(Post::title.eq("Hello World"))
         .await?
@@ -651,7 +659,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         .await
         .assert_halogen()
         .component("Halogen/Resources/Edit")
-        .has_record(post.id)
+        .equals("record.id", post.id)
         .equals("record.title", "Old title");
 
     let events = laravel::event::fake();
@@ -664,7 +672,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Saved.");
     let updated = Post::find_or_fail(post.id).await?;
     assert_eq!(updated.slug, "new-title", "the updating hook rewrites the slug");
     assert_eq!(updated.body.as_deref(), Some("Kept"), "a missing field keeps its value");
@@ -677,7 +685,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         )
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(
         Post::find_or_fail(post.id).await?.body,
         None,
@@ -702,7 +710,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .toast(Status::Danger, "You can only edit your own posts.");
+        .assert_notified(Status::Danger, "You can only edit your own posts.");
     app.assert_database_has("posts", json!({ "id": post.id, "title": "New title" }))
         .await;
     app.halogen()
@@ -735,8 +743,8 @@ async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> la
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
-        .toast(Status::Danger, "Unpublish the post before deleting it.")
-        .has_record(published.id);
+        .assert_notified(Status::Danger, "Unpublish the post before deleting it.")
+        .assert_can_see_table_records([published.id]);
     app.halogen()
         .destroy::<PostResource>(draft.id)
         .acting_as(&admin)
@@ -773,7 +781,7 @@ async fn authors_cannot_delete_each_others_drafts(app: Application) -> laravel::
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast(Status::Danger, "You can only delete your own posts.");
+        .assert_notified(Status::Danger, "You can only delete your own posts.");
 
     let panel = app.halogen();
     for request in [
@@ -786,7 +794,7 @@ async fn authors_cannot_delete_each_others_drafts(app: Application) -> laravel::
             .follow_redirects()
             .await
             .assert_halogen()
-            .toast(Status::Danger, "Deleted 0, skipped 1.");
+            .assert_notified(Status::Danger, "Deleted 0, skipped 1.");
     }
     app.assert_database_has("posts", json!({ "id": draft.id })).await;
     Ok(())
@@ -811,7 +819,7 @@ async fn posts_belong_to_the_user_who_writes_them(app: Application) -> laravel::
         .update::<PostResource>(post.id, json!({ "user_id": other.id, "title": "Reassigned" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!(post.title, "Reassigned");
     assert_eq!(post.user_id, author.id, "an edit can't hand the post to someone else");
@@ -858,7 +866,7 @@ async fn forms_carry_their_defaults_and_client_hints(app: Application) -> larave
         }))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     app.assert_database_has("posts", json!({ "title": "From the form", "published": false }))
         .await;
     Ok(())
@@ -877,13 +885,13 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
         .await
         .assert_halogen()
         .equals("resource.recordRouteKeyName", "slug")
-        .has_record("news");
+        .assert_can_see_table_records(["news"]);
     app.halogen()
         .edit::<CategoryResource>("news")
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .has_record("news")
+        .equals("record.slug", "news")
         .equals("record.name", "News");
     app.halogen()
         .edit::<CategoryResource>(news.id)
@@ -895,7 +903,7 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
         .update::<CategoryResource>("news", json!({ "name": "Latest news", "slug": "news" }))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/categories");
+        .assert_redirect_to("/admin/categories/news/edit");
     app.assert_database_has("categories", json!({ "id": news.id, "name": "Latest news" }))
         .await;
     app.halogen()
@@ -942,7 +950,7 @@ async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) 
             .store::<CategoryResource>(json!({ "name": slug, "slug": slug, "parent_id": parent }))
             .acting_as(&admin)
             .await
-            .assert_redirect_to("/admin/categories");
+            .assert_redirect_contains("/edit");
     }
     app.assert_database_has("categories", json!({ "slug": "child", "parent_id": news.id }))
         .await;
@@ -970,9 +978,9 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .with_cookies_from(&response)
         .await
         .assert_halogen()
-        .toast(Status::Success, "Deleted 2, skipped 2.")
-        .has_record(published.id)
-        .missing_record(drafts[0].id);
+        .assert_notified(Status::Success, "Deleted 2, skipped 2.")
+        .assert_can_see_table_records([published.id])
+        .assert_can_not_see_table_records([drafts[0].id]);
     app.assert_database_has("posts", json!({ "id": published.id })).await;
     app.assert_database_missing("posts", json!({ "id": drafts[0].id }))
         .await;
@@ -993,10 +1001,9 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .with_cookies_from(&response)
         .await
         .assert_halogen()
-        .toast(Status::Success, "Deleted 1, skipped 1.")
-        .missing_record(rust.id)
-        .has_record(laravel.id)
-        .has_record(published.id);
+        .assert_notified(Status::Success, "Deleted 1, skipped 1.")
+        .assert_can_not_see_table_records([rust.id])
+        .assert_can_see_table_records([laravel.id, published.id]);
 
     app.halogen()
         .destroy_many::<PostResource>([published.id])
@@ -1005,7 +1012,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast(Status::Danger, "Deleted 0, skipped 1.");
+        .assert_notified(Status::Danger, "Deleted 0, skipped 1.");
     app.post("/admin/missing/bulk-deletions")
         .acting_as(&admin)
         .json(json!({ "keys": [] }))
@@ -1042,9 +1049,9 @@ async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> l
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast(Status::Success, "Deleted 105, skipped 1.")
-        .has_count("records.data", 1)
-        .has_record(published.id);
+        .assert_notified(Status::Success, "Deleted 105, skipped 1.")
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([published.id]);
     Ok(())
 }
 
@@ -1056,7 +1063,8 @@ async fn cursor_paginated_tables_page_by_cursor(app: Application) -> laravel::Re
     }
     let page = |cursor: Option<String>| {
         app.halogen()
-            .query([("sort", "name"), ("per_page", "2")])
+            .sort("name")
+            .query([("per_page", "2")])
             .query(cursor.map(|cursor| ("cursor", cursor)))
             .index::<CategoryResource>()
             .acting_as(&admin)
@@ -1068,8 +1076,7 @@ async fn cursor_paginated_tables_page_by_cursor(app: Application) -> laravel::Re
     let first = page(None).await.assert_halogen();
     first
         .has_count("records.data", 2)
-        .has_record("alpha")
-        .has_record("beta")
+        .assert_can_see_table_records(["alpha", "beta"])
         .equals("records.data.0.name", "Alpha")
         .equals("records.prev_cursor", json!(null))
         .missing("records.total");
@@ -1077,7 +1084,7 @@ async fn cursor_paginated_tables_page_by_cursor(app: Application) -> laravel::Re
     let second = page(cursor(&first, "records.next_cursor")).await.assert_halogen();
     second
         .has_count("records.data", 1)
-        .has_record("gamma")
+        .assert_can_see_table_records(["gamma"])
         .equals("records.next_cursor", json!(null));
 
     page(cursor(&second, "records.prev_cursor"))
@@ -1096,7 +1103,7 @@ async fn posts_are_filtered_by_their_author(app: Application) -> laravel::Result
     let by_bob = create!(Post::factory() { user: &bob, title: "By Bob" }).await?;
 
     app.halogen()
-        .query([("filter[user_id]", bob.id)])
+        .filter("user_id", bob.id)
         .index::<PostResource>()
         .acting_as(&ann)
         .await
@@ -1113,17 +1120,17 @@ async fn posts_are_filtered_by_their_author(app: Application) -> laravel::Result
             &format!("resource.table.filters.2.options.{}", bob.id),
             bob.name.as_str(),
         )
-        .has_count("records.data", 1)
-        .has_record(by_bob.id)
-        .missing_record(by_ann.id);
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([by_bob.id])
+        .assert_can_not_see_table_records([by_ann.id]);
 
     app.halogen()
-        .query([("filter[user_id]", "nobody")])
+        .filter("user_id", "nobody")
         .index::<PostResource>()
         .acting_as(&ann)
         .await
         .assert_halogen()
-        .has_count("records.data", 2);
+        .assert_count_table_records(2);
     Ok(())
 }
 
@@ -1178,8 +1185,8 @@ async fn all_matching_records_of_a_cursor_table_are_bulk_deleted(app: Applicatio
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast(Status::Success, "Deleted 105.")
-        .has_count("records.data", 0);
+        .assert_notified(Status::Success, "Deleted 105.")
+        .assert_count_table_records(0);
     Ok(())
 }
 
@@ -1191,15 +1198,15 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
     Post::factory().for_(Post::user, &bob).count(2).create().await?;
 
     app.halogen()
-        .query([("filter[user_id]", bob.id)])
+        .filter("user_id", bob.id)
         .destroy_all::<PostResource>()
         .acting_as(&bob)
         .from("/admin/posts")
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast(Status::Success, "Deleted 2.")
-        .has_count("records.data", 2);
+        .assert_notified(Status::Success, "Deleted 2.")
+        .assert_count_table_records(2);
 
     app.halogen()
         .destroy_many::<PostResource>(["abc".to_owned(), "4.2".to_owned(), anns[0].id.to_string()])
@@ -1208,9 +1215,9 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast(Status::Success, "Deleted 1, skipped 2.")
-        .missing_record(anns[0].id)
-        .has_record(anns[1].id);
+        .assert_notified(Status::Success, "Deleted 1, skipped 2.")
+        .assert_can_not_see_table_records([anns[0].id])
+        .assert_can_see_table_records([anns[1].id]);
     app.assert_database_missing("posts", json!({ "id": anns[0].id })).await;
     app.assert_database_has("posts", json!({ "id": anns[1].id })).await;
     Ok(())
@@ -1269,9 +1276,9 @@ async fn a_failing_delete_is_skipped_and_the_rest_go_through(app: Application) -
         .follow_redirects()
         .await
         .assert_halogen()
-        .toast(Status::Success, "Deleted 1, skipped 1.")
-        .has_record("locked")
-        .missing_record("open");
+        .assert_notified(Status::Success, "Deleted 1, skipped 1.")
+        .assert_can_see_table_records(["locked"])
+        .assert_can_not_see_table_records(["open"]);
     app.assert_database_has("categories", json!({ "slug": "locked" })).await;
     app.assert_database_missing("categories", json!({ "slug": "open" }))
         .await;
@@ -1314,7 +1321,8 @@ async fn records_that_sort_alike_appear_on_exactly_one_page(app: Application) ->
     for page in 1..=3 {
         let response = app
             .halogen()
-            .query([("sort", "name"), ("per_page", "2")])
+            .sort("name")
+            .query([("per_page", "2")])
             .query([("page", page)])
             .index::<UserResource>()
             .acting_as(&admin)
@@ -1333,7 +1341,8 @@ async fn records_that_sort_alike_appear_on_exactly_one_page(app: Application) ->
     loop {
         let page = app
             .halogen()
-            .query([("sort", "-title"), ("per_page", "2")])
+            .sort("-title")
+            .query([("per_page", "2")])
             .query([("cursor", &cursor)])
             .index::<PostResource>()
             .acting_as(&admin)

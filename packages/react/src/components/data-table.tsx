@@ -50,7 +50,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { resourceCacheTag } from '@/lib/cache-tags';
-import { recordKey, recordTitle } from '@/lib/record';
+import { recordKey, recordTitle, recordUrl } from '@/lib/record';
 import type { RecordAbilities, RecordAbility, Records, Resource, ResourceRecord, TableQuery } from '@/types';
 
 const features = tableFeatures({
@@ -142,7 +142,9 @@ export function DataTable({ resource, records, can, query }: Props) {
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                     {editable && (
-                                        <DropdownMenuItem render={<Link href={`${base}/${key(row.original)}/edit`} />}>
+                                        <DropdownMenuItem
+                                            render={<Link href={`${recordUrl(base, resource, row.original)}/edit`} />}
+                                        >
                                             <PencilIcon />
                                             Edit
                                         </DropdownMenuItem>
@@ -323,7 +325,7 @@ export function DataTable({ resource, records, can, query }: Props) {
                             variant="destructive"
                             onClick={() => {
                                 if (deleting)
-                                    router.delete(`${base}/${key(deleting)}`, {
+                                    router.delete(recordUrl(base, resource, deleting), {
                                         preserveScroll: true,
                                         invalidateCacheTags: resourceCacheTag(resource.slug),
                                     });

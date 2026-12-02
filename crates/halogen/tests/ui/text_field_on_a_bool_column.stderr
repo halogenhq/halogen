@@ -1,32 +1,31 @@
-error[E0277]: a text field can't edit a column of type `bool`
+error[E0277]: a text input can't edit a column of type `bool`
  --> tests/ui/text_field_on_a_bool_column.rs:8:60
   |
 8 |     let _ = Form::<Post>::new().components((TextInput::new(Post::published), Textarea::new(Post::id)));
-  |                                             -------------- ^^^^^^^^^^^^^^^ this column isn't text
+  |                                             -------------- ^^^^^^^^^^^^^^^ this column isn't text or a number
   |                                             |
   |                                             required by a bound introduced by this call
   |
-  = help: the trait `Text` is not implemented for `bool`
-  = note: text fields take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
-help: the following other types implement trait `Text`
- --> src/model_column.rs
-  |
-  | impl Text for String {
-  | ^^^^^^^^^^^^^^^^^^^^ `String`
-...
-  | impl Text for Option<String> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
-...
-  | impl Text for PasswordHash {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
-note: required by a bound in `halogen::form::TextInput::<M>::new`
+  = help: the trait `TextInputValue` is not implemented for `bool`
+  = note: `TextInput` takes a `String`, `PasswordHash`, `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of text or a number; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+  = help: the following other types implement trait `TextInputValue`:
+            Option<String>
+            Option<f32>
+            Option<f64>
+            Option<i16>
+            Option<i32>
+            Option<i64>
+            String
+            f32
+          and $N others
+note: required by a bound in `halogen::form::TextInput::<M, V>::new`
  --> src/form/fields/text_input.rs
   |
-  | impl<M> TextInput<M> {
+  | impl<M, V> TextInput<M, V> {
   |     pub fn new<C>(column: C) -> Self
 ...
-  |         C::Value: Text,
-  |                   ^^^^ required by this bound in `TextInput::<M>::new`
+  |         C::Value: TextInputValue,
+  |                   ^^^^^^^^^^^^^^ required by this bound in `TextInput::<M, V>::new`
 
 error[E0277]: a text field can't edit a column of type `i64`
  --> tests/ui/text_field_on_a_bool_column.rs:8:92
@@ -37,7 +36,7 @@ error[E0277]: a text field can't edit a column of type `i64`
   |                                                                              required by a bound introduced by this call
   |
   = help: the trait `Text` is not implemented for `i64`
-  = note: text fields take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+  = note: text fields and modifiers take a `String`, `Option<String>` or `PasswordHash` column; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
 help: the following other types implement trait `Text`
  --> src/model_column.rs
   |

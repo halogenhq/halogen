@@ -1,5 +1,6 @@
 // E2E for field conditions on the demo Post form: `published_at` shows only while `published` is
-// on, toggling it sends no request, and a hidden field submits nothing.
+// on, toggling it sends no request, a hidden field submits nothing, the form store submits JSON values, and a
+// server error keeps the user's input and is linked to its field.
 //
 // Start the demo on a free port >= 8001 over a database after `migrate:fresh --seed`, then run:
 //
@@ -57,13 +58,18 @@ async function startPost(title) {
     await page.getByLabel('Title', { exact: true }).fill(title);
 }
 
-/** Creates the post and returns the JSON the form submitted. */
-async function submit() {
+/** Submits the form and returns the JSON it sent. */
+async function send() {
     const request = page.waitForRequest(
         (request) => request.method() === 'POST' && new URL(request.url()).pathname === '/admin/posts',
     );
-    await page.getByRole('button', { name: 'Create post' }).click();
-    const body = JSON.parse((await request).postData() ?? '{}');
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    return JSON.parse((await request).postData() ?? '{}');
+}
+
+/** Creates the post and returns the JSON the form submitted. */
+async function submit() {
+    const body = await send();
     await page.getByText('Created.').waitFor();
     return body;
 }
@@ -97,6 +103,30 @@ try {
     await publishedAt().waitFor({ state: 'hidden' });
     const draft = await submit();
     check(draft.published === false && !('published_at' in draft), 'a hidden published_at submits nothing');
+    check(
+        draft.status === 'draft' &&
+            Array.isArray(draft.tags) &&
+            draft.featured === false &&
+            draft.visibility === 'public' &&
+            draft.reading_time === null &&
+            draft.source === 'panel' &&
+            !('created_at' in draft),
+        `the store submits each field's JSON value: ${JSON.stringify(draft)}`,
+    );
+
+    // A server error keeps what the user entered, and is linked to its field.
+    await startPost('');
+    await page.getByLabel('Reading time', { exact: true }).fill('5');
+    await page.getByLabel('Title', { exact: true }).evaluate((input) => input.removeAttribute('required'));
+    const rejected = await send();
+    check(rejected.reading_time === 5, 'a number input submits a JSON number');
+    const title = page.getByLabel('Title', { exact: true });
+    await page.locator('#title-error').waitFor();
+    check((await title.getAttribute('aria-describedby')) === 'title-error', "the title's error describes it");
+    check(
+        (await page.getByLabel('Reading time', { exact: true }).inputValue()) === '5',
+        'the form keeps its values after a server error',
+    );
 
     // A shown field submits its value.
     await startPost('Reactive post');

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use laravel::auth::{Ability, Access};
 use laravel::str::Str;
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -65,8 +66,8 @@ pub trait Resource<U>: Send + Sync + 'static {
     /// of them, in key order. The sort and page are ignored.
     fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
     fn show<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, EditRecord>;
-    fn store<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, Value>;
-    fn update<'a>(&'a self, user: &'a U, key: &'a str, input: Map<String, Value>) -> BoxFuture<'a, Value>;
+    fn store<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, SavedRecord>;
+    fn update<'a>(&'a self, user: &'a U, key: &'a str, input: Map<String, Value>) -> BoxFuture<'a, SavedRecord>;
     fn destroy<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()>;
 
     /// Deletes the records one by one, so that each gets its own policy check, hooks and events.
@@ -97,6 +98,15 @@ pub struct EditRecord {
     pub can: Abilities,
 }
 
+/// The record that [`Resource::store`] or [`Resource::update`] saved, which the pages redirect to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SavedRecord {
+    /// The record's route key, which an update may have changed.
+    pub key: String,
+    /// What the user may now do to the record.
+    pub can: Abilities,
+}
+
 /// The attributes that the list page receives of each record: its route key, its title and the
 /// table's columns.
 pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
@@ -104,9 +114,9 @@ pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
     unique(record_keys(schema).chain(columns))
 }
 
-/// The attributes that the edit page receives of the record: its route key, its title, the form's
-/// fields other than passwords, whose inputs start blank, and the attributes that its placeholders
-/// without content show.
+/// The attributes that the edit page receives of the record: its route key, its title, and the
+/// form's fields other than passwords, whose inputs start blank. The form's entries add their own
+/// values to it (see [`Form::entry_states`](crate::form::Form::entry_states)).
 pub fn edit_attributes(schema: &schema::Resource) -> Vec<String> {
     let mut fields = Vec::new();
     for component in &schema.form.components {
@@ -127,10 +137,9 @@ fn record_keys(schema: &schema::Resource) -> impl Iterator<Item = String> {
 /// The names of a form component's fields that the edit page shows a value of, and of its children's
 /// in a layout.
 fn form_attributes(component: &str, props: &Map<String, Value>, names: &mut Vec<String>) {
-    let shows_content = component == "Placeholder" && props.contains_key("content");
-    let is_password =
-        component == "Password" || (component == "TextInput" && props.get("type") == Some(&"password".into()));
-    if let (Some(Value::String(name)), false) = (props.get("name"), shows_content || is_password) {
+    let is_entry = component == "TextEntry";
+    let is_password = component == "TextInput" && props.get("type") == Some(&"password".into());
+    if let (Some(Value::String(name)), false) = (props.get("name"), is_entry || is_password) {
         names.push(name.clone());
     }
     for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
@@ -207,6 +216,15 @@ pub fn parse_key<K: DeserializeOwned>(key: &str) -> laravel::Result<K> {
     serde_json::from_value(Value::String(key.to_owned()))
         .or_else(|_| serde_json::from_str(key))
         .map_err(|_| laravel::abort(404))
+}
+
+/// The characters a route key keeps in a URL path segment: RFC 3986's unreserved ones.
+const UNRESERVED: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
+
+/// A record's route key as the URL path segment that [`parse_key`] reads back, so that a key such
+/// as `a/b?c` stays one segment rather than adding a path, a query or a fragment.
+pub(crate) fn key_segment(key: &str) -> String {
+    utf8_percent_encode(key, UNRESERVED).to_string()
 }
 
 /// Decodes a record's key from its JSON value, such as a foreign key in a record, into its type.
@@ -289,6 +307,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_route_key_is_one_path_segment() {
+        assert_eq!(key_segment("42"), "42");
+        assert_eq!(key_segment("my-post_1.v2~"), "my-post_1.v2~");
+        assert_eq!(key_segment("a/b?c#d e%"), "a%2Fb%3Fc%23d%20e%25");
+        assert_eq!(key_segment("café"), "caf%C3%A9");
+    }
+
+    #[test]
     fn labels_derive_from_the_model_name() {
         let labels = Labels::new("BlogPost");
         assert_eq!(labels.slug, "blog-posts");
@@ -336,14 +362,15 @@ mod tests {
     }
 
     fn post_schema(record_title_attribute: Option<&str>) -> schema::Resource {
-        use crate::form::{Form, Grid, Placeholder, TextInput, Textarea};
+        use crate::entries::TextEntry;
+        use crate::form::{Form, Grid, TextInput, Textarea};
         use crate::model_column::fixtures::Post;
         use crate::table::{Table, TextColumn};
 
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE),
-            Grid::new().schema((Textarea::new(Post::BODY), Placeholder::new("created_at"))),
-            Placeholder::new("notice").content("Shown as it is."),
+            Grid::new().schema((Textarea::new(Post::BODY), TextEntry::new(Post::CREATED_AT))),
+            TextEntry::state("notice", |_| "Shown as it is."),
         ));
         let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE), TextColumn::new(Post::ID)));
         schema::Resource {
@@ -366,23 +393,20 @@ mod tests {
     }
 
     #[test]
-    fn the_edit_page_receives_the_form_fields_and_what_placeholders_show() {
-        assert_eq!(
-            edit_attributes(&post_schema(Some("title"))),
-            ["id", "title", "body", "created_at"]
-        );
+    fn the_edit_page_receives_the_form_fields_but_not_the_entries() {
+        assert_eq!(edit_attributes(&post_schema(Some("title"))), ["id", "title", "body"]);
     }
 
     #[test]
     fn the_edit_page_receives_no_password() {
-        use crate::form::{Form, Grid, Operation, Password, TextInput};
+        use crate::form::{Form, Grid, TextInput};
         use crate::model_column::fixtures::Post;
 
         let mut schema = post_schema(None);
         schema.form = Form::<Post>::new()
             .components((
                 TextInput::new(Post::TITLE).password(),
-                Grid::new().schema((Password::new(Post::SECRET).visible_on(Operation::Edit),)),
+                Grid::new().schema((TextInput::new(Post::SECRET).email(),)),
             ))
             .to_schema();
         assert_eq!(edit_attributes(&schema), ["id"]);

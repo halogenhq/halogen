@@ -1,0 +1,306 @@
+// @vitest-environment jsdom
+import type { FormDataConvertible } from '@inertiajs/core';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState, type ReactElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CheckboxField } from '@/components/fields/checkbox';
+import { DatePickerField } from '@/components/fields/date-picker';
+import { DateTimePickerField } from '@/components/fields/date-time-picker';
+import { RadioField } from '@/components/fields/radio';
+import { SelectField } from '@/components/fields/select';
+import { TextInputField } from '@/components/fields/text-input';
+import { TextareaField } from '@/components/fields/textarea';
+import { ToggleField } from '@/components/fields/toggle';
+import type { FieldBase, FieldProps } from '@/types';
+
+afterEach(cleanup);
+
+const base: FieldBase = { name: 'title', label: 'Title', required: false };
+
+const options = [
+    { value: 'draft', label: 'Draft' },
+    { value: 'published', label: 'Published' },
+];
+
+type Contract = Omit<FieldProps<unknown>, 'component'>;
+
+/**
+ * Renders a field over a value in React state, as the form store holds it. `onChange` records what the field
+ * writes, and `set` writes a value from elsewhere, as a reset does.
+ */
+function controlled(
+    initial: FormDataConvertible,
+    field: (props: Contract) => ReactElement,
+    extra: Partial<Contract> = {},
+) {
+    const onChange = vi.fn<(value: FormDataConvertible) => void>();
+    let set: (value: FormDataConvertible) => void = () => {};
+    function Store() {
+        const [value, setValue] = useState(initial);
+        set = setValue;
+        const write = (next: FormDataConvertible) => {
+            onChange(next);
+            setValue(next);
+        };
+        return field({ value, onChange: write, id: 'title', disabled: false, ...extra });
+    }
+    render(<Store />);
+    return { onChange, set: (value: FormDataConvertible) => act(() => set(value)) };
+}
+
+/** Presses an option of a select's popup, which Base UI chooses on the whole press, not on a click alone. */
+function press(option: HTMLElement) {
+    fireEvent.pointerDown(option, { pointerType: 'mouse' });
+    fireEvent.mouseDown(option);
+    fireEvent.pointerUp(option, { pointerType: 'mouse' });
+    fireEvent.mouseUp(option);
+    fireEvent.click(option);
+}
+
+describe('TextInputField', () => {
+    it('shows the value and writes the text', () => {
+        const { onChange, set } = controlled('Hello', (props) => <TextInputField component={base} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', 'Hello');
+        fireEvent.change(input, { target: { value: 'Hello!' } });
+        expect(onChange).toHaveBeenLastCalledWith('Hello!');
+        set('Reset');
+        expect(input).toHaveProperty('value', 'Reset');
+    });
+
+    it('writes null for an empty text of a nullable column', () => {
+        const component = { ...base, nullable: true };
+        const { onChange } = controlled('a', (props) => <TextInputField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+        expect(input).toHaveProperty('value', '');
+    });
+
+    it('links its helper text and error, and takes disabled', () => {
+        const component = { ...base, helperText: 'Shown in lists.' };
+        controlled('', (props) => <TextInputField component={component} {...props} />, {
+            ariaDescribedBy: 'title-description title-error',
+            error: 'Too short.',
+            disabled: true,
+        });
+        const input = screen.getByLabelText('Title');
+        expect(input.getAttribute('aria-describedby')).toBe('title-description title-error');
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(input).toHaveProperty('disabled', true);
+        expect(document.getElementById('title-description')?.textContent).toBe('Shown in lists.');
+        expect(document.getElementById('title-error')?.textContent).toBe('Too short.');
+    });
+});
+
+describe('TextareaField', () => {
+    it('shows the value and writes the text, or null when a nullable column is cleared', () => {
+        const component = { ...base, nullable: true };
+        const { onChange } = controlled('Body', (props) => <TextareaField component={component} {...props} />);
+        const textarea = screen.getByLabelText('Title');
+        expect(textarea).toHaveProperty('value', 'Body');
+        fireEvent.change(textarea, { target: { value: 'Body text' } });
+        expect(onChange).toHaveBeenLastCalledWith('Body text');
+        fireEvent.change(textarea, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+});
+
+describe('TextInputField as a password', () => {
+    it('writes the plaintext and reveals it on demand', () => {
+        const component = { ...base, type: 'password' as const, revealable: true };
+        const { onChange } = controlled('', (props) => <TextInputField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input.getAttribute('type')).toBe('password');
+        expect(input.getAttribute('autocomplete')).toBe('new-password');
+        fireEvent.change(input, { target: { value: 'secret' } });
+        expect(onChange).toHaveBeenLastCalledWith('secret');
+        expect(input).toHaveProperty('value', 'secret');
+        fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+        expect(input.getAttribute('type')).toBe('text');
+        fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+        expect(input.getAttribute('type')).toBe('password');
+    });
+
+    it('has no reveal button unless it is revealable', () => {
+        const component = { ...base, type: 'password' as const };
+        controlled('', (props) => <TextInputField component={component} {...props} />);
+        expect(screen.queryByRole('button', { name: 'Show password' })).toBeNull();
+    });
+});
+
+describe('TextInputField on a number column', () => {
+    const integer = { ...base, type: 'number' as const, inputMode: 'numeric' as const };
+
+    it('writes a number, or null when empty, within its bounds', () => {
+        const component = { ...integer, minValue: 0, maxValue: 600 };
+        const { onChange } = controlled(3, (props) => <TextInputField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '3');
+        expect([input.getAttribute('min'), input.getAttribute('max'), input.getAttribute('step')]).toEqual([
+            '0',
+            '600',
+            '1',
+        ]);
+        fireEvent.change(input, { target: { value: '12' } });
+        expect(onChange).toHaveBeenLastCalledWith(12);
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('keeps the text as typed, and shows a value written elsewhere', () => {
+        const decimal = { ...base, type: 'number' as const, inputMode: 'decimal' as const };
+        const { onChange, set } = controlled(null, (props) => <TextInputField component={decimal} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input.getAttribute('step')).toBe('any');
+        fireEvent.change(input, { target: { value: '1.50' } });
+        expect(onChange).toHaveBeenLastCalledWith(1.5);
+        expect(input).toHaveProperty('value', '1.50');
+        set(7);
+        expect(input).toHaveProperty('value', '7');
+    });
+});
+
+describe('ToggleField', () => {
+    it('shows the value and writes a boolean, with its label beside it', () => {
+        const component = { ...base, onIcon: 'eye' as const, offIcon: 'eye-off' as const, onColor: 'success' as const };
+        const { onChange } = controlled(false, (props) => <ToggleField component={component} {...props} />);
+        const toggle = screen.getByRole('switch');
+        expect(toggle.getAttribute('aria-checked')).toBe('false');
+        expect(toggle.closest('[data-orientation]')?.getAttribute('data-orientation')).toBe('horizontal');
+        fireEvent.click(toggle);
+        expect(onChange).toHaveBeenLastCalledWith(true);
+        expect(toggle.getAttribute('aria-checked')).toBe('true');
+        expect(toggle.className).toContain('data-checked:bg-emerald-600');
+        expect(document.querySelector('[data-slot="toggle-icon"]')?.className).toContain('right-1');
+    });
+
+    it('puts its label above the switch when it is not inline', () => {
+        const component = { ...base, inline: false };
+        controlled(true, (props) => <ToggleField component={component} {...props} />);
+        const toggle = screen.getByRole('switch');
+        expect(toggle.closest('[data-orientation]')?.getAttribute('data-orientation')).toBe('vertical');
+        expect(document.querySelector('[data-slot="toggle-icon"]')).toBeNull();
+    });
+});
+
+describe('CheckboxField', () => {
+    it('shows the value and writes a boolean', () => {
+        const { onChange } = controlled(true, (props) => <CheckboxField component={base} {...props} />);
+        const checkbox = screen.getByRole('checkbox');
+        expect(checkbox.getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(checkbox);
+        expect(onChange).toHaveBeenLastCalledWith(false);
+        expect(checkbox.getAttribute('aria-checked')).toBe('false');
+    });
+});
+
+describe('DatePickerField', () => {
+    it('shows the date and writes it, or null when empty', () => {
+        const { onChange } = controlled('2026-12-02', (props) => <DatePickerField component={base} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '2026-12-02');
+        fireEvent.change(input, { target: { value: '2026-12-03' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-03');
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+});
+
+describe('DateTimePickerField', () => {
+    // Seconds other than `00`, which the input's value would leave out.
+    const local = '2026-12-02T10:30:15';
+
+    it('shows an instant in local time and writes it in UTC, or null when empty', () => {
+        const { onChange } = controlled(null, (props) => <DateTimePickerField component={base} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '');
+        fireEvent.change(input, { target: { value: local } });
+        expect(onChange).toHaveBeenLastCalledWith(new Date(local).toISOString());
+        expect(input).toHaveProperty('value', local);
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('shows a value written elsewhere', () => {
+        const { set } = controlled(new Date(local).toISOString(), (props) => (
+            <DateTimePickerField component={base} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', local);
+        set(new Date('2027-01-05T08:00:30').toISOString());
+        expect(input).toHaveProperty('value', '2027-01-05T08:00:30');
+    });
+
+    it('writes a date without a time as it is', () => {
+        const component = { ...base, withoutTime: true };
+        const { onChange } = controlled('2026-12-02', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '2026-12-02');
+        fireEvent.change(input, { target: { value: '2026-12-04' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-04');
+    });
+});
+
+describe('RadioField', () => {
+    it('checks the value and writes the chosen option', () => {
+        const component = { ...base, options };
+        const { onChange } = controlled('draft', (props) => <RadioField component={component} {...props} />);
+        expect(screen.getByRole('radio', { name: 'Draft' }).getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(screen.getByRole('radio', { name: 'Published' }));
+        expect(onChange).toHaveBeenLastCalledWith('published');
+        expect(screen.getByRole('radio', { name: 'Published' }).getAttribute('aria-checked')).toBe('true');
+    });
+});
+
+describe('SelectField', () => {
+    const url = '/admin/posts';
+
+    it('shows the chosen option and writes another', async () => {
+        const component = { ...base, options };
+        const { onChange } = controlled('draft', (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        const trigger = screen.getByRole('combobox');
+        expect(trigger.textContent).toContain('Draft');
+        fireEvent.click(trigger);
+        press(await screen.findByRole('option', { name: 'Published' }));
+        expect(onChange).toHaveBeenLastCalledWith('published');
+        expect(trigger.textContent).toContain('Published');
+    });
+
+    it('writes a list from a multiple select', async () => {
+        const component = { ...base, options, multiple: true };
+        const { onChange } = controlled(['draft'], (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('combobox'));
+        press(await screen.findByRole('option', { name: 'Published' }));
+        expect(onChange).toHaveBeenLastCalledWith(['draft', 'published']);
+    });
+
+    it('writes the option chosen from a search', async () => {
+        const component = { ...base, options, searchable: true };
+        const { onChange } = controlled(null, (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        const input = screen.getByRole('combobox');
+        fireEvent.input(input, { target: { value: 'Pub' } });
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        expect(screen.queryByRole('option', { name: 'Draft' })).toBeNull();
+        fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
+        expect(onChange).toHaveBeenLastCalledWith('published');
+    });
+
+    it('writes the list chosen from a search', async () => {
+        const component = { ...base, options, searchable: true, multiple: true };
+        const { onChange } = controlled(['published'], (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+        fireEvent.click(await screen.findByRole('option', { name: 'Draft' }));
+        expect(onChange).toHaveBeenLastCalledWith(['published', 'draft']);
+    });
+});

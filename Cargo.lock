@@ -1029,6 +1029,7 @@ dependencies = [
  "halogen-macros",
  "halogen-schema",
  "laravel-rust",
+ "percent-encoding",
  "serde",
  "serde_json",
  "sqlx",

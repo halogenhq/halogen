@@ -1,9 +1,9 @@
-use halogen::Icon;
+use halogen::entries::TextEntry;
 use halogen::form::{
-    Checkbox, DateTimePicker, Form, Grid, Hidden, NumberInput, Operation, Placeholder, Radio, Section, Select,
-    TextInput, Textarea, Toggle, field,
+    Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea, Toggle, field,
 };
-use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::{Color, Icon};
 use laravel::validation::{Rule, Rules};
 
 use crate::models::{Post, PostPolicy, User};
@@ -39,14 +39,16 @@ impl PostResource {
                 .collapsible()
                 .schema((
                     Toggle::new(Post::published)
-                        .on_label("Visible on the site")
-                        .off_label("Hidden"),
+                        .on_icon(Icon::Eye)
+                        .off_icon(Icon::EyeOff)
+                        .on_color(Color::Success),
                     DateTimePicker::new(Post::published_at).visible_when(field(Post::published).is_true()),
                 )),
             DateTimePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
-            NumberInput::new(Post::reading_time)
-                .min(1)
-                .max(600)
+            TextInput::new(Post::reading_time)
+                .min_value(1)
+                .max_value(600)
+                .suffix("min")
                 .helper_text("In minutes."),
             Checkbox::new(Post::featured).helper_text("Pin the post to the top of the home page."),
             Radio::new(Post::visibility)
@@ -59,9 +61,14 @@ impl PostResource {
                 .inline(),
             halogen::form::DatePicker::new(Post::starts_on).min_date(laravel::time::civil::date(2020, 1, 1)),
             Hidden::new(Post::source).default("panel"),
-            Placeholder::new("created_at")
+            TextEntry::new(Post::created_at)
                 .label("Created")
                 .hidden_on(Operation::Create),
+            TextEntry::state("word_count", |post: &Post| {
+                post.body.as_deref().unwrap_or_default().split_whitespace().count()
+            })
+            .label("Words")
+            .hidden_on(Operation::Create),
         ))
     }
 
@@ -78,9 +85,10 @@ impl PostResource {
                 TextColumn::new(Post::id).label("ID").sortable().toggleable(),
                 TextColumn::new(Post::title).sortable().searchable(),
                 TextColumn::new(Post::slug).toggleable(),
-                BooleanColumn::new(Post::published),
-                DateColumn::new(Post::published_at),
-                DateColumn::new(Post::created_at)
+                IconColumn::new(Post::published).boolean(),
+                TextColumn::new(Post::published_at).date_time(),
+                TextColumn::new(Post::created_at)
+                    .date_time()
                     .label("Created")
                     .sortable()
                     .toggleable(),

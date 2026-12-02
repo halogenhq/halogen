@@ -43,7 +43,7 @@ impl Resource<'_> {
                 .model
                 .fields
                 .iter()
-                .filter(|f| (!f.hidden || f.kind == Kind::Password) && !f.is_relation && f.name != "deleted_at")
+                .filter(|f| (!f.hidden || f.kind == Kind::PasswordHash) && !f.is_relation && f.name != "deleted_at")
             {
                 let name = &field.name;
                 let column = format!("{model}::{name}");
@@ -53,7 +53,7 @@ impl Resource<'_> {
                     ".required()"
                 };
                 // A create can't leave a required password out, so the form asks for one there.
-                if field.kind == Kind::Password {
+                if field.kind == Kind::PasswordHash {
                     if !required.is_empty() {
                         form_imports.extend(["Operation", "TextInput"]);
                         fields.push(format!(
@@ -85,23 +85,25 @@ impl Resource<'_> {
                         columns.push(format!("TextColumn::new({column}).sortable().searchable()"));
                     }
                     Kind::Boolean if !field.nullable => {
-                        table_imports.extend(["BooleanColumn", "TernaryFilter"]);
+                        table_imports.extend(["IconColumn", "TernaryFilter"]);
                         if writable {
                             form_imports.insert("Toggle");
                             fields.push(format!("Toggle::new({column})"));
                         }
-                        columns.push(format!("BooleanColumn::new({column})"));
+                        columns.push(format!("IconColumn::new({column}).boolean()"));
                         filters.push(format!("TernaryFilter::new({column})"));
                     }
                     Kind::Timestamp | Kind::Date => {
-                        let date = if field.kind == Kind::Date { ".date()" } else { "" };
+                        let date_format = if field.kind == Kind::Date { "date" } else { "date_time" };
                         let toggleable = if writable { "" } else { ".toggleable()" };
                         if writable {
                             form_imports.insert("DateTimePicker");
                             fields.push(format!("DateTimePicker::new({column}){required}"));
                         }
-                        table_imports.insert("DateColumn");
-                        columns.push(format!("DateColumn::new({column}){date}.sortable(){toggleable}"));
+                        table_imports.insert("TextColumn");
+                        columns.push(format!(
+                            "TextColumn::new({column}).{date_format}().sortable(){toggleable}"
+                        ));
                     }
                     Kind::Integer if name == "id" => {
                         table_imports.insert("TextColumn");
@@ -261,7 +263,7 @@ mod tests {
             relations: &relations,
         };
         let expected = r#"use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Toggle};
-use halogen::table::{BooleanColumn, DateColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 
 use crate::models::{Tag, TagPolicy, User};
 
@@ -284,10 +286,10 @@ impl TagResource {
                 TextColumn::new(Tag::id).label("ID").sortable(),
                 TextColumn::new(Tag::name).sortable().searchable(),
                 TextColumn::new(Tag::description).sortable().searchable(),
-                BooleanColumn::new(Tag::featured),
-                DateColumn::new(Tag::published_at).sortable(),
-                DateColumn::new(Tag::created_at).sortable().toggleable(),
-                DateColumn::new(Tag::updated_at).sortable().toggleable(),
+                IconColumn::new(Tag::featured).boolean(),
+                TextColumn::new(Tag::published_at).date_time().sortable(),
+                TextColumn::new(Tag::created_at).date_time().sortable().toggleable(),
+                TextColumn::new(Tag::updated_at).date_time().sortable().toggleable(),
             ))
             .filters((
                 SelectFilter::relationship(Tag::user_id, User::name).label("User"),
@@ -349,7 +351,7 @@ impl TagResource {
         }
         let first = code.find(".columns((").unwrap();
         let second = code[first + 1..].find(".columns((").unwrap() + first + 1;
-        assert_eq!(code[first..second].matches("BooleanColumn::new").count(), MAX_TUPLE);
+        assert_eq!(code[first..second].matches("IconColumn::new").count(), MAX_TUPLE);
         assert!(code.contains("Toggle::new(Tag::flag_16),\n            ))"));
     }
 

@@ -1,1 +1,1 @@
-export{p as __iconData,f as default}from"../app-layout-UeXjfMfz.js";
+import{n as e}from"../rolldown-runtime-BLXQ4ufn.js";import{t}from"../icon-runtime.js";var n=e({__iconData:()=>r,default:()=>i}),r={name:`layout-grid`,size:24,node:[[`rect`,{width:`7`,height:`7`,x:`3`,y:`3`,rx:`1`,key:`1g98yp`}],[`rect`,{width:`7`,height:`7`,x:`14`,y:`3`,rx:`1`,key:`6d4xhi`}],[`rect`,{width:`7`,height:`7`,x:`14`,y:`14`,rx:`1`,key:`nxv5o0`}],[`rect`,{width:`7`,height:`7`,x:`3`,y:`14`,rx:`1`,key:`1bb6yr`}]]};r.node;var i=t(r);export{n,i as t};

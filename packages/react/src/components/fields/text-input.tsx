@@ -1,55 +1,118 @@
 import type { FormDataConvertible } from '@inertiajs/core';
+import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import { useState, type ChangeEvent } from 'react';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupButton,
+    InputGroupInput,
+    InputGroupText,
+} from '@/components/ui/input-group';
+import { descriptionId, errorId, numberValue, textValue } from '@/lib/form-store';
 import type { FieldProps, TextInput } from '@/types';
 
-export function TextInputField({ component, value, error }: FieldProps<TextInput>) {
+/**
+ * A single-line input of text, a number or a password. A number input writes a JSON number, or `null` when it is
+ * empty, and keeps the text as typed, such as `1.50`; an integer steps by 1 unless the field sets a step, and a
+ * decimal takes any value without one. A password always starts empty, since the record never sends it, and with
+ * `revealable` a button shows and hides what the user typed.
+ */
+export function TextInputField(props: FieldProps<TextInput>) {
+    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, label, required, placeholder, helperText, maxLength, minLength, pattern, inputMode } = component;
-    const { prefix, suffix } = component;
-    const password = component.type === 'password';
-    const props = {
-        id: name,
+    const { prefix, suffix, minValue, maxValue, step } = component;
+    const isNumber = component.type === 'number';
+    const isPassword = component.type === 'password';
+    const revealable = isPassword && !!component.revealable;
+    const [revealed, setRevealed] = useState(false);
+    const [numberText, setNumberText] = useNumberText(value);
+
+    const input = {
+        id,
         name,
-        type: component.type ?? 'text',
+        type: isPassword && revealed ? 'text' : (component.type ?? 'text'),
         required,
+        disabled,
         placeholder: placeholder ?? undefined,
         maxLength: maxLength ?? undefined,
         minLength: minLength ?? undefined,
         pattern: pattern ?? undefined,
         inputMode: inputMode ?? undefined,
-        defaultValue: password ? undefined : String(value ?? ''),
-        autoComplete: password ? 'new-password' : undefined,
+        min: minValue,
+        max: maxValue,
+        step: isNumber ? (step ?? (inputMode === 'numeric' ? 1 : 'any')) : undefined,
+        value: isNumber ? numberText : isPassword ? (typeof value === 'string' ? value : '') : textOf(value),
+        onChange: (event: ChangeEvent<HTMLInputElement>) => {
+            const text = event.target.value;
+            if (!isNumber) return onChange(textValue(component, text));
+            const next = numberValue(text);
+            setNumberText(text, next);
+            onChange(next);
+        },
+        onBlur,
+        autoComplete: isPassword ? 'new-password' : undefined,
         'aria-invalid': !!error,
+        'aria-describedby': ariaDescribedBy,
     };
 
     return (
         <Field data-invalid={!!error}>
-            <FieldLabel htmlFor={name}>{label}</FieldLabel>
-            {prefix || suffix ? (
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            {prefix || suffix || revealable ? (
                 <InputGroup>
-                    <InputGroupInput {...props} />
+                    <InputGroupInput {...input} />
                     {prefix && (
                         <InputGroupAddon align="inline-start">
                             <InputGroupText>{prefix}</InputGroupText>
                         </InputGroupAddon>
                     )}
-                    {suffix && (
+                    {(suffix || revealable) && (
                         <InputGroupAddon align="inline-end">
-                            <InputGroupText>{suffix}</InputGroupText>
+                            {suffix && <InputGroupText>{suffix}</InputGroupText>}
+                            {revealable && (
+                                <InputGroupButton
+                                    size="icon-xs"
+                                    aria-label={revealed ? 'Hide password' : 'Show password'}
+                                    aria-controls={id}
+                                    aria-pressed={revealed}
+                                    disabled={disabled}
+                                    onClick={() => setRevealed((shown) => !shown)}
+                                >
+                                    {revealed ? <EyeOffIcon /> : <EyeIcon />}
+                                </InputGroupButton>
+                            )}
                         </InputGroupAddon>
                     )}
                 </InputGroup>
             ) : (
-                <Input {...props} />
+                <Input {...input} />
             )}
-            {helperText && <FieldDescription>{helperText}</FieldDescription>}
-            <FieldError>{error}</FieldError>
+            {helperText && <FieldDescription id={descriptionId(id)}>{helperText}</FieldDescription>}
+            <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );
 }
 
-/** An empty input of a nullable column sends `null`, so that clearing it stores no value. */
-export function transform(component: TextInput, value: FormDataConvertible) {
-    return component.nullable && value === '' ? null : value;
+function textOf(value: FormDataConvertible) {
+    return value == null ? '' : String(value);
+}
+
+/**
+ * The text a number input shows: as the user typed it, until a value that the input didn't write, such as a reset
+ * one, replaces it.
+ */
+function useNumberText(value: FormDataConvertible) {
+    const [text, setText] = useState(() => textOf(value));
+    const [shown, setShown] = useState(value);
+    if (shown !== value) {
+        setShown(value);
+        setText(textOf(value));
+    }
+    const write = (next: string, written: FormDataConvertible) => {
+        setText(next);
+        setShown(written);
+    };
+    return [text, write] as const;
 }

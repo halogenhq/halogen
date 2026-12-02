@@ -32,14 +32,14 @@ use proc_macro::TokenStream;
 /// - Pages that receive only the attributes they show, as a struct the macro declares beside the
 ///   resource: each row of the list is a `PostIndexRow` of the route key, the
 ///   `record_title_attribute` and the table's columns, and the edit page's record a
-///   `PostEditRecord` of the route key, the title, the form's fields other than passwords and the
-///   attributes that its placeholders show. A column the resource doesn't declare has no field, so
+///   `PostEditRecord` of the route key, the title and the form's fields other than passwords, to
+///   which the form's entries add their values. A column the resource doesn't declare has no field, so
 ///   it can't reach a page, and a field that the built table or form doesn't show, such as a column
 ///   that `table()` adds only in some branch, is left out at run time. The values are the record's as the model serializes it, so a
 ///   `#[serde(skip)]` field never reaches a page either. The list also receives `can`, the
 ///   abilities (`update`, `delete`) that the policy allows on each row, by route key.
-/// - The table's columns must be written as `Post::field` inside `columns(..)`, and a placeholder's
-///   name as a string literal, so that the macro sees them; `new` panics otherwise.
+/// - The table's columns must be written as `Post::field` inside `columns(..)`, so that the macro
+///   sees them; `new` panics otherwise.
 /// - Writes through the model's own setters, one per form field, so model hooks and events run.
 ///   Each field's column must be written as `Post::field`, as the first argument of the field's
 ///   constructor.

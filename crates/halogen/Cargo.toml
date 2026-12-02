@@ -17,6 +17,7 @@ laravel-rust.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 form_urlencoded = "1"
+percent-encoding = "2"
 # Only for `sqlx::types::Json`, the type of laravel-rust's JSON columns. `laravel::db` re-exports it,
 # but only with a database driver. Keep it on the sqlx version that laravel-rust uses.
 sqlx = { version = "0.9", default-features = false, features = ["json"] }

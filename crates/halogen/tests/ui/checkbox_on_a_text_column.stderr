@@ -7,7 +7,7 @@ error[E0277]: a boolean component can't show a column of type `String`
   |                                             required by a bound introduced by this call
   |
   = help: the trait `Boolean` is not implemented for `String`
-  = note: `Toggle`, `Checkbox` and `BooleanColumn` take a `bool` column
+  = note: `Toggle`, `Checkbox` and `IconColumn::boolean` take a `bool` column
 help: the trait `Boolean` is implemented for `bool`
  --> src/model_column.rs
   |
@@ -31,7 +31,7 @@ error[E0277]: a boolean component can't show a column of type `Option<bool>`
   |                                             required by a bound introduced by this call
   |
   = help: the trait `Boolean` is not implemented for `Option<bool>`
-  = note: `Toggle`, `Checkbox` and `BooleanColumn` take a `bool` column
+  = note: `Toggle`, `Checkbox` and `IconColumn::boolean` take a `bool` column
 help: the trait `Boolean` is implemented for `bool`
  --> src/model_column.rs
   |

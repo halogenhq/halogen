@@ -1,4 +1,5 @@
-use super::{children_fields, children_schema};
+use super::{children_entries, children_fields, children_schema};
+use crate::entries::Entry;
 use crate::form::{Field, FormComponent, IntoComponents};
 use crate::schema::{self, ColumnSpan};
 
@@ -26,7 +27,7 @@ impl<M: 'static> Grid<M> {
         }
     }
 
-    /// Adds components after the ones the grid already has, as [`Form::schema`](crate::form::Form::schema) does.
+    /// Adds components after the ones the grid already has, as [`Form::components`](crate::form::Form::components) does.
     pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
         self.components.extend(components.into_components());
         self
@@ -69,6 +70,10 @@ impl<M: 'static> FormComponent<M> for Grid<M> {
 
     fn fields(&self) -> Vec<&Field> {
         children_fields(&self.components)
+    }
+
+    fn entries(&self) -> Vec<&dyn Entry<M>> {
+        children_entries(&self.components)
     }
 }
 

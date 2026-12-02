@@ -8,6 +8,7 @@ export default function Create({ resource }: Props) {
 }
 
 Create.layout = ({ resource, panel }: Props & SharedData): LayoutProps => ({
-    title: `Create ${resource.modelLabel}`,
+    // Title case, as Filament's `getTitleCaseModelLabel`: "Create Blog Post".
+    title: `Create ${resource.modelLabel.replace(/(^|\s)\S/g, (letter) => letter.toUpperCase())}`,
     breadcrumbs: [{ title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` }, { title: 'Create' }],
 });

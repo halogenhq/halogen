@@ -1,5 +1,5 @@
-// E2E for the demo Posts table: search, sort, the ternary and select filters, row actions and
-// selection gated by the policy, bulk delete, per-page switching, cursor pages, and the persistent
+// E2E for the demo Posts table: its cells, search, sort, the ternary and select filters, row actions
+// and selection gated by the policy, bulk delete, per-page switching, cursor pages, and the persistent
 // layout.
 //
 // Seed a fresh demo database with `seed.sql` after `migrate:fresh --seed`, start the demo on a
@@ -48,11 +48,31 @@ page.on('request', (request) => {
 });
 
 const rows = () => page.locator('tbody tr');
-/** The titles of the rows, from the column headed Title, since the selection column comes and goes. */
-async function titles() {
+/** The `nth-child` of the column headed `header`, since the selection column comes and goes. */
+async function column(header) {
     const headers = await page.locator('thead th').allInnerTexts();
-    const column = headers.findIndex((header) => header.trim() === 'Title') + 1;
-    return page.locator(`tbody tr td:nth-child(${column})`).allInnerTexts();
+    return headers.findIndex((text) => text.trim() === header) + 1;
+}
+
+/** The titles of the rows, from the column headed Title. */
+async function titles() {
+    return page.locator(`tbody tr td:nth-child(${await column('Title')})`).allInnerTexts();
+}
+
+/** The cell of `row` in the column headed `header`. */
+async function cell(row, header) {
+    return row.locator(`td:nth-child(${await column(header)})`);
+}
+
+/** Whether the cell shows its timestamp as a date and time in the viewer's locale and time zone. */
+async function showsDateTime(cell) {
+    return cell
+        .locator('time')
+        .evaluate(
+            (time) =>
+                time.textContent ===
+                new Date(time.dateTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+        );
 }
 
 /** Runs `action` and waits for the Inertia visit whose URL matches `pattern` to render. */
@@ -125,7 +145,25 @@ try {
     // The ternary filter.
     await visit(/filter\[published\]=1/, () => choose('Published', 'Yes'));
     check(JSON.stringify(await titles()) === '["Published post"]', 'the ternary filter keeps only published posts');
+
+    // The cells: a boolean as an icon, and timestamps in the viewer's locale and time zone.
+    const publishedPost = rows().first();
+    check(
+        (await (await cell(publishedPost, 'Published')).locator('svg[role="img"][aria-label="Yes"]').count()) === 1,
+        'a published post shows a check',
+    );
+    check(
+        (await showsDateTime(await cell(publishedPost, 'Published at'))) &&
+            (await showsDateTime(await cell(publishedPost, 'Created'))),
+        'the Published at and Created cells show a date and a time',
+    );
     await visit(/\/admin\/posts\?(?!.*filter\[published\])/, () => choose('Published', 'All'));
+    const draft = rows().filter({ hasNotText: 'Published post' }).first();
+    check(
+        (await (await cell(draft, 'Published')).locator('svg[role="img"][aria-label="No"]').count()) === 1 &&
+            (await (await cell(draft, 'Published at')).innerText()) === '—',
+        'a draft shows a cross and no publication date',
+    );
 
     // The select filter, with the related users as options.
     await page.getByRole('combobox', { name: 'Author' }).click();

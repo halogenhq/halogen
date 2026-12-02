@@ -28,7 +28,7 @@ async fn text_inputs_hint_and_validate_their_variants(app: Application) -> larav
         .await
         .assert_halogen();
     assert_eq!(users.form_field("email")["type"], "email");
-    assert_eq!(users.form_field("password")["component"], "Password");
+    assert_eq!(users.form_field("password")["type"], "password");
     let categories = app
         .halogen()
         .create::<CategoryResource>()
@@ -66,14 +66,14 @@ async fn text_inputs_hint_and_validate_their_variants(app: Application) -> larav
         .store::<PostResource>(json!({ "user_id": admin.id.to_string(), "title": "x".repeat(255) }))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     assert!(Post::first_where(Post::title.eq("x".repeat(255))).await?.is_some());
     // The prefix is shown, not stored.
     app.halogen()
         .store::<CategoryResource>(json!({ "name": "Guides", "slug": "guides" }))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/categories");
+        .assert_redirect_contains("/edit");
     app.assert_database_has("categories", json!({ "slug": "guides" })).await;
     Ok(())
 }
@@ -100,7 +100,7 @@ async fn textarea_writes_a_nullable_text_column(app: Application) -> laravel::Re
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Lines", "body": "First line\nSecond line" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Lines"))
         .await?
         .expect("the post was created");
@@ -123,7 +123,7 @@ async fn textarea_writes_a_nullable_text_column(app: Application) -> laravel::Re
         )
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.body, None);
     Ok(())
 }
@@ -159,7 +159,7 @@ async fn selects_write_one_of_their_options_or_several(app: Application) -> lara
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Defaults" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Defaults")).await?.expect("created");
     assert_eq!((post.status.as_str(), post.tags.0.len()), ("draft", 0));
 
@@ -169,7 +169,7 @@ async fn selects_write_one_of_their_options_or_several(app: Application) -> lara
         )
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Tagged")).await?.expect("created");
     assert_eq!(post.status, "review");
     assert_eq!(post.tags.0, ["rust", "react"]);
@@ -212,7 +212,7 @@ async fn selects_write_one_of_their_options_or_several(app: Application) -> lara
         .update::<PostResource>(post.id, json!({ "title": "Tagged", "tags": [] }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert!(
         Post::find_or_fail(post.id).await?.tags.0.is_empty(),
         "a cleared select writes []"
@@ -235,14 +235,18 @@ async fn toggles_write_booleans_and_reject_anything_else(app: Application) -> la
     assert_eq!(published["label"], "Published");
     assert_eq!(published["required"], false);
     assert_eq!(published["default"], false);
-    assert_eq!(published["onLabel"], "Visible on the site");
-    assert_eq!(published["offLabel"], "Hidden");
+    assert_eq!(
+        (&published["onIcon"], &published["offIcon"]),
+        (&json!("eye"), &json!("eye-off"))
+    );
+    assert_eq!(published["onColor"], "success");
+    assert!(published.get("inline").is_none());
 
     app.halogen()
         .store::<PostResource>(json!({ "user_id": author.id.to_string(), "title": "Switched on", "published": true }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     app.assert_database_has("posts", json!({ "title": "Switched on", "published": true }))
         .await;
 
@@ -260,7 +264,7 @@ async fn toggles_write_booleans_and_reject_anything_else(app: Application) -> la
         )
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert!(!Post::find_or_fail(post.id).await?.published);
 
     for invalid in [json!("on"), json!(1), json!(null)] {
@@ -298,7 +302,7 @@ async fn date_time_pickers_read_and_write_iso_strings(app: Application) -> larav
         )
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Scheduled"))
         .await?
         .expect("the post was created");
@@ -339,7 +343,7 @@ async fn date_time_pickers_read_and_write_iso_strings(app: Application) -> larav
         )
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(
         Post::find_or_fail(post.id).await?.published_at,
         None,
@@ -367,7 +371,7 @@ async fn date_pickers_write_calendar_dates(app: Application) -> laravel::Result<
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Expiring", "expires_on": "2026-12-31" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Expiring")).await?.expect("created");
     assert_eq!(post.expires_on, Some(civil::date(2026, 12, 31)));
     app.halogen()
@@ -390,7 +394,7 @@ async fn date_pickers_write_calendar_dates(app: Application) -> laravel::Result<
         .update::<PostResource>(post.id, json!({ "title": "Expiring", "expires_on": null }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.expires_on, None);
     Ok(())
 }
@@ -429,7 +433,7 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
 
     let found = app
         .halogen()
-        .query([("search", "edit")])
+        .search("edit")
         .options::<PostResource>("user_id")
         .acting_as(&admin)
         .await
@@ -437,7 +441,7 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
     assert_eq!(found, json!([{ "value": bob.id.to_string(), "label": "Bob Editor" }]));
     let none = app
         .halogen()
-        .query([("search", "nobody")])
+        .search("nobody")
         .options::<PostResource>("user_id")
         .acting_as(&admin)
         .await
@@ -495,7 +499,7 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
         .equals("optionLabels", json!({}));
     let parents = app
         .halogen()
-        .query([("search", "new")])
+        .search("new")
         .options::<CategoryResource>("parent_id")
         .acting_as(&admin)
         .await
@@ -506,7 +510,7 @@ async fn relationship_selects_search_the_related_records(app: Application) -> la
 }
 
 #[laravel::test]
-async fn number_inputs_write_numbers_within_their_bounds(app: Application) -> laravel::Result<()> {
+async fn text_inputs_on_number_columns_write_numbers_within_their_bounds(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
     let create = app
@@ -516,18 +520,24 @@ async fn number_inputs_write_numbers_within_their_bounds(app: Application) -> la
         .await
         .assert_halogen();
     let reading_time = create.form_field("reading_time");
-    assert_eq!(reading_time["component"], "NumberInput");
-    assert_eq!((&reading_time["min"], &reading_time["max"]), (&json!(1), &json!(600)));
     assert_eq!(
-        (&reading_time["integer"], &reading_time["nullable"]),
-        (&json!(true), &json!(true))
+        (&reading_time["component"], &reading_time["type"]),
+        (&json!("TextInput"), &json!("number"))
+    );
+    assert_eq!(
+        (&reading_time["minValue"], &reading_time["maxValue"]),
+        (&json!(1), &json!(600))
+    );
+    assert_eq!(
+        (&reading_time["inputMode"], &reading_time["nullable"]),
+        (&json!("numeric"), &json!(true))
     );
 
     app.halogen()
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Timed", "reading_time": 12 }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Timed")).await?.expect("created");
     assert_eq!(post.reading_time, Some(12));
     app.halogen()
@@ -552,13 +562,13 @@ async fn number_inputs_write_numbers_within_their_bounds(app: Application) -> la
         .update::<PostResource>(post.id, json!({ "title": "Timed", "reading_time": "45" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.reading_time, Some(45));
     app.halogen()
         .update::<PostResource>(post.id, json!({ "title": "Timed", "reading_time": null }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.reading_time, None);
     Ok(())
 }
@@ -585,14 +595,14 @@ async fn checkboxes_write_booleans_and_reject_anything_else(app: Application) ->
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Unchecked" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     app.assert_database_has("posts", json!({ "title": "Unchecked", "featured": false }))
         .await;
     app.halogen()
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Checked", "featured": true }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Checked")).await?.expect("created");
     assert!(post.featured);
 
@@ -606,7 +616,7 @@ async fn checkboxes_write_booleans_and_reject_anything_else(app: Application) ->
         .update::<PostResource>(post.id, json!({ "title": "Checked", "featured": false }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert!(!Post::find_or_fail(post.id).await?.featured);
 
     let edit = app.halogen().edit_url::<PostResource>(post.id);
@@ -658,7 +668,7 @@ async fn radios_write_one_of_their_options(app: Application) -> laravel::Result<
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Open" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Open")).await?.expect("created");
     assert_eq!(post.visibility, "public");
 
@@ -666,7 +676,7 @@ async fn radios_write_one_of_their_options(app: Application) -> laravel::Result<
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Members", "visibility": "members" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Members")).await?.expect("created");
     assert_eq!(post.visibility, "members");
     app.halogen()
@@ -699,7 +709,7 @@ async fn radios_write_one_of_their_options(app: Application) -> laravel::Result<
         .update::<PostResource>(post.id, json!({ "title": "Members", "visibility": "private" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.visibility, "private");
     Ok(())
 }
@@ -723,7 +733,7 @@ async fn date_pickers_write_dates_within_their_bounds(app: Application) -> larav
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Starting", "starts_on": "2026-12-02" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Starting")).await?.expect("created");
     assert_eq!(post.starts_on, Some(civil::date(2026, 12, 2)));
     app.halogen()
@@ -757,7 +767,7 @@ async fn date_pickers_write_dates_within_their_bounds(app: Application) -> larav
         .update::<PostResource>(post.id, json!({ "title": "Starting", "starts_on": null }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.starts_on, None);
     Ok(())
 }
@@ -773,11 +783,13 @@ async fn passwords_are_masked_and_hashed_on_save(app: Application) -> laravel::R
         .await
         .assert_halogen();
     let password = users.form_field("password");
-    assert_eq!(password["component"], "Password");
+    assert_eq!(
+        (&password["component"], &password["type"]),
+        (&json!("TextInput"), &json!("password"))
+    );
     assert_eq!(password["revealable"], true);
     assert_eq!(password["requiredOn"], json!(["create"]));
     assert_eq!(password["minLength"], 8);
-    // The demo shows it on edit, where a password field is hidden by default.
     assert!(password.get("hiddenOn").is_none());
 
     for invalid in ["", "short"] {
@@ -792,7 +804,7 @@ async fn passwords_are_masked_and_hashed_on_save(app: Application) -> laravel::R
         .store::<UserResource>(json!({ "name": "Pat", "email": "pat@example.com", "password": "correct horse" }))
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/users");
+        .assert_redirect_contains("/edit");
     app.assert_database_missing(
         "users",
         json!({ "email": "pat@example.com", "password": "correct horse" }),
@@ -808,7 +820,7 @@ async fn passwords_are_masked_and_hashed_on_save(app: Application) -> laravel::R
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .form_has_field("password")
+        .assert_form_field_exists("password")
         .missing("record.password");
     app.halogen()
         .update::<UserResource>(
@@ -817,14 +829,14 @@ async fn passwords_are_masked_and_hashed_on_save(app: Application) -> laravel::R
         )
         .acting_as(&admin)
         .await
-        .assert_redirect_to("/admin/users");
+        .assert_redirect_to(format!("/admin/users/{}/edit", pat.id));
     let pat = User::find_or_fail(pat.id).await?;
     assert!(laravel::hash::check("battery staple", pat.password.as_ref()).await);
     Ok(())
 }
 
 #[laravel::test]
-async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Application) -> laravel::Result<()> {
+async fn hidden_fields_write_their_value_and_text_entries_show_the_record(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
     let create = app
@@ -837,7 +849,7 @@ async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Applica
     assert_eq!(source["component"], "Hidden");
     assert_eq!(source["default"], "panel");
     let created = create.form_field("created_at");
-    assert_eq!(created["component"], "Placeholder");
+    assert_eq!(created["component"], "TextEntry");
     assert_eq!(created["label"], "Created");
     assert_eq!(created["hiddenOn"], json!(["create"]));
 
@@ -846,7 +858,7 @@ async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Applica
         .store::<PostResource>(json!({ "user_id": author.id, "title": "From the panel" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("From the panel"))
         .await?
         .expect("the post was created");
@@ -859,10 +871,10 @@ async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Applica
         .update::<PostResource>(imported.id, json!({ "title": "Imported, edited", "source": "import" }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", imported.id));
     assert_eq!(Post::find_or_fail(imported.id).await?.source, "import");
 
-    // A placeholder writes nothing, even when it is named after a column.
+    // An entry writes nothing, even when it shows a column.
     app.halogen()
         .update::<PostResource>(
             post.id,
@@ -870,7 +882,7 @@ async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Applica
         )
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.created_at, post.created_at);
     app.halogen()
         .edit::<PostResource>(post.id)
@@ -879,6 +891,15 @@ async fn hidden_fields_write_their_value_and_placeholders_show_text(app: Applica
         .assert_halogen()
         .equals("record.source", "panel")
         .has("record.created_at");
+
+    // A state entry shows what it computes from the record.
+    let counted = create!(Post::factory() { user: &author, body: "Three short words" }).await?;
+    app.halogen()
+        .edit::<PostResource>(counted.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("record.word_count", 3);
     Ok(())
 }
 
@@ -934,7 +955,7 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
         }))
         .acting_as(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Laid out")).await?.expect("created");
     assert_eq!(
         (post.status.as_str(), post.tags.0.clone()),
