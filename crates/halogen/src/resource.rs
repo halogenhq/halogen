@@ -65,8 +65,8 @@ pub trait Resource<U>: Send + Sync + 'static {
     /// of them, in key order. The sort and page are ignored.
     fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
     fn show<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, EditRecord>;
-    fn store<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, Value>;
-    fn update<'a>(&'a self, user: &'a U, key: &'a str, input: Map<String, Value>) -> BoxFuture<'a, Value>;
+    fn store<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, SavedRecord>;
+    fn update<'a>(&'a self, user: &'a U, key: &'a str, input: Map<String, Value>) -> BoxFuture<'a, SavedRecord>;
     fn destroy<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()>;
 
     /// Deletes the records one by one, so that each gets its own policy check, hooks and events.
@@ -94,6 +94,15 @@ pub struct EditRecord {
     /// The record, projected.
     pub record: Value,
     /// What the user may do to the record.
+    pub can: Abilities,
+}
+
+/// The record that [`Resource::store`] or [`Resource::update`] saved, which the pages redirect to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SavedRecord {
+    /// The record's route key, which an update may have changed.
+    pub key: String,
+    /// What the user may now do to the record.
     pub can: Abilities,
 }
 

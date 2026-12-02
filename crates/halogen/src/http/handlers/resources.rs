@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 
 use crate::http::PanelUser;
 use crate::schema::{self, Operation, Status};
-use crate::{EditRecord, IndexRecords, Notification, Panel, Resource, TableQuery};
+use crate::{EditRecord, IndexRecords, Notification, Panel, Resource, SavedRecord, TableQuery};
 
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
@@ -57,8 +57,8 @@ pub async fn store<U: PanelUser>(
     Params(slug): Params<String>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Redirect> {
-    let stored = panel.find(&slug)?.store(&user, input).await.map(drop);
-    respond(&panel, &slug, stored, "Created.")
+    let stored = panel.find(&slug)?.store(&user, input).await;
+    respond(stored, "Created.", |saved| saved_url(&panel, &slug, &saved))
 }
 
 pub async fn edit<U: PanelUser>(
@@ -129,8 +129,8 @@ pub async fn update<U: PanelUser>(
     Params((slug, key)): Params<(String, String)>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Redirect> {
-    let updated = panel.find(&slug)?.update(&user, &key, input).await.map(drop);
-    respond(&panel, &slug, updated, "Saved.")
+    let updated = panel.find(&slug)?.update(&user, &key, input).await;
+    respond(updated, "Saved.", |saved| saved_url(&panel, &slug, &saved))
 }
 
 pub async fn destroy<U: PanelUser>(
@@ -139,20 +139,26 @@ pub async fn destroy<U: PanelUser>(
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Redirect> {
     let destroyed = panel.find(&slug)?.destroy(&user, &key).await;
-    respond(&panel, &slug, destroyed, "Deleted.")
+    respond(destroyed, "Deleted.", |()| panel.url(&format!("/{slug}")))
 }
 
-/// A denied write shows a toast on the previous page rather than replacing it with an error page.
-fn respond<U: PanelUser>(
-    panel: &Panel<U>,
-    slug: &str,
-    result: laravel::Result<()>,
-    message: &str,
-) -> laravel::Result<Redirect> {
+/// Where a saved record's page goes, as Filament's create and edit pages do: to the record's edit
+/// page, at its key as saved, or to the list when the user may no longer edit it.
+fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) -> String {
+    if saved.can.contains(&"update") {
+        panel.url(&format!("/{slug}/{}/edit", saved.key))
+    } else {
+        panel.url(&format!("/{slug}"))
+    }
+}
+
+/// A write redirects to the URL that `to` gives its result. A denied write shows a toast on the
+/// previous page rather than replacing it with an error page.
+fn respond<T>(result: laravel::Result<T>, message: &str, to: impl FnOnce(T) -> String) -> laravel::Result<Redirect> {
     match result {
-        Ok(()) => {
+        Ok(value) => {
             Notification::new(message).status(Status::Success).send()?;
-            Ok(Redirect::to(panel.url(&format!("/{slug}"))))
+            Ok(Redirect::to(to(value)))
         }
         Err(error) if error.status() == StatusCode::FORBIDDEN => {
             Notification::new(error.to_string()).status(Status::Danger).send()?;
