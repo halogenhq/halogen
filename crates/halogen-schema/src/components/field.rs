@@ -1,0 +1,93 @@
+use serde::de::{self, Deserializer};
+use serde::ser::Serializer;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+#[cfg(test)]
+use ts_rs::TS;
+
+use crate::Operation;
+
+/// The props every built-in field has.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct FieldBase {
+    /// The column the field writes, which is also the input's key.
+    pub name: String,
+    pub label: String,
+    /// Whether both the create and the edit page require a value.
+    pub required: bool,
+    /// The one page that requires a value, when only one does, such as a password required on create.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_on: Vec<Operation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_on: Vec<Operation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub helper_text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column_span: Option<ColumnSpan>,
+    /// The value the create page starts with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<Value>,
+}
+
+/// How many grid columns a field spans: a number, or `"full"` for every column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(TS), ts(type = "number | \"full\""))]
+pub enum ColumnSpan {
+    Columns(u8),
+    Full,
+}
+
+impl Serialize for ColumnSpan {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Columns(columns) => serializer.serialize_u8(*columns),
+            Self::Full => serializer.serialize_str("full"),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for ColumnSpan {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let span = Value::deserialize(deserializer)?;
+        match &span {
+            Value::String(full) if full == "full" => return Ok(Self::Full),
+            Value::Number(columns) => {
+                if let Some(columns) = columns.as_u64().and_then(|n| u8::try_from(n).ok()) {
+                    return Ok(Self::Columns(columns));
+                }
+            }
+            _ => {}
+        }
+        Err(de::Error::custom(format_args!(
+            "invalid column span {span}, expected a number or \"full\""
+        )))
+    }
+}
+
+/// A field named `name` and labelled `Label`, for the component tests.
+#[cfg(test)]
+pub(crate) fn field(name: &str) -> FieldBase {
+    FieldBase {
+        name: name.into(),
+        label: "Label".into(),
+        ..FieldBase::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_column_spans() {
+        assert!(serde_json::from_value::<ColumnSpan>(json!("half")).is_err());
+        assert!(serde_json::from_value::<ColumnSpan>(json!(300)).is_err());
+    }
+}
