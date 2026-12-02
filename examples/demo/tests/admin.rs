@@ -689,6 +689,49 @@ async fn posts_are_deleted_record_by_record_under_policy(app: Application) -> la
 }
 
 #[laravel::test]
+async fn authors_cannot_delete_each_others_drafts(app: Application) -> laravel::Result<()> {
+    use app::models::Post;
+
+    let ann = User::factory().create().await?;
+    let bob = User::factory().create().await?;
+    let draft = create!(Post::factory() { user: &bob }).await?;
+
+    let denied = app
+        .delete(format!("/admin/posts/{}", draft.id))
+        .acting_as(&ann)
+        .from("/admin/posts")
+        .json(json!({}))
+        .await;
+    denied.assert_redirect_to("/admin/posts");
+    app.get("/admin/posts")
+        .acting_as(&ann)
+        .with_cookies_from(&denied)
+        .await
+        .assert_inertia()
+        .flash(
+            "toast",
+            json!({ "type": "error", "message": "You can only delete your own posts." }),
+        );
+
+    for body in [json!({ "keys": [draft.id.to_string()] }), json!({ "all": true })] {
+        let denied = app
+            .post("/admin/posts/bulk-deletions")
+            .acting_as(&ann)
+            .from("/admin/posts")
+            .json(body)
+            .await;
+        app.get("/admin/posts")
+            .acting_as(&ann)
+            .with_cookies_from(&denied)
+            .await
+            .assert_inertia()
+            .flash("toast", json!({ "type": "error", "message": "Deleted 0, skipped 1." }));
+    }
+    app.assert_database_has("posts", json!({ "id": draft.id })).await;
+    Ok(())
+}
+
+#[laravel::test]
 async fn posts_belong_to_the_user_who_writes_them(app: Application) -> laravel::Result<()> {
     use app::models::Post;
 
@@ -1110,12 +1153,12 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
 
     let response = app
         .post(format!("/admin/posts/bulk-deletions?filter%5Buser_id%5D={}", bob.id))
-        .acting_as(&ann)
+        .acting_as(&bob)
         .from("/admin/posts")
         .json(json!({ "all": true }))
         .await;
     app.get("/admin/posts")
-        .acting_as(&ann)
+        .acting_as(&bob)
         .with_cookies_from(&response)
         .await
         .assert_inertia()

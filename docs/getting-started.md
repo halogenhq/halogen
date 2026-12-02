@@ -96,8 +96,10 @@ impl PostPolicy {
         }
     }
 
-    pub fn delete(_user: &User, post: &Post) -> Access {
-        if post.published {
+    pub fn delete(user: &User, post: &Post) -> Access {
+        if post.user_id != user.id {
+            Access::deny("You can only delete your own posts.")
+        } else if post.published {
             Access::deny("Unpublish the post before deleting it.")
         } else {
             Access::allow()
@@ -106,7 +108,7 @@ impl PostPolicy {
 }
 ```
 
-The panel follows the policy everywhere: it hides "New post" from a user who can't create, leaves the sidebar link out for a user who can't `view_any`, and shows a denial's message when a user tries anyway. A bulk delete skips the records that `delete` denies and says how many it deleted.
+Each author may edit and delete only their own posts, and must unpublish a post before deleting it. The panel follows the policy everywhere: it hides "New post" from a user who can't create, leaves the sidebar link out for a user who can't `view_any`, and shows a denial's message when a user tries anyway. A bulk delete skips the records that `delete` denies and says how many it deleted.
 
 Declare the module in `src/models/mod.rs`, exporting the model and its policy:
 
