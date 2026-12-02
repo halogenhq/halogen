@@ -11,18 +11,24 @@ use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 /// The most records a relationship filter offers. It lists the first ones by title.
 pub const MAX_RELATIONSHIP_OPTIONS: u64 = 1000;
 
+/// The value of the choice that [`has_empty_option`](SelectFilter::has_empty_option) adds, which
+/// keeps the records without a value, as Filament names it.
+pub const EMPTY_OPTION: &str = "__empty";
+
 /// Filters on a column equal to the chosen value. It takes the columns that a form's `Select` can
 /// write, and decodes the query-string value as the column's type, so that `filter[user_id]=3`
 /// compares `user_id` with the number 3.
 ///
 /// ```ignore
-/// SelectFilter::new(Post::status).options([("draft", "Draft"), ("published", "Published")])
-/// SelectFilter::relationship(Post::user_id, User::name).label("Author")
+/// SelectFilter::new(Post::status).options([("draft", "Draft"), ("published", "Published")]).multiple()
+/// SelectFilter::relationship(Post::user_id, User::name).label("Author").searchable()
 /// ```
 pub struct SelectFilter<M> {
     filter: Filter,
     decode: fn(&str) -> Option<Value>,
     options: Vec<String>,
+    multiple: bool,
+    empty_option: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -37,6 +43,8 @@ impl<M> SelectFilter<M> {
             filter: Filter::new(column.name()),
             decode: decode::<C::Value>,
             options: Vec::new(),
+            multiple: false,
+            empty_option: false,
             model: PhantomData,
         }
     }
@@ -47,7 +55,8 @@ impl<M> SelectFilter<M> {
     ///
     /// The list page offers the first [`MAX_RELATIONSHIP_OPTIONS`] related records, ordered by
     /// `title`, to the users whom the related model's resource in the panel lets `view_any`. To
-    /// anyone else, and when the panel has no such resource, it offers none.
+    /// anyone else, and when the panel has no such resource, it offers none. A
+    /// [`searchable`](Self::searchable) one searches them as the user types instead.
     pub fn relationship<R, K, T>(key: K, title: T) -> Self
     where
         K: ModelColumn<M>,
@@ -55,10 +64,11 @@ impl<M> SelectFilter<M> {
         <K::Value as FormValue>::Input: Serialize,
         T: ModelColumn<R>,
     {
+        let name = key.name();
         let mut select = Self::new(key);
         select
             .filter
-            .prop("relationship", json!({ "titleAttribute": title.name() }));
+            .prop("relationship", json!({ "name": name, "titleAttribute": title.name() }));
         select
     }
 
@@ -83,6 +93,80 @@ impl<M> SelectFilter<M> {
     /// Sets the label of the choice that doesn't filter. The renderer says "All" without one.
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
         self.filter.prop("placeholder", placeholder.into());
+        self
+    }
+
+    /// Lets the user choose several values, sent as a repeated `filter[name][]`, and keeps the
+    /// records equal to any of them.
+    ///
+    /// # Panics
+    ///
+    /// When the filter [`has_empty_option`](Self::has_empty_option): a list query can't keep the
+    /// records equal to some values or without one.
+    #[track_caller]
+    pub fn multiple(mut self) -> Self {
+        assert!(
+            !self.empty_option,
+            "a select filter with an empty option can't be `multiple`"
+        );
+        self.multiple = true;
+        self.filter.prop("multiple", true);
+        self
+    }
+
+    /// Lets the user search the choices. A [`relationship`](Self::relationship) filter searches the
+    /// related records on the server as the user types, and loads none with the page unless it
+    /// [`preload`](Self::preload)s them.
+    pub fn searchable(mut self) -> Self {
+        self.filter.prop("searchable", true);
+        self
+    }
+
+    /// Loads a searchable relationship filter's first related records with the page, as one that
+    /// isn't searchable does, so that its first choices show before any search.
+    pub fn preload(mut self) -> Self {
+        self.filter.prop("preload", true);
+        self
+    }
+
+    /// Adds a choice that keeps the records without a value, such as the posts without an author.
+    /// The renderer labels it "None" unless [`empty_option_label`](Self::empty_option_label) says
+    /// otherwise.
+    ///
+    /// # Panics
+    ///
+    /// When the filter is [`multiple`](Self::multiple).
+    #[track_caller]
+    pub fn has_empty_option(mut self) -> Self {
+        assert!(!self.multiple, "a `multiple` select filter can't have an empty option");
+        self.empty_option = true;
+        self.filter.prop("emptyOption", true);
+        self
+    }
+
+    /// Sets the label of the choice that [`has_empty_option`](Self::has_empty_option) adds.
+    pub fn empty_option_label(mut self, label: impl Into<String>) -> Self {
+        self.filter.prop("emptyOptionLabel", label.into());
+        self
+    }
+
+    /// Filters the list by `value` while its query string sets none of the table's filters, as when
+    /// the list first opens. A list sets a [`multiple`](Self::multiple) filter's choices.
+    ///
+    /// # Panics
+    ///
+    /// When `value` isn't text, a number, a boolean, or a list of them.
+    #[track_caller]
+    pub fn default<V: Serialize>(mut self, value: V) -> Self {
+        let text = |value: &Value| {
+            option_text(value).unwrap_or_else(|| panic!("a select filter's default can't be `{value}`"))
+        };
+        let value = match serde_json::to_value(value) {
+            Ok(Value::Array(values)) => FilterValue::Many(values.iter().map(text).collect()),
+            Ok(value) => FilterValue::One(text(&value)),
+            Err(error) => panic!("a select filter's default must serialize to JSON: {error}"),
+        };
+        self.filter.prop("default", json!(value));
         self
     }
 }
@@ -119,9 +203,13 @@ impl<M: 'static> TableFilter<M> for SelectFilter<M> {
     }
 
     /// One value keeps the records equal to it, and a list those equal to one of its values. The
-    /// values that aren't options, or don't decode as the column's type, are ignored.
+    /// values that aren't options, or don't decode as the column's type, are ignored. The empty
+    /// option keeps the records without a value.
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         let column = self.filter.column()?;
+        if self.empty_option && value.as_str() == Some(EMPTY_OPTION) {
+            return Some(Constraint::IsNull(column));
+        }
         let decode = |value: &str| {
             let is_option = self.options.is_empty() || self.options.iter().any(|option| option == value);
             is_option.then(|| (self.decode)(value)).flatten()
@@ -210,13 +298,71 @@ mod tests {
     }
 
     #[test]
-    fn a_relationship_names_the_title_attribute() {
-        let filter = SelectFilter::<Post>::relationship(Post::ID, Post::TITLE).label("Author");
+    fn a_relationship_names_its_key_and_title_attribute() {
+        let filter = SelectFilter::<Post>::relationship(Post::ID, Post::TITLE)
+            .name("author")
+            .label("Author");
         let schema = serde_json::to_value(filter.to_schema()).unwrap();
-        assert_eq!(schema["name"], json!("id"));
-        assert_eq!(schema["relationship"], json!({ "titleAttribute": "title" }));
+        assert_eq!(schema["name"], json!("author"));
+        assert_eq!(
+            schema["relationship"],
+            json!({ "name": "id", "titleAttribute": "title" })
+        );
         assert!(schema.get("options").is_none());
         assert_eq!(filter.constraint(&"4".into()), Some(Constraint::Equals("id", json!(4))));
         assert_eq!(filter.constraint(&"x".into()), None);
+    }
+
+    #[test]
+    fn modifiers_are_props() {
+        let filter = SelectFilter::<Post>::relationship(Post::ID, Post::TITLE)
+            .multiple()
+            .searchable()
+            .preload()
+            .default([3, 4]);
+        let schema = serde_json::to_value(filter.to_schema()).unwrap();
+        assert_eq!(
+            (
+                &schema["multiple"],
+                &schema["searchable"],
+                &schema["preload"],
+                &schema["default"]
+            ),
+            (&json!(true), &json!(true), &json!(true), &json!(["3", "4"]))
+        );
+        let one = SelectFilter::<Post>::new(Post::ID).default(7);
+        assert_eq!(serde_json::to_value(one.to_schema()).unwrap()["default"], json!("7"));
+    }
+
+    #[test]
+    fn the_empty_option_keeps_the_records_without_a_value() {
+        let filter = SelectFilter::<Post>::new(Post::BODY)
+            .options([("x", "X")])
+            .has_empty_option()
+            .empty_option_label("No body");
+        let schema = serde_json::to_value(filter.to_schema()).unwrap();
+        assert_eq!(
+            (&schema["emptyOption"], &schema["emptyOptionLabel"]),
+            (&json!(true), &json!("No body"))
+        );
+        assert_eq!(
+            filter.constraint(&EMPTY_OPTION.into()),
+            Some(Constraint::IsNull("body"))
+        );
+        assert_eq!(
+            filter.constraint(&"x".into()),
+            Some(Constraint::Equals("body", json!("x")))
+        );
+        let without = SelectFilter::<Post>::new(Post::BODY);
+        assert_eq!(
+            without.constraint(&EMPTY_OPTION.into()),
+            Some(Constraint::Equals("body", json!(EMPTY_OPTION)))
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "can't be `multiple`")]
+    fn an_empty_option_and_several_values_dont_mix() {
+        let _ = SelectFilter::<Post>::new(Post::BODY).has_empty_option().multiple();
     }
 }

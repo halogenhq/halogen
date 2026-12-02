@@ -1,0 +1,129 @@
+use std::marker::PhantomData;
+
+use laravel::time::civil::Date;
+use serde_json::Value;
+
+use crate::model_column::{DateTime, ModelColumn};
+use crate::schema;
+use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
+
+/// Filters a date or timestamp column on a range of days: the records from one day, until
+/// another, or both, inclusive. The query string holds the range as `from..until`, either of which
+/// may be left out, as in `filter[created_at]=2026-01-01..2026-01-31` or
+/// `filter[created_at]=..2026-01-31`. The days of a timestamp column are UTC's.
+///
+/// ```ignore
+/// DateFilter::new(Post::created_at).label("Created")
+/// ```
+pub struct DateFilter<M> {
+    filter: Filter,
+    without_time: bool,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> DateFilter<M> {
+    pub fn new<C>(column: C) -> Self
+    where
+        C: ModelColumn<M>,
+        C::Value: DateTime,
+    {
+        Self {
+            filter: Filter::new(column.name()),
+            without_time: <C::Value as DateTime>::WITHOUT_TIME,
+            model: PhantomData,
+        }
+    }
+}
+
+filter!(DateFilter);
+
+impl<M: 'static> TableFilter<M> for DateFilter<M> {
+    fn to_schema(&self) -> schema::Filter {
+        self.filter.to_schema("DateFilter")
+    }
+
+    fn filter(&self) -> &Filter {
+        &self.filter
+    }
+
+    /// A range of valid days keeps the records between them. A range with an invalid day, or
+    /// without any, is ignored.
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
+        let column = self.filter.column()?;
+        let (from, until) = value.as_str()?.split_once("..")?;
+        let day = |day: &str| match day.trim() {
+            "" => Ok(None),
+            day => day.parse::<Date>().map(Some),
+        };
+        let (from, until) = (day(from).ok()?, day(until).ok()?);
+        // A timestamp is compared with the first and the last instant of each day.
+        let (from, until) = match self.without_time {
+            true => (from.map(|day| day.to_string()), until.map(|day| day.to_string())),
+            false => (
+                from.map(|day| format!("{day}T00:00:00Z")),
+                until.map(|day| format!("{day}T23:59:59.999999Z")),
+            ),
+        };
+        match (from.map(Value::String), until.map(Value::String)) {
+            (Some(from), Some(until)) => Some(Constraint::Between(column, from, until)),
+            (Some(from), None) => Some(Constraint::Gte(column, from)),
+            (None, Some(until)) => Some(Constraint::Lte(column, until)),
+            (None, None) => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::model_column::fixtures::Post;
+
+    #[test]
+    fn a_range_of_days_keeps_the_timestamps_within_them() {
+        let filter = DateFilter::<Post>::new(Post::CREATED_AT).label("Created");
+        assert_eq!(
+            serde_json::to_value(filter.to_schema()).unwrap(),
+            json!({ "component": "DateFilter", "name": "created_at", "label": "Created" })
+        );
+        assert_eq!(
+            filter.constraint(&"2026-01-01..2026-01-31".into()),
+            Some(Constraint::Between(
+                "created_at",
+                json!("2026-01-01T00:00:00Z"),
+                json!("2026-01-31T23:59:59.999999Z")
+            ))
+        );
+        assert_eq!(
+            filter.constraint(&"2026-01-01..".into()),
+            Some(Constraint::Gte("created_at", json!("2026-01-01T00:00:00Z")))
+        );
+        assert_eq!(
+            filter.constraint(&"..2026-01-31".into()),
+            Some(Constraint::Lte("created_at", json!("2026-01-31T23:59:59.999999Z")))
+        );
+    }
+
+    #[test]
+    fn a_date_column_is_compared_with_the_days() {
+        let filter = DateFilter::<Post>::new(Post::EXPIRES_ON);
+        assert_eq!(
+            filter.constraint(&"2026-01-01..2026-01-31".into()),
+            Some(Constraint::Between(
+                "expires_on",
+                json!("2026-01-01"),
+                json!("2026-01-31")
+            ))
+        );
+    }
+
+    #[test]
+    fn a_range_without_valid_days_is_ignored() {
+        let filter = DateFilter::<Post>::new(Post::CREATED_AT);
+        for value in ["..", "2026-01-01", "2026-13-01..", "x..2026-01-01", "2026-01-01..soon"] {
+            assert_eq!(filter.constraint(&value.into()), None, "{value:?}");
+        }
+        assert_eq!(filter.constraint(&["2026-01-01.."].into()), None);
+    }
+}

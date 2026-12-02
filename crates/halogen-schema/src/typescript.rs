@@ -105,6 +105,8 @@ fn generate() -> String {
         Wizard,
         Step,
         Table,
+        TableTab,
+        FiltersLayout,
         Live,
         DefaultSort,
         Column,

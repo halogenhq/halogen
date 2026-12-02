@@ -169,6 +169,50 @@ pub struct Table {
     /// Whether the list leaves out the offer to select every matching record.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub select_current_page_only: bool,
+    /// The tabs above the list, each of which keeps the records it matches. The `tab` query string
+    /// names the open one, and the first is open without it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tabs: Vec<TableTab>,
+    /// Where the filters show. Without a layout, up to three show above the table, and more in a
+    /// popover.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filters_layout: Option<FiltersLayout>,
+    /// What the list says when it has no records at all, rather than none that match.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_state_heading: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_state_description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_state_icon: Option<Icon>,
+    /// How often the list reloads its records, in milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polling_interval: Option<u64>,
+}
+
+/// A tab above a list, which keeps the records that its filters match.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TableTab {
+    /// The tab's value in the `tab` query string.
+    pub name: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// Whether the tab shows how many records it keeps, which the list page's `tabCounts` holds.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub badge_count: bool,
+}
+
+/// Where a table shows its filters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum FiltersLayout {
+    /// In a popover behind a Filters button.
+    Dropdown,
+    /// Above the table, side by side.
+    AboveContent,
 }
 
 /// The column a table is sorted by when its query asks for no sort, and the direction.
@@ -311,6 +355,17 @@ mod tests {
                 default_pagination_page_option: 25,
                 max_selectable_records: 1000,
                 select_current_page_only: true,
+                tabs: vec![TableTab {
+                    name: "verified".into(),
+                    label: "Verified".into(),
+                    icon: None,
+                    badge_count: true,
+                }],
+                filters_layout: Some(FiltersLayout::AboveContent),
+                empty_state_heading: Some("No users".into()),
+                empty_state_description: None,
+                empty_state_icon: Some(Icon::Users),
+                polling_interval: Some(5000),
             },
         }
     }
@@ -341,6 +396,15 @@ mod tests {
         assert_eq!(json["table"]["defaultPaginationPageOption"], json!(25));
         assert_eq!(json["table"]["maxSelectableRecords"], json!(1000));
         assert_eq!(json["table"]["selectCurrentPageOnly"], json!(true));
+        assert_eq!(
+            json["table"]["tabs"],
+            json!([{ "name": "verified", "label": "Verified", "badgeCount": true }])
+        );
+        assert_eq!(json["table"]["filtersLayout"], json!("aboveContent"));
+        assert_eq!(json["table"]["emptyStateHeading"], json!("No users"));
+        assert!(json["table"].get("emptyStateDescription").is_none());
+        assert_eq!(json["table"]["emptyStateIcon"], json!("users"));
+        assert_eq!(json["table"]["pollingInterval"], json!(5000));
         assert!(
             serde_json::to_value(Table::default())
                 .unwrap()
