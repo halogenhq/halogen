@@ -43,6 +43,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
    - `accessibility.mjs` runs axe-core (from `packages/react/node_modules`) on the login, list, create, edit and View pages in light and dark mode, and covers the skip link, focus after visits, failed saves, dialogs and deletes, after `migrate:fresh --seed`.
    - `field-behaviour.mjs` covers a category's slug following its name until edited, on the create and edit pages, and the Post form's disabled canonical URL with its hint, after `migrate:fresh --seed`.
    - `action-modals.mjs` covers the posts' record actions: the row menu, the Change author modal with its relationship select, Publish's confirming modal and the focus after each, after `migrate:fresh --seed`.
+   - `tabs-and-wizard.mjs` covers the User form's tabs, kept in the URL and marked by a failed save, and the comment wizard, whose steps the server validates over Precognition before the next opens, after `migrate:fresh --seed`.
    - `locale.mjs` covers a Vietnamese browser: `<html lang dir>`, the Vietnamese pages and the demo's `vi` toast override, and a visit after switching to English, after `migrate:fresh --seed`. It creates an announcement, so run it after `table-defaults.mjs`.
 
    Run one with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/<name>.mjs`.

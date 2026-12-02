@@ -128,7 +128,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step;
 
 /**
  * The props every built-in field has.
@@ -1080,6 +1080,62 @@ columnSpan?: Breakpoints<ColumnSpan>,
  * The column of its parent's grid that the grid starts at.
  */
 columnStart?: Breakpoints<number>, children: Array<Component>, };
+
+/**
+ * Tabs that show one of their `Tab`s' components at a time, with the tabs listed above them, or
+ * beside them when `vertical`. The page keeps the open tab's `key` in the `tab` query string, and
+ * marks each tab whose fields have errors.
+ */
+export type Tabs = { vertical?: boolean,
+/**
+ * How many of its parent's grid columns the tabs span. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the tabs start at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The tabs: `Tab` components.
+ */
+children: Array<Component>, };
+
+/**
+ * One tab of [`Tabs`], whose components are laid out like the form's.
+ */
+export type Tab = {
+/**
+ * The tab's value in the `tab` query string: the slug of its label.
+ */
+key: string, label: string, icon?: Icon | null, children: Array<Component>, };
+
+/**
+ * A form filled in one `Step` at a time. The server validates each step's fields before the next
+ * one opens, over the Precognition protocol on the form's own route, and the form submits on the
+ * last step. The page keeps the open step's `key` in the `step` query string.
+ */
+export type Wizard = {
+/**
+ * How many of its parent's grid columns the wizard spans. It defaults to all of them.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its parent's grid that the wizard starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The steps: `Step` components.
+ */
+children: Array<Component>, };
+
+/**
+ * One step of a [`Wizard`], whose components are laid out like the form's.
+ */
+export type Step = {
+/**
+ * The step's value in the `step` query string: the slug of its label.
+ */
+key: string, label: string, description?: string | null, icon?: Icon | null, children: Array<Component>, };
 
 /**
  * The list page of a resource.

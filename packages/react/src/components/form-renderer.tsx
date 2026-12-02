@@ -11,6 +11,8 @@ import * as select from '@/components/fields/select';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
+import * as tabs from '@/components/layouts/tabs';
+import * as wizard from '@/components/layouts/wizard';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import type { FieldState } from '@/lib/expr';
 import {
@@ -29,10 +31,13 @@ import {
     isLayout,
     type AnyComponent,
     type Breakpoints,
+    type BuiltinComponent,
     type ColumnSpan,
     type FieldComponent,
     type LayoutComponent,
     type Operation,
+    type Step,
+    type Tab,
 } from '@/types';
 
 type Props = {
@@ -96,7 +101,7 @@ function Items({
                 </div>
             );
         }
-        const span = grid.gridItem(columns, component, fallback);
+        const span = grid.gridItem(columns, placement(component), fallback);
         if (isLayout(component)) {
             return (
                 <div key={`layout-${index}`} className={cn('min-w-0', span.className)} style={span.style}>
@@ -131,24 +136,24 @@ function Items({
     });
 }
 
-/** A section's components are laid out in the form's columns, and a grid's take one of its columns each by default. */
+/**
+ * A section's, a tab's and a wizard step's components are laid out in the form's columns, and a grid's take one of its
+ * columns each by default.
+ */
 function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
     const { operation, errors } = context.store;
+    const formColumns = (children: AnyComponent[]) => (
+        <grid.GridLayout columns={context.columns}>
+            <Items components={children} columns={context.columns} fallback="full" context={context} />
+        </grid.GridLayout>
+    );
+    const invalidFields = (children: AnyComponent[]) =>
+        shownFields(children, operation).filter(({ name }) => errors[name]).length;
     switch (component.component) {
         case 'Section':
             return (
-                <section.SectionLayout
-                    component={component}
-                    invalid={shownFields(component.children, operation).some(({ name }) => errors[name])}
-                >
-                    <grid.GridLayout columns={context.columns}>
-                        <Items
-                            components={component.children}
-                            columns={context.columns}
-                            fallback="full"
-                            context={context}
-                        />
-                    </grid.GridLayout>
+                <section.SectionLayout component={component} invalid={invalidFields(component.children) > 0}>
+                    {formColumns(component.children)}
                 </section.SectionLayout>
             );
         case 'Grid': {
@@ -159,9 +164,44 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                 </grid.GridLayout>
             );
         }
+        case 'Tabs':
+            return (
+                <tabs.TabsLayout
+                    component={component}
+                    tabs={component.children
+                        .filter((child): child is BuiltinComponent & Tab => child.component === 'Tab')
+                        .map((tab) => ({ tab, errors: invalidFields(tab.children) }))}
+                    renderTab={(tab) => formColumns(tab.children)}
+                />
+            );
+        case 'Wizard':
+            return (
+                <wizard.WizardLayout
+                    steps={component.children
+                        .filter((child): child is BuiltinComponent & Step => child.component === 'Step')
+                        .map((step) => ({
+                            step,
+                            fields: shownFields(step.children, operation).map(({ name }) => name),
+                            errors: invalidFields(step.children),
+                        }))}
+                    renderStep={(step) => formColumns(step.children)}
+                    validate={context.store.validate}
+                    validating={context.store.validating}
+                    processing={context.store.processing}
+                />
+            );
+        // Only tabs and a wizard hold a tab and a step, so one anywhere else shows its components as they are.
+        case 'Tab':
+        case 'Step':
+            return formColumns(component.children);
         default:
             return unreachable(component);
     }
+}
+
+/** Where a built-in sits in its parent's grid. A tab and a step have no place of their own. */
+function placement(component: BuiltinComponent) {
+    return component.component === 'Tab' || component.component === 'Step' ? {} : component;
 }
 
 function BuiltinField({

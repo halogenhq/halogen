@@ -58,11 +58,13 @@ mod panel_user;
 mod radio;
 mod section;
 mod select;
+mod tabs;
 mod text_column;
 mod text_entry;
 mod text_input;
 mod textarea;
 mod toggle;
+mod wizard;
 
 pub use alignment::Alignment;
 pub use breakpoints::{Breakpoint, Breakpoints};
@@ -78,11 +80,13 @@ pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use section::Section;
 pub use select::{Relationship, Select, SelectOption};
+pub use tabs::{Tab, Tabs};
 pub use text_column::{DateFormat, NumberFormat, TextColumn};
 pub use text_entry::TextEntry;
 pub use text_input::{InputMode, TextInput, TextInputType};
 pub use textarea::Textarea;
 pub use toggle::Toggle;
+pub use wizard::{Step, Wizard};
 
 #[cfg(test)]
 pub(crate) use field::field;
@@ -104,6 +108,10 @@ pub enum BuiltinComponent {
     TextEntry(TextEntry),
     Section(Section),
     Grid(Grid),
+    Tabs(Tabs),
+    Tab(Tab),
+    Wizard(Wizard),
+    Step(Step),
 }
 
 impl From<BuiltinComponent> for Component {

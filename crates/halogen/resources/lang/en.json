@@ -63,6 +63,12 @@
 
     "forms.unsettled": "This field's conditions never settle.",
     "forms.unknown_component": "Unknown component",
+    "forms.layouts.errors.one": ":count error",
+    "forms.layouts.errors.other": ":count errors",
+    "forms.wizard.steps": "Steps",
+    "forms.wizard.back": "Back",
+    "forms.wizard.next": "Next",
+    "forms.wizard.step": "Step :current of :total: :label",
     "forms.fields.password.show": "Show password",
     "forms.fields.password.hide": "Hide password",
     "forms.fields.select.search": "Search…",

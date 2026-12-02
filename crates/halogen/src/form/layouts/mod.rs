@@ -3,6 +3,8 @@
 
 pub(super) mod grid;
 pub(super) mod section;
+pub(super) mod tabs;
+pub(super) mod wizard;
 
 use crate::entries::Entry;
 use crate::form::{Field, FieldAccess, FormComponent};

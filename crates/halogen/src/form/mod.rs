@@ -22,6 +22,8 @@ pub use fields::toggle::Toggle;
 pub use input::{FormInput, FormValue, List};
 pub use layouts::grid::Grid;
 pub use layouts::section::Section;
+pub use layouts::tabs::{Tab, Tabs};
+pub use layouts::wizard::{Step, Wizard};
 pub(crate) use rules::attribute;
 pub use rules::{RuleKind, SchemaError};
 

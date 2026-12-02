@@ -61,6 +61,11 @@
     "resources.deleted": "Đã xóa.",
 
     "forms.unsettled": "Điều kiện của trường này không bao giờ ổn định.",
+    "forms.layouts.errors.other": ":count lỗi",
+    "forms.wizard.steps": "Các bước",
+    "forms.wizard.back": "Quay lại",
+    "forms.wizard.next": "Tiếp",
+    "forms.wizard.step": "Bước :current trên :total: :label",
     "forms.unknown_component": "Thành phần không xác định",
     "forms.fields.password.show": "Hiện mật khẩu",
     "forms.fields.password.hide": "Ẩn mật khẩu",

@@ -19,6 +19,10 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     TextEntry: true,
     Section: true,
     Grid: true,
+    Tabs: true,
+    Tab: true,
+    Wizard: true,
+    Step: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {
@@ -26,7 +30,19 @@ export function isBuiltin(component: AnyComponent): component is BuiltinComponen
 }
 
 /** A built-in that lays out other components, its `children`. */
-export type LayoutComponent = Extract<BuiltinComponent, { component: 'Section' | 'Grid' }>;
+export type LayoutComponent = Extract<
+    BuiltinComponent,
+    { component: 'Section' | 'Grid' | 'Tabs' | 'Tab' | 'Wizard' | 'Step' }
+>;
+
+const layouts: Record<LayoutComponent['component'], true> = {
+    Section: true,
+    Grid: true,
+    Tabs: true,
+    Tab: true,
+    Wizard: true,
+    Step: true,
+};
 
 /** A built-in entry, which shows the record's value under its `name` and writes nothing. */
 export type EntryComponent = Extract<BuiltinComponent, { component: 'TextEntry' }>;
@@ -35,7 +51,7 @@ export type EntryComponent = Extract<BuiltinComponent, { component: 'TextEntry' 
 export type FieldComponent = Exclude<BuiltinComponent, LayoutComponent | EntryComponent>;
 
 export function isLayout(component: BuiltinComponent): component is LayoutComponent {
-    return component.component === 'Section' || component.component === 'Grid';
+    return Object.hasOwn(layouts, component.component);
 }
 
 export function isEntry(component: BuiltinComponent): component is EntryComponent {

@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import { router } from '@inertiajs/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FormRenderer } from '@/components/form-renderer';
+import { WizardActions } from '@/components/layouts/wizard';
+import { useFormStore, type FormStore } from '@/lib/form-store';
+import type { AnyComponent } from '@/types';
+
+const text = (name: string, label: string) => ({ component: 'TextInput', name, label, required: false });
+
+const tabs = [
+    {
+        component: 'Tabs',
+        children: [
+            { component: 'Tab', key: 'profile', label: 'Profile', children: [text('name', 'Name')] },
+            {
+                component: 'Tab',
+                key: 'recovery',
+                label: 'Recovery',
+                children: [text('recovery_code', 'Recovery code'), text('hint', 'Hint')],
+            },
+        ],
+    },
+] as AnyComponent[];
+
+const wizard = [
+    {
+        component: 'Wizard',
+        children: [
+            { component: 'Step', key: 'post', label: 'Post', children: [text('post_id', 'Post')] },
+            { component: 'Step', key: 'comment', label: 'Comment', children: [text('body', 'Body')] },
+        ],
+    },
+] as AnyComponent[];
+
+type Overrides = Partial<Pick<FormStore, 'errors' | 'processing' | 'validate'>>;
+
+/** Renders the form over its store, with `overrides` of the store's state, and the form's buttons for a wizard. */
+function Form({ schema, overrides }: { schema: AnyComponent[]; overrides: Overrides }) {
+    const store = { ...useFormStore(schema, 'create'), ...overrides };
+    return (
+        <WizardActions value={{ submit: <button type="submit">Create</button>, cancel: null }}>
+            <form>
+                <FormRenderer store={store} resourceUrl="/admin/comments" />
+            </form>
+        </WizardActions>
+    );
+}
+
+let replace: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+    replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
+});
+
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    window.history.replaceState(null, '', '/');
+});
+
+describe('TabsLayout', () => {
+    it('opens a tab, which the URL then names, and keeps every tab mounted', () => {
+        render(<Form schema={tabs} overrides={{}} />);
+        expect(screen.getByRole('tab', { name: 'Profile' }).getAttribute('aria-selected')).toBe('true');
+        expect(screen.getByLabelText('Recovery code').closest('[hidden]')).not.toBeNull();
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Recovery' }));
+        expect(screen.getByLabelText('Recovery code').closest('[hidden]')).toBeNull();
+        expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/?tab=recovery', preserveState: true }));
+    });
+
+    it('opens the tab that the URL names', () => {
+        window.history.replaceState(null, '', '/?tab=recovery');
+        render(<Form schema={tabs} overrides={{}} />);
+        expect(screen.getByRole('tab', { name: 'Recovery' }).getAttribute('aria-selected')).toBe('true');
+        expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('marks an inactive tab whose fields have errors with their count', () => {
+        render(<Form schema={tabs} overrides={{ errors: { recovery_code: 'Too long.', hint: 'Too short.' } }} />);
+        const recovery = screen.getByRole('tab', { name: /Recovery/ });
+        expect(recovery.getAttribute('aria-selected')).toBe('false');
+        expect(recovery.textContent).toContain('2 errors');
+        expect(screen.getByRole('tab', { name: 'Profile' }).textContent).toBe('Profile');
+    });
+
+    it("opens the tab of the first control that fails the browser's validation", () => {
+        render(<Form schema={tabs} overrides={{}} />);
+        fireEvent(screen.getByLabelText('Hint'), new Event('invalid', { bubbles: false }));
+        expect(screen.getByRole('tab', { name: 'Recovery' }).getAttribute('aria-selected')).toBe('true');
+    });
+});
+
+describe('WizardLayout', () => {
+    it("opens the next step once the server finds the step's fields valid, and submits on the last", () => {
+        const validate = vi.fn<NonNullable<FormStore['validate']>>();
+        render(<Form schema={wizard} overrides={{ validate }} />);
+        expect(screen.queryByLabelText('Body')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        expect(validate).toHaveBeenCalledTimes(1);
+        expect(validate.mock.calls[0][0]).toEqual(['post_id']);
+        expect(screen.queryByLabelText('Body')).toBeNull();
+
+        act(() => validate.mock.calls[0][1]());
+        expect(screen.getByLabelText('Body')).not.toBeNull();
+        expect(screen.queryByLabelText('Post')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Create' }).getAttribute('type')).toBe('submit');
+        expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/?step=comment' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+        expect(screen.getByLabelText('Post')).not.toBeNull();
+        const steps = within(screen.getByRole('navigation', { name: 'Steps' }));
+        fireEvent.click(steps.getByRole('button', { name: /Comment/ }));
+        expect(screen.getByLabelText('Body')).not.toBeNull();
+    });
+
+    it("doesn't open a step that the user hasn't reached", () => {
+        render(<Form schema={wizard} overrides={{ validate: vi.fn() }} />);
+        const steps = within(screen.getByRole('navigation', { name: 'Steps' }));
+        expect(steps.getByRole('button', { name: /Post/ }).getAttribute('aria-current')).toBe('step');
+        expect(steps.getByRole('button', { name: /Comment/ })).toHaveProperty('disabled', true);
+    });
+
+    it('opens the first step with errors when a save fails on other steps only', () => {
+        window.history.replaceState(null, '', '/?step=comment');
+        const { rerender } = render(<Form schema={wizard} overrides={{ processing: true }} />);
+        expect(screen.getByLabelText('Body')).not.toBeNull();
+        rerender(<Form schema={wizard} overrides={{ processing: false, errors: { post_id: 'Required.' } }} />);
+        expect(screen.getByLabelText('Post')).not.toBeNull();
+        expect(screen.getByRole('navigation', { name: 'Steps' }).textContent).toContain('1 error');
+    });
+});
