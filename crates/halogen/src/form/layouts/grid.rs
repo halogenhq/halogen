@@ -27,7 +27,7 @@ impl<M: 'static> Grid<M> {
         }
     }
 
-    /// Adds components after the ones the grid already has, as [`Form::schema`](crate::form::Form::schema) does.
+    /// Adds components after the ones the grid already has, as [`Form::components`](crate::form::Form::components) does.
     pub fn schema<K>(mut self, components: impl IntoComponents<M, K>) -> Self {
         self.components.extend(components.into_components());
         self

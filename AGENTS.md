@@ -19,7 +19,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 
 | Area | Command |
 |---|---|
-| Rust | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
+| Rust | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros` |
 | Frontend | `npm --prefix packages/react run check`, `types:check`, `build` |
 | Demo | `cargo test -p halogen-demo` with `DATABASE_URL` pointing at Postgres. `refresh_database` gives each test its own database. |
 

@@ -63,6 +63,11 @@ jobs:
             exit 1
           fi
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Check the API docs and their links
+        run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros
+        env:
+          RUSTDOCFLAGS: -D warnings
+        if: matrix.laravel == 'latest'
       - run: cargo test --workspace --exclude halogen-demo
       - name: Run the demo host's feature tests against Postgres
         run: cargo test -p halogen-demo
