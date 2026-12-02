@@ -230,4 +230,12 @@ describe('mergeConflict', () => {
         const mine = { ...base, published: true };
         expect(mergeConflict(fields, base, mine, { ...base, published: true }).conflicts).toEqual([]);
     });
+
+    it('adopts the records that another save linked, when this form left them alone', () => {
+        const tags = [field('TextInput', { name: 'title' }), field('Select', { name: 'tags', multiple: true })];
+        const opened = { title: 'Hello', tags: ['1'] };
+        const merge = mergeConflict(tags, opened, { ...opened, title: 'Mine' }, { title: 'Hello', tags: ['2', '3'] });
+        expect(merge.values).toEqual({ title: 'Mine', tags: ['2', '3'] });
+        expect(merge.conflicts).toEqual([]);
+    });
 });

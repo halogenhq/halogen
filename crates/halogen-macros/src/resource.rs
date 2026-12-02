@@ -465,9 +465,12 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         scoped: link_scoped,
         types: link_types,
         take: take_links,
-        sync: sync_links,
+        sync_create,
+        sync_update,
+        add_changes,
         link_record,
-    } = links(user, &many);
+        link_theirs,
+    } = links(resource, user, &many);
     // A save takes the keys of the `#[belongs_to_many]` fields from its input before it writes.
     let links_mut = (!many.is_empty()).then(|| quote!(mut));
     // A Precognition request decodes the values as the write takes them, and stops before it.
@@ -596,9 +599,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             if let ::core::option::Option::Some(version) = &version {
                 record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                 allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                let theirs = edit_record(self, &record)?;
+                let #links_mut theirs = edit_record(self, &record)?;
                 let current = version_of(&record, &theirs);
                 if current != *version {
+                    #link_theirs
                     let Value::Object(theirs) = theirs else {
                         return ::core::result::Result::Err(::laravel::abort(500));
                     };
@@ -1706,14 +1710,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             #take_links
                             #before_create
                             let record = create_record(form, scope).await?;
-                            #sync_links
+                            #sync_create
+                            let #links_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
+                            #add_changes
                             let (panel, actor) = ::halogen::events::origin(user)?;
                             ::laravel::event::dispatch(::halogen::events::RecordCreated {
                                 panel,
                                 resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
                                 key: key_value(&record)?,
                                 actor,
-                                changes: changes(::core::option::Option::None, ::core::option::Option::Some(&record))?,
+                                changes,
                             })
                             .await?;
                             #after_create
@@ -1752,8 +1758,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             // Called as a function, so that a struct that isn't a model stays one error.
                             let before = ::core::clone::Clone::clone(&record);
                             update_record(&mut record, form).await?;
-                            #sync_links
-                            let changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
+                            #sync_update
+                            let #links_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
+                            #add_changes
                             if !changes.is_empty() {
                                 let (panel, actor) = ::halogen::events::origin(user)?;
                                 ::laravel::event::dispatch(::halogen::events::RecordUpdated {
@@ -2236,14 +2243,19 @@ struct Links {
     /// `check_relationships`' `(field, title)` pairs, and `relationships`' `(field, TypeId)` pairs.
     scoped: Vec<TokenStream>,
     types: Vec<TokenStream>,
-    /// The statements of a save that take the fields' keys from the input, and then sync them.
+    /// The statements of a save that take the fields' keys from the input, then sync them on a create
+    /// or an update, and add what the sync changed to the event's `changes`.
     take: TokenStream,
-    sync: TokenStream,
-    /// The statement of `form_record` that adds the keys that the record links.
+    sync_create: TokenStream,
+    sync_update: TokenStream,
+    add_changes: TokenStream,
+    /// The statements of `form_record` and of a conflict that add the keys that the record links to
+    /// its JSON.
     link_record: TokenStream,
+    link_theirs: TokenStream,
 }
 
-fn links(user: &syn::Path, many: &[ManyRelationship]) -> Links {
+fn links(resource: &Ident, user: &syn::Path, many: &[ManyRelationship]) -> Links {
     let names: Vec<LitStr> = many
         .iter()
         .map(|many| LitStr::new(&many.relation.unraw().to_string(), many.relation.span()))
@@ -2263,8 +2275,11 @@ fn links(user: &syn::Path, many: &[ManyRelationship]) -> Links {
             scoped: Vec::new(),
             types: Vec::new(),
             take: TokenStream::new(),
-            sync: TokenStream::new(),
+            sync_create: TokenStream::new(),
+            sync_update: TokenStream::new(),
+            add_changes: TokenStream::new(),
             link_record: TokenStream::new(),
+            link_theirs: TokenStream::new(),
         };
     }
     // The relation's method, as a function that returns a `ManyToMany`, which only a
@@ -2287,17 +2302,33 @@ fn links(user: &syn::Path, many: &[ManyRelationship]) -> Links {
             );
         })
     });
-    let sync = each(&|_, ManyRelationship { relation, related, .. }| {
+    let sync = each(&|name, ManyRelationship { relation, related, .. }| {
         let key = model_key(related);
         let many_to_many = many_to_many(relation, related);
         quote_spanned!(related.span()=>
             if let ::core::option::Option::Some(::core::option::Option::Some(keys)) = links.next() {
                 #many_to_many
+                let column = <#related as ::laravel::model::Model>::META.key;
+                let current_keys = async || -> ::laravel::Result<Value> {
+                    let keys = relation(record).query().order_by(column).pluck(column).await?;
+                    ::core::result::Result::Ok(Value::Array(
+                        keys.iter().map(|key| Value::String(::std::string::ToString::to_string(key))).collect(),
+                    ))
+                };
+                let old = if created { Value::Null } else { current_keys().await? };
                 let keys = keys
                     .iter()
                     .map(|key| ::halogen::parse_key::<#key>(key))
                     .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
                 relation(record).sync(keys).await?;
+                let new = current_keys().await?;
+                if old != new {
+                    changes.push(::halogen::events::FieldChange {
+                        field: ::std::string::String::from(#name),
+                        old,
+                        new,
+                    });
+                }
             }
         )
     });
@@ -2310,6 +2341,19 @@ fn links(user: &syn::Path, many: &[ManyRelationship]) -> Links {
             ::core::result::Result::Ok(linked)
         }
 
+        /// Adds the keys that `model` links through each of the form's `#[belongs_to_many]` fields
+        /// to `record`, its JSON.
+        async fn add_links(resource: &#resource, model: &ResourceModel, record: &mut Value) -> ::laravel::Result<()> {
+            if let Value::Object(record) = record {
+                for (name, keys) in linked(model).await? {
+                    if resource.form.fields().any(|field| field.name() == name) {
+                        record.insert(name, keys);
+                    }
+                }
+            }
+            ::core::result::Result::Ok(())
+        }
+
         /// The keys that the input links through each `#[belongs_to_many]` field, in `form()`'s
         /// order: `None` for a field that it doesn't write.
         fn take_links(
@@ -2318,15 +2362,19 @@ fn links(user: &syn::Path, many: &[ManyRelationship]) -> Links {
             ::std::vec![#(form.take::<::halogen::form::RelatedKeys>(#names)),*]
         }
 
-        /// Links `record` to exactly the records of `links`, which `take_links` took, through each
-        /// relation's `sync`, inside the save's transaction.
+        /// Links `record`, which the save `created` or updated, to exactly the records of `links`,
+        /// which `take_links` took, through each relation's `sync`, inside the save's transaction.
+        /// Returns the changes of the fields whose keys changed, for the write's event: their keys
+        /// before, `null` on a create, and after.
         async fn sync_links(
             record: &ResourceModel,
             links: ::std::vec::Vec<::core::option::Option<::std::vec::Vec<::std::string::String>>>,
-        ) -> ::laravel::Result<()> {
+            created: bool,
+        ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
             let mut links = links.into_iter();
+            let mut changes = ::std::vec::Vec::new();
             #(#sync)*
-            ::core::result::Result::Ok(())
+            ::core::result::Result::Ok(changes)
         }
     };
     let check_exists = each(&|name, ManyRelationship { related, .. }| {
@@ -2391,16 +2439,13 @@ fn links(user: &syn::Path, many: &[ManyRelationship]) -> Links {
         scoped,
         types,
         take: quote!(let links = take_links(&mut form);),
-        sync: quote!(sync_links(&record, links).await?;),
-        link_record: quote! {
-            if let Value::Object(record) = &mut record {
-                for (name, keys) in linked(model).await? {
-                    if resource.form.fields().any(|field| field.name() == name) {
-                        record.insert(name, keys);
-                    }
-                }
-            }
-        },
+        sync_create: quote!(let link_changes = sync_links(&record, links, true).await?;),
+        sync_update: quote!(let link_changes = sync_links(&record, links, false).await?;),
+        add_changes: quote!(changes.extend(link_changes);),
+        link_record: quote!(add_links(resource, model, &mut record).await?;),
+        // A conflict's record holds the keys, so that merging it never sends back keys that another
+        // save changed.
+        link_theirs: quote!(add_links(self, &record, &mut theirs).await?;),
         names,
     }
 }
