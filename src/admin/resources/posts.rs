@@ -46,6 +46,7 @@ impl PostResource {
                 ])
                 .default("public")
                 .inline(),
+            halogen::form::DatePicker::new(Post::starts_on).min_date(laravel::time::civil::date(2020, 1, 1)),
         ))
     }
 
