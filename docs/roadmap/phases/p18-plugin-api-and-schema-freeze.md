@@ -1,0 +1,53 @@
+# P18: Plugin API and schema v1 freeze
+
+- **Status:** todo
+- **Effort:** about 7 d (estimate)
+- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P18); `docs/research/rust-first-differentiators-2026-12-02.md` (typed plugins, corpus, frozen contract)
+
+- **Milestone:** M4
+- **Depends on:** P34, P35, P36
+- **Freeze precondition:** P18 can't start until every item that fixes a wire key or an API shape is merged: stale-write protection (T22.4), write events (T22.5), typed actions (P8), the S5 spike and the relation-typed overloads (P24, P25, P32, P33), typed row projection (R2.4) and the reserved schema keys (R2.1).
+- **Priority:** must-v1
+- **Goal:** a typed plugin API that fails at boot with a named error rather than at runtime (D32), and a schema v1 whose compatibility is proved in CI (D31). Together they deliver D2's open component model as something plugins can depend on.
+
+| Task | Scope | Owns | Status |
+|---|---|---|---|
+| T18.1 | **Typed plugin API (D32).** See the notes below. | `crates/halogen/src/plugin.rs` (new), `crates/halogen/src/render_hook.rs` (new), `crates/halogen/src/panel.rs`, `crates/halogen/src/testing/plugin.rs` (new), `packages/react/src/components/render-hook.tsx` (new) | todo |
+| T18.2 | **Schema corpus and the N-1 gate (D31).** See the notes below. | `crates/halogen-schema/fixtures/components/**`, `crates/halogen-schema/src/corpus.rs` (new, test-only), `packages/react/src/corpus.test.tsx` (new) | todo |
+| T18.3 | **Schema v1 freeze and deprecation policy.**<br>- Schema version 1 is declared and frozen. The frozen contract includes the T22.5 write events and the reserved `live`, `queued`, `keyBindings`, `version` and `conflict` keys (R2.1).<br>- The renderer accepts schema N-1, as T18.2 proves.<br>- Renames go through `#[deprecated(since, note)]` aliases for one minor, and each minor gets an `UPGRADE.md` section. | `crates/halogen-schema/src/lib.rs`, `UPGRADE.md` (new), `docs/version-support-policy.md` | todo |
+
+**T18.1 notes**
+- **The trait:**
+
+  ```rust
+  pub trait Plugin<U> {
+      const ID: &'static str;
+      type Config: laravel::config::Section;
+      const SCHEMA: u32;
+      fn register(&self, panel: Panel<U>, config: &Self::Config) -> Panel<U>;
+  }
+  ```
+
+- **What a plugin adds:** resources, pages, navigation items, render hooks, assets and registry modules (P34's `Panel::asset_module`). The asset module comes with a manifest of the components it renders.
+- **Render hooks:** a typed `RenderHook` enum over a small documented set: head, body end, before and after the login form, sidebar navigation start and end, content before and after, user menu before and after.
+- **Boot checks:** boot fails, naming the plugin, on:
+  - a schema version mismatch;
+  - a duplicate ID;
+  - a slug collision;
+  - a component declared in Rust that has no renderer in the plugin's asset module manifest.
+
+  The errors join T36.4's single boot report.
+- **Conformance:** `halogen::testing::assert_plugin_conforms::<P>()` boots the plugin in a test panel and checks its schema against the corpus rules.
+
+**T18.2 notes**
+- **Fixtures:** a Rust test generates `crates/halogen-schema/fixtures/components/v{VERSION}/*.json` from the real builders, covering every built-in component, layout and action in each of its states. It extends the pattern of `crates/halogen-schema/fixtures/expr-cases.json`.
+- **Vitest** renders each fixture through `FormRenderer`, `DataTable` and the entries, in the T36.2 job. A render fails on any `UnknownComponent`, any console error or any axe violation.
+- **Frozen corpus:** once v1 ships, `v1/` is frozen, and every later renderer must still render it.
+- **Proptest:** cases for `Expr` are appended to `fixtures/expr-cases.json`.
+
+**Acceptance**
+- A demo plugin adds a resource, a page, a navigation item and a render hook, and passes `assert_plugin_conforms`.
+- Each boot check fails with an error that names the plugin: a schema version mismatch, a duplicate ID, a slug collision and a component with no renderer (one test each).
+- Deleting a renderer, or renaming a schema key without an alias, fails Vitest on the corpus.
+- The corpus renders with no axe violations.
+- The `v1/` corpus is read-only in CI (a checksum test).

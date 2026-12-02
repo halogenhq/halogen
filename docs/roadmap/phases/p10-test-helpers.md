@@ -2,7 +2,7 @@
 
 - **Milestone:** M3
 - **Status:** in progress
-- **Depends on:** P5; T10.2 depends on R3
+- **Depends on:** P5; T10.2 depends on R3; T10.3 depends on P8 and P13
 
 `halogen::testing` lets host apps test panels with Filament's assertion vocabulary in Rust form (D10), on top of laravel-rust's `assert_inertia()`.
 
@@ -10,8 +10,12 @@
 |---|---|---|
 | T10.1 | `AssertableHalogenPage`:<br>- built on `assert_inertia()`, without requiring the component to exist in the host's `resources/js/pages`;<br>- request helpers `app.halogen().index::<PostResource>()`, `.store(json)` and the rest;<br>- a testing guide | done |
 | T10.2 | Assertions use Filament's names, renamed in R3.3:<br>- `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records`;<br>- `assert_table_column_exists`, `assert_table_filter_exists`;<br>- `assert_form_field_exists`, `assert_form_field_hidden`, `assert_form_field_is_disabled`;<br>- `assert_has_form_errors`, `assert_has_no_form_errors`;<br>- `assert_notified(Status, ..)`, forbidden assertions per ability;<br>- request helpers `.search()`, `.sort()`, `.filter()` | todo |
-| T10.3 | Action helpers (`call_action`, `call_bulk_action`, `assert_record_action_visible`/`hidden`) after P8, and `assert_database_notification_sent` after P13 | todo |
+| T10.3 | Action helpers, typed by the P8 action trait (D26): `call_action::<Publish>(&post, PublishInput { .. })`, `call_bulk_action::<PublishSelected>(&keys, input)` and `assert_record_action_visible::<Publish>(&post)`/`hidden`. `assert_database_notification_sent` after P13. | todo |
+| T10.4 | Typed test input: `FormData::<Post>::new().set(Post::title, "Hi").set(Post::published, true)`, with `set<C: ModelColumn<Post>>(col, v: <C::Value as FormValue>::Input)` (`crates/halogen/src/model_column.rs`, `crates/halogen/src/form/input.rs`). `store` and `update` take `FormData<M>` instead of `impl Serialize`; actions take their typed `Input` (T10.3). Raw JSON stays only for negative tests, as `store_raw`. Owns `crates/halogen/src/testing/{form_data.rs (new), panel.rs}`. | todo |
+
+Every async feature ships a fake-based assertion in `halogen::testing` in the same change (D35): `assert_write_event` with P22, `assert_record_broadcast` with P38, and `assert_action_queued` and `assert_bulk_batch` with P39.
 
 ## Acceptance
 
-The demo tests use the helpers, and the testing guide documents them.
+- The demo tests use the helpers, and the testing guide documents them.
+- Passing a value of the wrong type to `FormData::set`, or a column of another model, fails to compile (trybuild).

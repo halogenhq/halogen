@@ -1,0 +1,61 @@
+# P41: Operability and developer kit
+
+- **Status:** todo
+- **Effort:** 9.5 d
+- **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
+
+- **Milestone:** 1.x
+- **Depends on:** P36, P18
+- **Priority:** should-v1
+- **Goal:** catch the panel that works at 10k rows and times out at 5M, let operators explain latency and 403s, and give every resource test coverage from day one.
+
+| Task | Scope | Owns | Status |
+|---|---|---|---|
+| T41.1 | **`halogen:doctor`.** Checks the database, policies and unsafe defaults against each resource. See the notes below. | `crates/halogen/src/console/doctor.rs` (new), `crates/halogen-macros/src/resource.rs` (generated `doctor` fn) | todo |
+| T41.2 | **Tracing child spans.** Spans `halogen.authorize`, `halogen.validate`, `halogen.write` and `halogen.query`, with the attributes `halogen.resource` and `halogen.action`. Record values are never attached. The span attribute gives per-resource observability, so routes stay generic rather than static per resource. | `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/http/handlers/**` | todo |
+| T41.3 | **Precompressed embedded assets.** Measure first, then serve `.br` and `.gz` only if the framework's compression doesn't already cover embedded assets. See the notes below. | `packages/react/package.json` (build step), `crates/halogen/src/routes.rs`, `crates/halogen/src/http/handlers/assets.rs` (new), `crates/halogen/dist/**` | todo |
+| T41.4 | **Schema snapshot per role.** `assert_schema_snapshot::<PostResource>(&user)` writes `tests/snapshots/<slug>.<role>.json`. It rewrites the file and fails on a mismatch, the pattern already used in `crates/halogen-schema/src/typescript.rs`. The redaction rules are documented: CSRF, timestamps, host URLs and secrets. | `crates/halogen/src/testing/snapshot.rs` (new) | todo |
+| T41.5 | **Smoke tests and `make:halogen-resource --all`.** See the notes below. | `crates/halogen/src/console/{make_resource,model}.rs`, `crates/halogen/src/testing/smoke.rs` (new), `crates/halogen/src/console/stub.rs` | todo |
+
+**T41.1 notes**
+- **Database checks** use `schema().columns/indexes/foreign_keys` (`LR/docs/schema.md:504`, "Inspecting the schema") and report:
+  - missing columns;
+  - nullability mismatches;
+  - `.unique()` with no unique index;
+  - unindexed foreign keys, sort columns and search columns.
+- **Policy inventory:** a matrix of ability to policy function, for each resource.
+- **Unsafe-default lints:**
+  - `any_user` or an allow-all `view_panel` outside `local`;
+  - `without_projection`;
+  - history encryption turned off.
+- **Advisory by default,** with a non-zero exit only under `--strict`.
+- **Scope of comparison:** presence, nullability and indexes only, because type names differ per engine.
+- **Driver-free:** the database code lives in host-generated code.
+
+**T41.3 notes**
+- **Measure first.** The framework's asset route has no `Content-Encoding` negotiation (`REG/laravel-rust-http-0.1.4/src/routing/assets.rs`), but a host can already add `layer(CompressionLayer::new())` (`LR/docs/middleware.md:451-454`). If that layer covers embedded assets, close the task with documentation only.
+- **Otherwise:**
+  - build `.br` and `.gz` in Halogen's own repo, so the host needs no Node;
+  - serve them through a Halogen asset route that keeps `?id=` versioning and sends `Vary: Accept-Encoding`;
+  - file upstream ask U12.
+
+**T41.5 notes**
+- **`assert_resource_smoke::<PostResource>(&admin, PostFactory::new())`:**
+  - visits index, create and edit;
+  - stores and updates;
+  - sorts by every sortable column and applies every filter;
+  - deletes;
+  - repeats each ability with a denied user and expects 403.
+- **`make:halogen-resource --all`** scaffolds every `#[model]` that has no resource yet.
+- **Inference with syn:**
+  - enums become `Select` and badges;
+  - `#[belongs_to]` becomes a relationship select;
+  - `has_many` becomes a relation-manager stub;
+  - `PasswordHash` becomes `password().revealable()`.
+- **Generated tests:** each scaffolded resource gets a smoke test and a snapshot test.
+
+**Acceptance**
+- **doctor** flags the demo's unindexed `posts.user_id` on a fixture migration.
+- **Spans** appear in a `tracing` test subscriber with `halogen.resource = "posts"`.
+- **Snapshots:** adding a field visible to admins changes only `posts.admin.json`.
+- **`--all`** scaffolds the demo models with passing smoke tests.
