@@ -1,16 +1,32 @@
-# P38: Realtime tables and performance evidence
+# P38: Realtime, collaboration and performance evidence
 
 - **Status:** todo
-- **Effort:** 4 d
-- **Source:** `docs/research/filament-parity-2026-12-02.md`
+- **Effort:** 9 d
+- **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T38.1 transport, T38.3)
 
-- **Milestone:** M4
-- **Depends on:** P25, P13
+- **Milestone:** 1.x
+- **Depends on:** P25, P13, P22
 - **Priority:** should-v1
+- **Goal:** realtime tables and records with no app code (D28), where every refresh re-runs each user's policy-scoped query, plus published performance numbers. Filament 6 can only poll (`F6/packages/tables/docs/01-overview.md:629-637`).
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T38.1 | `Table::live_on::<PostSaved>()`: records become `.live(inertia::on(..))`, refreshing over broadcasting (`REG/laravel-rust-http-0.1.2/src/inertia/mod.rs:565-596`; `REG/inertia-laravel-rust-0.1.1/src/props/prop.rs:285`). Something Livewire Filament 6 lacks. | `crates/halogen/src/table/mod.rs`, `crates/halogen-macros/src/resource.rs` | todo |
-| T38.2 | A benchmark harness in `examples/demo`: p50/p99 latency and memory for index at 10k and 1M rows (search, sort, filter), store and bulk delete, plus bundle size and payload per visit. Runs in CI as non-blocking; P19 publishes the numbers. | `examples/demo/benches/**`, `.github/workflows/bench.yml` | todo |
+| T38.1 | **Realtime foundation (D28).** See the notes below. | `crates/halogen/src/table/mod.rs`, `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/broadcast.rs` (new), `crates/halogen/src/routes.rs`, `crates/halogen/src/testing/broadcast.rs` (new), `packages/react/src/lib/realtime.ts` (new), `packages/react/src/components/data-table.tsx`, `packages/react/package.json` | todo |
+| T38.2 | A benchmark harness in `examples/demo`: p50/p99 latency and memory for index at 10k and 1M rows (search, sort, filter), store and bulk delete, plus bundle size and payload per visit. Runs in CI as non-blocking; P19's docs publish the numbers. | `examples/demo/benches/**`, `.github/workflows/bench.yml` | todo |
+| T38.3 | **Presence and the "someone else saved" banner.** The presence channel `halogen.{panel}.{slug}.{key}` is authorized by `view`, and its member data is `{ id, name, avatarUrl }` from `PanelUser`. When `RecordsChanged` arrives for a dirty form, a banner reads "Bob saved this · Review changes" and opens the T22.4 merge dialog. Record locks are later work. | `crates/halogen/src/broadcast.rs`, `packages/react/src/components/{presence-avatars,record-changed-banner}.tsx` (new), `packages/react/src/components/resource-form.tsx` | todo |
 
-**Acceptance:** a second browser sees a new post without polling; the benchmark numbers are committed in a report artifact.
+**T38.1 notes**
+- **Opt-in:** `Panel::broadcasting()`.
+- **Channel auth** is a Halogen-owned `Channels` POST route at `{panel}/broadcasting/auth` under the panel middleware (`REG/laravel-rust-http-0.1.4/src/broadcast/channels.rs:77-84`). `Routing::channels` is not used, because it mounts in `web` (`:463-477`). Channels:
+  - `halogen.{panel}.{slug}`, authorized by `view_any`;
+  - `halogen.{panel}.{slug}.{key}`, authorized by `view`, or by `update` when there is no View page.
+- **Event:** panel writes broadcast the Halogen-owned `RecordsChanged { panel, resource, key }`. It carries IDs only, is sent after commit, and uses `to_others()`. Generated `Updated<M>` listeners can optionally cover writes made outside the panel.
+- **Live records:** `records` becomes `.live(inertia::on_channel(..)).throttle(..)` (`REG/inertia-laravel-rust-0.1.1/src/props/prop.rs:285,312`), so the per-user scope and projection still run on the server.
+- **Default UI:** a "N updated · Refresh" pill, by cancelling Inertia's cancelable `live` event. `.auto()` opts into automatic refresh.
+- **Transport:** Inertia's `pusher.ts` (`IN/packages/core/src/pusher.ts`) with lazily loaded `pusher-js` 8.6.0. Its chunk size is unverified and must stay inside the bundle budget. No `laravel-echo` or `@laravel/echo-react`.
+- **Override:** `Table::live_on::<E>()` stays for host events.
+- **Shared with P13:** P13's unread count reuses this transport.
+- **Fallback:** without Reverb, `usePoll` with `background: false`.
+- **Test kit (D35):** `halogen::testing::assert_record_broadcast::<PostResource>(key)` over the framework's broadcast fake.
+
+**Acceptance:** a second browser sees a new post without polling, behind the "N updated" pill; a record outside the second user's `query` scope never appears after a live refresh (E2E); a dirty form shows the banner when another user saves the record; the benchmark numbers are committed in a report artifact.
