@@ -64,6 +64,8 @@
     "resources.form.save": "Save changes",
     "resources.created": "Created.",
     "resources.saved": "Saved.",
+    "resources.missing": "The record no longer exists, so nothing was saved.",
+    "resources.failed": "Something went wrong, so nothing was saved. Try again.",
     "resources.deleted": "Deleted.",
     "relation_managers.label": "Related records",
     "relation_managers.failed": "The record could not be loaded.",

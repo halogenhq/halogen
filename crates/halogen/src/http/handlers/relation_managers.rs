@@ -188,7 +188,9 @@ pub async fn store<U: PanelUser>(
     if Precognition::current().is_some() {
         return precognition::respond(stored);
     }
-    respond(stored, panel.trans("resources.created", &[]), |_| Redirect::back())
+    respond(&panel, stored, panel.trans("resources.created", &[]), |_| {
+        Redirect::back()
+    })
 }
 
 /// Whether `actions` offer the manager's `action`: a manager's endpoints only run the actions it
@@ -261,7 +263,7 @@ pub async fn update<U: PanelUser>(
         }
         Err(error) => Err(error),
     };
-    respond(saved, panel.trans("resources.saved", &[]), |_| Redirect::back())
+    respond(&panel, saved, panel.trans("resources.saved", &[]), |_| Redirect::back())
 }
 
 /// The actions of a manager's rows, which run on one related record.
@@ -293,7 +295,7 @@ pub mod actions {
                 panel.database_transactions,
             )
             .await;
-        respond(ran, panel.trans(message, &[]), |_| Redirect::back())
+        respond(&panel, ran, panel.trans(message, &[]), |_| Redirect::back())
     }
 }
 
@@ -340,7 +342,7 @@ pub mod links {
             _ => Vec::new(),
         };
         let linked = manager.link(&user, &action, &keys, panel.database_transactions).await;
-        respond(linked, panel.trans(message, &[]), |_| Redirect::back())
+        respond(&panel, linked, panel.trans(message, &[]), |_| Redirect::back())
     }
 }
 
