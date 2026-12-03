@@ -53,6 +53,11 @@ pub struct Meetup {
     pub languages: Json<Vec<String>>,
     #[default]
     pub paid: bool,
+    /// The meetup's description as HTML, with its images on the `local` disk, which the meetup form's
+    /// rich editor writes.
+    pub description: Option<String>,
+    /// The organisers' notes in Markdown, stored as written, which the meetup form's Markdown editor writes.
+    pub notes: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
