@@ -1,4 +1,4 @@
-use halogen::form::{Form, Section, TextInput};
+use halogen::form::{Form, Radio, Section, TextInput, Textarea};
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input, Notification, Status};
 use laravel::time::Timestamp;
@@ -16,6 +16,11 @@ pub struct Profile {
     /// The current password, which a new email needs, and which the page never shows.
     #[serde(default, skip_serializing)]
     pub current_password: Option<String>,
+    /// The few lines the website prints under their articles.
+    #[serde(default)]
+    pub bio: Option<String>,
+    /// The language the panel speaks to them.
+    pub locale: String,
 }
 
 /// A staff member's own profile, which leads the user menu: a schema page that reads it in `mount`
@@ -23,14 +28,27 @@ pub struct Profile {
 #[halogen::page(policy = AdminPolicy::view_panel)]
 impl ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
-        form.components((Section::new("Account").schema((
-            TextInput::new(Profile::name).required().max_length(255),
-            TextInput::new(Profile::email).email().required().max_length(255),
-            TextInput::new(Profile::current_password)
-                .label("Current password")
-                .password()
-                .hint("Needed to change your email address."),
-        )),))
+        form.components((
+            Section::new("Account").schema((
+                TextInput::new(Profile::name).required().max_length(255),
+                TextInput::new(Profile::email).email().required().max_length(255),
+                TextInput::new(Profile::current_password)
+                    .label("Current password")
+                    .password()
+                    .hint("Needed to change your email address."),
+            )),
+            Section::new("About you").schema((
+                Textarea::new(Profile::bio)
+                    .rows(3)
+                    .max_length(500)
+                    .helper_text("Printed under your articles."),
+                Radio::new(Profile::locale)
+                    .label("Language")
+                    .options([("en", "English"), ("vi", "Tiếng Việt")])
+                    .required()
+                    .inline(),
+            )),
+        ))
     }
 
     fn mount(user: &User) -> laravel::Result<Profile> {
@@ -38,11 +56,13 @@ impl ProfilePage {
             name: user.name.clone(),
             email: user.email.clone(),
             current_password: None,
+            bio: user.bio.clone(),
+            locale: user.locale.clone(),
         })
     }
 
-    /// Saves the name and the email. A new email needs the current password, mustn't be another
-    /// user's, and is unverified until the user opens the link that the panel sends it.
+    /// Saves the profile. A new email needs the current password, mustn't be another user's, and
+    /// is unverified until the user opens the link that the panel sends it.
     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
         let is_new_email = profile.email != user.email;
         if is_new_email {
@@ -56,7 +76,12 @@ impl ProfilePage {
         }
 
         let mut user = user.clone();
-        let mut update = user.update().name(profile.name).email(profile.email);
+        let mut update = user
+            .update()
+            .name(profile.name)
+            .email(profile.email)
+            .bio(profile.bio)
+            .locale(profile.locale);
         if is_new_email {
             update = update.email_verified_at(None::<Timestamp>);
         }

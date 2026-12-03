@@ -1,0 +1,230 @@
+//! The panel's routes: the login redirect, the branding, the embedded bundle and its version, the
+//! shared and once props, CSRF and unknown resources.
+
+use app::admin::resources::{CategoryResource, StaffResource};
+use app::models::Role;
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+
+use crate::support::staff;
+
+#[laravel::test]
+async fn guests_are_sent_to_the_admin_login(app: Application) {
+    app.get("/admin").await.assert_redirect_to("/admin/login");
+    app.halogen()
+        .index::<StaffResource>()
+        .header("accept", "application/json")
+        .await
+        .assert_status(401);
+
+    let login = app.get("/admin/login").await;
+    login.assert_ok();
+    login.assert_halogen().component("Halogen/Auth/Login");
+    let html = login.text();
+    assert!(html.contains("/vendor/halogen/app.js?id="), "{html}");
+    assert!(
+        !html.contains("resources/js/app.tsx"),
+        "host Vite tags leaked into the admin root view"
+    );
+    assert!(
+        html.contains("<title data-inertia=\"title\">The Forge</title>"),
+        "{html}"
+    );
+    assert!(html.contains("noindex"), "{html}");
+}
+
+#[laravel::test]
+async fn the_panel_shows_the_magazines_branding(app: Application) {
+    let login = app.get("/admin/login").await;
+    login
+        .assert_halogen()
+        .equals("panel.brandName", "The Forge")
+        .equals("panel.brandLogo", "/logo.svg")
+        .equals("panel.darkModeBrandLogo", "/logo-dark.svg")
+        .equals("panel.brandLogoHeight", "2rem");
+    // The colors and the theme stylesheet follow Halogen's stylesheet, so that they override its tokens.
+    let html = login.text();
+    let (stylesheet, favicon, colors, theme) = (
+        html.find("/vendor/halogen/app.css").unwrap(),
+        html.find(r#"<link rel="icon" href="/favicon.ico">"#).unwrap(),
+        html.find("<style>:root{--primary:oklch(0.488 0.243 264.376);").unwrap(),
+        html.find("/css/admin.css").unwrap(),
+    );
+    assert!(stylesheet < favicon && favicon < colors && stylesheet < theme, "{html}");
+    assert!(
+        html.contains(".dark{--primary:oklch(0.707 0.165 254.624);--sidebar-primary:oklch(0.707 0.165 254.624);"),
+        "{html}"
+    );
+}
+
+#[laravel::test]
+async fn the_host_pages_keep_their_own_inertia_stack(app: Application) {
+    let home = app.get("/").await;
+    home.assert_ok();
+    let html = home.text();
+    assert!(!html.contains("/vendor/halogen/"), "{html}");
+    home.assert_inertia().missing("panel");
+}
+
+#[laravel::test]
+async fn the_embedded_bundle_is_served(app: Application) {
+    app.get("/vendor/halogen/app.js")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "javascript");
+    app.get("/vendor/halogen/app.css")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "css");
+}
+
+#[laravel::test]
+async fn the_versioned_entry_loads_hashed_chunks(app: Application) {
+    let html = app.get("/admin/login").await.text();
+    let start = html.find("/vendor/halogen/app.js?id=").expect("a versioned app.js");
+    let entry = &html[start..start + html[start..].find('"').expect("a closing quote")];
+
+    let facade = app.get(entry).await;
+    facade
+        .assert_ok()
+        .assert_header_contains("content-type", "javascript")
+        .assert_header_contains("cache-control", "immutable");
+    let body = facade.text();
+    let start = body.find("assets/app-").expect("app.js imports the hashed shell chunk");
+    let chunk = &body[start..start + body[start..].find(".js").expect("a .js chunk") + 3];
+
+    app.get(format!("/vendor/halogen/{chunk}"))
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "javascript");
+}
+
+#[laravel::test]
+async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let first = app.get("/admin").acting_as(&admin).await;
+    let version = first.assert_inertia().page().version.clone();
+    assert!(version.contains("/vendor/halogen/app.js?id="));
+
+    let visit = app
+        .halogen()
+        .index::<StaffResource>()
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &version)
+        .await;
+    visit.assert_ok();
+    let page = visit.assert_halogen();
+    page.component("Halogen/Resources/Index")
+        .resource("staff")
+        .equals("panel.navigation.0.items.0.url", "/admin/posts")
+        .equals("panel.loginField", "email")
+        .equals("resource.v", 1)
+        .equals("auth.user.id", admin.id)
+        .missing("auth.user.password");
+    assert_eq!(page.form_field("name")["component"], "TextInput");
+    assert_eq!(page.form_field("password")["type"], "password");
+
+    app.get("/admin")
+        .acting_as(&admin)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", "stale")
+        .await
+        .assert_status(409);
+    Ok(())
+}
+
+#[laravel::test]
+async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Result<()> {
+    fn keys<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
+        match value {
+            Value::Object(map) => {
+                for (key, value) in map {
+                    found.push(key);
+                    keys(value, found);
+                }
+            }
+            Value::Array(values) => values.iter().for_each(|value| keys(value, found)),
+            _ => {}
+        }
+    }
+
+    let admin = staff(Role::Admin).await?;
+    let dashboard = app.get("/admin").acting_as(&admin).await;
+    let page = dashboard.assert_inertia();
+    let shared = &page.page().metadata.shared_props;
+    assert!(shared.contains(&"panel".to_owned()), "{shared:?}");
+    // A deferred prop, such as the sidebar's badges, isn't on the page yet.
+    for (prop, value) in shared.iter().filter_map(|prop| Some((prop, page.prop(prop)?))) {
+        let mut found = Vec::new();
+        keys(value, &mut found);
+        assert!(
+            !found.contains(&"form") && !found.contains(&"table"),
+            "{prop}: {found:?}"
+        );
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let index = app.halogen().index::<CategoryResource>().acting_as(&editor).await;
+    let page = index.assert_halogen();
+    let once = &page.page().metadata.once_props;
+    let (key, state) = once
+        .iter()
+        .find(|(key, _)| key.starts_with("halogen.schema.categories."))
+        .expect("the schema is a once prop");
+    assert_eq!(state.prop, "resource");
+
+    let create = app
+        .halogen()
+        .create::<CategoryResource>()
+        .acting_as(&editor)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &page.page().version)
+        .header("x-inertia-except-once-props", key)
+        .await;
+    let create = create.assert_halogen();
+    create.component("Halogen/Resources/Create").missing("resource");
+    assert!(create.page().metadata.once_props.contains_key(key));
+
+    app.halogen()
+        .create::<CategoryResource>()
+        .acting_as(&editor)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &page.page().version)
+        .header("x-inertia-except-once-props", "halogen.schema.categories.stale")
+        .await
+        .assert_halogen()
+        .resource("categories");
+    Ok(())
+}
+
+#[laravel::test]
+async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    app.halogen()
+        .store::<StaffResource>(FormData::new())
+        .acting_as(&admin)
+        .header("sec-fetch-site", "cross-site")
+        .await
+        .assert_status(419);
+    Ok(())
+}
+
+#[laravel::test]
+async fn unknown_resources_are_not_found(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    app.get("/admin/nope").acting_as(&admin).await.assert_status(404);
+    let missing = app.halogen().edit::<StaffResource>(424242).acting_as(&admin).await;
+    missing.assert_status(404);
+    missing
+        .assert_halogen()
+        .component("Halogen/Error")
+        .equals("error.status", 404);
+    app.get("/admin/a/b/c/d").acting_as(&admin).await.assert_status(404);
+    Ok(())
+}

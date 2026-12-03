@@ -6,7 +6,8 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, User};
 
-/// The posts a staff member reviews, which their record assigns to them and releases.
+/// The posts a staff member reviews, which their record assigns to them and releases, among the
+/// posts that the post resource gives the user, paged by cursor.
 #[halogen::relation_manager(
     relationship = User::reviewed_posts,
     foreign_key = Post::reviewer_id,
@@ -20,10 +21,12 @@ impl ReviewsRelationManager {
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((
-            TextColumn::new(Post::title).searchable(),
-            TextColumn::relationship(Post::user, User::name).label("Author"),
-        ))
+        table
+            .columns((
+                TextColumn::new(Post::title).searchable(),
+                TextColumn::relationship(Post::user, User::name).label("Author"),
+            ))
+            .cursor_paginate()
     }
 
     fn header_actions(actions: HeaderActions) -> HeaderActions {
