@@ -10,7 +10,7 @@ Two research documents shape the roadmap:
 - The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defines the must-v1 set, the redo phases (R1–R4), the new phases (P22–P38), and the scope additions for P6–P21.
 - The Rust-first research (D23) is in [`docs/research/rust-first-differentiators-2026-12-02.md`](../research/rust-first-differentiators-2026-12-02.md). It amends the parity set with what Halogen's stack does better: the S5 typed-relations spike, stale-write protection and typed write events (P22), typed actions (P8), typed plugins and a schema corpus (P18), and the 1.x phases P39–P42. Decisions D24–D35 record it.
 
-Specs not yet written (P12, P14–P16, P20, P21) must include their additions from section 5 of the parity research.
+Specs not yet written (P12, P15, P16, P20, P21) must include their additions from section 5 of the parity research.
 
 ## Milestones
 
@@ -95,7 +95,7 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3 | R2 | done |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4 | M3 | todo |
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4 | M3 | todo |
-| P14 | Auth pages: password reset, email verification, profile | M4 | M3 | todo |
+| [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4 | M3 | todo |
 | [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | todo |
 | [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | todo |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4 | P34, P35, P36 | todo |
@@ -117,14 +117,14 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 
 Issues and pull requests for the framework. Each one removes a workaround in Halogen. Before opening one, check that it doesn't already exist, then follow the repository's templates.
 
-None of U9–U13 blocks a must-v1 item. Package channel registration is already supported (`REG/laravel-rust-http-0.1.4/src/broadcast/channels.rs:77-84`, where `REG` is the local cargo registry `~/.cargo/registry/src/index.crates.io-*`), and no planned work needs a programmatic command runner or pausing queues, so those aren't asked for.
+None of U9–U15 blocks a must-v1 item. Package channel registration is already supported (`REG/laravel-rust-http-0.1.4/src/broadcast/channels.rs:77-84`, where `REG` is the local cargo registry `~/.cargo/registry/src/index.crates.io-*`), and no planned work needs a programmatic command runner or pausing queues, so those aren't asked for.
 
 | ID | Ask | Unblocks | Status |
 |---|---|---|---|
 | U1 | Public typed create/fill by column | P2 write path | won't do (S4 uses generated per-field setters) |
 | U2 | Rules introspection (laravel/rust-framework#369) | Client-side validation hints | open upstream |
 | U3 | Column type and relation metadata in `Model::META` | Generator, schema drift checks | todo |
-| U4 | Public `auth::unauthenticated()`, and a way for packages to query the app's login page | P14 | todo |
+| U4 | Public `auth::unauthenticated()`, and a way for packages to query the app's login page | Handlers that reject a guest as `Authenticate` does | optional (P14 doesn't need it: the panel's own `Authenticate` and login page cover its guests) |
 | U5 | Writable request extensions in middleware | P16 | todo |
 | U6 | Model-level soft deletes | P37 | todo |
 | U7 | Translation module: catalogs, a per-request locale and validation messages in it. Still absent in 0.1.2 to 0.1.4 (the latest on crates.io) and on `0.x` on 2026-12-02. | P35 (T35.1 ships Halogen's own catalog meanwhile), translated validation messages | tracked upstream: [#485](https://github.com/laravel/rust-framework/issues/485), with the JSON translations prototype [#309](https://github.com/laravel/rust-framework/pull/309) (packages register catalogs with `app.translations(embed!("lang"))`) and validation messages in [#547](https://github.com/laravel/rust-framework/pull/547) |
@@ -134,6 +134,8 @@ None of U9–U13 blocks a must-v1 item. Package channel registration is already 
 | U11 | List batches, not only `find_batch(id)` | An operations console; P39 progress | todo |
 | U12 | Precompressed `.br` and `.gz` serving for `embed!` assets | P41 T41.3 without a Halogen asset route | todo |
 | U13 | A typed client config section for Reverb (key, host, port, scheme). Whether one exists today is unverified. | P38 without reading `REVERB_*` env vars | todo |
+| U14 | `EmailVerification::url_to(handler, &user)`: a verification link to a route the caller names, which `verify()` already accepts, and a `MustVerifyEmail` startup check that such a route satisfies. Today `url` targets only the page marked `verify_email`, and the link's `{hash}` is private (`REG/laravel-rust-0.1.2/src/auth/verification.rs:144,230`); unchanged on `0.x` on 2026-12-03. | P14: a panel-owned verify route, so a panel-only app needs no verify page of its own | todo |
+| U15 | A timebox for `Passwords::send_reset_link_with`, or a public `Timebox`, so a reset request for an existing account takes as long as one for an unknown email. Laravel's `Timebox` does this, and Filament wraps the request in it (`F6/packages/panels/src/Auth/Pages/PasswordReset/RequestPasswordReset.php:76`); laravel-rust 0.1.2 to 0.1.4 and `0.x` on 2026-12-03 have none. | P14 T14.1: reset requests that are equal in timing as well as content | todo |
 
 ## Running a phase
 
