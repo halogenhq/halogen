@@ -17,9 +17,9 @@ Specs not yet written (P20, P21) must include their additions from section 5 of 
 | Milestone | Scope | Phases | Status |
 |---|---|---|---|
 | **M1** | Typed schema, builders, `#[halogen::resource]`, core fields, table, generator, installer, docs | P0–P5 | done (2026-12-02) |
-| **M2** | Redo: security defaults, schema contract, Filament 6.x vocabulary, controlled form state, typed-relations spike | R1–R4, S5, plus merging P6/P7/P10 | in progress |
-| **M3** | Parity core: resource scoping and View page, fields, layouts, actions, relation managers, table breadth, files, rich text, repeaters, infolists, custom pages, i18n and a11y, navigation | P6–P10, P22–P25, P27–P35 | todo |
-| **M4** | Platform and release: widgets, notifications, auth pages, the reference demo app, import/export, hardening, plugin API and schema v1 freeze, docs | P11, P13, P14, P43, P17, P18, P19, P36 | todo |
+| **M2** | Redo: security defaults, schema contract, Filament 6.x vocabulary, controlled form state, typed-relations spike | R1–R4, S5, plus merging P6/P7/P10 | done (2026-12-02) |
+| **M3** | Parity core: resource scoping and View page, fields, layouts, actions, relation managers, table breadth, files, rich text, repeaters, infolists, custom pages, i18n and a11y, navigation | P6–P10, P22–P25, P27–P35 | done (2026-12-03) |
+| **M4** | Platform and release: widgets, notifications, auth pages, the reference demo app, import/export, hardening, plugin API and schema v1 freeze, docs | P11, P13, P14, P43, P17, P18, P19, P36 | in progress |
 | **Launch** | Publish after the gate | P21 | todo |
 | **1.x** | Should-v1 | P12, P15, P16, P20, P26, P37, P38, P39, P40, P41, P42 | todo |
 
@@ -83,7 +83,7 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3 | P5, R4 (T7.3) | done |
 | [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3 | P7, R2, P22 | done |
 | [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3 | P8, P22 | done |
-| [P10](phases/p10-test-helpers.md) | Test helpers | M3 | P5, R3 | in progress |
+| [P10](phases/p10-test-helpers.md) | Test helpers | M3 | P5, R3 | done |
 | [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3 | R1, R2, R4 | done |
 | [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3 | R2, R4 | done |
 | [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3 | R3, P22, S5 | done |
@@ -97,9 +97,9 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3 | P22, R4 | done |
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3 | R2, R4 | done |
 | [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3 | R2 | done |
-| [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4 | M3 | todo |
-| [P13](phases/p13-database-notifications.md) | Database notifications | M4 | M3 | todo |
-| [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4 | M3 | todo |
+| [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4 | M3 | done |
+| [P13](phases/p13-database-notifications.md) | Database notifications | M4 | M3 | done |
+| [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4 | M3 | done |
 | [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4 | M3, P11, P13, P14 | todo |
 | [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | todo |
 | [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | todo |
