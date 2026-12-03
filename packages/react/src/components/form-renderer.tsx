@@ -6,6 +6,7 @@ import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
 import * as colorPicker from '@/components/fields/color-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
+import * as fileUpload from '@/components/fields/file-upload';
 import * as grid from '@/components/fields/grid';
 import * as keyValue from '@/components/fields/key-value';
 import * as radio from '@/components/fields/radio';
@@ -44,6 +45,7 @@ import {
     type ColumnSpan,
     type ContentComponent,
     type FieldComponent,
+    type FileUrls,
     type LayoutComponent,
     type Operation,
     type OptionLabels,
@@ -61,12 +63,18 @@ type Props = {
     columns?: Breakpoints<number>;
     /** The route key of the record being edited, which a relationship select that ignores it leaves out. */
     recordKey?: string;
+    /**
+     * The resource whose form uploads files through its file fields, by slug, and the URLs of the files the record
+     * holds. A form without it, such as an action's, can't upload.
+     */
+    files?: { resource: string; urls?: FileUrls };
 };
 
 /** What every component of the form renders with, inside layouts or not: its columns at each breakpoint. */
-type Context = Required<Omit<Props, 'columns' | 'recordKey'>> & {
+type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files'>> & {
     columns: grid.Responsive<number>;
     recordKey?: string;
+    files?: Props['files'];
 };
 
 const formColumns: Breakpoints<number> = { sm: 2 };
@@ -81,8 +89,15 @@ const settled: FieldState = { hidden: false, required: false, disabled: false };
  * the record's value under their name, and submit nothing. The first field with `autofocus` takes the focus when the
  * page opens, and a submit that fails validation focuses the first invalid field.
  */
-export function FormRenderer({ store, resourceUrl, optionLabels = {}, columns = formColumns, recordKey }: Props) {
-    const context = { store, resourceUrl, optionLabels, columns: grid.gridColumns(columns), recordKey };
+export function FormRenderer({
+    store,
+    resourceUrl,
+    optionLabels = {},
+    columns = formColumns,
+    recordKey,
+    files,
+}: Props) {
+    const context = { store, resourceUrl, optionLabels, columns: grid.gridColumns(columns), recordKey, files };
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, store.processing, store.errors);
     useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
@@ -258,7 +273,7 @@ function BuiltinField({
     state: FieldState;
     context: Context;
 }) {
-    const { store, resourceUrl, optionLabels, recordKey } = context;
+    const { store, resourceUrl, optionLabels, recordKey, files } = context;
     const { name, helperText, hint, hintIcon } = component;
     const error = store.errors[name];
     // A text input shows a read-only value as it is, and any other control, which has no read-only state, disabled.
@@ -316,6 +331,16 @@ function BuiltinField({
             return <colorPicker.ColorPickerField component={component} {...props} />;
         case 'TimePicker':
             return <timePicker.TimePickerField component={component} {...props} />;
+        case 'FileUpload':
+            return (
+                <fileUpload.FileUploadField
+                    component={component}
+                    {...props}
+                    resource={files?.resource}
+                    urls={files?.urls?.[name]}
+                    trackUpload={store.trackUpload}
+                />
+            );
         default:
             return unreachable(component);
     }
@@ -336,6 +361,7 @@ function showsReadOnly(component: FieldComponent) {
         case 'ColorPicker':
         case 'TagsInput':
         case 'KeyValue':
+        case 'FileUpload':
             return true;
         default:
             return false;

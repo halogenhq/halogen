@@ -32,6 +32,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     Tab: true,
     Wizard: true,
     Step: true,
+    FileUpload: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {

@@ -8,6 +8,7 @@ import { CheckboxField } from '@/components/fields/checkbox';
 import { CheckboxListField } from '@/components/fields/checkbox-list';
 import { ColorPickerField } from '@/components/fields/color-picker';
 import { DateTimePickerField } from '@/components/fields/date-time-picker';
+import { FileUploadField, accepted } from '@/components/fields/file-upload';
 import { KeyValueField } from '@/components/fields/key-value';
 import { RadioField } from '@/components/fields/radio';
 import { SelectField } from '@/components/fields/select';
@@ -649,5 +650,74 @@ describe('TimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith('09:15');
         fireEvent.change(input, { target: { value: '' } });
         expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+});
+
+describe('FileUploadField', () => {
+    const cover = { ...base, name: 'cover', label: 'Cover', image: true, maxSize: 1 };
+
+    it('uploads a chosen file and writes its token, which the form waits for', async () => {
+        const request = vi.fn().mockResolvedValue({ status: 200, data: '{"token":"tok"}', headers: {} });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const end = vi.fn();
+        const trackUpload = vi.fn(() => end);
+        const { onChange } = controlled(null, (props) => (
+            <FileUploadField component={cover} resource="posts" trackUpload={trackUpload} {...props} />
+        ));
+        const file = new File(['png'], 'cover.png', { type: 'image/png' });
+        const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+        expect(input.accept).toBe('image/*');
+        fireEvent.change(input, { target: { files: [file] } });
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('tok'));
+        const sent = request.mock.calls[0][0] as { url: string; data: FormData };
+        expect(sent.url.endsWith('/uploads')).toBe(true);
+        expect([sent.data.get('resource'), sent.data.get('field'), sent.data.get('file')]).toEqual([
+            'posts',
+            'cover',
+            file,
+        ]);
+        expect(trackUpload).toHaveBeenCalledTimes(1);
+        expect(end).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('cover.png')).toBeTruthy();
+        // One file fills the field, until it is removed.
+        expect(screen.queryByRole('button', { name: 'browse' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Remove cover.png' }));
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('shows the stored file from its URL, and keeps a file too large from uploading', () => {
+        const request = vi.fn();
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const { set } = controlled('covers/a.png', (props) => (
+            <FileUploadField component={cover} urls={{ 'covers/a.png': 'https://cdn.test/a.png' }} {...props} />
+        ));
+        expect(screen.getByText('a.png')).toBeTruthy();
+        expect(document.querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/a.png');
+        set(null);
+        const large = new File(['x'.repeat(2048)], 'large.png', { type: 'image/png' });
+        fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [large] } });
+        expect(screen.getByRole('alert').textContent).toBe('The file is larger than 1 KB.');
+        expect(request).not.toHaveBeenCalled();
+    });
+
+    it('reorders and removes the files of a list, and shows them without buttons when read-only', () => {
+        const gallery = { ...base, name: 'gallery', multiple: true, reorderable: true };
+        const { onChange } = controlled(['a.pdf', 'b.pdf'], (props) => (
+            <FileUploadField component={gallery} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Move b.pdf up' }));
+        expect(onChange).toHaveBeenLastCalledWith(['b.pdf', 'a.pdf']);
+        fireEvent.click(screen.getByRole('button', { name: 'Remove a.pdf' }));
+        expect(onChange).toHaveBeenLastCalledWith(['b.pdf']);
+        cleanup();
+        controlled(['a.pdf'], (props) => <FileUploadField component={{ ...gallery, readOnly: true }} {...props} />);
+        expect(screen.getByText('a.pdf')).toBeTruthy();
+        expect(screen.queryAllByRole('button')).toEqual([]);
+    });
+
+    it('offers the accepted types in the picker', () => {
+        expect(accepted(['application/pdf', 'csv', '.txt'], false)).toBe('application/pdf,.csv,.txt');
+        expect(accepted([], true)).toBe('image/*');
+        expect(accepted([], false)).toBeUndefined();
     });
 });

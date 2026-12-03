@@ -7,6 +7,7 @@ import { translator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
 import type {
     ActionItem,
+    FileUrls,
     LayoutProps,
     OptionLabels,
     RecordActionState,
@@ -20,6 +21,8 @@ type Props = {
     resource: Resource;
     record: ResourceRecord;
     optionLabels: OptionLabels;
+    /** The URLs of the files that the record's file fields hold, by field and then by path. */
+    fileUrls: FileUrls;
     /** The header's actions, the built-in Edit, and what each is on the record. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;
@@ -28,7 +31,7 @@ type Props = {
 };
 
 /** The record's form, read-only: every field shows its value, disabled, and nothing submits. */
-export default function View({ resource, record, optionLabels, relationManagers }: Props) {
+export default function View({ resource, record, optionLabels, fileUrls, relationManagers }: Props) {
     const { panel } = usePage().props;
     const store = useFormStore(resource.form.components, 'view', record);
     return (
@@ -39,6 +42,7 @@ export default function View({ resource, record, optionLabels, relationManagers 
                     resourceUrl={`${panel.path}/${resource.slug}`}
                     optionLabels={optionLabels}
                     columns={resource.form.columns}
+                    files={{ resource: resource.slug, urls: fileUrls }}
                 />
             </div>
             {relationManagers.length > 0 && (

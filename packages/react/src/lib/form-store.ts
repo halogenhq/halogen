@@ -44,6 +44,13 @@ export type FormStore = {
     /** Whether a value differs from the one it started with, or was last saved with. */
     isDirty: boolean;
     processing: boolean;
+    /** Whether a file field still uploads a file, which the save waits for: until then, its token isn't in the form. */
+    uploading: boolean;
+    /**
+     * Counts a file upload as pending, until the returned function ends it. The upload itself is a multipart request of
+     * its own, and the save stays JSON, as each file reaches it as its upload's token.
+     */
+    trackUpload: () => () => void;
     /**
      * Writes the value that the user gave a field. The fields that derive their value from it follow, as long as the
      * user hasn't edited them.
@@ -116,6 +123,7 @@ export function useFormStore(
     const version = useRef(record?.version as Conflict['version'] | undefined);
     const [conflicts, setConflicts] = useState<FieldConflict[]>([]);
     const [resubmit, setResubmit] = useState<Submission | null>(null);
+    const [uploads, setUploads] = useState(0);
     const last = useRef<Submission | null>(null);
     // The fields that still follow the field they derive their value from.
     const following = useRef(followers(fields, data));
@@ -128,6 +136,7 @@ export function useFormStore(
     };
 
     const submit: FormStore['submit'] = (method, url, options, wrap) => {
+        if (uploads > 0) return;
         last.current = { method, url, options, wrap };
         const mine = data;
         transform((values: FormStoreValues) => {
@@ -183,6 +192,16 @@ export function useFormStore(
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
         isDirty,
         processing,
+        uploading: uploads > 0,
+        trackUpload: () => {
+            setUploads((count) => count + 1);
+            let ended = false;
+            return () => {
+                if (ended) return;
+                ended = true;
+                setUploads((count) => count - 1);
+            };
+        },
         // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.
         setValue: (name, value) => {
             following.current.delete(name);
@@ -344,6 +363,9 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
         case 'TagsInput':
         case 'CheckboxList':
             return Array.isArray(json) ? json : [];
+        case 'FileUpload':
+            if (component.multiple) return Array.isArray(json) ? json : [];
+            return typeof json === 'string' && json !== '' ? json : null;
         case 'KeyValue':
             return typeof json === 'object' && json !== null && !Array.isArray(json) ? json : {};
         case 'Hidden':

@@ -14,6 +14,12 @@ export type ResourceRecord = Record<string, unknown>;
 export type OptionLabels = Record<string, string | SelectOption[]>;
 
 /**
+ * The URLs of the files that a record's file fields hold, by field and then by path, which the edit and View pages
+ * preview them with. A private file's URL is signed, and expires.
+ */
+export type FileUrls = Record<string, Record<string, string>>;
+
+/**
  * The props of a field in `components/fields`, which a plugin's field also takes: its built-in's props, its value in
  * the form store and the `onChange` that writes it, the id of its control, the ids that describe the control (its
  * helper text and its error), its error, and whether conditions disable it.
