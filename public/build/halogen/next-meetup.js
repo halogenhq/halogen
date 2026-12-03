@@ -4,7 +4,7 @@ import { LocationEntry } from './location.js';
 /**
  * The next meetup on the dashboard: its title, when it starts, and where, with its venue's map.
  *
- * @param {import('@halogenhq/react').CustomWidgetProps<import('../../../resources/js/halogen/next-meetup.gen').NextMeetup>} props
+ * @param {import('@halogenhq/react').CustomWidgetProps<import('../../../resources/js/halogen/next-meetup.gen').NextMeetupData>} props
  */
 export default function NextMeetup({ data }) {
     if (!data.title) {
