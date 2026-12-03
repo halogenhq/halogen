@@ -65,6 +65,10 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
 - **Demo:**
   - `examples/demo` is the reference app, The Forge: a software magazine and its community (P43). A feature lands where the magazine needs it, never as a model, field, column or resource that exists only to show or test it.
   - The coverage map in `examples/demo/README.md` names each feature's place and why it belongs there. A change that adds, moves or removes a feature updates the map in the same commit. Until P43 lands, the map is the one in its spec.
+  - When the magazine needs something Halogen can't do yet, never fake it or work around it in the demo. In the same change, record it with its place in the demo, so the change that lands the feature also uses it there:
+    - as a task in the spec of the phase that owns the area;
+    - under Backlog in `docs/roadmap/README.md` when no phase owns it;
+    - as an upstream ask when laravel-rust is what's missing.
   - Personas are the `Role` enum in the policies, never email addresses. The seed is deterministic and serves every E2E scenario, with no SQL file.
 - **Repo:**
   - Markdown file names are lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE` and `SKILL`.
