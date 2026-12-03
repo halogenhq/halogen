@@ -12,6 +12,9 @@ use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        // Guests reset their password, and users verify their email before they use the panel.
+        .password_reset()
+        .email_verification()
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
@@ -63,7 +66,7 @@ pub fn panel() -> Panel<User> {
         .resource(resources::CommentResource::new())
         .resource(resources::TagResource::new())
         .resource(resources::AgendaItemResource::new())
-        .page::<pages::ProfilePage>()
+        .profile::<pages::ProfilePage>()
         // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node.
         .asset_module("/build/halogen-extensions.js")
         .custom_page::<pages::ReportsPage>()
