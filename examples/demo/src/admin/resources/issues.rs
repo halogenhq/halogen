@@ -1,0 +1,138 @@
+use halogen::action::{Actions, DeleteAction, EditAction};
+use halogen::form::{
+    Builder, Callout, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step, TextInput,
+    Textarea, ToggleButtons, Wizard, field,
+};
+use halogen::table::{SortDirection, Table, TextColumn};
+use halogen::{Color, HasOptions, Icon, Status};
+
+use crate::admin::actions::SendTestIssue;
+use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, SponsorBlock, StoryBlock, User};
+
+/// The newsletter's issues, which the editors compose step by step.
+#[halogen::resource(
+    model = Issue,
+    policy = IssuePolicy,
+    navigation_icon = Icon::Send,
+    navigation_group = "Audience",
+    navigation_sort = 2,
+    record_title_attribute = "subject"
+)]
+impl IssueResource {
+    /// A campaign is built in three steps, each of which the server validates over Precognition
+    /// before the next opens.
+    fn form(form: Form<Issue>) -> Form<Issue> {
+        form.components((Wizard::new()
+            .step(
+                Step::new("Compose")
+                    .description("The subject line and the editor's note.")
+                    .icon(Icon::PenLine)
+                    .schema((
+                        TextInput::new(Issue::number)
+                            .required()
+                            .min_value(1)
+                            .unique()
+                            .disabled_on(Operation::Edit),
+                        TextInput::new(Issue::subject).required().max_length(150),
+                        TextInput::new(Issue::preheader)
+                            .max_length(150)
+                            .helper_text("The line that email clients show after the subject."),
+                        // Email clients mangle tables.
+                        MarkdownEditor::new(Issue::intro)
+                            .label("Editor's note")
+                            .disable_toolbar_buttons(&[MarkdownEditorTool::Table])
+                            .max_length(2_000),
+                    )),
+            )
+            .step(
+                Step::new("Sections")
+                    .description("The headings, stories and sponsors, in order.")
+                    .icon(Icon::LayoutList)
+                    .schema((Builder::new(Issue::sections)
+                        .block(IssueSection::heading, |heading| {
+                            heading.components((TextInput::new(HeadingBlock::content)
+                                .hidden_label()
+                                .required()
+                                .max_length(100),))
+                        })
+                        .block(IssueSection::story, |story| {
+                            story.components((
+                                TextInput::new(StoryBlock::title).required().max_length(150),
+                                Textarea::new(StoryBlock::summary).required().rows(3).max_length(500),
+                                TextInput::new(StoryBlock::url).label("URL").required().url(),
+                            ))
+                        })
+                        .block(IssueSection::sponsor, |sponsor| {
+                            sponsor.columns(2).components((
+                                TextInput::new(SponsorBlock::name).required().max_length(100),
+                                TextInput::new(SponsorBlock::url).label("URL").required().url(),
+                                Textarea::new(SponsorBlock::blurb)
+                                    .required()
+                                    .max_length(300)
+                                    .column_span_full(),
+                            ))
+                        })
+                        .add_action_label("Add a section")
+                        .max_items(20)
+                        .cloneable()
+                        .collapsed(),)),
+            )
+            .step(
+                Step::new("Schedule")
+                    .description("When the issue goes out.")
+                    .icon(Icon::CalendarClock)
+                    .schema((
+                        Callout::new("Issues go out on Hanoi time")
+                            .description("The send time is Asia/Ho_Chi_Minh, whatever your browser's time zone.")
+                            .status(Status::Warning),
+                        ToggleButtons::new(Issue::track_opens)
+                            .boolean()
+                            .label("Track opens")
+                            .required()
+                            .default(false),
+                        // An issue is sent by the mailing, never by hand.
+                        Select::new(Issue::status)
+                            .options([(IssueStatus::Draft, "Draft"), (IssueStatus::Scheduled, "Scheduled")])
+                            .required()
+                            .default(IssueStatus::Draft),
+                        DateTimePicker::new(Issue::send_at)
+                            .label("Send at")
+                            .timezone("Asia/Ho_Chi_Minh")
+                            .without_seconds()
+                            .visible_when(field(Issue::status).eq("scheduled"))
+                            .required_when(field(Issue::status).eq("scheduled")),
+                    )),
+            ),))
+    }
+
+    /// The readers already have a sent issue, so it no longer changes.
+    fn before_save(issue: &Issue, _user: &User) -> laravel::Result<()> {
+        if issue.status == IssueStatus::Sent {
+            return Err(laravel::abort_with(409, "A sent issue can't change."));
+        }
+        Ok(())
+    }
+
+    fn table(table: Table<Issue>) -> Table<Issue> {
+        table
+            .columns((
+                TextColumn::new(Issue::number).prefix("#").sortable(),
+                TextColumn::new(Issue::subject).searchable().limit(60),
+                TextColumn::new(Issue::status)
+                    .badge()
+                    .labels(IssueStatus::options())
+                    .colors([
+                        (IssueStatus::Scheduled, Color::Warning),
+                        (IssueStatus::Sent, Color::Success),
+                    ]),
+                TextColumn::new(Issue::send_at).label("Sends").date_time().sortable(),
+                TextColumn::new(Issue::sent_at).label("Sent").date_time().sortable(),
+            ))
+            .default_sort(Issue::number, SortDirection::Desc)
+            .without_create_another()
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<SendTestIssue>().add::<EditAction>().add::<DeleteAction>()
+    }
+}

@@ -1,15 +1,30 @@
 use halogen::Icon;
 use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction};
-use halogen::form::{Derive, Form, Select, TextInput};
+use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, CategoryPolicy};
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, navigation_icon = Icon::Folder, navigation_group = "Content", navigation_sort = 2, record_title_attribute = "name")]
+/// The magazine's sections, in a tree.
+#[halogen::resource(
+    model = Category,
+    policy = CategoryPolicy,
+    navigation_icon = Icon::Folder,
+    navigation_group = "Newsroom",
+    navigation_sort = 3,
+    record_title_attribute = "name"
+)]
 impl CategoryResource {
+    /// Sections under different parents may share a name, as News › Releases and Events › Releases
+    /// do, so only the top-level ones need their own. The slug is the section's URL on the website,
+    /// clear of its reserved paths.
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
-            TextInput::new(Category::name).required().max_length(255),
+            TextInput::new(Category::name)
+                .required()
+                .max_length(255)
+                .unique_where(|rule| rule.filter(Category::parent_id.is_null()))
+                .validation_message(RuleKind::Unique, "A top-level category already has this :attribute."),
             TextInput::new(Category::slug)
                 .derive_from(Category::name, Derive::Slug)
                 .hint("Follows the name until you edit it")
@@ -17,23 +32,22 @@ impl CategoryResource {
                 .required()
                 .max_length(255)
                 .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+                .not_one_of(["feed", "search", "admin"])
                 .unique(),
-            // A category can't be its own parent, so its edit page doesn't offer it.
             Select::relationship(Category::parent_id, Category::name)
                 .label("Parent")
                 .ignore_record()
                 .preload(),
+            ColorPicker::new(Category::color).helper_text("The section's accent on the website."),
         ))
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
-        table
-            .columns((
-                TextColumn::new(Category::name).sortable().searchable(),
-                TextColumn::new(Category::slug).sortable(),
-            ))
-            .cursor_paginate()
-            .without_create_another()
+        table.columns((
+            TextColumn::new(Category::name).sortable().searchable(),
+            TextColumn::new(Category::slug),
+            TextColumn::count(Category::posts).label("Posts").sortable(),
+        ))
     }
 
     /// A category shows little, so its row opens it in a modal rather than on its own page.

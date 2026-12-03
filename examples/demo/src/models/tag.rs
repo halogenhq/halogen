@@ -1,14 +1,17 @@
 use laravel::auth::{Access, policy};
-use laravel::model::{BelongsToMany, model};
+use laravel::model::{BelongsToMany, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Post, User};
+use crate::models::{Post, Role, User};
 
-/// A topic that posts are tagged with, through the `post_tag` join table.
+/// A topic that posts are tagged with, through the `post_tag` join table, curated by the editors
+/// from a post.
 #[model]
 pub struct Tag {
     pub id: i64,
     pub name: String,
+    /// The hashtag, lowercase and without dashes, that editors paste into social posts.
+    pub handle: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -18,30 +21,51 @@ pub struct Tag {
 
 halogen::columns!(Tag);
 
+/// Editors curate the tags; writers tag their posts with the ones that exist. Contributors list
+/// none.
 pub struct TagPolicy;
 
 #[policy]
 impl TagPolicy {
-    /// `@posts-only.test` users keep the tags a post has, but can't add others.
     pub fn view_any(user: &User) -> Access {
-        if user.email.ends_with("@posts-only.test") {
-            Access::deny("You can only manage posts.")
-        } else {
-            Access::allow()
+        match user.role {
+            Role::Contributor => Access::deny("An editor tags your posts."),
+            _ => Access::allow(),
         }
     }
 
-    pub fn create(_user: &User) -> bool {
-        true
+    pub fn create(user: &User) -> Access {
+        curates(user)
     }
 
-    /// `@tag-readers.test` users list the tags but don't change them, nor attach them to a post or
-    /// detach them from it in its Tags tab.
-    pub fn update(user: &User, _tag: &Tag) -> bool {
-        !user.email.ends_with("@tag-readers.test")
+    /// Also attaching a tag to a post, or detaching it, from the post's Tags tab.
+    pub fn update(user: &User, _tag: &Tag) -> Access {
+        curates(user)
     }
 
-    pub fn delete(_user: &User, _tag: &Tag) -> bool {
-        true
+    pub fn delete(user: &User, _tag: &Tag) -> Access {
+        curates(user)
+    }
+}
+
+fn curates(user: &User) -> Access {
+    match user.role.can_edit() {
+        true => Access::allow(),
+        false => Access::deny("The editors curate the tags."),
+    }
+}
+
+#[factory(Tag)]
+pub struct TagFactory;
+
+impl TagFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Tag> {
+        let name = fake.unique().word();
+        create!(Tag {
+            handle: name
+                .to_lowercase()
+                .replace(|char: char| !char.is_ascii_alphanumeric(), ""),
+            name,
+        })
     }
 }

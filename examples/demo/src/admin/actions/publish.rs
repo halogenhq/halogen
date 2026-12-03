@@ -7,10 +7,10 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::resources::PostResource;
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Post, PostPolicy, Stage, User};
 
-/// Publishes a draft, at once or at the time its modal sets, and tells its author in their
-/// notifications.
+/// Publishes a post, at once or at the time its modal sets. When an editor publishes a contributor's
+/// post, its author finds it in their notifications.
 #[derive(Action)]
 pub struct Publish;
 
@@ -29,6 +29,7 @@ impl Action<PostResource> for Publish {
             .requires_confirmation()
             .schema((DateTimePicker::new(PublishInput::published_at)
                 .label("Publish at")
+                .min_date(PostResource::FOUNDED_ON)
                 .helper_text("Leave it empty to publish now."),))
             .visible(|post| !post.published)
     }
@@ -37,23 +38,28 @@ impl Action<PostResource> for Publish {
         Ok(PostPolicy::publish(user, post))
     }
 
-    async fn handle(post: &mut Post, _user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
+    async fn handle(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
         let published_at = input.published_at.unwrap_or_else(Timestamp::now);
-        post.update().published(true).published_at(published_at).await?;
-        let url = ResourcePage::View(&post.id).url::<User>("posts")?;
-        // Stored in the action's transaction, so a publish that rolls back notifies nobody.
-        let author = User::find_or_fail(post.user_id).await?;
-        Notification::new("Published")
-            .body(post.title.clone())
-            .status(Status::Success)
-            .icon(Icon::Send)
-            .actions([NotificationAction::new("View post").url(&url).mark_as_read()])
-            .send_to_database(&author)
+        post.update()
+            .stage(Stage::Ready)
+            .published(true)
+            .published_at(published_at)
             .await?;
+        // Stored in the action's transaction, so a publish that rolls back notifies nobody.
+        if post.user_id != user.id {
+            let author = User::find_or_fail(post.user_id).await?;
+            PostResource::open_the_post(Notification::new("Published"), post)?
+                .status(Status::Success)
+                .icon(Icon::Send)
+                .send_to_database(&author)
+                .await?;
+        }
         // The toast stays until the user closes it or follows its link.
+        let url = ResourcePage::View(&post.id).url::<User>("posts")?;
         Ok(ActionResult {
             notification: Some(
                 Notification::new("Published.")
+                    .body(post.title.clone())
                     .status(Status::Success)
                     .persistent()
                     .actions([NotificationAction::new("View post").url(url)]),

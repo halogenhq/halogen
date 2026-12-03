@@ -260,7 +260,11 @@ export type Stat = { label: string,
 /**
  * A number, which the renderer formats in the page's locale, or text shown as it is.
  */
-value: number | string | null, description?: string | null, descriptionIcon?: Icon | null, color?: Color | null,
+value: number | string | null,
+/**
+ * How the renderer formats a number, such as an amount of money in a currency.
+ */
+numeric?: NumberFormat | null, description?: string | null, descriptionIcon?: Icon | null, color?: Color | null,
 /**
  * The points of a sparkline under the figure.
  */

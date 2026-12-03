@@ -108,8 +108,13 @@ pub async fn create<U: PanelUser>(
     if !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
-    let (schema, _) = form_schema(&**resource, &user).await?;
-    Ok(inertia::render("Halogen/Resources/Create", props! { resource => schema_prop(&schema)? }).without_ssr())
+    let (schema, access) = form_schema(&**resource, &user).await?;
+    let option_labels = default_labels(&panel, &user, &**resource, &schema, &access).await?;
+    Ok(inertia::render(
+        "Halogen/Resources/Create",
+        props! { resource => schema_prop(&schema)?, optionLabels => option_labels },
+    )
+    .without_ssr())
 }
 
 /// The query string of a create: `_another=1` returns to a blank create form, as "Create & create
@@ -319,6 +324,19 @@ pub(super) async fn option_labels<U: PanelUser>(
         }
     }
     Ok(labels)
+}
+
+/// The labels of the related records that the user's create page starts its relationship selects
+/// with, which their `default_for` chooses (see [`option_labels`]).
+pub(super) async fn default_labels<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    schema: &schema::Resource,
+    access: &FieldAccess,
+) -> laravel::Result<Map<String, Value>> {
+    let defaults = Value::Object(access.defaults());
+    option_labels(panel, user, resource, schema, &defaults, Operation::Create).await
 }
 
 /// Updates a record, or answers a Precognition request, which validates the update's input and

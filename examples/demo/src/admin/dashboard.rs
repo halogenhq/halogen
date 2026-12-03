@@ -1,28 +1,38 @@
+use std::time::Duration;
+
 use halogen::Dashboard;
-use halogen::form::{DatePicker, Form, Grid, Select, Toggle};
+use halogen::form::{DatePicker, Form, Grid};
 use halogen::widgets::Widgets;
-use laravel::time::{ToSpan, civil};
+use laravel::time::{ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
 
-use crate::admin::resources::STATUSES;
-use crate::admin::widgets::{Activity, LatestPosts, PostCosts, PostsOverview};
-use crate::models::{PostPolicy, User};
+use crate::admin::widgets::{
+    AudienceOverview, NewSubscribers, NextMeetup, PendingComments, PostsByCategory, WriterFees,
+};
+use crate::models::{PostPolicy, SubscriberPolicy, User};
 
-/// What the dashboard's widgets read, from the query string, as `filters[status]=draft`.
+/// The days that the dashboard's charts count, from the query string, as `filters[from]=2026-11-01`.
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct DashboardFilters {
-    /// The status of the posts that the overview counts and the latest posts list: any, unless set.
-    pub status: Option<String>,
-    /// The first day of the activity chart: 30 days ago, unless set.
+    /// The first day: 29 days before the last, unless set.
     pub from: Option<civil::Date>,
-    /// Whether the latest posts list only those that are published, which the query string carries
-    /// as `filters[published_only]=true`.
-    #[serde(default)]
-    pub published_only: bool,
+    /// The last day: today, unless set.
+    pub to: Option<civil::Date>,
 }
 
-/// The panel's home page: an overview of the posts that the user may list, their activity, and the
-/// latest of them; and for admins, what they cost.
+impl DashboardFilters {
+    /// The days that the filters name, or else the last 30.
+    pub fn days(&self) -> laravel::Result<(civil::Date, civil::Date)> {
+        let to = self.to.unwrap_or_else(today);
+        let from = match self.from {
+            Some(from) => from.min(to),
+            None => to.checked_sub(29.days())?,
+        };
+        Ok((from, to))
+    }
+}
+
+/// The panel's home page: the editor-in-chief's morning.
 pub struct AdminDashboard;
 
 impl Dashboard for AdminDashboard {
@@ -31,17 +41,27 @@ impl Dashboard for AdminDashboard {
 
     fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
         form.components((Grid::new().columns(2).schema((
-            Select::new(DashboardFilters::status).options(STATUSES),
-            DatePicker::new(DashboardFilters::from).label("Activity from"),
-            Toggle::new(DashboardFilters::published_only).label("Published posts only"),
+            DatePicker::new(DashboardFilters::from).label("From"),
+            DatePicker::new(DashboardFilters::to)
+                .label("To")
+                .after_or_equal(DashboardFilters::from),
         )),))
     }
 
     fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
         widgets
-            .add_with::<PostsOverview>(|widget| widget.cache(1.minute(), 5.minutes()))
-            .add::<Activity>()
-            .add_with::<PostCosts>(|widget| widget.can_view(PostPolicy::view_cost))
-            .add::<LatestPosts>()
+            // The morning's figures show with the page, rather than right after it.
+            .add_with::<AudienceOverview>(|widget| widget.eager().column_span_full())
+            .add_with::<WriterFees>(|widget| widget.can_view(PostPolicy::view_fee))
+            // Counting the subscribers by day is expensive, and changes slowly.
+            .add_with::<NewSubscribers>(|widget| {
+                widget
+                    .can_view(SubscriberPolicy::view_any)
+                    .cache(10.minutes(), 1.hour())
+            })
+            .add::<PostsByCategory>()
+            // New comments arrive while the moderators work through the queue.
+            .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)))
+            .add::<NextMeetup>()
     }
 }

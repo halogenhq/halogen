@@ -5,7 +5,7 @@ const input =
 const button = 'h-9 rounded-md border border-input px-3 text-sm font-medium hover:bg-muted disabled:opacity-50';
 
 /**
- * The control of the meetup form's location: its latitude and longitude, which it writes as `{ lat, lng }`, and a
+ * The control of a venue's location: its latitude and longitude, which it writes as `{ lat, lng }`, and a
  * button that goes back to the center that the server's `MapPickerProps` give, at their zoom.
  *
  * @param {import('@halogenhq/react').CustomFieldProps<import('../../../resources/js/halogen/map-picker.gen').MapPickerProps>} props

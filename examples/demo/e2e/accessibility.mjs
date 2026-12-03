@@ -1,77 +1,24 @@
-// E2E for the accessibility baseline (WCAG 2.2 AA): axe finds no serious or critical violation on the
-// login, list, create, edit and View pages, in light and dark mode; the skip link; the focus and the
-// announcement after a visit; the focus on the first invalid field after a failed save; `aria-sort`;
-// the focus returning to a dialog's trigger; and the focus after a delete.
+// E2E for the accessibility baseline (WCAG 2.2 AA): axe finds no serious or critical violation, in light and dark
+// mode, on the login page; the posts' list, create, edit and View pages; the Comments queue; the Venue and Subscriber
+// View pages; the Settings page; the Calendar; and each step of the Issue wizard. Then the skip link; the focus and
+// the announcement after a visit; the focus on the first invalid field after a failed save; `aria-sort`; the focus
+// returning to a dialog's trigger; and the focus after a delete.
 //
 // Start the demo on a free port >= 8001 over a database after `migrate:fresh --seed`, then run:
 //
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core BASE_URL=http://127.0.0.1:8001 \
 //     node examples/demo/e2e/accessibility.mjs
 //
-// playwright-core is not a dependency of the repo: install it in a scratch directory. axe-core is
-// read from `packages/react/node_modules` (`npm ci` there) unless AXE_CORE names `axe.min.js`. The
-// script uses the Chromium in Playwright's cache unless CHROMIUM names an executable. It creates and
-// deletes two categories.
-import { readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+// See `support.mjs` for the browser and axe. It creates three categories named for the run, and deletes them.
+import { audit, base, check, checkNoErrors, launch, logIn, run, watch } from './support.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
-const axePath =
-    process.env.AXE_CORE ??
-    createRequire(new URL('../../../packages/react/package.json', import.meta.url)).resolve('axe-core/axe.min.js');
-const base = process.env.BASE_URL ?? 'http://127.0.0.1:8001';
-
-function chromiumPath() {
-    if (process.env.CHROMIUM) return process.env.CHROMIUM;
-    const cache = join(homedir(), 'Library/Caches/ms-playwright');
-    const dir = readdirSync(cache).find((name) => /^chromium-\d+$/.test(name));
-    if (!dir) throw new Error(`No Chromium in ${cache}; set CHROMIUM`);
-    return process.platform === 'darwin'
-        ? join(cache, dir, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')
-        : join(cache, dir, 'chrome-linux64/chrome');
-}
-
-function check(condition, message) {
-    if (!condition) throw new Error(`Failed: ${message}`);
-    console.log(`ok - ${message}`);
-}
-
-const browser = await chromium.launch({ executablePath: chromiumPath() });
+const browser = await launch();
 const errors = [];
 
 async function newPage(colorScheme) {
     const page = await (await browser.newContext({ colorScheme })).newPage();
-    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-    page.on('pageerror', (error) => errors.push(error.message));
+    watch(page, errors);
     return page;
-}
-
-/** Runs axe against WCAG 2.2 A and AA, and checks that it finds nothing serious or critical. */
-async function audit(page, name) {
-    await page.waitForLoadState('networkidle');
-    if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ path: axePath });
-    const violations = await page.evaluate(async () => {
-        const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
-        const { violations } = await window.axe.run(document, { runOnly: { type: 'tag', values: tags } });
-        return violations
-            .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-            .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`);
-    });
-    check(
-        violations.length === 0,
-        `axe finds no serious violation on ${name}${violations.length ? `:\n  ${violations.join('\n  ')}` : ''}`,
-    );
-}
-
-async function logIn(page) {
-    await page.goto(`${base}/admin/login`);
-    await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByLabel('Password').fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL(`${base}/admin`);
 }
 
 /** The accessible name, or else the text, of the element that has the focus. */
@@ -104,6 +51,37 @@ try {
         await audit(page, `the edit page (${colorScheme})`);
         await page.goto(`${base}${edit.replace(/\/edit$/, '')}`);
         await audit(page, `the View page (${colorScheme})`);
+        await page.goto(`${base}/admin/comments`);
+        await audit(page, `the Comments queue (${colorScheme})`);
+        for (const resource of ['venues', 'subscribers']) {
+            await page.goto(`${base}/admin/${resource}`);
+            const view = await page.locator('tbody a[href$="/edit"]').first().getAttribute('href');
+            await page.goto(`${base}${view.replace(/\/edit$/, '')}`);
+            await audit(page, `a ${resource.slice(0, -1)}'s View page (${colorScheme})`);
+        }
+        await page.goto(`${base}/admin/settings`);
+        await audit(page, `the Settings page (${colorScheme})`);
+        await page.goto(`${base}/admin/calendar`);
+        await audit(page, `the Calendar (${colorScheme})`);
+        // The wizard's steps, each opened once the server finds the step before valid; the issue isn't created.
+        await page.goto(`${base}/admin/issues/create`);
+        await audit(page, `the Issue wizard's Compose step (${colorScheme})`);
+        await page.getByLabel('Number', { exact: true }).fill(String(1000 + (Number.parseInt(run, 36) % 1_000_000)));
+        await page.getByLabel('Subject', { exact: true }).fill(`Accessible issue ${run}`);
+        await page.getByRole('button', { name: 'Next' }).click();
+        await page.getByRole('button', { name: 'Add a section' }).click();
+        await page.getByRole('menuitem', { name: 'Story' }).click();
+        await page.getByRole('menu').waitFor({ state: 'detached' });
+        await audit(page, `the Issue wizard's Sections step with a story (${colorScheme})`);
+        // The empty story would fail its step, so the Schedule step opens from a new form.
+        await page.goto(`${base}/admin/issues/create`);
+        await page.getByLabel('Number', { exact: true }).fill(String(1000 + (Number.parseInt(run, 36) % 1_000_000)));
+        await page.getByLabel('Subject', { exact: true }).fill(`Accessible issue ${run}`);
+        await page.getByRole('button', { name: 'Next' }).click();
+        await page.getByRole('button', { name: 'Add a section' }).waitFor();
+        await page.getByRole('button', { name: 'Next' }).click();
+        await page.getByText('Issues go out on Hanoi time').waitFor();
+        await audit(page, `the Issue wizard's Schedule step (${colorScheme})`);
         await page.context().close();
     }
 
@@ -126,7 +104,7 @@ try {
     await page.waitForURL(`${base}/admin/categories`);
     await page.waitForFunction(() => document.activeElement?.tagName === 'H1');
     check((await page.locator('h1').innerText()) === 'Categories', 'a visit focuses the new heading');
-    await page.getByRole('status').filter({ hasText: 'Categories · Admin' }).waitFor();
+    await page.getByRole('status').filter({ hasText: 'Categories · The Forge' }).waitFor();
     check(true, "a visit announces the new page's title");
     await page.goBack();
     await page.waitForURL(`${base}/admin/posts`);
@@ -158,13 +136,13 @@ try {
 
     // A dialog returns the focus to its trigger, and a delete moves it to the next row, or else the caption.
     // A delete redirects to the list without its query, so this list has none.
-    const run = `a11y${Date.now().toString(36)}`;
-    for (const suffix of ['a', 'b', 'c']) await createCategory(page, `${run}${suffix}`);
+    const prefix = `a11y${run}`;
+    for (const suffix of ['a', 'b', 'c']) await createCategory(page, `${prefix}${suffix}`);
     await page.goto(`${base}/admin/categories`);
     await page.locator('tbody tr').first().waitFor();
     const names = () => page.locator('tbody tr td:nth-child(2)').allInnerTexts();
     const before = await names();
-    const index = before.indexOf(`${run}a`);
+    const index = before.indexOf(`${prefix}a`);
     const row = page.locator('tbody tr').nth(index);
     const trigger = row.getByRole('button', { name: 'Open actions' });
     await trigger.click();
@@ -180,8 +158,10 @@ try {
     await trigger.click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await page.waitForFunction((name) => !document.querySelector('tbody')?.innerText.includes(name), `${run}a`);
-    const expected = before[index + 1] ?? before[index - 1];
+    await page.waitForFunction((name) => !document.querySelector('tbody')?.innerText.includes(name), `${prefix}a`);
+    // The next row, which may come from the next page, or else the previous one.
+    const after = await names();
+    const expected = after[index] ?? after[index - 1];
     await page.waitForFunction(
         (name) =>
             document.activeElement?.closest('tr[data-record-row]')?.querySelector('td:nth-child(2)')?.innerText ===
@@ -191,7 +171,7 @@ try {
     check(true, 'a delete focuses the row that took its place');
 
     // A bulk delete that leaves the list empty focuses its caption.
-    await page.goto(`${base}/admin/categories?search=${run}`);
+    await page.goto(`${base}/admin/categories?search=${prefix}`);
     await page.locator('tbody tr').nth(1).waitFor();
     await page.getByRole('checkbox', { name: 'Select page' }).click();
     await page.getByRole('button', { name: 'Delete selected' }).click();
@@ -200,7 +180,7 @@ try {
     await page.waitForFunction(() => document.activeElement?.tagName === 'CAPTION');
     check(true, 'a delete that leaves no row focuses the caption');
 
-    check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+    checkNoErrors(errors);
 } finally {
     await browser.close();
 }

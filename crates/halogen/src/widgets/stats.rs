@@ -71,6 +71,26 @@ impl Stat {
         self
     }
 
+    /// Shows the value as an amount of money in `currency`, an ISO 4217 code such as `"VND"`, in the
+    /// viewer's locale, as in "₫1,250,000".
+    ///
+    /// # Panics
+    ///
+    /// When `currency` isn't three ASCII letters.
+    #[track_caller]
+    pub fn money(mut self, currency: &str) -> Self {
+        assert!(
+            currency.len() == 3 && currency.bytes().all(|byte| byte.is_ascii_alphabetic()),
+            "the currency of the `{}` stat is an ISO 4217 code, such as \"EUR\", not {currency:?}",
+            self.0.label,
+        );
+        self.0.numeric = Some(schema::NumberFormat {
+            currency: Some(currency.to_ascii_uppercase()),
+            ..schema::NumberFormat::default()
+        });
+        self
+    }
+
     /// The color of the description and the sparkline.
     pub fn color(mut self, color: Color) -> Self {
         self.0.color = Some(color);
@@ -120,5 +140,20 @@ mod tests {
                 ],
             })
         );
+    }
+
+    #[test]
+    fn a_stat_shows_money_in_its_currency() {
+        let fees = serde_json::to_value(Stat::new("Fees", 0).money("vnd")).unwrap();
+        assert_eq!(
+            fees,
+            json!({ "label": "Fees", "value": 0, "numeric": { "currency": "VND" } })
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the currency of the `Fees` stat is an ISO 4217 code")]
+    fn a_stats_currency_is_an_iso_code() {
+        let _ = Stat::new("Fees", 0).money("dong");
     }
 }

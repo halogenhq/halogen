@@ -18,7 +18,7 @@ export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
 }
 
 function StatCard({ stat }: { stat: Stat }) {
-    const value = typeof stat.value === 'number' ? formatNumber(stat.value, {}) : stat.value;
+    const value = typeof stat.value === 'number' ? formatNumber(stat.value, stat.numeric ?? {}) : stat.value;
     return (
         <Card size="sm">
             <CardContent className="flex flex-col gap-1">

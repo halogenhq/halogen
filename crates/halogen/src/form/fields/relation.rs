@@ -18,7 +18,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     /// and `title` the related model's text column that labels each option and that the search looks
     /// in. Write `title` as `User::name`: `#[halogen::resource]` reads the related model from it,
     /// checks that the chosen record exists, and serves the options, which the user may see when the
-    /// related model's resource allows them to `view_any`, from that resource's `query` scope.
+    /// related model's resource allows them to `view_any`, from that resource's `query` scope. A
+    /// write may only choose one of those options, or keep the value the record holds.
     ///
     /// The page loads the first options when the select opens, or with
     /// [`preload`](Self::preload) when it shows, and searches them as the user types.

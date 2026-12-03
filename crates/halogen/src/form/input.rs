@@ -438,11 +438,11 @@ impl FormInput {
     /// Checks that each relationship field that the input writes chooses records that the field
     /// offers `user`: those of the related model's resource's query scope, as the field's
     /// `modify_query` narrows them, without the record being edited, whose route key is `except`, when
-    /// the field ignores it. `related` holds the resources of the related models, by field. A field
-    /// without a resource in `related`, a null value, and on an update, the value that `record`
-    /// already holds, aren't checked. A `#[belongs_to_many]` field's value is a list, whose keys that
-    /// `record` doesn't link yet are checked, and only for a user whom the resource allows to
-    /// `view_any`.
+    /// the field ignores it, and only for a user whom that resource allows to `view_any`, as its
+    /// options are. `related` holds the resources of the related models, by field. A field without a
+    /// resource in `related`, a null value, and on an update, the value that `record` already holds,
+    /// aren't checked. A `#[belongs_to_many]` field's value is a list, whose keys that `record`
+    /// doesn't link yet are checked.
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field.
@@ -485,7 +485,8 @@ impl FormInput {
                 value => {
                     let current = stored.and_then(option_text);
                     current.is_some_and(|current| option_text(value) == Some(current))
-                        || resource.record_option(user, &options, value).await?.is_some()
+                        || (resource.can_view_any(user).await?
+                            && resource.record_option(user, &options, value).await?.is_some())
                 }
             };
             if !allowed {

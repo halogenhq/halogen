@@ -1025,14 +1025,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 })
             }
 
-            /// Page `page` of the records, or the last page for a page past it. The last page's rows
-            /// are then fetched by themselves, so that the records are counted once.
+            /// Page `page` of the records, the table's own, or the first without one: never the
+            /// request's `page`, which another table on the page may own. A page past the last shows
+            /// the last page, whose rows are then fetched by themselves, so that the records are counted
+            /// once.
             async fn numbered_page(
                 builder: &::laravel::db::Builder<ResourceModel>,
                 per_page: u64,
                 page: ::core::option::Option<u64>,
             ) -> ::laravel::Result<::laravel::pagination::Paginator<ResourceModel>> {
-                let page: ::laravel::pagination::Paginator<ResourceModel> = builder.paginate(per_page).page(page).await?;
+                let page: ::laravel::pagination::Paginator<ResourceModel> =
+                    builder.paginate(per_page).page(page.unwrap_or(1)).await?;
                 let (last, total) = (page.last_page(), page.total());
                 if page.current_page() <= last {
                     return ::core::result::Result::Ok(page);
@@ -1049,12 +1052,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ::core::result::Result::Ok(::laravel::pagination::Paginator::new(items, total, per_page, last))
             }
 
+            /// Page `page` of the records without a count, the table's own as in `numbered_page`.
             async fn simple_page(
                 builder: &::laravel::db::Builder<ResourceModel>,
                 per_page: u64,
                 page: ::core::option::Option<u64>,
             ) -> ::laravel::Result<::laravel::pagination::SimplePaginator<ResourceModel>> {
-                builder.simple_paginate(per_page).page(page).await
+                builder.simple_paginate(per_page).page(page.unwrap_or(1)).await
             }
 
             /// The page after or before `cursor`, the table's own, or the first page without one: never

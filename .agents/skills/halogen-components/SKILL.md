@@ -38,8 +38,8 @@ A component exists in four places. Every one must change together.
 
 The demo is the reference app, The Forge: a software magazine with its newsroom, events and audience (P43). A feature lands in it the way a real app would use it.
 
-1. Read the coverage map in `examples/demo/README.md` (until P43 lands, the one in `docs/roadmap/phases/p43-reference-demo-app.md`). A planned feature already has its row; otherwise find the model whose job needs it: a moderation queue for a tab with counts, a venue for a map, a subscriber list for a large table.
-2. Use an existing column when it fits. Add a column only when the domain needs it, with a doc comment that says what it means to the magazine, and add it to its table's `create` migration, its factory and the seed. Once P43 has squashed the migrations to one per table, they stay so until launch: nothing is published, so no `add_*` migration is needed (D36).
+1. Read the coverage map in `examples/demo/README.md`. A planned feature already has its row; otherwise find the model whose job needs it: a moderation queue for a tab with counts, a venue for a map, a subscriber list for a large table.
+2. Use an existing column when it fits. Add a column only when the domain needs it, with a doc comment that says what it means to the magazine, and add it to its table's `create` migration, its factory and the seed. The migrations are one per table and stay so until launch: nothing is published, so no `add_*` migration is needed (D36).
 3. A denial comes from a role in `Role` and its policy, or from a rule on the record, never from an email address.
 4. Write the phase spec's acceptance and demo lines against that place, and update the map's row (feature, place, why) in the same commit.
 5. If no place is honest, say so in the map's "Not placed" list and cover the feature with crate tests. Never add a model, field, column or resource only to show it.

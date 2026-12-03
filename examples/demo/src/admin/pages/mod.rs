@@ -1,5 +1,8 @@
-mod profile;
-mod reports;
+mod calendar;
+mod settings;
 
-pub use profile::{Profile, ProfilePage, RegenerateApiToken};
-pub use reports::{ReportsPage, ReportsProps};
+pub use calendar::{CalendarEvent, CalendarPage, CalendarProps};
+pub use settings::{
+    InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, SendTestEmail, SendTestEmailInput,
+    Settings, SettingsPage,
+};

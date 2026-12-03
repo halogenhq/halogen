@@ -128,6 +128,8 @@ export type RelationManagerTab = { name: string; label: string; icon?: Icon };
  */
 export type RelationManagerTable = {
     resource: Resource;
+    /** The labels of the records that the create modal's relationship selects start with. */
+    optionLabels: OptionLabels;
     records: Records;
     can: RecordAbilities;
     recordActions: RecordActionStates;

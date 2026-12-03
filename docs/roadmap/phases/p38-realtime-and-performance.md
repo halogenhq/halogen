@@ -11,7 +11,7 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T38.1 | **Realtime foundation (D28).** See the notes below. | `crates/halogen/src/table/mod.rs`, `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/broadcast.rs` (new), `crates/halogen/src/routes.rs`, `crates/halogen/src/testing/broadcast.rs` (new), `packages/react/src/lib/realtime.ts` (new), `packages/react/src/components/data-table.tsx`, `packages/react/package.json` | todo |
+| T38.1 | **Realtime foundation (D28)**, with broadcast toasts. See the notes below. | `crates/halogen/src/database_notifications/**`, `crates/halogen/src/table/mod.rs`, `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/broadcast.rs` (new), `crates/halogen/src/routes.rs`, `crates/halogen/src/testing/broadcast.rs` (new), `packages/react/src/lib/realtime.ts` (new), `packages/react/src/components/data-table.tsx`, `packages/react/package.json` | todo |
 | T38.2 | A benchmark harness in `examples/demo`: p50/p99 latency and memory for the subscribers index at 10k and 1M rows (search, sort, filter), store and bulk delete, plus bundle size and payload per visit. Runs in CI as non-blocking; P19's docs publish the numbers. | `examples/demo/benches/**`, `.github/workflows/bench.yml` | todo |
 | T38.3 | **Presence and the "someone else saved" banner.** The presence channel `halogen.{panel}.{slug}.{key}` is authorized by `view`, and its member data is `{ id, name, avatarUrl }` from `PanelUser`. When `RecordsChanged` arrives for a dirty form, a banner reads "Bob saved this · Review changes" and opens the T22.4 merge dialog. Record locks are later work. | `crates/halogen/src/broadcast.rs`, `packages/react/src/components/{presence-avatars,record-changed-banner}.tsx` (new), `packages/react/src/components/resource-form.tsx` | todo |
 
@@ -25,8 +25,8 @@
 - **Default UI:** a "N updated · Refresh" pill, by cancelling Inertia's cancelable `live` event. `.auto()` opts into automatic refresh.
 - **Transport:** Inertia's `pusher.ts` (`IN/packages/core/src/pusher.ts`) with lazily loaded `pusher-js` 8.6.0. Its chunk size is unverified and must stay inside the bundle budget. No `laravel-echo` or `@laravel/echo-react`.
 - **Override:** `Table::live_on::<E>()` stays for host events.
-- **Shared with P13:** P13's unread count reuses this transport.
+- **Shared with P13:** P13's unread count reuses this transport, and a database notification can also broadcast to its recipient, as Filament's `broadcast($users)`, to show as a toast in each panel they have open. Its place in the demo is `Publish` of another writer's post: its author, whom the bell already tells, sees the "Published" toast with its "Open the post" action at once (`examples/demo/src/admin/actions/publish.rs`).
 - **Fallback:** without Reverb, `usePoll` with `background: false`.
 - **Test kit (D35):** `halogen::testing::assert_record_broadcast::<PostResource>(key)` over the framework's broadcast fake.
 
-**Acceptance:** a second browser sees a new post without polling, behind the "N updated" pill; a record outside the second user's `query` scope never appears after a live refresh (E2E); the comments moderation list is live; a dirty post form shows the banner when another user saves the post; the benchmark numbers are committed in a report artifact.
+**Acceptance:** a second browser sees a new post without polling, behind the "N updated" pill; a record outside the second user's `query` scope never appears after a live refresh (E2E); a contributor with the panel open sees a toast as an editor publishes their post (E2E); the comments moderation list is live; a dirty post form shows the banner when another user saves the post; the benchmark numbers are committed in a report artifact.

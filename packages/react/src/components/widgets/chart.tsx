@@ -56,6 +56,8 @@ function Drawing({ data }: { data: Chart }) {
                         nameKey="key"
                         innerRadius={data.type === 'doughnut' ? '55%' : 0}
                         isAnimationActive={false}
+                        // The drawing is hidden from assistive technology, so its slices take no tab stop.
+                        rootTabIndex={-1}
                     />
                     <ChartLegend content={<ChartLegendContent nameKey="key" />} />
                 </PieChart>

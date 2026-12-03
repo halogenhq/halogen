@@ -32,6 +32,7 @@ Follow AGENTS.md. In particular:
 - Never commit to main, push or publish. Never modify ~/Workspaces/laravel-rust, use port 8000 or the 'laravel' database; E2E servers use a free port >= 8001.
 - Verify external APIs from primary sources (.claude/references, the laravel-rust docs, registries), never from memory.
 - examples/demo is the reference app (AGENTS.md): put a feature where it belongs in the demo's domain, update the coverage map, and never add a resource, column or field that exists only to exercise it.
+- When the demo needs something Halogen (or laravel-rust) can't do yet, never fake it or work around it: leave that row unplaced and report it in gaps, with the place in the demo that needs it.
 - If packages/react changes, run npm ci when node_modules is missing, npm run build, and commit crates/halogen/dist.
 - Finish with \`git switch --detach\` so the branch is free for the next agent.`
 
@@ -67,9 +68,14 @@ const LANE_RESULT = {
     tasksDone: { type: 'array', items: { type: 'string' } },
     commits: { type: 'array', items: { type: 'string' } },
     outsideOwned: { type: 'array', items: { type: 'string' }, description: 'Files edited outside the owned paths, with why' },
+    gaps: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Each thing the demo needs that Halogen or laravel-rust cannot do yet, or a Halogen bug found: what is missing, the place in the demo that needs it, and the file or API that falls short',
+    },
     notes: { type: 'string' },
   },
-  required: ['lane', 'branch', 'done', 'tasksDone', 'commits', 'outsideOwned', 'notes'],
+  required: ['lane', 'branch', 'done', 'tasksDone', 'commits', 'outsideOwned', 'gaps', 'notes'],
 }
 const INTEGRATION = {
   type: 'object',
@@ -197,11 +203,14 @@ const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and docs/roadmap/
 const review = await agent(
   `Run two Codex reviews of Halogen phase(s) ${P} and return their findings. Do not review the code yourself.
 1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${branch}; cd into it.
-2. Write the focus text below to a temp file outside the repo. Start both reviews in ONE Bash call with run_in_background: true, then wait for that call's completion notification. A review takes 20 to 60 minutes. Never return, and never end your turn to "check back later", before that notification arrives: ending your turn kills the reviews.
-   node ${CODEX} review --wait --base ${base} > <out-a> 2>&1 &
-   node ${CODEX} adversarial-review --wait --base ${base} "$(cat <focus-file>)" > <out-b> 2>&1 &
+2. Write the focus text below to a temp file outside the repo. Start both reviews in ONE Bash call with run_in_background: true; each command appends an exit marker:
+   (node ${CODEX} review --wait --base ${base} > <out-a> 2>&1; echo "exit-a $?" >> <out-a>) &
+   (node ${CODEX} adversarial-review --wait --base ${base} "$(cat <focus-file>)" > <out-b> 2>&1; echo "exit-b $?" >> <out-b>) &
    wait
    Focus text: ${focus}
+   A review takes 20 to 60 minutes. You can't wait for a notification: ending your turn makes you return at once, and returning kills the reviews. So wait in the FOREGROUND: run Bash with timeout 600000 and the command
+   for i in $(seq 1 54); do grep -q '^exit-a' <out-a> && grep -q '^exit-b' <out-b> && break; sleep 10; done; tail -c 300 <out-a> <out-b>
+   and repeat that same call until both markers are present. Never end your turn, write a status message or return while either review is still running.
 3. git -C ${REPO} worktree remove --force ${REPO}/.claude/worktrees/codex-review-${p}
 4. Each output ends with a markdown report: a "Findings:" list of "- [severity] title (file:lines)" items, or a no-findings verdict. Convert every finding verbatim, dropping only exact duplicates:
    - severity: critical → blocker, high → major, medium or low → minor;
@@ -220,6 +229,7 @@ log(`review: ${review.findings.length} finding(s)`)
 phase('Fix')
 const doneTasks = lanes.flatMap((r) => r.tasksDone || [])
 const gaps = lanes.filter((r) => !r.done).map((r) => `- ${r.lane}: ${r.notes}`).join('\n') || 'none'
+const demoGaps = lanes.flatMap((r) => (r.gaps || []).map((g) => `- ${r.lane}: ${g}`)).join('\n') || 'none'
 const finish = await agent(
   `Finish Halogen phase(s) ${P} on ${branch}: fix the review findings, run the full checks once, and record the status.
 ${RULES}
@@ -228,12 +238,14 @@ You are in a fresh git worktree. Run: git switch ${branch}
 ${review.findings.length ? JSON.stringify(review.findings, null, 2) : 'none'}
 2. Remove any leftovers the phase superseded (D36). Lane gaps to close when they are part of the acceptance criteria:
 ${gaps}
-3. Run the full checks: ${FULL_CHECKS}. If your changes touched packages/react or crates/halogen/src/http, run the E2E from the testing-halogen skill on a free port >= 8001.
-4. Record the status:
+3. Gaps the lanes found. Fix a Halogen bug here when it is small and in scope. Record every other gap, with its place in the demo, as AGENTS.md says: a task in the spec of the phase that owns the area, or a row under Backlog in docs/roadmap/README.md when no phase owns it, plus a row in the Upstream table when laravel-rust is what's missing. Never record the same gap twice:
+${demoGaps}
+4. Run the full checks: ${FULL_CHECKS}. If your changes touched packages/react or crates/halogen/src/http, run the E2E from the testing-halogen skill on a free port >= 8001.
+5. Record the status:
    - in each spec (${specs}), mark a task done when it is merged and the checks pass (lanes reported ${JSON.stringify(doneTasks)}), otherwise blocked with a one-line reason;
    - set each phase's status, in its spec header and in docs/roadmap/README.md, to review when all its tasks are done, otherwise in progress.
 Commit on ${branch}.`,
   { label: `fix:${P}`, phase: 'Fix', schema: FINISH, isolation: 'worktree' },
 )
 
-return { phase: P, branch, lanes, integrations, findings: review.findings, finish }
+return { phase: P, branch, lanes, integrations, findings: review.findings, gaps: demoGaps, finish }

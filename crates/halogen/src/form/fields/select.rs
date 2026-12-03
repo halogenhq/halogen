@@ -314,19 +314,28 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     #[track_caller]
     pub fn default<O: Serialize>(mut self, value: O) -> Self {
         let name = self.field.name();
-        let value = match serde_json::to_value(value) {
-            Ok(Value::Array(items)) if self.multiple => items
-                .into_iter()
-                .map(|item| as_text(item).map(Value::String))
-                .collect::<Option<_>>()
-                .map(Value::Array),
-            Ok(Value::Bool(value)) if self.boolean => Some(Value::Bool(value)),
-            Ok(value) if !self.multiple => as_text(value).map(Value::String),
-            _ => None,
-        }
-        .filter(|value| V::decode(value.clone()).is_some())
-        .unwrap_or_else(|| panic!("the default of the `{name}` select isn't a value of its column"));
+        let value = option_value::<V>(value, self.multiple, self.boolean)
+            .unwrap_or_else(|| panic!("the default of the `{name}` select isn't a value of its column"));
         self.field.set_default(value);
+        self
+    }
+
+    /// Sets the option the create page starts with for the user who opens it, which `default`
+    /// gives, as in `default_for(|user: &User| user.id)` for the author of a new post. A create also
+    /// writes it when the input leaves the field out, as with [`default`](Self::default). A
+    /// relationship select starts labelled by the chosen record's title.
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens.
+    pub fn default_for<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    where
+        U: Send + Sync + 'static,
+        O: Serialize,
+    {
+        let (multiple, boolean) = (self.multiple, self.boolean);
+        let default = field::UserDefault::new(self.field.name(), default, move |value| {
+            option_value::<V>(value, multiple, boolean)
+        });
+        self.field.set_default_for(default);
         self
     }
 
@@ -584,6 +593,22 @@ fn texts(value: &Value) -> Vec<String> {
 }
 
 /// A value as the browser sends it: a string, or a number as text.
+/// `value` as the JSON that a select of the column `V` holds: an option's text, or a list of them
+/// on a `multiple` select, or a boolean on a `boolean` one. `None` when it isn't a value of `V`.
+fn option_value<V: FormValue>(value: impl Serialize, multiple: bool, boolean: bool) -> Option<Value> {
+    match serde_json::to_value(value) {
+        Ok(Value::Array(items)) if multiple => items
+            .into_iter()
+            .map(|item| as_text(item).map(Value::String))
+            .collect::<Option<_>>()
+            .map(Value::Array),
+        Ok(Value::Bool(value)) if boolean => Some(Value::Bool(value)),
+        Ok(value) if !multiple => as_text(value).map(Value::String),
+        _ => None,
+    }
+    .filter(|value| V::decode(value.clone()).is_some())
+}
+
 pub(super) fn as_text(value: Value) -> Option<String> {
     match value {
         Value::String(text) => Some(text),

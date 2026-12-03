@@ -1,22 +1,21 @@
 mod add_speakers;
+mod approve;
 mod change_author;
+mod mark_as_spam;
+mod open_original;
 mod publish;
 mod publish_selected;
+mod regenerate_api_token;
+mod send_test_issue;
+mod unsubscribe_selected;
 
-use halogen::Icon;
-use halogen::action::UrlAction;
-
-pub use add_speakers::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected, ProposeMeetup};
+pub use add_speakers::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
+pub use approve::{Approve, ApproveSelected};
 pub use change_author::{ChangeAuthor, ChangeAuthorInput};
+pub use mark_as_spam::{MarkAsSpam, MarkSelectedAsSpam};
+pub use open_original::open_original;
 pub use publish::{Publish, PublishInput};
 pub use publish_selected::PublishSelected;
-
-use crate::models::Post;
-
-/// Opens where an imported post was first published, on the posts that have such an address.
-pub fn open_original() -> UrlAction<Post> {
-    UrlAction::new("Open original")
-        .icon(Icon::ExternalLink)
-        .url(|post: &Post| post.canonical_url.clone())
-        .open_url_in_new_tab()
-}
+pub use regenerate_api_token::RegenerateApiToken;
+pub use send_test_issue::SendTestIssue;
+pub use unsubscribe_selected::UnsubscribeSelected;

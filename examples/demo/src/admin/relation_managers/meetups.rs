@@ -1,0 +1,43 @@
+use halogen::form::{DateTimePicker, Form, Select, TextInput};
+use halogen::table::{IconColumn, SortDirection, Table, TextColumn};
+use halogen::{Color, Icon};
+
+use crate::models::{Meetup, MeetupKind, Venue};
+
+/// The meetups held at a venue, which is what a venue's page is about. Its View page shows them
+/// read-only; its edit page books another meetup there.
+#[halogen::relation_manager(relationship = Venue::meetups, record_title_attribute = "title", icon = Icon::CalendarDays)]
+impl MeetupsRelationManager {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            TextInput::new(Meetup::title).required().max_length(255),
+            Select::new(Meetup::kind).enum_options().required(),
+            DateTimePicker::new(Meetup::starts_at)
+                .required()
+                .timezone("Asia/Ho_Chi_Minh")
+                .without_seconds(),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table
+            .columns((
+                IconColumn::new(Meetup::kind)
+                    .label("Kind")
+                    .icons([
+                        (MeetupKind::Talk, Icon::Presentation),
+                        (MeetupKind::Workshop, Icon::Hammer),
+                        (MeetupKind::Social, Icon::Coffee),
+                    ])
+                    .colors([
+                        (MeetupKind::Talk, Color::Info),
+                        (MeetupKind::Workshop, Color::Warning),
+                        (MeetupKind::Social, Color::Success),
+                    ]),
+                TextColumn::new(Meetup::title).searchable(),
+                TextColumn::new(Meetup::starts_at).date_time().sortable(),
+                TextColumn::new(Meetup::reserved_seats).label("Reserved").numeric(0),
+            ))
+            .default_sort(Meetup::starts_at, SortDirection::Desc)
+    }
+}

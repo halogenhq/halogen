@@ -27,7 +27,7 @@ use crate::{IndexRecords, ModelResource, Panel, TableQuery};
 ///     type Content = TableWidget<OrderResource>;
 ///
 ///     async fn content(context: &Context<'_, Self>) -> laravel::Result<TableWidget<OrderResource>> {
-///         Ok(TableWidget::new().default_sort(Order::created_at, SortDirection::Desc).per_page(5))
+///         Ok(TableWidget::new().default_sort(Order::created_at, SortDirection::Desc).per_page(25))
 ///     }
 /// }
 /// ```
@@ -65,7 +65,13 @@ impl<R: ModelResource> TableWidget<R> {
         self
     }
 
-    /// Shows `per_page` records a page, one of the table's page options, rather than its default.
+    /// Shows `per_page` records a page rather than the table's default. It must be one of the page
+    /// sizes that the resource's table offers, which [`Table::paginated`](crate::table::Table::paginated)
+    /// sets.
+    ///
+    /// # Panics
+    ///
+    /// When the widget loads, if the table doesn't offer `per_page`.
     pub fn per_page(mut self, per_page: u64) -> Self {
         self.defaults.per_page = Some(per_page);
         self
@@ -146,8 +152,11 @@ pub(crate) async fn page<U: PanelUser>(
         query.sort = Some(column.to_owned());
         query.descending = direction == SortDirection::Desc;
     }
-    if !asks_per_page && defaults.per_page.is_some() {
-        query.per_page = defaults.per_page;
+    if let Some(per_page) = defaults.per_page {
+        check_per_page(per_page, &schema.table.pagination_page_options, resource.slug());
+        if !asks_per_page {
+            query.per_page = Some(per_page);
+        }
     }
     if !form_urlencoded::parse(query_string.as_bytes()).any(|(key, _)| key.starts_with("filter[")) {
         query.filters.extend(defaults.filters);
@@ -160,4 +169,32 @@ pub(crate) async fn page<U: PanelUser>(
         record_actions: BTreeMap::new(),
         query,
     })
+}
+
+/// Panics unless `options`, the page sizes of the table of the resource `slug`, offer `per_page`, a
+/// widget's own: the table would otherwise show its default size instead, unnoticed.
+fn check_per_page(per_page: u64, options: &[u64], slug: &str) {
+    assert!(
+        options.contains(&per_page),
+        "`TableWidget::per_page({per_page})` isn't a page size of the `{slug}` table, which offers {options:?}: \
+         offer it with `Table::paginated`, or choose one of those",
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_widgets_page_size_is_one_its_table_offers() {
+        check_per_page(25, &[10, 25, 50], "comments");
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "`TableWidget::per_page(5)` isn't a page size of the `comments` table, which offers [10, 25, 50]"
+    )]
+    fn a_page_size_the_table_doesnt_offer_fails_loudly() {
+        check_per_page(5, &[10, 25, 50], "comments");
+    }
 }

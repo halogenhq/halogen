@@ -1,17 +1,21 @@
 mod agenda_items;
-mod announcements;
 mod categories;
 mod comments;
+mod issues;
 mod meetups;
 mod posts;
+mod staff;
+mod subscribers;
 mod tags;
-mod users;
+mod venues;
 
 pub use agenda_items::AgendaItemResource;
-pub use announcements::AnnouncementResource;
 pub use categories::CategoryResource;
 pub use comments::CommentResource;
+pub use issues::IssueResource;
 pub use meetups::MeetupResource;
-pub use posts::{MAX_DRAFTS, PostResource, STATUSES, subcategories};
+pub use posts::PostResource;
+pub use staff::StaffResource;
+pub use subscribers::SubscriberResource;
 pub use tags::TagResource;
-pub use users::UserResource;
+pub use venues::VenueResource;

@@ -628,7 +628,7 @@ impl<M: 'static> Form<M> {
         let mut values = input.clone();
         for field in &fields {
             let start = match operation {
-                Operation::Create => field.default_value(),
+                Operation::Create => access.default_of(field.name()).or(field.default_value()),
                 Operation::Edit | Operation::View => record.and_then(|record| record.get(field.name())),
             };
             if let Some(start) = start {
@@ -673,7 +673,7 @@ impl<M: 'static> Form<M> {
     /// - A create can't leave out a column in `required`, the columns that the model requires a
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
-    ///   or have a `default`, so that the create page asks for a value that the INSERT would otherwise
+    ///   or have a `default` or `default_for`, so that the create page asks for a value that the INSERT would otherwise
     ///   fail without. A field hidden, disabled or read-only on create isn't written there, and
     ///   neither is one that a condition or a policy method can hide or lock, so its `default` only
     ///   states that a `creating` hook gives the column a value.
@@ -684,7 +684,7 @@ impl<M: 'static> Form<M> {
         }
         let fields: Vec<_> = fields
             .into_iter()
-            .filter(|field| required.contains(&field.name()) && field.default_value().is_none())
+            .filter(|field| required.contains(&field.name()) && !field.has_default())
             .filter(|field| field.can_be_left_out() || !field.is_required_on(Operation::Create))
             .map(Field::name)
             .collect();
