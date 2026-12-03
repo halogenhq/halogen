@@ -31,16 +31,24 @@ async fn authors_reach_only_their_own_posts(app: Application) -> laravel::Result
         .assert_halogen()
         .assert_can_see_table_records([anns.id, bobs.id, bobs_published.id]);
 
-    // Outside the scope, a post is missing rather than forbidden, even where the policy allows it.
+    // Outside the scope, a post is missing rather than forbidden, even where the policy allows it. A
+    // write says so in a toast on the page it came from.
     let panel = app.halogen();
     for request in [
         panel.show::<PostResource>(bobs_published.id),
         panel.edit::<PostResource>(bobs.id),
-        panel.update::<PostResource>(bobs.id, json!({ "title": "Taken over" })),
         panel.call_action::<PostResource, DeleteAction>(bobs.id, ()),
     ] {
         request.acting_as(&ann).await.assert_not_found();
     }
+    panel
+        .update::<PostResource>(bobs.id, json!({ "title": "Taken over" }))
+        .acting_as(&ann)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The record no longer exists, so nothing was saved.");
 
     app.halogen()
         .call_bulk_action::<PostResource, DeleteBulkAction>([bobs.id, anns.id], ())
