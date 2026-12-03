@@ -182,6 +182,16 @@ impl Children {
         })
     }
 
+    /// Keeps the records of `stored`, each with its JSON, whose keys under `key` are among `checked`:
+    /// those that the save's version check saw and locked. A record that another save added since
+    /// then is neither updated nor deleted.
+    pub fn retain_checked<N>(stored: &mut Vec<(N, Value)>, key: &str, checked: &[Option<String>]) {
+        stored.retain(|(_, json)| {
+            let stored_key = json.get(key).and_then(option_text);
+            stored_key.is_some() && checked.contains(&stored_key)
+        });
+    }
+
     /// The writes of the items over `stored`, the related records that the record has, each with its
     /// JSON, whose key column is `key`. Each item that carries the key of a stored record, and is the
     /// first to, updates it, unless its values and its position in `order_column` are the record's
@@ -555,6 +565,20 @@ mod tests {
             "the first item to carry a record's key, which changes nothing, writes nothing"
         );
         assert_eq!(left_out, ["three"]);
+    }
+
+    #[test]
+    fn only_the_records_that_the_version_check_saw_are_paired() {
+        let mut stored = vec![
+            ("one", json!({ "id": 1, "votes": 1 })),
+            ("added", json!({ "id": 2, "votes": 2 })),
+            ("three", json!({ "id": "3", "votes": 3 })),
+        ];
+        Children::retain_checked(&mut stored, "id", &[Some("1".to_owned()), Some("3".to_owned()), None]);
+        assert_eq!(
+            stored.iter().map(|(record, _)| *record).collect::<Vec<_>>(),
+            ["one", "three"]
+        );
     }
 
     #[test]

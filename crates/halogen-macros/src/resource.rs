@@ -273,6 +273,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => quote!(database_transactions),
     };
 
+    let has_many = has_many_repeaters(model, form);
     // D24: the version token's column, its value, and the check of the version a save sends back.
     let version_check = !args.without_version_check;
     let version_column = match &args.version {
@@ -305,10 +306,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             let version = input.remove("version");
         }
     });
+    // A has-many repeater's related records change without the record, whose version column
+    // stays as it was, so the token is a hash of the column's value and of the edit record, which
+    // holds the related records.
+    let children_in_token = (!has_many.is_empty()).then(|| {
+        quote! {
+            let column = column.map(|column| {
+                ::halogen::version_token(::core::option::Option::None, &Value::Array(::std::vec![column, projected.clone()]))
+            });
+        }
+    });
     let version_fns = version_check.then(|| {
         quote! {
             /// The record's version token (D24), from its version column or `updated_at`, or else
-            /// from `projected`, its edit record.
+            /// from `projected`, its edit record with the items of its has-many repeaters.
             fn version_of(model: &ResourceModel, projected: &Value) -> Value {
                 let name: ::core::option::Option<&str> = #version_column;
                 let column = name
@@ -316,6 +327,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         <ResourceModel as ::laravel::model::Model>::META.columns.iter().find(|column| column.name == name)
                     })
                     .and_then(|column| token((column.value)(model)));
+                #children_in_token
                 ::halogen::version_token(column, projected)
             }
 
@@ -491,7 +503,6 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         link_record,
         link_theirs,
     } = links(resource, &many);
-    let has_many = has_many_repeaters(model, form);
     if let (Some(_), Some(repeater)) = (&manager, has_many.first()) {
         return Err(syn::Error::new_spanned(
             &repeater.relation,
@@ -671,6 +682,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }),
         )
     };
+    // The keys of the related records that an update's version check saw and locked, which its
+    // has-many repeaters' items pair with.
+    let declare_checked = match (has_many.is_empty(), version_check) {
+        (true, _) => TokenStream::new(),
+        (false, true) => quote!(let mut checked_children = ::core::option::Option::None;),
+        (false, false) => quote!(let checked_children = ::core::option::Option::None;),
+    };
     let check_version = version_check.then(|| {
         quote! {
             // Inside the write's transaction, the row stays locked until it ends, so that no other
@@ -680,10 +698,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                 allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                 let #extended_mut theirs = edit_record(self, &record)?;
+                #child_theirs
                 let current = version_of(&record, &theirs);
                 if current != *version {
                     #link_theirs
-                    #child_theirs
                     let Value::Object(theirs) = theirs else {
                         return ::core::result::Result::Err(::laravel::abort(500));
                     };
@@ -1314,9 +1332,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     _ => {
                         let entries = resource.form.entry_states(operation, model, &attributes)?;
                         let mut record = edit_record(resource, model)?;
+                        #child_record
                         #add_version
                         #link_record
-                        #child_record
                         (record, entries)
                     }
                 };
@@ -2015,6 +2033,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let mut files = ::halogen::form::StoredFiles::default();
                         #child_keys
                         let updated = transaction(#update_transactions, async || {
+                            #declare_checked
                             #check_version
                             let mut form = validate(
                                 &self.form,
@@ -3376,7 +3395,7 @@ fn same_path(a: &syn::Path, b: &syn::Path) -> bool {
 struct HasManyCode {
     /// The fields' names, which are the relations'.
     names: Vec<LitStr>,
-    /// The helpers, `child_keys`, `take_children`, `write_children` and `add_children`, and the check
+    /// The helpers, `stored_keys`, `take_children`, `write_children` and `add_children`, and the check
     /// that each relation is a `#[has_many]` one.
     fns: TokenStream,
     /// The checks that `new` runs on the built form: that the macro read each item field's column.
@@ -3392,7 +3411,8 @@ struct HasManyCode {
     write_create: TokenStream,
     write_update: TokenStream,
     add_changes: TokenStream,
-    /// The statements of `form_record` and of a conflict that add the related records to its JSON.
+    /// The statements of `form_record` and of a version check that add the related records to its
+    /// JSON. The check's lock the records, and keep their keys in `checked_children`.
     record: TokenStream,
     theirs: TokenStream,
 }
@@ -3472,7 +3492,7 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
         quote! {
             if let ::core::option::Option::Some(field) = resource.form.has_many(#name) {
                 #relation_fn
-                let records = related_records(relation(model), field).await?;
+                let records = related_records(relation(model), field, lock).await?;
                 children.insert(::std::string::String::from(#name), items_of(&records, field, key_name(relation)));
             }
         }
@@ -3504,11 +3524,14 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
                 #relation_fn
                 let key = key_name(relation);
                 let mut policy = ::halogen::form::ChildPolicy::new(related, #name, user)?;
-                let stored = if created {
+                let mut stored = if created {
                     ::std::vec::Vec::new()
                 } else {
-                    related_records(relation(record), field).await?
+                    related_records(relation(record), field, false).await?
                 };
+                if let ::core::option::Option::Some(keys) = checked.as_mut().map(|keys| keys.next().unwrap_or_default()) {
+                    ::halogen::form::Children::retain_checked(&mut stored, key, &keys);
+                }
                 let old = if created { Value::Null } else { items_of(&stored, field, key) };
                 let ::halogen::form::ChildWrites { writes, left_out } = items.pair(stored, key, field.order_column());
                 let deletes = if field.is_deletable() { left_out } else { ::std::vec::Vec::new() };
@@ -3536,7 +3559,7 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
                     child.delete().await?;
                 }
                 if wrote {
-                    let new = items_of(&related_records(relation(record), field).await?, field, key);
+                    let new = items_of(&related_records(relation(record), field, false).await?, field, key);
                     changes.push(::halogen::events::FieldChange {
                         field: ::std::string::String::from(#name),
                         old,
@@ -3549,13 +3572,14 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
     let fns = quote! {
         #(#is_has_many)*
 
-        /// The keys that the items of each has-many repeater carry in `input`, in `form()`'s order.
-        fn child_keys(input: &Map<::std::string::String, Value>) -> ::std::vec::Vec<::std::vec::Vec<::core::option::Option<::std::string::String>>> {
+        /// The keys that the items of each has-many repeater carry in `input`, a save's input or an
+        /// edit record, in `form()`'s order.
+        fn stored_keys(input: &Map<::std::string::String, Value>) -> ::std::vec::Vec<::std::vec::Vec<::core::option::Option<::std::string::String>>> {
             ::std::vec![#(::halogen::form::Children::keys(input, #names, key_name(ResourceModel::#relations))),*]
         }
 
         /// The items that the input writes through each has-many repeater, in `form()`'s order,
-        /// with the keys that `child_keys` read: `None` for a repeater that it doesn't write.
+        /// with the keys that `stored_keys` read: `None` for a repeater that it doesn't write.
         fn take_children(
             form: &mut ::halogen::form::FormInput,
             keys: ::std::vec::Vec<::std::vec::Vec<::core::option::Option<::std::string::String>>>,
@@ -3566,9 +3590,11 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
 
         /// Writes the items that `take_children` took as the related records of `record`, which the
         /// save `created` or updated, inside the save's transaction, each authorized by the policy
-        /// of its model's resource in `related` (see `Repeater::has_many`). Returns the changes of
-        /// the repeaters whose records changed, for the write's event: their items before, `null` on
-        /// a create, and after.
+        /// of its model's resource in `related` (see `Repeater::has_many`). An update whose version
+        /// check locked the related records passes their keys, as `stored_keys` read them, as
+        /// `checked`: the items pair with those records only, so that one that another save added
+        /// since stays as it is. Returns the changes of the repeaters whose records changed, for the
+        /// write's event: their items before, `null` on a create, and after.
         async fn write_children(
             resource: &#resource,
             user: &#user,
@@ -3576,16 +3602,24 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
             children: ::std::vec::Vec<::core::option::Option<::halogen::form::Children>>,
             related: &[(&str, &dyn ::halogen::Resource<#user>)],
             created: bool,
+            checked: ::core::option::Option<::std::vec::Vec<::std::vec::Vec<::core::option::Option<::std::string::String>>>>,
         ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
             let mut children = children.into_iter();
+            let mut checked = checked.map(::core::iter::IntoIterator::into_iter);
             let mut changes = ::std::vec::Vec::new();
             #(#writes)*
             ::core::result::Result::Ok(changes)
         }
 
         /// Adds the related records of each of the form's has-many repeaters to `record`, the JSON
-        /// of `model`, as their items.
-        async fn add_children(resource: &#resource, model: &ResourceModel, record: &mut Value) -> ::laravel::Result<()> {
+        /// of `model`, as their items. A version check `lock`s them until the save's transaction
+        /// ends, so that no other save changes or deletes them before it writes its items.
+        async fn add_children(
+            resource: &#resource,
+            model: &ResourceModel,
+            record: &mut Value,
+            lock: bool,
+        ) -> ::laravel::Result<()> {
             let mut children = Map::new();
             #(#adds)*
             if let (Value::Object(record), Value::Object(children)) =
@@ -3606,12 +3640,17 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
         }
 
         /// The related records that `query` finds, with their JSON, in the order of the repeater's
-        /// order column, else of their keys, as many as the repeater reads.
+        /// order column, else of their keys, as many as the repeater reads, locked for the update
+        /// when `lock`.
         async fn related_records<N: ::laravel::model::Model + ::halogen::json::Serialize>(
             query: ::laravel::db::Builder<N>,
             field: &::halogen::form::HasMany,
+            lock: bool,
         ) -> ::laravel::Result<::std::vec::Vec<(N, Value)>> {
             let mut query = query;
+            if lock {
+                query = query.lock_for_update();
+            }
             if let ::core::option::Option::Some(order) = field.order_column() {
                 query = query.order_by(
                     ::laravel::db::col(::std::format!("{}.{order}", N::META.table)).order(::laravel::db::Direction::Asc),
@@ -3657,13 +3696,22 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
         fns,
         boot_checks: quote!(#(#boot_checks)*),
         types,
-        keys: quote!(let child_keys = child_keys(&input);),
-        take: quote!(let children = take_children(&mut form, child_keys);),
-        write_create: quote!(let child_changes = write_children(self, user, &record, children, related, true).await?;),
-        write_update: quote!(let child_changes = write_children(self, user, &record, children, related, false).await?;),
+        keys: quote!(let item_keys = stored_keys(&input);),
+        take: quote!(let children = take_children(&mut form, item_keys);),
+        write_create: quote!(
+            let child_changes = write_children(self, user, &record, children, related, true, ::core::option::Option::None).await?;
+        ),
+        write_update: quote!(
+            let child_changes = write_children(self, user, &record, children, related, false, checked_children).await?;
+        ),
         add_changes: quote!(changes.extend(child_changes);),
-        record: quote!(add_children(resource, model, &mut record).await?;),
-        theirs: quote!(add_children(self, &record, &mut theirs).await?;),
+        record: quote!(add_children(resource, model, &mut record, false).await?;),
+        theirs: quote! {
+            add_children(self, &record, &mut theirs, true).await?;
+            if let Value::Object(theirs) = &theirs {
+                checked_children = ::core::option::Option::Some(stored_keys(theirs));
+            }
+        },
         names,
     }
 }
