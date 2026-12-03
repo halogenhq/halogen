@@ -55,6 +55,10 @@ describe('initialValue', () => {
         ['no color of a nullable column', field('ColorPicker', { nullable: true }), null, null],
         ['a time', field('TimePicker'), '18:30:00', '18:30:00'],
         ['no time', field('TimePicker'), '', null],
+        ['a file', field('FileUpload'), 'covers/a.png', 'covers/a.png'],
+        ['no file', field('FileUpload'), '', null],
+        ['files', field('FileUpload', { multiple: true }), ['a.png'], ['a.png']],
+        ['no files', field('FileUpload', { multiple: true }), null, []],
     ])('starts %s', (_name, component, value, expected) => {
         expect(initialValue(component, value)).toEqual(expected);
     });

@@ -49,6 +49,8 @@ pub struct Post {
     pub category_id: Option<i64>,
     /// A child of the post's category, among which the post form offers the category's.
     pub subcategory_id: Option<i64>,
+    /// The path of the post's cover image on the `local` disk, which the post form uploads.
+    pub cover: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -95,9 +97,10 @@ impl PostPolicy {
     }
 
     /// Anyone may read a published post, and their own drafts. The View page is read-only, so a
-    /// published post of someone else opens there rather than on the edit page.
+    /// published post of someone else opens there rather than on the edit page. `@ghostwriter.test`
+    /// users edit their own posts but may view none, which keeps their private covers from them.
     pub fn view(user: &User, post: &Post) -> bool {
-        post.published || post.user_id == user.id
+        !user.email.ends_with("@ghostwriter.test") && (post.published || post.user_id == user.id)
     }
 
     pub fn update(user: &User, post: &Post) -> Access {

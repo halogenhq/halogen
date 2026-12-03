@@ -255,6 +255,10 @@ mod tests {
         fn decode(value: Value) -> Option<Visibility> {
             serde_json::from_value(value).ok()
         }
+
+        fn encode(input: Visibility) -> Value {
+            serde_json::to_value(input).unwrap()
+        }
     }
 
     const VISIBILITY: Column<Visibility> = Column("visibility", PhantomData);

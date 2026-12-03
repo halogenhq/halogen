@@ -2,8 +2,9 @@
 
 use app::admin::resources::{MAX_DRAFTS, PostResource, UserResource};
 use app::models::{Post, User};
+use halogen::RecordAbility;
 use halogen::Status;
-use halogen::action::{DeleteAction, DeleteBulkAction};
+use halogen::action::{DeleteAction, DeleteBulkAction, EditAction};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -30,16 +31,24 @@ async fn authors_reach_only_their_own_posts(app: Application) -> laravel::Result
         .assert_halogen()
         .assert_can_see_table_records([anns.id, bobs.id, bobs_published.id]);
 
-    // Outside the scope, a post is missing rather than forbidden, even where the policy allows it.
+    // Outside the scope, a post is missing rather than forbidden, even where the policy allows it. A
+    // write says so in a toast on the page it came from.
     let panel = app.halogen();
     for request in [
         panel.show::<PostResource>(bobs_published.id),
         panel.edit::<PostResource>(bobs.id),
-        panel.update::<PostResource>(bobs.id, json!({ "title": "Taken over" })),
         panel.call_action::<PostResource, DeleteAction>(bobs.id, ()),
     ] {
         request.acting_as(&ann).await.assert_not_found();
     }
+    panel
+        .update::<PostResource>(bobs.id, FormData::new().set(Post::title, "Taken over"))
+        .acting_as(&ann)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The record no longer exists, so nothing was saved.");
 
     app.halogen()
         .call_bulk_action::<PostResource, DeleteBulkAction>([bobs.id, anns.id], ())
@@ -136,7 +145,7 @@ async fn the_view_page_shows_a_record_the_user_may_view(app: Application) -> lar
         .equals("record.id", published.id)
         .equals("record.title", "Bob's news")
         .equals("headerActions.0.name", "edit")
-        .equals("actionStates", json!({}));
+        .assert_record_action_hidden::<EditAction>(published.id);
     app.halogen()
         .show::<PostResource>(own.id)
         .acting_as(&ann)
@@ -170,7 +179,9 @@ async fn the_view_page_shows_a_record_the_user_may_view(app: Application) -> lar
         .acting_as(&ann)
         .await
         .assert_halogen()
-        .equals(&format!("can.{}", published.id), ["view"])
+        .assert_record_allowed(RecordAbility::View, published.id)
+        .assert_record_forbidden(RecordAbility::Update, published.id)
+        .assert_record_forbidden(RecordAbility::View, draft.id)
         .equals(&format!("can.{}", draft.id), Vec::<&str>::new())
         .equals(&format!("can.{}", own.id), ["view", "update", "delete"]);
 
@@ -201,7 +212,7 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
     // The model's `updating` hook rewrites the slug inside the transaction, which `after_save`
     // then finds taken: the update, slug and all, rolls back.
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Taken" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Taken"))
         .acting_as(&ann)
         .from(&edit)
         .follow_redirects()
@@ -216,7 +227,7 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
     assert_eq!((reloaded.title.as_str(), reloaded.slug.as_str()), ("Mine", "mine"));
 
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": ann.id, "title": "Taken" }))
+        .store::<PostResource>(FormData::new().set(Post::user_id, ann.id).set(Post::title, "Taken"))
         .acting_as(&ann)
         .from("/admin/posts/create")
         .follow_redirects()
@@ -229,7 +240,7 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
     assert_eq!(Post::query().filter(Post::title.eq("Taken")).count().await?, 1);
 
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Fresh" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Fresh"))
         .acting_as(&ann)
         .await
         .assert_redirect_to(&edit);
@@ -246,7 +257,11 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
         .create()
         .await?;
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": ann.id, "title": "One too many" }))
+        .store::<PostResource>(
+            FormData::new()
+                .set(Post::user_id, ann.id)
+                .set(Post::title, "One too many"),
+        )
         .acting_as(&ann)
         .from("/admin/posts/create")
         .follow_redirects()
@@ -261,7 +276,7 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
 
     let published = create!(Post::factory().published() { user: &ann, title: "Out" }).await?;
     app.halogen()
-        .update::<PostResource>(published.id, json!({ "title": "Edited" }))
+        .update::<PostResource>(published.id, FormData::new().set(Post::title, "Edited"))
         .acting_as(&ann)
         .from(&app.halogen().edit_url::<PostResource>(published.id))
         .follow_redirects()
@@ -282,7 +297,12 @@ async fn a_relationship_select_writes_only_a_record_of_the_related_resources_sco
 
     // Ann reaches only her own user, so Bob, who exists, is no reviewer she may choose.
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": ann.id, "title": "Reviewed by Bob", "reviewer_id": bob.id }))
+        .store::<PostResource>(
+            FormData::new()
+                .set(Post::user_id, ann.id)
+                .set(Post::title, "Reviewed by Bob")
+                .set(Post::reviewer_id, bob.id),
+        )
         .acting_as(&ann)
         .await
         .assert_unprocessable()
@@ -290,7 +310,12 @@ async fn a_relationship_select_writes_only_a_record_of_the_related_resources_sco
     app.assert_database_missing("posts", json!({ "title": "Reviewed by Bob" }))
         .await;
     app.halogen()
-        .update::<PostResource>(anns.id, json!({ "title": "Edited", "reviewer_id": bob.id.to_string() }))
+        .update::<PostResource>(
+            anns.id,
+            FormData::new()
+                .set(Post::title, "Edited")
+                .set(Post::reviewer_id, bob.id),
+        )
         .acting_as(&ann)
         .submitted_from(&app.halogen().edit_url::<PostResource>(anns.id))
         .await
@@ -299,7 +324,12 @@ async fn a_relationship_select_writes_only_a_record_of_the_related_resources_sco
     assert_eq!((reloaded.title.as_str(), reloaded.reviewer_id), ("Mine", None));
 
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": ann.id, "title": "Reviewed by Ann", "reviewer_id": ann.id }))
+        .store::<PostResource>(
+            FormData::new()
+                .set(Post::user_id, ann.id)
+                .set(Post::title, "Reviewed by Ann")
+                .set(Post::reviewer_id, ann.id),
+        )
         .acting_as(&ann)
         .await
         .assert_redirect_contains("/edit");
@@ -308,7 +338,12 @@ async fn a_relationship_select_writes_only_a_record_of_the_related_resources_sco
 
     // An editor reaches every user.
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": bob.id, "title": "Reviewed by Ann too", "reviewer_id": ann.id }))
+        .store::<PostResource>(
+            FormData::new()
+                .set(Post::user_id, bob.id)
+                .set(Post::title, "Reviewed by Ann too")
+                .set(Post::reviewer_id, ann.id),
+        )
         .acting_as(&bob)
         .await
         .assert_redirect_contains("/edit");
@@ -318,7 +353,12 @@ async fn a_relationship_select_writes_only_a_record_of_the_related_resources_sco
     assert_eq!(bobs.reviewer_id, Some(ann.id));
     let edit = app.halogen().edit_url::<PostResource>(bobs.id);
     app.halogen()
-        .update::<PostResource>(bobs.id, json!({ "title": "Reviewed by Bob", "reviewer_id": bob.id }))
+        .update::<PostResource>(
+            bobs.id,
+            FormData::new()
+                .set(Post::title, "Reviewed by Bob")
+                .set(Post::reviewer_id, bob.id),
+        )
         .acting_as(&bob)
         .await
         .assert_redirect_to(&edit);
@@ -336,7 +376,7 @@ async fn an_update_keeps_a_relationship_outside_the_users_scope(app: Application
     // The edit page sends back the reviewer an editor chose, which Ann can't choose herself.
     for reviewer in [json!(bob.id), json!(bob.id.to_string())] {
         app.halogen()
-            .update::<PostResource>(post.id, json!({ "title": "Edited", "reviewer_id": reviewer }))
+            .update_raw::<PostResource>(post.id, json!({ "title": "Edited", "reviewer_id": reviewer }))
             .acting_as(&ann)
             .await
             .assert_redirect_to(&edit);
@@ -349,12 +389,20 @@ async fn an_update_keeps_a_relationship_outside_the_users_scope(app: Application
 
     // Once cleared, the reviewer is no longer hers to keep.
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Edited", "reviewer_id": null }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new().set(Post::title, "Edited").set(Post::reviewer_id, None),
+        )
         .acting_as(&ann)
         .await
         .assert_redirect_to(&edit);
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Edited", "reviewer_id": bob.id }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new()
+                .set(Post::title, "Edited")
+                .set(Post::reviewer_id, bob.id),
+        )
         .acting_as(&ann)
         .await
         .assert_unprocessable()

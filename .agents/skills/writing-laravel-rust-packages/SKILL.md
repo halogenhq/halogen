@@ -39,14 +39,16 @@ Under `web()`, panel routes inherit the host's Inertia middleware. Its version c
 
 ```rust
 MiddlewareGroup::new()
-    .with(EncryptCookies::default())
-    .with(StartSession)                 // must run before Inertia: Inertia reads the session
-    .with(SetLocale(panel.clone()))     // after the session, which holds the user; before anything that shows text
-    .with(PreventRequestForgery::new())
+    .with(EncryptCookies::except([COOKIE])) // the browser writes the `appearance` cookie in plain text
+    .with(StartSession)                     // must run before Inertia: Inertia reads the session
+    .with(SetLocale(panel.clone()))         // after the session, which holds the user; before anything that shows text
+    .with(HandleAppearance)                 // the theme of the first page's `<html>`, from the cookie (D30)
     .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
+    .with(PageExpired(panel.clone()))       // wraps `PreventRequestForgery`; inside Inertia, which flashes its toast
+    .with(panel.middleware.clone())         // the host's `Panel::middleware`
 ```
 
-- Apply it with `route.prefix(path).middleware(stack).with_head(head).group(..)`. Nested groups add `Authenticate` and `RedirectIfAuthenticated`.
+- Apply it with `route.prefix(path).middleware(stack).with_head(head).group(..)`. Nested groups add `Authenticate`, followed by the host's `Panel::auth_middleware`, and `RedirectIfAuthenticated`.
 - The session and guard are global, so logging in on the panel also logs in on the host.
 - `route.fallback(..)` inside the prefix group keeps unknown `/admin/*` paths out of the host's fallback.
 - Register handlers as named fn items, not closures, so they appear in `route:list` and work with `route!()` and `Redirect::intended(handler, ())`. Generic handlers work: `resources::index::<U>`.

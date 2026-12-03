@@ -5,6 +5,7 @@ import { derive } from '@/lib/derive';
 import { resolveFields, type FieldState } from '@/lib/expr';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { failed } from '@/lib/writes';
 import {
     isBuiltin,
     isContent,
@@ -44,6 +45,13 @@ export type FormStore = {
     /** Whether a value differs from the one it started with, or was last saved with. */
     isDirty: boolean;
     processing: boolean;
+    /** Whether a file field still uploads a file, which the save waits for: until then, its token isn't in the form. */
+    uploading: boolean;
+    /**
+     * Counts a file upload as pending, until the returned function ends it. The upload itself is a multipart request of
+     * its own, and the save stays JSON, as each file reaches it as its upload's token.
+     */
+    trackUpload: () => () => void;
     /**
      * Writes the value that the user gave a field. The fields that derive their value from it follow, as long as the
      * user hasn't edited them.
@@ -116,6 +124,7 @@ export function useFormStore(
     const version = useRef(record?.version as Conflict['version'] | undefined);
     const [conflicts, setConflicts] = useState<FieldConflict[]>([]);
     const [resubmit, setResubmit] = useState<Submission | null>(null);
+    const [uploads, setUploads] = useState(0);
     const last = useRef<Submission | null>(null);
     // The fields that still follow the field they derive their value from.
     const following = useRef(followers(fields, data));
@@ -128,6 +137,7 @@ export function useFormStore(
     };
 
     const submit: FormStore['submit'] = (method, url, options, wrap) => {
+        if (uploads > 0) return;
         last.current = { method, url, options, wrap };
         const mine = data;
         transform((values: FormStoreValues) => {
@@ -149,6 +159,12 @@ export function useFormStore(
                         setResubmit(last.current);
                     }
                     return;
+                }
+                // A save that failed, such as one that the expired session refused, keeps the user's values, still
+                // unsaved, rather than Inertia's taking them as the form's new defaults.
+                if (failed(page)) {
+                    form.setDefaults(base.current);
+                    return options?.onSuccess?.(page);
                 }
                 // A save that lands back on this form keeps its state, so the form starts over from the record as
                 // saved. Its passwords, which no record carries, start empty again instead of being resent.
@@ -183,6 +199,16 @@ export function useFormStore(
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
         isDirty,
         processing,
+        uploading: uploads > 0,
+        trackUpload: () => {
+            setUploads((count) => count + 1);
+            let ended = false;
+            return () => {
+                if (ended) return;
+                ended = true;
+                setUploads((count) => count - 1);
+            };
+        },
         // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.
         setValue: (name, value) => {
             following.current.delete(name);
@@ -344,6 +370,9 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
         case 'TagsInput':
         case 'CheckboxList':
             return Array.isArray(json) ? json : [];
+        case 'FileUpload':
+            if (component.multiple) return Array.isArray(json) ? json : [];
+            return typeof json === 'string' && json !== '' ? json : null;
         case 'KeyValue':
             return typeof json === 'object' && json !== null && !Array.isArray(json) ? json : {};
         case 'Hidden':

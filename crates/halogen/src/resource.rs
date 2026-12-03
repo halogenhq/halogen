@@ -14,7 +14,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, BulkOutcome};
-use crate::form::FieldAccess;
+use crate::form::{Field, FieldAccess};
+use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::{self, Icon};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
@@ -50,12 +51,24 @@ pub trait Resource<U>: Send + Sync {
     fn slug(&self) -> &str;
     fn navigation_label(&self) -> &str;
     fn navigation_icon(&self) -> Option<Icon>;
+    /// The label of the sidebar group the resource's item is in, if any.
+    fn navigation_group(&self) -> Option<&'static str>;
+    /// The item's place in its group, lowest first.
+    fn navigation_sort(&self) -> Option<i32>;
+    /// Whether the sidebar has an item for the resource, which `navigation = false` leaves out.
+    fn should_register_navigation(&self) -> bool;
+    /// The badge of the resource's item for `user`, when the resource has a `navigation_badge`.
+    fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
     fn schema(&self) -> schema::Resource;
 
     /// The form of the pages as `user` may see it, and what they may do with its fields: without
     /// the fields that `visible_to` hides from them, and with those that `editable_by` keeps them
     /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
     fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
+
+    /// The fields of the form, which the uploads of its file fields and the previews of their files
+    /// read.
+    fn form_fields(&self) -> Vec<&Field>;
 
     /// The table's record and bulk actions as `user` sees them, which the schema of every page
     /// carries: their modals without the fields that `visible_to` hides from the user, and with
@@ -136,8 +149,12 @@ pub trait Resource<U>: Send + Sync {
     /// of them, in key order. The sort and page are ignored.
     fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
 
-    /// The record of the View page, which shows the form read-only.
+    /// The record of the View page, which shows the infolist, or else the form read-only.
     fn view_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
+    /// The states of the entries of the infolist's lazy section whose key is `section`, of the record
+    /// whose key is `key`, which the View page loads once the section shows. The record is found and
+    /// authorized as for [`view_record`](Self::view_record).
+    fn lazy_entries<'a>(&'a self, user: &'a U, key: &'a str, section: &'a str) -> BoxFuture<'a, schema::EntryStates>;
     /// The record of the edit page.
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
     /// Creates a record from `input`. `related` holds the resources of the relationships' related
@@ -452,13 +469,18 @@ pub struct IndexRecords {
 /// return.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FormRecord {
-    /// The record, projected.
+    /// The record, projected, with the values of the entries that the page shows, by name.
     pub record: Value,
+    /// The URLs of the entries that link, by name.
+    pub entry_urls: BTreeMap<String, String>,
     /// The actions in the page's header: `DeleteAction` on the edit page, `EditAction` on the View
     /// page.
     pub header_actions: Vec<schema::ActionItem>,
     /// What each of them is on the record, by name. The record doesn't show one without a state.
     pub action_states: BTreeMap<String, schema::RecordActionState>,
+    /// Whether the policy lets the user `view` the record, which the previews of its private files
+    /// require.
+    pub can_view: bool,
 }
 
 /// The record that [`Resource::store`] or [`Resource::update`] saved, which the pages redirect to.
@@ -507,7 +529,8 @@ pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
 
 /// The attributes that the edit and View pages receive of the record: its route key, its title, and
 /// the form's fields other than passwords, whose inputs start blank. The form's entries add their own
-/// values to it (see [`Form::entry_states`](crate::form::Form::entry_states)).
+/// values to it (see [`Form::entry_states`](crate::form::Form::entry_states)). The View page of a
+/// resource with an infolist receives only its route key, its title and the infolist's entries.
 pub fn edit_attributes(schema: &schema::Resource) -> Vec<String> {
     let mut fields = Vec::new();
     for component in &schema.form.components {
@@ -806,6 +829,7 @@ mod tests {
             record_route_key_name: "id".into(),
             record_title_attribute: record_title_attribute.map(Into::into),
             form: form.to_schema(),
+            infolist: None,
             table: table.to_schema(),
         }
     }

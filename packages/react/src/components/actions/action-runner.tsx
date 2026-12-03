@@ -1,7 +1,7 @@
-import type { Page } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { resourceCacheTag } from '@/lib/cache-tags';
+import { failed } from '@/lib/writes';
 import type { Action } from '@/types';
 
 // Loaded when a modal first opens, since it brings the form renderer and its fields, which a list doesn't show.
@@ -118,11 +118,6 @@ export function useActionRunner(slug: string, resourceUrl: string): ActionRunner
 /** The JSON that a run posts: a record action's input, or a bulk action's selection with its input. */
 export function body<T>(selection: Selection | undefined, input: T) {
     return selection ? { ...selection, input } : input;
-}
-
-/** Whether a run that landed back on the page failed: the action halted with an error, which a danger toast tells. */
-export function failed(page: Page) {
-    return page.flash?.toast?.status === 'danger';
 }
 
 /**

@@ -223,6 +223,9 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         plural_model_label,
         navigation_label: Some(label.unwrap_or_else(|| LitStr::new(&headline(&relation), relation.span()))),
         navigation_icon: icon,
+        navigation_group: None,
+        navigation_sort: None,
+        navigation: false,
         record_title_attribute,
         without_projection,
         view: false,
@@ -311,6 +314,7 @@ pub fn labels(args: &Args, model: &str) -> TokenStream {
 pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
     let Context {
         resource,
+        model,
         user,
         database_transactions,
         navigation_icon,
@@ -571,7 +575,9 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
 
         #owner_checks
 
-        impl ::halogen::relation_manager::OwnedBy<OwnerModel> for #resource {}
+        impl ::halogen::relation_manager::OwnedBy<OwnerModel> for #resource {
+            type Related = #model;
+        }
 
         impl ::halogen::relation_manager::ManagesRelation<#user> for #resource {
             fn relationship(&self) -> &'static str {
@@ -775,8 +781,10 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             let _ = user;
             ::core::result::Result::Ok(::halogen::FormRecord {
                 record,
+                entry_urls,
                 header_actions: ::std::vec::Vec::new(),
                 action_states: ::std::collections::BTreeMap::new(),
+                can_view,
             })
         },
         can_view: quote!(

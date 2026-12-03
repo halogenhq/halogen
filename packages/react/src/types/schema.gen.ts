@@ -5,7 +5,19 @@ export const VERSION = 1;
 /**
  * The panel shared with every page.
  */
-export type Panel = { path: string, brandName: string, loginField: string,
+export type Panel = { path: string, brandName: string,
+/**
+ * The logo shown instead of the brand name, whose text alternative is the brand name.
+ */
+brandLogo?: string | null,
+/**
+ * The logo shown in dark mode instead of `brandLogo`.
+ */
+darkModeBrandLogo?: string | null,
+/**
+ * The logo's height, a CSS length such as `2rem`.
+ */
+brandLogoHeight?: string | null, loginField: string,
 /**
  * The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
  */
@@ -13,7 +25,20 @@ locale: string,
 /**
  * The sidebar: the links to the resources the current user can view, in groups.
  */
-navigation: Array<NavigationGroup>, };
+navigation: Array<NavigationGroup>,
+/**
+ * The links of the user menu that the current user may see.
+ */
+userMenuItems?: Array<MenuItem>,
+/**
+ * Whether leaving a form with unsaved changes asks first.
+ */
+unsavedChangesAlerts?: boolean,
+/**
+ * Whether an item has a badge, which the page then asks for as the optional prop
+ * `navigationBadges`.
+ */
+hasNavigationBadges?: boolean, };
 
 /**
  * A group of the panel's sidebar. The items without a group form one group without a label.
@@ -34,10 +59,6 @@ export type NavigationItem = { label: string, url: string, icon?: Icon | null,
  */
 activePattern: string,
 /**
- * A short text, such as a count, shown beside the label.
- */
-badge?: string | null, badgeColor?: string | null,
-/**
  * The item's place in its group, lowest first. Items without one follow, in the panel's order.
  */
 sort?: number | null,
@@ -45,6 +66,21 @@ sort?: number | null,
  * Refreshes the badge as records change.
  */
 live?: Live | null, };
+
+/**
+ * A short text, such as a count, beside a navigation item's label. The badges load after the page,
+ * as the optional prop `navigationBadges`, keyed by the items' URLs.
+ */
+export type NavigationBadge = { label: string,
+/**
+ * The badge's color, `primary` when it has none.
+ */
+color?: Color | null, };
+
+/**
+ * A link of the user menu, such as to the user's profile.
+ */
+export type MenuItem = { label: string, url: string, icon?: Icon | null, };
 
 /**
  * A lucide icon, by its kebab-case name.
@@ -99,7 +135,12 @@ version: number | string, };
 /**
  * A model managed by a panel.
  */
-export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabel: string, navigationLabel: string, recordRouteKeyName: string, recordTitleAttribute?: string | null, form: Form, table: Table, };
+export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabel: string, navigationLabel: string, recordRouteKeyName: string, recordTitleAttribute?: string | null, form: Form,
+/**
+ * What the View page shows of a record, when the resource has an infolist, rather than its
+ * form read-only.
+ */
+infolist?: Infolist | null, table: Table, };
 
 /**
  * The create and edit form of a resource.
@@ -110,6 +151,22 @@ export type Form = {
  * its `columnSpan`.
  */
 columns: Breakpoints<number>, components: Array<Component>, };
+
+/**
+ * What the View page shows of a record: entries, and layouts that hold them.
+ */
+export type Infolist = {
+/**
+ * The columns that the infolist lays its components out in. Each spans all of them unless it
+ * sets its `columnSpan`.
+ */
+columns: Breakpoints<number>, components: Array<Component>, };
+
+/**
+ * What a record's entries show: their values, and the URLs that those with one link to, by entry
+ * name. A lazy section of an infolist loads its entries' states as one prop.
+ */
+export type EntryStates = { values: { [key in string]: JsonValue }, urls: { [key in string]: string }, };
 
 /**
  * A form component, such as a field or a layout.
@@ -128,7 +185,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry;
 
 /**
  * The props every built-in field has.
@@ -1058,18 +1115,372 @@ disabledWhen?: Expr | null,
 deriveFrom?: DeriveFrom | null, };
 
 /**
- * Read-only text under a label, which writes nothing. The record carries its value under its
- * `name`: an attribute of the record, or a state that the server computes from it.
+ * The props every built-in entry has. An entry shows a value of the record and writes nothing: the
+ * record carries the value under its `name`, and [`EntryStates`] its URL.
  */
-export type TextEntry = {
+export type EntryBase = {
 /**
  * The key of the entry's value in the record.
  */
-name: string, label: string, hiddenOn?: Array<Operation>,
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
 /**
  * Text shown when the entry has no value, as on the create page.
  */
 placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * Read-only text under a label, which writes nothing. The record carries its value under its
+ * `name`: an attribute of the record, a state that the server computes from it, or a column of a
+ * related record. It shows as text, or as a badge, a number in the viewer's locale and a timestamp
+ * as a date, as a [`TextColumn`](super::TextColumn) does. A list shows its items, separated by
+ * commas or one per line.
+ */
+export type TextEntry = {
+/**
+ * How many characters show before the text is cut, with the whole text on hover.
+ */
+limit?: number | null,
+/**
+ * How many lines the text shows before it is cut.
+ */
+lineClamp?: number | null,
+/**
+ * Whether a button copies the value to the clipboard.
+ */
+copyable?: boolean,
+/**
+ * Whether the value shows as a badge.
+ */
+badge?: boolean,
+/**
+ * The color of the values that `colors` doesn't name. A badge without one is gray.
+ */
+color?: Color | null, colors?: Array<ValueColor>,
+/**
+ * The text shown for each value, in place of the value.
+ */
+labels?: Array<ValueLabel>,
+/**
+ * Shows a timestamp or a date in the viewer's locale and time zone.
+ */
+format?: DateFormat | null,
+/**
+ * Shows a number in the viewer's locale, or an amount of money in a currency.
+ */
+numeric?: NumberFormat | null,
+/**
+ * Text before the value, such as a currency sign.
+ */
+prefix?: string | null,
+/**
+ * Text after the value, such as a unit.
+ */
+suffix?: string | null,
+/**
+ * An icon before the value.
+ */
+icon?: Icon | null,
+/**
+ * Whether a list shows one item per line, rather than separated by commas.
+ */
+list?: boolean,
+/**
+ * Whether a list's items show as bullet points, one per line.
+ */
+bulleted?: boolean,
+/**
+ * How many items of a list show, followed by how many more there are.
+ */
+limitList?: number | null,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * An entry that shows its value as an icon, as an [`IconColumn`](super::IconColumn) does: a check
+ * or a cross for a `bool`, or the icon that `icons` names for the value.
+ */
+export type IconEntry = {
+/**
+ * Whether `true` shows `trueIcon` in `trueColor` and `false` shows `falseIcon` in `falseColor`.
+ */
+boolean?: boolean,
+/**
+ * The icon of `true`. It defaults to a check.
+ */
+trueIcon?: Icon | null,
+/**
+ * The icon of `false`. It defaults to a cross.
+ */
+falseIcon?: Icon | null,
+/**
+ * The color of `true`. It defaults to success.
+ */
+trueColor?: Color | null,
+/**
+ * The color of `false`. It defaults to danger.
+ */
+falseColor?: Color | null, icons?: Array<ValueIcon>, colors?: Array<ValueColor>,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * An entry that shows a JSON object of text as a table, one row per key.
+ */
+export type KeyValueEntry = {
+/**
+ * The heading of the keys' column. The renderer's default is the catalog's.
+ */
+keyLabel?: string | null,
+/**
+ * The heading of the values' column. The renderer's default is the catalog's.
+ */
+valueLabel?: string | null,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * An entry that shows the image at its value's URL, or the images of a list of URLs, as an
+ * [`ImageColumn`](super::ImageColumn) does. Each image has `alt` as its text alternative, or is
+ * `decorative` and has none.
+ */
+export type ImageEntry = {
+/**
+ * The text alternative of each image.
+ */
+alt?: string | null,
+/**
+ * Whether the images are decorative, with an empty `alt`, so assistive technology skips them.
+ */
+decorative?: boolean,
+/**
+ * Whether the images are cropped to circles.
+ */
+circular?: boolean,
+/**
+ * The height of each image, in CSS pixels. It defaults to 128.
+ */
+size?: number | null,
+/**
+ * The URL of the image shown for a missing value.
+ */
+defaultUrl?: string | null,
+/**
+ * Whether the images of a list overlap.
+ */
+stacked?: boolean,
+/**
+ * How many images of a list show, followed by how many more there are.
+ */
+limit?: number | null,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * An entry that repeats its `children`, entries and layouts of them, once for each record that a
+ * relation relates. The record carries, under its `name`, the [`EntryStates`](super::EntryStates)
+ * of the children for each related record, in order.
+ */
+export type RepeatableEntry = {
+/**
+ * The columns that each item lays its children out in.
+ */
+columns: Breakpoints<number>,
+/**
+ * The columns that the items are laid out in. Without any, they stack.
+ */
+grid?: Breakpoints<number>, children: Array<Component>,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -1099,7 +1510,12 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its parent's grid that the section starts at.
  */
-columnStart?: Breakpoints<number>, children: Array<Component>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The key of an infolist's lazy section, whose entries' states the View page loads as the prop
+ * `lazyEntries.<key>` once the section becomes visible.
+ */
+lazy?: string | null, children: Array<Component>, };
 
 /**
  * Lays out components in as many columns as `columns` sets for the width of the screen, and in one
@@ -1796,6 +2212,104 @@ export type Step = {
  * The step's value in the `step` query string: the slug of its label.
  */
 key: string, label: string, description?: string | null, icon?: Icon | null, children: Array<Component>, };
+
+/**
+ * A drop zone that uploads files as they are chosen. Each upload answers an opaque token, which the
+ * field submits in the file's place; a file the record already holds is submitted as its stored
+ * path. The value is a path or a token, or `null`, or with `multiple`, a list of them.
+ */
+export type FileUpload = {
+/**
+ * Whether the field holds a list of files.
+ */
+multiple?: boolean,
+/**
+ * Whether the user may reorder the files of a list.
+ */
+reorderable?: boolean,
+/**
+ * Whether the files are images, which the field previews.
+ */
+image?: boolean,
+/**
+ * The MIME types, such as `application/pdf` or `image/*`, or the extensions, such as `pdf`, that
+ * the file picker offers. The server checks each upload's content against them.
+ */
+acceptedFileTypes?: Array<string>,
+/**
+ * The largest file the field takes, in kilobytes of 1,024 bytes.
+ */
+maxSize?: number | null,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
 
 /**
  * The list page of a resource.

@@ -1,176 +1,371 @@
+use std::any::TypeId;
+use std::marker::PhantomData;
+
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use super::Entry;
-use crate::form::{Field, FormComponent, hide_within};
-use crate::model_column::{ModelColumn, label_for};
-use crate::schema::{self, Breakpoints, ColumnSpan, Operation, Visibility};
+use super::relation::{column_of, related_column};
+use super::{EntryBase, EntryKind, EntryRelation, entry, entry_component, form_entry};
+use crate::form::List;
+use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric};
+use crate::schema::{self, Color, DateFormat, Icon, ValueColor, ValueLabel};
+use crate::table::{Computed, Related, Stored};
 
-/// Read-only text under a label: the record's value of a column, or a state computed from the
-/// record. It writes nothing, so it is never validated or dehydrated. An instant shows in the
-/// viewer's locale and time zone.
+/// Read-only text under a label: the record's value of a column, a state computed from the record,
+/// or a column of a related record. It writes nothing, so it is never validated or dehydrated. It
+/// shows as a [`TextColumn`](crate::table::TextColumn) does: as text or a badge, a number in the
+/// viewer's locale, and a timestamp as a date in the viewer's time zone.
 ///
 /// ```ignore
-/// TextEntry::new(Post::created_at).label("Created").hidden_on(Operation::Create)
+/// TextEntry::new(Post::created_at).since().hidden_on(Operation::Create)
+/// TextEntry::new(Post::status).badge().labels(STATUSES).colors([("published", Color::Success)])
+/// TextEntry::new(Post::cost).money("USD")
 /// TextEntry::state("words", |post: &Post| post.body.as_deref().unwrap_or("").split_whitespace().count())
+/// TextEntry::relationship(Post::user, User::name).label("Author")
+/// TextEntry::relationship(Post::tags, Tag::name).badge()
 /// ```
 ///
+/// `V` is the value's type, which decides whether the entry can show as a date, a number or a list,
+/// and what its [`colors`](Self::colors) and [`labels`](Self::labels) are keyed by. `S` is where the
+/// value comes from: a model column ([`Stored`]), the record ([`Computed`]) or a relation
+/// ([`Related`]).
+///
 /// The create page has no record, so an entry shows its [`placeholder`](Self::placeholder) there.
-pub struct TextEntry<M> {
-    name: &'static str,
-    label: Option<String>,
-    hidden_on: Vec<Operation>,
-    placeholder: Option<String>,
-    helper_text: Option<String>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
-    state: Option<State<M>>,
+pub struct TextEntry<M, V, S = Stored> {
+    entry: EntryBase<M>,
+    builtin: schema::TextEntry,
+    /// A relationship entry's relation, and the related model's column that it shows.
+    relation: Option<(TypeId, &'static str)>,
+    value: PhantomData<fn() -> (V, S)>,
 }
 
-/// What a state entry computes from the record, as JSON.
-type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
-
-impl<M> TextEntry<M> {
+impl<M, V> TextEntry<M, V> {
     /// Shows the record's value of `column`, as its model serializes it.
-    pub fn new<C: ModelColumn<M>>(column: C) -> Self {
-        Self::named(column.name(), None)
+    pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
+        Self::of(EntryBase::new(column.name()), None)
     }
+}
 
+impl<M, V> TextEntry<M, V, Computed> {
     /// Shows what `state` computes from the record, under `name`, which also gives the default label.
     /// Name it apart from the form's fields.
-    pub fn state<S: Serialize>(name: &'static str, state: impl Fn(&M) -> S + Send + Sync + 'static) -> Self {
+    pub fn state(name: &'static str, state: impl Fn(&M) -> V + Send + Sync + 'static) -> Self
+    where
+        V: Serialize,
+    {
         // A state that doesn't serialize, such as a map with non-string keys, shows nothing.
-        Self::named(
-            name,
-            Some(Box::new(move |record| {
-                serde_json::to_value(state(record)).unwrap_or(Value::Null)
-            })),
-        )
+        let state = Box::new(move |record: &M| serde_json::to_value(state(record)).unwrap_or(Value::Null));
+        Self::of(EntryBase::computed(name, state), None)
     }
+}
 
-    fn named(name: &'static str, state: Option<State<M>>) -> Self {
+impl<M, V> TextEntry<M, V, Related> {
+    /// Shows `column` of the record that `relation` relates to the record, as in
+    /// `TextEntry::relationship(Post::user, User::name)`, or of each record it relates, as a list, as
+    /// in `TextEntry::relationship(Post::tags, Tag::name)`. The View page loads the relation with the
+    /// record.
+    ///
+    /// The relation is a relation method of the model, written as a path in the `infolist()` of a
+    /// `#[halogen::resource]`, which names the entry after it, as in `user__name`. A relationship
+    /// entry shows on the View page, so a form holds none.
+    pub fn relationship<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related, Value = V>,
+    {
+        Self::of(EntryBase::new(column.name()), Some((TypeId::of::<R>(), column.name())))
+    }
+}
+
+impl<M, V, S> TextEntry<M, V, S> {
+    fn of(entry: EntryBase<M>, relation: Option<(TypeId, &'static str)>) -> Self {
         Self {
-            name,
-            label: None,
-            hidden_on: Vec::new(),
-            placeholder: None,
-            helper_text: None,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
-            state,
+            entry,
+            builtin: schema::TextEntry::default(),
+            relation,
+            value: PhantomData,
         }
     }
 
-    /// Sets the label. It defaults to the name, as in "Created at".
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
+    /// `value` as JSON, which keys the colors and labels.
+    #[track_caller]
+    fn json(&self, value: impl Serialize) -> Value {
+        serde_json::to_value(value).unwrap_or_else(|error| {
+            panic!(
+                "a value of the `{}` entry must serialize to JSON: {error}",
+                self.entry.name()
+            )
+        })
+    }
+
+    /// Cuts the text after `characters` characters and shows the rest on hover.
+    pub fn limit(mut self, characters: u32) -> Self {
+        self.builtin.limit = Some(characters);
         self
     }
 
-    /// Hides the entry on the create or edit page.
-    pub fn hidden_on(mut self, operation: Operation) -> Self {
-        if !self.hidden_on.contains(&operation) {
-            self.hidden_on.push(operation);
+    /// Cuts the text after `lines` lines.
+    pub fn line_clamp(mut self, lines: u8) -> Self {
+        self.builtin.line_clamp = Some(lines);
+        self
+    }
+
+    /// Adds a button that copies the value to the clipboard.
+    pub fn copyable(mut self) -> Self {
+        self.builtin.copyable = true;
+        self
+    }
+
+    /// Shows the value as a badge, gray unless [`color`](Self::color) or [`colors`](Self::colors)
+    /// says otherwise.
+    pub fn badge(mut self) -> Self {
+        self.builtin.badge = true;
+        self
+    }
+
+    /// The color of the values that [`colors`](Self::colors) doesn't name.
+    pub fn color(mut self, color: Color) -> Self {
+        self.builtin.color = Some(color);
+        self
+    }
+
+    /// Colors each value, as in `[("draft", Color::Gray), ("published", Color::Success)]`. A later
+    /// color for the same value replaces the earlier one.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn colors<K: Into<V>>(mut self, colors: impl IntoIterator<Item = (K, Color)>) -> Self
+    where
+        V: Serialize,
+    {
+        for (value, color) in colors {
+            let value = self.json(value.into());
+            self.builtin.colors.retain(|entry| entry.value != value);
+            self.builtin.colors.push(ValueColor { value, color });
         }
         self
     }
 
-    /// Sets the text shown when the entry has no value, as on the create page.
-    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
-        self.placeholder = Some(placeholder.into());
+    /// Shows each value as a label, as in `[("draft", "Draft"), ("review", "In review")]`, or
+    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A value
+    /// without one shows as it is. A later label for the same value replaces the earlier one.
+    ///
+    /// # Panics
+    ///
+    /// When a value doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    pub fn labels<K: Into<V>, L: Into<String>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
+    where
+        V: Serialize,
+    {
+        for (value, label) in labels {
+            let value = self.json(value.into());
+            self.builtin.labels.retain(|entry| entry.value != value);
+            self.builtin.labels.push(ValueLabel {
+                value,
+                label: label.into(),
+            });
+        }
         self
     }
 
-    /// Shows a hint below the text.
-    pub fn helper_text(mut self, text: impl Into<String>) -> Self {
-        self.helper_text = Some(text.into());
+    /// Shows the date without the time, as in "Mar 4, 2026", in the viewer's locale and time zone.
+    pub fn date(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.format(DateFormat::DateOnly)
+    }
+
+    /// Shows the date and the time, as in "Mar 4, 2026, 2:30 PM", in the viewer's locale and time
+    /// zone.
+    pub fn date_time(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.format(DateFormat::DateAndTime)
+    }
+
+    /// Shows the time without the date, as in "2:30 PM", in the viewer's locale and time zone.
+    pub fn time(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.format(DateFormat::TimeOnly)
+    }
+
+    /// Shows how long ago the moment was, or how far ahead it is, as in "3 days ago", with the date
+    /// and time on hover.
+    pub fn since(self) -> Self
+    where
+        V: DateTime,
+    {
+        self.format(DateFormat::Since)
+    }
+
+    fn format(mut self, format: DateFormat) -> Self {
+        self.builtin.format = Some(format);
         self
     }
 
-    /// Sets how many grid columns the entry spans: a number from the `sm` breakpoint up, or
-    /// [`Breakpoints`] of numbers or `ColumnSpan`s.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
-        self.column_span = span.into();
+    /// Shows the number in the viewer's locale with `decimal_places` digits after the decimal
+    /// separator, as in "1,234.50".
+    pub fn numeric(mut self, decimal_places: u8) -> Self
+    where
+        V: Numeric,
+    {
+        self.builtin.numeric.get_or_insert_default().decimal_places = Some(decimal_places);
         self
     }
 
-    /// Spans every grid column, on every screen.
-    pub fn column_span_full(mut self) -> Self {
-        self.column_span = Breakpoints::all(ColumnSpan::Full);
+    /// Shows the number as an amount of `currency`, an ISO 4217 code such as `"EUR"`, in the
+    /// viewer's locale, as in "€1,234.50". It has the currency's decimal places unless
+    /// [`numeric`](Self::numeric) sets others.
+    ///
+    /// # Panics
+    ///
+    /// When `currency` isn't three ASCII letters, so that the panel fails to boot.
+    #[track_caller]
+    pub fn money(mut self, currency: &str) -> Self
+    where
+        V: Numeric,
+    {
+        assert!(
+            currency.len() == 3 && currency.bytes().all(|byte| byte.is_ascii_alphabetic()),
+            "the currency of the `{}` entry is an ISO 4217 code, such as \"EUR\", not {currency:?}",
+            self.entry.name(),
+        );
+        self.builtin.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
         self
     }
 
-    /// Starts the entry at a grid column: a number from the `sm` breakpoint up, or [`Breakpoints`]
-    /// of them.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
-        self.column_start = start.into();
+    /// Shows `prefix` before the value, such as a currency sign.
+    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
+        self.builtin.prefix = Some(prefix.into());
+        self
+    }
+
+    /// Shows `suffix` after the value, such as a unit.
+    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
+        self.builtin.suffix = Some(suffix.into());
+        self
+    }
+
+    /// Shows `icon` before the value.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.builtin.icon = Some(icon);
+        self
+    }
+
+    /// Shows a list's items one per line, rather than separated by commas.
+    pub fn list(mut self) -> Self
+    where
+        V: EntryList<S>,
+    {
+        self.builtin.list = true;
+        self
+    }
+
+    /// Shows a list's items as bullet points, one per line.
+    pub fn bulleted(mut self) -> Self
+    where
+        V: EntryList<S>,
+    {
+        self.builtin.bulleted = true;
+        self
+    }
+
+    /// Shows the first `items` items of a list, followed by how many more there are.
+    pub fn limit_list(mut self, items: u32) -> Self
+    where
+        V: EntryList<S>,
+    {
+        self.builtin.limit_list = Some(items);
         self
     }
 }
 
-impl<M: 'static> Entry<M> for TextEntry<M> {
-    fn name(&self) -> &'static str {
-        self.name
+/// A value that a [`TextEntry`] shows as a list: a list column's or a computed list, or a
+/// relationship's, whose relation may relate many records.
+#[diagnostic::on_unimplemented(
+    message = "a text entry of type `{Self}` isn't a list",
+    label = "this entry shows one value",
+    note = "`list`, `bulleted` and `limit_list` take a list column, such as `Json<Vec<String>>`, a computed list, or a relationship, as in `TextEntry::relationship(Post::tags, Tag::name)`"
+)]
+pub trait EntryList<S> {}
+
+impl<V: List> EntryList<Stored> for V {}
+impl<V: List> EntryList<Computed> for V {}
+impl<V> EntryList<Related> for V {}
+
+impl<M: 'static, V, S> EntryKind<M> for TextEntry<M, V, S> {
+    fn base(&self) -> &EntryBase<M> {
+        &self.entry
     }
 
-    fn is_hidden_on(&self, operation: Operation) -> bool {
-        self.hidden_on.contains(&operation)
+    fn base_mut(&mut self) -> &mut EntryBase<M> {
+        &mut self.entry
     }
 
-    fn state(&self, record: &M, attributes: &Map<String, Value>) -> Value {
-        match &self.state {
-            Some(state) => state(record),
-            None => attributes.get(self.name).cloned().unwrap_or(Value::Null),
-        }
-    }
-}
-
-impl<M: 'static> FormComponent<M> for TextEntry<M> {
-    fn to_schema(&self) -> schema::Component {
+    fn to_builtin(&self) -> schema::Component {
         schema::TextEntry {
-            name: self.name.into(),
-            label: self.label.clone().unwrap_or_else(|| label_for(self.name)),
-            hidden_on: self.hidden_on.clone(),
-            placeholder: self.placeholder.clone(),
-            helper_text: self.helper_text.clone(),
-            column_span: self.column_span,
-            column_start: self.column_start,
+            entry: self.entry.to_schema(),
+            ..self.builtin.clone()
         }
         .into()
     }
 
-    fn fields(&self) -> Vec<&Field> {
-        Vec::new()
+    fn bind(&mut self, relations: &[EntryRelation<M>]) {
+        let Some((relation, column)) = self.relation else {
+            return;
+        };
+        let Some((key, related)) = related_column(relations, relation, column) else {
+            panic!(
+                "an infolist can't name the relationship entry of `{column}`: write its relation as a path, as in \
+                 `TextEntry::relationship(Post::user, User::name)`, in the `infolist()` of a `#[halogen::resource]`"
+            );
+        };
+        self.entry.set_name(key);
+        self.entry
+            .set_state(Box::new(move |record| column_of(related(record), column)));
     }
 
-    /// An entry writes nothing, so only the layout's pages matter: the page hides the layout itself
-    /// while its conditions hide it.
-    fn hide_with(&mut self, layout: &Visibility) {
-        hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
-    }
-
-    fn entries(&self) -> Vec<&dyn Entry<M>> {
-        vec![self]
+    fn relation(&self) -> Option<TypeId> {
+        self.relation.map(|(relation, _)| relation)
     }
 }
 
+entry!([V, S] TextEntry<M, V, S>);
+entry_component!([V, S] TextEntry<M, V, S>);
+form_entry!([V] TextEntry<M, V, Stored>);
+form_entry!([V] TextEntry<M, V, Computed>);
+
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{Form, TextInput};
-    use crate::model_column::fixtures::Post;
+    use crate::entries::tests::ready;
+    use crate::entries::{Alignment, Entry, Infolist, InfolistComponent};
+    use crate::form::{Form, FormComponent, Operation, TextInput};
+    use crate::model_column::fixtures::{Comment, Post, Tag, User};
+
+    fn schema(entry: &impl InfolistComponent<Post>) -> Value {
+        serde_json::to_value(entry.to_schema()).unwrap()
+    }
 
     #[test]
     fn an_entry_is_labelled_after_its_name() {
-        let created = TextEntry::<Post>::new(Post::CREATED_AT)
+        let created = TextEntry::new(Post::CREATED_AT)
             .hidden_on(Operation::Create)
             .placeholder("Not saved yet")
             .column_span_full()
             .column_start(2);
         assert_eq!(
-            serde_json::to_value(created.to_schema()).unwrap(),
+            schema(&created),
             json!({
                 "component": "TextEntry",
                 "name": "created_at",
@@ -181,11 +376,111 @@ mod tests {
                 "columnStart": { "sm": 2 },
             })
         );
-        let words = TextEntry::<Post>::state("word_count", |_| 3).label("Words");
+        let words = TextEntry::state("word_count", |_: &Post| 3).label("Words");
+        assert_eq!(schema(&words)["label"], json!("Words"));
+    }
+
+    #[test]
+    fn an_entry_carries_its_label_tooltip_alignment_and_link_target() {
+        let title = TextEntry::new(Post::TITLE)
+            .hidden_label()
+            .inline_label()
+            .helper_text("As readers see it.")
+            .tooltip("The post's title")
+            .alignment(Alignment::Center)
+            .url(|_| "https://example.com".to_owned())
+            .open_url_in_new_tab()
+            .visible_on(Operation::View)
+            .visible_on(Operation::Edit);
         assert_eq!(
-            serde_json::to_value(words.to_schema()).unwrap()["label"],
-            json!("Words")
+            schema(&title),
+            json!({
+                "component": "TextEntry",
+                "name": "title",
+                "label": "Title",
+                "hiddenLabel": true,
+                "inlineLabel": true,
+                "hiddenOn": ["create"],
+                "helperText": "As readers see it.",
+                "tooltip": "The post's title",
+                "alignment": "center",
+                "shouldOpenUrlInNewTab": true,
+            })
         );
+    }
+
+    #[test]
+    fn an_entry_formats_its_value_as_a_column_does() {
+        let status = TextEntry::new(Post::TITLE)
+            .badge()
+            .color(Color::Gray)
+            .labels([("draft", "Draft"), ("published", "Published")])
+            .colors([("published", Color::Success)])
+            .colors([("published", Color::Info)])
+            .copyable()
+            .limit(40)
+            .line_clamp(2)
+            .icon(Icon::Eye)
+            .prefix("#")
+            .suffix("!");
+        let status = schema(&status);
+        assert_eq!((&status["badge"], &status["color"]), (&json!(true), &json!("gray")));
+        assert_eq!(
+            status["labels"],
+            json!([{ "value": "draft", "label": "Draft" }, { "value": "published", "label": "Published" }])
+        );
+        assert_eq!(status["colors"], json!([{ "value": "published", "color": "info" }]));
+        assert_eq!(
+            (&status["copyable"], &status["limit"], &status["lineClamp"]),
+            (&json!(true), &json!(40), &json!(2))
+        );
+        assert_eq!(
+            (&status["icon"], &status["prefix"], &status["suffix"]),
+            (&json!("eye"), &json!("#"), &json!("!"))
+        );
+
+        assert_eq!(
+            schema(&TextEntry::new(Post::CREATED_AT).since())["format"],
+            json!("since")
+        );
+        assert_eq!(
+            schema(&TextEntry::new(Post::PUBLISHED_AT).date_time())["format"],
+            json!("dateTime")
+        );
+        assert_eq!(
+            schema(&TextEntry::new(Post::EXPIRES_ON).date())["format"],
+            json!("date")
+        );
+        let views = schema(&TextEntry::new(Post::VIEWS).numeric(0));
+        assert_eq!(views["numeric"], json!({ "decimalPlaces": 0 }));
+        let rating = schema(&TextEntry::new(Post::RATING).money("eur").numeric(1));
+        assert_eq!(rating["numeric"], json!({ "decimalPlaces": 1, "currency": "EUR" }));
+        let tags = schema(&TextEntry::new(Post::TAGS).bulleted().limit_list(2));
+        assert_eq!(
+            (&tags["bulleted"], &tags["limitList"], tags.get("list")),
+            (&json!(true), &json!(2), None)
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "ISO 4217")]
+    fn money_takes_a_currency_code() {
+        let _ = TextEntry::new(Post::VIEWS).money("euro");
+    }
+
+    #[test]
+    fn an_entry_links_only_to_a_relative_url_or_an_allowed_scheme() {
+        let link = |url: &'static str| Entry::url(&TextEntry::new(Post::TITLE).url(move |_| url.to_owned()), &Post);
+        assert_eq!(link("/posts/1").as_deref(), Some("/posts/1"));
+        assert_eq!(
+            link("mailto:ann@example.com").as_deref(),
+            Some("mailto:ann@example.com")
+        );
+        assert_eq!(link("javascript:alert(1)"), None);
+        assert_eq!(link("data:text/html,x"), None);
+        let none = TextEntry::new(Post::TITLE).url(|_| None::<String>);
+        assert_eq!(Entry::url(&none, &Post), None);
+        assert_eq!(Entry::url(&TextEntry::new(Post::TITLE), &Post), None);
     }
 
     #[test]
@@ -193,17 +488,70 @@ mod tests {
         let form = Form::<Post>::new().components((
             TextEntry::new(Post::CREATED_AT),
             TextInput::new(Post::TITLE),
-            TextEntry::state("greeting", |_: &Post| "Hello"),
-            TextEntry::state("hidden", |_: &Post| 1).hidden_on(Operation::Edit),
+            TextEntry::state("greeting", |_: &Post| "Hello").url(|_: &Post| "/hello".to_owned()),
+            TextEntry::state("hidden", |_: &Post| 1)
+                .hidden_on(Operation::Edit)
+                .url(|_: &Post| "/hidden".to_owned()),
         ));
         assert_eq!(form.writable(Operation::Edit), ["title"]);
-        let attributes = json!({ "title": "Post", "created_at": "2026-12-02T10:00:00Z" });
-        let Value::Object(attributes) = attributes else {
+        let Value::Object(attributes) = json!({ "title": "Post", "created_at": "2026-12-02T10:00:00Z" }) else {
             unreachable!()
         };
+        let states = form.entry_states(Operation::Edit, &Post, &attributes).unwrap();
         assert_eq!(
-            Value::Object(form.entry_states(Operation::Edit, &Post, &attributes)),
+            Value::Object(states.values),
             json!({ "created_at": "2026-12-02T10:00:00Z", "greeting": "Hello" })
         );
+        assert_eq!(states.urls, [("greeting".to_owned(), "/hello".to_owned())].into());
+        let shown = form.entry_states(Operation::Create, &Post, &Map::new()).unwrap();
+        assert_eq!(shown.values["hidden"], json!(1));
+        assert_eq!(
+            serde_json::to_value(FormComponent::to_schema(&TextEntry::new(Post::TITLE))).unwrap()["name"],
+            json!("title")
+        );
+    }
+
+    fn relations() -> Vec<EntryRelation<Post>> {
+        vec![
+            EntryRelation::column(
+                Post::user,
+                User::NAME,
+                "user__name",
+                |_| json!({ "id": 1, "name": "Ann" }),
+            ),
+            EntryRelation::column(
+                Post::tags,
+                Tag::NAME,
+                "tags__name",
+                |_| json!([{ "name": "rust" }, { "name": "react" }]),
+            ),
+            EntryRelation::column(Post::comments, Comment::VOTES, "comments__votes", |_| Value::Null),
+        ]
+    }
+
+    #[test]
+    fn a_relationship_entry_shows_its_related_records_column() {
+        let infolist = Infolist::with_relations(relations()).components((
+            TextEntry::relationship(Post::user, User::NAME).label("Author"),
+            TextEntry::relationship(Post::tags, Tag::NAME).badge().list(),
+            TextEntry::relationship(Post::comments, Comment::VOTES).numeric(0),
+        ));
+        let schema = serde_json::to_value(infolist.to_schema()).unwrap();
+        assert_eq!(
+            schema["components"][0],
+            json!({ "component": "TextEntry", "name": "user__name", "label": "Author" })
+        );
+        assert_eq!(schema["components"][1]["label"], json!("Tags name"));
+        let states = ready(infolist.entry_states(&Post, &Map::new())).unwrap();
+        assert_eq!(
+            Value::Object(states.values),
+            json!({ "user__name": "Ann", "tags__name": ["rust", "react"], "comments__votes": null })
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "can't name the relationship entry of `name`")]
+    fn a_relationship_entry_needs_its_relation_named() {
+        let _ = Infolist::new().components((TextEntry::relationship(Post::user, User::NAME),));
     }
 }

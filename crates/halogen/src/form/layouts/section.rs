@@ -1,5 +1,9 @@
-use super::{children_entries, children_fields, children_schema, hide_children};
-use crate::entries::Entry;
+use laravel::str::Str;
+
+use super::{
+    bind_children, children_entries, children_fields, children_schema, hide_children, infolist_entries, infolist_schema,
+};
+use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents};
 use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 
@@ -14,7 +18,9 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 /// ```
 ///
 /// It holds its components as boxed `C`s: [`dyn FormComponent<M>`](FormComponent) in a `Form<M>`,
-/// which Rust infers from the form, so that another kind of schema can reuse it with its own trait.
+/// and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust infers from
+/// where the section is. In an infolist, a [`lazy`](Self::lazy) section loads its entries once it
+/// shows.
 pub struct Section<C: ?Sized> {
     heading: String,
     description: Option<String>,
@@ -22,6 +28,8 @@ pub struct Section<C: ?Sized> {
     collapsed: bool,
     column_span: Breakpoints<ColumnSpan>,
     column_start: Breakpoints<u8>,
+    /// The key of a lazy section's prop: its heading's slug.
+    lazy: Option<String>,
     components: Vec<Box<C>>,
 }
 
@@ -34,6 +42,7 @@ impl<C: ?Sized> Section<C> {
             collapsed: false,
             column_span: Breakpoints::default(),
             column_start: Breakpoints::default(),
+            lazy: None,
             components: Vec::new(),
         }
     }
@@ -85,8 +94,19 @@ impl<C: ?Sized> Section<C> {
     }
 }
 
+impl<M: 'static> Section<dyn InfolistComponent<M>> {
+    /// Loads the section's entries once it shows, rather than with the record: the View page
+    /// receives their states as the optional prop `lazyEntries.<key>`, whose key is the heading's
+    /// slug, and asks for it when the section scrolls into view. A lazy section inside it loads its
+    /// own entries.
+    pub fn lazy(mut self) -> Self {
+        self.lazy = Some(self.heading.slug());
+        self
+    }
+}
+
 impl<C: ?Sized> Section<C> {
-    fn with_children(&self, children: Vec<schema::Component>) -> schema::Component {
+    fn with_children(&self, lazy: Option<String>, children: Vec<schema::Component>) -> schema::Component {
         schema::Section {
             heading: self.heading.clone(),
             description: self.description.clone(),
@@ -94,6 +114,7 @@ impl<C: ?Sized> Section<C> {
             collapsed: self.collapsed,
             column_span: self.column_span,
             column_start: self.column_start,
+            lazy,
             children,
         }
         .into()
@@ -102,11 +123,14 @@ impl<C: ?Sized> Section<C> {
 
 impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
     fn to_schema(&self) -> schema::Component {
-        self.with_children(children_schema(&self.components, &FieldAccess::default()).unwrap_or_default())
+        self.with_children(
+            None,
+            children_schema(&self.components, &FieldAccess::default()).unwrap_or_default(),
+        )
     }
 
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
-        children_schema(&self.components, access).map(|children| self.with_children(children))
+        children_schema(&self.components, access).map(|children| self.with_children(None, children))
     }
 
     fn fields(&self) -> Vec<&Field> {
@@ -119,6 +143,28 @@ impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         children_entries(&self.components)
+    }
+}
+
+impl<M: 'static> InfolistComponent<M> for Section<dyn InfolistComponent<M>> {
+    fn to_schema(&self) -> schema::Component {
+        self.with_children(self.lazy.clone(), infolist_schema(&self.components))
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        hide_children(&mut self.components, layout);
+    }
+
+    fn bind_relations(&mut self, relations: &[EntryRelation<M>]) {
+        bind_children(&mut self.components, relations);
+    }
+
+    fn entries(&self) -> Vec<InfolistEntry<'_, M>> {
+        let mut entries = infolist_entries(&self.components);
+        for entry in &mut entries {
+            entry.lazy = entry.lazy.or(self.lazy.as_deref());
+        }
+        entries
     }
 }
 

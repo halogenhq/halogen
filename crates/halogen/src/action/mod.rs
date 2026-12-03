@@ -99,6 +99,7 @@ pub use self::input::{Input, InputField, Normalize, decode_input};
 pub use self::relationships::Relationships;
 pub(crate) use self::relationships::unrelated_selects;
 pub use self::url::UrlAction;
+pub(crate) use self::url::is_allowed_url;
 use self::url::{UrlFn, safe_url};
 use crate::form::{Form, Operation};
 use crate::http::PanelUser;

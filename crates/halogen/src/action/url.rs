@@ -81,11 +81,11 @@ impl<M> UrlAction<M> {
 
 /// The URL that `url` gives `record`, when its scheme is one a URL action may open.
 pub(super) fn safe_url<M>(url: &UrlFn<M>, record: &M) -> Option<String> {
-    url(record).filter(|url| is_allowed(url))
+    url(record).filter(|url| is_allowed_url(url))
 }
 
 /// Whether `url` is relative, or has one of the [`SCHEMES`].
-fn is_allowed(url: &str) -> bool {
+pub(crate) fn is_allowed_url(url: &str) -> bool {
     match url.find([':', '/', '?', '#']) {
         Some(end) if url[end..].starts_with(':') => {
             SCHEMES.iter().any(|scheme| url[..end].eq_ignore_ascii_case(scheme))

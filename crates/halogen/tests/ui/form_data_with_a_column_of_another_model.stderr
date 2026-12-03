@@ -1,0 +1,66 @@
+error[E0277]: `support::Column<Comment, String>` isn't a column of `Post`
+ --> tests/ui/form_data_with_a_column_of_another_model.rs:9:41
+  |
+9 |     let _ = FormData::<Post>::new().set(Comment::body, "Hi");
+  |                                     --- ^^^^^^^^^^^^^ expected a column of `Post`
+  |                                     |
+  |                                     required by a bound introduced by this call
+  |
+ ::: tests/ui/support/mod.rs
+  |
+  | macro_rules! model {
+  |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<Comment, String>`
+ --> tests/ui/support/mod.rs
+  |
+  | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+  | ^^^^^^^^^^^^^^^^^^^^^^^
+  = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+  = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+ --> tests/ui/support/mod.rs
+  |
+  |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+ ::: tests/ui/form_data_with_a_column_of_another_model.rs:5:1
+  |
+5 | support::model!(Post { id: i64, title: String });
+  | ------------------------------------------------ in this macro invocation
+note: required by a bound in `FormData::<M>::set`
+ --> src/testing/form_data.rs
+  |
+  | impl<M> FormData<M> {
+...
+  |     pub fn set<C>(mut self, column: C, value: impl IntoInput<<C::Value as FormValue>::Input>) -> Self
+  |     where
+  |         C: ModelColumn<M>,
+  |            ^^^^^^^^^^^^^^ required by this bound in `FormData::<M>::set`
+
+error[E0277]: `support::Column<Comment, String>` isn't a column of `Post`
+ --> tests/ui/form_data_with_a_column_of_another_model.rs:9:13
+  |
+9 |     let _ = FormData::<Post>::new().set(Comment::body, "Hi");
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a column of `Post`
+  |
+ ::: tests/ui/support/mod.rs
+  |
+  | macro_rules! model {
+  |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<Comment, String>`
+ --> tests/ui/support/mod.rs
+  |
+  | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+  | ^^^^^^^^^^^^^^^^^^^^^^^
+  = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+  = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+ --> tests/ui/support/mod.rs
+  |
+  |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+ ::: tests/ui/form_data_with_a_column_of_another_model.rs:5:1
+  |
+5 | support::model!(Post { id: i64, title: String });
+  | ------------------------------------------------ in this macro invocation

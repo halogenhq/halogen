@@ -1,12 +1,17 @@
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
-use crate::form::List;
-use crate::model_column::{ImageUrl, ModelColumn};
+use serde_json::Value;
+
+use crate::Abilities;
+use crate::form::{FileVisibility, List};
+use crate::model_column::{FilePath, ModelColumn};
 use crate::schema;
-use crate::table::{Column, TableColumn, column};
+use crate::table::{Column, Table, TableColumn, column, option_text};
 
 /// Shows the image at a column's URL, or the images of a list of URLs. `V` is the column's value
-/// type: an image's URL, or a JSON array of them (see [`ImageUrl`]).
+/// type: an image's URL, or a JSON array of them (see [`FilePath`]). With [`disk`](Self::disk), the
+/// column holds the paths of files on a disk, such as a [`FileUpload`](crate::form::FileUpload)'s.
 ///
 /// Every image needs a text alternative, so `A` is whether the column has one: an image column is a
 /// table's column only once [`alt`](Self::alt) describes its images or [`decorative`](Self::decorative)
@@ -16,6 +21,7 @@ use crate::table::{Column, TableColumn, column};
 /// ImageColumn::new(User::avatar).alt("Avatar").circular().size(32)
 /// ImageColumn::new(Post::cover).decorative().default_url("/images/cover.png")
 /// ImageColumn::new(Team::avatars).alt("Member").circular().stacked().limit(3)
+/// ImageColumn::new(Post::cover).alt("Cover").disk("local")
 /// ```
 pub struct ImageColumn<M, V, A = Undescribed> {
     column: Column,
@@ -37,7 +43,7 @@ impl<M, V> ImageColumn<M, V> {
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
-        V: ImageUrl,
+        V: FilePath,
     {
         Self {
             column: Column::new(column.name()),
@@ -89,6 +95,22 @@ impl<M, V, A> ImageColumn<M, V, A> {
         self
     }
 
+    /// Reads the images from the disk named `disk`: the column holds their paths, which the list
+    /// shows by their URLs. The files of the disk named `public` have public URLs, and any other
+    /// disk's have signed URLs that last 30 minutes, for the records the user may view, unless
+    /// [`visibility`](Self::visibility) says otherwise.
+    pub fn disk(mut self, disk: impl Into<String>) -> Self {
+        self.column.storage_mut().set_disk(disk.into());
+        self
+    }
+
+    /// Whether the images' URLs are public, or signed URLs that last 30 minutes. A column with a
+    /// visibility and no [`disk`](Self::disk) reads the images from the default disk.
+    pub fn visibility(mut self, visibility: FileVisibility) -> Self {
+        self.column.storage_mut().set_visibility(visibility);
+        self
+    }
+
     /// Shows the image at `url` when the record has no value.
     pub fn default_url(mut self, url: impl Into<String>) -> Self {
         self.builtin.default_url = Some(url.into());
@@ -132,6 +154,49 @@ impl<M: 'static, V: 'static> TableColumn<M> for ImageColumn<M, V, Described> {
     fn column_mut(&mut self) -> &mut Column {
         &mut self.column
     }
+}
+
+/// Puts the URLs of the images in place of their paths in `records`, the list's paginator, for each
+/// column of `table` that reads its images from a disk. A private image's URL is signed, and only
+/// for a record whose abilities in `can`, by the route key in its attribute `route_key`, hold `view`:
+/// any other record shows none.
+pub async fn resolve_image_urls<M: 'static>(
+    table: &Table<M>,
+    records: &mut Value,
+    route_key: &str,
+    can: &BTreeMap<String, Abilities>,
+) -> laravel::Result<()> {
+    let columns: Vec<_> = table
+        .iter_columns()
+        .filter_map(|column| Some((column.name(), column.storage()?)))
+        .collect();
+    let Some(rows) = records.get_mut("data").and_then(Value::as_array_mut) else {
+        return Ok(());
+    };
+    for row in rows {
+        let may_view = option_text(&row[route_key])
+            .and_then(|key| can.get(&key))
+            .is_some_and(|abilities| abilities.contains(&"view"));
+        for (name, storage) in &columns {
+            let Some(value) = row.get_mut(*name) else { continue };
+            if !storage.is_public() && !may_view {
+                *value = Value::Null;
+                continue;
+            }
+            match value {
+                Value::String(path) => *path = storage.url(path).await?,
+                Value::Array(paths) => {
+                    for path in paths {
+                        if let Value::String(path) = path {
+                            *path = storage.url(path).await?;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -52,16 +52,22 @@ mod checkbox_list;
 mod color_picker;
 mod column;
 mod date_time_picker;
+mod entry;
 mod field;
 mod fieldset;
+mod file_upload;
 mod grid;
 mod group;
 mod hidden;
 mod icon_column;
+mod icon_entry;
 mod image_column;
+mod image_entry;
 mod key_value;
+mod key_value_entry;
 mod panel_user;
 mod radio;
+mod repeatable_entry;
 mod section;
 mod select;
 mod tabs;
@@ -83,16 +89,22 @@ pub use checkbox_list::CheckboxList;
 pub use color_picker::ColorPicker;
 pub use column::{ColumnBase, ValueColor, ValueLabel};
 pub use date_time_picker::DateTimePicker;
+pub use entry::{EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase};
 pub use fieldset::Fieldset;
+pub use file_upload::FileUpload;
 pub use grid::Grid;
 pub use group::{Group, Visibility};
 pub use hidden::Hidden;
 pub use icon_column::{IconColumn, ValueIcon};
+pub use icon_entry::IconEntry;
 pub use image_column::ImageColumn;
+pub use image_entry::ImageEntry;
 pub use key_value::KeyValue;
+pub use key_value_entry::KeyValueEntry;
 pub use panel_user::PanelUser;
 pub use radio::Radio;
+pub use repeatable_entry::RepeatableEntry;
 pub use section::Section;
 pub use select::{OptionGroup, Relationship, Select, SelectOption};
 pub use tabs::{Tab, Tabs};
@@ -106,6 +118,8 @@ pub use toggle::Toggle;
 pub use toggle_buttons::ToggleButtons;
 pub use wizard::{Step, Wizard};
 
+#[cfg(test)]
+pub(crate) use entry::entry;
 #[cfg(test)]
 pub(crate) use field::field;
 
@@ -139,6 +153,11 @@ pub enum BuiltinComponent {
     Tab(Tab),
     Wizard(Wizard),
     Step(Step),
+    FileUpload(FileUpload),
+    IconEntry(IconEntry),
+    KeyValueEntry(KeyValueEntry),
+    ImageEntry(ImageEntry),
+    RepeatableEntry(RepeatableEntry),
 }
 
 impl From<BuiltinComponent> for Component {

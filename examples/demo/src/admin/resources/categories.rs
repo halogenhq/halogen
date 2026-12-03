@@ -5,7 +5,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, CategoryPolicy};
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, navigation_icon = Icon::Folder, record_title_attribute = "name")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, navigation_icon = Icon::Folder, navigation_group = "Content", navigation_sort = 2, record_title_attribute = "name")]
 impl CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((

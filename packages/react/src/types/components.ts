@@ -32,6 +32,11 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     Tab: true,
     Wizard: true,
     Step: true,
+    FileUpload: true,
+    IconEntry: true,
+    KeyValueEntry: true,
+    ImageEntry: true,
+    RepeatableEntry: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {
@@ -45,7 +50,10 @@ export type LayoutComponent = Extract<
 >;
 
 /** A built-in entry, which shows the record's value under its `name` and writes nothing. */
-export type EntryComponent = Extract<BuiltinComponent, { component: 'TextEntry' }>;
+export type EntryComponent = Extract<
+    BuiltinComponent,
+    { component: 'TextEntry' | 'IconEntry' | 'KeyValueEntry' | 'ImageEntry' | 'RepeatableEntry' }
+>;
 
 /** A built-in that shows content of its own, such as a callout, and writes nothing. */
 export type ContentComponent = Extract<BuiltinComponent, { component: 'Callout' }>;
@@ -68,8 +76,16 @@ export function isLayout(component: BuiltinComponent): component is LayoutCompon
     return Object.hasOwn(layouts, component.component);
 }
 
+const entries: Record<EntryComponent['component'], true> = {
+    TextEntry: true,
+    IconEntry: true,
+    KeyValueEntry: true,
+    ImageEntry: true,
+    RepeatableEntry: true,
+};
+
 export function isEntry(component: BuiltinComponent): component is EntryComponent {
-    return component.component === 'TextEntry';
+    return Object.hasOwn(entries, component.component);
 }
 
 export function isContent(component: BuiltinComponent): component is ContentComponent {

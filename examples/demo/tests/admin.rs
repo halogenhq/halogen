@@ -30,6 +30,28 @@ async fn guests_are_sent_to_the_admin_login(app: Application) {
 }
 
 #[laravel::test]
+async fn the_panel_shows_its_branding(app: Application) {
+    let login = app.get("/admin/login").await;
+    login
+        .assert_halogen()
+        .equals("panel.brandLogo", "/logo.svg")
+        .equals("panel.darkModeBrandLogo", "/logo-dark.svg")
+        .equals("panel.brandLogoHeight", "2rem");
+    // The colors follow Halogen's stylesheet, so that they override its tokens.
+    let html = login.text();
+    let (stylesheet, favicon, colors) = (
+        html.find("/vendor/halogen/app.css").unwrap(),
+        html.find(r#"<link rel="icon" href="/favicon.ico">"#).unwrap(),
+        html.find("<style>:root{--primary:oklch(0.488 0.243 264.376);").unwrap(),
+    );
+    assert!(stylesheet < favicon && favicon < colors, "{html}");
+    assert!(
+        html.contains(".dark{--primary:oklch(0.707 0.165 254.624);--sidebar-primary:oklch(0.707 0.165 254.624);"),
+        "{html}"
+    );
+}
+
+#[laravel::test]
 async fn the_host_pages_keep_their_own_inertia_stack(app: Application) {
     let home = app.get("/").await;
     home.assert_ok();
@@ -124,17 +146,18 @@ async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Resul
     let page = dashboard.assert_inertia();
     let shared = &page.page().metadata.shared_props;
     assert!(shared.contains(&"panel".to_owned()), "{shared:?}");
-    for prop in shared {
+    // A deferred prop, such as the sidebar's badges, isn't on the page yet.
+    for (prop, value) in shared.iter().filter_map(|prop| Some((prop, page.prop(prop)?))) {
         let mut found = Vec::new();
-        keys(page.prop(prop).unwrap(), &mut found);
+        keys(value, &mut found);
         assert!(
             !found.contains(&"form") && !found.contains(&"table"),
             "{prop}: {found:?}"
         );
     }
     page.equals("panel.brandName", "Admin")
-        .has_count("panel.navigation", 1)
-        .has_count("panel.navigation.0.items", 7)
+        .has_count("panel.navigation", 3)
+        .has_count("panel.navigation.0.items", 1)
         .equals("panel.navigation.0.items.0.label", "Users")
         .equals("panel.navigation.0.items.0.icon", "users")
         .missing("panel.navigation.0.label");
@@ -181,7 +204,7 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
 async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     app.halogen()
-        .store::<UserResource>(json!({}))
+        .store::<UserResource>(FormData::new())
         .acting_as(&user)
         .header("sec-fetch-site", "cross-site")
         .await
@@ -259,28 +282,38 @@ async fn users_are_created_with_validation(app: Application) -> laravel::Result<
     let admin = User::factory().create().await?;
 
     app.halogen()
-        .store::<UserResource>(json!({ "name": "", "email": "nope" }))
+        .store::<UserResource>(FormData::new().set(User::name, "").set(User::email, "nope"))
         .acting_as(&admin)
         .submitted_from("/admin/users/create")
         .await
         .assert_redirect_back_with_errors(&["name", "email", "password"]);
 
     app.halogen()
-        .store::<UserResource>(json!({ "name": "Taken", "email": admin.email, "password": "secret123" }))
+        .store::<UserResource>(
+            FormData::new()
+                .set(User::name, "Taken")
+                .set(User::email, &admin.email)
+                .set(User::password, "secret123"),
+        )
         .acting_as(&admin)
         .await
         .assert_unprocessable()
         .assert_invalid(&["email"]);
 
     app.halogen()
-        .store::<UserResource>(json!({ "name": "Long", "email": "long@example.com", "password": "a".repeat(73) }))
+        .store::<UserResource>(
+            FormData::new()
+                .set(User::name, "Long")
+                .set(User::email, "long@example.com")
+                .set(User::password, "a".repeat(73)),
+        )
         .acting_as(&admin)
         .await
         .assert_unprocessable()
         .assert_invalid(&["password"]);
 
     app.halogen()
-        .store::<UserResource>(json!({
+        .store_raw::<UserResource>(json!({
             "id": admin.id,
             "email_verified_at": "2026-01-01T00:00:00Z",
             "name": "Zed",
@@ -323,7 +356,7 @@ async fn users_are_updated_and_deleted_under_policy(app: Application) -> laravel
         .missing("record.remember_token");
 
     app.halogen()
-        .update::<UserResource>(
+        .update_raw::<UserResource>(
             other.id,
             json!({
                 "id": admin.id,
@@ -393,7 +426,10 @@ async fn passwords_change_only_when_filled(app: Application) -> laravel::Result<
         app.halogen()
             .update::<UserResource>(
                 other.id,
-                json!({ "name": other.name, "email": other.email, "password": password }),
+                FormData::new()
+                    .set(User::name, &other.name)
+                    .set(User::email, &other.email)
+                    .set(User::password, password),
             )
             .acting_as(&admin)
     };
@@ -439,7 +475,12 @@ async fn creates_are_authorized_by_the_policy(app: Application) -> laravel::Resu
 
     let denied = app
         .halogen()
-        .store::<UserResource>(json!({ "name": "New", "email": "new@example.com", "password": "secret123" }))
+        .store::<UserResource>(
+            FormData::new()
+                .set(User::name, "New")
+                .set(User::email, "new@example.com")
+                .set(User::password, "secret123"),
+        )
         .acting_as(&viewer)
         .from("/admin/users")
         .await;
@@ -469,7 +510,12 @@ async fn updates_are_authorized_by_the_policy(app: Application) -> laravel::Resu
 
     let denied = app
         .halogen()
-        .update::<UserResource>(locked.id, json!({ "name": "Changed", "email": "changed@example.com" }))
+        .update::<UserResource>(
+            locked.id,
+            FormData::new()
+                .set(User::name, "Changed")
+                .set(User::email, "changed@example.com"),
+        )
         .acting_as(&admin)
         .from("/admin/users")
         .await;
@@ -554,10 +600,10 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .resource("posts")
         .assert_table_column_exists("title")
         .assert_form_field_exists("user_id")
-        .equals("panel.navigation.0.items.1.label", "Posts")
-        .equals("panel.navigation.0.items.1.url", "/admin/posts")
-        .equals("panel.navigation.0.items.1.icon", "newspaper")
-        .equals("panel.navigation.0.items.1.activePattern", "/admin/posts*")
+        .equals("panel.navigation.1.items.0.label", "Posts")
+        .equals("panel.navigation.1.items.0.url", "/admin/posts")
+        .equals("panel.navigation.1.items.0.icon", "newspaper")
+        .equals("panel.navigation.1.items.0.activePattern", "/admin/posts*")
         .equals("resource.modelLabel", "post")
         .equals("resource.pluralModelLabel", "posts")
         .equals("resource.recordTitleAttribute", "title")
@@ -598,7 +644,7 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
     let events = laravel::event::fake();
 
     app.halogen()
-        .store::<PostResource>(json!({
+        .store_raw::<PostResource>(json!({
             "id": 4242,
             "user_id": author.id.to_string(),
             "title": "Hello World",
@@ -612,7 +658,8 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
         .await
         .assert_halogen()
         .resource("posts")
-        .assert_notified(Status::Success, "Created.");
+        .assert_notified(Status::Success, "Created.")
+        .assert_has_no_form_errors();
 
     let post = Post::first_where(Post::title.eq("Hello World"))
         .await?
@@ -630,20 +677,20 @@ async fn posts_are_validated_before_anything_is_written(app: Application) -> lar
     let author = User::factory().create().await?;
 
     app.halogen()
-        .store::<PostResource>(json!({ "body": "No title" }))
+        .store::<PostResource>(FormData::new().set(Post::body, "No title"))
         .acting_as(&author)
         .submitted_from("/admin/posts/create")
         .await
         .assert_redirect_back_with_errors(&["user_id", "title"]);
 
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": "nope", "title": "Typed" }))
+        .store_raw::<PostResource>(json!({ "user_id": "nope", "title": "Typed" }))
         .acting_as(&author)
         .await
         .assert_unprocessable()
         .assert_invalid(&["user_id"]);
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": author.id, "title": "Typed", "published": "yes" }))
+        .store_raw::<PostResource>(json!({ "user_id": author.id, "title": "Typed", "published": "yes" }))
         .acting_as(&author)
         .await
         .assert_unprocessable()
@@ -676,7 +723,11 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
     app.halogen()
         .update::<PostResource>(
             post.id,
-            json!({ "user_id": author.id, "title": "New title", "slug": "ignored", "published_at": null }),
+            FormData::new()
+                .set(Post::user_id, author.id)
+                .set(Post::title, "New title")
+                .set(Post::slug, "ignored")
+                .set(Post::published_at, None),
         )
         .acting_as(&author)
         .follow_redirects()
@@ -691,7 +742,10 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
     app.halogen()
         .update::<PostResource>(
             post.id,
-            json!({ "user_id": author.id, "title": "New title", "body": null }),
+            FormData::new()
+                .set(Post::user_id, author.id)
+                .set(Post::title, "New title")
+                .set(Post::body, None),
         )
         .acting_as(&author)
         .await
@@ -709,7 +763,12 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         .assert_forbidden();
     let denied = app
         .halogen()
-        .update::<PostResource>(post.id, json!({ "user_id": other.id, "title": "Hijacked" }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new()
+                .set(Post::user_id, other.id)
+                .set(Post::title, "Hijacked"),
+        )
         .acting_as(&other)
         .from("/admin/posts")
         .await;
@@ -811,9 +870,9 @@ async fn authors_cannot_delete_each_others_drafts(app: Application) -> laravel::
 async fn posts_belong_to_the_user_who_writes_them(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
     let other = User::factory().create().await?;
-    for (user_id, title) in [(json!(other.id), "Impersonated"), (json!(424242), "Orphan")] {
+    for (user_id, title) in [(other.id, "Impersonated"), (424242, "Orphan")] {
         app.halogen()
-            .store::<PostResource>(json!({ "user_id": user_id, "title": title }))
+            .store::<PostResource>(FormData::new().set(Post::user_id, user_id).set(Post::title, title))
             .acting_as(&author)
             .await
             .assert_unprocessable()
@@ -823,7 +882,12 @@ async fn posts_belong_to_the_user_who_writes_them(app: Application) -> laravel::
 
     let post = create!(Post::factory() { user: &author }).await?;
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "user_id": other.id, "title": "Reassigned" }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new()
+                .set(Post::user_id, other.id)
+                .set(Post::title, "Reassigned"),
+        )
         .acting_as(&author)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
@@ -864,7 +928,7 @@ async fn forms_carry_their_defaults_and_client_hints(app: Application) -> larave
     // What the renderer submits: the select's value as text, the toggle's default, and null for
     // empty nullable inputs.
     app.halogen()
-        .store::<PostResource>(json!({
+        .store_raw::<PostResource>(json!({
             "user_id": admin.id.to_string(),
             "title": "From the form",
             "body": null,
@@ -907,7 +971,12 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
         .assert_not_found();
 
     app.halogen()
-        .update::<CategoryResource>("news", json!({ "name": "Latest news", "slug": "news" }))
+        .update::<CategoryResource>(
+            "news",
+            FormData::new()
+                .set(Category::name, "Latest news")
+                .set(Category::slug, "news"),
+        )
         .acting_as(&admin)
         .await
         .assert_redirect_to("/admin/categories/news/edit");
@@ -945,7 +1014,7 @@ async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) 
     ];
     for (input, field) in invalid {
         app.halogen()
-            .store::<CategoryResource>(input)
+            .store_raw::<CategoryResource>(input)
             .acting_as(&admin)
             .await
             .assert_unprocessable()
@@ -954,9 +1023,14 @@ async fn categories_need_a_unique_slug_and_an_existing_parent(app: Application) 
     app.assert_database_missing("categories", json!({ "slug": "orphan" }))
         .await;
 
-    for (slug, parent) in [("child", json!(news.id.to_string())), ("top", json!(null))] {
+    for (slug, parent) in [("child", Some(news.id)), ("top", None)] {
         app.halogen()
-            .store::<CategoryResource>(json!({ "name": slug, "slug": slug, "parent_id": parent }))
+            .store::<CategoryResource>(
+                FormData::new()
+                    .set(Category::name, slug)
+                    .set(Category::slug, slug)
+                    .set(Category::parent_id, parent),
+            )
             .acting_as(&admin)
             .await
             .assert_redirect_contains("/edit");

@@ -100,6 +100,8 @@ pub fn panel() -> Panel<User> {
 
 The panel brings its own routes and middleware, so don't add it to your `web` routes. It logs users in through your application's session guard, by the user model's login field (`email` in the skeleton) and password.
 
+The user menu switches between the light, dark and system themes. The choice is kept in an `appearance` cookie, which the panel reads to render each page in its theme from the start, with no script in `<head>`, so a strict Content Security Policy needs no nonce for it.
+
 `Panel` has a few options:
 
 | Method | Effect |
@@ -107,12 +109,20 @@ The panel brings its own routes and middleware, so don't add it to your `web` ro
 | `Panel::new(AdminPolicy::view_panel)` | Lets in the users that the policy method allows. During development, pass `halogen::any_user` to let in every logged-in user. |
 | `.path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
 | `.brand_name("Acme")` | Names the panel in the sidebar and the page titles. It defaults to "Admin". |
+| `.brand_logo("/logo.svg")`, `.dark_mode_brand_logo("/logo-dark.svg")`, `.brand_logo_height("2rem")` | Shows a logo instead of the brand name in the sidebar and on the login page, another one in dark mode, at a height that defaults to `1.5rem`. The brand name stays the logo's text alternative. |
+| `.favicon("/favicon.svg")` | Sets the icon of the panel's browser tabs. |
+| `.colors(Colors::new().primary(ThemeColor::new("oklch(0.49 0.24 264)").dark("oklch(0.71 0.17 255)")).primary_foreground(..))` | Replaces the primary color and the color of the text on it, in light and dark mode. A string is the same color in both. |
+| `.theme_stylesheet("/css/admin.css")` | Adds a stylesheet after Halogen's, which can override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or `--sidebar`. |
 | `.without_login()` | Sends guests to your application's own login page, the handler marked `#[laravel::auth::page(login)]`, instead of the panel's. |
 | `.without_history_encryption()` | Keeps the panel's pages unencrypted in the browser's history. They are encrypted by default, so that a page's records can't be restored from the history after logging out. Browsers encrypt only over HTTPS or on `localhost`, so turn it off for a panel served over plain HTTP. |
 | `.translations("vi", include_str!("../../resources/lang/halogen/vi.json"))` | Adds a locale's messages, or rewords some of Halogen's. The file is a JSON object over the keys of Halogen's `en` catalog, [`crates/halogen/resources/lang/en.json`](crates/halogen/resources/lang/en.json), such as `{ "resources.created": "Đã tạo." }`; a key it leaves out keeps its English message, and a misspelt key fails at boot. A plural message has a form per CLDR category (`key.one`, `key.other`, …), and `layout.direction` sets `<html dir>`. |
 | `.locale("vi")` | Shows the panel in a locale whose messages you added. It defaults to `en`, and `<html lang dir>` follows it. |
 | `.locale_using(\|request, user\| ..)` | Picks each request's locale, such as from the user's settings or the `Accept-Language` header. A locale without messages, or `None`, falls back to `.locale(..)`, and `vi-VN` takes `vi`'s messages. |
 | `.resource(UserResource::new())` | Adds a resource, in the order the sidebar lists them. |
+| `.user_menu_items([MenuItem::new("Docs").url("https://example.com/docs").icon(Icon::BookOpen).visible(AdminPolicy::view_docs)])` | Adds links above the user menu's theme choice and logout, each shown to the users whom its ability allows. |
+| `.user_name(\|user\| ..)`, `.user_avatar(\|user\| ..)` | Names the logged-in user in the user menu, instead of the model's `name`, and shows an avatar image's URL instead of their initials. |
+| `.unsaved_changes_alerts()` | Asks before leaving a create or edit form whose changes aren't saved, by a link or by closing or reloading the tab. |
+| `.middleware(..)`, `.auth_middleware(..)` | Adds middleware to every panel route, after Halogen's own, or to the routes of logged-in users only, such as `CacheHeaders::new().private().no_store()`. |
 
 ## Your first resource
 
@@ -194,8 +204,31 @@ The macro takes these arguments:
 | `slug` | The plural of the model's name in kebab-case, as in `users` or `blog-posts`. It is the resource's URL segment. |
 | `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "user", "users", "Users". |
 | `navigation_icon` | None. Any [lucide icon](https://lucide.dev/icons), such as `Icon::Users` or `Icon::ShoppingCart`. |
+| `navigation_group` | None. The label of the sidebar group the resource is in, such as `"Shop"`. |
+| `navigation_sort` | None. The resource's place in its group, lowest first; the resources without one follow, in the panel's order. |
+| `navigation` | `true`. `navigation = false` leaves the resource out of the sidebar; its pages stay. |
 | `record_title_attribute` | None. The column that names a record in titles and messages, such as `name`. |
 | `without_projection` | Off. Sends the pages whole records, as the model serializes them, rather than only the attributes they show. |
+
+A resource may badge its sidebar item, such as with a count. The badge loads after the page, so counting never holds up a visit:
+
+```rust
+async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+    let drafts = Self::query(Post::query(), user).filter(Post::published.eq(false)).count().await?;
+    Ok((drafts > 0).then(|| Badge::new(drafts).color(Color::Warning)))
+}
+```
+
+The panel orders the groups and adds links of its own:
+
+```rust
+Panel::new(AdminPolicy::view_panel)
+    .navigation_groups([
+        NavigationGroup::new("Shop").icon(Icon::ShoppingCart).collapsible(),
+        NavigationGroup::new("Blog"),
+    ])
+    .navigation_item(NavigationItem::new("Reports").url("/reports").group("Shop").visible(AdminPolicy::view_reports))
+```
 
 ### Relation managers
 
@@ -265,6 +298,7 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 | `DateTimePicker` | `Timestamp` or `civil::Date`, or an `Option` of one | `without_time`, `default`, `min_date`, `max_date`, and `after`, `after_or_equal`, `before` and `before_or_equal`, which compare with another date field |
 | `DatePicker` | As `DateTimePicker`, which it is: `DatePicker::new(col)` is `DateTimePicker::new(col).without_time()` | As `DateTimePicker` |
 | `Hidden` | Any column a form can write | `default` |
+| `FileUpload` | A file's path, a `String`, or a list of them such as `Json<Vec<String>>`, where it takes several files, or an `Option` of one | `disk("public")`, `directory("covers")`, `visibility(FileVisibility::Private)`, `image`, `accepted_file_types(["application/pdf"])`, `max_size_kb(2048)`; on a list column, `reorderable` |
 
 Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there.
 
@@ -273,6 +307,8 @@ Every field also has rules that read other fields, each taking a typed column: `
 A `TextInput` on a number column, such as `TextInput::new(Post::views).min_value(0)`, asks for a number and checks for one, a whole one on an integer column; its bounds and step are written in the column's number type. On a `PasswordHash` column it is masked and starts blank, and `password().revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number modifiers a number column, or the code doesn't compile.
 
 A relationship select's `modify_query` narrows both the options and what a write may choose, so `modify_query(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))` keeps each user to their team. `ignore_record` leaves the record being edited out, as a category can't be its own parent. `enum_options()` offers each value of an enum that derives `halogen::HasLabel` and `halogen::HasOptions`, labelled by its `#[label("..")]` or its name in sentence case, and the form writes it from its serde name.
+
+A `FileUpload` uploads each file as the user picks it, to `POST {panel}/uploads`, which validates it with the field's rules and keeps it on the default disk for a day. The form submits the upload's token, bound to the session, in the file's place, and the save copies the file to the field's disk and directory in its transaction, then deletes the upload and any file the record no longer holds once it commits. A save takes only those tokens, `null`, and the paths the record already holds: another record's path, or a forged token, is a `422`. The edit and View pages preview the files, a private disk's through signed URLs that last 30 minutes. Only the disk named `public` is public unless `visibility` says otherwise.
 
 A `Hidden` field's value comes from the browser like any other input, so a user can change it. Don't use it for what users may not choose, such as the author of a post: check that with `rules`.
 
@@ -340,7 +376,7 @@ Every field also has `visible_when`, `hidden_when`, `required_when` and `disable
 | `TextColumn::computed("word_count", \|post: &Post\| ..)` | What the closure returns | as `TextColumn`, and `sortable_by([Post::body])` rather than `sortable` and `searchable` |
 | `IconColumn` | Any | `icons([(Status::Draft, Icon::Pencil)])`, `colors` |
 | `IconColumn` | `bool` | also `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
-| `ImageColumn` | An image's URL, a `String`, or a list of them such as `Json<Vec<String>>`, or an `Option` of one | `alt("Cover")` or `decorative()`, which it needs; `circular`, `size(32)`, `default_url`; on a list, `stacked`, `limit(3)` |
+| `ImageColumn` | An image's URL, a `String`, or a list of them such as `Json<Vec<String>>`, or an `Option` of one | `alt("Cover")` or `decorative()`, which it needs; `circular`, `size(32)`, `default_url`; `disk("local")` and `visibility`, when the column holds paths on a disk, such as a `FileUpload`'s; on a list, `stacked`, `limit(3)` |
 
 Every column also has `label`, `sortable`, `toggleable`, which lets users hide it, `toggleable_hidden_by_default`, `alignment(Alignment::End)`, `width("8rem")`, `visible_from(Breakpoint::Md)`, `header_tooltip`, `hidden` and `visible_when`. `colors`, `icons` and `labels` take values of the column's own type, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins; a type that implements `halogen::HasOptions` gives its labels with `Status::options()`. A `TextColumn` shows a timestamp as it is stored until `date_time` or one of its siblings formats it in the viewer's locale and time zone, and a number until `numeric` or `money` does, aligned at the end. The browser remembers which columns each user hid, per panel and resource. `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
 
@@ -370,7 +406,7 @@ A list with searchable columns has a search box over them, and a list without an
 
 These limits are known, and each has a planned phase in the [roadmap](docs/roadmap/README.md):
 
-- **Fields, columns and filters** are the ones listed above. File uploads, rich text and Markdown editors, repeaters, more relationship inputs, and options that depend on another field are planned. A column of your own type works with the fields that write any column, such as `Select`, once you implement `halogen::form::FormValue` for it.
+- **Fields, columns and filters** are the ones listed above. Rich text and Markdown editors, repeaters, more relationship inputs, and options that depend on another field are planned. A column of your own type works with the fields that write any column, such as `Select`, once you implement `halogen::form::FormValue` for it.
 - **No custom React components.** The bundle is prebuilt and embedded, so you can't add your own field, column or page components, nor change the theme beyond the bundle's light and dark modes. The schema is open to plugin components, but the plugin API isn't there yet.
 - **No custom actions or modals.** Rows can be edited and deleted, and lists bulk-deleted; custom row and bulk actions are planned.
 - **Relation managers run their built-in actions only.** Custom row actions on a manager's records are planned.

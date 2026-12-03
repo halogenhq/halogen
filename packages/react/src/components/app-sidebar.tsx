@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { HexagonIcon } from 'lucide-react';
+import { BrandLogo } from '@/components/brand-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -22,10 +23,16 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" render={<Link href={panel.path} prefetch />}>
-                            <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                                <HexagonIcon className="size-4" />
-                            </div>
-                            <span className="truncate font-semibold">{panel.brandName}</span>
+                            {panel.brandLogo ? (
+                                <BrandLogo panel={panel} className="max-w-full object-contain object-left" />
+                            ) : (
+                                <>
+                                    <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                                        <HexagonIcon className="size-4" />
+                                    </div>
+                                    <span className="truncate font-semibold">{panel.brandName}</span>
+                                </>
+                            )}
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>

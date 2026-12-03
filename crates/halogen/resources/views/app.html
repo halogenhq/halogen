@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="{{ page.props.panel.locale|default("en") }}" dir="{{ page.props.translations["layout.direction"]|default("ltr") }}" class="h-full">
+<html lang="{{ page.props.panel.locale|default("en") }}" dir="{{ page.props.translations["layout.direction"]|default("ltr") }}" class="{{ class }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="stylesheet" href="{{ vendor_asset("halogen", "app.css") }}">
+        {{ branding }}
         <script type="module" src="{{ vendor_asset("halogen", "app.js") }}"></script>
         {{ inertia_head }}
     </head>

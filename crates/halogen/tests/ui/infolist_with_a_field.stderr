@@ -1,0 +1,55 @@
+error[E0277]: `(halogen::entries::TextEntry<Post, i64>, halogen::form::TextInput<Post, String>)` isn't a list of components for this form or infolist
+ --> tests/ui/infolist_with_a_field.rs:9:48
+  |
+9 |     let _ = Infolist::<Post>::new().components((TextEntry::new(Post::id), TextInput::new(Post::title)));
+  |                                     ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a tuple, array or `Vec` of components bound to its model: fields, entries and layouts in a form, entries and layouts in an infolist
+  |                                     |
+  |                                     required by a bound introduced by this call
+  |
+  = help: the trait `IntoComponents<(dyn InfolistComponent<Post> + 'static), _>` is not implemented for `(halogen::entries::TextEntry<Post, i64>, halogen::form::TextInput<Post, String>)`
+  = note: write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`
+  = help: the following other types implement trait `IntoComponents<C, K>`:
+            `(A,)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A)>`
+            `(A,)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A)>`
+            `(A, B)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A, B)>`
+            `(A, B)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A, B)>`
+            `(A, B, C)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A, B, C)>`
+            `(A, B, C)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A, B, C)>`
+            `(A, B, C, D)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A, B, C, D)>`
+            `(A, B, C, D)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A, B, C, D)>`
+          and $N others
+note: required by a bound in `halogen::entries::Infolist::<M>::components`
+ --> src/entries/infolist.rs
+  |
+  | impl<M: 'static> Infolist<M> {
+...
+  |     pub fn components<K>(mut self, components: impl IntoComponents<dyn InfolistComponent<M>, K>) -> Self {
+  |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Infolist::<M>::components`
+
+error[E0277]: `(halogen::form::TextInput<Post, String>,)` isn't a list of components for this form or infolist
+  --> tests/ui/infolist_with_a_field.rs:10:87
+   |
+10 |     let _ = Infolist::<Post>::new().components((Section::new("Details").lazy().schema((TextInput::new(Post::title),)),));
+   |                                                                                ------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a tuple, array or `Vec` of components bound to its model: fields, entries and layouts in a form, entries and layouts in an infolist
+   |                                                                                |
+   |                                                                                required by a bound introduced by this call
+   |
+   = help: the trait `IntoComponents<dyn InfolistComponent<_>, _>` is not implemented for `(halogen::form::TextInput<Post, String>,)`
+   = note: write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`
+   = help: the following other types implement trait `IntoComponents<C, K>`:
+             `(A,)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A)>`
+             `(A,)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A)>`
+             `(A, B)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A, B)>`
+             `(A, B)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A, B)>`
+             `(A, B, C)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A, B, C)>`
+             `(A, B, C)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A, B, C)>`
+             `(A, B, C, D)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A, B, C, D)>`
+             `(A, B, C, D)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A, B, C, D)>`
+           and $N others
+note: required by a bound in `halogen::form::Section::<C>::schema`
+  --> src/form/layouts/section.rs
+   |
+   | impl<C: ?Sized> Section<C> {
+...
+   |     pub fn schema<K>(mut self, components: impl IntoComponents<C, K>) -> Self {
+   |                                                 ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Section::<C>::schema`

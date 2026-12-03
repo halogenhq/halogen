@@ -9,7 +9,7 @@ pub(super) mod section;
 pub(super) mod tabs;
 pub(super) mod wizard;
 
-use crate::entries::Entry;
+use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::expr::{all_of, any_of};
 use crate::form::{Field, FieldAccess, FormComponent};
 use crate::schema::{self, Breakpoints, Expr, Operation, Visibility};
@@ -69,20 +69,33 @@ pub(crate) fn hide_within(
     }
 }
 
-/// What a layout holds its components as, such as [`dyn FormComponent<M>`](FormComponent) in a
-/// `Form<M>`: a component whose visibility the layout's own adds to, of a model whose conditions it
-/// takes.
+/// What a layout holds its components as: [`dyn FormComponent<M>`](FormComponent) in a `Form<M>`,
+/// or [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`. The layout's visibility
+/// adds to that of each component it holds.
 pub trait LayoutChild {
-    type Model;
-
     /// Hides the component wherever `layout` hides the layout that holds it.
     fn hide_with(&mut self, layout: &Visibility);
 }
 
 impl<M: 'static> LayoutChild for dyn FormComponent<M> {
-    type Model = M;
-
     fn hide_with(&mut self, layout: &Visibility) {
         FormComponent::hide_with(self, layout);
     }
+}
+
+/// The schemas of an infolist layout's components.
+fn infolist_schema<M: 'static>(components: &[Box<dyn InfolistComponent<M>>]) -> Vec<schema::Component> {
+    components.iter().map(|component| component.to_schema()).collect()
+}
+
+/// Gives the relationship entries of an infolist layout's components their relations.
+fn bind_children<M: 'static>(components: &mut [Box<dyn InfolistComponent<M>>], relations: &[EntryRelation<M>]) {
+    for component in components {
+        component.bind_relations(relations);
+    }
+}
+
+/// The entries of an infolist layout's components.
+fn infolist_entries<M: 'static>(components: &[Box<dyn InfolistComponent<M>>]) -> Vec<InfolistEntry<'_, M>> {
+    components.iter().flat_map(|component| component.entries()).collect()
 }

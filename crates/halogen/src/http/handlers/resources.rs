@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use super::relation_managers::manager_props;
-use crate::form::FieldAccess;
+use crate::form::{FieldAccess, file_urls};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::resource::key_segment;
@@ -138,7 +138,7 @@ pub async fn store<U: PanelUser>(
     if Precognition::current().is_some() {
         return precognition::respond(stored);
     }
-    respond(stored, panel.trans("resources.created", &[]), |saved| {
+    respond(&panel, stored, panel.trans("resources.created", &[]), |saved| {
         Redirect::to(match query.another {
             true => panel.url(&format!("/{slug}/create")),
             false => saved_url(&panel, &slug, &saved),
@@ -146,9 +146,10 @@ pub async fn store<U: PanelUser>(
     })
 }
 
-/// The View page: the record's form, read-only, under the policy's `view`, or its `update` when the
-/// resource declares no `view`, with `EditAction` in its header, and its relation managers,
-/// read-only.
+/// The View page: the record's infolist, or else its form read-only, under the policy's `view`, or
+/// its `update` when the resource declares no `view`, with `EditAction` in its header, and its
+/// relation managers, read-only. Each lazy section of the infolist loads its entries as the optional
+/// prop `lazyEntries.<key>`.
 pub async fn show<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -174,9 +175,11 @@ pub async fn edit<U: PanelUser>(
 }
 
 /// The edit or View page of `record`: its form as the user may see it, the record without the
-/// fields they may not see, the labels of its relationship selects' records, its header's actions
-/// with what each is on the record, and the tabs of its relation managers with their tables (see
-/// `relation_managers::manager_props`).
+/// fields they may not see, the labels of its relationship selects' records, the URLs of its
+/// entries, its header's actions with what each is on the record, and the tabs of its relation
+/// managers with their tables (see `relation_managers::manager_props`). A View page that shows an
+/// infolist receives the states of its lazy sections' entries as optional props instead of option
+/// labels.
 async fn record_page<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
@@ -188,23 +191,40 @@ async fn record_page<U: PanelUser>(
 ) -> laravel::Result<Page> {
     let FormRecord {
         mut record,
+        entry_urls,
         header_actions,
         action_states,
-        ..
+        can_view,
     } = record;
     let (schema, access) = form_schema(&**resource, user).await?;
-    hide_fields(&access, &mut record);
-    let option_labels = option_labels(panel, user, &**resource, &schema, &record, operation).await?;
+    let mut props = Props::new();
+    match schema.infolist.as_ref().filter(|_| operation == Operation::View) {
+        Some(infolist) => {
+            for section in infolist.lazy_sections() {
+                let prop = format!("lazyEntries.{section}");
+                let (resource, user, key, section) =
+                    (Arc::clone(resource), user.clone(), key.to_owned(), section.to_owned());
+                let entries = inertia::optional(async move || resource.lazy_entries(&user, &key, &section).await);
+                props = props.with(prop, entries);
+            }
+        }
+        None => {
+            hide_fields(&access, &mut record);
+            let labels = option_labels(panel, user, &**resource, &schema, &record, operation).await?;
+            let file_urls = file_urls(resource.form_fields(), &record, can_view).await?;
+            props = props.with("optionLabels", labels).with("fileUrls", file_urls);
+        }
+    }
     let (component, page) = match operation {
         Operation::View => ("Halogen/Resources/View", RecordPage::View),
         _ => ("Halogen/Resources/Edit", RecordPage::Edit),
     };
     let query_string = request.uri().query().unwrap_or_default();
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
-    let props = Props::new()
+    let props = props
         .with("resource", schema_prop(&schema)?)
         .with("record", record)
-        .with("optionLabels", option_labels)
+        .with("entryUrls", entry_urls)
         .with("headerActions", header_actions)
         .with("actionStates", action_states)
         .with("relationManagers", tabs);
@@ -328,7 +348,7 @@ pub async fn update<U: PanelUser>(
         }
         Err(error) => Err(error),
     };
-    respond(saved, panel.trans("resources.saved", &[]), |saved| {
+    respond(&panel, saved, panel.trans("resources.saved", &[]), |saved| {
         Redirect::to(saved_url(&panel, &slug, &saved))
     })
 }
@@ -348,27 +368,33 @@ fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) ->
 }
 
 /// A write redirects to the URL that `to` gives its result, with `message` as a toast. A write that
-/// the policy denies, or that a resource hook halts with a client error such as
-/// `laravel::abort_with(409, "..")`, shows the error's message as a toast on the previous page rather
-/// than replacing it with an error page. A missing record stays a `404`, and invalid input a `422`
-/// with the fields' errors.
-pub(super) fn respond<T>(
+/// fails goes back to the previous page with an error toast rather than replacing it with an error
+/// page, so that its form keeps what the user typed: a write that the policy denies, or that a
+/// resource hook halts with a client error such as `laravel::abort_with(409, "..")`, with the error's
+/// message; a missing record, or a server error, which is reported, with the panel's own. Invalid
+/// input stays a `422` with the fields' errors.
+pub(super) fn respond<U: PanelUser, T>(
+    panel: &Panel<U>,
     result: laravel::Result<T>,
     message: String,
     to: impl FnOnce(T) -> Redirect,
 ) -> laravel::Result<Response> {
-    match result {
+    let error = match result {
         Ok(value) => {
             Notification::new(message).status(Status::Success).send()?;
-            Ok(to(value).into_response())
+            return Ok(to(value).into_response());
         }
-        Err(error)
-            if error.status().is_client_error()
-                && ![StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY].contains(&error.status()) =>
-        {
-            Notification::new(error.to_string()).status(Status::Danger).send()?;
-            Ok(Redirect::back().into_response())
+        Err(error) if error.status() == StatusCode::UNPROCESSABLE_ENTITY => return Err(error),
+        Err(error) => error,
+    };
+    let message = match error.status() {
+        StatusCode::NOT_FOUND => panel.trans("resources.missing", &[]),
+        status if status.is_server_error() => {
+            laravel::report(error);
+            panel.trans("resources.failed", &[])
         }
-        Err(error) => Err(error),
-    }
+        _ => error.to_string(),
+    };
+    Notification::new(message).status(Status::Danger).send()?;
+    Ok(Redirect::back().into_response())
 }

@@ -6,25 +6,39 @@ use laravel::auth::{Ability, Authenticatable};
 use laravel::container::{Container, Registrar};
 use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
-use laravel::http::Request;
+use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::branding::{Branding, Colors};
 use crate::i18n::{self, Translator};
+use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, ActionItem};
 
 const ASSETS: Embedded = laravel::embed!("dist");
 
+/// The panel's own paths, which a resource's routes would collide with.
+const RESERVED_SLUGS: [&str; 3] = ["login", "logout", "uploads"];
+
 /// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
 pub struct Panel<U> {
     pub(crate) path: &'static str,
     pub(crate) brand_name: &'static str,
+    pub(crate) branding: Branding,
     pub(crate) login: bool,
     pub(crate) encrypt_history: bool,
     pub(crate) database_transactions: bool,
     pub(crate) access: BoxAbility<U>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
+    pub(crate) navigation_groups: Vec<NavigationGroup>,
+    pub(crate) navigation_items: Vec<NavigationItem<U>>,
+    pub(crate) user_menu_items: Vec<MenuItem<U>>,
+    pub(crate) user_name: Option<BoxUserName<U>>,
+    pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
+    pub(crate) unsaved_changes_alerts: bool,
+    pub(crate) middleware: MiddlewareGroup,
+    pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) locale: &'static str,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
@@ -32,6 +46,10 @@ pub struct Panel<U> {
 
 /// Picks a request's locale from the request and its logged-in user.
 pub(crate) type BoxLocaleResolver<U> = Arc<dyn Fn(&Request, Option<&U>) -> Option<String> + Send + Sync>;
+/// The name that the panel shows for a user.
+pub(crate) type BoxUserName<U> = Arc<dyn Fn(&U) -> String + Send + Sync>;
+/// The URL of a user's avatar, if they have one.
+pub(crate) type BoxUserAvatar<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
 
 impl<U: Authenticatable + Serialize> Panel<U> {
     /// Creates a panel that lets in the users the `access` policy method allows, such as
@@ -44,11 +62,20 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         Self {
             path: "/admin",
             brand_name: "Admin",
+            branding: Branding::default(),
             login: true,
             encrypt_history: true,
             database_transactions: false,
             access: BoxAbility::new(access),
             resources: Vec::new(),
+            navigation_groups: Vec::new(),
+            navigation_items: Vec::new(),
+            user_menu_items: Vec::new(),
+            user_name: None,
+            user_avatar: None,
+            unsaved_changes_alerts: false,
+            middleware: MiddlewareGroup::new(),
+            auth_middleware: MiddlewareGroup::new(),
             locale: i18n::FALLBACK,
             locale_resolver: None,
             translator: Arc::default(),
@@ -63,6 +90,45 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// Names the panel in the sidebar and the page titles. It defaults to "Admin".
     pub fn brand_name(mut self, brand_name: &'static str) -> Self {
         self.brand_name = brand_name;
+        self
+    }
+
+    /// Shows the logo at `url`, such as `/images/logo.svg`, instead of the brand name in the sidebar and
+    /// on the login page. The brand name stays its text alternative and the page titles' suffix.
+    pub fn brand_logo(mut self, url: &'static str) -> Self {
+        self.branding.logo = Some(url);
+        self
+    }
+
+    /// Shows the logo at `url` in dark mode instead of the [`brand_logo`](Self::brand_logo).
+    pub fn dark_mode_brand_logo(mut self, url: &'static str) -> Self {
+        self.branding.dark_mode_logo = Some(url);
+        self
+    }
+
+    /// The logo's height, a CSS length such as `2rem`. It defaults to `1.5rem`.
+    pub fn brand_logo_height(mut self, height: &'static str) -> Self {
+        self.branding.logo_height = Some(height);
+        self
+    }
+
+    /// The icon that browsers show in the panel's tabs, at `url`, such as `/favicon.svg`.
+    pub fn favicon(mut self, url: &'static str) -> Self {
+        self.branding.favicon = Some(url);
+        self
+    }
+
+    /// Replaces some of the theme's colors, such as the primary color, in light and dark mode.
+    pub fn colors(mut self, colors: Colors) -> Self {
+        self.branding.colors = colors;
+        self
+    }
+
+    /// Adds the stylesheet at `url`, such as `/css/admin.css`, after Halogen's own, so that it can
+    /// override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or
+    /// `--sidebar`. The [`colors`](Self::colors) apply after it.
+    pub fn theme_stylesheet(mut self, url: &'static str) -> Self {
+        self.branding.theme_stylesheet = Some(url);
         self
     }
 
@@ -144,10 +210,16 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// label, or the label of a form field or entry, a column, a filter or an action. Assistive
     /// technology names a control by its label, so a control without one can't be told apart. And
     /// when a relationship select of an action's modal has none of the same column and title in the
-    /// form, whose records it chooses among.
+    /// form, whose records it chooses among. And when its slug is another resource's, or one of the
+    /// panel's own paths (`login`, `logout`, `uploads`), whose routes would shadow it.
     pub fn resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
         let schema = resource.schema();
         let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
+        let slug = resource.slug();
+        assert!(
+            !RESERVED_SLUGS.contains(&slug) && self.resources.iter().all(|other| other.slug() != slug),
+            "{name}'s slug `{slug}` is taken: give it another with `#[halogen::resource(slug = \"..\")]`"
+        );
         let unlabeled = unlabeled(&schema);
         if !unlabeled.is_empty() {
             panic!(
@@ -164,6 +236,84 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             );
         }
         self.resources.push(Arc::new(resource));
+        self
+    }
+
+    /// Orders the sidebar's groups, and gives them their icons and whether they collapse. A group that
+    /// a resource or item names but this leaves out follows these, with neither.
+    pub fn navigation_groups(mut self, groups: impl IntoIterator<Item = NavigationGroup>) -> Self {
+        self.navigation_groups = groups.into_iter().collect();
+        self
+    }
+
+    /// Adds a link to the sidebar besides the resources', such as to a page of the application.
+    ///
+    /// # Panics
+    ///
+    /// When the item has no [`url`](NavigationItem::url), so that the panel fails to boot.
+    pub fn navigation_item(mut self, item: NavigationItem<U>) -> Self {
+        assert!(
+            item.has_url(),
+            "a navigation item has no URL: give it one, as in `NavigationItem::new(\"Reports\").url(\"/reports\")`"
+        );
+        self.navigation_items.push(item);
+        self
+    }
+
+    /// Adds links to the user menu, such as to the user's profile, above its appearance choice.
+    ///
+    /// # Panics
+    ///
+    /// When an item has no [`url`](MenuItem::url), so that the panel fails to boot.
+    pub fn user_menu_items(mut self, items: impl IntoIterator<Item = MenuItem<U>>) -> Self {
+        for item in items {
+            assert!(
+                item.has_url(),
+                "a user menu item has no URL: give it one, as in `MenuItem::new(\"Profile\").url(\"/profile\")`"
+            );
+            self.user_menu_items.push(item);
+        }
+        self
+    }
+
+    /// The name that the user menu shows for a user. It defaults to their `name` attribute, or else
+    /// their login.
+    pub fn user_name<F>(mut self, name: F) -> Self
+    where
+        F: Fn(&U) -> String + Send + Sync + 'static,
+    {
+        self.user_name = Some(Arc::new(name));
+        self
+    }
+
+    /// The URL of a user's avatar in the user menu, such as `|user: &User| user.avatar_url()`. It
+    /// defaults to their `avatar_url` attribute; a user without one shows their initials.
+    pub fn user_avatar<F>(mut self, avatar: F) -> Self
+    where
+        F: Fn(&U) -> Option<String> + Send + Sync + 'static,
+    {
+        self.user_avatar = Some(Arc::new(avatar));
+        self
+    }
+
+    /// Asks before leaving a form with unsaved changes, for a visit to another page as for closing
+    /// or reloading the tab.
+    pub fn unsaved_changes_alerts(mut self) -> Self {
+        self.unsaved_changes_alerts = true;
+        self
+    }
+
+    /// Adds middleware to every route of the panel, its login page included. It runs after
+    /// Halogen's own, inside the session, the locale, Inertia and the CSRF check.
+    pub fn middleware(mut self, middleware: impl IntoMiddleware) -> Self {
+        self.middleware.append(middleware);
+        self
+    }
+
+    /// Adds middleware to the routes of logged-in users, which runs after the panel lets the user
+    /// in.
+    pub fn auth_middleware(mut self, middleware: impl IntoMiddleware) -> Self {
+        self.auth_middleware.append(middleware);
         self
     }
 
@@ -284,11 +434,20 @@ impl<U> Clone for Panel<U> {
         Self {
             path: self.path,
             brand_name: self.brand_name,
+            branding: self.branding.clone(),
             login: self.login,
             encrypt_history: self.encrypt_history,
             database_transactions: self.database_transactions,
             access: self.access.clone(),
             resources: self.resources.clone(),
+            navigation_groups: self.navigation_groups.clone(),
+            navigation_items: self.navigation_items.clone(),
+            user_menu_items: self.user_menu_items.clone(),
+            user_name: self.user_name.clone(),
+            user_avatar: self.user_avatar.clone(),
+            unsaved_changes_alerts: self.unsaved_changes_alerts,
+            middleware: self.middleware.clone(),
+            auth_middleware: self.auth_middleware.clone(),
             locale: self.locale,
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),

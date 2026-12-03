@@ -52,6 +52,11 @@ impl<E: HasOptions + Serialize + DeserializeOwned + Send> FormValue for E {
     fn decode(value: Value) -> Option<E> {
         serde_json::from_value(value).ok()
     }
+
+    #[track_caller]
+    fn encode(input: E) -> Value {
+        serde_json::to_value(input).expect("a value with options serializes as its serde name")
+    }
 }
 
 /// A column whose values, or whose list's items, are those of a type with options: `Status`,

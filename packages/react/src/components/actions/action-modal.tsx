@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { LoaderCircleIcon, TriangleExclamationPointIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { body, failed, type RunOptions } from '@/components/actions/action-runner';
+import { body, type RunOptions } from '@/components/actions/action-runner';
 import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { FormRenderer } from '@/components/form-renderer';
 import { Icon } from '@/components/icon';
@@ -29,6 +29,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator, type Translator } from '@/lib/i18n';
+import { failed } from '@/lib/writes';
 import type { Action, Component, ModalWidth } from '@/types';
 
 /** The classes of each modal width, which override the dialog's and the sheet's own from the `sm` breakpoint up. */

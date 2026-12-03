@@ -28,7 +28,7 @@ pub use components::*;
 pub use expr::Expr;
 pub use flash::{Conflict, Flash};
 pub use icon::Icon;
-pub use navigation::{NavigationGroup, NavigationItem};
+pub use navigation::{MenuItem, NavigationBadge, NavigationGroup, NavigationItem};
 pub use notification::{Notification, Status};
 
 /// The schema version carried by every [`Resource`] as `v`.
@@ -62,11 +62,30 @@ impl<'de> Deserialize<'de> for Version {
 pub struct Panel {
     pub path: String,
     pub brand_name: String,
+    /// The logo shown instead of the brand name, whose text alternative is the brand name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brand_logo: Option<String>,
+    /// The logo shown in dark mode instead of `brandLogo`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dark_mode_brand_logo: Option<String>,
+    /// The logo's height, a CSS length such as `2rem`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brand_logo_height: Option<String>,
     pub login_field: String,
     /// The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
     pub locale: String,
     /// The sidebar: the links to the resources the current user can view, in groups.
     pub navigation: Vec<NavigationGroup>,
+    /// The links of the user menu that the current user may see.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub user_menu_items: Vec<MenuItem>,
+    /// Whether leaving a form with unsaved changes asks first.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub unsaved_changes_alerts: bool,
+    /// Whether an item has a badge, which the page then asks for as the optional prop
+    /// `navigationBadges`.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub has_navigation_badges: bool,
 }
 
 /// A model managed by a panel.
@@ -84,6 +103,10 @@ pub struct Resource {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_title_attribute: Option<String>,
     pub form: Form,
+    /// What the View page shows of a record, when the resource has an infolist, rather than its
+    /// form read-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub infolist: Option<Infolist>,
     pub table: Table,
 }
 
@@ -96,6 +119,41 @@ pub struct Form {
     /// its `columnSpan`.
     pub columns: Breakpoints<u8>,
     pub components: Vec<Component>,
+}
+
+/// What the View page shows of a record: entries, and layouts that hold them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Infolist {
+    /// The columns that the infolist lays its components out in. Each spans all of them unless it
+    /// sets its `columnSpan`.
+    pub columns: Breakpoints<u8>,
+    pub components: Vec<Component>,
+}
+
+impl Infolist {
+    /// The keys of its lazy sections, nested ones included, each once.
+    pub fn lazy_sections(&self) -> Vec<&str> {
+        fn collect<'a>(component: &'a str, props: &'a Map<String, Value>, keys: &mut Vec<&'a str>) {
+            if let ("Section", Some(Value::String(key))) = (component, props.get("lazy"))
+                && !keys.contains(&key.as_str())
+            {
+                keys.push(key);
+            }
+            let children = props.get("children").and_then(Value::as_array).into_iter().flatten();
+            for child in children.filter_map(Value::as_object) {
+                if let Some(Value::String(component)) = child.get("component") {
+                    collect(component, child, keys);
+                }
+            }
+        }
+        let mut keys = Vec::new();
+        for component in &self.components {
+            collect(&component.component, &component.props, &mut keys);
+        }
+        keys
+    }
 }
 
 /// A form component, such as a field or a layout.
@@ -281,7 +339,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::components::field;
+    use crate::components::{entry, field};
 
     pub(crate) fn round_trip<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(value: T) -> Value {
         let json = serde_json::to_value(&value).unwrap();
@@ -318,6 +376,16 @@ mod tests {
                     })),
                 }],
             },
+            infolist: Some(Infolist {
+                columns: 2.into(),
+                components: vec![
+                    TextEntry {
+                        entry: entry("email"),
+                        ..TextEntry::default()
+                    }
+                    .into(),
+                ],
+            }),
             table: Table {
                 columns: vec![Column {
                     component: "TextColumn".into(),
@@ -379,6 +447,7 @@ mod tests {
         assert_eq!(json["form"]["columns"], json!({ "sm": 2 }));
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
+        assert_eq!(json["infolist"]["components"][0]["component"], json!("TextEntry"));
         assert_eq!(json["table"]["columns"][0]["format"], json!("since"));
         assert_eq!(json["table"]["recordActions"][0]["requiresConfirmation"], json!(true));
         assert_eq!(json["table"]["recordActions"][0]["color"], json!("success"));
@@ -425,6 +494,7 @@ mod tests {
         let panel = round_trip(Panel {
             path: "/admin".into(),
             brand_name: "Halogen".into(),
+            brand_logo: Some("/logo.svg".into()),
             login_field: "email".into(),
             locale: "pt-BR".into(),
             navigation: vec![NavigationGroup {
@@ -437,11 +507,34 @@ mod tests {
                 }],
                 ..NavigationGroup::default()
             }],
+            ..Panel::default()
         });
         assert_eq!(panel["brandName"], json!("Halogen"));
+        assert_eq!(panel["brandLogo"], json!("/logo.svg"));
+        assert!(panel.get("darkModeBrandLogo").is_none() && panel.get("brandLogoHeight").is_none());
         assert_eq!(panel["loginField"], json!("email"));
         assert_eq!(panel["locale"], json!("pt-BR"));
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
+        assert!(panel.get("userMenuItems").is_none() && panel.get("unsavedChangesAlerts").is_none());
+        assert!(panel.get("hasNavigationBadges").is_none());
+    }
+
+    #[test]
+    fn the_panel_shares_its_user_menu_and_its_unsaved_changes_alerts() {
+        let panel = round_trip(Panel {
+            user_menu_items: vec![MenuItem {
+                label: "Profile".into(),
+                url: "/profile".into(),
+                icon: Some(Icon::User),
+            }],
+            unsaved_changes_alerts: true,
+            ..Panel::default()
+        });
+        assert_eq!(
+            panel["userMenuItems"],
+            json!([{ "label": "Profile", "url": "/profile", "icon": "user" }])
+        );
+        assert_eq!(panel["unsavedChangesAlerts"], json!(true));
     }
 
     #[test]
@@ -514,5 +607,25 @@ mod tests {
             json!({ "op": "eq", "field": "status", "value": "archived" })
         );
         assert!(featured.get("hiddenWhen").is_none() && featured.get("requiredWhen").is_none());
+    }
+
+    #[test]
+    fn an_infolist_lists_its_lazy_sections_once_each() {
+        let infolist: Infolist = serde_json::from_value(json!({
+            "columns": { "default": 2 },
+            "components": [
+                { "component": "Section", "heading": "Activity", "lazy": "activity", "children": [
+                    { "component": "Section", "heading": "Totals", "lazy": "totals", "children": [] },
+                ] },
+                { "component": "Section", "heading": "Details", "children": [] },
+                { "component": "Tabs", "children": [
+                    { "component": "Tab", "key": "more", "label": "More", "children": [
+                        { "component": "Section", "heading": "Activity", "lazy": "activity", "children": [] },
+                    ] },
+                ] },
+            ],
+        }))
+        .unwrap();
+        assert_eq!(infolist.lazy_sections(), ["activity", "totals"]);
     }
 }

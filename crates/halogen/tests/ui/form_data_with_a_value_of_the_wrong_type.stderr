@@ -1,0 +1,28 @@
+error[E0277]: a field that writes `bool` can't take `&str`
+ --> tests/ui/form_data_with_a_value_of_the_wrong_type.rs:8:58
+  |
+8 |     let _ = FormData::<Post>::new().set(Post::published, "yes");
+  |                                     ---                  ^^^^^ expected a value of `bool`
+  |                                     |
+  |                                     required by a bound introduced by this call
+  |
+  = help: the trait `IntoInput<bool>` is not implemented for `&str`
+  = note: `FormData::set` takes a value of the type that the column's field writes, such as `bool` for a `bool` column; send any other JSON with `store_raw` or `update_raw`
+help: `&str` implements trait `IntoInput<T>`
+ --> src/testing/form_data.rs
+  |
+  | impl IntoInput<String> for &str {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `IntoInput<String>`
+...
+  | impl IntoInput<Option<String>> for &str {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `IntoInput<Option<String>>`
+...
+  | impl IntoInput<Password> for &str {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `IntoInput<laravel::hash::Password>`
+note: required by a bound in `FormData::<M>::set`
+ --> src/testing/form_data.rs
+  |
+  | impl<M> FormData<M> {
+...
+  |     pub fn set<C>(mut self, column: C, value: impl IntoInput<<C::Value as FormValue>::Input>) -> Self
+  |                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `FormData::<M>::set`

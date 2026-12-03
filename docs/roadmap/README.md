@@ -80,16 +80,16 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3 | P8, P22 | done |
 | [P10](phases/p10-test-helpers.md) | Test helpers | M3 | P5, R3 | in progress |
 | [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3 | R1, R2, R4 | done |
-| [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3 | R2, R4 | todo |
+| [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3 | R2, R4 | done |
 | [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3 | R3, P22, S5 | done |
 | [P25](phases/p25-table-filters-and-pagination.md) | Table filters, pagination and list states | M3 | R3 | done |
 | [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3 | R4 | done |
 | [P28](phases/p28-relationship-and-choice-inputs.md) | Relationship and choice inputs | M3 | R4, P22 | done |
 | [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3 | R4, P27 | done |
-| [P30](phases/p30-file-upload.md) | FileUpload | M3 | R4, P22 | todo |
+| [P30](phases/p30-file-upload.md) | FileUpload | M3 | R4, P22 | done |
 | [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3 | R4 | todo |
 | [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3 | R4, P22, S5 | todo |
-| [P33](phases/p33-infolists.md) | Infolists and View entries | M3 | P22, R4 | todo |
+| [P33](phases/p33-infolists.md) | Infolists and View entries | M3 | P22, R4 | done |
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3 | R2, R4 | todo |
 | [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3 | R2 | done |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4 | M3 | todo |

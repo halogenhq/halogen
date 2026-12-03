@@ -1,29 +1,47 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
-use halogen::entries::TextEntry;
+use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::form::{
-    Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
-    Toggle, field,
+    Breakpoints, Checkbox, DateTimePicker, FileUpload, Form, Grid, Hidden, Operation, Radio, Section, Select,
+    TextInput, Textarea, Toggle, field,
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    Breakpoint, FilterValue, FiltersLayout, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn,
+    Breakpoint, FilterValue, FiltersLayout, IconColumn, ImageColumn, QueryFilter, SelectFilter, Table, TernaryFilter,
+    TextColumn,
 };
-use halogen::{Color, Icon};
+use halogen::{Badge, Color, Icon};
 use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
 
 use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
 use crate::admin::relation_managers::TagsRelationManager;
 use crate::jobs::NotePostSaved;
-use crate::models::{Category, Post, PostPolicy, Tag, User};
+use crate::models::{Category, Comment, Post, PostPolicy, Tag, User};
 
 /// The most drafts one user may hold. A create past it halts with a toast.
 pub const MAX_DRAFTS: u64 = 20;
 
 pub const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
 
-#[halogen::resource(model = Post, policy = PostPolicy, view = true, navigation_icon = Icon::Newspaper, record_title_attribute = "title")]
+#[halogen::resource(
+    model = Post,
+    policy = PostPolicy,
+    view = true,
+    navigation_icon = Icon::Newspaper,
+    navigation_group = "Content",
+    navigation_sort = 1,
+    record_title_attribute = "title"
+)]
 impl PostResource {
+    /// The drafts that the user may see, which the sidebar counts after the page loads.
+    async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+        let drafts = Self::query(Post::query(), user)
+            .filter(Post::published.eq(false))
+            .count()
+            .await?;
+        Ok((drafts > 0).then(|| Badge::new(drafts).color(Color::Warning)))
+    }
+
     /// Authors reach only their own posts: anyone else's is a 404 to them.
     fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
         query.when(user.is_author(), |query| query.filter(Post::user_id.eq(user.id)))
@@ -159,17 +177,85 @@ impl PostResource {
             .label("Words")
             .hidden_on(Operation::Create),
         ))
-        .components((Grid::new()
-            .columns(Breakpoints {
-                md: Some(2),
-                ..Breakpoints::default()
-            })
-            .schema((
-                Select::relationship(Post::category_id, Category::name).label("Category"),
-                Select::new(Post::subcategory_id)
-                    .label("Subcategory")
-                    .options_from(Post::category_id, subcategories),
-            )),))
+        .components((
+            Grid::new()
+                .columns(Breakpoints {
+                    md: Some(2),
+                    ..Breakpoints::default()
+                })
+                .schema((
+                    Select::relationship(Post::category_id, Category::name).label("Category"),
+                    Select::new(Post::subcategory_id)
+                        .label("Subcategory")
+                        .options_from(Post::category_id, subcategories),
+                )),
+            // The `local` disk is private: the previews use signed URLs that expire.
+            FileUpload::new(Post::cover)
+                .image()
+                .disk("local")
+                .directory("covers")
+                .max_size_kb(2_048)
+                .column_span_full(),
+        ))
+    }
+
+    /// The View page shows the post rather than its form: its author and tags through their
+    /// relations, its status as a badge and its dates in the reader's time zone. Its activity, counted
+    /// from the body, and its comments load once their section shows.
+    fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
+        infolist.components((
+            TextEntry::new(Post::title).column_span_full(),
+            TextEntry::relationship(Post::user, User::name).label("Author"),
+            TextEntry::new(Post::status)
+                .badge()
+                .labels(STATUSES)
+                .colors([("review", Color::Warning), ("published", Color::Success)]),
+            TextEntry::relationship(Post::tags, Tag::name)
+                .label("Tags")
+                .badge()
+                .placeholder("No tags"),
+            IconEntry::new(Post::published).boolean(),
+            TextEntry::new(Post::canonical_url)
+                .label("Canonical URL")
+                .placeholder("Written here")
+                .url(|post: &Post| post.canonical_url.clone())
+                .open_url_in_new_tab()
+                .copyable(),
+            TextEntry::new(Post::body).placeholder("No body yet").column_span_full(),
+            // The `local` disk is private: the cover shows by a signed URL that expires.
+            ImageEntry::new(Post::cover)
+                .alt("Cover")
+                .disk("local")
+                .placeholder("No cover")
+                .column_span_full(),
+            Section::new("Publishing").schema((
+                TextEntry::new(Post::published_at)
+                    .date_time()
+                    .placeholder("Not published"),
+                TextEntry::new(Post::expires_on).date().placeholder("Never"),
+                TextEntry::new(Post::reading_time)
+                    .numeric(0)
+                    .suffix(" min")
+                    .placeholder("Not timed"),
+            )),
+            Section::new("Activity").lazy().collapsible().schema((
+                TextEntry::new(Post::created_at).label("Created").since(),
+                TextEntry::new(Post::updated_at).label("Updated").date_time(),
+                TextEntry::state("word_count", |post: &Post| {
+                    post.body.as_deref().unwrap_or_default().split_whitespace().count()
+                })
+                .label("Words")
+                .tooltip("Counted from the body"),
+                RepeatableEntry::relationship(Post::comments)
+                    .label("Comments")
+                    .placeholder("No comments yet")
+                    .schema((
+                        TextEntry::new(Comment::body).hidden_label().column_span_full(),
+                        TextEntry::new(Comment::created_at).label("Written").since(),
+                    ))
+                    .column_span_full(),
+            )),
+        ))
     }
 
     /// The policy sees a post as it was before the write, so it can't stop a user from writing
@@ -214,6 +300,7 @@ impl PostResource {
                     .sortable()
                     .searchable(),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),
+                ImageColumn::new(Post::cover).alt("Cover").disk("local").size(32),
             ))
             .filters((
                 TernaryFilter::new(Post::published),
