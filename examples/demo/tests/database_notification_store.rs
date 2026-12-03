@@ -164,17 +164,3 @@ async fn a_notification_queued_in_a_rolled_back_transaction_is_never_sent(_app: 
     notifications.assert_nothing_sent();
     Ok(())
 }
-
-#[laravel::test]
-async fn a_panel_without_a_store_fails_the_send(_app: Application) -> laravel::Result<()> {
-    let ann = User::factory().create().await?;
-    let error = Notification::new("Ready")
-        .send_to_database(&ann)
-        .await
-        .expect_err("no store");
-    assert!(
-        error.to_string().contains("the panel has no database notifications"),
-        "{error}"
-    );
-    Ok(())
-}

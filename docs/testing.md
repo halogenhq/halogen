@@ -385,6 +385,37 @@ assert_write_event::<RecordUpdated>(&events, |event| {
 
 Inside the panel's transaction, the fake records an event when the transaction commits, so a write that a hook rolled back records none.
 
+## Database notifications
+
+A notification sent with `send_to_database`, or a host notification with a `#[via(halogen::Database)]` method, goes through laravel-rust's notification channels, so its fake records it instead of storing it. Assert on what it would store with `assert_database_notification_sent`, typed by the notification sent, and on who got none with `assert_database_notification_not_sent`:
+
+```rust
+use halogen::Notification;
+use laravel::notification;
+
+let notifications = notification::fake();
+app.halogen()
+    .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
+    .acting_as(&author)
+    .await
+    .assert_redirect();
+notifications
+    .assert_database_notification_sent::<Notification>(&author, |notification| notification.title == "Published")
+    .assert_database_notification_not_sent::<Notification>(&reader);
+```
+
+The closure gets the `halogen::schema::Notification` that the user's notifications would show: its `title`, `body`, `status`, `icon` and `actions`. A notification queued with `notification::to(&users).queue(..)` counts as soon as the transaction around it commits, and one queued in a transaction that rolls back never does.
+
+Without the fake, the notification lands in the user's drawer. Every page carries the unread count as `unreadDatabaseNotificationsCount`, and the drawer asks for the list alone:
+
+```rust
+let page = app.get("/admin").acting_as(&author).await.assert_halogen();
+page.equals("unreadDatabaseNotificationsCount", 1)
+    .reload_only(&["databaseNotifications"])
+    .await
+    .equals("databaseNotifications.data.0.notification.title", "Published");
+```
+
 ## Stale saves
 
 The edit page's record carries its version, `record.version`, which `FormData::version` sends back. An update that sends a version the record has moved past writes nothing and goes back with a `conflict` flash:
@@ -438,4 +469,4 @@ app.halogen()
 
 `assert_halogen()` returns an `AssertableHalogenPage`, whose assertions are listed in [Asserting on pages](#asserting-on-pages).
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`) and `SubmitsHalogenForms` (`request.submitted_from(page)`). The prelude also brings `FormData` and `assert_write_event`.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`) and `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake). The prelude also brings `FormData` and `assert_write_event`.

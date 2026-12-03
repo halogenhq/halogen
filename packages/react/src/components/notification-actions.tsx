@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { cn } from 'cn';
+import type { MouseEvent } from 'react';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { textColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
@@ -22,8 +23,11 @@ type NotificationActionsProps = {
     actions: Action[];
     /** The panel's path: an action's URL into the panel is an Inertia visit, any other a plain link. */
     panelPath?: string;
-    /** Runs when the user picks an action, before its URL opens, such as to close the toast. */
-    onAction?: (action: Action) => void;
+    /**
+     * Runs when the user picks an action, before its URL opens, such as to close the toast. Preventing the click's
+     * default keeps the URL from opening.
+     */
+    onAction?: (action: Action, event: MouseEvent) => void;
 };
 
 /**
@@ -54,7 +58,7 @@ function NotificationAction({
         className: cn(view === 'link' && 'h-auto px-0', view !== 'button' && action.color && textColor(action.color)),
         'aria-label': view === 'iconButton' ? action.label : undefined,
         title: action.tooltip ?? (view === 'iconButton' ? action.label : undefined),
-        onClick: () => onAction?.(action),
+        onClick: (event: MouseEvent) => onAction?.(action, event),
     } as const;
     const content = (
         <>

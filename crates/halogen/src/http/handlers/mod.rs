@@ -2,6 +2,7 @@ pub mod action_runs;
 pub mod auth;
 pub mod bulk_action_runs;
 pub mod dashboard;
+pub mod database_notifications;
 pub mod field_options;
 pub mod filter_options;
 pub mod page_action_runs;

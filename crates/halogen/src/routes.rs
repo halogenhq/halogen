@@ -8,8 +8,8 @@ use laravel::session::StartSession;
 use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::{
-    action_runs, auth, bulk_action_runs, dashboard, field_options, filter_options, passwords, relation_managers,
-    resources, uploads,
+    action_runs, auth, bulk_action_runs, dashboard, database_notifications, field_options, filter_options, passwords,
+    relation_managers, resources, uploads,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
@@ -41,6 +41,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let pages = panel.pages.clone();
     let (password_reset, verification, has_profile) =
         (panel.password_reset, panel.verification, panel.profile.is_some());
+    let has_database_notifications = panel.database_notifications.is_some();
     let verified = RequireVerifiedEmail(panel.clone());
 
     route
@@ -71,6 +72,12 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route.post("/uploads", uploads::store::<U>);
                 if has_profile {
                     route.put("/password", passwords::update::<U>);
+                }
+                if has_database_notifications {
+                    route.patch("/database-notifications", database_notifications::all::update::<U>);
+                    route.delete("/database-notifications", database_notifications::all::destroy::<U>);
+                    route.patch("/database-notifications/{id}", database_notifications::update::<U>);
+                    route.delete("/database-notifications/{id}", database_notifications::destroy::<U>);
                 }
                 // A page's fixed path beats the resources' `/{resource}`, whose slugs the panel keeps apart.
                 for page in &pages {

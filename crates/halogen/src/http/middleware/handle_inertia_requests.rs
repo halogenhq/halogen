@@ -5,6 +5,7 @@ use laravel::inertia::{self, Config, Props, RootPage, props};
 use laravel::view::Html;
 use serde_json::{Value, json};
 
+use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::http::middleware::is_dark;
 use crate::{Panel, i18n, navigation, schema};
@@ -53,6 +54,16 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
             asset_modules: self.0.asset_modules.iter().map(|&url| url.into()).collect(),
+            database_notifications: self
+                .0
+                .database_notifications
+                .as_ref()
+                .map(|_| schema::DatabaseNotifications {
+                    polling_interval: self
+                        .0
+                        .database_notifications_polling_interval
+                        .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
+                }),
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.
@@ -60,16 +71,20 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             let panel = self.0.clone();
             inertia::optional(async move || navigation::badges(&panel, &user).await)
         });
-        let user = user.as_ref().map(|user| self.panel_user(user)).transpose()?;
-        let props = props! {
+        let notifications = self.0.database_notifications.clone().zip(user.clone());
+        let panel_user = user.as_ref().map(|user| self.panel_user(user)).transpose()?;
+        let mut props = props! {
             panel,
             translations => inertia::lazy(async move || translator.catalog(&catalog_locale)).once_as(catalog_key),
-            auth => json!({ "user": user }),
+            auth => json!({ "user": panel_user }),
         };
-        Ok(match badges {
-            Some(badges) => props.with("navigationBadges", badges),
-            None => props,
-        })
+        if let Some(badges) = badges {
+            props = props.with("navigationBadges", badges);
+        }
+        if let Some((store, user)) = notifications {
+            props = database_notifications(props, store, user);
+        }
+        Ok(props)
     }
 
     fn configure(&self, config: Config) -> Config {
@@ -106,4 +121,25 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
             avatar_url,
         })
     }
+}
+
+/// The notifications that the drawer pages through, as Filament's `DatabaseNotifications` does.
+const NOTIFICATIONS_PER_PAGE: u64 = 20;
+/// The query parameter of the drawer's cursor, apart from the page's own.
+const NOTIFICATIONS_CURSOR: &str = "notifications";
+
+/// Adds the user's unread count, which every full visit carries and a partial reload only when it
+/// asks, and their notifications, which only the drawer asks for, a page at a time.
+fn database_notifications<U: PanelUser>(props: Props, store: Arc<dyn UserNotifications<U>>, user: U) -> Props {
+    let (count_store, count_user) = (Arc::clone(&store), user.clone());
+    props
+        .with(
+            "unreadDatabaseNotificationsCount",
+            inertia::lazy(async move || count_store.unread_count(&count_user).await),
+        )
+        .with(
+            "databaseNotifications",
+            inertia::scroll_with(async move || store.page(&user, NOTIFICATIONS_PER_PAGE, NOTIFICATIONS_CURSOR).await)
+                .optional(),
+        )
 }
