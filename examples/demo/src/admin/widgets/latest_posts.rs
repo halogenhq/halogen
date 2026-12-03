@@ -5,7 +5,8 @@ use crate::admin::dashboard::DashboardFilters;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, User};
 
-/// The newest posts, in the post resource's own table, of the filters' status.
+/// The newest posts, in the post resource's own table, of the filters' status, and only the
+/// published ones when the filters say so.
 pub struct LatestPosts;
 
 impl Widget for LatestPosts {
@@ -16,10 +17,14 @@ impl Widget for LatestPosts {
     const HEADING: Option<&'static str> = Some("Latest posts");
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<TableWidget<PostResource>> {
-        let table = TableWidget::new().default_sort(Post::created_at, SortDirection::Desc);
-        Ok(match &context.filters().status {
-            Some(status) => table.filter("status", [status.as_str()]),
-            None => table,
-        })
+        let filters = context.filters();
+        let mut table = TableWidget::new().default_sort(Post::created_at, SortDirection::Desc);
+        if let Some(status) = &filters.status {
+            table = table.filter("status", [status.as_str()]);
+        }
+        if filters.published_only {
+            table = table.filter("published", "true");
+        }
+        Ok(table)
     }
 }

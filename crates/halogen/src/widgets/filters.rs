@@ -1,6 +1,7 @@
 //! The dashboard's filters: a struct that derives [`Input`], whose form the dashboard shows above its
 //! widgets, and which the query string carries as `filters[from]=2026-11-01&filters[status][]=paid`
-//! (D12). Every request validates them with the form's fields' rules before any widget reads them.
+//! (D12). Every request reads each value as its field's type takes it, and validates them with the
+//! form's fields' rules before any widget reads them.
 
 use std::collections::BTreeMap;
 
@@ -31,7 +32,7 @@ pub(crate) async fn validate<F: Input, U: Send + Sync + 'static>(
     user: &U,
     query_string: &str,
 ) -> laravel::Result<Filters<F>> {
-    let input = input(query_string);
+    let input = F::from_query(input(query_string));
     match decode(form, user, input.clone()).await {
         Ok((filters, values)) => Ok(Filters {
             filters,

@@ -40,6 +40,13 @@ pub trait FormValue: Send + 'static {
     /// The JSON that a form sends for `input`, which [`decode`](Self::decode) reads back. Tests send
     /// it through [`FormData`](crate::testing::FormData).
     fn encode(input: Self::Input) -> Value;
+
+    /// `value` as the form sends it, from a query string, whose values are all text, such as the
+    /// dashboard's filters: `"true"` for a boolean, `"5"` for a number, and a single value for a list.
+    /// Text that isn't one is left for [`decode`](Self::decode) to reject.
+    fn from_query(value: Value) -> Value {
+        value
+    }
 }
 
 /// A column type that holds a list: a JSON column such as `Json<Vec<String>>`, or a `Vec`, or an
@@ -78,6 +85,14 @@ impl FormValue for bool {
     fn encode(input: bool) -> Value {
         Value::Bool(input)
     }
+
+    fn from_query(value: Value) -> Value {
+        match value.as_str() {
+            Some("true" | "1") => Value::Bool(true),
+            Some("false" | "0") => Value::Bool(false),
+            _ => value,
+        }
+    }
 }
 
 impl FormValue for Timestamp {
@@ -108,6 +123,13 @@ macro_rules! numbers {
             fn encode(input: $ty) -> Value {
                 input.into()
             }
+
+            fn from_query(value: Value) -> Value {
+                match Self::decode(value.clone()) {
+                    Some(number) if value.is_string() => number.into(),
+                    _ => value,
+                }
+            }
         })*
     };
 }
@@ -130,6 +152,13 @@ macro_rules! floats {
 
             fn encode(input: $ty) -> Value {
                 input.into()
+            }
+
+            fn from_query(value: Value) -> Value {
+                match Self::decode(value.clone()) {
+                    Some(number) if value.is_string() => number.into(),
+                    _ => value,
+                }
             }
         })*
     };
@@ -260,6 +289,14 @@ impl<T: FormValue> FormValue for Option<T> {
     fn encode(input: Self::Input) -> Value {
         input.map_or(Value::Null, T::encode)
     }
+
+    /// An empty value, as a query string carries `null`, clears it.
+    fn from_query(value: Value) -> Value {
+        match value {
+            Value::String(text) if text.is_empty() => Value::Null,
+            value => T::from_query(value),
+        }
+    }
 }
 
 /// A list sent as a JSON array, each item decoded as `T`.
@@ -278,6 +315,15 @@ impl<T: FormValue> FormValue for Vec<T> {
     fn encode(input: Self::Input) -> Value {
         Value::Array(input.into_iter().map(T::encode).collect())
     }
+
+    /// A query string carries a list as `name[]=a&name[]=b`, and a single value as `name=a`.
+    fn from_query(value: Value) -> Value {
+        match value {
+            Value::Array(items) => Value::Array(items.into_iter().map(T::from_query).collect()),
+            Value::Null => Value::Null,
+            item => Value::Array(vec![T::from_query(item)]),
+        }
+    }
 }
 
 /// A JSON column that holds a list, as laravel-rust stores one.
@@ -292,6 +338,10 @@ impl<T: FormValue> FormValue for Json<Vec<T>> {
 
     fn encode(input: Self::Input) -> Value {
         Vec::<T>::encode(input.0)
+    }
+
+    fn from_query(value: Value) -> Value {
+        Vec::<T>::from_query(value)
     }
 }
 
@@ -539,6 +589,51 @@ mod tests {
         let error = form.finish().unwrap_err();
         assert_eq!(error.status(), laravel::http::StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(error.to_string(), "The title field is invalid.");
+    }
+
+    /// `input` through a query string: the text that a form's JSON value becomes, read back.
+    fn through_query<T: FormValue>(input: T::Input) -> Option<T::Input> {
+        fn text(value: Value) -> Value {
+            match value {
+                Value::Array(items) => Value::Array(items.into_iter().map(text).collect()),
+                Value::Null => Value::String(String::new()),
+                Value::String(text) => Value::String(text),
+                value => Value::String(value.to_string()),
+            }
+        }
+        T::decode(T::from_query(text(T::encode(input))))
+    }
+
+    #[test]
+    fn values_round_trip_through_a_query_string() {
+        assert_eq!(through_query::<bool>(true), Some(true));
+        assert_eq!(through_query::<bool>(false), Some(false));
+        assert_eq!(through_query::<Option<bool>>(Some(false)), Some(Some(false)));
+        assert_eq!(through_query::<Option<bool>>(None), Some(None));
+        assert_eq!(through_query::<i64>(-42), Some(-42));
+        assert_eq!(through_query::<f64>(2.5), Some(2.5));
+        assert_eq!(through_query::<Option<i32>>(Some(7)), Some(Some(7)));
+        assert_eq!(through_query::<String>("true".into()).as_deref(), Some("true"));
+        assert_eq!(through_query::<Vec<i64>>(vec![1, 2]), Some(vec![1, 2]));
+        assert_eq!(
+            through_query::<Json<Vec<String>>>(Json(vec!["paid".into()])).map(|list| list.0),
+            Some(vec!["paid".to_owned()])
+        );
+    }
+
+    #[test]
+    fn query_text_reads_as_the_type_takes_it() {
+        assert_eq!(bool::from_query(json!("1")), json!(true));
+        assert_eq!(bool::from_query(json!("0")), json!(false));
+        assert_eq!(bool::from_query(json!("yes")), json!("yes"));
+        assert_eq!(i64::from_query(json!(" 5 ")), json!(5));
+        assert_eq!(i64::from_query(json!("five")), json!("five"));
+        assert_eq!(f64::from_query(json!("NaN")), json!("NaN"));
+        assert_eq!(String::from_query(json!("5")), json!("5"));
+        assert_eq!(Option::<String>::from_query(json!("")), Value::Null);
+        // A single value of a list, such as `filters[status]=paid` written by hand.
+        assert_eq!(Vec::<String>::from_query(json!("paid")), json!(["paid"]));
+        assert_eq!(Vec::<bool>::from_query(json!(["true", "false"])), json!([true, false]));
     }
 
     #[test]
