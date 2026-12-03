@@ -1,124 +1,129 @@
-// E2E for the list's states: the Announcements tabs with their badge, the list query that the
-// browser remembers across an edit, the Comments empty states, its post filter that searches the
-// server, and a poll that keeps the selection.
+// E2E for the list's states on the Comments moderation queue: its tabs with their badges, the list query that the
+// browser remembers across an edit, the Spam tab's badge, which falls as a moderator approves what it held, the post
+// filter that searches the server and shows a chip, and a poll that keeps the selection.
 //
-// Start the demo on a free port >= 8001 over a database after `migrate:fresh --seed` and
-// `examples/demo/e2e/list-states.sql`, then run:
+// Start the demo on a free port >= 8001 over a database after `migrate:fresh --seed`, whose queue holds 40 pending,
+// 100 approved and 10 spam comments, each post's comments in one state, then run:
 //
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core BASE_URL=http://127.0.0.1:8001 \
 //     node examples/demo/e2e/list-states.mjs
 //
-// playwright-core is not a dependency of the repo: install it in a scratch directory. The script
-// uses the Chromium in Playwright's cache unless CHROMIUM names an executable. It renames an
-// announcement and deletes no record.
-import { readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+// See `support.mjs` for the browser. It files two comments from readers named for the run as spam, then approves
+// them, and saves a seeded comment unchanged.
+import { base, check, checkNoErrors, launch, logIn, run, watch } from './support.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
-const base = process.env.BASE_URL ?? 'http://127.0.0.1:8001';
-
-function chromiumPath() {
-    if (process.env.CHROMIUM) return process.env.CHROMIUM;
-    const cache = join(homedir(), 'Library/Caches/ms-playwright');
-    const dir = readdirSync(cache).find((name) => /^chromium-\d+$/.test(name));
-    if (!dir) throw new Error(`No Chromium in ${cache}; set CHROMIUM`);
-    return process.platform === 'darwin'
-        ? join(cache, dir, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')
-        : join(cache, dir, 'chrome-linux64/chrome');
-}
-
-function check(condition, message) {
-    if (!condition) throw new Error(`Failed: ${message}`);
-    console.log(`ok - ${message}`);
-}
-
-const browser = await chromium.launch({ executablePath: chromiumPath() });
-const page = await browser.newPage();
-await page.clock.install();
+const browser = await launch();
 const errors = [];
-page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-page.on('pageerror', (error) => errors.push(error.message));
+const page = watch(await browser.newPage(), errors);
+await page.clock.install();
 
 const sidebarLink = (name) => page.locator('[data-slot="sidebar"]').getByRole('link', { name, exact: true });
-const rows = () => page.locator('tbody tr[data-record-row]');
-const titles = () => rows().locator('td:nth-child(2)').allInnerTexts();
+const rows = () => page.getByRole('table', { name: 'Comments' }).locator('tbody tr[data-record-row]');
+const authors = () => rows().locator('td:nth-child(2)').allInnerTexts();
+/** The number of records that the pagination counts. */
+const total = async () => Number((await page.getByText(/^Showing 1 to \d+ of \d+ results?/).innerText()).match(/of (\d+)/)[1]);
+/** The number on the Spam tab's badge. */
+const spam = async () => Number((await page.getByRole('tab', { name: /^Spam \d+$/ }).innerText()).match(/\d+/)[0]);
+
+/** Files a comment from `name` on a seeded post as spam. */
+async function fileSpam(name) {
+    await page.goto(`${base}/admin/comments/create`);
+    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
+    await page.getByLabel('Author name', { exact: true }).fill(name);
+    await page.getByLabel('Author email', { exact: true }).fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
+    await page.getByLabel('Body', { exact: true }).fill('Cheap followers, fast delivery.');
+    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+    await page.getByRole('option', { name: 'Spam', exact: true }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+}
 
 try {
-    await page.goto(`${base}/admin/login`);
-    await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByLabel('Password').fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL(`${base}/admin`);
+    await logIn(page);
 
-    // The tabs, with the pinned count that arrives after the page.
-    await sidebarLink('Announcements').click();
-    await page.waitForURL(`${base}/admin/announcements`);
-    const pinnedTab = page.getByRole('tab', { name: /Pinned/ });
-    await pinnedTab.getByText('25').waitFor();
+    // The tabs: the first one opens, and the queues that need a moderator count their comments.
+    await sidebarLink('Comments').click();
+    await page.waitForURL(`${base}/admin/comments`);
+    const pendingTab = page.getByRole('tab', { name: /^Pending \d+$/, selected: true });
+    await pendingTab.waitFor();
+    const pending = Number((await pendingTab.innerText()).match(/\d+/)[0]);
+    check(pending === (await total()), `the open Pending tab counts its ${pending} comments in its badge`);
     check(
-        (await page.getByRole('tab', { name: 'All', selected: true }).count()) === 1,
-        'the first tab is open, and the Pinned tab counts its 25 announcements',
+        (await page.getByRole('tab', { name: 'Approved', exact: true }).count()) === 1 &&
+            (await page.getByRole('tab', { name: /^Spam \d+$/ }).count()) === 1,
+        'the Approved tab has no badge, and the Spam tab counts its comments',
     );
-    await pinnedTab.click();
-    await page.waitForURL(/tab=pinned/);
-    await page.getByText('Showing 1 to 10 of 25 results').waitFor();
-    check(true, 'the Pinned tab keeps the 25 pinned announcements');
 
-    // Page 3 of the pinned ones, searched: an edit and a save, then back to the list by the sidebar.
-    await page.getByLabel('Search').fill('Notice');
-    await page.waitForURL(/search=Notice/);
+    // Page 2 of the approved comments, searched: an edit and a save, then back to the list by the sidebar.
+    await page.getByRole('tab', { name: 'Approved', exact: true }).click();
+    await page.waitForURL(/tab=approved/);
+    await page.getByLabel('Search').fill('team');
+    await page.waitForURL(/search=team/);
     await page.getByRole('button', { name: 'Next' }).click();
     await page.waitForURL(/page=2/);
-    await page.getByRole('button', { name: 'Next' }).click();
-    await page.waitForURL(/page=3/);
     const listUrl = page.url();
-    const [first] = await titles();
-    await rows().first().getByRole('link').first().click();
-    await page.waitForURL(/\/admin\/announcements\/\d+\/edit$/);
-    await page.getByLabel('Title', { exact: true }).fill(`${first} (edited)`);
+    const before = await authors();
+    await rows().first().getByRole('button', { name: 'Open actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
     await page.getByRole('button', { name: 'Save changes' }).click();
     await page.getByText('Saved.').waitFor();
-    await sidebarLink('Announcements').click();
-    await page.waitForURL((url) => url.search.includes('page=3'));
+    await sidebarLink('Comments').click();
+    await page.waitForURL((url) => url.search.includes('page=2'));
     const returned = new URL(page.url());
     check(
-        returned.searchParams.get('tab') === 'pinned' &&
-            returned.searchParams.get('search') === 'Notice' &&
-            returned.searchParams.get('page') === '3',
-        `the list returns to page 3 of the pinned tab, searched: ${returned.search} (was ${new URL(listUrl).search})`,
+        returned.searchParams.get('tab') === 'approved' &&
+            returned.searchParams.get('search') === 'team' &&
+            returned.searchParams.get('page') === '2',
+        `the list returns to page 2 of the approved tab, searched: ${returned.search} (was ${new URL(listUrl).search})`,
     );
-    await page.getByRole('cell', { name: `${first} (edited)` }).waitFor();
-    check(true, 'the returned page shows the saved announcement');
+    await rows().first().waitFor();
+    check(JSON.stringify(await authors()) === JSON.stringify(before), 'the returned page shows the same comments');
 
     // An empty search: nothing matches, and Reset clears the search.
-    await page.getByLabel('Search').fill('No such notice');
-    await page.getByText('No announcements match').waitFor();
+    await page.getByLabel('Search').fill('No such phrase');
+    await page.getByText('No comments match').waitFor();
     await page.getByRole('button', { name: 'Reset' }).click();
     await page.waitForURL((url) => !url.search.includes('search='));
     check((await page.getByLabel('Search').inputValue()) === '', 'Reset clears the search and the input');
 
-    // The Comments post filter searches the posts on the server, and shows a chip.
-    await sidebarLink('Comments').click();
-    await page.waitForURL(`${base}/admin/comments`);
-    check((await rows().count()) === 3, 'the comments list shows the three comments');
+    // The Spam tab's badge counts what it holds, and falls as a moderator approves it.
+    const seededSpam = await spam();
+    await fileSpam(`Spammer one ${run}`);
+    await fileSpam(`Spammer two ${run}`);
+    await page.goto(`${base}/admin/comments?tab=spam&search=${run}`);
+    await rows().first().waitFor();
+    check((await spam()) === seededSpam + 2 && (await rows().count()) === 2, 'the Spam badge counts the new spam');
+    await page.getByRole('checkbox', { name: 'Select page' }).click();
+    await page.getByRole('button', { name: 'Bulk actions' }).click();
+    await page.getByRole('menuitem', { name: 'Approve' }).click();
+    await page.getByText('Approve: done for 2.', { exact: true }).waitFor();
+    await page.getByText('No comments match').waitFor();
+    check(true, 'the approved comments leave the Spam tab');
+    await page.getByRole('tab', { name: `Spam ${seededSpam}`, exact: true }).waitFor();
+    check(true, 'the Spam badge falls with them');
+
+    // The post filter searches the posts on the server, and shows a chip.
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await page.waitForURL((url) => !url.search.includes('search='));
+    await page.getByRole('tab', { name: /^Pending/ }).click();
+    await page.waitForURL(/tab=pending/);
     await page.getByRole('combobox', { name: 'Post' }).click();
-    // The first option, All, comes with the page; the posts come from the server.
-    const option = page.getByRole('option').nth(1);
+    await page.keyboard.type('Rust 1.92 in');
+    const option = page.getByRole('option', { name: 'Rust 1.92 in practice', exact: true });
     await option.waitFor();
-    const post = await option.innerText();
     await option.click();
     await page.waitForURL(/filter%5Bpost%5D=\d+|filter\[post\]=\d+/);
-    await page.getByText(`Post: ${post}`).first().waitFor();
-    check((await rows().count()) === 1, `the post filter keeps the comment on "${post}"`);
-    const chip = page.getByRole('button', { name: `Remove Post: ${post}` });
+    await page.getByText('Post: Rust 1.92 in practice').first().waitFor();
+    await page.getByText(/^Showing 1 to 5 of 5 results/).waitFor();
+    check(true, 'the post filter keeps the five pending comments on the post');
+    const chip = page.getByRole('button', { name: 'Remove Post: Rust 1.92 in practice' });
     check((await chip.count()) === 1, 'the active filter shows a chip that removes it');
     await chip.click();
     await page.waitForURL((url) => !/filter%5Bpost%5D|filter\[post\]/.test(url.search));
-    await rows().nth(2).waitFor();
-    check(true, 'removing the chip shows every comment again');
+    await page.getByText(`of ${pending} results`).waitFor();
+    check(true, 'removing the chip shows every pending comment again');
 
     // A poll reloads the records and keeps the selection.
     const row = rows().first().getByRole('checkbox', { name: 'Select row' });
@@ -134,7 +139,7 @@ try {
     check(await row.isChecked(), 'the poll keeps the selected row selected');
     check((await page.getByText('1 selected').count()) === 1, 'the selection still counts one row');
 
-    check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+    checkNoErrors(errors);
 } finally {
     await browser.close();
 }

@@ -1,4 +1,4 @@
-// E2E for field conditions on the demo Post form: `published_at` shows only while `published` is
+// E2E for field conditions on the Post form: `published_at` shows only while `published` is
 // on, toggling it sends no request, a hidden field submits nothing, the form store submits JSON values, and a
 // server error keeps the user's input and is linked to its field.
 //
@@ -7,45 +7,20 @@
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core BASE_URL=http://127.0.0.1:8001 \
 //     node examples/demo/e2e/reactivity.mjs
 //
-// playwright-core is not a dependency of the repo: install it in a scratch directory. The script
-// uses the Chromium in Playwright's cache unless CHROMIUM names an executable. It creates two posts.
-import { readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+// See `support.mjs` for the browser. It creates a draft and a published post, named for the run.
+import { base, check, checkNoErrors, launch, logIn, run, watch } from './support.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
-const base = process.env.BASE_URL ?? 'http://127.0.0.1:8001';
-
-function chromiumPath() {
-    if (process.env.CHROMIUM) return process.env.CHROMIUM;
-    const cache = join(homedir(), 'Library/Caches/ms-playwright');
-    const dir = readdirSync(cache).find((name) => /^chromium-\d+$/.test(name));
-    if (!dir) throw new Error(`No Chromium in ${cache}; set CHROMIUM`);
-    return process.platform === 'darwin'
-        ? join(cache, dir, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')
-        : join(cache, dir, 'chrome-linux64/chrome');
-}
-
-function check(condition, message) {
-    if (!condition) throw new Error(`Failed: ${message}`);
-    console.log(`ok - ${message}`);
-}
-
-const browser = await chromium.launch({ executablePath: chromiumPath() });
-const page = await browser.newPage();
+const browser = await launch();
 const errors = [];
+const page = watch(await browser.newPage(), errors);
 const viteRequests = [];
 let requests = null;
-page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-page.on('pageerror', (error) => errors.push(error.message));
 page.on('request', (request) => {
     if (/:517\d\//.test(request.url())) viteRequests.push(request.url());
     requests?.push(`${request.method()} ${request.url()}`);
 });
 
-// The form's only switch: the Toggle for `published`.
+// The form's only switch: the Toggle for `published`, in the Publishing section.
 const published = () => page.locator('form').getByRole('switch');
 const publishedAt = () => page.getByLabel('Published at', { exact: true });
 
@@ -54,7 +29,7 @@ async function startPost(title) {
     await page.goto(`${base}/admin/posts/create`);
     await page.getByLabel('Title', { exact: true }).waitFor();
     await page.getByRole('combobox', { name: 'Author' }).click();
-    await page.getByRole('option', { name: 'Test User', exact: true }).click();
+    await page.getByRole('option', { name: 'Linh Tran', exact: true }).click();
     await page.getByLabel('Title', { exact: true }).fill(title);
 }
 
@@ -75,14 +50,10 @@ async function submit() {
 }
 
 try {
-    await page.goto(`${base}/admin/login`);
-    await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByLabel('Password').fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL(`${base}/admin`);
+    await logIn(page);
 
     // Toggling shows and hides the field in the browser alone.
-    await startPost('Reactive draft');
+    await startPost(`Reactive draft ${run}`);
     check(!(await publishedAt().isVisible()), 'published_at is hidden while published is off');
     requests = [];
     await published().click();
@@ -104,13 +75,14 @@ try {
     const draft = await submit();
     check(draft.published === false && !('published_at' in draft), 'a hidden published_at submits nothing');
     check(
-        draft.status === 'draft' &&
+        draft.stage === 'draft' &&
             Array.isArray(draft.tags) &&
             draft.featured === false &&
             draft.visibility === 'public' &&
+            draft.comments_enabled === true &&
             draft.reading_time === null &&
-            draft.source === 'panel' &&
-            !('created_at' in draft),
+            !('created_at' in draft) &&
+            !('word_count' in draft),
         `the store submits each field's JSON value: ${JSON.stringify(draft)}`,
     );
 
@@ -129,7 +101,7 @@ try {
     );
 
     // A shown field submits its value.
-    await startPost('Reactive post');
+    await startPost(`Reactive post ${run}`);
     await published().click();
     await publishedAt().fill('2026-12-02T10:30');
     const live = await submit();
@@ -139,7 +111,7 @@ try {
     );
 
     check(viteRequests.length === 0, 'no requests go to a Vite dev server');
-    check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+    checkNoErrors(errors);
 } finally {
     await browser.close();
 }
