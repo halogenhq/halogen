@@ -198,8 +198,31 @@ The macro takes these arguments:
 | `slug` | The plural of the model's name in kebab-case, as in `users` or `blog-posts`. It is the resource's URL segment. |
 | `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "user", "users", "Users". |
 | `navigation_icon` | None. Any [lucide icon](https://lucide.dev/icons), such as `Icon::Users` or `Icon::ShoppingCart`. |
+| `navigation_group` | None. The label of the sidebar group the resource is in, such as `"Shop"`. |
+| `navigation_sort` | None. The resource's place in its group, lowest first; the resources without one follow, in the panel's order. |
+| `navigation` | `true`. `navigation = false` leaves the resource out of the sidebar; its pages stay. |
 | `record_title_attribute` | None. The column that names a record in titles and messages, such as `name`. |
 | `without_projection` | Off. Sends the pages whole records, as the model serializes them, rather than only the attributes they show. |
+
+A resource may badge its sidebar item, such as with a count. The badge loads after the page, so counting never holds up a visit:
+
+```rust
+async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+    let drafts = Self::query(Post::query(), user).filter(Post::published.eq(false)).count().await?;
+    Ok((drafts > 0).then(|| Badge::new(drafts).color(Color::Warning)))
+}
+```
+
+The panel orders the groups and adds links of its own:
+
+```rust
+Panel::new(AdminPolicy::view_panel)
+    .navigation_groups([
+        NavigationGroup::new("Shop").icon(Icon::ShoppingCart).collapsible(),
+        NavigationGroup::new("Blog"),
+    ])
+    .navigation_item(NavigationItem::new("Reports").url("/reports").group("Shop").visible(AdminPolicy::view_reports))
+```
 
 ### Relation managers
 

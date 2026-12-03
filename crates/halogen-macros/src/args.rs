@@ -1,7 +1,7 @@
 use proc_macro2::{Span, TokenStream};
 use syn::meta::ParseNestedMeta;
 use syn::parse::Parser;
-use syn::{Expr, ExprLit, Lit, LitBool, LitStr, Path};
+use syn::{Expr, ExprLit, Lit, LitBool, LitInt, LitStr, Path};
 
 /// The arguments of `#[halogen::resource(..)]`.
 pub struct Args {
@@ -15,6 +15,12 @@ pub struct Args {
     pub navigation_label: Option<LitStr>,
     /// An `Icon`, such as `Icon::Users`.
     pub navigation_icon: Option<Expr>,
+    /// The label of the sidebar group that the resource's item is in.
+    pub navigation_group: Option<LitStr>,
+    /// The item's place in its group, an `i32`.
+    pub navigation_sort: Option<LitInt>,
+    /// Whether the sidebar has an item for the resource.
+    pub navigation: bool,
     pub record_title_attribute: Option<LitStr>,
     /// Sends the pages whole records rather than the attributes they show.
     pub without_projection: bool,
@@ -35,15 +41,17 @@ impl Args {
     pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut model, mut policy, mut user, mut version) = (None, None, None, None);
         let (mut without_projection, mut without_version_check) = (false, false);
-        let mut navigation_icon = None;
-        let mut strings: [(&str, Option<LitStr>); 5] = [
+        let (mut navigation_icon, mut navigation_sort) = (None, None);
+        let mut strings: [(&str, Option<LitStr>); 6] = [
             ("slug", None),
             ("model_label", None),
             ("plural_model_label", None),
             ("navigation_label", None),
+            ("navigation_group", None),
             ("record_title_attribute", None),
         ];
-        let mut bools: [(&str, Option<LitBool>); 2] = [("view", None), ("database_transactions", None)];
+        let mut bools: [(&str, Option<LitBool>); 3] =
+            [("view", None), ("database_transactions", None), ("navigation", None)];
 
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             let set = |slot: &mut Option<Path>, meta: &ParseNestedMeta| -> syn::Result<()> {
@@ -74,6 +82,18 @@ impl Args {
                     ));
                 }
                 navigation_icon = Some(icon);
+                return Ok(());
+            }
+            if meta.path.is_ident("navigation_sort") {
+                if navigation_sort.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                let sort: LitInt = meta
+                    .value()?
+                    .parse()
+                    .map_err(|_| meta.error("`navigation_sort` takes an `i32`, such as `navigation_sort = 2`"))?;
+                sort.base10_parse::<i32>()?;
+                navigation_sort = Some(sort);
                 return Ok(());
             }
             if meta.path.is_ident("version") {
@@ -118,8 +138,9 @@ impl Args {
             }
             Err(meta.error(
                 "unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, \
-                 `navigation_label`, `navigation_icon`, `record_title_attribute`, `without_projection`, `view`, \
-                 `database_transactions`, `version` or `without_version_check`",
+                 `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
+                 `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version` or \
+                 `without_version_check`",
             ))
         });
         parser.parse2(tokens)?;
@@ -137,9 +158,10 @@ impl Args {
             model_label,
             plural_model_label,
             navigation_label,
+            navigation_group,
             record_title_attribute,
         ] = strings.map(|(_, value)| value);
-        let [view, database_transactions] = bools.map(|(_, value)| value.map(|value| value.value));
+        let [view, database_transactions, navigation] = bools.map(|(_, value)| value.map(|value| value.value));
         Ok(Self {
             model: model.ok_or_else(|| missing("model"))?,
             policy: Some(policy.ok_or_else(|| missing("policy"))?),
@@ -149,6 +171,9 @@ impl Args {
             plural_model_label,
             navigation_label,
             navigation_icon,
+            navigation_group,
+            navigation_sort,
+            navigation: navigation.unwrap_or(true),
             record_title_attribute,
             without_projection,
             view: view.unwrap_or(false),

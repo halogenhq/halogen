@@ -2,7 +2,7 @@ pub mod actions;
 pub mod relation_managers;
 pub mod resources;
 
-use halogen::{Colors, Panel, ThemeColor};
+use halogen::{Colors, Icon, NavigationGroup, NavigationItem, Panel, ThemeColor};
 
 use crate::models::User;
 use crate::policies::AdminPolicy;
@@ -20,6 +20,17 @@ pub fn panel() -> Panel<User> {
                 .primary_foreground(ThemeColor::new("oklch(0.985 0 0)").dark("oklch(0.205 0 0)")),
         )
         .database_transactions()
+        .navigation_groups([
+            NavigationGroup::new("Content").icon(Icon::PenLine),
+            NavigationGroup::new("Community").icon(Icon::Handshake).collapsible(),
+        ])
+        .navigation_item(
+            NavigationItem::new("Website")
+                .url("/")
+                .icon(Icon::Globe)
+                .group("Community")
+                .visible(AdminPolicy::view_website),
+        )
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         // The browser's first language, such as `vi-VN`, which Halogen matches to the `vi` messages.
         .locale_using(|request, _| {

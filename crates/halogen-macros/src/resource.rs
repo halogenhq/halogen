@@ -502,6 +502,37 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         Some(icon) => quote_spanned!(icon.span()=> ::core::option::Option::Some::<::halogen::Icon>(#icon)),
         None => quote!(::core::option::Option::None),
     };
+    let navigation_group = match &args.navigation_group {
+        Some(group) => quote!(::core::option::Option::Some(#group)),
+        None => quote!(::core::option::Option::None),
+    };
+    let navigation_sort = match &args.navigation_sort {
+        Some(sort) => quote!(::core::option::Option::Some(#sort)),
+        None => quote!(::core::option::Option::None),
+    };
+    let should_register_navigation = args.navigation;
+    // The badge may count records, so it may be `async`; the sidebar loads it after the page.
+    let navigation_badge = match function("navigation_badge") {
+        Some(badge) if manager.is_some() => {
+            return Err(syn::Error::new_spanned(
+                &badge.sig.ident,
+                "a relation manager has no item in the sidebar, so it has no badge: declare `navigation_badge` in the \
+                 related model's resource",
+            ));
+        }
+        Some(badge) => {
+            let name = &badge.sig.ident;
+            let call = match badge.sig.asyncness {
+                Some(_) => quote!(#resource::#name(user).await),
+                None => quote!(#resource::#name(user)),
+            };
+            quote!(::core::option::Option::Some(::std::boxed::Box::pin(async move { #call })))
+        }
+        None => quote!({
+            let _ = user;
+            ::core::option::Option::None
+        }),
+    };
     let record_title_attribute = option(&args.record_title_attribute);
 
     // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
@@ -1633,6 +1664,25 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
                 fn navigation_icon(&self) -> ::core::option::Option<::halogen::Icon> {
                     #navigation_icon
+                }
+
+                fn navigation_group(&self) -> ::core::option::Option<&'static str> {
+                    #navigation_group
+                }
+
+                fn navigation_sort(&self) -> ::core::option::Option<i32> {
+                    #navigation_sort
+                }
+
+                fn should_register_navigation(&self) -> bool {
+                    #should_register_navigation
+                }
+
+                fn navigation_badge<'a>(
+                    &'a self,
+                    user: &'a #user,
+                ) -> ::core::option::Option<::halogen::BoxFuture<'a, ::core::option::Option<::halogen::Badge>>> {
+                    #navigation_badge
                 }
 
                 fn schema(&self) -> ::halogen::schema::Resource {

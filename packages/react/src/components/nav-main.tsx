@@ -1,19 +1,22 @@
 import { Link, usePage } from '@inertiajs/react';
-import { FileTextIcon, LayoutGridIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { badgeColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
+    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { linkCacheTags } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
-import type { NavigationItem } from '@/types';
+import type { NavigationBadge, NavigationGroup, NavigationItem } from '@/types';
 
-type NavLink = { url: string; label: string; icon: ReactNode; active: boolean };
+type NavLink = { url: string; label: string; icon: ReactNode; active: boolean; badge?: NavigationBadge };
 
 /** Whether `url` matches an item's `activePattern`, in which `*` matches any run of characters. */
 function matches(pattern: string, url: string): boolean {
@@ -25,15 +28,31 @@ function matches(pattern: string, url: string): boolean {
     return new RegExp(`^${source}$`).test(url);
 }
 
+/**
+ * The badges of the items, which load after each page: until they do, the sidebar keeps showing those of the page
+ * before.
+ */
+function useBadges(): Record<string, NavigationBadge> {
+    const loaded = usePage().props.navigationBadges;
+    const [last, setLast] = useState(loaded);
+    useEffect(() => {
+        if (loaded) setLast(loaded);
+    }, [loaded]);
+
+    return loaded ?? last ?? {};
+}
+
 export function NavMain() {
     const { url, props } = usePage();
     const { path, navigation } = props.panel;
+    const badges = useBadges();
     const t = useTranslator();
     const link = (item: NavigationItem): NavLink => ({
         url: item.url,
         label: item.label,
         icon: item.icon ? <Icon name={item.icon} /> : <FileTextIcon />,
         active: matches(item.activePattern, url),
+        badge: badges[item.url],
     });
     const dashboard: NavLink = {
         url: path,
@@ -42,33 +61,91 @@ export function NavMain() {
         active: url === path,
     };
     // The Dashboard leads the unlabelled group, which holds the items without a group.
-    const groups = [
-        {
-            label: null,
-            links: [dashboard, ...navigation.filter((group) => !group.label).flatMap((group) => group.items.map(link))],
-        },
-        ...navigation
-            .filter((group) => group.label)
-            .map((group) => ({ label: group.label, links: group.items.map(link) })),
+    const [ungrouped, grouped] = [
+        navigation.filter((group) => !group.label),
+        navigation.filter((group) => group.label),
     ];
 
-    return groups.map((group) => (
-        <SidebarGroup key={group.label ?? ''}>
-            {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
-            <SidebarMenu>
-                {group.links.map((item) => (
+    return (
+        <>
+            <SidebarGroup>
+                <NavLinks path={path} links={[dashboard, ...ungrouped.flatMap((group) => group.items.map(link))]} />
+            </SidebarGroup>
+            {grouped.map((group) => (
+                <NavGroup key={group.label} group={group}>
+                    <NavLinks path={path} links={group.items.map(link)} />
+                </NavGroup>
+            ))}
+        </>
+    );
+}
+
+/** A labelled group, which a collapsible one opens and closes from its label. */
+function NavGroup({ group, children }: { group: NavigationGroup; children: ReactNode }) {
+    const label = (
+        <>
+            {group.icon && <Icon name={group.icon} />}
+            <span>{group.label}</span>
+        </>
+    );
+    if (!group.collapsible) {
+        return (
+            <SidebarGroup>
+                <SidebarGroupLabel className="gap-2">{label}</SidebarGroupLabel>
+                {children}
+            </SidebarGroup>
+        );
+    }
+
+    return (
+        <Collapsible defaultOpen render={<SidebarGroup />}>
+            <SidebarGroupLabel
+                render={<CollapsibleTrigger />}
+                className="group/label w-full gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            >
+                {label}
+                <ChevronRightIcon className="ml-auto transition-transform group-data-panel-open/label:rotate-90" />
+            </SidebarGroupLabel>
+            <CollapsibleContent>{children}</CollapsibleContent>
+        </Collapsible>
+    );
+}
+
+/** The links of a group. One into the panel is an Inertia link, prefetched; any other, such as to another site, isn't. */
+function NavLinks({ path, links }: { path: string; links: NavLink[] }) {
+    return (
+        <SidebarMenu>
+            {links.map((item) => {
+                const badge = item.badge && `nav-badge-${item.url}`;
+                const inPanel = item.url === path || item.url.startsWith(`${path}/`);
+                const props = { href: item.url, 'aria-describedby': badge };
+                return (
                     <SidebarMenuItem key={item.url}>
                         <SidebarMenuButton
                             isActive={item.active}
                             tooltip={item.label}
-                            render={<Link href={item.url} prefetch cacheTags={linkCacheTags(path, item.url)} />}
+                            className={badge && 'pr-8'}
+                            render={
+                                inPanel ? (
+                                    <Link {...props} prefetch cacheTags={linkCacheTags(path, item.url)} />
+                                ) : (
+                                    <a {...props} />
+                                )
+                            }
                         >
                             {item.icon}
                             <span>{item.label}</span>
                         </SidebarMenuButton>
+                        {item.badge && (
+                            <SidebarMenuBadge id={badge}>
+                                <span className={`rounded-md px-1.5 ${badgeColor(item.badge.color ?? 'primary')}`}>
+                                    {item.badge.label}
+                                </span>
+                            </SidebarMenuBadge>
+                        )}
                     </SidebarMenuItem>
-                ))}
-            </SidebarMenu>
-        </SidebarGroup>
-    ));
+                );
+            })}
+        </SidebarMenu>
+    );
 }

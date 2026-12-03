@@ -28,7 +28,7 @@ pub use components::*;
 pub use expr::Expr;
 pub use flash::{Conflict, Flash};
 pub use icon::Icon;
-pub use navigation::{NavigationGroup, NavigationItem};
+pub use navigation::{NavigationBadge, NavigationGroup, NavigationItem};
 pub use notification::{Notification, Status};
 
 /// The schema version carried by every [`Resource`] as `v`.

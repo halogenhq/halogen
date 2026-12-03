@@ -57,6 +57,7 @@ fn generate() -> String {
         Panel,
         NavigationGroup,
         NavigationItem,
+        NavigationBadge,
         Icon,
         Color,
         PanelUser,

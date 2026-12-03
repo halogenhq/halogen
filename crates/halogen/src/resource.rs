@@ -15,6 +15,7 @@ use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, BulkOutcome};
 use crate::form::{Field, FieldAccess};
+use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::{self, Icon};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
@@ -50,6 +51,14 @@ pub trait Resource<U>: Send + Sync {
     fn slug(&self) -> &str;
     fn navigation_label(&self) -> &str;
     fn navigation_icon(&self) -> Option<Icon>;
+    /// The label of the sidebar group the resource's item is in, if any.
+    fn navigation_group(&self) -> Option<&'static str>;
+    /// The item's place in its group, lowest first.
+    fn navigation_sort(&self) -> Option<i32>;
+    /// Whether the sidebar has an item for the resource, which `navigation = false` leaves out.
+    fn should_register_navigation(&self) -> bool;
+    /// The badge of the resource's item for `user`, when the resource has a `navigation_badge`.
+    fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
     fn schema(&self) -> schema::Resource;
 
     /// The form of the pages as `user` may see it, and what they may do with its fields: without

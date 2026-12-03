@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::branding::{Branding, Colors};
 use crate::i18n::{self, Translator};
+use crate::navigation::{NavigationGroup, NavigationItem};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, ActionItem};
 
@@ -27,6 +28,8 @@ pub struct Panel<U> {
     pub(crate) database_transactions: bool,
     pub(crate) access: BoxAbility<U>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
+    pub(crate) navigation_groups: Vec<NavigationGroup>,
+    pub(crate) navigation_items: Vec<NavigationItem<U>>,
     pub(crate) locale: &'static str,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
@@ -52,6 +55,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             database_transactions: false,
             access: BoxAbility::new(access),
             resources: Vec::new(),
+            navigation_groups: Vec::new(),
+            navigation_items: Vec::new(),
             locale: i18n::FALLBACK,
             locale_resolver: None,
             translator: Arc::default(),
@@ -209,6 +214,27 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Orders the sidebar's groups, and gives them their icons and whether they collapse. A group that
+    /// a resource or item names but this leaves out follows these, with neither.
+    pub fn navigation_groups(mut self, groups: impl IntoIterator<Item = NavigationGroup>) -> Self {
+        self.navigation_groups = groups.into_iter().collect();
+        self
+    }
+
+    /// Adds a link to the sidebar besides the resources', such as to a page of the application.
+    ///
+    /// # Panics
+    ///
+    /// When the item has no [`url`](NavigationItem::url), so that the panel fails to boot.
+    pub fn navigation_item(mut self, item: NavigationItem<U>) -> Self {
+        assert!(
+            item.has_url(),
+            "a navigation item has no URL: give it one, as in `NavigationItem::new(\"Reports\").url(\"/reports\")`"
+        );
+        self.navigation_items.push(item);
+        self
+    }
+
     /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
         i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
@@ -332,6 +358,8 @@ impl<U> Clone for Panel<U> {
             database_transactions: self.database_transactions,
             access: self.access.clone(),
             resources: self.resources.clone(),
+            navigation_groups: self.navigation_groups.clone(),
+            navigation_items: self.navigation_items.clone(),
             locale: self.locale,
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),

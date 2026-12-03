@@ -46,10 +46,6 @@ export type NavigationItem = { label: string, url: string, icon?: Icon | null,
  */
 activePattern: string,
 /**
- * A short text, such as a count, shown beside the label.
- */
-badge?: string | null, badgeColor?: string | null,
-/**
  * The item's place in its group, lowest first. Items without one follow, in the panel's order.
  */
 sort?: number | null,
@@ -57,6 +53,16 @@ sort?: number | null,
  * Refreshes the badge as records change.
  */
 live?: Live | null, };
+
+/**
+ * A short text, such as a count, beside a navigation item's label. The badges load after the page,
+ * as the deferred prop `navigationBadges`, keyed by the items' URLs.
+ */
+export type NavigationBadge = { label: string,
+/**
+ * The badge's color, `primary` when it has none.
+ */
+color?: Color | null, };
 
 /**
  * A lucide icon, by its kebab-case name.

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Icon, Live};
+use crate::{Color, Icon, Live};
 
 /// A group of the panel's sidebar. The items without a group form one group without a label.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -33,17 +33,24 @@ pub struct NavigationItem {
     /// The item is active on the pages whose URL, path and query string, matches this pattern, in
     /// which `*` matches any run of characters: `/admin/posts*` covers the list and every page under it.
     pub active_pattern: String,
-    /// A short text, such as a count, shown beside the label.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub badge: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub badge_color: Option<String>,
     /// The item's place in its group, lowest first. Items without one follow, in the panel's order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<i32>,
     /// Refreshes the badge as records change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<Live>,
+}
+
+/// A short text, such as a count, beside a navigation item's label. The badges load after the page,
+/// as the deferred prop `navigationBadges`, keyed by the items' URLs.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct NavigationBadge {
+    pub label: String,
+    /// The badge's color, `primary` when it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
 }
 
 #[cfg(test)]
@@ -79,14 +86,12 @@ mod tests {
     }
 
     #[test]
-    fn carries_a_badge_its_color_and_its_sort() {
+    fn carries_its_icon_and_its_items_sort() {
         let group = round_trip(NavigationGroup {
             label: Some("Shop".into()),
             icon: Some(Icon::ShoppingCart),
             collapsible: true,
             items: vec![NavigationItem {
-                badge: Some("3".into()),
-                badge_color: Some("danger".into()),
                 sort: Some(2),
                 live: Some(Live { auto: true }),
                 ..NavigationItem::default()
@@ -94,8 +99,21 @@ mod tests {
         });
         assert_eq!(group["icon"], json!("shopping-cart"));
         assert_eq!(group["collapsible"], json!(true));
-        assert_eq!(group["items"][0]["badgeColor"], json!("danger"));
         assert_eq!(group["items"][0]["sort"], json!(2));
         assert_eq!(group["items"][0]["live"], json!({ "auto": true }));
+    }
+
+    #[test]
+    fn a_badge_leaves_out_a_color_it_does_not_set() {
+        let badge = NavigationBadge {
+            label: "3".into(),
+            color: None,
+        };
+        assert_eq!(round_trip(badge), json!({ "label": "3" }));
+        let badge = NavigationBadge {
+            label: "3".into(),
+            color: Some(Color::Warning),
+        };
+        assert_eq!(round_trip(badge), json!({ "label": "3", "color": "warning" }));
     }
 }

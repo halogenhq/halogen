@@ -59,4 +59,15 @@ impl UncheckedVersion {
     }
 }
 
+#[halogen::resource(model = Post, policy = PostPolicy, navigation_sort = "2")]
+impl TextSort {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+    }
+}
+
 fn main() {}
