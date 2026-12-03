@@ -146,7 +146,9 @@ try {
     await rowLink(second).hover();
     check((await hovered) === null, 'a page of more than 50 rows prefetches nothing on hover');
 
-    // A prefetch from an expired session isn't the page the guest returns to after logging in.
+    // A prefetch from an expired session isn't the page the guest returns to after logging in. The pointer leaves the
+    // row first: one resting over it would prefetch it as the page loads, before the cookies go.
+    await page.mouse.move(0, 0);
     await page.goto(`${base}/admin/posts`);
     await page.locator('tbody tr').first().waitFor();
     // The sidebar's badges would otherwise answer after the cookies go, with the session's again.
