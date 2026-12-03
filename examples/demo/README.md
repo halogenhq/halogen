@@ -82,36 +82,42 @@ Log in at `http://127.0.0.1:8001/admin` with one of the logins above.
 
 ## Running the E2E scenarios
 
-Every scenario in `e2e/` runs on `migrate:fresh --seed` alone, and says at its top what it covers and what it changes. A scenario reads the seed's records and creates what it changes under names unique to the run, so the whole set passes in any order on one seed. `e2e/support.mjs` holds what they share: the browser, the checks, the seeded logins and axe-core, which fails a page on any serious or critical WCAG 2.2 AA violation.
+`e2e/` is a [Playwright](https://playwright.dev) package. Each `*.spec.ts` says at its top what it covers and what it changes, and `support.ts` holds what they share: the seeded logins, a name unique to each test for the records it creates, axe-core, which fails a page on any serious or critical WCAG 2.2 AA violation, and a check that fails a test on any console error, uncaught exception or request to a Vite dev server that the test doesn't expect.
 
-The scenarios load `playwright-core` from the path in `PLAYWRIGHT_CORE`, which isn't a dependency of the repository: install it in a scratch directory. They use Playwright's cached Chromium, or the executable in `CHROMIUM`, and the axe-core of `packages/react/node_modules`, or the file in `AXE_CORE`. Serve the app on a free port, with `QUEUE_CONNECTION=sync`, `APP_URL` set to the server's URL and its stderr in a file, where the `log` mailer writes the links that `auth-pages.mjs` follows:
+The scenarios run one at a time on a single `migrate:fresh --seed`, with no SQL file. A scenario reads the seed's records, creates what it changes under its own names and counts relative to what it read, so the set passes in any order. Playwright builds nothing: build the demo, give it an `.env` with an `APP_KEY` (see above) and point `DATABASE_URL` at a database the scenarios may wipe. The config then runs `migrate:fresh --seed` and serves the demo on port 8001, or on `E2E_PORT`, with `QUEUE_CONNECTION=sync`, `APP_URL` set to its own URL and its stderr in `SERVER_LOG`, where the `log` mailer writes the links that `auth-pages.spec.ts` follows:
 
 ```sh
-export PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core BASE_URL=http://127.0.0.1:8001 SERVER_LOG=/path/to/server.log
-node examples/demo/e2e/reactivity.mjs   # one scenario
-node examples/demo/e2e/run.mjs          # all of them, in a shuffled order
+cargo build -p halogen-demo
+cd examples/demo/e2e
+npm ci
+npx playwright install chromium
+npx playwright test                    # every scenario
+npx playwright test reactivity         # one of them
+E2E_PORT=8002 npx playwright test      # on another port
 ```
+
+`BASE_URL` points the scenarios at a demo that is already running instead, freshly seeded and with its stderr in `SERVER_LOG`. CI runs every scenario against Postgres on each change (`.github/workflows/tests.yml`), and keeps the traces of those that fail.
 
 | Scenario | Covers |
 |---|---|
-| `posts-table.mjs` | The posts table: the first load's size budget, pagination, search, sort, filters, selection, a viewer's row and a bulk delete of its own drafts. |
-| `reactivity.mjs`, `dependent-options.mjs`, `responsive-grid.mjs` | The post form's conditions, its subcategory that follows the category, and its grid on both sides of `md`. |
-| `field-behaviour.mjs` | A category's slug that follows its name, and a syndicated post's disabled canonical URL. |
-| `list-visits.mjs` | The posts list's partial reloads, prefetch and cache tags. |
-| `action-modals.mjs` | Publish and Change author on a post, and the focus after each modal. |
-| `relation-managers.mjs` | Staff → Posts and Reviews, and Post → Tags. |
-| `rich-editor.mjs`, `markdown-editor.mjs` | A post's content and a comment's body. |
-| `custom-components.mjs` | The Calendar page and the venue's map picker, column and entry. |
-| `passwords.mjs`, `conflict-merge.mjs` | The Staff form's password and two sessions saving one staff member. |
-| `tabs-and-wizard.mjs` | The Staff form's vertical tabs and the Issue wizard over Precognition. |
-| `list-states.mjs` | The comments queue: tabs and badges, the remembered list query, spam approved, the post filter and the poll. |
-| `table-defaults.mjs` | Create another, default sorts and prefetch on Comments, Issues and Posts. |
-| `locale.mjs` | A Vietnamese browser and the editor's language. |
-| `panel-shell.mjs` | The first paint's theme, leaving a dirty form and an expired CSRF token. |
-| `accessibility.mjs` | axe in light and dark mode on the login, posts, comments, venue and subscriber View pages, Settings, the Calendar and each step of the Issue wizard, and the focus after visits, saves, dialogs and deletes. |
-| `auth-pages.mjs` | Password reset, email verification and the profile, for a new staff member. |
-| `dashboard.mjs` | The dashboard's widgets, filters and who sees which, and the posts' weekly chart. |
-| `database-notifications.mjs` | The bell and its drawer, for a contributor whose drafts an editor publishes. |
+| `posts-table.spec.ts` | The posts table: the first load's size budget, pagination, search, sort, filters, selection, a viewer's row and a bulk delete of its own drafts. |
+| `reactivity.spec.ts`, `dependent-options.spec.ts`, `responsive-grid.spec.ts` | The post form's conditions, its subcategory that follows the category, and its grid on both sides of `md`. |
+| `field-behaviour.spec.ts` | A category's slug that follows its name, and a syndicated post's disabled canonical URL. |
+| `list-visits.spec.ts` | The posts list's partial reloads, prefetch and cache tags. |
+| `action-modals.spec.ts` | Publish and Change author on a post, and the focus after each modal. |
+| `relation-managers.spec.ts` | Staff → Posts and Reviews, and Post → Tags. |
+| `rich-editor.spec.ts`, `markdown-editor.spec.ts` | A post's content and a comment's body. |
+| `custom-components.spec.ts` | The Calendar page and the venue's map picker, column and entry. |
+| `passwords.spec.ts`, `conflict-merge.spec.ts` | The Staff form's password and two sessions saving one staff member. |
+| `tabs-and-wizard.spec.ts` | The Staff form's vertical tabs and the Issue wizard over Precognition. |
+| `list-states.spec.ts` | The comments queue: tabs and badges, the remembered list query, spam approved, the post filter and the poll. |
+| `table-defaults.spec.ts` | Create another, default sorts and prefetch on Comments, Issues and Posts. |
+| `locale.spec.ts` | A Vietnamese browser and the editor's language. |
+| `panel-shell.spec.ts` | The first paint's theme, leaving a dirty form and an expired CSRF token. |
+| `accessibility.spec.ts` | axe in light and dark mode on the login, posts, comments, venue and subscriber View pages, Settings, the Calendar and each step of the Issue wizard, and the focus after visits, saves, dialogs and deletes. |
+| `auth-pages.spec.ts` | Password reset, email verification and the profile, for a new staff member. |
+| `dashboard.spec.ts` | The dashboard's widgets, filters and who sees which, and the posts' weekly chart. |
+| `database-notifications.spec.ts` | The bell and its drawer, for a contributor whose drafts an editor publishes. |
 
 ## Coverage map
 
