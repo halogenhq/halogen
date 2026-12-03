@@ -46,7 +46,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             .filter(|user| navigation::has_badges(&self.0, user))
             .map(|user| {
                 let panel = self.0.clone();
-                inertia::defer(async move || navigation::badges(&panel, &user).await)
+                inertia::defer(async move || navigation::badges(&panel, &user).await).group("navigation")
             });
         let user = user.as_ref().map(panel_user).transpose()?;
         let props = props! {

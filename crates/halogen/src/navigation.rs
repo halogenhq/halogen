@@ -207,7 +207,8 @@ pub(crate) async fn navigation<U: PanelUser>(
             item: schema::NavigationItem {
                 label: item.label.into(),
                 url: url.into(),
-                active_pattern: format!("{url}*"),
+                // Exact, since a custom URL such as `/` would otherwise be the prefix of every page.
+                active_pattern: url.into(),
                 icon: item.icon,
                 sort: item.sort,
                 ..schema::NavigationItem::default()

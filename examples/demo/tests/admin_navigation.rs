@@ -45,6 +45,7 @@ async fn resources_appear_in_their_groups_by_sort(app: Application) -> laravel::
         .equals("panel.navigation.2.collapsible", true)
         .equals("panel.navigation.1.items.0.sort", 1)
         .equals("panel.navigation.2.items.2.url", "/")
+        .equals("panel.navigation.2.items.2.activePattern", "/")
         .equals("panel.navigation.2.items.2.icon", "globe");
     Ok(())
 }
@@ -83,7 +84,7 @@ async fn badges_load_after_the_page_and_count_what_the_user_may_see(app: Applica
         let dashboard = app.get("/admin").acting_as(user).await;
         let page = dashboard.assert_halogen();
         page.missing("navigationBadges")
-            .deferred("default", &["navigationBadges"])
+            .deferred("navigation", &["navigationBadges"])
             .load_deferred_props()
             .await
             .equals(
