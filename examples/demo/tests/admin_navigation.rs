@@ -38,7 +38,6 @@ async fn resources_appear_in_their_groups_by_sort(app: Application) -> laravel::
             [null, ["Users"]],
             ["Content", ["Posts", "Categories", "Comments", "Reports"]],
             ["Community", ["Announcements", "Meetups", "Website"]],
-            ["Account", ["Profile"]],
         ])
     );
     page.equals("panel.navigation.1.icon", "pen-line")

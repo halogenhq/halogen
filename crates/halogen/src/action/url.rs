@@ -95,7 +95,7 @@ pub(crate) fn is_allowed_url(url: &str) -> bool {
 }
 
 /// A label as a name: lowercase words joined by `-`, as "View on blog" is `view-on-blog`.
-fn kebab_case(label: &str) -> String {
+pub(crate) fn kebab_case(label: &str) -> String {
     label
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())

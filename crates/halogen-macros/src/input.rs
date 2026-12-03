@@ -47,6 +47,16 @@ pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             .to_string();
         quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).normalizer()))
     });
+    let query_readers = fields.named.iter().map(|field| {
+        let ty = &field.ty;
+        let name = field
+            .ident
+            .as_ref()
+            .expect("named fields have names")
+            .unraw()
+            .to_string();
+        quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).from_query()))
+    });
     Ok(quote! {
         #[allow(non_upper_case_globals)]
         impl #ident {
@@ -63,27 +73,49 @@ pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
 
             trait Written {
                 fn normalizer(&self) -> ::halogen::action::Normalize;
+                fn from_query(&self) -> fn(Value) -> Value;
             }
 
             impl<T: ::halogen::form::FormValue<Input = T> + ::halogen::json::Serialize> Written for Field<T> {
                 fn normalizer(&self) -> ::halogen::action::Normalize {
                     |value: Value| ::halogen::json::to_value(<T as ::halogen::form::FormValue>::decode(value)?).ok()
                 }
+
+                fn from_query(&self) -> fn(Value) -> Value {
+                    <T as ::halogen::form::FormValue>::from_query
+                }
             }
 
             trait Deserialized {
                 fn normalizer(&self) -> ::halogen::action::Normalize;
+                fn from_query(&self) -> fn(Value) -> Value;
             }
 
             impl<T> Deserialized for &Field<T> {
                 fn normalizer(&self) -> ::halogen::action::Normalize {
                     ::core::option::Option::Some
                 }
+
+                fn from_query(&self) -> fn(Value) -> Value {
+                    ::core::convert::identity
+                }
             }
 
             impl ::halogen::action::Input for #ident {
                 fn decode(values: ::halogen::json::Map<::std::string::String, Value>) -> ::laravel::Result<Self> {
                     ::halogen::action::decode_input(values, &[#(#normalizers),*])
+                }
+
+                fn from_query(
+                    mut values: ::halogen::json::Map<::std::string::String, Value>,
+                ) -> ::halogen::json::Map<::std::string::String, Value> {
+                    let readers: &[(&str, fn(Value) -> Value)] = &[#(#query_readers),*];
+                    for &(name, read) in readers {
+                        if let ::core::option::Option::Some(value) = values.get_mut(name) {
+                            *value = read(value.take());
+                        }
+                    }
+                    values
                 }
             }
 
@@ -123,6 +155,7 @@ mod tests {
         assert!(tokens.contains("pub const r#type"), "{tokens}");
         assert!(tokens.contains("InputField :: new (\"type\")"), "{tokens}");
         assert!(tokens.contains("const note"), "{tokens}");
+        assert!(tokens.contains("fn from_query"), "{tokens}");
     }
 
     #[test]

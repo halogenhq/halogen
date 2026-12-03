@@ -1,0 +1,189 @@
+import { InfiniteScroll, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
+import { BellOffIcon, CircleCheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
+import { useId } from 'react';
+import { textColor } from '@/components/columns/color';
+import { Icon } from '@/components/icon';
+import { NotificationActions } from '@/components/notification-actions';
+import { Button } from '@/components/ui/button';
+import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useDatabaseNotifications } from '@/hooks/use-database-notifications';
+import { formatDate } from '@/lib/format';
+import { useTranslator } from '@/lib/i18n';
+import { useIsWriting } from '@/lib/writes';
+import type { DatabaseNotification, Notification } from '@/types';
+
+const statusIcons = {
+    success: CircleCheckIcon,
+    warning: TriangleAlertIcon,
+    danger: CircleXIcon,
+    info: InfoIcon,
+};
+
+type DatabaseNotificationsProps = {
+    /** Whether the drawer is open, rather than closing. */
+    open: boolean;
+    onClose: () => void;
+};
+
+/**
+ * The drawer's content: the user's notifications, newest first, a page at a time as the list scrolls, with their
+ * actions, and the header's mark all as read and clear (`DatabaseNotifications.php`).
+ */
+export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsProps) {
+    const t = useTranslator();
+    const { notifications, count, mark, remove, markAllAsRead, clear, open: openAction } = useDatabaseNotifications();
+    const panelPath = usePage().props.panel.path;
+    const writing = useIsWriting();
+    const items = notifications?.map((stored) => (
+        <Item
+            key={stored.id}
+            stored={stored}
+            panelPath={panelPath}
+            onMark={() => mark(stored, !stored.readAt)}
+            onRemove={() => remove(stored)}
+            onAction={(action, event) => {
+                openAction(stored, action, event);
+                onClose();
+            }}
+        />
+    ));
+
+    return (
+        <>
+            <SheetHeader className="gap-2 border-b pr-12">
+                <SheetTitle>{t('notifications.heading')}</SheetTitle>
+                {notifications && notifications.length > 0 && (
+                    <div className="flex gap-4">
+                        {count > 0 && (
+                            <Button variant="link" size="sm" className="h-auto px-0" onClick={markAllAsRead}>
+                                {t('notifications.mark_all_as_read')}
+                            </Button>
+                        )}
+                        <Button variant="link" size="sm" className="h-auto px-0 text-destructive" onClick={clear}>
+                            {t('actions.clear')}
+                        </Button>
+                    </div>
+                )}
+            </SheetHeader>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+                {notifications === undefined ? (
+                    <Loading rows={3} />
+                ) : notifications.length === 0 ? (
+                    <Empty />
+                ) : open ? (
+                    // Pages through `databaseNotifications` alone, leaving the page's address as it is. A closing
+                    // drawer drops it, as the visit that follows may leave the page that the list was loaded on.
+                    <InfiniteScroll
+                        data="databaseNotifications"
+                        as="ul"
+                        preserveUrl
+                        onlyNext
+                        manual={writing}
+                        loading={<Loading rows={1} />}
+                    >
+                        {items}
+                    </InfiniteScroll>
+                ) : (
+                    <ul>{items}</ul>
+                )}
+            </div>
+        </>
+    );
+}
+
+type ItemProps = {
+    stored: DatabaseNotification;
+    panelPath: string;
+    onMark: () => void;
+    onRemove: () => void;
+    onAction: Parameters<typeof NotificationActions>[0]['onAction'];
+};
+
+function Item({ stored, panelPath, onMark, onRemove, onAction }: ItemProps) {
+    const t = useTranslator();
+    const title = useId();
+    const { notification, readAt } = stored;
+    const date = formatDate('since', stored.createdAt);
+
+    return (
+        <li className={cn('flex gap-3 border-b px-4 py-3', !readAt && 'bg-muted/50')}>
+            <NotificationIcon notification={notification} />
+            <div className="min-w-0 flex-1">
+                <p id={title} className="flex items-center gap-2 text-sm font-medium">
+                    {!readAt && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />}
+                    <span className="min-w-0">
+                        {!readAt && <span className="sr-only">{t('notifications.unread_label')} </span>}
+                        {notification.title}
+                    </span>
+                </p>
+                {notification.body && <p className="mt-0.5 text-sm text-muted-foreground">{notification.body}</p>}
+                {date && (
+                    <time
+                        dateTime={date.machine}
+                        title={date.full}
+                        className="mt-1 block text-xs text-muted-foreground"
+                    >
+                        {date.text}
+                    </time>
+                )}
+                {notification.actions && (
+                    <NotificationActions actions={notification.actions} panelPath={panelPath} onAction={onAction} />
+                )}
+                {/* Each control names its notification, as the list repeats their labels. */}
+                <div className="mt-2 flex gap-4">
+                    <Button variant="link" size="sm" className="h-auto px-0" aria-describedby={title} onClick={onMark}>
+                        {readAt ? t('notifications.mark_as_unread') : t('notifications.mark_as_read')}
+                    </Button>
+                    <Button
+                        variant="link"
+                        size="sm"
+                        className="h-auto px-0 text-destructive"
+                        aria-describedby={title}
+                        onClick={onRemove}
+                    >
+                        {t('notifications.remove')}
+                    </Button>
+                </div>
+            </div>
+        </li>
+    );
+}
+
+/** The notification's icon, or its status's, in its color. */
+function NotificationIcon({ notification: { icon, iconColor, status } }: { notification: Notification }) {
+    const className = cn('mt-0.5 size-5 shrink-0', textColor(iconColor ?? status));
+    if (icon) return <Icon name={icon} aria-hidden="true" className={className} />;
+    const StatusIcon = statusIcons[status];
+    return <StatusIcon aria-hidden="true" className={className} />;
+}
+
+function Loading({ rows }: { rows: number }) {
+    const t = useTranslator();
+    return (
+        <div aria-busy="true" className="space-y-4 px-4 py-3">
+            <span className="sr-only">{t('notifications.loading')}</span>
+            {Array.from({ length: rows }, (_, row) => (
+                <div key={row} className="flex gap-3">
+                    <Skeleton className="size-5 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                        <Skeleton className="h-4 w-2/3" />
+                        <Skeleton className="h-3 w-1/3" />
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+}
+
+function Empty() {
+    const t = useTranslator();
+    return (
+        <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+            <BellOffIcon aria-hidden="true" className="size-8 text-muted-foreground" />
+            <p className="text-sm font-medium">{t('notifications.empty.heading')}</p>
+            <SheetDescription>{t('notifications.empty.description')}</SheetDescription>
+        </div>
+    );
+}

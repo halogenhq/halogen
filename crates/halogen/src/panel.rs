@@ -1,27 +1,47 @@
 use std::any::TypeId;
 use std::fmt::Display;
 use std::sync::Arc;
+use std::time::Duration;
 
-use laravel::auth::{Ability, Authenticatable};
+use laravel::auth::{Ability, Authenticatable, MustVerifyEmail};
 use laravel::container::{Container, Registrar};
 use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
 use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
+use laravel::mail::Address;
+use laravel::routing::Router;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::branding::{Branding, Colors};
 use crate::custom::{CustomPage, RegisteredPage};
+use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
+use crate::database_notifications::DatabaseNotificationStore;
+use crate::database_notifications::store::{self, UserNotifications};
+use crate::http::handlers::password_resets;
+use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
 use crate::page::{AnyPage, Page, Registered};
 use crate::resource::{BoxAbility, Resource};
-use crate::schema::{self, ActionItem};
+use crate::schema::{self, ActionItem, Icon};
 
 const ASSETS: Embedded = laravel::embed!("dist");
 
 /// The panel's own paths, which a resource's or a page's routes would collide with.
-const RESERVED_SLUGS: [&str; 3] = ["login", "logout", "uploads"];
+const RESERVED_SLUGS: [&str; 8] = [
+    "login",
+    "logout",
+    "uploads",
+    "forgot-password",
+    "reset-password",
+    "verify-email",
+    "password",
+    "database-notifications",
+];
+
+/// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
+const DATABASE_NOTIFICATIONS_POLLING_INTERVAL: Duration = Duration::from_secs(30);
 
 /// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
 pub struct Panel<U> {
@@ -29,11 +49,16 @@ pub struct Panel<U> {
     pub(crate) brand_name: &'static str,
     pub(crate) branding: Branding,
     pub(crate) login: bool,
+    /// The guest routes of the password reset, which [`password_reset`](Self::password_reset) adds.
+    pub(crate) password_reset: Option<fn(&mut Router)>,
+    pub(crate) verification: Option<Verification<U>>,
+    pub(crate) profile: Option<Profile>,
     pub(crate) encrypt_history: bool,
     pub(crate) database_transactions: bool,
     pub(crate) access: BoxAbility<U>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
+    pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
     pub(crate) asset_modules: Vec<&'static str>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
@@ -41,11 +66,22 @@ pub struct Panel<U> {
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
+    /// The store of the users' notifications, which [`database_notifications`](Self::database_notifications) chose.
+    pub(crate) database_notifications: Option<Arc<dyn UserNotifications<U>>>,
+    pub(crate) database_notifications_polling_interval: Option<Duration>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) locale: &'static str,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
+}
+
+/// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
+#[derive(Clone, Copy)]
+pub(crate) struct Profile {
+    pub(crate) page: TypeId,
+    pub(crate) label: &'static str,
+    pub(crate) icon: Icon,
 }
 
 /// Picks a request's locale from the request and its logged-in user.
@@ -68,11 +104,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             brand_name: "Admin",
             branding: Branding::default(),
             login: true,
+            password_reset: None,
+            verification: None,
+            profile: None,
             encrypt_history: true,
             database_transactions: false,
             access: BoxAbility::new(access),
             resources: Vec::new(),
             pages: Vec::new(),
+            dashboard: None,
             asset_modules: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
@@ -80,6 +120,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             user_name: None,
             user_avatar: None,
             unsaved_changes_alerts: false,
+            database_notifications: None,
+            database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             locale: i18n::FALLBACK,
@@ -142,6 +184,38 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// instead of the panel's.
     pub fn without_login(mut self) -> Self {
         self.login = false;
+        self
+    }
+
+    /// Lets users who forgot their password reset it, from a "Forgot password?" link on the login
+    /// page: `{panel}/forgot-password` emails a link to `{panel}/reset-password/{token}` to the user
+    /// who logs in as the address given, when the panel's access rule lets them in. Every request
+    /// gets the same answer, so the page doesn't tell who has an account.
+    ///
+    /// The email is laravel-rust's `ResetPasswordEmail`, which the queue sends, so a worker must run,
+    /// and the user type must convert into a mail [`Address`]. A link works once, for 60 minutes, and
+    /// a reset logs the user out of their other sessions.
+    pub fn password_reset(mut self) -> Self
+    where
+        for<'a> &'a U: Into<Address>,
+    {
+        self.password_reset = Some(password_resets::routes::<U>);
+        self
+    }
+
+    /// Keeps users who haven't verified their email address on `{panel}/verify-email`, which offers
+    /// to send them a new link, until they have. A request that expects JSON gets a `403` instead.
+    ///
+    /// The link is laravel-rust's `VerificationEmail`, which opens the application's page marked
+    /// `#[laravel::auth::page(verify_email)]`. That page's `Redirect::intended` brings the user back
+    /// to the panel page they asked for. The user type derives `MustVerifyEmail` and converts into a
+    /// mail [`Address`].
+    pub fn email_verification(mut self) -> Self
+    where
+        U: MustVerifyEmail,
+        for<'a> &'a U: Into<Address>,
+    {
+        self.verification = Some(Verification::new());
         self
     }
 
@@ -217,7 +291,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// technology names a control by its label, so a control without one can't be told apart. And
     /// when a relationship select of an action's modal has none of the same column and title in the
     /// form, whose records it chooses among. And when its slug is another resource's or a page's, or
-    /// one of the panel's own paths (`login`, `logout`, `uploads`), whose routes would shadow it.
+    /// one of the panel's own paths, such as `login` or `verify-email`, whose routes would shadow it.
     pub fn resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
         let schema = resource.schema();
         let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
@@ -252,7 +326,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     ///
     /// When its title or the label of a field or entry of its form, or of a header action or its
     /// modal's fields, is empty, when its form can't be submitted (see [`Page`]), and when its slug is a resource's or another page's, or one of the
-    /// panel's own paths (`login`, `logout`, `uploads`).
+    /// panel's own paths, such as `login` or `verify-email`.
     pub fn page<P: Page<User = U>>(mut self) -> Self {
         let page = Registered::<P>::new();
         let name = std::any::type_name::<P>().rsplit("::").next().unwrap_or_default();
@@ -280,6 +354,29 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Adds the schema page `P` as the user's profile, such as the one that
+    /// `make:halogen-page EditProfile --profile` writes: at its slug under the panel, as
+    /// [`page`](Self::page) adds it, but first in the user menu instead of in the sidebar, with its
+    /// navigation label and icon, or [`Icon::CircleUser`]. Below its form, the page offers to change
+    /// the user's password, which asks for the current one and logs the user out of their other
+    /// sessions.
+    ///
+    /// With [`email_verification`](Self::email_verification), a save that leaves the user's email
+    /// unverified, such as a new address, sends the address a link at once and leads to the prompt.
+    ///
+    /// # Panics
+    ///
+    /// As [`page`](Self::page) does.
+    pub fn profile<P: Page<User = U>>(mut self) -> Self {
+        self = self.page::<P>();
+        self.profile = Some(Profile {
+            page: TypeId::of::<P>(),
+            label: P::NAVIGATION_LABEL,
+            icon: P::NAVIGATION_ICON.unwrap_or(Icon::CircleUser),
+        });
+        self
+    }
+
     /// Adds the custom page `P`, which a page component of an [`asset_module`](Self::asset_module)
     /// renders, at its slug under the panel, with an item in the sidebar unless it opts out.
     ///
@@ -287,7 +384,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     ///
     /// When its title or component is empty, when its component is in Halogen's own `Halogen/`
     /// namespace, and when its slug is a resource's or another page's, or one of the panel's own
-    /// paths (`login`, `logout`, `uploads`).
+    /// paths, such as `login` or `verify-email`.
     pub fn custom_page<P: CustomPage<User = U>>(mut self) -> Self {
         let page = RegisteredPage::<P>::new();
         let name = std::any::type_name::<P>().rsplit("::").next().unwrap_or_default();
@@ -298,6 +395,30 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         );
         assert!(!is_blank(P::TITLE), "{name} has an empty title: give it a `TITLE`");
         self.pages.push(Arc::new(page));
+        self
+    }
+
+    /// Shows the dashboard `D`, its widgets and their filters, on the panel's home page, rather than
+    /// links to its pages.
+    ///
+    /// # Panics
+    ///
+    /// When the label of a field of its filters is empty, or its filters' form can't be validated
+    /// (see [`Dashboard`]), or it lists a widget twice.
+    pub fn dashboard<D: Dashboard<User = U>>(mut self) -> Self {
+        let dashboard = RegisteredDashboard::<D>::new();
+        let name = std::any::type_name::<D>().rsplit("::").next().unwrap_or_default();
+        let mut unlabeled = Vec::new();
+        for component in dashboard.schema().filters.iter().flat_map(|form| &form.components) {
+            unlabeled_fields(&component.component, &component.props, "the filters", &mut unlabeled);
+        }
+        if !unlabeled.is_empty() {
+            panic!(
+                "{name} has an empty label on {}: give each a label, as in `.label(\"From\")`",
+                unlabeled.join(", "),
+            );
+        }
+        self.dashboard = Some(Arc::new(dashboard));
         self
     }
 
@@ -393,6 +514,47 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Keeps each user's notifications in the table of the model `S`, which
+    /// `#[halogen::database_notification]` declares and `halogen:install --notifications` writes,
+    /// and shows them in a drawer that a bell in the header opens, with the unread count:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).database_notifications::<DatabaseNotification>()
+    /// ```
+    ///
+    /// `Notification::new("Export ready").send_to_database(&user)` then stores a notification, and
+    /// the user marks it as read or unread, removes it, or marks all as read and clears them from the
+    /// drawer. The bell reloads the count every 30 seconds unless
+    /// [`database_notifications_polling_interval`](Self::database_notifications_polling_interval)
+    /// sets another interval.
+    pub fn database_notifications<S: DatabaseNotificationStore<U>>(mut self) -> Self {
+        self.database_notifications = Some(store::of::<S, U>());
+        self
+    }
+
+    /// How often the bell reloads the unread count of the users'
+    /// [`database_notifications`](Self::database_notifications). It defaults to 30 seconds.
+    ///
+    /// # Panics
+    ///
+    /// When `interval` is shorter than a millisecond.
+    #[track_caller]
+    pub fn database_notifications_polling_interval(mut self, interval: Duration) -> Self {
+        assert!(
+            interval.as_millis() > 0,
+            "the database notifications can't poll more often than every millisecond"
+        );
+        self.database_notifications_polling_interval = Some(interval);
+        self
+    }
+
+    /// Reloads the unread count of the users' [`database_notifications`](Self::database_notifications)
+    /// only with each page, never on a timer.
+    pub fn without_database_notifications_polling(mut self) -> Self {
+        self.database_notifications_polling_interval = None;
+        self
+    }
+
     /// Adds middleware to every route of the panel, its login page included. It runs after
     /// Halogen's own, inside the session, the locale, Inertia and the CSRF check.
     pub fn middleware(mut self, middleware: impl IntoMiddleware) -> Self {
@@ -427,6 +589,20 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 
     pub(crate) fn url(&self, path: &str) -> String {
         laravel::url::to(&format!("{}{path}", self.path))
+    }
+
+    /// The page where users log in: the panel's, or else the application's.
+    pub(crate) fn login_url(&self) -> String {
+        if self.login {
+            self.url("/login")
+        } else {
+            laravel::url::to("/")
+        }
+    }
+
+    /// Whether `page` is the user's [`profile`](Self::profile).
+    pub(crate) fn is_profile(&self, page: TypeId) -> bool {
+        self.profile.is_some_and(|profile| profile.page == page)
     }
 
     /// The registered page `P`, which only its own routes reach.
@@ -490,6 +666,9 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.routing().assets("halogen", ASSETS);
         app.instance(self.clone());
+        if let Some(store) = &self.database_notifications {
+            store.register(app);
+        }
 
         let panel = self.clone();
         app.routing().routes(move |route| crate::routes::routes(route, &panel));
@@ -547,11 +726,15 @@ impl<U> Clone for Panel<U> {
             brand_name: self.brand_name,
             branding: self.branding.clone(),
             login: self.login,
+            password_reset: self.password_reset,
+            verification: self.verification,
+            profile: self.profile,
             encrypt_history: self.encrypt_history,
             database_transactions: self.database_transactions,
             access: self.access.clone(),
             resources: self.resources.clone(),
             pages: self.pages.clone(),
+            dashboard: self.dashboard.clone(),
             asset_modules: self.asset_modules.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
@@ -559,6 +742,8 @@ impl<U> Clone for Panel<U> {
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),
             unsaved_changes_alerts: self.unsaved_changes_alerts,
+            database_notifications: self.database_notifications.clone(),
+            database_notifications_polling_interval: self.database_notifications_polling_interval,
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             locale: self.locale,

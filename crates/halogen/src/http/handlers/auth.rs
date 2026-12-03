@@ -20,8 +20,14 @@ pub struct Credentials {
     remember: bool,
 }
 
-pub async fn show_login<U: PanelUser>() -> Page {
-    inertia::render("Halogen/Auth/Login", props! {}).without_ssr()
+/// The login page, with a "Forgot password?" link when the panel has a
+/// [`password_reset`](Panel::password_reset).
+pub async fn show_login<U: PanelUser>(panel: Inject<Panel<U>>) -> Page {
+    inertia::render(
+        "Halogen/Auth/Login",
+        props! { canResetPassword => panel.password_reset.is_some() },
+    )
+    .without_ssr()
 }
 
 pub async fn login<U: PanelUser>(
@@ -54,15 +60,11 @@ pub async fn login<U: PanelUser>(
     rate_limit::clear(&key).await?;
 
     auth.login(&user).remember(credentials.remember).await?;
-    Ok(Redirect::intended(dashboard::show, ()))
+    Ok(Redirect::intended(dashboard::show::<U>, ()))
 }
 
 pub async fn logout<U: PanelUser>(panel: Inject<Panel<U>>, auth: Auth<U>) -> laravel::Result<Redirect> {
     auth.logout().await?;
     inertia::clear_history()?;
-    Ok(Redirect::to(if panel.login {
-        panel.url("/login")
-    } else {
-        laravel::url::to("/")
-    }))
+    Ok(Redirect::to(panel.login_url()))
 }

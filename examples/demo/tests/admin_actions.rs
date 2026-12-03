@@ -3,7 +3,6 @@
 use app::admin::actions::{Publish, PublishInput};
 use app::admin::resources::PostResource;
 use app::models::{Post, User};
-use halogen::Status;
 use halogen::events::{ActionRan, FieldChange};
 use halogen::testing::prelude::*;
 use laravel::event;
@@ -42,7 +41,10 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .assert_notified(Status::Success, "Published.");
+        .flash("toast.title", "Published.")
+        .flash("toast.status", "success")
+        .flash("toast.duration", "persistent")
+        .flash("toast.actions.0.label", "View post");
     let published = Post::find_or_fail(post.id).await?;
     assert!(published.published && published.published_at.is_some());
     assert_write_event::<ActionRan>(&events, |event| {

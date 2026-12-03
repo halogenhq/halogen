@@ -3,8 +3,26 @@ pub mod middleware;
 pub(crate) mod precognition;
 
 use laravel::auth::Authenticatable;
+use laravel::rate_limit::{self, Limit};
 use serde::Serialize;
+
+use crate::{Notification, Panel, Status};
 
 pub trait PanelUser: Authenticatable + Serialize {}
 
 impl<U: Authenticatable + Serialize> PanelUser for U {}
+
+/// Counts an attempt under `key` against `limit`. One over the limit is
+/// [`TooManyAttempts`](rate_limit::TooManyAttempts), a `429`, and flashes a danger toast that tells
+/// when to try again, which the page shows without leaving.
+pub(crate) async fn throttle<U: PanelUser>(panel: &Panel<U>, key: &str, limit: Limit) -> laravel::Result<()> {
+    let Err(too_many) = rate_limit::attempt(key, limit).await? else {
+        return Ok(());
+    };
+    let seconds = too_many.retry_after().as_millis().div_ceil(1000).max(1);
+    Notification::new(panel.trans("actions.throttled.title", &[]))
+        .body(panel.trans("actions.throttled.body", &[("seconds", &seconds)]))
+        .status(Status::Danger)
+        .send()?;
+    Err(too_many.into())
+}

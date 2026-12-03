@@ -1,8 +1,12 @@
+use std::any::TypeId;
+
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use laravel::session::Session;
 use serde_json::{Map, Value};
 
 use super::resources::respond;
+use super::verification;
 use crate::http::precognition::{self, Precognition};
 use crate::page::{Page, Registered};
 use crate::schema::{self, Status};
@@ -52,6 +56,7 @@ pub async fn show<P: Page>(
             page => schema,
             record => record,
             entryUrls => entry_urls,
+            isProfile => panel.is_profile(TypeId::of::<P>()),
         },
     )
     .without_ssr())
@@ -60,9 +65,13 @@ pub async fn show<P: Page>(
 /// Submits a schema page's form, `PATCH {panel}/{slug}`, under the page's policy, to its `submit`
 /// with the data that the fields' rules validated, then shows its toast and goes where it leads, or
 /// back to the page. A Precognition request validates the input and submits nothing (D29).
+///
+/// A save of the user's [`profile`](Panel::profile) may have changed their email address, so with
+/// [`email_verification`](Panel::email_verification), the prompt sends a link if it shows next.
 pub async fn update<P: Page>(
     panel: Inject<Panel<P::User>>,
     Authenticated(user): Authenticated<P::User>,
+    session: Session,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let page = panel.find_page::<P>()?;
@@ -74,11 +83,16 @@ pub async fn update<P: Page>(
     let url = panel.url(&format!("/{}", P::SLUG));
     match submitted {
         Ok(ActionResult { notification, redirect }) => {
+            if panel.verification.is_some() && panel.is_profile(TypeId::of::<P>()) {
+                session.put(verification::SEND_LINK, true);
+            }
             notification
                 .unwrap_or_else(|| Notification::new(panel.trans("resources.saved", &[])).status(Status::Success))
                 .send()?;
             Ok(Redirect::to(redirect.unwrap_or(url)).into_response())
         }
+        // A check of the current password that ran out of guesses has flashed when to try again.
+        Err(error) if error.status() == StatusCode::TOO_MANY_REQUESTS => Err(error),
         Err(error) => respond(&panel, Err::<(), _>(error), String::new(), |()| Redirect::back()),
     }
 }

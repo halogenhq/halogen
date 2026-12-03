@@ -5,6 +5,7 @@ use laravel::inertia::{self, Config, Props, RootPage, props};
 use laravel::view::Html;
 use serde_json::{Value, json};
 
+use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::http::middleware::is_dark;
 use crate::{Panel, i18n, navigation, schema};
@@ -28,7 +29,13 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user = request.user::<U>().await?;
-        let (navigation, user_menu_items) = match &user {
+        // The user's data goes only to a user the panel lets in: the verification prompt and a denied
+        // user's error page share these props too, and a partial reload of either may ask for any of them.
+        let member = match &user {
+            Some(user) if self.may_use_panel(user).await? => Some(user.clone()),
+            _ => None,
+        };
+        let (navigation, user_menu_items) = match &member {
             Some(user) => (
                 navigation::navigation(&self.0, user).await?,
                 navigation::user_menu(&self.0, user).await?,
@@ -39,7 +46,9 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         // The browser keeps the catalog until the locale or a message changes.
         let catalog_key = format!("halogen.translations.{locale}.{:016x}", self.0.translator.version());
         let (translator, catalog_locale) = (Arc::clone(&self.0.translator), locale.clone());
-        let has_badges = user.as_ref().is_some_and(|user| navigation::has_badges(&self.0, user));
+        let has_badges = member
+            .as_ref()
+            .is_some_and(|user| navigation::has_badges(&self.0, user));
         let panel = schema::Panel {
             path: self.0.path.into(),
             brand_name: self.0.brand_name.into(),
@@ -53,23 +62,37 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
             asset_modules: self.0.asset_modules.iter().map(|&url| url.into()).collect(),
+            database_notifications: self
+                .0
+                .database_notifications
+                .as_ref()
+                .map(|_| schema::DatabaseNotifications {
+                    polling_interval: self
+                        .0
+                        .database_notifications_polling_interval
+                        .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
+                }),
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.
-        let badges = user.clone().filter(|_| has_badges).map(|user| {
+        let badges = member.clone().filter(|_| has_badges).map(|user| {
             let panel = self.0.clone();
             inertia::optional(async move || navigation::badges(&panel, &user).await)
         });
-        let user = user.as_ref().map(|user| self.panel_user(user)).transpose()?;
-        let props = props! {
+        let notifications = self.0.database_notifications.clone().zip(member);
+        let panel_user = user.as_ref().map(|user| self.panel_user(user)).transpose()?;
+        let mut props = props! {
             panel,
             translations => inertia::lazy(async move || translator.catalog(&catalog_locale)).once_as(catalog_key),
-            auth => json!({ "user": user }),
+            auth => json!({ "user": panel_user }),
         };
-        Ok(match badges {
-            Some(badges) => props.with("navigationBadges", badges),
-            None => props,
-        })
+        if let Some(badges) = badges {
+            props = props.with("navigationBadges", badges);
+        }
+        if let Some((store, user)) = notifications {
+            props = database_notifications(props, store, user);
+        }
+        Ok(props)
     }
 
     fn configure(&self, config: Config) -> Config {
@@ -82,6 +105,20 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 }
 
 impl<U: PanelUser> HandleInertiaRequests<U> {
+    /// Whether the panel's access rule lets `user` in and, with
+    /// [`email_verification`](Panel::email_verification), they have verified their address, as
+    /// [`Authenticate`](super::Authenticate) and [`RequireVerifiedEmail`](super::RequireVerifiedEmail) ask.
+    async fn may_use_panel(&self, user: &U) -> laravel::Result<bool> {
+        if self
+            .0
+            .verification
+            .is_some_and(|verification| !(verification.is_verified)(user))
+        {
+            return Ok(false);
+        }
+        Ok(self.0.access.check(user).await?.allowed())
+    }
+
     /// The user's name and avatar as the panel's `user_name` and `user_avatar` give them, or else
     /// their `name` attribute, or else their login, and their `avatar_url` attribute; and their
     /// `email` attribute when the model has one.
@@ -106,4 +143,25 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
             avatar_url,
         })
     }
+}
+
+/// The notifications that the drawer pages through, as Filament's `DatabaseNotifications` does.
+const NOTIFICATIONS_PER_PAGE: u64 = 20;
+/// The query parameter of the drawer's cursor, apart from the page's own.
+const NOTIFICATIONS_CURSOR: &str = "notifications";
+
+/// Adds the user's unread count, which every full visit carries and a partial reload only when it
+/// asks, and their notifications, which only the drawer asks for, a page at a time.
+fn database_notifications<U: PanelUser>(props: Props, store: Arc<dyn UserNotifications<U>>, user: U) -> Props {
+    let (count_store, count_user) = (Arc::clone(&store), user.clone());
+    props
+        .with(
+            "unreadDatabaseNotificationsCount",
+            inertia::lazy(async move || count_store.unread_count(&count_user).await),
+        )
+        .with(
+            "databaseNotifications",
+            inertia::scroll_with(async move || store.page(&user, NOTIFICATIONS_PER_PAGE, NOTIFICATIONS_CURSOR).await)
+                .optional(),
+        )
 }

@@ -129,7 +129,10 @@ async fn the_user_menu_shows_the_items_the_user_may_see(app: Application) -> lar
     let page = app.get("/admin").acting_as(&admin).await.assert_halogen();
     page.equals(
         "panel.userMenuItems",
-        json!([{ "label": "Documentation", "url": "https://laravel.com/rust", "icon": "book-open" }]),
+        json!([
+            { "label": "Profile", "url": "/admin/profile", "icon": "circle-user" },
+            { "label": "Documentation", "url": "https://laravel.com/rust", "icon": "book-open" },
+        ]),
     )
     .equals("panel.unsavedChangesAlerts", true)
     .equals("auth.user.name", "Ada (admin)")
@@ -139,7 +142,7 @@ async fn the_user_menu_shows_the_items_the_user_may_see(app: Application) -> lar
         .acting_as(&author)
         .await
         .assert_halogen()
-        .missing("panel.userMenuItems")
+        .has_count("panel.userMenuItems", 1)
         .equals("auth.user.name", "Ann")
         .equals("auth.user.avatarUrl", serde_json::Value::Null);
     Ok(())

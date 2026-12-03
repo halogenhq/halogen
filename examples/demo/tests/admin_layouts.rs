@@ -170,6 +170,8 @@ async fn an_edits_step_validates_without_saving_or_conflicting(app: Application)
 
 #[laravel::test]
 async fn wizard_steps_are_throttled(app: Application) -> laravel::Result<()> {
+    // The limit refills one step a second, so a slow run would earn the 61st back.
+    app.freeze_time();
     let admin = User::factory().create().await?;
     let store = || app.halogen().store::<CommentResource>(FormData::new());
     for _ in 0..60 {

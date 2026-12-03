@@ -6,8 +6,10 @@ pub struct AdminPolicy;
 
 #[policy]
 impl AdminPolicy {
+    /// Everyone but the `@outsider.test` users. The panel's email verification keeps unverified users
+    /// on its prompt.
     pub fn view_panel(user: &User) -> bool {
-        user.email_verified_at.is_some()
+        !user.email.ends_with("@outsider.test")
     }
 
     /// The sidebar's link to the website, which authors don't get.

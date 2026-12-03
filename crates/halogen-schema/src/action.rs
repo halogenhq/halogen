@@ -36,6 +36,12 @@ pub struct Action {
     /// Whether the action's URL opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
     pub should_open_url_in_new_tab: bool,
+    /// Whether a notification's action marks the notification as read before it opens its URL.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub should_mark_as_read: bool,
+    /// Whether a notification's action marks the notification as unread.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub should_mark_as_unread: bool,
     /// The modal's heading, which defaults to the action's label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_heading: Option<String>,
@@ -240,6 +246,8 @@ mod tests {
             schema: Some(vec![]),
             url: Some("/admin/posts/1/preview".into()),
             should_open_url_in_new_tab: true,
+            should_mark_as_read: true,
+            should_mark_as_unread: true,
             modal_heading: Some("Publish the post?".into()),
             modal_description: Some("Readers see it at once.".into()),
             modal_submit_action_label: Some("Publish".into()),
@@ -255,6 +263,8 @@ mod tests {
         assert_eq!(action["icon"], json!("send"));
         assert_eq!(action["schema"], json!([]));
         assert_eq!(action["shouldOpenUrlInNewTab"], json!(true));
+        assert_eq!(action["shouldMarkAsRead"], json!(true));
+        assert_eq!(action["shouldMarkAsUnread"], json!(true));
         assert_eq!(action["modalSubmitActionLabel"], json!("Publish"));
         assert_eq!(action["modalIcon"], json!("send"));
         assert_eq!(action["modalWidth"], json!("2xl"));

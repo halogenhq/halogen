@@ -26,6 +26,13 @@ use crate::ModelColumn;
 pub trait Input: Serialize + DeserializeOwned + Send + 'static {
     /// Decodes the modal's validated values, which the derive does with [`decode_input`].
     fn decode(values: Map<String, Value>) -> laravel::Result<Self>;
+
+    /// `values` as the form sends them, from a query string, whose values are all text, such as the
+    /// dashboard's filters. The derive reads each field's value as its type's
+    /// [`FormValue::from_query`](crate::form::FormValue::from_query) does; the default leaves them.
+    fn from_query(values: Map<String, Value>) -> Map<String, Value> {
+        values
+    }
 }
 
 impl Input for () {

@@ -84,6 +84,7 @@ mod textarea;
 mod time_picker;
 mod toggle;
 mod toggle_buttons;
+mod widget;
 mod wizard;
 
 pub use alignment::Alignment;
@@ -126,6 +127,7 @@ pub use textarea::Textarea;
 pub use time_picker::TimePicker;
 pub use toggle::Toggle;
 pub use toggle_buttons::ToggleButtons;
+pub use widget::{Chart, ChartDataset, ChartType, Dashboard, Stat, StatsOverview, Widget};
 pub use wizard::{Step, Wizard};
 
 #[cfg(test)]

@@ -43,7 +43,22 @@ hasNavigationBadges?: boolean,
  * The URLs of the host's ES modules that register its components and pages, which the
  * renderer loads before the first page of the panel's layout.
  */
-assetModules?: Array<string>, };
+assetModules?: Array<string>,
+/**
+ * The users' notifications, when the panel keeps them: the bell in the header shows the prop
+ * `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
+ * scroll prop `databaseNotifications`.
+ */
+databaseNotifications?: DatabaseNotifications | null, };
+
+/**
+ * How the panel shows the users' notifications.
+ */
+export type DatabaseNotifications = {
+/**
+ * How often the bell reloads the unread count, in milliseconds, or never without one.
+ */
+pollingInterval?: number | null, };
 
 /**
  * A group of the panel's sidebar. The items without a group form one group without a label.
@@ -109,14 +124,48 @@ export type PanelUser = {
 id: number | string, name: string, email: string | null, avatarUrl: string | null, };
 
 /**
- * A message shown to the user as a toast, such as "Saved.".
+ * A message shown to the user as a toast, such as "Saved.", or kept in their notifications.
  */
-export type Notification = { title: string, body?: string | null, status: Status, };
+export type Notification = { title: string, body?: string | null, status: Status,
+/**
+ * The icon beside the title, instead of the status's.
+ */
+icon?: Icon | null,
+/**
+ * The icon's color, which defaults to the status's.
+ */
+iconColor?: Color | null,
+/**
+ * How long the toast shows, which defaults to the renderer's.
+ */
+duration?: NotificationDuration | null,
+/**
+ * The links under the body, such as "View" for the record that the notification is about.
+ */
+actions?: Array<Action>, };
 
 /**
  * How a [`Notification`] is shown: its color and icon.
  */
 export type Status = "success" | "warning" | "danger" | "info";
+
+/**
+ * How long a toast shows: a number of milliseconds, or `"persistent"` until the user dismisses it.
+ */
+export type NotificationDuration = number | "persistent";
+
+/**
+ * A notification that a user keeps in their notifications until they remove it.
+ */
+export type DatabaseNotification = { id: string, notification: Notification,
+/**
+ * When the user read it, as an RFC 3339 timestamp, or none while it is unread.
+ */
+readAt?: string | null,
+/**
+ * When it was sent, as an RFC 3339 timestamp.
+ */
+createdAt: string, };
 
 /**
  * The flash data a page receives after a redirect, by key.
@@ -160,6 +209,82 @@ hasSubmit?: boolean,
  * The actions in the page's header, which run on no record.
  */
 headerActions?: Array<ActionItem>, };
+
+/**
+ * The panel's dashboard: its widgets, and the form of the filters that they read, which the
+ * query string carries as `filters[name]`.
+ */
+export type Dashboard = { v: 1, title: string,
+/**
+ * The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
+ */
+columns: Breakpoints<number>,
+/**
+ * The form of the dashboard's filters, when it has any.
+ */
+filters?: Form | null, widgets: Array<Widget>, };
+
+/**
+ * A widget of the dashboard, or of the header or footer of a resource's page. Its data is the
+ * page prop `widget:{name}`, which loads right after the page, in a group of its own, unless the
+ * widget is eager.
+ */
+export type Widget = { name: string,
+/**
+ * The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`, or the
+ * name that the host's asset module registers a custom widget under.
+ */
+component: string, heading?: string | null, description?: string | null,
+/**
+ * How many of the page's widget columns it spans, one unless set.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * How often its data reloads, in milliseconds.
+ */
+pollingInterval?: number | null,
+/**
+ * Whether its data comes with the page rather than right after it.
+ */
+eager?: boolean, };
+
+/**
+ * The data of a `StatsOverviewWidget`.
+ */
+export type StatsOverview = { stats: Array<Stat>, };
+
+/**
+ * One labelled figure of a stats overview.
+ */
+export type Stat = { label: string,
+/**
+ * A number, which the renderer formats in the page's locale, or text shown as it is.
+ */
+value: number | string | null, description?: string | null, descriptionIcon?: Icon | null, color?: Color | null,
+/**
+ * The points of a sparkline under the figure.
+ */
+chart?: Array<number>, };
+
+/**
+ * The data of a `ChartWidget`: a value of each dataset per label. A pie or doughnut chart shows
+ * its first dataset, a slice per label.
+ */
+export type Chart = { type: ChartType, labels: Array<string>, datasets: Array<ChartDataset>, };
+
+/**
+ * The kind of a `ChartWidget`'s chart.
+ */
+export type ChartType = "line" | "bar" | "area" | "pie" | "doughnut";
+
+/**
+ * A series of a chart, with a value per label.
+ */
+export type ChartDataset = { label: string, data: Array<number>,
+/**
+ * Its color, or the next of the theme's chart colors.
+ */
+color?: Color | null, };
 
 /**
  * The create and edit form of a resource.
@@ -3343,6 +3468,14 @@ url?: string | null,
  * Whether the action's URL opens in a new tab.
  */
 shouldOpenUrlInNewTab?: boolean,
+/**
+ * Whether a notification's action marks the notification as read before it opens its URL.
+ */
+shouldMarkAsRead?: boolean,
+/**
+ * Whether a notification's action marks the notification as unread.
+ */
+shouldMarkAsUnread?: boolean,
 /**
  * The modal's heading, which defaults to the action's label.
  */

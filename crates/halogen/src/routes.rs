@@ -8,11 +8,12 @@ use laravel::session::StartSession;
 use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::{
-    action_runs, auth, bulk_action_runs, dashboard, field_options, filter_options, relation_managers, resources,
-    uploads,
+    action_runs, auth, bulk_action_runs, dashboard, database_notifications, field_options, filter_options, passwords,
+    relation_managers, resources, uploads,
 };
 use crate::http::middleware::{
-    Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated, SetLocale,
+    Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
+    RequireVerifiedEmail, SetLocale,
 };
 use crate::http::precognition::HandlePrecognitiveRequests;
 
@@ -38,23 +39,46 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         RedirectIfAuthenticated(panel.clone()),
     );
     let pages = panel.pages.clone();
+    let (password_reset, verification, has_profile) =
+        (panel.password_reset, panel.verification, panel.profile.is_some());
+    let has_database_notifications = panel.database_notifications.is_some();
+    let verified = RequireVerifiedEmail(panel.clone());
 
     route
         .prefix(panel.path)
         .middleware(web)
         .with_head(head)
         .group(move |route| {
-            if login {
-                route.middleware(guest).group(|route| {
+            route.middleware(guest).group(|route| {
+                if login {
                     route.get("/login", auth::show_login::<U>);
                     route.post("/login", auth::login::<U>);
-                });
-            }
+                }
+                if let Some(password_reset) = password_reset {
+                    password_reset(route);
+                }
+            });
 
-            route.middleware(authenticate).group(|route| {
+            route.middleware(authenticate.clone()).group(|route| {
                 route.post("/logout", auth::logout::<U>);
-                route.get("/", dashboard::show);
+                // The prompt's own routes, which an unverified user may reach.
+                if let Some(verification) = verification {
+                    (verification.routes)(route);
+                }
+            });
+
+            route.middleware(authenticate.with(verified)).group(|route| {
+                route.get("/", dashboard::show::<U>);
                 route.post("/uploads", uploads::store::<U>);
+                if has_profile {
+                    route.put("/password", passwords::update::<U>);
+                }
+                if has_database_notifications {
+                    route.patch("/database-notifications", database_notifications::all::update::<U>);
+                    route.delete("/database-notifications", database_notifications::all::destroy::<U>);
+                    route.patch("/database-notifications/{id}", database_notifications::update::<U>);
+                    route.delete("/database-notifications/{id}", database_notifications::destroy::<U>);
+                }
                 // A page's fixed path beats the resources' `/{resource}`, whose slugs the panel keeps apart.
                 for page in &pages {
                     page.routes(route);

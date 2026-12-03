@@ -4,12 +4,12 @@ use crate::{Color, Icon};
 /// How an action's or a group's trigger shows: its label, icon and color, as a button, a link or an
 /// icon, and its tooltip.
 #[derive(Default)]
-pub(super) struct Trigger {
-    pub(super) label: Option<String>,
-    pub(super) icon: Option<Icon>,
-    pub(super) color: Option<Color>,
-    pub(super) view: Option<ActionView>,
-    pub(super) tooltip: Option<String>,
+pub(crate) struct Trigger {
+    pub(crate) label: Option<String>,
+    pub(crate) icon: Option<Icon>,
+    pub(crate) color: Option<Color>,
+    pub(crate) view: Option<ActionView>,
+    pub(crate) tooltip: Option<String>,
 }
 
 /// The builder methods of a trigger, on a builder whose `trigger` field holds it.
@@ -59,4 +59,4 @@ macro_rules! trigger_methods {
     };
 }
 
-pub(super) use trigger_methods;
+pub(crate) use trigger_methods;

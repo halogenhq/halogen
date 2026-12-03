@@ -1,0 +1,161 @@
+use std::future::Future;
+use std::marker::PhantomData;
+use std::sync::Arc;
+
+use laravel::container::Registrar;
+use laravel::inertia::{ProvidesScrollMetadata, ScrollMetadata};
+use serde::Serialize;
+
+use super::NotifiableKey;
+use crate::resource::BoxFuture;
+use crate::schema;
+
+/// The table of the users' notifications, which the host's model implements with
+/// `#[halogen::database_notification(user = User)]`: typed queries, each filtered by the user's key.
+///
+/// Each query of one notification, by its `id`, fails with a `404` when the user has no notification
+/// with that `id`, as when it is another user's.
+pub trait DatabaseNotificationStore<U>: Send + Sync + 'static {
+    /// Stores `notification`, unread, for the user whose key `user` holds.
+    fn store(
+        user: NotifiableKey,
+        notification: schema::Notification,
+    ) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// How many of the user's notifications are unread.
+    fn unread_count(user: &U) -> impl Future<Output = laravel::Result<u64>> + Send;
+
+    /// A page of `per_page` of the user's notifications, newest first, after the cursor that the
+    /// request's `cursor_name` query parameter holds.
+    fn page(
+        user: &U,
+        per_page: u64,
+        cursor_name: &str,
+    ) -> impl Future<Output = laravel::Result<DatabaseNotificationPage>> + Send;
+
+    fn mark_as_read(user: &U, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    fn mark_as_unread(user: &U, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Deletes one of the user's notifications.
+    fn remove(user: &U, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    fn mark_all_as_read(user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Deletes all the user's notifications.
+    fn clear(user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
+}
+
+/// A page of a user's notifications, which serializes as `{ data }` for an infinite scroll prop
+/// (`inertia::scroll`), whose cursors it carries.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DatabaseNotificationPage {
+    data: Vec<schema::DatabaseNotification>,
+    #[serde(skip)]
+    scroll: ScrollMetadata,
+}
+
+impl DatabaseNotificationPage {
+    /// The notifications of a page, with its cursors, as a cursor paginator's `scroll_metadata` gives
+    /// them.
+    pub fn new(notifications: Vec<schema::DatabaseNotification>, scroll: ScrollMetadata) -> Self {
+        Self {
+            data: notifications,
+            scroll,
+        }
+    }
+
+    pub fn notifications(&self) -> &[schema::DatabaseNotification] {
+        &self.data
+    }
+}
+
+impl ProvidesScrollMetadata for DatabaseNotificationPage {
+    fn scroll_metadata(&self) -> ScrollMetadata {
+        self.scroll.clone()
+    }
+}
+
+/// The store that [`Database`](super::Database) sends to, whose user type the channel doesn't know.
+trait StoreNotification: Send + Sync {
+    fn store(&self, user: NotifiableKey, notification: schema::Notification) -> BoxFuture<'static, ()>;
+}
+
+struct Store<S, U>(PhantomData<fn() -> (S, U)>);
+
+impl<S: DatabaseNotificationStore<U>, U: 'static> StoreNotification for Store<S, U> {
+    fn store(&self, user: NotifiableKey, notification: schema::Notification) -> BoxFuture<'static, ()> {
+        Box::pin(S::store(user, notification))
+    }
+}
+
+/// The store that `Panel::database_notifications` chose, typed by the panel's user but not by its
+/// model, for the panel's endpoints and props.
+pub(crate) trait UserNotifications<U>: Send + Sync {
+    /// Makes this the store that [`Database`](super::Database) sends to.
+    fn register(&self, app: &mut Registrar);
+
+    fn unread_count<'a>(&self, user: &'a U) -> BoxFuture<'a, u64>;
+
+    fn page<'a>(&self, user: &'a U, per_page: u64, cursor_name: &'a str) -> BoxFuture<'a, DatabaseNotificationPage>;
+
+    fn mark_as_read<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()>;
+
+    fn mark_as_unread<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()>;
+
+    fn remove<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()>;
+
+    fn mark_all_as_read<'a>(&self, user: &'a U) -> BoxFuture<'a, ()>;
+
+    fn clear<'a>(&self, user: &'a U) -> BoxFuture<'a, ()>;
+}
+
+impl<S: DatabaseNotificationStore<U>, U: Sync + 'static> UserNotifications<U> for Store<S, U> {
+    fn register(&self, app: &mut Registrar) {
+        app.instance_as::<dyn StoreNotification>(Arc::new(Store::<S, U>(PhantomData)));
+    }
+
+    fn unread_count<'a>(&self, user: &'a U) -> BoxFuture<'a, u64> {
+        Box::pin(S::unread_count(user))
+    }
+
+    fn page<'a>(&self, user: &'a U, per_page: u64, cursor_name: &'a str) -> BoxFuture<'a, DatabaseNotificationPage> {
+        Box::pin(S::page(user, per_page, cursor_name))
+    }
+
+    fn mark_as_read<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(S::mark_as_read(user, id))
+    }
+
+    fn mark_as_unread<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(S::mark_as_unread(user, id))
+    }
+
+    fn remove<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(S::remove(user, id))
+    }
+
+    fn mark_all_as_read<'a>(&self, user: &'a U) -> BoxFuture<'a, ()> {
+        Box::pin(S::mark_all_as_read(user))
+    }
+
+    fn clear<'a>(&self, user: &'a U) -> BoxFuture<'a, ()> {
+        Box::pin(S::clear(user))
+    }
+}
+
+/// The store of the model `S`, for a panel of the users `U`.
+pub(crate) fn of<S: DatabaseNotificationStore<U>, U: Sync + 'static>() -> Arc<dyn UserNotifications<U>> {
+    Arc::new(Store::<S, U>(PhantomData))
+}
+
+/// Stores `notification` through the registered store.
+pub(super) async fn store(user: NotifiableKey, notification: schema::Notification) -> laravel::Result<()> {
+    let store = laravel::resolve::<dyn StoreNotification>().await.map_err(|_| {
+        laravel::Error::msg(
+            "the panel has no database notifications: add `.database_notifications::<DatabaseNotification>()` \
+             to the panel, and the model that `halogen:install --notifications` writes",
+        )
+    })?;
+    store.store(user, notification).await
+}

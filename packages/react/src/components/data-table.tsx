@@ -91,6 +91,8 @@ type Props = {
     /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
     tabCounts?: Record<string, number> | null;
     canCreate?: boolean;
+    /** Other props of the page that read the list's query, such as its widgets', which each change of it reloads. */
+    queryProps?: string[];
     embedded?: EmbeddedTable;
 };
 type Params = Record<string, FilterValue | number | undefined>;
@@ -111,6 +113,7 @@ const NO_RECORD_URLS: RecordUrls = {};
 const NO_RECORD_ACTIONS: RecordActionStates = {};
 const NO_STATES: RecordActionStates[string] = {};
 const NO_BULK_ACTIONS: BulkActionNames = {};
+const NO_QUERY_PROPS: string[] = [];
 
 /**
  * The selection column's cells. A checkbox is smaller than WCAG's 24px target, so it keeps that much space clear of
@@ -138,6 +141,7 @@ export function DataTable({
     query,
     tabCounts,
     canCreate = false,
+    queryProps = NO_QUERY_PROPS,
     embedded,
 }: Props) {
     const { panel } = usePage().props;
@@ -189,7 +193,7 @@ export function DataTable({
         preserveState: true,
         preserveScroll: true,
         replace: true,
-        only: embedded ? [embedded.prop] : [...RECORD_PROPS, 'query'],
+        only: embedded ? [embedded.prop] : [...RECORD_PROPS, 'query', ...queryProps],
         onStart: () => setLoading(true),
         onFinish: () => setLoading(false),
     };

@@ -1,17 +1,22 @@
 pub mod actions;
 pub mod components;
+pub mod dashboard;
 pub mod pages;
 pub mod relation_managers;
 pub mod resources;
+pub mod widgets;
 
 use halogen::{Colors, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ThemeColor};
 use laravel::http::middleware::CacheHeaders;
 
-use crate::models::User;
+use crate::models::{DatabaseNotification, User};
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        // Guests reset their password, and users verify their email before they use the panel.
+        .password_reset()
+        .email_verification()
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
@@ -45,6 +50,8 @@ pub fn panel() -> Panel<User> {
         })
         .user_avatar(|user: &User| user.is_admin().then(|| "/avatars/admin.svg".to_owned()))
         .unsaved_changes_alerts()
+        // Each user's notifications, such as the author's when a post is published, under the bell.
+        .database_notifications::<DatabaseNotification>()
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())
@@ -63,7 +70,8 @@ pub fn panel() -> Panel<User> {
         .resource(resources::CommentResource::new())
         .resource(resources::TagResource::new())
         .resource(resources::AgendaItemResource::new())
-        .page::<pages::ProfilePage>()
+        .dashboard::<dashboard::AdminDashboard>()
+        .profile::<pages::ProfilePage>()
         // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node.
         .asset_module("/build/halogen-extensions.js")
         .custom_page::<pages::ReportsPage>()

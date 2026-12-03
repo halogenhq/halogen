@@ -2,6 +2,8 @@ use std::fs;
 use std::path::Path;
 
 use laravel::console::{Console, command};
+use laravel::time::Timestamp;
+use syn::{Fields, Item, Type};
 
 use super::edit;
 use super::make_resource::Note;
@@ -13,6 +15,11 @@ const POLICY: &str = "src/policies/admin.rs";
 const POLICIES: &str = "src/policies/mod.rs";
 const LIB: &str = "src/lib.rs";
 const APP: &str = "src/app.rs";
+const USER_MODEL: &str = "src/models/user.rs";
+const MODELS: &str = "src/models/mod.rs";
+const NOTIFICATION_MODEL: &str = "src/models/database_notification.rs";
+const MIGRATIONS: &str = "database/migrations";
+const NOTIFICATIONS_MIGRATION: &str = "_create_notifications_table.rs";
 
 const PANEL_STUB: &str = "pub mod resources;
 
@@ -30,9 +37,14 @@ const PROVIDER: &str = "providers.add(admin::panel());";
 
 /// Scaffold the admin panel and its policy, and register the panel in `src/app.rs`.
 #[command("halogen:install")]
-pub async fn install(console: &mut Console) -> u8 {
+pub async fn install(
+    /// Also write the model and the migration of the users' database notifications.
+    #[arg(long)]
+    notifications: bool,
+    console: &mut Console,
+) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    match scaffold(&base) {
+    match scaffold(&base, notifications) {
         Ok(notes) => {
             for note in notes {
                 match note {
@@ -50,19 +62,24 @@ pub async fn install(console: &mut Console) -> u8 {
     }
 }
 
-/// Scaffolds the panel under the project at `base`. Leaves what exists as it is, so it can run again.
-pub(crate) fn scaffold(base: &Path) -> Result<Vec<Note>, String> {
+/// Scaffolds the panel under the project at `base`, and with `notifications`, the table of the users'
+/// database notifications. Leaves what exists as it is, so it can run again.
+pub(crate) fn scaffold(base: &Path, notifications: bool) -> Result<Vec<Note>, String> {
     let project = Project { base };
     let mut notes = Vec::new();
 
-    let user = project.read("src/models/user.rs").ok();
+    let user = project.read(USER_MODEL).ok();
     let verified = user
-        .and_then(|source| Model::parse(&source, "User").ok())
+        .as_deref()
+        .and_then(|source| Model::parse(source, "User").ok())
         .is_some_and(|user| user.fields.iter().any(|f| f.name == "email_verified_at"));
     project.policy(verified, &mut notes)?;
     project.panel(&mut notes)?;
     project.declare_modules(&mut notes)?;
     project.register(&mut notes)?;
+    if notifications {
+        project.notifications(user.as_deref(), &mut notes)?;
+    }
 
     if notes.is_empty() {
         notes.push(Note::Done("Halogen is already installed.".to_owned()));
@@ -164,6 +181,58 @@ impl Project<'_> {
         Ok(())
     }
 
+    /// Writes the model of the users' database notifications and the migration of its table, and
+    /// exports the model from `crate::models`.
+    fn notifications(&self, user: Option<&str>, notes: &mut Vec<Note>) -> Result<(), String> {
+        let key = match user {
+            Some(source) => UserKey::of(source)?,
+            None => {
+                notes.push(Note::Warn(format!(
+                    "Can't read {USER_MODEL}, so the notifications' `user_id` is an `i64`."
+                )));
+                UserKey::INTEGER
+            }
+        };
+        if !self.exists(NOTIFICATION_MODEL) {
+            self.write(NOTIFICATION_MODEL, &notification_model(&key))?;
+            notes.push(Note::Done(format!("Created {NOTIFICATION_MODEL}.")));
+        }
+        let source = self.read(MODELS).unwrap_or_default();
+        let edited = edit::add_module(&source, "database_notification", "DatabaseNotification");
+        if edited != source {
+            self.write(MODELS, &edited)?;
+            notes.push(Note::Done(format!("Exported `DatabaseNotification` from {MODELS}.")));
+        }
+
+        let migrated = fs::read_dir(self.base.join(MIGRATIONS)).is_ok_and(|files| {
+            files
+                .flatten()
+                .any(|file| file.file_name().to_string_lossy().ends_with(NOTIFICATIONS_MIGRATION))
+        });
+        if !migrated {
+            let prefix = Timestamp::now().strftime("%Y_%m_%d_%H%M%S");
+            let file = format!("{MIGRATIONS}/{prefix}{NOTIFICATIONS_MIGRATION}");
+            self.write(&file, &notifications_migration(&key))?;
+            notes.push(Note::Done(format!(
+                "Created {file}. Run `migrate` to create the table."
+            )));
+        }
+
+        if !self
+            .read(PANEL)
+            .unwrap_or_default()
+            .contains(".database_notifications::<")
+        {
+            notes.push(Note::Snippet(
+                format!("Show the notifications in the panel, in {PANEL}"),
+                "use crate::models::DatabaseNotification;\n\nPanel::new(AdminPolicy::view_panel)\n    \
+                 .database_notifications::<DatabaseNotification>()"
+                    .to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
     /// Adds the panel to the application's providers in `src/app.rs`.
     fn register(&self, notes: &mut Vec<Note>) -> Result<(), String> {
         let source = self.read(APP).unwrap_or_default();
@@ -180,6 +249,117 @@ impl Project<'_> {
         }
         Ok(())
     }
+}
+
+/// The type of the users' key, which the notifications' `user_id` holds, and the column it takes.
+#[derive(Debug, PartialEq, Eq)]
+struct UserKey {
+    ty: &'static str,
+    column: &'static str,
+}
+
+impl UserKey {
+    const INTEGER: Self = Self {
+        ty: "i64",
+        column: "foreign_id",
+    };
+
+    /// The key of the `User` struct in `source`: its `id` field, when its type is one that a model key
+    /// may have.
+    fn of(source: &str) -> Result<Self, String> {
+        let file = syn::parse_file(source).map_err(|error| format!("Can't parse {USER_MODEL}: {error}"))?;
+        let id = file
+            .items
+            .iter()
+            .find_map(|item| match item {
+                Item::Struct(user) if user.ident == "User" => match &user.fields {
+                    Fields::Named(fields) => fields
+                        .named
+                        .iter()
+                        .find(|field| field.ident.as_ref().is_some_and(|i| i == "id")),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .ok_or_else(|| format!("{USER_MODEL} has no `User` with an `id`"))?;
+        let name = match &id.ty {
+            Type::Path(path) => path.path.segments.last().map(|segment| segment.ident.to_string()),
+            _ => None,
+        }
+        .unwrap_or_default();
+        let (ty, column) = match name.as_str() {
+            "i16" => ("i16", "foreign_id"),
+            "i32" => ("i32", "foreign_id"),
+            "i64" => ("i64", "foreign_id"),
+            "u16" => ("u16", "foreign_id"),
+            "u32" => ("u32", "foreign_id"),
+            "u64" => ("u64", "foreign_id"),
+            "Uuid" => ("Uuid", "foreign_uuid"),
+            "Ulid" => ("Ulid", "foreign_ulid"),
+            "String" => ("String", "string"),
+            _ => {
+                return Err(format!(
+                    "Can't tell the column of `User::id` in {USER_MODEL}: write the notifications' model and \
+                     migration by hand"
+                ));
+            }
+        };
+        Ok(Self { ty, column })
+    }
+}
+
+/// The model of the users' database notifications.
+fn notification_model(key: &UserKey) -> String {
+    let ids = match key.ty {
+        "Uuid" => "{Ulid, Uuid}",
+        _ => "Ulid",
+    };
+    format!(
+        "use halogen::schema::Notification;
+use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+use crate::models::User;
+
+/// A notification that a user keeps in the panel's notifications, which `halogen::Database` stores.
+#[model(table = \"notifications\")]
+#[halogen::database_notification(user = User)]
+pub struct DatabaseNotification {{
+    pub id: Ulid,
+    pub user_id: {ty},
+    pub data: Json<Notification>,
+    pub read_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+}}
+",
+        ty = key.ty,
+    )
+}
+
+/// The migration of the users' database notifications, whose rows go with their user.
+fn notifications_migration(key: &UserKey) -> String {
+    format!(
+        "use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
+    tx.schema()
+        .create(\"notifications\", |table| {{
+            table.ulid(\"id\").primary();
+            table.{column}(\"user_id\").constrained().cascade_on_delete();
+            table.json(\"data\");
+            table.timestamp(\"read_at\").nullable();
+            table.timestamp(\"created_at\");
+
+            table.index([\"user_id\", \"created_at\", \"id\"]);
+            table.index([\"user_id\", \"read_at\"]);
+        }})
+        .await
+}}
+",
+        column = key.column,
+    )
 }
 
 fn admin_policy(verified: bool) -> String {
@@ -393,7 +573,7 @@ pub use app::{configure, create};
     fn scaffolds_the_panel_and_runs_again_without_changes() {
         let project = Scratch::new("fresh");
 
-        let notes = scaffold(&project.0).unwrap();
+        let notes = scaffold(&project.0, false).unwrap();
         let warnings: Vec<&Note> = notes.iter().filter(|note| !matches!(note, Note::Done(_))).collect();
         assert!(
             matches!(warnings[..], [Note::Warn(warning)] if warning.contains("Edit `view_panel` in src/policies/admin.rs")),
@@ -426,7 +606,7 @@ pub use app::{configure, create};
         ));
 
         let installed = project.files();
-        let notes = scaffold(&project.0).unwrap();
+        let notes = scaffold(&project.0, false).unwrap();
         assert_eq!(project.files(), installed);
         assert_eq!(notes[0], Note::Done("Halogen is already installed.".to_owned()));
     }
@@ -447,7 +627,7 @@ pub use app::{configure, create};
             "#[model]\npub struct User {\n    pub id: i64,\n}\n",
         );
 
-        let notes = scaffold(&project.0).unwrap();
+        let notes = scaffold(&project.0, false).unwrap();
         assert!(project.read(APP).contains(
             "        .with_providers(|p| {\n            p.add(admin::panel());\n            p.add(Other);\n"
         ));
@@ -474,7 +654,7 @@ pub use app::{configure, create};
         project.write(LIB, "");
         project.write(PANEL, "// mine\n");
 
-        let notes = scaffold(&project.0).unwrap();
+        let notes = scaffold(&project.0, false).unwrap();
         assert_eq!(project.read(APP), "pub fn create() -> Application {\n    build()\n}\n");
         assert_eq!(project.read(LIB), "");
         assert_eq!(project.read(PANEL), "// mine\n");
@@ -489,5 +669,78 @@ pub use app::{configure, create};
         assert!(snippets.contains(&PANEL_STUB));
         assert!(snippets.contains(&"pub mod admin;"));
         assert!(snippets.contains(&"pub mod policies;"));
+    }
+
+    fn migrations(project: &Scratch) -> Vec<String> {
+        let mut files: Vec<String> = fs::read_dir(project.0.join(MIGRATIONS))
+            .unwrap()
+            .map(|file| file.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        files.sort();
+        files
+    }
+
+    #[test]
+    fn writes_the_notifications_model_and_migration_once() {
+        let project = Scratch::new("notifications");
+        project.write(MODELS, "mod user;\n\npub use user::User;\n");
+
+        let notes = scaffold(&project.0, true).unwrap();
+        let model = project.read(NOTIFICATION_MODEL);
+        assert!(model.contains("#[halogen::database_notification(user = User)]\npub struct DatabaseNotification {"));
+        assert!(model.contains("    pub user_id: i64,\n"));
+        assert!(model.contains("use laravel::str::Ulid;\n"));
+        assert_eq!(
+            project.read(MODELS),
+            "mod database_notification;\nmod user;\n\npub use database_notification::DatabaseNotification;\npub use user::User;\n"
+        );
+        let [migration] = &migrations(&project)[..] else {
+            panic!("expected one migration");
+        };
+        assert!(
+            migration.ends_with(NOTIFICATIONS_MIGRATION) && migration.len() == 47,
+            "{migration}"
+        );
+        let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
+        assert!(migration.contains("table.foreign_id(\"user_id\").constrained().cascade_on_delete();"));
+        assert!(migration.contains("table.index([\"user_id\", \"created_at\", \"id\"]);"));
+        assert!(
+            notes
+                .iter()
+                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(".database_notifications::<DatabaseNotification>()")))
+        );
+
+        let installed = migrations(&project);
+        let notes = scaffold(&project.0, true).unwrap();
+        assert_eq!(migrations(&project), installed);
+        assert_eq!(project.read(NOTIFICATION_MODEL), model);
+        assert!(
+            !notes
+                .iter()
+                .any(|note| matches!(note, Note::Done(done) if done.starts_with("Created"))),
+            "{notes:?}"
+        );
+    }
+
+    #[test]
+    fn the_user_id_takes_the_users_key_type() {
+        let user = |id: &str| format!("#[model]\npub struct User {{\n    pub id: {id},\n}}\n");
+        for (id, ty, column) in [
+            ("i64", "i64", "foreign_id"),
+            ("i32", "i32", "foreign_id"),
+            ("Uuid", "Uuid", "foreign_uuid"),
+            ("laravel::str::Ulid", "Ulid", "foreign_ulid"),
+            ("String", "String", "string"),
+        ] {
+            assert_eq!(UserKey::of(&user(id)), Ok(UserKey { ty, column }), "{id}");
+        }
+        let uuid = UserKey::of(&user("Uuid")).unwrap();
+        assert!(notification_model(&uuid).contains("use laravel::str::{Ulid, Uuid};\n"));
+        assert!(notification_model(&uuid).contains("    pub user_id: Uuid,\n"));
+        assert!(notifications_migration(&uuid).contains("table.foreign_uuid(\"user_id\").constrained()"));
+
+        let error = UserKey::of(&user("UserId")).unwrap_err();
+        assert!(error.contains("Can't tell the column of `User::id`"), "{error}");
+        assert!(UserKey::of("pub struct Team {}").is_err());
     }
 }

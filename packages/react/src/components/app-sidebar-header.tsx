@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { Fragment } from 'react';
+import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useTranslator } from '@/lib/i18n';
@@ -28,6 +29,9 @@ export function AppSidebarHeader({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[
                     </Fragment>
                 ))}
             </nav>
+            <div className="ml-auto">
+                <DatabaseNotificationsTrigger />
+            </div>
         </header>
     );
 }

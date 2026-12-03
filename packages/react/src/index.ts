@@ -26,5 +26,6 @@ export type {
     CustomFieldProps,
     CustomPage,
     CustomPageProps,
+    CustomWidgetProps,
 } from '@/lib/registry';
 export * from '@/types';
