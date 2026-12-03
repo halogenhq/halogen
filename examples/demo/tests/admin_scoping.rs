@@ -2,8 +2,9 @@
 
 use app::admin::resources::{MAX_DRAFTS, PostResource, UserResource};
 use app::models::{Post, User};
+use halogen::RecordAbility;
 use halogen::Status;
-use halogen::action::{DeleteAction, DeleteBulkAction};
+use halogen::action::{DeleteAction, DeleteBulkAction, EditAction};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -136,7 +137,7 @@ async fn the_view_page_shows_a_record_the_user_may_view(app: Application) -> lar
         .equals("record.id", published.id)
         .equals("record.title", "Bob's news")
         .equals("headerActions.0.name", "edit")
-        .equals("actionStates", json!({}));
+        .assert_record_action_hidden::<EditAction>(published.id);
     app.halogen()
         .show::<PostResource>(own.id)
         .acting_as(&ann)
@@ -170,7 +171,9 @@ async fn the_view_page_shows_a_record_the_user_may_view(app: Application) -> lar
         .acting_as(&ann)
         .await
         .assert_halogen()
-        .equals(&format!("can.{}", published.id), ["view"])
+        .assert_record_allowed(RecordAbility::View, published.id)
+        .assert_record_forbidden(RecordAbility::Update, published.id)
+        .assert_record_forbidden(RecordAbility::View, draft.id)
         .equals(&format!("can.{}", draft.id), Vec::<&str>::new())
         .equals(&format!("can.{}", own.id), ["view", "update", "delete"]);
 

@@ -1,24 +1,8 @@
 use app::admin::resources::{CategoryResource, PostResource};
 use app::models::{Post, User};
-use halogen::json::Value;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-
-/// The names of the page's form fields, inside layouts or not.
-fn field_names(page: &AssertableHalogenPage) -> Vec<String> {
-    fn walk(components: &Value, names: &mut Vec<String>) {
-        for component in components.as_array().into_iter().flatten() {
-            if let Some(name) = component["name"].as_str() {
-                names.push(name.to_owned());
-            }
-            walk(&component["children"], names);
-        }
-    }
-    let mut names = Vec::new();
-    walk(page.prop("resource.form.components").expect("a form"), &mut names);
-    names
-}
 
 #[laravel::test]
 async fn a_disabled_field_shows_its_value_but_is_never_written(app: Application) -> laravel::Result<()> {
@@ -34,10 +18,11 @@ async fn a_disabled_field_shows_its_value_but_is_never_written(app: Application)
         .assert_halogen();
     let canonical = edit.form_field("canonical_url");
     assert_eq!(
-        (&canonical["disabled"], &canonical["hint"], &canonical["hintIcon"]),
-        (&json!(true), &json!("Set on import"), &json!("lock"))
+        (&canonical["hint"], &canonical["hintIcon"]),
+        (&json!("Set on import"), &json!("lock"))
     );
-    edit.equals("record.canonical_url", "https://old.test/a");
+    edit.assert_form_field_disabled("canonical_url")
+        .equals("record.canonical_url", "https://old.test/a");
 
     app.halogen()
         .update::<PostResource>(
@@ -50,13 +35,12 @@ async fn a_disabled_field_shows_its_value_but_is_never_written(app: Application)
     let reloaded = Post::find_or_fail(imported.id).await?;
     assert_eq!(reloaded.canonical_url.as_deref(), Some("https://old.test/a"));
 
-    let create = app
-        .halogen()
+    app.halogen()
         .create::<PostResource>()
         .acting_as(&author)
         .await
-        .assert_halogen();
-    assert_eq!(create.form_field("canonical_url")["hiddenOn"], json!(["create"]));
+        .assert_halogen()
+        .assert_form_field_hidden("canonical_url");
     app.halogen()
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Fresh", "canonical_url": "https://evil.test" }))
         .acting_as(&author)
@@ -74,24 +58,18 @@ async fn a_field_hidden_from_a_user_is_left_out_of_their_pages_and_never_validat
     let editor = User::factory().create().await?;
     let contributor = create!(User::factory() { email: "cody@contributor.test" }).await?;
 
-    let create = app
-        .halogen()
+    app.halogen()
         .create::<PostResource>()
         .acting_as(&contributor)
         .await
-        .assert_halogen();
-    assert!(
-        !field_names(&create).contains(&"featured".to_owned()),
-        "{:?}",
-        field_names(&create)
-    );
-    let editors = app
-        .halogen()
+        .assert_halogen()
+        .assert_form_field_does_not_exist("featured");
+    app.halogen()
         .create::<PostResource>()
         .acting_as(&editor)
         .await
-        .assert_halogen();
-    assert!(field_names(&editors).contains(&"featured".to_owned()));
+        .assert_halogen()
+        .assert_form_field_exists("featured");
 
     app.halogen()
         .store::<PostResource>(json!({ "user_id": contributor.id, "title": "Pinned?", "featured": "not a boolean" }))
@@ -128,8 +106,8 @@ async fn a_field_a_user_may_not_change_is_read_only_and_never_written(app: Appli
         .acting_as(&contributor)
         .await
         .assert_halogen();
-    assert_eq!(edit.form_field("reviewer_id")["readOnly"], json!(true));
-    edit.equals("record.reviewer_id", contributor.id);
+    edit.assert_form_field_read_only("reviewer_id")
+        .equals("record.reviewer_id", contributor.id);
 
     app.halogen()
         .update::<PostResource>(post.id, json!({ "title": "Reviewed", "reviewer_id": null }))

@@ -54,7 +54,7 @@ async fn text_inputs_hint_and_validate_their_variants(app: Application) -> larav
         .with_cookies_from(&too_long)
         .await
         .assert_halogen()
-        .has("errors.title");
+        .assert_has_form_errors(["title"]);
     app.halogen()
         .store::<UserResource>(json!({ "name": "Ann", "email": "not-an-email", "password": "secret123" }))
         .acting_as(&admin)
@@ -614,7 +614,7 @@ async fn checkboxes_write_booleans_and_reject_anything_else(app: Application) ->
             .with_cookies_from(&rejected)
             .await
             .assert_halogen()
-            .has("errors.featured");
+            .assert_has_form_errors(["featured"]);
     }
     assert!(!Post::find_or_fail(post.id).await?.featured);
     Ok(())

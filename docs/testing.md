@@ -3,7 +3,7 @@
 Halogen's pages are ordinary Inertia responses, so you test a panel with the feature tests you already write for Laravel for Rust: send a request with `app.get(…)`, then assert on the response. `halogen::testing` adds two things on top:
 
 - Request helpers named after a resource's actions, such as `app.halogen().edit::<PostResource>(post.id)`, so that tests don't spell out the panel's URLs.
-- `assert_halogen()`, which reads a Halogen page and asserts on the resource it shows: its table's records, columns and filters, its form's fields and the notification it shows. The assertions take Filament's names, in snake case: `assert_can_see_table_records`, `assert_notified`.
+- `assert_halogen()`, which reads a Halogen page and asserts on the resource it shows: its table's records, columns and filters, what the user may do to its records, its form's fields and errors, and the notification it shows. The assertions take Filament's names, in snake case: `assert_can_see_table_records`, `assert_notified`.
 
 - [Setting up](#setting-up)
 - [Visiting pages](#visiting-pages)
@@ -91,8 +91,14 @@ A panel mounted elsewhere with `Panel::path("/backoffice")` needs the same path:
 | `assert_count_table_records(2)` | The number of records the table matches: the paginator's `total`, or the rows on the page with simple and cursor pagination, which don't count. |
 | `assert_table_column_exists("title")` | The table has the column. |
 | `assert_table_filter_exists("published")` | The table has the filter. |
-| `assert_form_field_exists("title")` | The form has the field, inside a layout component or not. |
+| `assert_form_field_exists("title")`, `assert_form_field_does_not_exist("featured")` | The form has the field, inside a layout component or not, or doesn't: a field that `visible_to` hides from the user is left out of their pages. |
+| `assert_form_field_hidden("published_at")`, `assert_form_field_visible(..)` | The page hides the field, or shows it: see [Field states](#field-states). |
+| `assert_form_field_disabled("team")`, `assert_form_field_enabled(..)` | The page shows the field disabled, or not. |
+| `assert_form_field_read_only("reviewer_id")` | The page shows the field read-only: `read_only`, or `editable_by` for a user whom the policy doesn't let change it. |
 | `form_field("title")` | Returns the field's props, to assert on: `form_field("title")["maxLength"]`. |
+| `assert_has_form_errors(["title"])`, `assert_has_no_form_errors()` | The page shows validation errors on those fields, or none (see [Validation errors](#validation-errors)). |
+| `assert_record_allowed(RecordAbility::Update, key)`, `assert_record_forbidden(RecordAbility::Delete, key)` | The list lets the user view, update or delete the record, or doesn't, as its policy decides. |
+| `assert_record_action_visible::<Publish>(key)`, `assert_record_action_hidden::<DeleteAction>(key)` | The record shows the action, enabled or not, or hides it: a row of the list, or the record of an edit or View page, whose header shows its actions. |
 | `assert_notified(Status::Success, "Saved.")` | The notification the page shows as a toast: its status, `Success` or `Danger` for Halogen's own, and its title. |
 
 The page also has `equals`, `has`, `has_count` and `missing` from the framework's `AssertablePage`, and they chain with Halogen's assertions: assert on an edit page's record with `equals("record.title", …)`. The page dereferences to `AssertablePage` for the rest, such as `prop` and `flash`.
@@ -108,6 +114,48 @@ let title = page.form_field("title");
 assert_eq!(title["required"], true);
 assert_eq!(title["maxLength"], 255);
 ```
+
+### Field states
+
+The field assertions read the page as the browser starts it. `hidden_on` and `visible_on` hide a field, or a layout around it, on the page's operation: the create page's, the edit page's or the View page's, and the list carries the form as the create page shows it. `visible_when`, `hidden_when` and `disabled_when` are evaluated over the values the form starts with, the record's on the edit and View pages and the fields' defaults on the create page, as the browser evaluates them: a field that is hidden, disabled or read-only submits nothing, so it reads as `null` in the others' conditions.
+
+```rust
+app.halogen()
+    .create::<PostResource>()
+    .acting_as(&author)
+    .await
+    .assert_halogen()
+    .assert_form_field_hidden("canonical_url")
+    .assert_form_field_hidden("published_at");
+
+app.halogen()
+    .edit::<PostResource>(published.id)
+    .acting_as(&author)
+    .await
+    .assert_halogen()
+    .assert_form_field_visible("published_at");
+```
+
+### Abilities and record actions
+
+The list tells the table what the user may do to each row, by the resource's policy. Assert on it with `assert_record_allowed` and `assert_record_forbidden`, and on the actions each row shows with `assert_record_action_visible` and `assert_record_action_hidden`, typed by the action. The built-in `EditAction`, `ViewAction` and `DeleteAction` work as any other:
+
+```rust
+use halogen::RecordAbility;
+use halogen::action::DeleteAction;
+
+app.halogen()
+    .index::<PostResource>()
+    .acting_as(&author)
+    .await
+    .assert_halogen()
+    .assert_record_allowed(RecordAbility::View, published.id)
+    .assert_record_forbidden(RecordAbility::Update, published.id)
+    .assert_record_action_visible::<DeleteAction>(draft.id)
+    .assert_record_action_hidden::<DeleteAction>(published.id);
+```
+
+On an edit or View page, the record action assertions read the actions of the page's header for its record.
 
 ## Writing records
 
@@ -164,8 +212,10 @@ app.halogen()
     .with_cookies_from(&rejected)
     .await
     .assert_halogen()
-    .has("errors.title");
+    .assert_has_form_errors(["title"]);
 ```
+
+A write that succeeds redirects to a page without errors, which `assert_has_no_form_errors()` asserts.
 
 ## Notifications and denied writes
 
@@ -340,5 +390,7 @@ app.halogen()
 | `relation_manager::<UserResource, PostsRelationManager>(key)` | A `TestRelationManager` of `/admin/users/{key}/relations/posts`: `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable` and `options` |
 
 `search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.
+
+`assert_halogen()` returns an `AssertableHalogenPage`, whose assertions are listed in [Asserting on pages](#asserting-on-pages).
 
 The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`) and `SubmitsHalogenForms` (`request.submitted_from(page)`). The prelude also brings `assert_write_event`.
