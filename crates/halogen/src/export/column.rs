@@ -25,6 +25,7 @@ pub struct ExportColumn<M> {
 }
 
 impl<M> ExportColumn<M> {
+    /// An export column that writes `column`, headed by the table column's label unless `label` sets another.
     pub fn new<C: ModelColumn<M>>(column: C) -> Self {
         Self {
             name: column.name(),
@@ -49,6 +50,7 @@ impl<M> ExportColumn<M> {
         self
     }
 
+    /// The name of the model column that this export column writes.
     pub fn name(&self) -> &'static str {
         self.name
     }

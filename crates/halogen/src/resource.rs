@@ -22,6 +22,7 @@ use crate::schema::{self, Icon};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
 use crate::widgets::WidgetConfiguration;
 
+/// The boxed future that [`Resource`]'s methods return, of a `laravel::Result<T>`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
 /// A model managed by a panel, which `#[halogen::resource]` implements.
@@ -50,8 +51,11 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// [`BoundRelation`](crate::relation_manager::BoundRelation)): its reads keep to the owner's related
 /// records, and its policy checks are the related resource's.
 pub trait Resource<U>: Send + Sync {
+    /// The resource's URL segment, as in `/admin/blog-posts`.
     fn slug(&self) -> &str;
+    /// The label of the resource's sidebar item.
     fn navigation_label(&self) -> &str;
+    /// The icon of the resource's sidebar item, if any.
     fn navigation_icon(&self) -> Option<Icon>;
     /// The label of the sidebar group the resource's item is in, if any.
     fn navigation_group(&self) -> Option<&'static str>;
@@ -61,6 +65,7 @@ pub trait Resource<U>: Send + Sync {
     fn should_register_navigation(&self) -> bool;
     /// The badge of the resource's item for `user`, when the resource has a `navigation_badge`.
     fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
+    /// The resource's schema as declared, the same for every user.
     fn schema(&self) -> schema::Resource;
 
     /// The form of the pages as `user` may see it, and what they may do with its fields: without
@@ -136,7 +141,9 @@ pub trait Resource<U>: Send + Sync {
         key: &'a Value,
     ) -> BoxFuture<'a, Option<schema::SelectOption>>;
 
+    /// Whether the policy's `view_any` lets `user` list the records.
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
+    /// Whether the policy's `create` lets `user` create a record.
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     /// The schema of the list page. A relationship filter whose relation is in `related`, with the
     /// related model's resource, offers the records of that resource that the user may see; any
@@ -146,6 +153,7 @@ pub trait Resource<U>: Send + Sync {
         user: &'a U,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::Resource>;
+    /// The page of the records that the query's search, filters and tab match, in its sort.
     fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, IndexRecords>;
 
     /// The route keys of the records that the query's search and filters match, at most `limit`
@@ -423,14 +431,18 @@ impl fmt::Debug for RecordOptions {
 /// The table's actions as one user sees them, which [`Resource::table_actions_for`] returns.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TableActions {
+    /// The actions of each row.
     pub record_actions: Vec<schema::ActionItem>,
+    /// The actions of the table's toolbar.
     pub toolbar_actions: Vec<schema::ActionItem>,
 }
 
 /// The model and the user of a resource, which its actions are typed by.
 /// `#[halogen::resource]` implements it.
 pub trait ModelResource: Send + Sync + 'static {
+    /// The model whose records the resource manages.
     type Model: Send + Sync + 'static;
+    /// The panel's user, whom the policy checks.
     type User: Send + Sync + 'static;
 
     /// Whether `user` may `ability` `record` under the resource's policy, which the built-in actions
@@ -457,14 +469,18 @@ pub trait ModelResource: Send + Sync + 'static {
 pub enum RecordAbility {
     /// The policy's `view`, or its `update` when it has no `view`.
     View,
+    /// The policy's `update`.
     Update,
+    /// The policy's `delete`.
     Delete,
 }
 
 /// A page of one record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecordPage {
+    /// The edit page, `/{resource}/{record}/edit`.
     Edit,
+    /// The view page, `/{resource}/{record}`.
     View,
 }
 
@@ -605,13 +621,18 @@ fn unique(names: impl Iterator<Item = String>) -> Vec<String> {
 /// records of `BlogPost` are listed at `blog-posts` under "Blog Posts", and each is a "blog post".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Labels {
+    /// The URL segment, as in `blog-posts`.
     pub slug: String,
+    /// The name of one record, as in "blog post".
     pub model_label: String,
+    /// The name of many records, as in "blog posts".
     pub plural_model_label: String,
+    /// The label of the sidebar item, as in "Blog Posts".
     pub navigation_label: String,
 }
 
 impl Labels {
+    /// The names derived from the model's name, such as `BlogPost`.
     pub fn new(model: &str) -> Self {
         let model = model.kebab();
         Self::derived(model.plural(), &model.replace('-', " "))
@@ -645,6 +666,7 @@ impl Labels {
         self
     }
 
+    /// Sets the label of the sidebar item, which defaults to the plural model label in title case.
     pub fn navigation_label(mut self, label: &str) -> Self {
         self.navigation_label = label.to_owned();
         self
@@ -684,13 +706,18 @@ pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableQuery {
+    /// The search, `?search=..`.
     pub search: Option<String>,
+    /// The column to sort by, `?sort=name`, or `?sort=-name` for a descending sort.
     pub sort: Option<String>,
+    /// Whether the sort is descending, as a leading `-` in `?sort=` asks.
     pub descending: bool,
+    /// The page, `?page=..`.
     pub page: Option<u64>,
     /// The page of a cursor-paginated table, `?cursor=..`, which the table reads from here rather
     /// than from the request, so that a relation manager's `posts[cursor]` pages its own table.
     pub cursor: Option<String>,
+    /// The page size, `?per_page=..`.
     pub per_page: Option<u64>,
     /// The filters' values, by filter name: one for `filter[name]`, and a list for a repeated
     /// `filter[name][]`, of at most [`MAX_FILTER_VALUES`] values, and the open tab under [`TAB`].
@@ -698,6 +725,7 @@ pub struct TableQuery {
 }
 
 impl TableQuery {
+    /// Reads a table's query from a query string without its `?`, ignoring empty values and unknown keys.
     pub fn parse(query: &str) -> Self {
         let mut table = Self::default();
         for (key, value) in form_urlencoded::parse(query.as_bytes()) {

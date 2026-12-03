@@ -49,6 +49,7 @@ pub struct ExportAction<M> {
 }
 
 impl<M: Send + Sync + 'static> ExportAction<M> {
+    /// An export of the table's columns as the user sees them, capped at [`MAX_ROWS`] rows and [`TIMEOUT`].
     pub fn new() -> Self {
         Self {
             columns: Vec::new(),
