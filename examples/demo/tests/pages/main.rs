@@ -5,4 +5,5 @@
 mod support;
 
 mod calendar;
+mod dashboard;
 mod settings;
