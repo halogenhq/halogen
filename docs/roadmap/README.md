@@ -10,7 +10,7 @@ Two research documents shape the roadmap:
 - The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defines the must-v1 set, the redo phases (R1–R4), the new phases (P22–P38), and the scope additions for P6–P21.
 - The Rust-first research (D23) is in [`docs/research/rust-first-differentiators-2026-12-02.md`](../research/rust-first-differentiators-2026-12-02.md). It amends the parity set with what Halogen's stack does better: the S5 typed-relations spike, stale-write protection and typed write events (P22), typed actions (P8), typed plugins and a schema corpus (P18), and the 1.x phases P39–P42. Decisions D24–D35 record it.
 
-Specs not yet written (P12–P16, P20, P21) must include their additions from section 5 of the parity research.
+Specs not yet written (P12, P14–P16, P20, P21) must include their additions from section 5 of the parity research.
 
 ## Milestones
 
@@ -48,6 +48,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 - `crates/halogen-macros/src/resource.rs` is shared by P22, P24, P25 and P28, so those run in different rows. In 1.x, P38, P39, P40 and P41 also touch it, each from a different row; P26 shares P40's row and P37 shares P41's, so give that file to one lane in those runs.
 - S5 runs alongside R3 and R4, because it touches only `docs/spike/**`. It must finish before wave C, where P24 is the first relation-typed consumer.
 - P22 is the longest phase on the critical path (11.5 d). If wave B is too large for one run, run T22.1–T22.3 in one call and T22.4–T22.5 in a second, still before wave C.
+- In M4, P13 and P14 both add to `crates/halogen/src/panel.rs` (a builder each), `crates/halogen/src/routes.rs` (a route group each), `crates/halogen/resources/lang/en.json` (`notifications.*` and `auth.*`) and the demo's `src/admin/mod.rs`. Their specs scope each file to its part; give each of those files to one lane in that run.
 - P17's streamed export (T17.1) doesn't need P13 or P30, so it can move up to wave E if lanes are free. The queued path keeps its M4 slot.
 - **Contract freeze:** P18 can't start until stale-write protection (T22.4), write events (T22.5), typed actions (P8), S5 with the relation-typed overloads, typed row projection (R2.4) and the reserved schema keys (R2.1) are merged, because they fix wire keys or API shapes.
 
@@ -93,7 +94,7 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3 | R2, R4 | done |
 | [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3 | R2 | done |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4 | M3 | todo |
-| P13 | Database notifications | M4 | M3 | todo |
+| [P13](phases/p13-database-notifications.md) | Database notifications | M4 | M3 | todo |
 | P14 | Auth pages: password reset, email verification, profile | M4 | M3 | todo |
 | [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | todo |
 | [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | todo |
