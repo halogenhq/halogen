@@ -374,12 +374,21 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
             if (component.multiple) return Array.isArray(json) ? json : [];
             return typeof json === 'string' && json !== '' ? json : null;
         case 'KeyValue':
-            return typeof json === 'object' && json !== null && !Array.isArray(json) ? json : {};
+            return isObject(json) ? json : {};
+        case 'Repeater': {
+            if (!Array.isArray(json)) return [];
+            const fields = shownFields(component.children);
+            return json.map((item) => (isObject(item) ? { ...item, ...initialValues(fields, item) } : item));
+        }
         case 'Hidden':
             return json;
         default:
             throw new Error(`Unhandled field ${JSON.stringify(component satisfies never)}`);
     }
+}
+
+function isObject(value: unknown): value is Record<string, FormDataConvertible> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** The value of a text: `null` for an empty text of a nullable column, so that clearing it stores no value. */
@@ -398,6 +407,11 @@ export function numberValue(text: string): number | string | null {
     return Number.isFinite(number) && (!Number.isInteger(number) || Number.isSafeInteger(number)) ? number : text;
 }
 
+/** Whether the field `name` has an error, or one of its items does, as a repeater's `name.0.title`. */
+export function hasError(errors: Record<string, string>, name: string) {
+    return !!errors[name] || Object.keys(errors).some((key) => key.startsWith(`${name}.`));
+}
+
 /** The id of the helper text of the field whose control is `id`. */
 export function descriptionId(id: string) {
     return `${id}-description`;
@@ -413,16 +427,24 @@ export function errorId(id: string) {
     return `${id}-error`;
 }
 
-/** The components that `operation`'s page shows. */
-export function shownComponents(components: AnyComponent[], operation: Operation) {
+/** The components that `operation`'s page shows, or without one, every page. */
+export function shownComponents(components: AnyComponent[], operation?: Operation) {
     return components.filter(
         (component) =>
-            !('hiddenOn' in component && Array.isArray(component.hiddenOn) && component.hiddenOn.includes(operation)),
+            !(
+                operation &&
+                'hiddenOn' in component &&
+                Array.isArray(component.hiddenOn) &&
+                component.hiddenOn.includes(operation)
+            ),
     );
 }
 
-/** The built-in fields that `operation`'s page shows, inside layouts or not. Entries write nothing, so they aren't. */
-export function shownFields(components: AnyComponent[], operation: Operation): FieldComponent[] {
+/**
+ * The built-in fields that `operation`'s page, or without one, every page, shows, inside layouts or not. Entries write
+ * nothing, so they aren't. A repeater's item fields are its own, not the form's.
+ */
+export function shownFields(components: AnyComponent[], operation?: Operation): FieldComponent[] {
     return shownComponents(components, operation).flatMap((component) => {
         if (!isBuiltin(component) || isEntry(component) || isContent(component)) return [];
         return isLayout(component) ? shownFields(component.children, operation) : [component];

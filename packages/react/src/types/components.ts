@@ -37,6 +37,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     KeyValueEntry: true,
     ImageEntry: true,
     RepeatableEntry: true,
+    Repeater: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {
