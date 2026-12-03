@@ -120,6 +120,7 @@ fn generate() -> String {
         RichEditorTool,
         MarkdownEditor,
         MarkdownEditorTool,
+        Repeater,
         Table,
         TableTab,
         FiltersLayout,

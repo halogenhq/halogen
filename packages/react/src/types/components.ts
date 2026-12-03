@@ -39,6 +39,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     RepeatableEntry: true,
     RichEditor: true,
     MarkdownEditor: true,
+    Repeater: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {

@@ -549,12 +549,15 @@ fn record_keys(schema: &schema::Resource) -> impl Iterator<Item = String> {
 }
 
 /// The names of a form component's fields that the edit page shows a value of, and of its children's
-/// in a layout.
+/// in a layout. A field's own children, such as a repeater's, fill its items rather than the record.
 fn form_attributes(component: &str, props: &Map<String, Value>, names: &mut Vec<String>) {
     let is_entry = component == "TextEntry";
     let is_password = component == "TextInput" && props.get("type") == Some(&"password".into());
-    if let (Some(Value::String(name)), false) = (props.get("name"), is_entry || is_password) {
-        names.push(name.clone());
+    if let Some(Value::String(name)) = props.get("name") {
+        if !is_entry && !is_password {
+            names.push(name.clone());
+        }
+        return;
     }
     for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
         if let (Some(Value::String(component)), Some(props)) = (child.get("component"), child.as_object()) {

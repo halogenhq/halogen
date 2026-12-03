@@ -186,6 +186,7 @@ export type Operation = "create" | "edit" | "view";
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
 export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "Repeater" } & Repeater;
 
 /**
  * The props every built-in field has.
@@ -2338,6 +2339,55 @@ fileAttachmentsAcceptedFileTypes: Array<string>,
  * The largest image the user may attach, in kilobytes of 1,024 bytes.
  */
 fileAttachmentsMaxSize?: number | null,
+ * A list of items that each fill the form of its `children`, laid out in its `columns`. The value
+ * is a JSON array of objects, each the values of an item's fields by name, and an item's errors
+ * are keyed by its path, such as `members.0.name`.
+ */
+export type Repeater = {
+/**
+ * The columns that each item lays its children out in.
+ */
+columns: Breakpoints<number>,
+/**
+ * The fewest items the list takes.
+ */
+minItems?: number | null,
+/**
+ * The most items the list takes, past which it can't add one.
+ */
+maxItems?: number | null,
+/**
+ * The field of each item whose value labels the item.
+ */
+itemLabel?: string | null,
+/**
+ * The label of the button that adds an item. The renderer's default is the catalog's.
+ */
+addActionLabel?: string | null,
+/**
+ * Whether the user may add items.
+ */
+addable?: boolean,
+/**
+ * Whether the user may delete items.
+ */
+deletable?: boolean,
+/**
+ * Whether the user may move items up and down.
+ */
+reorderable?: boolean,
+/**
+ * Whether the user may add a copy of an item after it.
+ */
+cloneable?: boolean,
+/**
+ * Whether the user can collapse each item.
+ */
+collapsible?: boolean,
+/**
+ * Whether collapsible items start collapsed.
+ */
+collapsed?: boolean, children: Array<Component>,
 /**
  * The column the field writes, which is also the input's key.
  */

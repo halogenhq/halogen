@@ -41,14 +41,16 @@ pub fn action(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Makes a struct with named fields the input of an action's modal: `#[derive(halogen::Input,
-/// Serialize, Deserialize)]`.
+/// Makes a struct with named fields the input of an action's modal, or an item of a repeater:
+/// `#[derive(halogen::Input, Serialize, Deserialize)]`.
 ///
-/// Each field gets a typed key, an associated constant of the field's name, which the modal's
-/// fields take as their column: `TextInput::new(PublishInput::note)` for the field `note`. The
-/// modal's validated values decode into the struct with serde, after the values of the types that a
-/// form writes, such as numbers and dates, are decoded as the resource's writes decode them: a
-/// select's `"7"` is the number `7`. A value that doesn't decode is its field's error.
+/// Each field gets a typed key, an associated constant of the field's name, which the fields of the
+/// modal or of the repeater's item form take as their column: `TextInput::new(PublishInput::note)`
+/// for the field `note`. The validated values decode into the struct with serde, after the values
+/// of the types that a form writes, such as numbers and dates, are decoded as the resource's writes
+/// decode them: a select's `"7"` is the number `7`. A value of a modal that doesn't decode is its
+/// field's error. The derive also implements `halogen::form::FormValue`, so that a resource writes a
+/// `Json<Vec<_>>` column of the struct through a `Repeater`.
 #[proc_macro_derive(Input)]
 pub fn input(item: TokenStream) -> TokenStream {
     input::expand(item.into())

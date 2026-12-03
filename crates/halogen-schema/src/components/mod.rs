@@ -70,6 +70,7 @@ mod panel_user;
 mod radio;
 mod repeatable_entry;
 mod rich_editor;
+mod repeater;
 mod section;
 mod select;
 mod tabs;
@@ -109,6 +110,7 @@ pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use repeatable_entry::RepeatableEntry;
 pub use rich_editor::{RichEditor, RichEditorTool};
+pub use repeater::Repeater;
 pub use section::Section;
 pub use select::{OptionGroup, Relationship, Select, SelectOption};
 pub use tabs::{Tab, Tabs};
@@ -164,6 +166,7 @@ pub enum BuiltinComponent {
     RepeatableEntry(RepeatableEntry),
     RichEditor(RichEditor),
     MarkdownEditor(MarkdownEditor),
+    Repeater(Repeater),
 }
 
 impl From<BuiltinComponent> for Component {

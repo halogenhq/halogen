@@ -11,6 +11,7 @@ pub(super) mod markdown_editor;
 pub(super) mod radio;
 pub(super) mod relation;
 pub(super) mod rich_editor;
+pub(super) mod repeater;
 pub(super) mod select;
 pub(super) mod tags_input;
 pub(super) mod text_input;

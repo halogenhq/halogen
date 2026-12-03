@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use super::Operation;
 use super::expr::{FieldState, any_of, fields_read};
 use super::fields::file_upload::Upload;
+use super::fields::repeater::Items;
 use super::fields::select::OptionsFrom;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
@@ -53,6 +54,7 @@ pub struct Field {
     options_from: Option<OptionsFrom>,
     relationship: Option<RecordOptions>,
     upload: Option<Upload>,
+    items: Option<Items>,
     is_virtual: bool,
     unique_where: Option<UniqueWhere>,
 }
@@ -91,6 +93,7 @@ impl Field {
             options_from: None,
             relationship: None,
             upload: None,
+            items: None,
             is_virtual: false,
             unique_where: None,
         }
@@ -466,6 +469,20 @@ impl Field {
 
     pub(crate) fn set_upload(&mut self, upload: Upload) {
         self.upload = Some(upload);
+    }
+
+    /// The items of a list of items, such as a repeater's, that each fill a form of their own.
+    pub(crate) fn items(&self) -> Option<&Items> {
+        self.items.as_ref()
+    }
+
+    pub(crate) fn set_items(&mut self, items: Items) {
+        self.items = Some(items);
+    }
+
+    /// Whether a policy method decides who may see or change the field.
+    pub(crate) fn has_policy(&self) -> bool {
+        self.visible_to.is_some() || self.editable_by.is_some()
     }
 }
 

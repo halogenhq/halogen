@@ -23,6 +23,8 @@ pub use fields::radio::Radio;
 pub(crate) use fields::relation::relation_name;
 pub use fields::relation::{OPTIONS_LIMIT, RelatedKeys, invalid_choice, option_of};
 pub use fields::rich_editor::RichEditor;
+pub(crate) use fields::repeater::format_items;
+pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater};
 pub use fields::select::{ParentValue, Select};
 pub use fields::tags_input::TagsInput;
 pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
@@ -199,17 +201,22 @@ impl<M: 'static> Form<M> {
         Ok(access)
     }
 
-    /// The record as the edit and View pages show it: each field's value after its `format_state`.
-    /// A field that the record leaves out, such as a password, stays out.
-    pub fn format_states(&self, mut record: Value) -> Value {
+    /// The record as the edit and View pages show it: each field's value after its `format_state`,
+    /// and each item of a repeater after its own fields'. A field that the record leaves out, such as
+    /// a password, stays out.
+    ///
+    /// # Errors
+    ///
+    /// A `413` when a repeater holds more items than it processes.
+    pub fn format_states(&self, mut record: Value) -> laravel::Result<Value> {
         if let Value::Object(attributes) = &mut record {
             for field in self.fields() {
                 if let Some(value) = attributes.get_mut(field.name()) {
-                    *value = field.format_state(value.take());
+                    *value = field.format_state(format_items(field, value.take())?);
                 }
             }
         }
-        record
+        Ok(record)
     }
 
     pub fn to_schema(&self) -> schema::Form {
@@ -556,7 +563,8 @@ mod tests {
             TextInput::new(Post::TITLE).dehydrate_state(|value| json!(value.as_str().map(str::trim))),
         ));
         assert_eq!(
-            form.format_states(json!({ "id": 1, "views": 1250, "title": " A " })),
+            form.format_states(json!({ "id": 1, "views": 1250, "title": " A " }))
+                .unwrap(),
             json!({ "id": 1, "views": 12.5, "title": " A " })
         );
         assert_eq!(

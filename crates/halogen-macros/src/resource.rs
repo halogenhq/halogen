@@ -1298,7 +1298,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// The record, projected to the attributes that the edit and View pages show.
             fn edit_record(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<Value> {
                 let record = to_json(model)?;
-                ::core::result::Result::Ok(resource.form.format_states(#edit_record_of))
+                resource.form.format_states(#edit_record_of)
             }
 
             #version_fns

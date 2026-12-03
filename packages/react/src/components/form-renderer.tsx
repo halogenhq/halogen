@@ -10,6 +10,7 @@ import * as fileUpload from '@/components/fields/file-upload';
 import * as grid from '@/components/fields/grid';
 import * as keyValue from '@/components/fields/key-value';
 import * as radio from '@/components/fields/radio';
+import * as repeater from '@/components/fields/repeater';
 import * as section from '@/components/fields/section';
 import * as select from '@/components/fields/select';
 import * as tagsInput from '@/components/fields/tags-input';
@@ -27,6 +28,7 @@ import { fieldState, type FieldState } from '@/lib/expr';
 import {
     descriptionId,
     errorId,
+    hasError,
     hintId,
     isDisabled,
     shownComponents,
@@ -77,6 +79,8 @@ type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files'>> & {
     columns: grid.Responsive<number>;
     recordKey?: string;
     files?: Props['files'];
+    /** What the ids of the controls start with: a repeater item's path, such as `members.0.`. */
+    idPrefix?: string;
 };
 
 const formColumns: Breakpoints<number> = { sm: 2 };
@@ -221,7 +225,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
         </grid.GridLayout>
     );
     const invalidFields = (children: AnyComponent[]) =>
-        shownFields(children, operation).filter(({ name }) => errors[name]).length;
+        shownFields(children, operation).filter(({ name }) => hasError(errors, name)).length;
     switch (component.component) {
         case 'Section':
             return (
@@ -300,14 +304,15 @@ function BuiltinField({
     const { store, resourceUrl, optionLabels, recordKey, files } = context;
     const { name, helperText, hint, hintIcon } = component;
     const error = store.errors[name];
+    const id = (context.idPrefix ?? '') + name;
     // A text input shows a read-only value as it is, and any other control, which has no read-only state, disabled.
     const readOnly = !!component.readOnly && !showsReadOnly(component);
     const props = {
         value: store.values[name],
         onChange: (value: Parameters<FormStore['setValue']>[1]) => store.setValue(name, value),
-        id: name,
+        id,
         ariaDescribedBy:
-            [helperText && descriptionId(name), (hint || hintIcon) && hintId(name), error && errorId(name)]
+            [helperText && descriptionId(id), (hint || hintIcon) && hintId(id), error && errorId(id)]
                 .filter(Boolean)
                 .join(' ') || undefined,
         error,
@@ -383,6 +388,26 @@ function BuiltinField({
                     <MarkdownEditorField component={component} {...props} />
                 </Suspense>
             );
+        case 'Repeater': {
+            const columns = grid.gridColumns(component.columns);
+            return (
+                <repeater.RepeaterField
+                    component={component}
+                    {...props}
+                    store={store}
+                    renderItem={(item, idPrefix) => (
+                        <grid.GridLayout columns={columns}>
+                            <Items
+                                components={component.children}
+                                columns={columns}
+                                fallback={1}
+                                context={{ ...context, store: item, idPrefix }}
+                            />
+                        </grid.GridLayout>
+                    )}
+                />
+            );
+        }
         default:
             return unreachable(component);
     }
