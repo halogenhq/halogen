@@ -10,6 +10,7 @@ use crate::models::{Announcement, AnnouncementPolicy};
     model = Announcement,
     policy = AnnouncementPolicy,
     navigation_icon = Icon::Megaphone,
+    navigation_group = "Community",
     record_title_attribute = "title",
     version = Announcement::lock_version,
     database_transactions = false

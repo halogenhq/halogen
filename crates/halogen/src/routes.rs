@@ -1,7 +1,6 @@
 use laravel::cookie::EncryptCookies;
 use laravel::head::{Head, Robots};
 use laravel::http::MiddlewareGroup;
-use laravel::http::middleware::PreventRequestForgery;
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::session::StartSession;
@@ -12,23 +11,30 @@ use crate::http::handlers::{
     action_runs, auth, bulk_action_runs, dashboard, field_options, filter_options, relation_managers, resources,
     uploads,
 };
-use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated, SetLocale};
+use crate::http::middleware::{
+    Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated, SetLocale,
+};
 use crate::http::precognition::HandlePrecognitiveRequests;
 
 pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
+    // The browser writes the appearance cookie, which the server reads as it is.
     let web = MiddlewareGroup::new()
-        .with(EncryptCookies::default())
+        .with(EncryptCookies::except([COOKIE]))
         .with(StartSession)
         .with(SetLocale(panel.clone()))
-        .with(PreventRequestForgery::new())
-        .with(inertia::middleware(HandleInertiaRequests(panel.clone())));
+        .with(HandleAppearance)
+        .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
+        .with(PageExpired(panel.clone()))
+        .with(panel.middleware.clone());
     let head = Head::new()
         .exact_title(panel.brand_name)
         .title_template(format!("%s · {}", panel.brand_name))
         .robots([Robots::NoIndex, Robots::NoFollow]);
     let (login, authenticate, guest) = (
         panel.login,
-        Authenticate(panel.clone()),
+        MiddlewareGroup::new()
+            .with(Authenticate(panel.clone()))
+            .with(panel.auth_middleware.clone()),
         RedirectIfAuthenticated(panel.clone()),
     );
 

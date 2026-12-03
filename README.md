@@ -100,6 +100,8 @@ pub fn panel() -> Panel<User> {
 
 The panel brings its own routes and middleware, so don't add it to your `web` routes. It logs users in through your application's session guard, by the user model's login field (`email` in the skeleton) and password.
 
+The user menu switches between the light, dark and system themes. The choice is kept in an `appearance` cookie, which the panel reads to render each page in its theme from the start, with no script in `<head>`, so a strict Content Security Policy needs no nonce for it.
+
 `Panel` has a few options:
 
 | Method | Effect |
@@ -117,6 +119,10 @@ The panel brings its own routes and middleware, so don't add it to your `web` ro
 | `.locale("vi")` | Shows the panel in a locale whose messages you added. It defaults to `en`, and `<html lang dir>` follows it. |
 | `.locale_using(\|request, user\| ..)` | Picks each request's locale, such as from the user's settings or the `Accept-Language` header. A locale without messages, or `None`, falls back to `.locale(..)`, and `vi-VN` takes `vi`'s messages. |
 | `.resource(UserResource::new())` | Adds a resource, in the order the sidebar lists them. |
+| `.user_menu_items([MenuItem::new("Docs").url("https://example.com/docs").icon(Icon::BookOpen).visible(AdminPolicy::view_docs)])` | Adds links above the user menu's theme choice and logout, each shown to the users whom its ability allows. |
+| `.user_name(\|user\| ..)`, `.user_avatar(\|user\| ..)` | Names the logged-in user in the user menu, instead of the model's `name`, and shows an avatar image's URL instead of their initials. |
+| `.unsaved_changes_alerts()` | Asks before leaving a create or edit form whose changes aren't saved, by a link or by closing or reloading the tab. |
+| `.middleware(..)`, `.auth_middleware(..)` | Adds middleware to every panel route, after Halogen's own, or to the routes of logged-in users only, such as `CacheHeaders::new().private().no_store()`. |
 
 ## Your first resource
 
@@ -198,8 +204,31 @@ The macro takes these arguments:
 | `slug` | The plural of the model's name in kebab-case, as in `users` or `blog-posts`. It is the resource's URL segment. |
 | `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "user", "users", "Users". |
 | `navigation_icon` | None. Any [lucide icon](https://lucide.dev/icons), such as `Icon::Users` or `Icon::ShoppingCart`. |
+| `navigation_group` | None. The label of the sidebar group the resource is in, such as `"Shop"`. |
+| `navigation_sort` | None. The resource's place in its group, lowest first; the resources without one follow, in the panel's order. |
+| `navigation` | `true`. `navigation = false` leaves the resource out of the sidebar; its pages stay. |
 | `record_title_attribute` | None. The column that names a record in titles and messages, such as `name`. |
 | `without_projection` | Off. Sends the pages whole records, as the model serializes them, rather than only the attributes they show. |
+
+A resource may badge its sidebar item, such as with a count. The badge loads after the page, so counting never holds up a visit:
+
+```rust
+async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+    let drafts = Self::query(Post::query(), user).filter(Post::published.eq(false)).count().await?;
+    Ok((drafts > 0).then(|| Badge::new(drafts).color(Color::Warning)))
+}
+```
+
+The panel orders the groups and adds links of its own:
+
+```rust
+Panel::new(AdminPolicy::view_panel)
+    .navigation_groups([
+        NavigationGroup::new("Shop").icon(Icon::ShoppingCart).collapsible(),
+        NavigationGroup::new("Blog"),
+    ])
+    .navigation_item(NavigationItem::new("Reports").url("/reports").group("Shop").visible(AdminPolicy::view_reports))
+```
 
 ### Relation managers
 

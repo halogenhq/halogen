@@ -146,17 +146,18 @@ async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Resul
     let page = dashboard.assert_inertia();
     let shared = &page.page().metadata.shared_props;
     assert!(shared.contains(&"panel".to_owned()), "{shared:?}");
-    for prop in shared {
+    // A deferred prop, such as the sidebar's badges, isn't on the page yet.
+    for (prop, value) in shared.iter().filter_map(|prop| Some((prop, page.prop(prop)?))) {
         let mut found = Vec::new();
-        keys(page.prop(prop).unwrap(), &mut found);
+        keys(value, &mut found);
         assert!(
             !found.contains(&"form") && !found.contains(&"table"),
             "{prop}: {found:?}"
         );
     }
     page.equals("panel.brandName", "Admin")
-        .has_count("panel.navigation", 1)
-        .has_count("panel.navigation.0.items", 7)
+        .has_count("panel.navigation", 3)
+        .has_count("panel.navigation.0.items", 1)
         .equals("panel.navigation.0.items.0.label", "Users")
         .equals("panel.navigation.0.items.0.icon", "users")
         .missing("panel.navigation.0.label");
@@ -576,10 +577,10 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .resource("posts")
         .assert_table_column_exists("title")
         .assert_form_field_exists("user_id")
-        .equals("panel.navigation.0.items.1.label", "Posts")
-        .equals("panel.navigation.0.items.1.url", "/admin/posts")
-        .equals("panel.navigation.0.items.1.icon", "newspaper")
-        .equals("panel.navigation.0.items.1.activePattern", "/admin/posts*")
+        .equals("panel.navigation.1.items.0.label", "Posts")
+        .equals("panel.navigation.1.items.0.url", "/admin/posts")
+        .equals("panel.navigation.1.items.0.icon", "newspaper")
+        .equals("panel.navigation.1.items.0.activePattern", "/admin/posts*")
         .equals("resource.modelLabel", "post")
         .equals("resource.pluralModelLabel", "posts")
         .equals("resource.recordTitleAttribute", "title")

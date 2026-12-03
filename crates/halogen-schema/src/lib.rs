@@ -28,7 +28,7 @@ pub use components::*;
 pub use expr::Expr;
 pub use flash::{Conflict, Flash};
 pub use icon::Icon;
-pub use navigation::{NavigationGroup, NavigationItem};
+pub use navigation::{MenuItem, NavigationBadge, NavigationGroup, NavigationItem};
 pub use notification::{Notification, Status};
 
 /// The schema version carried by every [`Resource`] as `v`.
@@ -76,6 +76,12 @@ pub struct Panel {
     pub locale: String,
     /// The sidebar: the links to the resources the current user can view, in groups.
     pub navigation: Vec<NavigationGroup>,
+    /// The links of the user menu that the current user may see.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub user_menu_items: Vec<MenuItem>,
+    /// Whether leaving a form with unsaved changes asks first.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub unsaved_changes_alerts: bool,
 }
 
 /// A model managed by a panel.
@@ -499,6 +505,25 @@ mod tests {
         assert_eq!(panel["loginField"], json!("email"));
         assert_eq!(panel["locale"], json!("pt-BR"));
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
+        assert!(panel.get("userMenuItems").is_none() && panel.get("unsavedChangesAlerts").is_none());
+    }
+
+    #[test]
+    fn the_panel_shares_its_user_menu_and_its_unsaved_changes_alerts() {
+        let panel = round_trip(Panel {
+            user_menu_items: vec![MenuItem {
+                label: "Profile".into(),
+                url: "/profile".into(),
+                icon: Some(Icon::User),
+            }],
+            unsaved_changes_alerts: true,
+            ..Panel::default()
+        });
+        assert_eq!(
+            panel["userMenuItems"],
+            json!([{ "label": "Profile", "url": "/profile", "icon": "user" }])
+        );
+        assert_eq!(panel["unsavedChangesAlerts"], json!(true));
     }
 
     #[test]

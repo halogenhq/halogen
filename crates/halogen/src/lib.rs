@@ -9,6 +9,7 @@ pub mod form;
 mod http;
 mod i18n;
 mod model_column;
+mod navigation;
 mod notification;
 mod options;
 mod panel;
@@ -28,6 +29,7 @@ pub use model_column::{
     Boolean, DateTime, FilePath, HasQuery, HasRelation, HasUniqueRule, ModelColumn, Numeric, Searchable, Ternary, Text,
     TextInputValue, TextList, TextMap, Time,
 };
+pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem};
 pub use notification::Notification;
 pub use options::{EnumColumn, HasLabel, HasOptions};
 pub use panel::{HalogenServiceProvider, Panel, any_user};

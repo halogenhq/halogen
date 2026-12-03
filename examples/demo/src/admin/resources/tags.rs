@@ -5,7 +5,8 @@ use halogen::table::{Table, TextColumn};
 use crate::models::{Post, Tag, TagPolicy};
 
 /// The posts a tag is on, as checkboxes of the posts that the post resource gives the user.
-#[halogen::resource(model = Tag, policy = TagPolicy, navigation_icon = Icon::Tags, record_title_attribute = "name")]
+/// Tags are managed from a post's Tags tab, so the sidebar leaves them out.
+#[halogen::resource(model = Tag, policy = TagPolicy, navigation_icon = Icon::Tags, navigation = false, record_title_attribute = "name")]
 impl TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((

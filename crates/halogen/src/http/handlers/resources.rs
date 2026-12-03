@@ -138,7 +138,7 @@ pub async fn store<U: PanelUser>(
     if Precognition::current().is_some() {
         return precognition::respond(stored);
     }
-    respond(stored, panel.trans("resources.created", &[]), |saved| {
+    respond(&panel, stored, panel.trans("resources.created", &[]), |saved| {
         Redirect::to(match query.another {
             true => panel.url(&format!("/{slug}/create")),
             false => saved_url(&panel, &slug, &saved),
@@ -347,7 +347,7 @@ pub async fn update<U: PanelUser>(
         }
         Err(error) => Err(error),
     };
-    respond(saved, panel.trans("resources.saved", &[]), |saved| {
+    respond(&panel, saved, panel.trans("resources.saved", &[]), |saved| {
         Redirect::to(saved_url(&panel, &slug, &saved))
     })
 }
@@ -367,27 +367,33 @@ fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) ->
 }
 
 /// A write redirects to the URL that `to` gives its result, with `message` as a toast. A write that
-/// the policy denies, or that a resource hook halts with a client error such as
-/// `laravel::abort_with(409, "..")`, shows the error's message as a toast on the previous page rather
-/// than replacing it with an error page. A missing record stays a `404`, and invalid input a `422`
-/// with the fields' errors.
-pub(super) fn respond<T>(
+/// fails goes back to the previous page with an error toast rather than replacing it with an error
+/// page, so that its form keeps what the user typed: a write that the policy denies, or that a
+/// resource hook halts with a client error such as `laravel::abort_with(409, "..")`, with the error's
+/// message; a missing record, or a server error, which is reported, with the panel's own. Invalid
+/// input stays a `422` with the fields' errors.
+pub(super) fn respond<U: PanelUser, T>(
+    panel: &Panel<U>,
     result: laravel::Result<T>,
     message: String,
     to: impl FnOnce(T) -> Redirect,
 ) -> laravel::Result<Response> {
-    match result {
+    let error = match result {
         Ok(value) => {
             Notification::new(message).status(Status::Success).send()?;
-            Ok(to(value).into_response())
+            return Ok(to(value).into_response());
         }
-        Err(error)
-            if error.status().is_client_error()
-                && ![StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY].contains(&error.status()) =>
-        {
-            Notification::new(error.to_string()).status(Status::Danger).send()?;
-            Ok(Redirect::back().into_response())
+        Err(error) if error.status() == StatusCode::UNPROCESSABLE_ENTITY => return Err(error),
+        Err(error) => error,
+    };
+    let message = match error.status() {
+        StatusCode::NOT_FOUND => panel.trans("resources.missing", &[]),
+        status if status.is_server_error() => {
+            laravel::report(error);
+            panel.trans("resources.failed", &[])
         }
-        Err(error) => Err(error),
-    }
+        _ => error.to_string(),
+    };
+    Notification::new(message).status(Status::Danger).send()?;
+    Ok(Redirect::back().into_response())
 }

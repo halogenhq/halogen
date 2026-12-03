@@ -2,8 +2,8 @@ import './css/app.css';
 import { Tooltip } from '@base-ui/react/tooltip';
 import type { Page } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
-import { ThemeProvider } from 'next-themes';
 import { lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { initializeAppearance } from '@/hooks/use-appearance';
 import { hasToasts, subscribeToToasts, toast } from '@/lib/toast';
 import type { LayoutProps, SharedData } from '@/types';
 
@@ -27,6 +27,7 @@ function followLocale({ detail: { page } }: { detail: { page: Page<SharedData> }
     document.documentElement.lang = panel?.locale ?? 'en';
     document.documentElement.dir = translations?.['layout.direction'] ?? 'ltr';
 }
+initializeAppearance();
 router.on('navigate', followLocale);
 router.on('success', followLocale);
 router.on('flash', ({ detail: { flash } }) => void (flash.toast && toast(flash.toast)));
@@ -74,13 +75,11 @@ void createInertiaApp({
     progress: { color: 'var(--primary)' },
     withApp(app) {
         return (
-            <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-                {/* The primitive, not `ui/tooltip`'s provider, which would pull `cn` into the shell chunk. */}
-                <Tooltip.Provider delay={0}>
-                    {app}
-                    <Toasts />
-                </Tooltip.Provider>
-            </ThemeProvider>
+            // The primitive, not `ui/tooltip`'s provider, which would pull `cn` into the shell chunk.
+            <Tooltip.Provider delay={0}>
+                {app}
+                <Toasts />
+            </Tooltip.Provider>
         );
     },
 });

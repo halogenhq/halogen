@@ -221,13 +221,18 @@ async fn a_related_record_outside_the_related_resources_scope_is_invisible(app: 
 
     let page = reviews.page().acting_as(&author).await.assert_halogen();
     assert_eq!(titles(&page, &reviews.prop(), "title"), ["Own draft"]);
-    // The Reviews tab lists no Edit, so it edits nothing; its Dissociate reaches only the posts in scope.
+    // The Reviews tab lists no Edit, so it edits nothing; its Dissociate reaches only the posts in scope,
+    // and finds no other.
     reviews.edit(own.id).acting_as(&author).await.assert_status(403);
     reviews
         .call_action::<DissociateAction>(foreign.id)
         .acting_as(&author)
+        .from(&reviews.page_url())
+        .follow_redirects()
         .await
-        .assert_status(404);
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The record no longer exists, so nothing was saved.");
+    assert_eq!(Post::find_or_fail(foreign.id).await?.reviewer_id, Some(author.id));
 
     // Associating offers the posts of the scope that the user doesn't review yet.
     let options = reviews.linkable::<AssociateAction>("").acting_as(&author).await.json();

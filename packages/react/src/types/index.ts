@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
-import type { Icon, Panel, PanelUser, RecordActionState, Resource, SelectOption } from './schema.gen';
+import type { Icon, NavigationBadge, Panel, PanelUser, RecordActionState, Resource, SelectOption } from './schema.gen';
 
 export * from './components';
 export * from './schema.gen';
@@ -136,6 +136,8 @@ export type SharedData = {
     /** The messages of the panel's locale, by key: Halogen's `en` catalog under the host's translations. */
     translations: Record<string, string>;
     auth: { user: PanelUser | null };
+    /** The badges of the sidebar's items, by URL, once they load after the page: only a panel with badges has them. */
+    navigationBadges?: Record<string, NavigationBadge>;
 };
 
 export type BreadcrumbItem = { title: string; href?: string };

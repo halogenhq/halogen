@@ -6,7 +6,7 @@ error: missing `policy`: expected `#[halogen::resource(model = Post, policy = Po
   |
   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error: unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, `navigation_label`, `navigation_icon`, `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version` or `without_version_check`
+error: unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version` or `without_version_check`
   --> tests/ui/bad_arguments.rs:18:56
    |
 18 | #[halogen::resource(model = Post, policy = PostPolicy, label = "Post")]
@@ -29,6 +29,12 @@ error: `version` names the column that versions the records, which `without_vers
    |
 51 | #[halogen::resource(model = Post, policy = PostPolicy, version = Post::user_id, without_version_check)]
    |                                                                  ^^^^^^^^^^^^^
+
+error: `navigation_sort` takes an `i32`, such as `navigation_sort = 2`
+  --> tests/ui/bad_arguments.rs:62:56
+   |
+62 | #[halogen::resource(model = Post, policy = PostPolicy, navigation_sort = "2")]
+   |                                                        ^^^^^^^^^^^^^^^^^^^^^
 
 warning: unused import: `halogen::form::Form`
  --> tests/ui/bad_arguments.rs:3:5

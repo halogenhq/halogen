@@ -1,5 +1,6 @@
 use app::admin::resources::{MeetupResource, PostResource, TagResource};
 use app::models::{Audience, Meetup, Post, Tag, User};
+use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::db;
 use laravel::model::create;
@@ -160,16 +161,22 @@ async fn a_sync_that_fails_rolls_the_write_back(app: Application) -> laravel::Re
     app.halogen()
         .store::<PostResource>(json!({ "user_id": author.id, "title": "Refused", "tags": [laravel.id] }))
         .acting_as(&author)
+        .from("/admin/posts/create")
+        .follow_redirects()
         .await
-        .assert_server_error();
+        .assert_halogen()
+        .assert_notified(Status::Danger, "Something went wrong, so nothing was saved. Try again.");
     app.assert_database_missing("posts", json!({ "title": "Refused" }))
         .await;
 
     app.halogen()
         .update::<PostResource>(post.id, json!({ "title": "Changed", "tags": [laravel.id] }))
         .acting_as(&author)
+        .from(&format!("/admin/posts/{}/edit", post.id))
+        .follow_redirects()
         .await
-        .assert_server_error();
+        .assert_halogen()
+        .assert_notified(Status::Danger, "Something went wrong, so nothing was saved. Try again.");
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Kept");
     assert_eq!(tag_names(&post).await?, ["Rust"], "the detach rolled back too");
     Ok(())

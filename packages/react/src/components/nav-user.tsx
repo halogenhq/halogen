@@ -1,7 +1,7 @@
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
-import { useTheme } from 'next-themes';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Icon } from '@/components/icon';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -14,17 +14,19 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
+import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useInitials } from '@/hooks/use-initials';
 import { useTranslator } from '@/lib/i18n';
 
 export function NavUser() {
     const { panel, auth } = usePage().props;
     const { isMobile } = useSidebar();
-    const { theme, setTheme } = useTheme();
+    const { appearance, updateAppearance } = useAppearance();
     const initials = useInitials();
     const t = useTranslator();
     if (!auth.user) return null;
-    const { name, email } = auth.user;
+    const { name, email, avatarUrl } = auth.user;
+    const items = panel.userMenuItems ?? [];
 
     return (
         <SidebarMenu>
@@ -34,6 +36,7 @@ export function NavUser() {
                         render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}
                     >
                         <Avatar className="size-8 rounded-lg">
+                            {avatarUrl && <AvatarImage src={avatarUrl} alt="" className="rounded-lg" />}
                             <AvatarFallback className="rounded-lg text-foreground">{initials(name)}</AvatarFallback>
                         </Avatar>
                         <div className="grid flex-1 text-left text-sm leading-tight">
@@ -43,9 +46,34 @@ export function NavUser() {
                         <ChevronsUpDownIcon className="ml-auto size-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="min-w-56" side={isMobile ? 'bottom' : 'right'} align="end">
+                        {items.length > 0 && (
+                            <>
+                                <DropdownMenuGroup>
+                                    {items.map((item) => (
+                                        <DropdownMenuItem
+                                            key={item.url}
+                                            render={
+                                                item.url === panel.path || item.url.startsWith(`${panel.path}/`) ? (
+                                                    <Link href={item.url} />
+                                                ) : (
+                                                    <a href={item.url} />
+                                                )
+                                            }
+                                        >
+                                            {item.icon && <Icon name={item.icon} />}
+                                            {item.label}
+                                        </DropdownMenuItem>
+                                    ))}
+                                </DropdownMenuGroup>
+                                <DropdownMenuSeparator />
+                            </>
+                        )}
                         <DropdownMenuGroup>
                             <DropdownMenuLabel>{t('layout.user_menu.appearance')}</DropdownMenuLabel>
-                            <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+                            <DropdownMenuRadioGroup
+                                value={appearance}
+                                onValueChange={(value) => updateAppearance(value as Appearance)}
+                            >
                                 <DropdownMenuRadioItem value="light">
                                     <SunIcon />
                                     {t('layout.user_menu.theme.light')}
