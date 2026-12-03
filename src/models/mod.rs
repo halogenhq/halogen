@@ -1,3 +1,4 @@
+mod agenda_item;
 mod announcement;
 mod audit_entry;
 mod category;
@@ -7,6 +8,7 @@ mod post;
 mod tag;
 mod user;
 
+pub use agenda_item::{AgendaItem, AgendaItemPolicy};
 pub use announcement::{Announcement, AnnouncementPolicy};
 pub use audit_entry::AuditEntry;
 pub use category::{Category, CategoryPolicy};

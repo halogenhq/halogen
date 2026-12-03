@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 
 use laravel::auth::policy;
 use laravel::db::Json;
-use laravel::model::model;
+use laravel::model::{HasMany, model};
 use laravel::time::{Timestamp, civil};
 use serde::{Deserialize, Serialize};
 
-use crate::models::User;
+use crate::models::{AgendaItem, User};
 
 /// Whom a meetup is for, which its form's checkboxes offer.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions)]
@@ -78,6 +78,10 @@ pub struct Meetup {
     pub speakers: Json<Vec<Speaker>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    /// The meetup's agenda, in order: the meetup form's has-many repeater.
+    #[has_many]
+    pub agenda_items: HasMany<AgendaItem>,
 }
 
 halogen::columns!(Meetup);
