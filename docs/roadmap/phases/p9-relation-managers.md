@@ -1,7 +1,7 @@
 # P9: Relation managers
 
 - **Milestone:** M3
-- **Status:** review
+- **Status:** done
 - **Depends on:** P8, P22
 
 | Task | Scope | Status |

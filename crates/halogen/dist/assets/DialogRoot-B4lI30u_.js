@@ -1,0 +1,1 @@
+import{Pt as e}from"./useRender-D_NkuGdg.js";import{l as t}from"./live-region-CS6Sptct.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

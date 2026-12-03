@@ -40,6 +40,7 @@ import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
+import { useIsWriting } from '@/lib/writes';
 import { recordKey, recordUrl } from '@/lib/record';
 import type {
     Alignment,
@@ -247,13 +248,20 @@ export function DataTable({
         return () => clearTimeout(timer);
     }, [search]);
 
-    // A list that polls reloads its records alone, so its query, and with it the selection, stays.
+    // A list that polls reloads its records alone, so its query, and with it the selection, stays. It pauses while a
+    // save is in flight, which would otherwise race it for the save's toast (see `lib/writes`).
     const polling = resource.table.pollingInterval;
-    usePoll(
+    const poll = usePoll(
         polling ?? 0,
         { only: embedded ? [embedded.prop] : [...RECORD_PROPS, 'tabCounts'] },
         { autoStart: !!polling },
     );
+    const writing = useIsWriting();
+    useEffect(() => {
+        if (!polling) return;
+        if (writing) poll.stop();
+        else poll.start();
+    }, [polling, writing]);
 
     // The browser remembers the list's last query, which a visit from another page to the list without one, such as
     // from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its address

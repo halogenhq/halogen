@@ -77,7 +77,7 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P6](phases/p6-more-fields.md) | Remaining fields and layout | M3 | P5, R4 | done |
 | [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3 | P5, R4 (T7.3) | done |
 | [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3 | P7, R2, P22 | done |
-| [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3 | P8, P22 | review |
+| [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3 | P8, P22 | done |
 | [P10](phases/p10-test-helpers.md) | Test helpers | M3 | P5, R3 | in progress |
 | [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3 | R1, R2, R4 | done |
 | [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3 | R2, R4 | todo |
@@ -85,7 +85,7 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P25](phases/p25-table-filters-and-pagination.md) | Table filters, pagination and list states | M3 | R3 | in progress |
 | [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3 | R4 | done |
 | [P28](phases/p28-relationship-and-choice-inputs.md) | Relationship and choice inputs | M3 | R4, P22 | in progress |
-| [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3 | R4, P27 | review |
+| [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3 | R4, P27 | done |
 | [P30](phases/p30-file-upload.md) | FileUpload | M3 | R4, P22 | todo |
 | [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3 | R4 | todo |
 | [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3 | R4, P22, S5 | todo |
