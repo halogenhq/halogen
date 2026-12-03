@@ -12,18 +12,42 @@ use super::stub::{self, MANAGED, Relation, Resource};
 /// Create a Halogen resource for a model.
 #[command("make:halogen-resource")]
 pub async fn make_resource(
-    /// The model, such as `Post`.
-    model: String,
+    /// The model, such as `Post`. Without it, the command asks for one.
+    model: Option<String>,
     /// Choose the form fields and table columns from the model's fields.
-    #[arg(long)]
+    #[arg(short = 'G', long)]
     generate: bool,
-    /// Overwrite the resource if it exists.
+    /// The model's column that labels its records, such as `title`. Without it, a text column such as
+    /// `name` or `title` does.
+    #[arg(long, value_name = "COLUMN")]
+    record_title_attribute: Option<String>,
+    /// Authorize the View page with the policy's own `view` method, rather than with `update`.
     #[arg(long)]
+    view: bool,
+    /// Overwrite the resource if it exists.
+    #[arg(short = 'F', long)]
     force: bool,
     console: &mut Console,
-) -> u8 {
+) -> laravel::Result<u8> {
     let base = laravel::config().app.base_path.clone();
-    match make(&base, &model, generate, force) {
+    let model = match model {
+        Some(model) => model,
+        None => {
+            console
+                .ask("Which model is the resource for?")
+                .placeholder("Post")
+                .autocomplete(models(&base))
+                .required(true)
+                .await?
+        }
+    };
+    let options = Options {
+        generate,
+        record_title_attribute: record_title_attribute.as_deref(),
+        view,
+        force,
+    };
+    Ok(match make(&base, &model, &options) {
         Ok(notes) => {
             for note in notes {
                 match note {
@@ -38,7 +62,36 @@ pub async fn make_resource(
             console.error(error);
             1
         }
-    }
+    })
+}
+
+/// How `make:halogen-resource` writes the resource.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Options<'a> {
+    /// Choose the form fields and table columns from the model's fields.
+    pub(crate) generate: bool,
+    /// The column that labels the records, rather than the one the command picks.
+    pub(crate) record_title_attribute: Option<&'a str>,
+    /// Authorize the View page with the policy's `view`.
+    pub(crate) view: bool,
+    /// Overwrite the resource if it exists.
+    pub(crate) force: bool,
+}
+
+/// The models under `src/models` of the project at `base`, such as `BlogPost` for `blog_post.rs`.
+fn models(base: &Path) -> Vec<String> {
+    let mut models: Vec<String> = fs::read_dir(base.join("src/models"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let stem = name.strip_suffix(".rs")?;
+            (stem != "mod").then(|| stem.studly())
+        })
+        .collect();
+    models.sort();
+    models
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -50,7 +103,13 @@ pub(crate) enum Note {
 }
 
 /// Writes `src/admin/resources/<plural>.rs` for `model` under the project at `base`, and registers it.
-pub(crate) fn make(base: &Path, model: &str, generate: bool, force: bool) -> Result<Vec<Note>, String> {
+pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<Note>, String> {
+    let Options {
+        generate,
+        record_title_attribute,
+        view,
+        force,
+    } = *options;
     let name = model.studly();
     let snake = name.snake();
     let module = name.plural().snake();
@@ -60,6 +119,11 @@ pub(crate) fn make(base: &Path, model: &str, generate: bool, force: bool) -> Res
     let model_file = format!("src/models/{snake}.rs");
     let source = project.read(&model_file)?;
     let parsed = Model::parse(&source, &name).map_err(|error| format!("{model_file}: {error}"))?;
+    if let Some(title) = record_title_attribute
+        && !parsed.fields.iter().any(|f| f.name == title && f.relation.is_none())
+    {
+        return Err(format!("{name} has no `{title}` column to label its records."));
+    }
     let resource_file = format!("src/admin/resources/{module}.rs");
     if project.path(&resource_file).exists() && !force {
         return Err(format!("{resource_file} already exists. Pass --force to overwrite it."));
@@ -71,13 +135,15 @@ pub(crate) fn make(base: &Path, model: &str, generate: bool, force: bool) -> Res
         true => project.relations(&parsed, &mut notes)?,
         false => Vec::new(),
     };
-    let policy_module = project.policy(&name, &source, &mut notes)?;
+    let policy_module = project.policy(&name, &source, view, &mut notes)?;
 
     let code = Resource {
         model: &parsed,
         policy_module,
         generate,
         relations: &relations,
+        record_title_attribute,
+        view,
     }
     .render();
     project.write(&resource_file, &code)?;
@@ -174,25 +240,42 @@ impl Project<'_> {
         Ok(relations)
     }
 
-    /// The module that exports the model's policy. Without one, writes a policy that lets every
-    /// panel user manage the records, since a resource can't exist without a policy.
-    fn policy(&self, model: &str, model_source: &str, notes: &mut Vec<Note>) -> Result<&'static str, String> {
+    /// The module that exports the model's policy, and with `view`, says to add its `view` method when
+    /// it has none. Without a policy, writes one that lets every panel user manage the records, since
+    /// a resource can't exist without a policy, and warns that it does.
+    fn policy(
+        &self,
+        model: &str,
+        model_source: &str,
+        view: bool,
+        notes: &mut Vec<Note>,
+    ) -> Result<&'static str, String> {
         let policy = format!("{model}Policy");
-        if edit::declares_struct(model_source, &policy) {
-            return Ok("crate::models");
-        }
-        if let Ok(entries) = fs::read_dir(self.path("src/policies")) {
-            for entry in entries.flatten() {
-                let source = fs::read_to_string(entry.path()).unwrap_or_default();
-                if edit::declares_struct(&source, &policy) {
-                    return Ok("crate::policies");
-                }
+        let declared = |source: &str| edit::declares_struct(source, &policy);
+        let found = if declared(model_source) {
+            Some(("crate::models", model_source.to_owned()))
+        } else {
+            fs::read_dir(self.path("src/policies"))
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|entry| fs::read_to_string(entry.path()).unwrap_or_default())
+                .find(|source| declared(source))
+                .map(|source| ("crate::policies", source))
+        };
+        if let Some((module, source)) = found {
+            if view && !source.contains("fn view(") {
+                notes.push(Note::Snippet(
+                    format!("Add `view` to `{policy}`, which authorizes the View page"),
+                    stub::view_method(model),
+                ));
             }
+            return Ok(module);
         }
 
         let snake = model.snake();
         let file = format!("src/policies/{snake}.rs");
-        let code = stub::policy(model);
+        let code = stub::policy(model, view);
         let Ok(mod_source) = self.read("src/policies/mod.rs") else {
             notes.push(Note::Snippet(
                 format!("Create {file} and export `{policy}` from `crate::policies`"),
@@ -206,9 +289,10 @@ impl Project<'_> {
         }
         self.write(&file, &code)?;
         self.write("src/policies/mod.rs", &edit::add_module(&mod_source, &snake, &policy))?;
-        notes.push(Note::Done(format!(
-            "Created {file}, which lets every panel user manage {}. Review it.",
-            model.plural().snake().replace('_', " ")
+        notes.push(Note::Warn(format!(
+            "Created {file}, which lets every panel user view, create, edit and delete every {}: narrow it to \
+             your rules before you deploy.",
+            model.snake().replace('_', " ")
         )));
         Ok("crate::policies")
     }
@@ -318,6 +402,19 @@ mod tests {
         }
     }
 
+    const GENERATE: Options = Options {
+        generate: true,
+        record_title_attribute: None,
+        view: false,
+        force: false,
+    };
+    const FORCE: Options = Options {
+        generate: false,
+        record_title_attribute: None,
+        view: false,
+        force: true,
+    };
+
     const TAG: &str = "#[model]\npub struct Tag {\n    pub id: i64,\n    pub user_id: Option<i64>,\n    pub name: String,\n    pub rank: Json<i64>,\n}\n";
 
     #[test]
@@ -325,7 +422,7 @@ mod tests {
         let project = Scratch::new("generate");
         project.write("src/models/tag.rs", TAG);
 
-        let notes = make(&project.0, "Tag", true, false).unwrap();
+        let notes = make(&project.0, "Tag", &GENERATE).unwrap();
 
         let resource = project.read("src/admin/resources/tags.rs");
         assert!(
@@ -357,6 +454,13 @@ mod tests {
         assert!(project.read("src/admin/mod.rs").contains(
             "        .resource(resources::UserResource::new())\n        .resource(resources::TagResource::new())\n}"
         ));
+        assert!(
+            notes.contains(&Note::Warn(
+                "Created src/policies/tag.rs, which lets every panel user view, create, edit and delete every tag: \
+             narrow it to your rules before you deploy."
+                    .to_owned()
+            ))
+        );
         assert!(notes.contains(&Note::Warn(
             "No form field for `rank`: Halogen can't edit its type yet, so add one by hand if you need it.".to_owned()
         )));
@@ -371,18 +475,18 @@ mod tests {
         );
         project.write("src/admin/resources/tags.rs", "// mine\n");
 
-        let error = make(&project.0, "Tag", false, false).unwrap_err();
+        let error = make(&project.0, "Tag", &Options::default()).unwrap_err();
         assert_eq!(
             error,
             "src/admin/resources/tags.rs already exists. Pass --force to overwrite it."
         );
         assert_eq!(project.read("src/admin/resources/tags.rs"), "// mine\n");
 
-        make(&project.0, "tag", false, true).unwrap();
+        make(&project.0, "tag", &FORCE).unwrap();
         let resource = project.read("src/admin/resources/tags.rs");
         assert!(resource.contains("use crate::models::{Tag, TagPolicy};"));
         // Registering again leaves the panel as it is.
-        make(&project.0, "Tag", false, true).unwrap();
+        make(&project.0, "Tag", &FORCE).unwrap();
         assert_eq!(project.read("src/admin/mod.rs").matches("TagResource").count(), 1);
         assert_eq!(
             project.read("src/admin/resources/mod.rs").matches("mod tags;").count(),
@@ -393,7 +497,58 @@ mod tests {
     #[test]
     fn a_missing_model_is_an_error() {
         let project = Scratch::new("missing");
-        let error = make(&project.0, "Tag", true, false).unwrap_err();
+        let error = make(&project.0, "Tag", &GENERATE).unwrap_err();
         assert!(error.starts_with("Can't read src/models/tag.rs"), "{error}");
+    }
+
+    #[test]
+    fn a_view_page_and_title_of_its_own() {
+        let project = Scratch::new("view");
+        project.write("src/models/tag.rs", TAG);
+        let options = Options {
+            record_title_attribute: Some("user_id"),
+            view: true,
+            ..Options::default()
+        };
+
+        make(&project.0, "Tag", &options).unwrap();
+        assert!(project.read("src/admin/resources/tags.rs").contains(
+            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = \"user_id\", view = true)]"
+        ));
+        assert!(
+            project
+                .read("src/policies/tag.rs")
+                .contains("pub fn view(_user: &User, _record: &Tag) -> bool")
+        );
+
+        // An existing policy without `view` gets the method to add.
+        let options = Options { force: true, ..options };
+        project.write("src/policies/tag.rs", "pub struct TagPolicy;\n");
+        let notes = make(&project.0, "Tag", &options).unwrap();
+        assert!(
+            notes
+                .iter()
+                .any(|note| matches!(note, Note::Snippet(title, code) if title.starts_with("Add `view` to `TagPolicy`") && code.contains("fn view("))),
+            "{notes:?}"
+        );
+
+        let error = make(
+            &project.0,
+            "Tag",
+            &Options {
+                record_title_attribute: Some("title"),
+                ..options
+            },
+        )
+        .unwrap_err();
+        assert_eq!(error, "Tag has no `title` column to label its records.");
+    }
+
+    #[test]
+    fn the_models_to_choose_from_are_the_model_files() {
+        let project = Scratch::new("models");
+        project.write("src/models/blog_post.rs", "");
+        project.write("src/models/mod.rs", "");
+        assert_eq!(models(&project.0), ["BlogPost", "User"]);
     }
 }
