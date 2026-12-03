@@ -3,3 +3,4 @@ target/
 .claude/worktrees/
 .claude/target-seed/
 .claude/references/
+/packages/react/dist/
