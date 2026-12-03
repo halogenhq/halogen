@@ -154,6 +154,7 @@
     "forms.fields.repeater.move_down": "Move :label down",
     "forms.fields.repeater.clone": "Clone :label",
     "forms.fields.repeater.delete": "Delete :label",
+    "forms.fields.builder.item": ":label :position",
     "forms.callout.statuses.success": "Success:",
     "forms.callout.statuses.warning": "Warning:",
     "forms.callout.statuses.danger": "Error:",

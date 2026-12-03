@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { cn } from 'cn';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { EntryView } from '@/components/entries/entry';
+import * as builder from '@/components/fields/builder';
 import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
 import * as colorPicker from '@/components/fields/color-picker';
@@ -408,6 +409,27 @@ function BuiltinField({
                 />
             );
         }
+        case 'Builder':
+            return (
+                <builder.BuilderField
+                    component={component}
+                    {...props}
+                    store={store}
+                    renderBlock={(block, item, idPrefix) => {
+                        const columns = grid.gridColumns(block.columns);
+                        return (
+                            <grid.GridLayout columns={columns}>
+                                <Items
+                                    components={block.children}
+                                    columns={columns}
+                                    fallback={1}
+                                    context={{ ...context, store: item, idPrefix }}
+                                />
+                            </grid.GridLayout>
+                        );
+                    }}
+                />
+            );
         default:
             return unreachable(component);
     }

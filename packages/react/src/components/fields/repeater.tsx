@@ -9,9 +9,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
 import { descriptionId, errorId, initialValues, resolveForm, shownFields, type FormStore } from '@/lib/form-store';
 import { useTranslator, type Translator } from '@/lib/i18n';
-import type { FieldProps, Repeater } from '@/types';
+import type { AnyComponent, FieldProps, Repeater } from '@/types';
 
-type Item = Record<string, FormDataConvertible>;
+export type Item = Record<string, FormDataConvertible>;
 
 type Props = FieldProps<Repeater> & {
     /** The form's store, which each item's store narrows to the item. */
@@ -110,7 +110,9 @@ export function RepeaterField(props: Props) {
                             }
                         >
                             {renderItem(
-                                itemStore(store, component, items, index, disabled, onChange, t),
+                                itemStore(store, component.children, path, item, disabled, t, (next) =>
+                                    onChange(items.map((other, at) => (at === index ? next : other))),
+                                ),
                                 `${id}.${index}.`,
                             )}
                         </RepeaterItem>
@@ -150,7 +152,16 @@ type ItemProps = {
     children: ReactNode;
 };
 
-function RepeaterItem({ heading, collapsible, collapsed, invalid, error, errorId, actions, children }: ItemProps) {
+export function RepeaterItem({
+    heading,
+    collapsible,
+    collapsed,
+    invalid,
+    error,
+    errorId,
+    actions,
+    children,
+}: ItemProps) {
     const [open, setOpen] = useState(!collapsed || invalid);
     const [wasInvalid, setWasInvalid] = useState(invalid);
     const root = useRef<HTMLDivElement>(null);
@@ -208,7 +219,7 @@ function RepeaterItem({ heading, collapsible, collapsed, invalid, error, errorId
     );
 }
 
-function ItemButton({
+export function ItemButton({
     label,
     disabled,
     onClick,
@@ -235,22 +246,22 @@ function ItemButton({
 }
 
 /**
- * The store of the item at `index`: its values, what its fields' conditions make of them, and the errors under its
- * path. Its fields write back into the list. A disabled repeater disables them all.
+ * The store of the item at `path`, such as `members.0`, whose `children` fill it: its values, what its fields'
+ * conditions make of them, and the errors under its path. Its fields `write` the item back into the list. A disabled
+ * list disables them all.
  */
 export function itemStore(
     store: FormStore,
-    component: Repeater,
-    items: Item[],
-    index: number,
+    children: AnyComponent[],
+    path: string,
+    item: Item,
     disabled: boolean,
-    onChange: (value: FormDataConvertible) => void,
     t: Translator,
+    write: (item: Item) => void,
 ): FormStore {
-    const item = items[index] ?? {};
-    const fields = shownFields(component.children, store.operation);
+    const fields = shownFields(children, store.operation);
     const { states, unsettled, values } = resolveForm(fields, item, store.operation);
-    const prefix = `${component.name}.${index}.`;
+    const prefix = `${path}.`;
     const errors = Object.fromEntries(
         Object.entries(store.errors).flatMap(([key, message]) =>
             key.startsWith(prefix) ? [[key.slice(prefix.length), message]] : [],
@@ -258,15 +269,14 @@ export function itemStore(
     );
     return {
         ...store,
-        components: component.children,
+        components: children,
         record: undefined,
         fields,
         values: item,
         states: disabled ? new Map([...states].map(([name, state]) => [name, { ...state, disabled: true }])) : states,
         submitted: values,
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
-        setValue: (name, value) =>
-            onChange(items.map((other, at) => (at === index ? { ...item, [name]: value } : other))),
+        setValue: (name, value) => write({ ...item, [name]: value }),
     };
 }
 
@@ -280,7 +290,7 @@ function itemHeading(t: Translator, item: Item, itemLabel: string | null | undef
 
 let lastKey = 0;
 
-function newKey() {
+export function newKey() {
     lastKey += 1;
     return `item-${lastKey}`;
 }
@@ -289,7 +299,7 @@ function newKey() {
  * A key per item, which follows it as items move, and the keys of the items the field started with. A list that
  * changes length without the field, such as a reset one, takes new keys.
  */
-function useItemKeys(count: number) {
+export function useItemKeys(count: number) {
     const [keys, setKeys] = useState(() => Array.from({ length: count }, newKey));
     const [initial] = useState(() => new Set(keys));
     if (keys.length !== count) {
@@ -300,16 +310,16 @@ function useItemKeys(count: number) {
     return [keys, setKeys, initial] as const;
 }
 
-function swap<T>(list: T[], index: number, to: number) {
+export function swap<T>(list: T[], index: number, to: number) {
     const next = [...list];
     [next[index], next[to]] = [next[to], next[index]];
     return next;
 }
 
-function insert<T>(list: T[], index: number, value: T) {
+export function insert<T>(list: T[], index: number, value: T) {
     return [...list.slice(0, index), value, ...list.slice(index)];
 }
 
-function remove<T>(list: T[], index: number) {
+export function remove<T>(list: T[], index: number) {
     return list.filter((_, at) => at !== index);
 }
