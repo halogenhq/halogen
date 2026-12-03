@@ -11,6 +11,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::branding::{Branding, Colors};
+use crate::custom::{CustomPage, RegisteredPage};
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
 use crate::page::{AnyPage, Page, Registered};
@@ -33,6 +34,7 @@ pub struct Panel<U> {
     pub(crate) access: BoxAbility<U>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
+    pub(crate) asset_modules: Vec<&'static str>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
     pub(crate) user_menu_items: Vec<MenuItem<U>>,
@@ -71,6 +73,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             access: BoxAbility::new(access),
             resources: Vec::new(),
             pages: Vec::new(),
+            asset_modules: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
             user_menu_items: Vec::new(),
@@ -274,6 +277,48 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             );
         }
         self.pages.push(Arc::new(page));
+        self
+    }
+
+    /// Adds the custom page `P`, which a page component of an [`asset_module`](Self::asset_module)
+    /// renders, at its slug under the panel, with an item in the sidebar unless it opts out.
+    ///
+    /// # Panics
+    ///
+    /// When its title or component is empty, when its component is in Halogen's own `Halogen/`
+    /// namespace, and when its slug is a resource's or another page's, or one of the panel's own
+    /// paths (`login`, `logout`, `uploads`).
+    pub fn custom_page<P: CustomPage<User = U>>(mut self) -> Self {
+        let page = RegisteredPage::<P>::new();
+        let name = std::any::type_name::<P>().rsplit("::").next().unwrap_or_default();
+        assert!(
+            self.is_free(P::SLUG),
+            "{name}'s slug `{}` is taken: give it another `SLUG`",
+            P::SLUG,
+        );
+        assert!(!is_blank(P::TITLE), "{name} has an empty title: give it a `TITLE`");
+        self.pages.push(Arc::new(page));
+        self
+    }
+
+    /// Loads the host's ES module at `url`, such as `/build/halogen-extensions.js`, before the first
+    /// page of the panel's layout. The module registers the components of the host's
+    /// [`custom`](crate::custom) fields, columns, entries and pages:
+    ///
+    /// ```js
+    /// import { lazy } from 'react';
+    /// import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/react/registry';
+    ///
+    /// registerHalogenComponent('MapPicker', lazy(() => import('./map-picker')));
+    /// registerHalogenPage('Reports', () => import('./reports'));
+    /// ```
+    ///
+    /// The page maps `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`,
+    /// `@halogenhq/react` and `@halogenhq/react/registry` to the panel's own copies with an import
+    /// map, so the host builds the module with those left external, and its components share the
+    /// panel's React, Inertia and form state.
+    pub fn asset_module(mut self, url: &'static str) -> Self {
+        self.asset_modules.push(url);
         self
     }
 
@@ -483,8 +528,8 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     }
 }
 
-/// Registers Halogen's commands, `halogen:install`, `make:halogen-resource` and
-/// `make:halogen-relation-manager`, without a panel. Add it to a new application's providers to
+/// Registers Halogen's commands, `halogen:install`, `make:halogen-resource`,
+/// `make:halogen-relation-manager`, `make:halogen-page` and `make:halogen-component`, without a panel. Add it to a new application's providers to
 /// run `halogen:install`, which scaffolds the panel. The panel registers the same commands, so this
 /// provider is optional once the panel is registered.
 pub struct HalogenServiceProvider;
@@ -507,6 +552,7 @@ impl<U> Clone for Panel<U> {
             access: self.access.clone(),
             resources: self.resources.clone(),
             pages: self.pages.clone(),
+            asset_modules: self.asset_modules.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
             user_menu_items: self.user_menu_items.clone(),

@@ -153,7 +153,7 @@ fn css_color(color: &'static str) -> &'static str {
 }
 
 /// `value` escaped for a double-quoted HTML attribute.
-fn attribute(value: &str) -> String {
+pub(crate) fn attribute(value: &str) -> String {
     value
         .replace('&', "&amp;")
         .replace('"', "&quot;")

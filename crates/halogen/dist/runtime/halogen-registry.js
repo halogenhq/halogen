@@ -1,0 +1,1 @@
+export{n as registerHalogenComponent,r as registerHalogenPage}from"../assets/app-CBmNbZbb.js";

@@ -131,9 +131,6 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
     fn slug(&self) -> &'static str;
 
-    /// The page's schema, with every field of its form.
-    fn schema(&self) -> schema::Page;
-
     /// Its sidebar item, when it has one, before its group and visibility.
     fn navigation(&self) -> Option<Navigation>;
 
@@ -207,6 +204,18 @@ impl<P: Page> Registered<P> {
         &self.actions
     }
 
+    /// The page's schema, with every field of its form.
+    pub(crate) fn schema(&self) -> schema::Page {
+        schema::Page {
+            v: Version,
+            slug: P::SLUG.into(),
+            title: P::TITLE.into(),
+            form: self.form.to_schema(),
+            has_submit: P::HAS_SUBMIT,
+            header_actions: self.actions.to_schema(),
+        }
+    }
+
     /// The operation of the page's form: a page that submits edits the data that `mount` gave, or
     /// creates it from its fields' defaults, and one that doesn't shows it read-only.
     pub(crate) fn operation(mounted: bool) -> Operation {
@@ -251,17 +260,6 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
 
     fn slug(&self) -> &'static str {
         P::SLUG
-    }
-
-    fn schema(&self) -> schema::Page {
-        schema::Page {
-            v: Version,
-            slug: P::SLUG.into(),
-            title: P::TITLE.into(),
-            form: self.form.to_schema(),
-            has_submit: P::HAS_SUBMIT,
-            header_actions: self.actions.to_schema(),
-        }
     }
 
     fn navigation(&self) -> Option<Navigation> {

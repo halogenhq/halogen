@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 
 use super::resources::respond;
 use crate::http::precognition::{self, Precognition};
-use crate::page::{AnyPage, Page, Registered};
+use crate::page::{Page, Registered};
 use crate::schema::{self, Status};
 use crate::{ActionResult, Notification, Panel};
 

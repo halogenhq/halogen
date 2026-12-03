@@ -6,9 +6,10 @@ import dts from 'unplugin-dts/vite';
 import { defineConfig, type Plugin } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 
-// The library build of `@halogenhq/react` (`src/index.ts`) for host code, into `dist/`. The panel's own bundle is
-// `vite.config.ts`'s. The host provides React and Inertia, so that its code and the panel share one instance of each,
-// and installs the other dependencies beside the package.
+// The library build of `@halogenhq/react` for host code, into `dist/`: `src/index.ts`, and `src/registry.ts` for asset
+// modules as `@halogenhq/react/registry`. The panel's own bundle is `vite.config.ts`'s. The host provides React and
+// Inertia, so that its code and the panel share one instance of each, and installs the other dependencies beside the
+// package.
 const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.dependencies)];
 
 const outDir = fileURLToPath(new URL('./dist', import.meta.url));
@@ -49,7 +50,7 @@ export default defineConfig({
     build: {
         outDir,
         emptyOutDir: true,
-        lib: { entry: 'src/index.ts', formats: ['es'], fileName: 'index' },
+        lib: { entry: { index: 'src/index.ts', registry: 'src/registry.ts' }, formats: ['es'] },
         rolldownOptions: {
             external: (id) => external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
         },

@@ -3,6 +3,7 @@
 pub mod action;
 mod branding;
 mod console;
+pub mod custom;
 pub mod entries;
 pub mod events;
 pub mod form;
@@ -41,6 +42,7 @@ pub use resource::{
     version_token,
 };
 pub use resource_url::ResourcePage;
+pub use ts_rs::{self, TS};
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.
