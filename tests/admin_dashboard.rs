@@ -206,7 +206,7 @@ async fn the_filters_are_validated_before_any_widget_reads_them(app: Application
     )
     .await
     .assert_halogen();
-    page.equals("filters", json!({ "status": "published" }))
+    page.equals("filters", json!({ "status": "published", "published_only": false }))
         .equals("filterErrors", json!({}))
         .has_count("widget:latest-posts.records.data", 1)
         .equals("widget:latest-posts.query.filters.status", json!(["published"]));
@@ -225,6 +225,40 @@ async fn the_filters_are_validated_before_any_widget_reads_them(app: Application
     page.equals("filters", json!({ "status": "archived", "from": "someday" }))
         .has("filterErrors.status")
         .has("filterErrors.from")
+        .has_count("widget:latest-posts.records.data", 2);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_boolean_filter_reads_from_the_query_string(app: Application) -> laravel::Result<()> {
+    let admin = create!(User::factory() { email: "ada@admin.test" }).await?;
+    create!(Post::factory().published() { user: &admin }).await?;
+    post_by(&admin).await?;
+
+    // The toggle's `true` arrives as text, and reads as the boolean that its field takes.
+    let page = reload(
+        &app,
+        &admin,
+        "filters[published_only]=true",
+        "widget:latest-posts,filters,filterErrors",
+    )
+    .await
+    .assert_halogen();
+    page.equals("filters.published_only", true)
+        .equals("filterErrors", json!({}))
+        .has_count("widget:latest-posts.records.data", 1)
+        .equals("widget:latest-posts.query.filters.published", "true");
+
+    let page = reload(
+        &app,
+        &admin,
+        "filters[published_only]=false",
+        "widget:latest-posts,filters,filterErrors",
+    )
+    .await
+    .assert_halogen();
+    page.equals("filters.published_only", false)
+        .equals("filterErrors", json!({}))
         .has_count("widget:latest-posts.records.data", 2);
     Ok(())
 }
