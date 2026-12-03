@@ -1,6 +1,6 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { badgeColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/sidebar';
 import { linkCacheTags } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
+import { isWriting, useIsWriting } from '@/lib/writes';
 import type { NavigationBadge, NavigationGroup, NavigationItem } from '@/types';
 
 type NavLink = { url: string; label: string; icon: ReactNode; active: boolean; badge?: NavigationBadge };
@@ -30,14 +31,28 @@ function matches(pattern: string, url: string): boolean {
 
 /**
  * The badges of the items, which load after each page: until they do, the sidebar keeps showing those of the page
- * before.
+ * before. They wait for a save in flight, whose flashed toast the two requests would otherwise race for (see
+ * `lib/writes`).
  */
 function useBadges(): Record<string, NavigationBadge> {
-    const loaded = usePage().props.navigationBadges;
+    const { url, props } = usePage();
+    const loaded = props.navigationBadges;
+    const wanted = props.panel.hasNavigationBadges === true;
+    const writing = useIsWriting();
     const [last, setLast] = useState(loaded);
+    const fetching = useRef(false);
     useEffect(() => {
         if (loaded) setLast(loaded);
     }, [loaded]);
+    useEffect(() => {
+        if (!wanted || loaded || writing || isWriting() || fetching.current) return;
+        fetching.current = true;
+        router.reload({
+            only: ['navigationBadges'],
+            preserveErrors: true,
+            onFinish: () => (fetching.current = false),
+        });
+    }, [wanted, loaded, writing, url]);
 
     return loaded ?? last ?? {};
 }

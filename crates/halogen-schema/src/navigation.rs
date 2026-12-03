@@ -42,7 +42,7 @@ pub struct NavigationItem {
 }
 
 /// A short text, such as a count, beside a navigation item's label. The badges load after the page,
-/// as the deferred prop `navigationBadges`, keyed by the items' URLs.
+/// as the optional prop `navigationBadges`, keyed by the items' URLs.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]

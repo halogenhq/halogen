@@ -82,6 +82,10 @@ pub struct Panel {
     /// Whether leaving a form with unsaved changes asks first.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub unsaved_changes_alerts: bool,
+    /// Whether an item has a badge, which the page then asks for as the optional prop
+    /// `navigationBadges`.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub has_navigation_badges: bool,
 }
 
 /// A model managed by a panel.
@@ -512,6 +516,7 @@ mod tests {
         assert_eq!(panel["locale"], json!("pt-BR"));
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
         assert!(panel.get("userMenuItems").is_none() && panel.get("unsavedChangesAlerts").is_none());
+        assert!(panel.get("hasNavigationBadges").is_none());
     }
 
     #[test]

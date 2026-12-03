@@ -33,7 +33,12 @@ userMenuItems?: Array<MenuItem>,
 /**
  * Whether leaving a form with unsaved changes asks first.
  */
-unsavedChangesAlerts?: boolean, };
+unsavedChangesAlerts?: boolean,
+/**
+ * Whether an item has a badge, which the page then asks for as the optional prop
+ * `navigationBadges`.
+ */
+hasNavigationBadges?: boolean, };
 
 /**
  * A group of the panel's sidebar. The items without a group form one group without a label.
@@ -64,7 +69,7 @@ live?: Live | null, };
 
 /**
  * A short text, such as a count, beside a navigation item's label. The badges load after the page,
- * as the deferred prop `navigationBadges`, keyed by the items' URLs.
+ * as the optional prop `navigationBadges`, keyed by the items' URLs.
  */
 export type NavigationBadge = { label: string,
 /**

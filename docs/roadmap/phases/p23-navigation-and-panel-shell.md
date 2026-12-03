@@ -1,6 +1,6 @@
 # P23: Navigation, branding and panel shell
 
-- **Status:** todo
+- **Status:** review
 - **Effort:** 6 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
@@ -22,7 +22,7 @@
 - With the `appearance` cookie set to dark, the first paint is dark with no flash, and the page has no inline theme script (E2E).
 
 **Design notes**
-- **Badges travel apart from the sidebar.** `panel.navigation` renders at once, so a badge can't sit in it. The badges of every resource with a `navigation_badge` arrive as one deferred shared prop, `navigationBadges`, in a `navigation` group of its own so that slow badge queries never hold back the page's deferred props, keyed by the item's URL (`schema::NavigationBadge { label, color }`, with the typed `Color` rather than R2's reserved `badge`/`badgeColor` strings, which it replaces). Between visits the sidebar keeps the last badges it loaded, so they don't blink. A panel without badges sends no prop and makes no extra request.
+- **Badges travel apart from the sidebar.** `panel.navigation` renders at once, so a badge can't sit in it. The badges of every resource with a `navigation_badge` arrive as one optional shared prop, `navigationBadges`, which the sidebar asks for alone once the page shows and no save is in flight (`panel.hasNavigationBadges` says there are some). A deferred prop would load at once, and a slow badge query could then still be running when the user saves, its session writeback racing the save's flashed toast (`lib/writes`). The prop is keyed by the item's URL (`schema::NavigationBadge { label, color }`, with the typed `Color` rather than R2's reserved `badge`/`badgeColor` strings, which it replaces). Between visits the sidebar keeps the last badges it loaded, so they don't blink. A panel without badges sends no prop and makes no extra request.
 - **`navigation_badge` returns `laravel::Result<Option<Badge>>`,** sync or `async`: a count is a query, and an `Option` alone would make the resource swallow its error.
 - **The server orders the sidebar:** the ungrouped items first, then the groups in `navigation_groups` order, then any other group in the order of its first item. In a group, the items with a `navigation_sort` lead, lowest first, then the rest in the panel's order. Filament sorts the unsorted ones alphabetically; keeping the declaration order lets the panel decide.
 - **Groups are opt-in collapsible** (`NavigationGroup::collapsible()`), where Filament's are collapsible unless `collapsible(false)`: the R2 schema's `collapsible` defaults to `false`.

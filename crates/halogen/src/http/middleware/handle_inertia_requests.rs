@@ -38,6 +38,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         // The browser keeps the catalog until the locale or a message changes.
         let catalog_key = format!("halogen.translations.{locale}.{:016x}", self.0.translator.version());
         let (translator, catalog_locale) = (Arc::clone(&self.0.translator), locale.clone());
+        let has_badges = user.as_ref().is_some_and(|user| navigation::has_badges(&self.0, user));
         let panel = schema::Panel {
             path: self.0.path.into(),
             brand_name: self.0.brand_name.into(),
@@ -49,14 +50,14 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             navigation,
             user_menu_items,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
+            has_navigation_badges: has_badges,
         };
-        let badges = user
-            .clone()
-            .filter(|user| navigation::has_badges(&self.0, user))
-            .map(|user| {
-                let panel = self.0.clone();
-                inertia::defer(async move || navigation::badges(&panel, &user).await).group("navigation")
-            });
+        // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
+        // prop's request would race for the save's flashed toast.
+        let badges = user.clone().filter(|_| has_badges).map(|user| {
+            let panel = self.0.clone();
+            inertia::optional(async move || navigation::badges(&panel, &user).await)
+        });
         let user = user.as_ref().map(|user| self.panel_user(user)).transpose()?;
         let props = props! {
             panel,
