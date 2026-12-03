@@ -111,3 +111,32 @@ jobs:
       - run: rustup default stable
       - name: Run the demo's aggregate tests against ${{ matrix.database }}
         run: cargo test -p halogen-demo --features laravel-rust/database-${{ matrix.database }} --test pages on_every_database
+
+  # The oldest toolchain that `rust-version` in Cargo.toml promises, on the committed Cargo.lock.
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the toolchain that rust-version names
+        run: |
+          msrv=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "halogen") | .rust_version')
+          rustup toolchain install "$msrv" --profile minimal
+          echo "MSRV=$msrv" >> "$GITHUB_ENV"
+      - run: cargo +"$MSRV" check --workspace --all-targets --locked
+
+  # Advisories, yanked releases, licenses and sources of the committed Cargo.lock (deny.toml). The daily run catches
+  # an advisory published after the last change.
+  deny:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_DENY: 0.22.3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install cargo-deny
+        run: |
+          archive="cargo-deny-$CARGO_DENY-x86_64-unknown-linux-musl.tar.gz"
+          curl -sSfLO "https://github.com/EmbarkStudios/cargo-deny/releases/download/$CARGO_DENY/$archive"
+          echo "f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c  $archive" | sha256sum -c -
+          tar -xzf "$archive" --strip-components=1 -C "$HOME/.cargo/bin" "${archive%.tar.gz}/cargo-deny"
+      - run: cargo deny check advisories licenses sources
+

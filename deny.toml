@@ -1,0 +1,25 @@
+# CI runs `cargo deny check advisories licenses sources` on the committed Cargo.lock.
+
+[advisories]
+# A yanked release fails like an advisory: `cargo update -p <crate>` moves off it.
+yanked = "deny"
+
+[licenses]
+# What Halogen's MIT crates and the demo may depend on. A crate offered under several licenses needs only one of them.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
