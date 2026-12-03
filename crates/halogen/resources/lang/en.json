@@ -18,6 +18,7 @@
     "notifications.unread.other": "You have :count unread notifications.",
     "notifications.unread_label": "Unread:",
     "notifications.mark_all_as_read": "Mark all as read",
+    "notifications.clear": "Clear",
     "notifications.mark_as_read": "Mark as read",
     "notifications.mark_as_unread": "Mark as unread",
     "notifications.remove": "Remove",

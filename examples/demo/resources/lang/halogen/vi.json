@@ -54,6 +54,7 @@
     "notifications.unread.other": "Bạn có :count thông báo chưa đọc.",
     "notifications.unread_label": "Chưa đọc:",
     "notifications.mark_all_as_read": "Đánh dấu tất cả là đã đọc",
+    "notifications.clear": "Xóa tất cả",
     "notifications.mark_as_read": "Đánh dấu là đã đọc",
     "notifications.mark_as_unread": "Đánh dấu là chưa đọc",
     "notifications.remove": "Xóa",

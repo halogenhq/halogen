@@ -62,7 +62,7 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
                             </Button>
                         )}
                         <Button variant="link" size="sm" className="h-auto px-0 text-destructive" onClick={clear}>
-                            {t('actions.clear')}
+                            {t('notifications.clear')}
                         </Button>
                     </div>
                 )}

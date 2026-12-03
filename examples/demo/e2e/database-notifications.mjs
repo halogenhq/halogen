@@ -97,7 +97,7 @@ try {
     const empty = await openDrawer(page);
     // What a run that stopped halfway left behind.
     if ((await empty.getByRole('listitem').count()) > 0) {
-        await empty.getByRole('button', { name: t('actions.clear') }).click();
+        await empty.getByRole('button', { name: t('notifications.clear') }).click();
         await empty.getByText(EMPTY).waitFor();
         await page.reload();
         await openDrawer(page);
@@ -245,7 +245,7 @@ try {
 
     // Clear empties the drawer, and the dark page with the drawer open passes axe.
     drawer = await openDrawer(page);
-    await drawer.getByRole('button', { name: t('actions.clear') }).click();
+    await drawer.getByRole('button', { name: t('notifications.clear') }).click();
     await drawer.getByText(EMPTY).waitFor();
     await page.reload();
     drawer = await openDrawer(page);
