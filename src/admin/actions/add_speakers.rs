@@ -88,7 +88,8 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
     }
 }
 
-/// Proposes an evening meetup that the user's speakers give, from the profile page.
+/// Proposes an evening meetup that the user's speakers give, from the profile page. Authors write
+/// posts, and propose no meetup.
 #[derive(Action)]
 pub struct ProposeMeetup;
 
@@ -102,8 +103,11 @@ impl PageAction<ProfilePage> for ProposeMeetup {
             .schema((speakers(),))
     }
 
-    async fn authorize(_user: &User) -> laravel::Result<Access> {
-        Ok(Access::allow())
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(match user.is_author() {
+            true => Access::deny("Authors can't propose meetups."),
+            false => Access::allow(),
+        })
     }
 
     async fn handle(user: &User, input: AddSpeakersInput) -> laravel::Result<ActionResult> {
