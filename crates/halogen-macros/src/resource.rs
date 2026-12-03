@@ -3,12 +3,12 @@ use quote::{format_ident, quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
-use syn::{Ident, ImplItem, ItemImpl, LitStr, Type};
+use syn::{Expr, ExprCall, ExprMethodCall, Ident, ImplItem, ItemFn, ItemImpl, LitStr, Type};
 
 use crate::args::Args;
 use crate::columns::{
     BoundColumns, EntryRelation, ManyRelationship, RelatedColumn, RelationColumn, RelationValue, Relationship,
-    ShownColumns, bound_columns, entry_relations, shown_columns,
+    ShownColumns, bound_columns, chain_root, entry_relations, is_has_many, shown_columns,
 };
 use crate::relation_manager::Manager;
 
@@ -491,8 +491,31 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         link_record,
         link_theirs,
     } = links(resource, &many);
+    let has_many = has_many_repeaters(model, form);
+    if let (Some(_), Some(repeater)) = (&manager, has_many.first()) {
+        return Err(syn::Error::new_spanned(
+            &repeater.relation,
+            "a relation manager's form can't repeat the related records of its own records: manage them with the \
+             related model's resource",
+        ));
+    }
+    let HasManyCode {
+        names: child_names,
+        fns: child_fns,
+        boot_checks: child_checks,
+        types: child_types,
+        keys: child_keys,
+        take: take_children,
+        write_create: write_create_children,
+        write_update: write_update_children,
+        add_changes: add_child_changes,
+        record: child_record,
+        theirs: child_theirs,
+    } = has_many_code(resource, user, &has_many);
     // A save takes the keys of the `#[belongs_to_many]` fields from its input before it writes.
     let links_mut = (!many.is_empty()).then(|| quote!(mut));
+    // A save's changes and a conflict's record take those of the related records too.
+    let extended_mut = (!many.is_empty() || !has_many.is_empty()).then(|| quote!(mut));
     // A Precognition request decodes the values as the write takes them, and stops before it.
     let decode_links = (!many.is_empty()).then(|| quote!(let _ = take_links(form);));
     let decoded = match columns.is_empty() && many.is_empty() {
@@ -604,7 +627,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             &shown,
             &relation_columns,
             &columns,
-            &many,
+            &many
+                .iter()
+                .map(|many| &many.relation)
+                .chain(has_many.iter().map(|repeater| &repeater.relation))
+                .collect::<Vec<_>>(),
             &construct_fields,
         )?
     };
@@ -627,9 +654,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     } else {
         database_transactions.clone()
     };
-    // A save that links records through a `#[belongs_to_many]` field always runs in a transaction
-    // too, so that a sync that fails rolls the write back.
-    let (store_transactions, update_transactions) = if many.is_empty() {
+    // A save that links records through a `#[belongs_to_many]` field, or writes those of a has-many
+    // repeater, always runs in a transaction too, so that a sync or a related record that fails
+    // rolls the whole write back.
+    let (store_transactions, update_transactions) = if many.is_empty() && has_many.is_empty() {
         (database_transactions.clone(), update_transactions)
     } else {
         (
@@ -651,10 +679,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             if let ::core::option::Option::Some(version) = &version {
                 record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                 allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                let #links_mut theirs = edit_record(self, &record)?;
+                let #extended_mut theirs = edit_record(self, &record)?;
                 let current = version_of(&record, &theirs);
                 if current != *version {
                     #link_theirs
+                    #child_theirs
                     let Value::Object(theirs) = theirs else {
                         return ::core::result::Result::Err(::laravel::abort(500));
                     };
@@ -717,6 +746,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let columns: &[&str] = &[
                         #(::laravel::model::Column::name(&ResourceModel::#columns),)*
                         #(#link_names,)*
+                        #(#child_names,)*
                     ];
                     for field in form.fields() {
                         ::core::assert!(
@@ -735,6 +765,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         );
                     }
                     #assert_no_version_field
+                    #child_checks
                     if let ::core::result::Result::Err(error) = form.check(&required()) {
                         ::core::panic!("{}: {error}", ::core::stringify!(#resource));
                     }
@@ -1285,6 +1316,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let mut record = edit_record(resource, model)?;
                         #add_version
                         #link_record
+                        #child_record
                         (record, entries)
                     }
                 };
@@ -1304,6 +1336,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             #version_fns
 
             #link_fns
+
+            #child_fns
 
             fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
                 ::core::result::Result::Ok(::halogen::json::to_value(record)?)
@@ -1721,7 +1755,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 }
 
                 fn relationships(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
-                    ::std::vec![#(#relationship_types,)* #(#link_types,)*]
+                    ::std::vec![#(#relationship_types,)* #(#link_types,)* #(#child_types,)*]
                 }
 
                 fn relationship_options<'a>(
@@ -1924,6 +1958,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let scope = self.current_scope();
                         #authorize_create
                         let mut files = ::halogen::form::StoredFiles::default();
+                        #child_keys
                         let saved = transaction(#store_transactions, async || {
                             let mut form = validate(
                                 &self.form,
@@ -1938,11 +1973,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None)
                                 .await?;
                             #take_links
+                            #take_children
                             #before_create
                             let record = create_record(form, scope).await?;
                             #sync_create
-                            let #links_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
+                            #write_create_children
+                            let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
                             #add_changes
+                            #add_child_changes
                             let (panel, actor) = ::halogen::events::origin(user)?;
                             ::laravel::event::dispatch(::halogen::events::RecordCreated {
                                 panel,
@@ -1975,6 +2013,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let mut record = find(user, key, scope).await?;
                         allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                         let mut files = ::halogen::form::StoredFiles::default();
+                        #child_keys
                         let updated = transaction(#update_transactions, async || {
                             #check_version
                             let mut form = validate(
@@ -1991,13 +2030,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored))
                                 .await?;
                             #take_links
+                            #take_children
                             #before_save
                             // Called as a function, so that a struct that isn't a model stays one error.
                             let before = ::core::clone::Clone::clone(&record);
                             update_record(&mut record, form).await?;
                             #sync_update
-                            let #links_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
+                            #write_update_children
+                            let #extended_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
                             #add_changes
+                            #add_child_changes
                             if !changes.is_empty() {
                                 let (panel, actor) = ::halogen::events::origin(user)?;
                                 ::laravel::event::dispatch(::halogen::events::RecordUpdated {
@@ -3193,6 +3235,439 @@ fn filter_ident(name: &LitStr) -> String {
         .collect()
 }
 
+/// A has-many repeater of `form()`, as in
+/// `Repeater::has_many(Post::comments).schema(|item| ..).order_column(Comment::position)`.
+struct HasManyRepeater {
+    /// The relation, which names the field: `comments`.
+    relation: Ident,
+    /// The related model, from the paths of the item form's columns or of the order column:
+    /// `Comment`. None when neither names one.
+    related: Option<syn::Path>,
+    /// The related model's columns that the item form binds, in order and without repeats.
+    columns: Vec<Ident>,
+    /// The order column: `position`.
+    order_column: Option<Ident>,
+}
+
+/// The has-many repeaters of `form()`, in order.
+fn has_many_repeaters(model: &syn::Path, form: &syn::ImplItemFn) -> Vec<HasManyRepeater> {
+    let mut finder = HasManyFinder {
+        model: &model.segments.last().expect("a path has a segment").ident,
+        found: Vec::new(),
+    };
+    finder.visit_block(&form.block);
+    finder.found
+}
+
+struct HasManyFinder<'a> {
+    model: &'a Ident,
+    found: Vec<HasManyRepeater>,
+}
+
+impl HasManyFinder<'_> {
+    /// Adds the repeater that `root`, a `has_many` call, builds, with the modifiers of `chain`, the
+    /// outermost method call of its chain, when its relation is one of the model's.
+    fn add(&mut self, root: &ExprCall, chain: Option<&ExprMethodCall>) {
+        let Some(relation) = split_path(root.args.first())
+            .filter(|(model, _)| model.segments.last().is_some_and(|model| model.ident == *self.model))
+            .map(|(_, relation)| relation)
+        else {
+            return;
+        };
+        let mut schema = None;
+        let mut order_column = None;
+        let mut call = chain;
+        while let Some(method) = call {
+            match method.method.to_string().as_str() {
+                "schema" => schema = method.args.first(),
+                "order_column" => order_column = split_path(method.args.first()),
+                _ => {}
+            }
+            call = match &*method.receiver {
+                Expr::MethodCall(receiver) => Some(receiver),
+                _ => None,
+            };
+        }
+        let mut columns = ItemColumns::default();
+        if let Some(schema) = schema {
+            columns.visit_expr(schema);
+        }
+        let related = columns
+            .found
+            .iter()
+            .find(|(_, _, is_constructor)| *is_constructor)
+            .map(|(model, _, _)| model.clone())
+            .or_else(|| order_column.as_ref().map(|(model, _)| model.clone()));
+        let mut bound = Vec::new();
+        if let Some(related) = &related {
+            for (model, column, _) in columns.found {
+                if same_path(&model, related) && !bound.contains(&column) {
+                    bound.push(column);
+                }
+            }
+        }
+        if !self.found.iter().any(|known| known.relation == relation) {
+            self.found.push(HasManyRepeater {
+                relation,
+                related,
+                columns: bound,
+                order_column: order_column.map(|(_, column)| column),
+            });
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for HasManyFinder<'_> {
+    fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
+        match chain_root(call) {
+            Some(root) if is_has_many(root) => self.add(root, Some(call)),
+            _ => visit::visit_expr_method_call(self, call),
+        }
+    }
+
+    fn visit_expr_call(&mut self, call: &'ast ExprCall) {
+        if is_has_many(call) {
+            self.add(call, None);
+        } else {
+            visit::visit_expr_call(self, call);
+        }
+    }
+
+    fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
+}
+
+/// The columns that the calls of an item form take first, as `Comment` and `body` in
+/// `TextInput::new(Comment::body)`, in order, each with whether a component's constructor, such as
+/// `TextInput::new`, takes it.
+#[derive(Default)]
+struct ItemColumns {
+    found: Vec<(syn::Path, Ident, bool)>,
+}
+
+impl<'ast> Visit<'ast> for ItemColumns {
+    fn visit_expr_call(&mut self, call: &'ast ExprCall) {
+        if let Some((model, column)) = split_path(call.args.first()) {
+            let is_constructor = matches!(&*call.func, Expr::Path(function) if function.path.segments.len() > 1);
+            self.found.push((model, column, is_constructor));
+        }
+        visit::visit_expr_call(self, call);
+    }
+
+    fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
+}
+
+/// The model and its column or relation that `argument` names, as `Post` and `comments` in
+/// `Post::comments`.
+fn split_path(argument: Option<&Expr>) -> Option<(syn::Path, Ident)> {
+    let Some(Expr::Path(argument)) = argument else {
+        return None;
+    };
+    let mut model = argument.path.clone();
+    let column = model.segments.pop()?.into_value().ident;
+    model.segments.pop_punct();
+    (!model.segments.is_empty()).then_some((model, column))
+}
+
+fn same_path(a: &syn::Path, b: &syn::Path) -> bool {
+    quote!(#a).to_string() == quote!(#b).to_string()
+}
+
+/// The code of the form's has-many repeaters, which write the related records after the record.
+struct HasManyCode {
+    /// The fields' names, which are the relations'.
+    names: Vec<LitStr>,
+    /// The helpers, `child_keys`, `take_children`, `write_children` and `add_children`, and the check
+    /// that each relation is a `#[has_many]` one.
+    fns: TokenStream,
+    /// The checks that `new` runs on the built form: that the macro read each item field's column.
+    boot_checks: TokenStream,
+    /// `relationships`' `(field, TypeId)` pairs.
+    types: Vec<TokenStream>,
+    /// The statement of a save that reads the items' keys from the input, before validation drops
+    /// them.
+    keys: TokenStream,
+    /// The statements of a save that take the items from the input, then write them on a create or
+    /// an update, and add what they changed to the event's `changes`.
+    take: TokenStream,
+    write_create: TokenStream,
+    write_update: TokenStream,
+    add_changes: TokenStream,
+    /// The statements of `form_record` and of a conflict that add the related records to its JSON.
+    record: TokenStream,
+    theirs: TokenStream,
+}
+
+fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeater]) -> HasManyCode {
+    let names: Vec<LitStr> = repeaters
+        .iter()
+        .map(|repeater| LitStr::new(&repeater.relation.unraw().to_string(), repeater.relation.span()))
+        .collect();
+    if repeaters.is_empty() {
+        return HasManyCode {
+            names,
+            fns: TokenStream::new(),
+            boot_checks: TokenStream::new(),
+            types: Vec::new(),
+            keys: TokenStream::new(),
+            take: TokenStream::new(),
+            write_create: TokenStream::new(),
+            write_update: TokenStream::new(),
+            add_changes: TokenStream::new(),
+            record: TokenStream::new(),
+            theirs: TokenStream::new(),
+        };
+    }
+    let relations: Vec<&Ident> = repeaters.iter().map(|repeater| &repeater.relation).collect();
+    // The relation's method, as a function that returns a query of its related model: a
+    // `#[belongs_to_many]` relation's returns a `ManyToMany`, which is one type error, at the
+    // relation. Its field must be a `HasMany`, which tells it from a `#[belongs_to]` or a
+    // `#[has_one]` relation.
+    let relation_fn = |relation: &Ident| {
+        quote_spanned!(relation.span()=>
+            let relation: fn(&ResourceModel) -> ::laravel::db::Builder<_> = ResourceModel::#relation;
+        )
+    };
+    let is_has_many = relations.iter().map(|relation| {
+        quote_spanned!(relation.span()=>
+            const _: fn(&ResourceModel) = |model| {
+                let _: &::laravel::model::HasMany<_> = &model.#relation;
+            };
+        )
+    });
+    let boot_checks = repeaters.iter().zip(&names).map(|(repeater, name)| {
+        let columns = repeater.related.as_ref().map(|related| {
+            let columns = &repeater.columns;
+            quote_spanned!(related.span()=> #(::laravel::model::Column::name(&#related::#columns)),*)
+        });
+        let related = repeater
+            .related
+            .as_ref()
+            .map_or_else(|| "Model".to_owned(), |related| quote!(#related).to_string().replace(' ', ""));
+        quote! {
+            if let ::core::option::Option::Some(field) = form.has_many(#name) {
+                let columns: &[&str] = &[#columns];
+                for item in field.fields() {
+                    ::core::assert!(
+                        columns.contains(item),
+                        "{} can't save the `{item}` field of the `{}` repeater's items: write its column as `{}::{item}` \
+                         in the repeater's `schema`",
+                        ::core::stringify!(#resource),
+                        #name,
+                        #related,
+                    );
+                }
+            }
+        }
+    });
+    let types = repeaters
+        .iter()
+        .zip(&names)
+        .map(|(repeater, name)| {
+            let relation = &repeater.relation;
+            quote_spanned!(relation.span()=> (#name, related_type(ResourceModel::#relation)))
+        })
+        .collect();
+    let adds = repeaters.iter().zip(&names).map(|(repeater, name)| {
+        let relation_fn = relation_fn(&repeater.relation);
+        quote! {
+            if let ::core::option::Option::Some(field) = resource.form.has_many(#name) {
+                #relation_fn
+                let records = related_records(relation(model), field).await?;
+                children.insert(::std::string::String::from(#name), items_of(&records, field, key_name(relation)));
+            }
+        }
+    });
+    let writes = repeaters.iter().zip(&names).map(|(repeater, name)| {
+        let relation_fn = relation_fn(&repeater.relation);
+        let setters = |builder: TokenStream| {
+            let related = repeater.related.as_ref();
+            let columns = repeater.columns.iter().map(|column| {
+                quote_spanned!(column.span()=>
+                    if let ::core::option::Option::Some(value) = take_child(&mut item, #related::#column) {
+                        #builder = #builder.#column(value);
+                    }
+                )
+            });
+            let order = repeater.order_column.as_ref().map(|column| {
+                quote_spanned!(column.span()=> #builder = #builder.#column(position(#related::#column, &item)?);)
+            });
+            quote!(#(#columns)* #order)
+        };
+        let item_mut = (!repeater.columns.is_empty()).then(|| quote!(mut));
+        let builder_mut = (!repeater.columns.is_empty() || repeater.order_column.is_some()).then(|| quote!(mut));
+        let update_setters = setters(quote!(update));
+        let create_setters = setters(quote!(create));
+        quote! {
+            if let (::core::option::Option::Some(::core::option::Option::Some(items)), ::core::option::Option::Some(field)) =
+                (children.next(), resource.form.has_many(#name))
+            {
+                #relation_fn
+                let key = key_name(relation);
+                let mut policy = ::halogen::form::ChildPolicy::new(related, #name, user)?;
+                let stored = if created {
+                    ::std::vec::Vec::new()
+                } else {
+                    related_records(relation(record), field).await?
+                };
+                let old = if created { Value::Null } else { items_of(&stored, field, key) };
+                let ::halogen::form::ChildWrites { writes, left_out } = items.pair(stored, key, field.order_column());
+                let deletes = if field.is_deletable() { left_out } else { ::std::vec::Vec::new() };
+                let wrote = !writes.is_empty() || !deletes.is_empty();
+                for write in writes {
+                    match write {
+                        ::halogen::form::ChildWrite::Update(#item_mut item, mut child) => {
+                            policy.authorize(&child, ::halogen::RecordAbility::Update).await?;
+                            let #builder_mut update = child.update();
+                            #update_setters
+                            item.finish()?;
+                            update.await?;
+                        }
+                        ::halogen::form::ChildWrite::Create(#item_mut item) => {
+                            policy.authorize_create().await?;
+                            let #builder_mut create = relation(record).create();
+                            #create_setters
+                            item.finish()?;
+                            create.await?;
+                        }
+                    }
+                }
+                for child in deletes {
+                    policy.authorize(&child, ::halogen::RecordAbility::Delete).await?;
+                    child.delete().await?;
+                }
+                if wrote {
+                    let new = items_of(&related_records(relation(record), field).await?, field, key);
+                    changes.push(::halogen::events::FieldChange {
+                        field: ::std::string::String::from(#name),
+                        old,
+                        new,
+                    });
+                }
+            }
+        }
+    });
+    let fns = quote! {
+        #(#is_has_many)*
+
+        /// The keys that the items of each has-many repeater carry in `input`, in `form()`'s order.
+        fn child_keys(input: &Map<::std::string::String, Value>) -> ::std::vec::Vec<::std::vec::Vec<::core::option::Option<::std::string::String>>> {
+            ::std::vec![#(::halogen::form::Children::keys(input, #names, key_name(ResourceModel::#relations))),*]
+        }
+
+        /// The items that the input writes through each has-many repeater, in `form()`'s order,
+        /// with the keys that `child_keys` read: `None` for a repeater that it doesn't write.
+        fn take_children(
+            form: &mut ::halogen::form::FormInput,
+            keys: ::std::vec::Vec<::std::vec::Vec<::core::option::Option<::std::string::String>>>,
+        ) -> ::std::vec::Vec<::core::option::Option<::halogen::form::Children>> {
+            let mut keys = keys.into_iter();
+            ::std::vec![#(::halogen::form::Children::take(form, #names, keys.next().unwrap_or_default())),*]
+        }
+
+        /// Writes the items that `take_children` took as the related records of `record`, which the
+        /// save `created` or updated, inside the save's transaction, each authorized by the policy
+        /// of its model's resource in `related` (see `Repeater::has_many`). Returns the changes of
+        /// the repeaters whose records changed, for the write's event: their items before, `null` on
+        /// a create, and after.
+        async fn write_children(
+            resource: &#resource,
+            user: &#user,
+            record: &ResourceModel,
+            children: ::std::vec::Vec<::core::option::Option<::halogen::form::Children>>,
+            related: &[(&str, &dyn ::halogen::Resource<#user>)],
+            created: bool,
+        ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
+            let mut children = children.into_iter();
+            let mut changes = ::std::vec::Vec::new();
+            #(#writes)*
+            ::core::result::Result::Ok(changes)
+        }
+
+        /// Adds the related records of each of the form's has-many repeaters to `record`, the JSON
+        /// of `model`, as their items.
+        async fn add_children(resource: &#resource, model: &ResourceModel, record: &mut Value) -> ::laravel::Result<()> {
+            let mut children = Map::new();
+            #(#adds)*
+            if let (Value::Object(record), Value::Object(children)) =
+                (record, resource.form.format_states(Value::Object(children))?)
+            {
+                record.extend(children);
+            }
+            ::core::result::Result::Ok(())
+        }
+
+        /// The name of the key column of a relation's related model.
+        fn key_name<N: ::laravel::model::Model>(_: fn(&ResourceModel) -> ::laravel::db::Builder<N>) -> &'static str {
+            N::META.key.name()
+        }
+
+        fn related_type<N: 'static>(_: fn(&ResourceModel) -> ::laravel::db::Builder<N>) -> ::core::any::TypeId {
+            ::core::any::TypeId::of::<N>()
+        }
+
+        /// The related records that `query` finds, with their JSON, in the order of the repeater's
+        /// order column, else of their keys, as many as the repeater reads.
+        async fn related_records<N: ::laravel::model::Model + ::halogen::json::Serialize>(
+            query: ::laravel::db::Builder<N>,
+            field: &::halogen::form::HasMany,
+        ) -> ::laravel::Result<::std::vec::Vec<(N, Value)>> {
+            let mut query = query;
+            if let ::core::option::Option::Some(order) = field.order_column() {
+                query = query.order_by(
+                    ::laravel::db::col(::std::format!("{}.{order}", N::META.table)).order(::laravel::db::Direction::Asc),
+                );
+            }
+            query = query.order_by(N::META.key);
+            if let ::core::option::Option::Some(limit) = field.limit() {
+                query = query.limit(limit);
+            }
+            query
+                .get()
+                .await?
+                .into_iter()
+                .map(|record| {
+                    let json = ::halogen::json::to_value(&record)?;
+                    ::core::result::Result::Ok((record, json))
+                })
+                .collect()
+        }
+
+        /// The related records as the repeater's items.
+        fn items_of<N>(records: &[(N, Value)], field: &::halogen::form::HasMany, key: &str) -> Value {
+            Value::Array(records.iter().map(|(_, json)| field.project(json.clone(), key)).collect())
+        }
+
+        /// Decodes an item's value of a column into the column's type, as `take` does a field's.
+        fn take_child<N, T: ::halogen::form::FormValue>(
+            item: &mut ::halogen::form::Child,
+            column: ::laravel::model::Column<N, T>,
+        ) -> ::core::option::Option<T::Input> {
+            item.take::<T>(column.name())
+        }
+
+        /// An item's position, as the type of the order column.
+        fn position<N, T: ::halogen::form::Position>(
+            _: ::laravel::model::Column<N, T>,
+            item: &::halogen::form::Child,
+        ) -> ::laravel::Result<T> {
+            item.position::<T>()
+        }
+    };
+    HasManyCode {
+        fns,
+        boot_checks: quote!(#(#boot_checks)*),
+        types,
+        keys: quote!(let child_keys = child_keys(&input);),
+        take: quote!(let children = take_children(&mut form, child_keys);),
+        write_create: quote!(let child_changes = write_children(self, user, &record, children, related, true).await?;),
+        write_update: quote!(let child_changes = write_children(self, user, &record, children, related, false).await?;),
+        add_changes: quote!(changes.extend(child_changes);),
+        record: quote!(add_children(resource, model, &mut record).await?;),
+        theirs: quote!(add_children(self, &record, &mut theirs).await?;),
+        names,
+    }
+}
+
 /// The typed write of a create or an update: one setter call per form column on the builder,
 /// which is then named `kind`.
 fn write(kind: TokenStream, builder: TokenStream, columns: &[syn::Ident]) -> TokenStream {
@@ -3287,7 +3762,7 @@ impl Projection {
         shown_columns: &[Ident],
         relation_columns: &[RelationColumn],
         form_columns: &[Ident],
-        many: &[ManyRelationship],
+        edit_relations: &[&Ident],
         fields: &TokenStream,
     ) -> syn::Result<Self> {
         let model = &args.model.segments.last().expect("a path has a segment").ident;
@@ -3313,8 +3788,9 @@ impl Projection {
         for column in form_columns {
             RowField::push(&mut edit, column.clone(), column_name(column));
         }
-        // `form_record` adds the keys that a `#[belongs_to_many]` field's relation links.
-        for ManyRelationship { relation, .. } in many {
+        // `form_record` adds the keys that a `#[belongs_to_many]` field's relation links, and a
+        // has-many repeater's related records.
+        for &relation in edit_relations {
             let name = LitStr::new(&relation.unraw().to_string(), relation.span());
             RowField::push(&mut edit, relation.clone(), quote!(#name));
         }

@@ -290,6 +290,11 @@ impl<'ast> Visit<'ast> for Finder<'_> {
         if is_entry(call) || relation_constructor(call).is_some() {
             return;
         }
+        // A has-many repeater's first argument is a relation, whose records it writes rather than a
+        // column, which `#[halogen::resource]` reads on its own.
+        if is_has_many(call) {
+            return;
+        }
         // A `#[belongs_to_many]` field's first argument is a relation, which links records through
         // the join table rather than writing a column.
         let is_many = matches!(
@@ -348,7 +353,35 @@ impl<'ast> Visit<'ast> for Finder<'_> {
         visit::visit_expr_call(self, call);
     }
 
+    // The item form of a has-many repeater binds the related model's columns.
+    fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
+        if !chain_root(call).is_some_and(is_has_many) {
+            visit::visit_expr_method_call(self, call);
+        }
+    }
+
     fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
+}
+
+/// Whether `call` builds a has-many repeater, as in `Repeater::has_many(Post::comments)`.
+pub fn is_has_many(call: &ExprCall) -> bool {
+    matches!(
+        &*call.func,
+        Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "has_many")
+    )
+}
+
+/// The call that a chain of method calls starts with, as `Repeater::has_many(Post::comments)` in
+/// `Repeater::has_many(Post::comments).schema(..).order_column(..)`.
+pub fn chain_root(call: &ExprMethodCall) -> Option<&ExprCall> {
+    let mut receiver = &*call.receiver;
+    loop {
+        match receiver {
+            Expr::MethodCall(call) => receiver = &call.receiver,
+            Expr::Call(call) => return Some(call),
+            _ => return None,
+        }
+    }
 }
 
 struct Shown<'a> {

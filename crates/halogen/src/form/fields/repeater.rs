@@ -6,6 +6,7 @@ use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::{Map, Value};
 use sqlx::types::Json;
 
+use super::repeater_relationship::{HasMany, Relation};
 use crate::BoxFuture;
 use crate::action::Input;
 use crate::form::expr::FieldStates;
@@ -48,6 +49,8 @@ pub const MAX_ITEMS_FOR_PROCESSING: usize = 500;
 /// validated, whether a save submits it or the edit page loads it: change the limit with
 /// [`max_items_for_processing`](Self::max_items_for_processing). It is separate from
 /// [`max_items`](Self::max_items), which validates the list.
+///
+/// A repeater of a model's related records is [`has_many`](Self::has_many).
 pub struct Repeater<M, I> {
     field: Field,
     form: Arc<Form<I>>,
@@ -58,10 +61,12 @@ pub struct Repeater<M, I> {
     add_action_label: Option<String>,
     addable: bool,
     deletable: bool,
-    reorderable: bool,
+    pub(super) reorderable: bool,
     cloneable: bool,
     collapsible: bool,
     collapsed: bool,
+    /// The relation of a has-many repeater, whose items are related records.
+    pub(super) relation: Option<Relation>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -73,7 +78,14 @@ impl<M, I: Input + FormValue<Input = I>> Repeater<M, I> {
         C: ModelColumn<M>,
         C::Value: ItemList<Item = I>,
     {
-        let mut field = Field::new(column.name(), <C::Value as ItemList>::NULLABLE);
+        Self::list(column.name(), <C::Value as ItemList>::NULLABLE)
+    }
+}
+
+impl<M, I: 'static> Repeater<M, I> {
+    /// A repeater of the field `name`, which starts without any item.
+    pub(super) fn list(name: &'static str, nullable: bool) -> Self {
+        let mut field = Field::new(name, nullable);
         field.set_default(Value::Array(Vec::new()));
         field.rules_mut().add_custom(Rule::list());
         Self {
@@ -90,22 +102,21 @@ impl<M, I: Input + FormValue<Input = I>> Repeater<M, I> {
             cloneable: false,
             collapsible: false,
             collapsed: false,
+            relation: None,
             model: PhantomData,
         }
         .with_items()
     }
-}
 
-impl<M, I: 'static> Repeater<M, I> {
     /// Sets the form that each item fills: `build` receives an empty form of one column, as in
     /// `schema(|item: Form<Member>| item.columns(2).components((..)))`.
     ///
     /// # Panics
     ///
     /// When a field of the item form is `unique`, uploads files, chooses related records, takes
-    /// its options from another field, or has `visible_to` or `editable_by`, which only a form's
-    /// own fields can, or when its conditions read one another in a cycle, so that the panel fails
-    /// to boot.
+    /// its options from another field, has `visible_to` or `editable_by`, or repeats related
+    /// records itself, which only a form's own fields can, or when its conditions read one another
+    /// in a cycle, so that the panel fails to boot.
     #[track_caller]
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
         let form = build(Form::new().columns(1));
@@ -121,6 +132,8 @@ impl<M, I: 'static> Repeater<M, I> {
                 Some("`options_from`")
             } else if item.has_policy() {
                 Some("`visible_to` or `editable_by`")
+            } else if item.items().is_some_and(|items| items.has_many.is_some()) {
+                Some("a has-many repeater")
             } else {
                 None
             };
@@ -187,10 +200,11 @@ impl<M, I: 'static> Repeater<M, I> {
         self
     }
 
-    /// Keeps the user from deleting items. `min_items` still validates what a save submits.
+    /// Keeps the user from deleting items. `min_items` still validates what a save submits, and a
+    /// has-many repeater keeps the related records that a save leaves out.
     pub fn without_deleting(mut self) -> Self {
         self.deletable = false;
-        self
+        self.with_items()
     }
 
     /// Keeps the user from moving items up and down, which they can by default.
@@ -219,11 +233,19 @@ impl<M, I: 'static> Repeater<M, I> {
         self
     }
 
-    /// Gives the field the items that the write path resolves and validates.
-    fn with_items(mut self) -> Self {
+    /// Gives the field the items that the write path resolves and validates, and a has-many
+    /// repeater's field what the resource writes them with.
+    pub(super) fn with_items(mut self) -> Self {
+        let has_many = self.relation.map(|relation| HasMany {
+            relation,
+            fields: self.form.fields().map(Field::name).collect(),
+            is_deletable: self.deletable,
+            max_items_for_processing: self.max_items_for_processing,
+        });
         self.field.set_items(Items {
             form: self.form.clone(),
             max_items_for_processing: self.max_items_for_processing,
+            has_many,
         });
         self
     }
@@ -285,9 +307,15 @@ impl<T: Input + FormValue<Input = T>> ItemList for Option<Json<Vec<T>>> {
 pub(crate) struct Items {
     form: Arc<dyn ItemForm>,
     max_items_for_processing: Option<usize>,
+    has_many: Option<HasMany>,
 }
 
 impl Items {
+    /// A has-many repeater's relation, whose related records the items are.
+    pub(crate) fn has_many(&self) -> Option<&HasMany> {
+        self.has_many.as_ref()
+    }
+
     /// Fails with a `413` when `value`, the field `field`'s, holds more items than the field
     /// processes, before anything reads them.
     fn check_count(&self, field: &str, value: Option<&Value>) -> laravel::Result<()> {
