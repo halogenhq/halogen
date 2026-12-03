@@ -1,0 +1,78 @@
+// The panel's locale: the demo adds Vietnamese messages and picks the locale from the staff member's own `locale`, or
+// else, for a guest, from the browser's `Accept-Language` (`src/admin/mod.rs`). A Vietnamese browser gets
+// `<html lang="vi">` and a Vietnamese login page; Minh Nguyen, the seeded editor, works in Vietnamese, with the demo's
+// `vi` override of the create toast; the admin works in English on the same browser; and a visit after the editor
+// switches to English on their profile follows it. It creates an approved comment from a reader named for the run,
+// and switches the editor's language to English and back.
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './support';
+
+test.use({ locale: 'vi-VN' });
+
+/** Chooses the editor's language on their profile and saves it, with the Save button of the profile's language. */
+async function chooseLanguage(page: Page, language: string, save: string) {
+    await page.goto('/admin/profile');
+    await page.getByRole('radio', { name: language }).check();
+    await page.getByRole('button', { name: save, exact: true }).click();
+    await page.waitForLoadState('networkidle');
+}
+
+test("a Vietnamese browser and the editor's language", async ({ page, browser, run }) => {
+    const html = page.locator('html');
+    await page.goto('/admin/login');
+    await expect(html, 'the login page is <html lang="vi">').toHaveAttribute('lang', 'vi');
+    await expect(html, 'and dir="ltr"').toHaveAttribute('dir', 'ltr');
+    await page.getByText('Đăng nhập vào tài khoản của bạn').waitFor();
+    await page.getByLabel('Địa chỉ email').fill('editor@example.com');
+    await page.getByLabel('Mật khẩu').fill('password');
+    await page.getByRole('button', { name: 'Đăng nhập' }).click();
+    await page.waitForURL('/admin');
+    await expect(
+        page.getByRole('heading', { name: 'Bảng điều khiển' }),
+        "the editor's dashboard is in Vietnamese",
+    ).toBeVisible();
+
+    await page.goto('/admin/comments/create');
+    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
+    await page.getByLabel('Author name', { exact: true }).fill(`Độc giả ${run}`);
+    await page.getByLabel('Author email', { exact: true }).fill(`doc-gia-${run}@example.net`);
+    await page.getByLabel('Body', { exact: true }).fill('Bài viết rất hay, cảm ơn tác giả.');
+    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+    await page.getByRole('option', { name: 'Approved', exact: true }).click();
+    await page.getByRole('button', { name: 'Tạo', exact: true }).click();
+    await expect(page.getByText('Đã tạo.'), 'the vi override changes the create toast').toBeVisible();
+
+    await page.goto('/admin/comments');
+    await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();
+    await expect(
+        page.getByText(/^Hiển thị \d+ đến \d+ trong \d+ kết quả$/),
+        'the pagination summary takes the Vietnamese plural form',
+    ).toHaveCount(1);
+
+    // The admin's own language beats the browser's.
+    const admin = await browser.newPage();
+    await admin.goto('/admin/login');
+    await admin.getByLabel('Địa chỉ email').fill('test@example.com');
+    await admin.getByLabel('Mật khẩu').fill('password');
+    await admin.getByRole('button', { name: 'Đăng nhập' }).click();
+    await admin.getByRole('heading', { name: 'Dashboard' }).waitFor();
+    await expect(admin.locator('html'), "the admin's English beats the Vietnamese browser").toHaveAttribute(
+        'lang',
+        'en',
+    );
+    await admin.context().close();
+
+    // The catalog is a once prop keyed by its locale, so a visit in another locale fetches that locale's.
+    await chooseLanguage(page, 'English', 'Lưu thay đổi');
+    await page.getByRole('link', { name: 'Posts' }).click();
+    await page.waitForURL('/admin/posts');
+    await page.getByRole('textbox', { name: 'Search' }).waitFor();
+    await expect(html, 'once the editor chooses English, a visit sets <html lang="en">').toHaveAttribute('lang', 'en');
+
+    await chooseLanguage(page, 'Tiếng Việt', 'Save changes');
+    await page.getByRole('link', { name: 'Posts' }).click();
+    await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();
+    await expect(html, 'and back in Vietnamese once they choose it again').toHaveAttribute('lang', 'vi');
+});

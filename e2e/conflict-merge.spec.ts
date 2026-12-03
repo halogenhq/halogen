@@ -1,32 +1,22 @@
-// E2E for stale-write protection (D24): two sessions edit the same staff member, by the `updated_at` version token. A save that another save
-// overtook merges the other save's changes to the fields it left alone without asking, and asks
-// which value to keep where both changed a field.
-//
-// Start the demo on a free port >= 8001 over a database after `migrate:fresh --seed`, then run:
-//
-//   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core BASE_URL=http://127.0.0.1:8001 \
-//     node examples/demo/e2e/conflict-merge.mjs
-//
-// See `support.mjs` for the browser. It creates a staff member whose email is unique to the run.
-import { base, check, checkNoErrors, launch, logIn, run, watch } from './support.mjs';
+// Stale-write protection (D24): two sessions edit the same staff member, by the `updated_at` version token. A save
+// that another save overtook merges the other save's changes to the fields it left alone without asking, and asks
+// which value to keep where both changed a field. It creates a staff member whose email is unique to the run.
+import type { Browser, Page } from '@playwright/test';
 
-const browser = await launch();
-const errors = [];
+import { expect, logIn, test } from './support';
 
 /** A logged-in session of its own, with its own cookies. */
-async function session() {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    watch(page, errors);
+async function session(browser: Browser) {
+    const page = await browser.newPage();
     await logIn(page);
     return page;
 }
 
-const name = (page) => page.getByLabel('Name', { exact: true });
-const email = (page) => page.getByLabel('Email', { exact: true });
+const name = (page: Page) => page.getByLabel('Name', { exact: true });
+const email = (page: Page) => page.getByLabel('Email', { exact: true });
 
 /** Saves the page's edit form and waits for the edit page it lands back on. */
-async function save(page) {
+async function save(page: Page) {
     const edit = page.url().split('?')[0];
     const landed = page.waitForResponse(
         (response) => response.request().method() === 'GET' && response.url().split('?')[0] === edit,
@@ -36,8 +26,8 @@ async function save(page) {
 }
 
 /** Saves a form that another save overtook: it lands back, merges, and saves again without asking. */
-async function saveMerging(page) {
-    const saves = [];
+async function saveMerging(page: Page) {
+    const saves: Record<string, unknown>[] = [];
     page.on('request', (request) => request.method() === 'PATCH' && saves.push(JSON.parse(request.postData() ?? '{}')));
     await save(page);
     await page.waitForFunction(() => !document.querySelector('button[type=submit][disabled]'));
@@ -45,11 +35,11 @@ async function saveMerging(page) {
     return saves;
 }
 
-try {
-    const mine = await session();
-    const theirs = await session();
+test('two sessions saving one staff member', async ({ browser, run }) => {
+    const mine = await session(browser);
+    const theirs = await session(browser);
 
-    await mine.goto(`${base}/admin/staff/create`);
+    await mine.goto('/admin/staff/create');
     await name(mine).fill(`Conflict Tester ${run}`);
     await email(mine).fill(`conflict-${run}@example.com`);
     await mine.getByRole('tab', { name: 'Security' }).click();
@@ -66,13 +56,13 @@ try {
     await save(theirs);
     await email(mine).fill(`mine-${run}@example.com`);
     const saves = await saveMerging(mine);
-    check(saves.length === 2, 'the overtaken save is sent again, merged');
-    check(saves[1].version !== saves[0].version, 'the merged save carries the current version');
-    check(saves[1].name === 'Their Name', 'the merged save keeps their name');
-    check((await mine.getByRole('alertdialog').count()) === 0, 'changes to different fields open no dialog');
+    expect(saves, 'the overtaken save is sent again, merged').toHaveLength(2);
+    expect(saves[1].version, 'the merged save carries the current version').not.toBe(saves[0].version);
+    expect(saves[1].name, 'the merged save keeps their name').toBe('Their Name');
+    await expect(mine.getByRole('alertdialog'), 'changes to different fields open no dialog').toHaveCount(0);
     await mine.reload();
-    check((await name(mine).inputValue()) === 'Their Name', 'their name is saved');
-    check((await email(mine).inputValue()) === `mine-${run}@example.com`, 'my email is saved');
+    await expect(name(mine), 'their name is saved').toHaveValue('Their Name');
+    await expect(email(mine), 'my email is saved').toHaveValue(`mine-${run}@example.com`);
 
     // Both rename the user: the save asks which name to keep, and takes theirs.
     await theirs.reload();
@@ -81,19 +71,17 @@ try {
     await name(mine).fill('My Name');
     await save(mine);
     const dialog = mine.getByRole('alertdialog');
-    await dialog.waitFor();
-    check(await dialog.getByText('Someone else saved this record').isVisible(), 'overlapping changes open the dialog');
-    check(await dialog.getByText('Their Second Name').isVisible(), 'the dialog shows their value');
-    check(await dialog.getByText('My Name').isVisible(), 'the dialog shows mine');
+    await expect(
+        dialog.getByText('Someone else saved this record'),
+        'overlapping changes open the dialog',
+    ).toBeVisible();
+    await expect(dialog.getByText('Their Second Name'), 'the dialog shows their value').toBeVisible();
+    await expect(dialog.getByText('My Name'), 'the dialog shows mine').toBeVisible();
     await dialog.getByRole('radio', { name: 'Take theirs' }).click();
     const resolved = mine.waitForResponse((response) => response.request().method() === 'PATCH');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await resolved;
     await mine.getByText('Saved.').first().waitFor();
     await mine.reload();
-    check((await name(mine).inputValue()) === 'Their Second Name', 'taking theirs saves their name');
-
-    checkNoErrors(errors);
-} finally {
-    await browser.close();
-}
+    await expect(name(mine), 'taking theirs saves their name').toHaveValue('Their Second Name');
+});

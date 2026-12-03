@@ -1,0 +1,224 @@
+// The Posts table on the seeded newsroom: the first load's JavaScript budget, the persistent layout, number pages and
+// per-page switching, search, sort, the ternary and select filters, the cells, row actions and selection gated by the
+// policy, and bulk delete. It creates two drafts and deletes them.
+import { gzipSync } from 'node:zlib';
+
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, logIn, test } from './support';
+
+/** The posts table, apart from the header widget's table of values. */
+const table = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
+const rows = (page: Page) => table(page).locator('tbody tr');
+
+/** The `nth-child` of the column headed `header`, since the selection column comes and goes. */
+async function column(page: Page, header: string) {
+    const headers = await table(page).locator('thead th').allInnerTexts();
+    return headers.findIndex((text) => text.trim() === header) + 1;
+}
+
+/** The titles of the rows, from the column headed Title, without the excerpt under each. */
+async function titles(page: Page) {
+    const cells = await table(page)
+        .locator(`tbody tr td:nth-child(${await column(page, 'Title')})`)
+        .allInnerTexts();
+    return cells.map((text) => text.split('\n')[0].trim());
+}
+
+/** The cell of `row` in the column headed `header`. */
+async function cell(page: Page, row: Locator, header: string) {
+    return row.locator(`td:nth-child(${await column(page, header)})`);
+}
+
+/** Whether the cell shows its timestamp as a date and time in the viewer's locale and time zone. */
+function showsDateTime(cell: Locator) {
+    return cell
+        .locator('time')
+        .evaluate(
+            (time: HTMLTimeElement) =>
+                time.textContent ===
+                new Date(time.dateTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+        );
+}
+
+/** Runs `action` and waits for the Inertia visit whose URL matches `pattern` to render. */
+async function visit(page: Page, pattern: RegExp, action: () => Promise<unknown>) {
+    const response = page.waitForResponse(
+        (response) => pattern.test(decodeURIComponent(response.url())) && !!response.request().headers()['x-inertia'],
+    );
+    await action();
+    await response;
+    await page.waitForTimeout(150);
+}
+
+async function choose(page: Page, label: string, option: string) {
+    await page.getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+async function createDraft(page: Page, title: string) {
+    await page.goto('/admin/posts/create');
+    await choose(page, 'Author', 'Linh Tran');
+    await page.getByLabel('Title', { exact: true }).fill(title);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByText('Created.').waitFor();
+}
+
+test('the posts table', async ({ page, browser, run }) => {
+    const scripts = new Set<string>();
+    page.on('request', (request) => request.resourceType() === 'script' && scripts.add(request.url()));
+
+    // The login page is the first load: measure the JavaScript it needs, the demo's asset module included.
+    await page.goto('/admin/login');
+    await page.getByLabel('Email address').waitFor();
+    let initial = 0;
+    for (const url of scripts) initial += gzipSync(Buffer.from(await (await fetch(url)).arrayBuffer())).length;
+    test.info().annotations.push({
+        type: 'first load',
+        description: `${(initial / 1024).toFixed(1)} KB of gzipped JavaScript in ${scripts.size} files`,
+    });
+    expect(
+        [...scripts].some((url) => url.endsWith('/build/halogen-extensions.js')),
+        "the first load includes the demo's asset module",
+    ).toBe(true);
+    expect(initial, 'the first load needs under 150 KB of gzipped JavaScript').toBeLessThan(150 * 1024);
+    await logIn(page);
+
+    // The sidebar stays mounted across visits.
+    await page.evaluate(() => (document.querySelector<HTMLElement>('[data-slot="sidebar"]')!.dataset.e2e = 'kept'));
+    await visit(page, /\/admin\/posts$/, () => page.getByRole('link', { name: 'Posts' }).first().click());
+    const kept = await page.evaluate(() => document.querySelector<HTMLElement>('[data-slot="sidebar"]')!.dataset.e2e);
+    expect(kept, 'the persistent layout keeps the sidebar mounted').toBe('kept');
+
+    // Number pages.
+    await expect(rows(page), 'a page holds 10 posts by default').toHaveCount(10);
+    const previous = page.getByRole('button', { name: 'Previous' });
+    await expect(previous, 'the first page has no previous page').toBeDisabled();
+    const firstPage = await titles(page);
+    await visit(page, /page=2/, () => page.getByRole('button', { name: 'Page 2' }).click());
+    const secondPage = await titles(page);
+    expect(secondPage, 'the second page holds 10 posts').toHaveLength(10);
+    expect(
+        secondPage.filter((title) => firstPage.includes(title)),
+        'the second page holds other posts',
+    ).toEqual([]);
+    await expect(page.getByRole('button', { name: 'Page 2' }), 'the second page is the current one').toHaveAttribute(
+        'aria-current',
+        'page',
+    );
+    await visit(page, /\/admin\/posts(\?|$)/, () => previous.click());
+    expect(await titles(page), 'the previous page is the first page again').toEqual(firstPage);
+
+    // Per-page switching.
+    await visit(page, /per_page=25/, () => choose(page, 'Rows per page', '25'));
+    await expect(rows(page), 'switching to 25 rows per page shows 25 posts').toHaveCount(25);
+
+    // Search: five headlines frame each of the twelve subjects.
+    await visit(page, /search=query planning/, () => page.getByLabel('Search').fill('query planning'));
+    const found = await titles(page);
+    expect(found, 'searching finds the five posts on the subject').toHaveLength(5);
+    for (const title of found) expect(title, 'a found post is on the subject').toMatch(/query planning/i);
+    await visit(page, /\/admin\/posts\?per_page=25$/, () => page.getByLabel('Search').fill(''));
+
+    // Sort.
+    await visit(page, /sort=title/, () => page.getByRole('button', { name: 'Title' }).click());
+    const ascending = await titles(page);
+    await visit(page, /sort=-title/, () => page.getByRole('button', { name: 'Title' }).click());
+    const descending = await titles(page);
+    expect(ascending, 'sorting by title sorts the posts').toEqual([...ascending].sort((a, b) => a.localeCompare(b)));
+    expect(descending[0] > ascending[0], 'sorting by title again reverses them').toBe(true);
+
+    // The ternary filter.
+    await visit(page, /filter\[published\]=1/, () => choose(page, 'Published', 'Yes'));
+    const icons = await table(page)
+        .locator(`tbody td:nth-child(${await column(page, 'Published')}) svg[role="img"]`)
+        .evaluateAll((svgs) => svgs.map((svg) => svg.getAttribute('aria-label')));
+    expect(icons, 'the ternary filter keeps only published posts').toEqual(Array(25).fill('Yes'));
+
+    // The cells: a boolean as an icon, and timestamps in the viewer's locale and time zone.
+    const publishedPost = rows(page).first();
+    expect(
+        (await showsDateTime(await cell(page, publishedPost, 'Published at'))) &&
+            (await showsDateTime(await cell(page, publishedPost, 'Created'))),
+        'the Published at and Created cells show a date and a time',
+    ).toBe(true);
+    await visit(page, /filter\[published\]=0/, () => choose(page, 'Published', 'No'));
+    const draft = rows(page).first();
+    await expect(
+        (await cell(page, draft, 'Published')).locator('svg[role="img"][aria-label="No"]'),
+        'a draft shows a cross',
+    ).toHaveCount(1);
+    await expect(await cell(page, draft, 'Published at'), 'a draft shows no publication date').toHaveText('—');
+    await visit(page, /\/admin\/posts\?(?!.*filter\[published\])/, () => choose(page, 'Published', 'All'));
+
+    // The select filter, with the staff as options.
+    await page.getByRole('combobox', { name: 'Author' }).click();
+    await page.getByRole('option', { name: 'An Pham', exact: true }).waitFor();
+    const authors = await page.getByRole('option').allInnerTexts();
+    expect(authors, 'the author filter offers the staff').toEqual(
+        expect.arrayContaining(['An Pham', 'Bao Le', 'Minh Nguyen', 'Linh Tran']),
+    );
+    await visit(page, /filter\[user\]=\d+/, () => page.getByRole('option', { name: 'An Pham', exact: true }).click());
+    const authorCells = await table(page)
+        .locator(`tbody td:nth-child(${await column(page, 'Author')})`)
+        .allInnerTexts();
+    expect(
+        authorCells.length,
+        "the select filter keeps An Pham's posts, fifteen of them seeded",
+    ).toBeGreaterThanOrEqual(15);
+    for (const name of authorCells) expect(name.trim(), 'a kept post is by An Pham').toBe('An Pham');
+
+    // A published post may be edited but not deleted, so its row has no checkbox and no Delete item.
+    const published = rows(page).filter({ has: page.locator('svg[aria-label="Yes"]') });
+    const drafts = rows(page).filter({ has: page.locator('svg[aria-label="No"]') });
+    await expect(
+        published.getByRole('checkbox', { name: 'Select row' }),
+        'the rows of published posts, which the policy keeps the admin from deleting, have no checkbox',
+    ).toHaveCount(0);
+    await expect(drafts.getByRole('checkbox', { name: 'Select row' }), 'the rows of drafts have one').toHaveCount(
+        await drafts.count(),
+    );
+    await published.first().getByRole('button', { name: 'Open actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).waitFor();
+    await expect(
+        page.getByRole('menuitem', { name: 'Delete' }),
+        'a row whose delete the policy denies has an Edit item and no Delete item',
+    ).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    // Selecting the page selects only the rows the user may delete.
+    await page.getByRole('checkbox', { name: 'Select page' }).click();
+    await expect(
+        page.getByText(`${await drafts.count()} selected`),
+        'selecting the page leaves out the published posts',
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+
+    // A viewer reads the posts but may neither edit, delete nor publish one: the rows offer only the link to where
+    // a syndicated post first ran.
+    const viewer = await browser.newPage();
+    await logIn(viewer, 'viewer@example.com');
+    await viewer.goto('/admin/posts');
+    await viewer.getByRole('table', { name: 'Posts', exact: true }).locator('tbody tr').first().waitFor();
+    await expect(viewer.getByRole('checkbox'), "a viewer's rows have no checkbox").toHaveCount(0);
+    await expect(viewer.getByRole('button', { name: 'Publish', exact: true }), 'and no Publish').toHaveCount(0);
+    await viewer.getByRole('button', { name: 'Open actions' }).first().click();
+    await expect(viewer.getByRole('menuitem'), "a syndicated post's menu offers a viewer only its original").toHaveText(
+        ['Open original'],
+    );
+    await viewer.context().close();
+
+    // Bulk delete of selected rows.
+    const titlesToDelete = [`Bulk draft ${run} 1`, `Bulk draft ${run} 2`];
+    for (const title of titlesToDelete) await createDraft(page, title);
+    await page.goto(`/admin/posts?search=${run}`);
+    await rows(page).nth(1).waitFor();
+    for (const title of titlesToDelete) {
+        await rows(page).filter({ hasText: title }).getByRole('checkbox', { name: 'Select row' }).click();
+    }
+    await page.getByText('2 selected').waitFor();
+    await page.getByRole('button', { name: 'Delete selected' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await page.getByText('Deleted 2.').waitFor();
+    await expect(page.getByText('No posts match'), 'bulk delete removes the selected drafts').toBeVisible();
+});

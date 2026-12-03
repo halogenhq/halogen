@@ -1,0 +1,18 @@
+{
+    "name": "halogen-demo-e2e",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "playwright test",
+        "types:check": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
+        "@playwright/test": "^1.65.2",
+        "@types/node": "^24.19.4",
+        "typescript": "^5.9.3"
+    },
+    "engines": {
+        "node": ">=24"
+    }
+}
