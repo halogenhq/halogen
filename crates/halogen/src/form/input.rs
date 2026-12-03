@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
 use laravel::time::{Timestamp, civil};
-use laravel::validation::{InvalidInput, Rule, Rules};
+use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use sqlx::types::Json;
@@ -318,7 +318,8 @@ impl FormInput {
     /// every other value is the one its field writes (see [`Field::dehydrate_state`](crate::form::Field::dehydrate_state)).
     ///
     /// The rules are `rules`, then those of every field the page shows, labelled as the form labels
-    /// the field. `unique` builds the `unique` rule of a column, such as
+    /// the field, and each item of a repeater is validated with its own fields' (see
+    /// [`Repeater`](crate::form::Repeater)). `unique` builds the `unique` rule of a column, such as
     /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the resource can, because
     /// `halogen` builds without a database. On create, a field whose column is in
     /// `required_on_create` is also required, because the insert would fail without it. Once they
@@ -341,7 +342,7 @@ impl FormInput {
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Self> {
         let access = form.access(user).await?;
-        let (states, input) = form.resolve(operation, input, record, &access)?;
+        let (states, mut input) = form.resolve(operation, input, record, &access)?;
         let rules = form
             .fields()
             .filter(|field| {
@@ -359,12 +360,17 @@ impl FormInput {
             Some(precognition) => precognition.only_errors(result),
             None => result,
         };
-        only(
-            form.extend_rules(rules, operation, &states, unique)
-                .validate(&input)
-                .await
-                .map_err(laravel::Error::from),
-        )?;
+        let mut errors = match form
+            .extend_rules(rules, operation, &states, unique)
+            .validate(&input)
+            .await
+        {
+            Ok(()) => InvalidInput::new(),
+            Err(ValidationError::Invalid(errors)) => errors,
+            Err(ValidationError::Failed(error)) => return Err(error),
+        };
+        form.resolve_items(operation, &mut input, &mut errors).await?;
+        only(if errors.is_empty() { Ok(()) } else { Err(errors.into()) })?;
         only(form.check_dependent_options(operation, &input, record).await)?;
         let mut input = Self::new(input, &form.writable(operation));
         if let Some(precognition) = precognition {

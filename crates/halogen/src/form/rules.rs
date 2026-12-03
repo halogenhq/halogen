@@ -38,9 +38,9 @@ pub enum RuleKind {
     MultipleOf,
     /// `one_of`, and the options of a select or a radio.
     OneOf,
-    /// A multiple select's `min_items`.
+    /// A multiple select's or a repeater's `min_items`.
     MinItems,
-    /// A multiple select's `max_items`.
+    /// A multiple select's or a repeater's `max_items`.
     MaxItems,
     NotOneOf,
     Alpha,
@@ -569,7 +569,8 @@ impl<M: 'static> Form<M> {
             })
     }
 
-    /// Validates `operation`'s input, with the fields' conditions, and returns what it writes.
+    /// Validates `operation`'s input, with the fields' conditions and each repeater item's own rules,
+    /// and returns what it writes.
     #[cfg(test)]
     pub(crate) async fn validate<R: Into<Rule>>(
         &self,
@@ -578,11 +579,22 @@ impl<M: 'static> Form<M> {
         record: Option<&Map<String, Value>>,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
-        let (states, input) = self.resolve(operation, input, record, &FieldAccess::default())?;
-        self.extend_rules(Rules::new(), operation, &states, unique)
+        let (states, mut input) = self.resolve(operation, input, record, &FieldAccess::default())?;
+        let mut errors = match self
+            .extend_rules(Rules::new(), operation, &states, unique)
             .validate(&input)
-            .await?;
-        Ok(input)
+            .await
+        {
+            Ok(()) => InvalidInput::new(),
+            Err(validation::ValidationError::Invalid(errors)) => errors,
+            Err(validation::ValidationError::Failed(error)) => return Err(error),
+        };
+        self.resolve_items(operation, &mut input, &mut errors).await?;
+        if errors.is_empty() {
+            Ok(input)
+        } else {
+            Err(errors.into())
+        }
     }
 
     /// The states of the fields that `operation`'s page shows, and the values it writes, over
@@ -590,7 +602,8 @@ impl<M: 'static> Form<M> {
     /// leaves out: on create, their `default`, which the create also writes, and on edit, their
     /// value in `record`, which the edit doesn't write back. A field that the page shows disabled
     /// or read-only, or that the user's `access` locks, submits nothing, whatever the input holds.
-    /// Fails with a `422` on the fields whose conditions never settle.
+    /// Fails with a `422` on the fields whose conditions never settle, and before anything, with a
+    /// `413` when a repeater's input holds more items than it processes.
     pub(crate) fn resolve(
         &self,
         operation: Operation,
@@ -598,6 +611,7 @@ impl<M: 'static> Form<M> {
         record: Option<&Map<String, Value>>,
         access: &FieldAccess,
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
+        self.check_items_for_processing(&input)?;
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
         let mut values = input.clone();
         for field in &fields {

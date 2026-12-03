@@ -1,0 +1,27 @@
+error[E0277]: a repeater can't write a column of type `String`
+ --> tests/ui/repeater_on_a_text_column.rs:8:59
+  |
+8 |     let _ = Form::<Team>::new().components((Repeater::new(Team::members),));
+  |                                             ------------- ^^^^^^^^^^^^^ this column isn't a JSON list of items
+  |                                             |
+  |                                             required by a bound introduced by this call
+  |
+  = help: the trait `ItemList` is not implemented for `String`
+  = note: `Repeater::new` takes a `Json<Vec<T>>` column, or an `Option` of one, of a struct `T` that derives `halogen::Input`
+help: the following other types implement trait `ItemList`
+ --> src/form/fields/repeater.rs
+  |
+  | impl<T: Input + FormValue<Input = T>> ItemList for Json<Vec<T>> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<T>>`
+...
+  | impl<T: Input + FormValue<Input = T>> ItemList for Option<Json<Vec<T>>> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx_core::types::json::Json<Vec<T>>>`
+note: required by a bound in `halogen::form::Repeater::<M, I>::new`
+ --> src/form/fields/repeater.rs
+  |
+  | impl<M, I: Input + FormValue<Input = I>> Repeater<M, I> {
+...
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         C::Value: ItemList<Item = I>,
+  |                   ^^^^^^^^^^^^^^^^^^ required by this bound in `Repeater::<M, I>::new`

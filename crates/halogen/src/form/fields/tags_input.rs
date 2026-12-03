@@ -133,7 +133,7 @@ mod tests {
         );
         let form = Form::<Post>::new().components((topics,));
         assert_eq!(
-            form.format_states(json!({ "tags": ["rust"] })),
+            form.format_states(json!({ "tags": ["rust"] })).unwrap(),
             json!({ "tags": ["rust"] })
         );
         assert_eq!(
@@ -155,7 +155,8 @@ mod tests {
         assert_eq!(schema["components"][0]["separator"], json!(","));
         assert!(schema["components"][0].get("default").is_none());
         assert_eq!(
-            form.format_states(json!({ "body": "rust, laravel,, react ", "title": null })),
+            form.format_states(json!({ "body": "rust, laravel,, react ", "title": null }))
+                .unwrap(),
             json!({ "body": ["rust", "laravel", "react"], "title": [] })
         );
         let written = |input| Value::Object(form.dehydrate(Operation::Edit, object(input), None).unwrap());

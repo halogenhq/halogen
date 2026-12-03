@@ -1,11 +1,11 @@
 use halogen::form::{
-    Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, Select, TagsInput, TextInput, TimePicker,
-    Toggle, ToggleButtons, field,
+    Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, Repeater, Select, TagsInput, TextInput,
+    TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{Table, TextColumn};
 use halogen::{Color, Icon, Status};
 
-use crate::models::{Meetup, MeetupPolicy};
+use crate::models::{Meetup, MeetupPolicy, Speaker};
 
 const KINDS: [(&str, &str); 3] = [("talk", "Talk"), ("workshop", "Workshop"), ("social", "Social")];
 const LANGUAGES: [(&str, &str); 4] = [
@@ -81,6 +81,26 @@ impl MeetupResource {
                 .enum_options()
                 .columns(2)
                 .bulk_toggleable()
+                .column_span_full(),
+            // A keynote speaker must leave an email, which each speaker's own toggle decides.
+            Repeater::new(Meetup::speakers)
+                .schema(|speaker: Form<Speaker>| {
+                    speaker.columns(2).components((
+                        TextInput::new(Speaker::name).required().max_length(100),
+                        TextInput::new(Speaker::topic).required(),
+                        TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
+                        Toggle::new(Speaker::keynote),
+                        TextInput::new(Speaker::email)
+                            .email()
+                            .required_when(field(Speaker::keynote).is_true())
+                            .column_span_full(),
+                    ))
+                })
+                .item_label(Speaker::name)
+                .add_action_label("Add speaker")
+                .max_items(8)
+                .cloneable()
+                .collapsible()
                 .column_span_full(),
         ))
     }
