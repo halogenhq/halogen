@@ -1,16 +1,42 @@
-use std::collections::BTreeMap;
-
-use laravel::auth::policy;
+use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{HasMany, model};
-use laravel::time::{Timestamp, civil};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::time::{Dates, Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::models::{AgendaItem, User};
+use crate::models::{AgendaItem, User, Venue};
 
-/// Whom a meetup is for, which its form's checkboxes offer.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions)]
+/// What happens at a meetup.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum MeetupKind {
+    Talk,
+    Workshop,
+    Social,
+}
+
+/// How much a meetup expects its audience to know.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Level {
+    /// Anyone.
+    Open,
+    Beginner,
+    Intermediate,
+    Advanced,
+    /// By invitation only.
+    Masterclass,
+}
+
+/// Whom a meetup is for.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Audience {
     Beginners,
@@ -19,104 +45,86 @@ pub enum Audience {
     Teams,
 }
 
-/// A speaker at a meetup: an item of the meetup form's repeater.
+/// A guest speaker at a meetup, who has no account.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
 pub struct Speaker {
     pub name: String,
     /// What the speaker talks about.
     pub topic: String,
-    /// How long the talk takes, in minutes.
+    /// How long the talk takes.
     pub minutes: i32,
-    /// How to reach the speaker, which only a keynote speaker must give.
+    /// How to reach the speaker, which a keynote speaker leaves.
     #[serde(default)]
     pub email: Option<String>,
     #[serde(default)]
     pub keynote: bool,
-}
-
-/// A heading that opens a part of a meetup's agenda: a block of the meetup form's builder.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
-pub struct HeadingBlock {
-    pub content: String,
-}
-
-/// A talk on a meetup's agenda: a block of the meetup form's builder.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
-pub struct TalkBlock {
-    pub title: String,
-    /// How long the talk takes, in minutes.
-    pub minutes: i32,
+    /// The speaker's GitHub user name.
     #[serde(default)]
-    pub speaker: Option<String>,
+    pub github: Option<String>,
 }
 
-/// What happens at a meetup, in order: the blocks of the meetup form's builder.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Blocks)]
-#[serde(tag = "type", content = "data", rename_all = "snake_case")]
-pub enum AgendaBlock {
-    Heading(HeadingBlock),
-    Talk(TalkBlock),
-}
-
-/// A community meetup, whose form shows the choice, tag, key-value, color and time inputs, laid
-/// out in groups and a fieldset.
+/// A community meetup: a talk, a workshop or a social evening, at a venue or online.
 #[model]
 pub struct Meetup {
     pub id: i64,
+    /// Where the meetup takes place: none for an online meetup.
+    pub venue_id: Option<i64>,
     pub title: String,
-    /// One of `talk`, `workshop` and `social`: the meetup form's toggle buttons.
     #[default]
-    pub kind: String,
-    /// The meetup's color on the calendar, as hex.
-    pub color: Option<String>,
+    pub kind: MeetupKind,
     #[default]
-    pub topics: Json<Vec<String>>,
-    /// Search keywords, joined by commas.
-    pub keywords: Option<String>,
-    /// Practical details, such as the venue, by name.
-    #[default]
-    pub details: Json<BTreeMap<String, String>>,
-    /// Whom the meetup is for: some of the meetup form's checkboxes.
-    #[default]
-    pub audiences: Json<Vec<Audience>>,
-    pub starts_at: civil::Time,
-    pub ends_at: Option<civil::Time>,
+    pub level: Level,
+    pub starts_at: Timestamp,
+    pub ends_at: Option<Timestamp>,
+    /// When registration closes, by the start.
+    pub registration_closes_at: Option<Timestamp>,
     #[default]
     pub online: bool,
-    /// Where an online meetup streams, which only an online meetup's form shows and requires.
+    /// Where an online meetup streams, an HTTPS link.
     pub stream_url: Option<String>,
-    /// How hard the meetup is: one of the meetup form's grouped options, `open` for anyone.
+    /// The RTMP key of the stream, which is written but never sent back to the browser.
+    #[serde(skip)]
+    pub stream_key: Option<String>,
+    /// How many people may register: unlimited when empty.
+    pub capacity: Option<i32>,
+    /// The seats kept for sponsors, out of the capacity.
     #[default]
-    pub level: String,
-    /// The languages the meetup is held in, one to three.
+    pub reserved_seats: i32,
+    #[default]
+    pub paid: bool,
+    /// The entry price of a paid meetup, in VND.
+    pub price: Option<i64>,
+    #[default]
+    pub topics: Json<Vec<String>>,
+    /// The event page's meta keywords, joined by commas.
+    pub keywords: Option<String>,
+    /// The languages the meetup is held in, such as `vi` and `en`.
     #[default]
     pub languages: Json<Vec<String>>,
     #[default]
-    pub paid: bool,
-    /// The meetup's description as HTML, with its images on the `local` disk, which the meetup form's
-    /// rich editor writes.
-    pub description: Option<String>,
-    /// The organisers' notes in Markdown, stored as written, which the meetup form's Markdown editor writes.
-    pub notes: Option<String>,
-    /// Who speaks, in the order they take the stage: the meetup form's repeater.
+    pub audiences: Json<Vec<Audience>>,
+    /// The short public blurb, as TipTap JSON.
+    pub description: Option<Json<Value>>,
+    /// The paths of the speakers' decks on the `public` disk, as PDFs, after the meetup.
+    #[default]
+    pub slides: Json<Vec<String>>,
+    /// The guest speakers, in the order they take the stage.
     #[default]
     pub speakers: Json<Vec<Speaker>>,
-    /// What happens, in order: the meetup form's builder.
-    #[default]
-    pub agenda: Json<Vec<AgendaBlock>>,
-    /// Where the meetup takes place, as `{ "lat": .., "lng": .. }`: the meetup form's map picker, a
-    /// component of the demo's asset module.
-    pub location: Option<Json<Value>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
-    /// The meetup's agenda, in order: the meetup form's has-many repeater.
+    #[belongs_to]
+    pub venue: BelongsTo<Option<Venue>>,
+    /// The programme, in order, which the meetup form writes.
     #[has_many]
     pub agenda_items: HasMany<AgendaItem>,
 }
 
 halogen::columns!(Meetup);
 
+/// The community team organises meetups; everyone reads them. The agenda is the editors' (see
+/// `AgendaItemPolicy`).
 pub struct MeetupPolicy;
 
 #[policy]
@@ -125,15 +133,35 @@ impl MeetupPolicy {
         true
     }
 
-    pub fn create(_user: &User) -> bool {
-        true
+    pub fn create(user: &User) -> Access {
+        organises(user)
     }
 
-    pub fn update(_user: &User, _meetup: &Meetup) -> bool {
-        true
+    pub fn update(user: &User, _meetup: &Meetup) -> Access {
+        organises(user)
     }
 
-    pub fn delete(_user: &User, _meetup: &Meetup) -> bool {
-        true
+    pub fn delete(user: &User, _meetup: &Meetup) -> Access {
+        organises(user)
+    }
+}
+
+fn organises(user: &User) -> Access {
+    match user.role.can_moderate() {
+        true => Access::allow(),
+        false => Access::deny("The community team organises meetups."),
+    }
+}
+
+#[factory(Meetup)]
+pub struct MeetupFactory;
+
+/// An in-person talk a week from now.
+impl MeetupFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Meetup> {
+        create!(Meetup {
+            title: fake.sentence(),
+            starts_at: laravel::now().plus(1.week()).timestamp(),
+        })
     }
 }
