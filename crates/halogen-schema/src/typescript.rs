@@ -116,6 +116,7 @@ fn generate() -> String {
         Wizard,
         Step,
         FileUpload,
+        Repeater,
         Table,
         TableTab,
         FiltersLayout,

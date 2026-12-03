@@ -68,6 +68,7 @@ mod key_value_entry;
 mod panel_user;
 mod radio;
 mod repeatable_entry;
+mod repeater;
 mod section;
 mod select;
 mod tabs;
@@ -105,6 +106,7 @@ pub use key_value_entry::KeyValueEntry;
 pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use repeatable_entry::RepeatableEntry;
+pub use repeater::Repeater;
 pub use section::Section;
 pub use select::{OptionGroup, Relationship, Select, SelectOption};
 pub use tabs::{Tab, Tabs};
@@ -158,6 +160,7 @@ pub enum BuiltinComponent {
     KeyValueEntry(KeyValueEntry),
     ImageEntry(ImageEntry),
     RepeatableEntry(RepeatableEntry),
+    Repeater(Repeater),
 }
 
 impl From<BuiltinComponent> for Component {
