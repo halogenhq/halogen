@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::admin::actions::UnsubscribeSelected;
 use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
+use crate::http::handlers::subscriptions;
 use crate::models::{EDITIONS, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
 /// The languages the newsletter is written in.
@@ -67,10 +68,11 @@ impl SubscriberResource {
         if subscriber.status != SubscriberStatus::Pending {
             return Ok(());
         }
+        let link = laravel::url::signed_route(subscriptions::confirm, subscriber.id)?;
         let message = Message::new()
             .subject("Confirm your subscription to The Forge")
             .text(format!(
-                "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address.",
+                "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}",
                 subscriber.first_name
             ));
         mail::to(&subscriber.email).queue(message).await

@@ -185,6 +185,57 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
 }
 
 #[laravel::test]
+async fn the_confirmation_link_subscribes_the_reader_once(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let mail = mail::fake();
+    app.halogen()
+        .store::<SubscriberResource>(
+            FormData::new()
+                .set(Subscriber::email, "mai@example.com")
+                .set(Subscriber::first_name, "Mai"),
+        )
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let text = mail.queued::<Message>()[0].text().expect("a text body").to_owned();
+    let link = text
+        .split_whitespace()
+        .find(|word| word.contains("/subscriptions/"))
+        .expect("the mail links to the confirmation");
+    let path = &link[link.find("/subscriptions/").expect("a path")..];
+
+    // The link works only as the mail signed it.
+    app.get(&path.replace("signature=", "signature=x"))
+        .await
+        .assert_forbidden();
+    let reader = Subscriber::first_where(Subscriber::email.eq("mai@example.com"))
+        .await?
+        .expect("added");
+    assert_eq!((reader.status, reader.confirmed_at), (SubscriberStatus::Pending, None));
+
+    app.get(path)
+        .await
+        .assert_ok()
+        .assert_see("your subscription to The Forge is confirmed");
+    let reader = Subscriber::find_or_fail(reader.id).await?;
+    assert_eq!(reader.status, SubscriberStatus::Subscribed);
+    assert!(reader.confirmed_at.is_some());
+
+    // A reader who unsubscribes since stays unsubscribed.
+    Subscriber::find_or_fail(reader.id)
+        .await?
+        .update()
+        .status(SubscriberStatus::Unsubscribed)
+        .await?;
+    app.get(path).await.assert_ok();
+    assert_eq!(
+        Subscriber::find_or_fail(reader.id).await?.status,
+        SubscriberStatus::Unsubscribed
+    );
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_confirmed_reader_gets_no_confirmation(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
     let mail = mail::fake();
