@@ -87,7 +87,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
-use laravel::rate_limit::{self, Limit};
+use laravel::rate_limit::Limit;
 use serde_json::{Map, Value};
 
 use self::builtin::assert_not_builtin;
@@ -108,7 +108,6 @@ use crate::http::PanelUser;
 pub use crate::relation_manager::{AssociateAction, AttachAction, CreateAction, DetachAction, DissociateAction};
 use crate::resource::{BoxFuture, ModelResource};
 pub use crate::schema::ModalWidth;
-use crate::schema::Status;
 use crate::{Notification, Panel, schema};
 
 /// The definition of the action `A` of the resource `R`.
@@ -506,24 +505,15 @@ impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
 }
 
 /// Counts a run of an action by `user` against its `limit`, under the panel, the user and `scope`,
-/// which names the resource, the action and its records. A run over the limit is
-/// [`TooManyAttempts`](rate_limit::TooManyAttempts), a `429`, and flashes a danger toast that tells
-/// when to try again, which the page shows without leaving.
+/// which names the resource, the action and its records. A run over the limit is a `429` with a
+/// toast, as [`throttle`](crate::http::throttle) answers it.
 async fn throttle<U: PanelUser>(limit: Option<Limit>, user: &U, scope: &str) -> laravel::Result<()> {
     let Some(limit) = limit else {
         return Ok(());
     };
-    let (panel, actor) = crate::events::origin(user)?;
-    let Err(too_many) = rate_limit::attempt(&format!("halogen.action:{panel}|{scope}|{actor}"), limit).await? else {
-        return Ok(());
-    };
+    let (path, actor) = crate::events::origin(user)?;
     let panel = laravel::resolve::<Panel<U>>().await?;
-    let seconds = too_many.retry_after().as_millis().div_ceil(1000).max(1);
-    Notification::new(panel.trans("actions.throttled.title", &[]))
-        .body(panel.trans("actions.throttled.body", &[("seconds", &seconds)]))
-        .status(Status::Danger)
-        .send()?;
-    Err(too_many.into())
+    crate::http::throttle(&panel, &format!("halogen.action:{path}|{scope}|{actor}"), limit).await
 }
 
 /// The typed half of a [`RecordAction`]: the action's own `authorize` and `handle`.
