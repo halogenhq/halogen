@@ -28,7 +28,7 @@ pub async fn show<P: Page>(
                 .into_iter()
                 .filter(|(name, _)| fields.contains(&name.as_str()))
                 .collect();
-            let mut record = object(page.form().format_states(Value::Object(shown)))?;
+            let mut record = object(page.form().format_states(Value::Object(shown))?)?;
             record.extend(entries.values);
             access.hide_in(&mut record);
             (Some(record), entries.urls)
