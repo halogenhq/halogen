@@ -1,0 +1,111 @@
+use laravel::auth::{Access, policy};
+use laravel::db::Json;
+use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use crate::models::User;
+
+/// The newsletter's editions, which a reader subscribes to.
+pub const EDITIONS: [(&str, &str); 4] = [
+    ("weekly", "The Weekly Forge"),
+    ("releases", "Release notes"),
+    ("events", "Meetups and events"),
+    ("careers", "Careers"),
+];
+
+/// Where a reader is in the double opt-in, and after it.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SubscriberStatus {
+    /// Hasn't opened the confirmation email yet.
+    Pending,
+    Subscribed,
+    Unsubscribed,
+    /// Their address no longer takes mail.
+    Bounced,
+}
+
+/// A reader of the newsletter.
+#[model]
+pub struct Subscriber {
+    pub id: i64,
+    pub email: String,
+    pub first_name: String,
+    pub last_name: Option<String>,
+    #[default]
+    pub status: SubscriberStatus,
+    /// The editions they read, keys of `EDITIONS`.
+    #[default]
+    pub interests: Json<Vec<String>>,
+    /// The language of their newsletter, `en` or `vi`.
+    #[default]
+    pub locale: String,
+    /// Where they subscribed: `panel`, `import` or `website`.
+    #[default]
+    pub source: String,
+    /// When they confirmed their address.
+    pub confirmed_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+halogen::columns!(Subscriber);
+
+/// The community team, the editors and admins manage the audience. Writers and viewers don't see
+/// subscribers: readers' addresses are private.
+pub struct SubscriberPolicy;
+
+#[policy]
+impl SubscriberPolicy {
+    pub fn view_any(user: &User) -> Access {
+        manages(user)
+    }
+
+    pub fn view(user: &User, _subscriber: &Subscriber) -> bool {
+        user.role.can_moderate()
+    }
+
+    pub fn create(user: &User) -> Access {
+        manages(user)
+    }
+
+    pub fn update(user: &User, _subscriber: &Subscriber) -> Access {
+        manages(user)
+    }
+
+    pub fn delete(user: &User, _subscriber: &Subscriber) -> Access {
+        manages(user)
+    }
+}
+
+fn manages(user: &User) -> Access {
+    match user.role.can_moderate() {
+        true => Access::allow(),
+        false => Access::deny("Readers' addresses are private."),
+    }
+}
+
+#[factory(Subscriber)]
+pub struct SubscriberFactory;
+
+/// A confirmed reader of the weekly edition, from the website.
+impl SubscriberFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Subscriber> {
+        create!(Subscriber {
+            email: fake.unique().email(),
+            first_name: fake.first_name(),
+            last_name: fake.last_name(),
+            status: SubscriberStatus::Subscribed,
+            interests: Json(vec!["weekly".to_owned()]),
+            source: "website",
+            confirmed_at: laravel::now(),
+        })
+    }
+
+    pub fn status(self, status: SubscriberStatus) -> Self {
+        self.state(move |subscriber, _| subscriber.status(status))
+    }
+}

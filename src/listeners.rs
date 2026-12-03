@@ -1,7 +1,8 @@
-//! The audit log: each of the panel's writes stores an `AuditEntry`. The listeners run at dispatch,
-//! inside the write's transaction, so an entry commits or rolls back with the record it describes.
+//! The audit log: each of the panel's writes and actions stores an `AuditEntry`. The listeners run at
+//! dispatch, inside the write's transaction, so an entry commits or rolls back with the record it
+//! describes.
 
-use halogen::events::{FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
+use halogen::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
 use laravel::db::Json;
 use laravel::event::{Event, listener};
 use laravel::model::create;
@@ -39,6 +40,32 @@ pub async fn audit_updated(event: Event<RecordUpdated>) -> laravel::Result<()> {
 pub async fn audit_deleted(event: Event<RecordDeleted>) -> laravel::Result<()> {
     audit(
         "deleted",
+        &event.panel,
+        &event.resource,
+        &event.key,
+        &event.actor,
+        &event.changes,
+    )
+    .await
+}
+
+#[listener(at_dispatch)]
+pub async fn audit_action(event: Event<ActionRan>) -> laravel::Result<()> {
+    audit(
+        &event.action,
+        &event.panel,
+        &event.resource,
+        &event.key,
+        &event.actor,
+        &event.changes,
+    )
+    .await
+}
+
+#[listener(at_dispatch)]
+pub async fn audit_bulk_action(event: Event<BulkActionRan>) -> laravel::Result<()> {
+    audit(
+        &event.action,
         &event.panel,
         &event.resource,
         &event.key,
