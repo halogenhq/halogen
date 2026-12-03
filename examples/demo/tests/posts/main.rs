@@ -1,0 +1,32 @@
+//! The newsroom's posts: the resource's list, form, View page, actions, Tags manager, header widget
+//! and the notifications its writes send.
+
+#[path = "../support/mod.rs"]
+mod support;
+
+mod actions;
+mod bulk_actions;
+mod conflicts;
+mod crud;
+mod fields;
+mod form;
+mod infolist;
+mod notifications;
+mod relation_managers;
+mod scoping;
+mod table;
+mod uploads;
+mod widgets;
+mod write_events;
+
+use app::models::Post;
+use halogen::testing::FormData;
+
+/// The post form's input for an edit of `post`, which carries the values the form requires:
+/// the title is required, and so are the excerpt of a ready post and the rights to a cover.
+fn edit_of(post: &Post) -> FormData<Post> {
+    FormData::new()
+        .set(Post::title, post.title.as_str())
+        .set(Post::excerpt, post.excerpt.clone())
+        .set(Post::cover_licensed, post.cover_licensed)
+}
