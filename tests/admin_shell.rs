@@ -26,7 +26,7 @@ async fn the_first_page_paints_the_chosen_theme_without_a_script(app: Applicatio
         .assert_header_contains("accept-ch", "sec-ch-prefers-color-scheme")
         .assert_header_contains("vary", "sec-ch-prefers-color-scheme");
     assert_eq!(html_class(&dark), "h-full dark");
-    // The page's scripts are the bundle and Inertia's page data, which doesn't run.
+    // The page's scripts are the bundle, Inertia's page data and the asset modules' import map, which don't run.
     let html = dark.text();
     let scripts: Vec<&str> = html
         .split("<script")
@@ -34,9 +34,13 @@ async fn the_first_page_paints_the_chosen_theme_without_a_script(app: Applicatio
         .map(|tag| &tag[..tag.find('>').unwrap()])
         .collect();
     assert!(
-        scripts
-            .iter()
-            .all(|tag| tag.contains("type=\"module\" src=") || tag.contains("type=\"application/json\"")),
+        scripts.iter().all(|tag| [
+            "type=\"module\" src=",
+            "type=\"application/json\"",
+            "type=\"importmap\""
+        ]
+        .iter()
+        .any(|kind| tag.contains(kind))),
         "the theme needs no inline script: {scripts:?}"
     );
 
