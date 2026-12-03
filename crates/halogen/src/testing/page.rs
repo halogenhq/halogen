@@ -493,10 +493,7 @@ impl<'a> FormState<'a> {
                     Some(record) => record.get(name),
                     None => field.get("default"),
                 };
-                Some((
-                    name.to_owned(),
-                    initial_value(field, value.cloned().unwrap_or_default()),
-                ))
+                Some((name.to_owned(), initial_value(field, value)?))
             })
             .collect();
         let disabled = fields
@@ -626,11 +623,77 @@ fn shown_fields<'a>(components: &'a Value, operation: Operation, fields: &mut Ve
     }));
 }
 
-/// The value a field starts with, as the browser's form submits it: a switch's is a boolean.
-fn initial_value(field: &Value, value: Value) -> Value {
-    match field["component"].as_str() {
-        Some("Toggle" | "Checkbox") => Value::Bool(value == true),
-        _ => value,
+/// The value a field starts with, as the browser's form store gives it (`initialValue` in
+/// `packages/react/src/lib/form-store.ts`): a switch is a boolean, a number input a number, a list a
+/// list, a text a string, and no value `null`. A `Hidden` field without a value has none, as it
+/// submits nothing.
+fn initial_value(field: &Value, value: Option<&Value>) -> Option<Value> {
+    let json = value.cloned().unwrap_or_default();
+    let text = || match &json {
+        Value::Null => String::new(),
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    };
+    let list = || {
+        if json.is_array() {
+            json.clone()
+        } else {
+            Value::Array(Vec::new())
+        }
+    };
+    let choice = || if json == "" { Value::Null } else { json.clone() };
+    let multiple = field["multiple"] == true;
+    Some(match field["component"].as_str() {
+        Some("TextInput") if field["type"] == "number" => match &json {
+            Value::Number(_) => json.clone(),
+            Value::String(text) => number_value(text),
+            _ => Value::Null,
+        },
+        Some("TextInput") if field["type"] == "password" => text_value(field, String::new()),
+        Some("TextInput" | "Textarea" | "ColorPicker") => text_value(field, text()),
+        Some("Select" | "ToggleButtons") if multiple => list(),
+        Some("Select" | "Radio" | "ToggleButtons") => choice(),
+        Some("Toggle" | "Checkbox") => Value::Bool(json == true),
+        Some("DateTimePicker" | "TimePicker") => match &json {
+            Value::String(text) if !text.is_empty() => json.clone(),
+            _ => Value::Null,
+        },
+        Some("TagsInput" | "CheckboxList") => list(),
+        Some("FileUpload") if multiple => list(),
+        Some("FileUpload") => match &json {
+            Value::String(text) if !text.is_empty() => json.clone(),
+            _ => Value::Null,
+        },
+        Some("KeyValue") if json.is_object() => json,
+        Some("KeyValue") => Value::Object(Map::new()),
+        Some("Hidden") => value?.clone(),
+        _ => json,
+    })
+}
+
+/// A text's value: `null` for an empty text of a nullable column, so that clearing it stores no value.
+fn text_value(field: &Value, text: String) -> Value {
+    if field["nullable"] == true && text.is_empty() {
+        Value::Null
+    } else {
+        Value::String(text)
+    }
+}
+
+/// A number input's value from its text: a number, or `null` when it is empty. Text that isn't a
+/// number, or an integer that a double can't hold exactly, stays as typed.
+fn number_value(text: &str) -> Value {
+    const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Value::Null;
+    }
+    match trimmed.parse::<f64>() {
+        Ok(number) if number.is_finite() && number.fract() == 0.0 && number.abs() <= MAX_SAFE_INTEGER => {
+            Value::from(number as i64)
+        }
+        Ok(number) if number.is_finite() && number.fract() != 0.0 => Value::from(number),
+        _ => Value::String(text.to_owned()),
     }
 }
 
@@ -815,6 +878,39 @@ mod tests {
             .assert_form_field_enabled("team")
             // A disabled switch submits nothing, so the picker it shows is hidden.
             .assert_form_field_hidden("published_at");
+    }
+
+    #[test]
+    fn values_start_as_the_browsers_form_store_gives_them() {
+        let form = form(json!([
+            { "component": "TextInput", "name": "title" },
+            { "component": "TextInput", "name": "subtitle", "nullable": true },
+            { "component": "TextInput", "name": "views", "type": "number" },
+            { "component": "TagsInput", "name": "tags" },
+            { "component": "TextInput", "name": "slug", "hiddenWhen": { "op": "eq", "field": "title", "value": "" } },
+            { "component": "TextInput", "name": "lede", "hiddenWhen": { "op": "eq", "field": "subtitle", "value": "" } },
+            { "component": "TextInput", "name": "rank", "visibleWhen": { "op": "eq", "field": "views", "value": 3 } },
+            { "component": "TextInput", "name": "topic", "hiddenWhen": { "op": "filled", "field": "tags" } },
+        ]));
+        page_of("Halogen/Resources/Create", json!({ "resource": form }))
+            .assert_form_field_hidden("slug")
+            .assert_form_field_visible("lede")
+            .assert_form_field_hidden("rank")
+            .assert_form_field_visible("topic");
+        let record = json!({ "id": 1, "title": "Hi", "subtitle": "", "views": "3", "tags": null });
+        page_of("Halogen/Resources/Edit", json!({ "resource": form, "record": record }))
+            .assert_form_field_visible("slug")
+            .assert_form_field_visible("lede")
+            .assert_form_field_visible("rank");
+    }
+
+    #[test]
+    fn a_number_inputs_text_reads_as_the_browser_reads_it() {
+        assert_eq!(number_value(" 42 "), json!(42));
+        assert_eq!(number_value("1.5"), json!(1.5));
+        assert_eq!(number_value(""), Value::Null);
+        assert_eq!(number_value("abc"), json!("abc"));
+        assert_eq!(number_value("9007199254740993"), json!("9007199254740993"));
     }
 
     #[test]
