@@ -177,7 +177,7 @@ async fn relationship_filters_offer_only_the_records_the_user_may_see(app: Appli
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .equals("resource.table.filters.2.name", "user_id")
+        .equals("resource.table.filters.2.name", "user")
         .equals(&format!("resource.table.filters.2.options.{}", guest.id), "Gus Guest");
 
     // The guest may list posts but not users, so the author filter names no one.
@@ -187,7 +187,7 @@ async fn relationship_filters_offer_only_the_records_the_user_may_see(app: Appli
         .acting_as(&guest)
         .await
         .assert_halogen();
-    page.equals("resource.table.filters.2.name", "user_id")
+    page.equals("resource.table.filters.2.name", "user")
         .equals("resource.table.filters.2.relationship.titleAttribute", "name")
         .equals("resource.table.filters.2.options", json!({}))
         .assert_count_table_records(1);
