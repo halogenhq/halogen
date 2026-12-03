@@ -170,7 +170,7 @@ try {
     await page.getByRole('option', { name: 'Test User', exact: true }).waitFor();
     const authors = await page.getByRole('option').allInnerTexts();
     check(authors.includes('Bob Builder') && authors.includes('Test User'), `the author filter offers the users: ${authors}`);
-    await visit(/filter\[user_id\]=2/, () => page.getByRole('option', { name: 'Bob Builder', exact: true }).click());
+    await visit(/filter\[user\]=2/, () => page.getByRole('option', { name: 'Bob Builder', exact: true }).click());
     const bobs = await titles();
     check(bobs.length === 3 && bobs.every((title) => title.startsWith('Bob post')), 'the select filter keeps Bob’s posts');
 
@@ -182,7 +182,7 @@ try {
     );
 
     // A published post may be edited but not deleted.
-    await visit(/filter\[user_id\]=1/, () => choose('Author', 'Test User'));
+    await visit(/filter\[user\]=1/, () => choose('Author', 'Test User'));
     await visit(/per_page=100/, () => choose('Rows per page', '100'));
     const published = rows().filter({ hasText: 'Published post' });
     check(
