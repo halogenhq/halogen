@@ -17,6 +17,7 @@ use crate::models::{Meetup, User};
 pub enum Amenity {
     #[label("Wi-Fi")]
     Wifi,
+    #[label("Step-free access")]
     StepFreeAccess,
     Projector,
     Parking,
