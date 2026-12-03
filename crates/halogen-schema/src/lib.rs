@@ -29,7 +29,7 @@ pub use expr::Expr;
 pub use flash::{Conflict, Flash};
 pub use icon::Icon;
 pub use navigation::{MenuItem, NavigationBadge, NavigationGroup, NavigationItem};
-pub use notification::{Notification, NotificationDuration, Status};
+pub use notification::{DatabaseNotification, Notification, NotificationDuration, Status};
 
 /// The schema version carried by every [`Resource`] as `v`.
 pub const VERSION: u32 = 1;

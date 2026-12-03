@@ -109,7 +109,7 @@ export type PanelUser = {
 id: number | string, name: string, email: string | null, avatarUrl: string | null, };
 
 /**
- * A message shown to the user as a toast, such as "Saved.".
+ * A message shown to the user as a toast, such as "Saved.", or kept in their notifications.
  */
 export type Notification = { title: string, body?: string | null, status: Status,
 /**
@@ -138,6 +138,19 @@ export type Status = "success" | "warning" | "danger" | "info";
  * How long a toast shows: a number of milliseconds, or `"persistent"` until the user dismisses it.
  */
 export type NotificationDuration = number | "persistent";
+
+/**
+ * A notification that a user keeps in their notifications until they remove it.
+ */
+export type DatabaseNotification = { id: string, notification: Notification,
+/**
+ * When the user read it, as an RFC 3339 timestamp, or none while it is unread.
+ */
+readAt?: string | null,
+/**
+ * When it was sent, as an RFC 3339 timestamp.
+ */
+createdAt: string, };
 
 /**
  * The flash data a page receives after a redirect, by key.

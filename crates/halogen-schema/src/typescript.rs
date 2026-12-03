@@ -65,6 +65,7 @@ fn generate() -> String {
         Notification,
         Status,
         NotificationDuration,
+        DatabaseNotification,
         Flash,
         Conflict,
         Resource,

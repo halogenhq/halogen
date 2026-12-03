@@ -8,7 +8,7 @@ use ts_rs::TS;
 
 use crate::{Action, Color, Icon};
 
-/// A message shown to the user as a toast, such as "Saved.".
+/// A message shown to the user as a toast, such as "Saved.", or kept in their notifications.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -77,6 +77,20 @@ impl<'de> Deserialize<'de> for NotificationDuration {
     }
 }
 
+/// A notification that a user keeps in their notifications until they remove it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseNotification {
+    pub id: String,
+    pub notification: Notification,
+    /// When the user read it, as an RFC 3339 timestamp, or none while it is unread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_at: Option<String>,
+    /// When it was sent, as an RFC 3339 timestamp.
+    pub created_at: String,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -139,5 +153,32 @@ mod tests {
         for invalid in [json!("forever"), json!(-1), json!(1.5), json!(null)] {
             assert!(serde_json::from_value::<NotificationDuration>(invalid).is_err());
         }
+    }
+
+    #[test]
+    fn a_database_notification_leaves_out_an_unread_time() {
+        let notification = Notification {
+            title: "Hi".into(),
+            body: None,
+            status: Status::Info,
+            icon: None,
+            icon_color: None,
+            duration: None,
+            actions: Vec::new(),
+        };
+        let stored = round_trip(DatabaseNotification {
+            id: "01J0".into(),
+            notification,
+            read_at: None,
+            created_at: "2026-12-03T10:00:00Z".into(),
+        });
+        assert_eq!(
+            stored,
+            json!({
+                "id": "01J0",
+                "notification": { "title": "Hi", "status": "info" },
+                "createdAt": "2026-12-03T10:00:00Z",
+            })
+        );
     }
 }

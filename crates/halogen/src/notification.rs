@@ -3,17 +3,28 @@ mod action;
 use std::time::Duration;
 
 use laravel::inertia;
+use laravel::notification::{self, Receives};
 
 pub use self::action::NotificationAction;
 use crate::action::is_allowed_url;
+use crate::database_notifications::Database;
 use crate::schema::{self, NotificationDuration, Status};
 use crate::{Color, Icon};
 
-/// A toast for the page that the response leads to, such as after a save that redirects:
+/// A message for the user: a toast on the page that the response leads to, such as after a save
+/// that redirects, or a notification that they keep in their notifications:
 ///
 /// ```ignore
 /// Notification::new("Saved.").status(Status::Success).send()?;
 /// Ok(Redirect::back())
+/// ```
+///
+/// ```ignore
+/// Notification::new("Export ready")
+///     .icon(Icon::Download)
+///     .actions([NotificationAction::new("Download").url(export.url())])
+///     .send_to_database(&user)
+///     .await?;
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct Notification(schema::Notification);
@@ -83,6 +94,18 @@ impl Notification {
     pub fn send(self) -> laravel::Result<()> {
         check(&self.0)?;
         inertia::flash("toast", self.0)
+    }
+
+    /// Stores the notification in the user's notifications at once, through the panel's
+    /// [`Database`] channel. `notification::to(&users).queue(notification)` stores it from the
+    /// queue instead, once the current database transaction commits.
+    ///
+    /// # Errors
+    ///
+    /// Fails, and stores nothing, when an action's URL has a scheme other than `http`, `https`,
+    /// `mailto` or `tel`, or when the store fails.
+    pub async fn send_to_database<N: Receives<Database> + Sync>(self, user: &N) -> laravel::Result<()> {
+        notification::to::<N>(user).send(self).await
     }
 }
 
