@@ -315,6 +315,8 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `simple_paginate` | Staff → Posts relation manager | The staff list already counts posts. |
 | `paginated`, `default_pagination_page_option` | Subscribers, `paginated([25, 50, 100])`, 50 | Audience lists are long. |
 | `without_create_another` | Issues | Issues are numbered one at a time. |
+| `fn export`, `ExportAction`, streamed CSV with the default row cap (50,000) and timeout | Posts | Editors plan the week in a spreadsheet and send syndication partners the list, as the search and filters narrow it, with no worker. |
+| `ExportColumn::new(Post::canonical_url)`, `label` | Posts: "Original URL" | Partners need the original of a syndicated post, which the list doesn't show. |
 
 ### Entries (View pages)
 
@@ -415,7 +417,7 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P12 global search | Posts (title, excerpt), Staff (name, email), Subscribers (email, name), Meetups and Venues; contributors' results never link to a post's View page. |
 | P15 MFA | Required for admins and editors; each staff member sets it up on their profile, with recovery codes; the Staff form's Security tab shows whether a colleague has it, with an admin's reset. |
 | P16 panels and tenancy | The contributors' portal at `/write` (`path`, `locale("vi")`, `without_login`); a `Publication` tenant (The Forge and its sister title, The Anvil) owns posts, taxonomy, issues and subscribers, and comments through their post; staff and events are shared. |
-| P17 import and export | Posts: streamed CSV export, and a CSV import of syndicated posts that sets `canonical_url`. Subscribers: CSV import (upsert by email, `source = import`) and queued XLSX export. |
+| P17 import and export | Posts: a queued export above the streamed export's row cap, and a CSV import of syndicated posts that sets `canonical_url`. Subscribers: CSV import (upsert by email, `source = import`) and queued XLSX export. |
 | P18 plugins | A Redirects plugin: a `Redirect` resource for the old URLs of posts whose slug changed, a page, an Administration item and a render hook. |
 | P19 docs | Examples come from the demo, and the coverage map links each feature to its docs page. |
 | P20 eject | The asset module's components are the registry's test bed. |
@@ -457,7 +459,7 @@ These have no honest place in the domain. Each is decided:
 - **Sibling rules whose placed sibling shares their code path:** `gt`, `gte` and `lt` (beside `lte`), `before` (beside `after`, `after_or_equal` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::color` (beside `colors`), `format_state` (beside `dehydrate_state`). Crate unit tests cover their rules and schema; README documents them.
 - **Rules no field of a magazine needs:** `declined`, `same`, `prohibited`, `prohibits`, `hex_color` (the `ColorPicker` validates its own value) and `uuid`. Crate unit tests and README.
 - **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), and `TableWidget::per_page` (the moderation queue keeps the comments table's own size). README and crate tests.
-- **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them.
+- **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`, `ExportColumn::without_formula_injection_protection`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them.
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
 - **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and README.
 

@@ -7,22 +7,22 @@
 - **Milestone:** M4
 - **Depends on:** P22 and P24 for T17.1; P13, P30 and P8 for T17.2–T17.4
 - **Priority:** must-v1
-- **Goal:** export that works on a fresh install and imports that can't bypass policies (D27). CSV export streams from a cursor through `Download::try_stream`, with no worker, batch table or notification; Filament needs all three before export works (`F6/packages/actions/docs/12-export.md:7-10`). Queued XLSX export and imports run over queue batches. Durable, resumable imports come in 1.x (P39 T39.2).
+- **Goal:** export that works on a fresh install and imports that can't bypass policies (D27). CSV export streams a page at a time through `Download::try_stream`, with no worker, batch table or notification; Filament needs all three before export works (`F6/packages/actions/docs/12-export.md:7-10`). Queued XLSX export and imports run over queue batches. Durable, resumable imports come in 1.x (P39 T39.2).
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T17.1 | **Streamed CSV export.** See the notes below. It doesn't need P13 or P30, so it can run as early as wave E if lanes are free. | `crates/halogen/src/export/{mod,column,csv}.rs` (new), `crates/halogen-macros/src/resource.rs` (export cursor), `crates/halogen/src/http/handlers/exports.rs` (new), `crates/halogen/src/routes.rs` | todo |
+| T17.1 | **Streamed CSV export.** See the notes below. It doesn't need P13 or P30, so it can run as early as wave E if lanes are free. | `crates/halogen/src/export/{mod,column,csv}.rs` (new), `crates/halogen-macros/src/resource.rs` (export pages), `crates/halogen/src/http/handlers/exports.rs` (new), `crates/halogen/src/routes.rs` | done |
 | T17.2 | **Queued export.** `ExportAction::queued()`, for XLSX (rust_xlsxwriter 0.105.0, registry-verified) or for exports above the row cap, over `queue::batch` (`REG/laravel-rust-queue-0.1.2/src/queue.rs:780`). Panel access is re-checked for every chunk. The file is stored on P30's disk, and the download link goes only to the initiator, through a P13 notification. The batch job is generated per resource in the host crate, because a `Queueable` can't be generic, so `halogen` stays driver-free. | `crates/halogen/src/export/{queued,xlsx}.rs` (new), `crates/halogen-macros/src/resource.rs` (export job) | todo |
 | T17.3 | **Import over batches.** See the notes below. | `crates/halogen/src/import/{mod,column}.rs` (new), `crates/halogen-macros/src/resource.rs` (import job), `packages/react/src/components/import-dialog.tsx` (new) | todo |
 | T17.4 | **Generators.** `make:halogen-exporter` and `make:halogen-importer`. | `crates/halogen/src/console/{make_exporter,make_importer}.rs` (new), `crates/halogen/src/console/stub.rs` | todo |
 
 **T17.1 notes**
-- **The stream:** `ExportAction` streams `Download::try_stream` (`REG/laravel-rust-http-0.1.4/src/http/download.rs:71`) over `cursor()` on the policy-scoped `filtered()` query, with the same whitelisted search and filters as the index.
+- **The stream:** `ExportAction` streams `Download::try_stream` (`REG/laravel-rust-http-0.1.4/src/http/download.rs:71`) over `chunk(CHUNK_SIZE)` pages of the policy-scoped `filtered()` query, in the list's sort, with the same whitelisted search and filters as the index. Pages rather than `cursor()`: a cursor loads no relation and holds its connection until it ends, so the relation columns (Post author, category, comment count) would need a second connection per export; each page eager-loads them in one query.
 - **Columns** default to the table's typed columns and their formatting; `ExportColumn` overrides are optional.
 - **Formula-injection protection** is on for every cell (D12). `ExportColumn::without_formula_injection_protection()` opts one column out (`F6/docs/14-upgrade-guide.md:136-148`).
 - **Limits:**
   - a row cap (default 50k) and a timeout;
-  - above the cap, or with `.queued()`, the export falls back to T17.2;
+  - above the cap, or with `.queued()`, the export falls back to T17.2. Until T17.2 lands, a list above the cap opens again with a toast that asks to narrow it;
   - panel access is re-checked before the first byte.
 
 **T17.3 notes**
