@@ -2,6 +2,9 @@
 //! endpoints that mark, remove and clear them, and the `Publish` action's notification of the
 //! post's author (`src/admin/actions/publish.rs`).
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use app::admin::actions::{Publish, PublishInput};
 use app::admin::resources::PostResource;
 use app::models::{DatabaseNotification, Post, User};
@@ -100,6 +103,70 @@ async fn the_drawer_pages_by_cursor(app: Application) -> laravel::Result<()> {
         .await
         .has_count("databaseNotifications.data", 1)
         .equals("databaseNotifications.data.0.notification.title", "Notification 0");
+    Ok(())
+}
+
+/// Counts the queries on the notifications from now on.
+fn notification_queries() -> Arc<AtomicUsize> {
+    let counts = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&counts);
+    laravel::db::listen(move |query| {
+        if query.sql.contains("\"notifications\"") {
+            seen.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+    counts
+}
+
+#[laravel::test]
+async fn a_user_the_panel_doesnt_let_in_gets_no_notifications(app: Application) -> laravel::Result<()> {
+    let uma = User::factory().unverified().create().await?;
+    let otto = create!(User::factory() { email: "otto@outsider.test" }).await?;
+    notify(&uma, "Uma's").await?;
+    notify(&otto, "Otto's").await?;
+    let version = app.get("/admin/login").await.assert_inertia().page().version.clone();
+    let queries = notification_queries();
+
+    // The prompt, which an unverified user may reach, gives neither prop, even when a partial reload asks.
+    let forced = app
+        .get("/admin/verify-email")
+        .acting_as(&uma)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &version)
+        .header("x-inertia-partial-component", "Halogen/Auth/EmailVerificationPrompt")
+        .header(
+            "x-inertia-partial-data",
+            "databaseNotifications,unreadDatabaseNotificationsCount,navigationBadges",
+        )
+        .await;
+    forced
+        .assert_ok()
+        .assert_halogen()
+        .component("Halogen/Auth/EmailVerificationPrompt")
+        .missing("databaseNotifications")
+        .missing("unreadDatabaseNotificationsCount")
+        .missing("navigationBadges");
+    app.get("/admin/verify-email")
+        .acting_as(&uma)
+        .await
+        .assert_halogen()
+        .equals("panel.navigation", json!([]))
+        .missing("unreadDatabaseNotificationsCount");
+
+    // Nor does the error page of a user whom the panel's access rule denies.
+    let denied = app
+        .get("/admin")
+        .acting_as(&otto)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &version)
+        .await;
+    denied
+        .assert_forbidden()
+        .assert_halogen()
+        .component("Halogen/Error")
+        .equals("panel.navigation", json!([]))
+        .missing("unreadDatabaseNotificationsCount");
+    assert_eq!(queries.load(Ordering::SeqCst), 0);
     Ok(())
 }
 

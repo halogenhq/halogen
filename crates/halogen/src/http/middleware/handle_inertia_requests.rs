@@ -29,7 +29,13 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user = request.user::<U>().await?;
-        let (navigation, user_menu_items) = match &user {
+        // The user's data goes only to a user the panel lets in: the verification prompt and a denied
+        // user's error page share these props too, and a partial reload of either may ask for any of them.
+        let member = match &user {
+            Some(user) if self.may_use_panel(user).await? => Some(user.clone()),
+            _ => None,
+        };
+        let (navigation, user_menu_items) = match &member {
             Some(user) => (
                 navigation::navigation(&self.0, user).await?,
                 navigation::user_menu(&self.0, user).await?,
@@ -40,7 +46,9 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         // The browser keeps the catalog until the locale or a message changes.
         let catalog_key = format!("halogen.translations.{locale}.{:016x}", self.0.translator.version());
         let (translator, catalog_locale) = (Arc::clone(&self.0.translator), locale.clone());
-        let has_badges = user.as_ref().is_some_and(|user| navigation::has_badges(&self.0, user));
+        let has_badges = member
+            .as_ref()
+            .is_some_and(|user| navigation::has_badges(&self.0, user));
         let panel = schema::Panel {
             path: self.0.path.into(),
             brand_name: self.0.brand_name.into(),
@@ -67,11 +75,11 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.
-        let badges = user.clone().filter(|_| has_badges).map(|user| {
+        let badges = member.clone().filter(|_| has_badges).map(|user| {
             let panel = self.0.clone();
             inertia::optional(async move || navigation::badges(&panel, &user).await)
         });
-        let notifications = self.0.database_notifications.clone().zip(user.clone());
+        let notifications = self.0.database_notifications.clone().zip(member);
         let panel_user = user.as_ref().map(|user| self.panel_user(user)).transpose()?;
         let mut props = props! {
             panel,
@@ -97,6 +105,20 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 }
 
 impl<U: PanelUser> HandleInertiaRequests<U> {
+    /// Whether the panel's access rule lets `user` in and, with
+    /// [`email_verification`](Panel::email_verification), they have verified their address, as
+    /// [`Authenticate`](super::Authenticate) and [`RequireVerifiedEmail`](super::RequireVerifiedEmail) ask.
+    async fn may_use_panel(&self, user: &U) -> laravel::Result<bool> {
+        if self
+            .0
+            .verification
+            .is_some_and(|verification| !(verification.is_verified)(user))
+        {
+            return Ok(false);
+        }
+        Ok(self.0.access.check(user).await?.allowed())
+    }
+
     /// The user's name and avatar as the panel's `user_name` and `user_avatar` give them, or else
     /// their `name` attribute, or else their login, and their `avatar_url` attribute; and their
     /// `email` attribute when the model has one.
