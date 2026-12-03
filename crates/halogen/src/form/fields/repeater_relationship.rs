@@ -88,6 +88,8 @@ pub(crate) struct Relation {
 pub struct HasMany {
     pub(super) relation: Relation,
     pub(super) fields: Vec<&'static str>,
+    /// The attributes that an item shows: its fields other than passwords, and its entries.
+    pub(super) shown: Vec<&'static str>,
     pub(super) is_deletable: bool,
     pub(super) max_items_for_processing: Option<usize>,
 }
@@ -121,11 +123,11 @@ impl HasMany {
     }
 
     /// `record`, the JSON of a related record, as an item: its key, named `key`, and the values of
-    /// the item form's fields.
+    /// the item form's fields and entries, without its passwords.
     pub fn project(&self, record: Value, key: &str) -> Value {
         match record {
             Value::Object(mut values) => {
-                values.retain(|name, _| name == key || self.fields.contains(&name.as_str()));
+                values.retain(|name, _| name == key || self.shown.contains(&name.as_str()));
                 Value::Object(values)
             }
             record => record,
@@ -379,6 +381,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::entries::TextEntry;
     use crate::form::{FormComponent, Operation, TextInput};
     use crate::model_column::fixtures::{Comment, Post};
 
@@ -486,6 +489,25 @@ mod tests {
         assert_eq!(
             form.has_many("comments").unwrap().project(record, "id"),
             json!({ "id": 3, "votes": 2, "rating": null })
+        );
+    }
+
+    #[test]
+    fn an_item_shows_its_entries_but_not_its_passwords() {
+        let repeater = Repeater::has_many(Post::comments).schema(|item| {
+            item.components((
+                TextInput::new(Comment::VOTES),
+                TextInput::new(Comment::PIN).password(),
+                TextEntry::new(Comment::RATING),
+            ))
+        });
+        let form = Form::<Post>::new().components((repeater,));
+        let has_many = form.has_many("comments").unwrap();
+        assert_eq!(has_many.fields(), ["votes", "pin"]);
+        let record = json!({ "id": 3, "votes": 2, "pin": "1234", "rating": 4.5 });
+        assert_eq!(
+            has_many.project(record, "id"),
+            json!({ "id": 3, "votes": 2, "rating": 4.5 })
         );
     }
 

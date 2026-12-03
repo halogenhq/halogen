@@ -540,6 +540,7 @@ pub(crate) mod fixtures {
     impl Comment {
         pub const VOTES: Column<i32, Comment> = Column("votes", PhantomData);
         pub const RATING: Column<Option<f64>, Comment> = Column("rating", PhantomData);
+        pub const PIN: Column<String, Comment> = Column("pin", PhantomData);
     }
 
     impl Post {

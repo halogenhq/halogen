@@ -64,7 +64,7 @@ impl<M, V> TextInput<M, V> {
         let mut input = Self::with_field(Field::new(column.name(), V::NULLABLE));
         if V::PASSWORD {
             input.masked = true;
-            input.field.dehydrate_when_filled();
+            input.field.set_password();
         }
         if V::NUMBER {
             input.input_type = Some(TextInputType::Number);
@@ -116,7 +116,7 @@ impl<M, V> TextInput<M, V, Unmasked> {
     where
         V: Text,
     {
-        self.field.dehydrate_when_filled();
+        self.field.set_password();
         TextInput {
             field: self.field,
             input_type: self.input_type,

@@ -167,6 +167,14 @@ impl<M: 'static> Form<M> {
         entry_states(entries, operation, record, attributes)
     }
 
+    /// The names of the form's entries, including those inside layouts.
+    pub(crate) fn entry_names(&self) -> impl Iterator<Item = &'static str> {
+        self.components
+            .iter()
+            .flat_map(|component| component.entries())
+            .map(|entry| entry.name())
+    }
+
     /// The columns that `operation` may write: the fields that its page shows, neither disabled nor
     /// read-only, and not virtual. A request may write fewer: those that a user may change, and that no condition
     /// hides or disables.

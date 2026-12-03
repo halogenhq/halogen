@@ -41,7 +41,7 @@ pub struct Field {
     nullable: bool,
     default: Option<Value>,
     rules: FieldRules,
-    dehydrated_when_filled: bool,
+    password: bool,
     format: Vec<StateFn>,
     dehydrate: Vec<StateFn>,
     visible_when: Option<Expr>,
@@ -80,7 +80,7 @@ impl Field {
             nullable,
             default: None,
             rules: FieldRules::default(),
-            dehydrated_when_filled: false,
+            password: false,
             format: Vec::new(),
             dehydrate: Vec::new(),
             visible_when: None,
@@ -194,10 +194,15 @@ impl Field {
         self.default.as_ref()
     }
 
-    /// Whether the field writes `value`. A field that is only written when filled, such as a
-    /// password, keeps the record's value when its input is blank.
+    /// Whether the field writes `value`. A password is only written when filled, so it keeps the
+    /// record's value when its input is blank.
     pub fn is_dehydrated(&self, value: &Value) -> bool {
-        !self.dehydrated_when_filled || !is_blank(value)
+        !self.password || !is_blank(value)
+    }
+
+    /// Whether the field is a password, whose value no page receives.
+    pub fn is_password(&self) -> bool {
+        self.password
     }
 
     /// The value the field validates and writes for the input `value`, such as midnight UTC for the
@@ -372,8 +377,8 @@ impl Field {
         self.default = Some(value);
     }
 
-    pub(crate) fn dehydrate_when_filled(&mut self) {
-        self.dehydrated_when_filled = true;
+    pub(crate) fn set_password(&mut self) {
+        self.password = true;
     }
 
     pub(crate) fn add_format(&mut self, format: impl Fn(Value) -> Value + Send + Sync + 'static) {

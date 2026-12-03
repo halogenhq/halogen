@@ -10,7 +10,8 @@ use crate::{ActionResult, Notification, Panel};
 
 /// A schema page, `GET {panel}/{slug}`, under the page's policy: its form as the user may see it, the
 /// header actions that the user may run, and the data that `mount` gives it as the record, with only
-/// the form's fields and the states of its entries, and without the fields hidden from the user.
+/// the form's fields other than passwords and the states of its entries, and without the fields
+/// hidden from the user.
 pub async fn show<P: Page>(
     panel: Inject<Panel<P::User>>,
     Authenticated(user): Authenticated<P::User>,
@@ -23,7 +24,12 @@ pub async fn show<P: Page>(
             let attributes = object(serde_json::to_value(&data)?)?;
             let operation = Registered::<P>::operation(true);
             let entries = page.form().entry_states(operation, &data, &attributes)?;
-            let fields: Vec<&str> = page.form().fields().map(|field| field.name()).collect();
+            let fields: Vec<&str> = page
+                .form()
+                .fields()
+                .filter(|field| !field.is_password())
+                .map(|field| field.name())
+                .collect();
             let shown = attributes
                 .into_iter()
                 .filter(|(name, _)| fields.contains(&name.as_str()))

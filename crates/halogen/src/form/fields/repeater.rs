@@ -213,6 +213,13 @@ impl<M, I: 'static> Repeater<M, I> {
         let has_many = self.relation.map(|relation| HasMany {
             relation,
             fields: self.form.fields().map(Field::name).collect(),
+            shown: self
+                .form
+                .fields()
+                .filter(|field| !field.is_password())
+                .map(Field::name)
+                .chain(self.form.entry_names())
+                .collect(),
             is_deletable: self.deletable,
             max_items_for_processing: self.max_items_for_processing,
         });
