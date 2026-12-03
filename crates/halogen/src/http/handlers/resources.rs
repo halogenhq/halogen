@@ -146,9 +146,10 @@ pub async fn store<U: PanelUser>(
     })
 }
 
-/// The View page: the record's form, read-only, under the policy's `view`, or its `update` when the
-/// resource declares no `view`, with `EditAction` in its header, and its relation managers,
-/// read-only.
+/// The View page: the record's infolist, or else its form read-only, under the policy's `view`, or
+/// its `update` when the resource declares no `view`, with `EditAction` in its header, and its
+/// relation managers, read-only. Each lazy section of the infolist loads its entries as the optional
+/// prop `lazyEntries.<key>`.
 pub async fn show<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -174,9 +175,11 @@ pub async fn edit<U: PanelUser>(
 }
 
 /// The edit or View page of `record`: its form as the user may see it, the record without the
-/// fields they may not see, the labels of its relationship selects' records, its header's actions
-/// with what each is on the record, and the tabs of its relation managers with their tables (see
-/// `relation_managers::manager_props`).
+/// fields they may not see, the labels of its relationship selects' records, the URLs of its
+/// entries, its header's actions with what each is on the record, and the tabs of its relation
+/// managers with their tables (see `relation_managers::manager_props`). A View page that shows an
+/// infolist receives the states of its lazy sections' entries as optional props instead of option
+/// labels.
 async fn record_page<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
@@ -188,23 +191,38 @@ async fn record_page<U: PanelUser>(
 ) -> laravel::Result<Page> {
     let FormRecord {
         mut record,
+        entry_urls,
         header_actions,
         action_states,
-        ..
     } = record;
     let (schema, access) = form_schema(&**resource, user).await?;
-    hide_fields(&access, &mut record);
-    let option_labels = option_labels(panel, user, &**resource, &schema, &record, operation).await?;
+    let mut props = Props::new();
+    match schema.infolist.as_ref().filter(|_| operation == Operation::View) {
+        Some(infolist) => {
+            for section in infolist.lazy_sections() {
+                let prop = format!("lazyEntries.{section}");
+                let (resource, user, key, section) =
+                    (Arc::clone(resource), user.clone(), key.to_owned(), section.to_owned());
+                let entries = inertia::optional(async move || resource.lazy_entries(&user, &key, &section).await);
+                props = props.with(prop, entries);
+            }
+        }
+        None => {
+            hide_fields(&access, &mut record);
+            let labels = option_labels(panel, user, &**resource, &schema, &record, operation).await?;
+            props = props.with("optionLabels", labels);
+        }
+    }
     let (component, page) = match operation {
         Operation::View => ("Halogen/Resources/View", RecordPage::View),
         _ => ("Halogen/Resources/Edit", RecordPage::Edit),
     };
     let query_string = request.uri().query().unwrap_or_default();
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
-    let props = Props::new()
+    let props = props
         .with("resource", schema_prop(&schema)?)
         .with("record", record)
-        .with("optionLabels", option_labels)
+        .with("entryUrls", entry_urls)
         .with("headerActions", header_actions)
         .with("actionStates", action_states)
         .with("relationManagers", tabs);

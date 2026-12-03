@@ -1,5 +1,6 @@
 use halogen::Icon;
 use halogen::action::{BulkActionGroup, BulkActions, DeleteBulkAction};
+use halogen::entries::TextEntry;
 use halogen::form::{Form, Operation, Tab, Tabs, TextInput};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{Table, TernaryFilter, TextColumn};
@@ -32,6 +33,11 @@ impl UserResource {
                         .label("Confirm password")
                         .password()
                         .same(User::password),
+                    // Only the View page tells when the email was verified.
+                    TextEntry::new(User::email_verified_at)
+                        .label("Email verified")
+                        .placeholder("Not verified")
+                        .visible_on(Operation::View),
                 )),
             )
             .tab(

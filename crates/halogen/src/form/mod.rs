@@ -9,7 +9,7 @@ mod rules;
 
 pub use expr::{Condition, FieldRef, field};
 pub use field::Field;
-pub(crate) use field::{derived, field};
+pub(crate) use field::{OPERATIONS, derived, field};
 pub use fields::checkbox::Checkbox;
 pub use fields::checkbox_list::CheckboxList;
 pub use fields::color_picker::ColorPicker;
@@ -31,10 +31,10 @@ pub use layouts::callout::Callout;
 pub use layouts::fieldset::Fieldset;
 pub use layouts::grid::Grid;
 pub use layouts::group::Group;
-pub(crate) use layouts::hide_within;
 pub use layouts::section::Section;
 pub use layouts::tabs::{Tab, Tabs};
 pub use layouts::wizard::{Step, Wizard};
+pub(crate) use layouts::{LayoutChild, hide_within};
 pub(crate) use rules::attribute;
 pub use rules::{RuleKind, SchemaError};
 
@@ -42,7 +42,7 @@ use std::any::Any;
 
 use serde_json::{Map, Value};
 
-use crate::entries::Entry;
+use crate::entries::{Entry, entry_states};
 use crate::schema::{self, Visibility};
 pub use crate::schema::{Breakpoints, ColumnSpan, Derive, Operation};
 
@@ -143,20 +143,16 @@ impl<M: 'static> Form<M> {
         self.components.iter().flat_map(|component| component.fields())
     }
 
-    /// The values that the entries shown on `operation`'s page show of `record`, by name, which the
-    /// page receives in the record. `attributes` is the record as its model serializes it.
+    /// What the entries shown on `operation`'s page show of `record`: their values, which the page
+    /// receives in the record, and their URLs. `attributes` is the record as its model serializes it.
     pub fn entry_states(
         &self,
         operation: Operation,
         record: &M,
         attributes: &Map<String, Value>,
-    ) -> Map<String, Value> {
-        self.components
-            .iter()
-            .flat_map(|component| component.entries())
-            .filter(|entry| !entry.is_hidden_on(operation))
-            .map(|entry| (entry.name().to_owned(), entry.state(record, attributes)))
-            .collect()
+    ) -> schema::EntryStates {
+        let entries = self.components.iter().flat_map(|component| component.entries());
+        entry_states(entries, operation, record, attributes)
     }
 
     /// The columns that `operation` may write: the fields that its page shows, neither disabled nor
@@ -270,12 +266,14 @@ impl<M: 'static> Default for Form<M> {
     }
 }
 
-/// Components that [`Form::components`] and a layout's `schema` accept as boxed `C`s, such as
-/// `dyn FormComponent<M>`: a tuple of components, or an array, `Vec` or iterator of one component
-/// type. `K` tells the two apart; Rust infers it.
+/// Components that [`Form::components`], [`Infolist::components`](crate::entries::Infolist::components)
+/// and a layout's `schema` accept as boxed `C`s, such as `dyn FormComponent<M>`: a tuple of
+/// components, or an array, `Vec` or iterator of one component type. `K` tells the two apart; Rust
+/// infers it.
 #[diagnostic::on_unimplemented(
-    message = "`{Self}` isn't a list of form components for this model",
-    label = "expected a tuple, array or `Vec` of fields bound to this form's model",
+    message = "`{Self}` isn't a list of components for this form or infolist",
+    label = "expected a tuple, array or `Vec` of components bound to its model: fields, entries and layouts in a form, \
+             entries and layouts in an infolist",
     note = "write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`"
 )]
 pub trait IntoComponents<C: ?Sized, K> {

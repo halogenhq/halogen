@@ -1,7 +1,8 @@
 use super::{
     LayoutChild, at_least_one, children_entries, children_fields, children_schema, hide_children, hide_within,
+    infolist_entries, infolist_schema,
 };
-use crate::entries::Entry;
+use crate::entries::{Entry, InfolistComponent, InfolistEntry};
 use crate::form::{Condition, Field, FieldAccess, FormComponent, IntoComponents, Operation};
 use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 
@@ -21,7 +22,8 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 /// nor writes it.
 ///
 /// It holds its components as boxed `C`s: [`dyn FormComponent<M>`](FormComponent) in a `Form<M>`,
-/// which Rust infers from the form.
+/// and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust infers from
+/// where the group is. Only a form's group has conditions, which read the form's live values.
 pub struct Group<C: ?Sized> {
     columns: Breakpoints<u8>,
     column_span: Breakpoints<ColumnSpan>,
@@ -96,25 +98,6 @@ impl<C: LayoutChild + ?Sized> Group<C> {
         })
     }
 
-    /// Shows the group and its components only while `condition` holds over the form's live values,
-    /// as a field's [`visible_when`](crate::form::TextInput::visible_when) does. Each call adds a
-    /// condition that must hold.
-    pub fn visible_when(self, condition: Condition<C::Model>) -> Self {
-        self.hide(Visibility {
-            visible_when: Some(condition.into()),
-            ..Visibility::default()
-        })
-    }
-
-    /// Hides the group and its components while `condition` holds, as
-    /// [`visible_when`](Self::visible_when) shows them. Each call adds a condition that hides them.
-    pub fn hidden_when(self, condition: Condition<C::Model>) -> Self {
-        self.hide(Visibility {
-            hidden_when: Some(condition.into()),
-            ..Visibility::default()
-        })
-    }
-
     /// Hides the group, and the components it holds, wherever `layout` does.
     pub(super) fn hide(mut self, layout: Visibility) -> Self {
         self.add_visibility(&layout);
@@ -140,6 +123,25 @@ impl<C: ?Sized> Default for Group<C> {
 }
 
 impl<M: 'static> Group<dyn FormComponent<M>> {
+    /// Shows the group and its components only while `condition` holds over the form's live values,
+    /// as a field's [`visible_when`](crate::form::TextInput::visible_when) does. Each call adds a
+    /// condition that must hold.
+    pub fn visible_when(self, condition: Condition<M>) -> Self {
+        self.hide(Visibility {
+            visible_when: Some(condition.into()),
+            ..Visibility::default()
+        })
+    }
+
+    /// Hides the group and its components while `condition` holds, as
+    /// [`visible_when`](Self::visible_when) shows them. Each call adds a condition that hides them.
+    pub fn hidden_when(self, condition: Condition<M>) -> Self {
+        self.hide(Visibility {
+            hidden_when: Some(condition.into()),
+            ..Visibility::default()
+        })
+    }
+
     pub(super) fn children_schema(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
         children_schema(&self.components, access)
     }
@@ -174,6 +176,30 @@ impl<M: 'static> FormComponent<M> for Group<dyn FormComponent<M>> {
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         self.children_entries()
+    }
+}
+
+impl<M: 'static> Group<dyn InfolistComponent<M>> {
+    pub(super) fn infolist_schema(&self) -> Vec<schema::Component> {
+        infolist_schema(&self.components)
+    }
+
+    pub(super) fn infolist_entries(&self) -> Vec<InfolistEntry<'_, M>> {
+        infolist_entries(&self.components)
+    }
+}
+
+impl<M: 'static> InfolistComponent<M> for Group<dyn InfolistComponent<M>> {
+    fn to_schema(&self) -> schema::Component {
+        self.to_builtin(self.infolist_schema()).into()
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        self.add_visibility(layout);
+    }
+
+    fn entries(&self) -> Vec<InfolistEntry<'_, M>> {
+        self.infolist_entries()
     }
 }
 

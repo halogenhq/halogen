@@ -1,6 +1,6 @@
 use super::LayoutChild;
 use super::group::Group;
-use crate::entries::Entry;
+use crate::entries::{Entry, InfolistComponent, InfolistEntry};
 use crate::form::{Condition, Field, FieldAccess, FormComponent, IntoComponents, Operation};
 use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 
@@ -90,17 +90,19 @@ impl<C: LayoutChild + ?Sized> Fieldset<C> {
         self.group = self.group.hidden_on(operation);
         self
     }
+}
 
+impl<M: 'static> Fieldset<dyn FormComponent<M>> {
     /// Shows the fieldset and its components only while `condition` holds, as
     /// [`Group::visible_when`] does.
-    pub fn visible_when(mut self, condition: Condition<C::Model>) -> Self {
+    pub fn visible_when(mut self, condition: Condition<M>) -> Self {
         self.group = self.group.visible_when(condition);
         self
     }
 
     /// Hides the fieldset and its components while `condition` holds, as [`Group::hidden_when`]
     /// does.
-    pub fn hidden_when(mut self, condition: Condition<C::Model>) -> Self {
+    pub fn hidden_when(mut self, condition: Condition<M>) -> Self {
         self.group = self.group.hidden_when(condition);
         self
     }
@@ -127,6 +129,20 @@ impl<M: 'static> FormComponent<M> for Fieldset<dyn FormComponent<M>> {
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         self.group.children_entries()
+    }
+}
+
+impl<M: 'static> InfolistComponent<M> for Fieldset<dyn InfolistComponent<M>> {
+    fn to_schema(&self) -> schema::Component {
+        self.to_builtin(self.group.infolist_schema())
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        InfolistComponent::hide_with(&mut self.group, layout);
+    }
+
+    fn entries(&self) -> Vec<InfolistEntry<'_, M>> {
+        self.group.infolist_entries()
     }
 }
 

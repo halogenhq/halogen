@@ -775,6 +775,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             let _ = user;
             ::core::result::Result::Ok(::halogen::FormRecord {
                 record,
+                entry_urls,
                 header_actions: ::std::vec::Vec::new(),
                 action_states: ::std::collections::BTreeMap::new(),
             })

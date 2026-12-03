@@ -1,10 +1,9 @@
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use super::Entry;
-use crate::form::{Field, FormComponent, hide_within};
-use crate::model_column::{ModelColumn, label_for};
-use crate::schema::{self, Breakpoints, ColumnSpan, Operation, Visibility};
+use super::{EntryBase, entry};
+use crate::model_column::ModelColumn;
+use crate::schema;
 
 /// Read-only text under a label: the record's value of a column, or a state computed from the
 /// record. It writes nothing, so it is never validated or dehydrated. An instant shows in the
@@ -17,150 +16,50 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Operation, Visibility};
 ///
 /// The create page has no record, so an entry shows its [`placeholder`](Self::placeholder) there.
 pub struct TextEntry<M> {
-    name: &'static str,
-    label: Option<String>,
-    hidden_on: Vec<Operation>,
-    placeholder: Option<String>,
-    helper_text: Option<String>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
-    state: Option<State<M>>,
+    entry: EntryBase<M>,
 }
-
-/// What a state entry computes from the record, as JSON.
-type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
 
 impl<M> TextEntry<M> {
     /// Shows the record's value of `column`, as its model serializes it.
     pub fn new<C: ModelColumn<M>>(column: C) -> Self {
-        Self::named(column.name(), None)
+        Self {
+            entry: EntryBase::new(column.name()),
+        }
     }
 
     /// Shows what `state` computes from the record, under `name`, which also gives the default label.
     /// Name it apart from the form's fields.
     pub fn state<S: Serialize>(name: &'static str, state: impl Fn(&M) -> S + Send + Sync + 'static) -> Self {
         // A state that doesn't serialize, such as a map with non-string keys, shows nothing.
-        Self::named(
-            name,
-            Some(Box::new(move |record| {
-                serde_json::to_value(state(record)).unwrap_or(Value::Null)
-            })),
-        )
-    }
-
-    fn named(name: &'static str, state: Option<State<M>>) -> Self {
         Self {
-            name,
-            label: None,
-            hidden_on: Vec::new(),
-            placeholder: None,
-            helper_text: None,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
-            state,
+            entry: EntryBase::computed(
+                name,
+                Box::new(move |record| serde_json::to_value(state(record)).unwrap_or(Value::Null)),
+            ),
         }
     }
 
-    /// Sets the label. It defaults to the name, as in "Created at".
-    pub fn label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
-        self
-    }
-
-    /// Hides the entry on the create or edit page.
-    pub fn hidden_on(mut self, operation: Operation) -> Self {
-        if !self.hidden_on.contains(&operation) {
-            self.hidden_on.push(operation);
-        }
-        self
-    }
-
-    /// Sets the text shown when the entry has no value, as on the create page.
-    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
-        self.placeholder = Some(placeholder.into());
-        self
-    }
-
-    /// Shows a hint below the text.
-    pub fn helper_text(mut self, text: impl Into<String>) -> Self {
-        self.helper_text = Some(text.into());
-        self
-    }
-
-    /// Sets how many grid columns the entry spans: a number from the `sm` breakpoint up, or
-    /// [`Breakpoints`] of numbers or `ColumnSpan`s.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
-        self.column_span = span.into();
-        self
-    }
-
-    /// Spans every grid column, on every screen.
-    pub fn column_span_full(mut self) -> Self {
-        self.column_span = Breakpoints::all(ColumnSpan::Full);
-        self
-    }
-
-    /// Starts the entry at a grid column: a number from the `sm` breakpoint up, or [`Breakpoints`]
-    /// of them.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
-        self.column_start = start.into();
-        self
-    }
-}
-
-impl<M: 'static> Entry<M> for TextEntry<M> {
-    fn name(&self) -> &'static str {
-        self.name
-    }
-
-    fn is_hidden_on(&self, operation: Operation) -> bool {
-        self.hidden_on.contains(&operation)
-    }
-
-    fn state(&self, record: &M, attributes: &Map<String, Value>) -> Value {
-        match &self.state {
-            Some(state) => state(record),
-            None => attributes.get(self.name).cloned().unwrap_or(Value::Null),
-        }
-    }
-}
-
-impl<M: 'static> FormComponent<M> for TextEntry<M> {
-    fn to_schema(&self) -> schema::Component {
+    fn to_builtin(&self) -> schema::TextEntry {
         schema::TextEntry {
-            name: self.name.into(),
-            label: self.label.clone().unwrap_or_else(|| label_for(self.name)),
-            hidden_on: self.hidden_on.clone(),
-            placeholder: self.placeholder.clone(),
-            helper_text: self.helper_text.clone(),
-            column_span: self.column_span,
-            column_start: self.column_start,
+            entry: self.entry.to_schema(),
         }
-        .into()
-    }
-
-    fn fields(&self) -> Vec<&Field> {
-        Vec::new()
-    }
-
-    /// An entry writes nothing, so only the layout's pages matter: the page hides the layout itself
-    /// while its conditions hide it.
-    fn hide_with(&mut self, layout: &Visibility) {
-        hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
-    }
-
-    fn entries(&self) -> Vec<&dyn Entry<M>> {
-        vec![self]
     }
 }
+
+entry!(TextEntry);
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{Form, TextInput};
+    use crate::entries::{Alignment, Entry};
+    use crate::form::{Form, FormComponent, Operation, TextInput};
     use crate::model_column::fixtures::Post;
+
+    fn schema(entry: &TextEntry<Post>) -> Value {
+        serde_json::to_value(FormComponent::to_schema(entry)).unwrap()
+    }
 
     #[test]
     fn an_entry_is_labelled_after_its_name() {
@@ -170,7 +69,7 @@ mod tests {
             .column_span_full()
             .column_start(2);
         assert_eq!(
-            serde_json::to_value(created.to_schema()).unwrap(),
+            schema(&created),
             json!({
                 "component": "TextEntry",
                 "name": "created_at",
@@ -182,10 +81,52 @@ mod tests {
             })
         );
         let words = TextEntry::<Post>::state("word_count", |_| 3).label("Words");
+        assert_eq!(schema(&words)["label"], json!("Words"));
+    }
+
+    #[test]
+    fn an_entry_carries_its_label_tooltip_alignment_and_link_target() {
+        let title = TextEntry::<Post>::new(Post::TITLE)
+            .hidden_label()
+            .inline_label()
+            .helper_text("As readers see it.")
+            .tooltip("The post's title")
+            .alignment(Alignment::Center)
+            .url(|_| "https://example.com".to_owned())
+            .open_url_in_new_tab()
+            .visible_on(Operation::View)
+            .visible_on(Operation::Edit);
         assert_eq!(
-            serde_json::to_value(words.to_schema()).unwrap()["label"],
-            json!("Words")
+            schema(&title),
+            json!({
+                "component": "TextEntry",
+                "name": "title",
+                "label": "Title",
+                "hiddenLabel": true,
+                "inlineLabel": true,
+                "hiddenOn": ["create"],
+                "helperText": "As readers see it.",
+                "tooltip": "The post's title",
+                "alignment": "center",
+                "shouldOpenUrlInNewTab": true,
+            })
         );
+    }
+
+    #[test]
+    fn an_entry_links_only_to_a_relative_url_or_an_allowed_scheme() {
+        let link =
+            |url: &'static str| Entry::url(&TextEntry::<Post>::new(Post::TITLE).url(move |_| url.to_owned()), &Post);
+        assert_eq!(link("/posts/1").as_deref(), Some("/posts/1"));
+        assert_eq!(
+            link("mailto:ann@example.com").as_deref(),
+            Some("mailto:ann@example.com")
+        );
+        assert_eq!(link("javascript:alert(1)"), None);
+        assert_eq!(link("data:text/html,x"), None);
+        let none = TextEntry::<Post>::new(Post::TITLE).url(|_| None::<String>);
+        assert_eq!(Entry::url(&none, &Post), None);
+        assert_eq!(Entry::url(&TextEntry::<Post>::new(Post::TITLE), &Post), None);
     }
 
     #[test]
@@ -193,17 +134,22 @@ mod tests {
         let form = Form::<Post>::new().components((
             TextEntry::new(Post::CREATED_AT),
             TextInput::new(Post::TITLE),
-            TextEntry::state("greeting", |_: &Post| "Hello"),
-            TextEntry::state("hidden", |_: &Post| 1).hidden_on(Operation::Edit),
+            TextEntry::state("greeting", |_: &Post| "Hello").url(|_: &Post| "/hello".to_owned()),
+            TextEntry::state("hidden", |_: &Post| 1)
+                .hidden_on(Operation::Edit)
+                .url(|_: &Post| "/hidden".to_owned()),
         ));
         assert_eq!(form.writable(Operation::Edit), ["title"]);
-        let attributes = json!({ "title": "Post", "created_at": "2026-12-02T10:00:00Z" });
-        let Value::Object(attributes) = attributes else {
+        let Value::Object(attributes) = json!({ "title": "Post", "created_at": "2026-12-02T10:00:00Z" }) else {
             unreachable!()
         };
+        let states = form.entry_states(Operation::Edit, &Post, &attributes);
         assert_eq!(
-            Value::Object(form.entry_states(Operation::Edit, &Post, &attributes)),
+            Value::Object(states.values),
             json!({ "created_at": "2026-12-02T10:00:00Z", "greeting": "Hello" })
         );
+        assert_eq!(states.urls, [("greeting".to_owned(), "/hello".to_owned())].into());
+        let shown = form.entry_states(Operation::Create, &Post, &Map::new());
+        assert_eq!(shown.values["hidden"], json!(1));
     }
 }

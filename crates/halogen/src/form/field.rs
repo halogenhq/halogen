@@ -16,7 +16,7 @@ use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase
 use crate::{BoxFuture, RecordOptions};
 
 /// The pages a field can be on.
-const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
+pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
 
 /// What every form field shares: the column it writes, its label, visibility and conditions, and
 /// the rules that validate its input. The write path reads it to know which columns a form may write.

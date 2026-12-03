@@ -1,0 +1,67 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+#[cfg(test)]
+use ts_rs::TS;
+
+use super::{Alignment, Breakpoints, ColumnSpan, is_false};
+use crate::Operation;
+
+/// The props every built-in entry has. An entry shows a value of the record and writes nothing: the
+/// record carries the value under its `name`, and [`EntryStates`] its URL.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct EntryBase {
+    /// The key of the entry's value in the record.
+    pub name: String,
+    pub label: String,
+    /// Whether the label is only read out to screen readers.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hidden_label: bool,
+    /// Whether the label sits beside the value rather than above it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub inline_label: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_on: Vec<Operation>,
+    /// Text shown when the entry has no value, as on the create page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub helper_text: Option<String>,
+    /// Text shown on hover or focus of the value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<String>,
+    /// How the value aligns. It defaults to the start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<Alignment>,
+    /// Whether the entry's URL, when the record gives it one, opens in a new tab.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub should_open_url_in_new_tab: bool,
+    /// How many of its grid's columns the component spans, which defaults to what its grid sets.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub column_span: Breakpoints<ColumnSpan>,
+    /// The column of its grid that the component starts at.
+    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
+    pub column_start: Breakpoints<u8>,
+}
+
+/// What a record's entries show: their values, and the URLs that those with one link to, by entry
+/// name. A lazy section of an infolist loads its entries' states as one prop.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct EntryStates {
+    pub values: Map<String, Value>,
+    pub urls: BTreeMap<String, String>,
+}
+
+#[cfg(test)]
+pub(crate) fn entry(name: &str) -> EntryBase {
+    EntryBase {
+        name: name.into(),
+        label: "Label".into(),
+        ..EntryBase::default()
+    }
+}

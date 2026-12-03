@@ -27,6 +27,10 @@ pub struct Section {
     /// The column of its parent's grid that the section starts at.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub column_start: Breakpoints<u8>,
+    /// The key of an infolist's lazy section, whose entries' states the View page loads as the prop
+    /// `lazyEntries.<key>` once the section becomes visible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lazy: Option<String>,
     pub children: Vec<Component>,
 }
 
@@ -90,6 +94,16 @@ mod tests {
         assert_eq!(
             plain,
             json!({ "component": "Section", "heading": "Details", "columnStart": { "md": 2 }, "children": [] })
+        );
+
+        let lazy = round_trip(BuiltinComponent::Section(Section {
+            heading: "Activity".into(),
+            lazy: Some("activity".into()),
+            ..Section::default()
+        }));
+        assert_eq!(
+            lazy,
+            json!({ "component": "Section", "heading": "Activity", "lazy": "activity", "children": [] })
         );
     }
 }
