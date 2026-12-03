@@ -8,8 +8,8 @@ use laravel::session::StartSession;
 use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::{
-    action_runs, auth, bulk_action_runs, dashboard, database_notifications, field_options, filter_options, passwords,
-    relation_managers, resources, uploads,
+    action_runs, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options, filter_options,
+    passwords, relation_managers, resources, uploads,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
@@ -85,6 +85,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 }
                 route.get("/{resource}", resources::index::<U>);
                 route.get("/{resource}/create", resources::create::<U>);
+                route.get("/{resource}/export", exports::show::<U>);
                 route
                     .post("/{resource}", resources::store::<U>)
                     .middleware(HandlePrecognitiveRequests);

@@ -14,6 +14,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, BulkOutcome};
+use crate::export::Export;
 use crate::form::{Field, FieldAccess};
 use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
@@ -25,8 +26,8 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 
 /// A model managed by a panel, which `#[halogen::resource]` implements.
 ///
-/// Every method that reads or writes records checks the policy: `view_any` for `index` and
-/// `matching_keys`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
+/// Every method that reads or writes records checks the policy: `view_any` for `index`,
+/// `matching_keys` and `export`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
 /// `view_record`, `update` for `edit_record` and `update`, and the action's own `authorize` for
 /// `run_action` and for each record of `run_bulk_action`, such as `delete` for the built-in
 /// `DeleteAction` and `DeleteBulkAction`. The relationship methods read the related models' records
@@ -150,6 +151,14 @@ pub trait Resource<U>: Send + Sync {
     /// The route keys of the records that the query's search and filters match, at most `limit`
     /// of them, in key order. The sort and page are ignored.
     fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
+
+    /// The CSV export of the records that the query's search, filters and tab match, in its sort, with
+    /// the table's columns as `user` sees them. None when the resource has no `export`, as a relation
+    /// manager has none.
+    fn export<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Option<Export>> {
+        let _ = (user, query);
+        Box::pin(async { Ok(None) })
+    }
 
     /// The record of the View page, which shows the infolist, or else the form read-only.
     fn view_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;

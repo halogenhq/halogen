@@ -421,7 +421,7 @@ impl<M: 'static> Table<M> {
     }
 
     /// The columns the table shows.
-    fn shown_columns(&self) -> impl Iterator<Item = &Arc<dyn TableColumn<M>>> {
+    pub(crate) fn shown_columns(&self) -> impl Iterator<Item = &Arc<dyn TableColumn<M>>> {
         self.columns
             .iter()
             .filter(|column| self.visibility_checked || !column.column().has_visibility_check())

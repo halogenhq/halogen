@@ -101,6 +101,8 @@
     "resources.created": "Đã tạo.",
     "resources.saved": "Đã lưu.",
     "resources.deleted": "Đã xóa.",
+    "exports.too_many_rows.title": "Quá nhiều dòng để xuất",
+    "exports.too_many_rows.body": "Danh sách có :rows dòng, nhưng một lần xuất chỉ chứa tối đa :max dòng. Hãy thu hẹp bằng tìm kiếm hoặc bộ lọc.",
 
     "forms.unsettled": "Điều kiện của trường này không bao giờ ổn định.",
     "forms.layouts.errors.other": ":count lỗi",
@@ -138,6 +140,7 @@
 
     "table.search": "Tìm kiếm",
     "table.columns": "Cột",
+    "table.export": "Xuất",
     "table.actions.label": "Thao tác",
     "table.actions.open": "Mở thao tác",
     "table.actions.open_bulk": "Thao tác hàng loạt",

@@ -113,6 +113,26 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => quote!(::core::option::Option::None),
     };
     let load_entry_relations = load_entry_relations(&infolist_relations);
+    // The list's CSV export (P17), which a relation manager's table doesn't offer.
+    let export = match function("export") {
+        Some(export) if manager.is_some() => {
+            return Err(syn::Error::new_spanned(
+                &export.sig.ident,
+                "a relation manager's table offers no export: declare `export` in the related model's resource",
+            ));
+        }
+        Some(export) if export.sig.asyncness.is_some() => {
+            return Err(syn::Error::new_spanned(
+                export.sig.asyncness,
+                format!(
+                    "`export` configures the export rather than running it, so it isn't `async`: \
+                     `fn export(action: ExportAction<{model_name}>) -> ExportAction<{model_name}>`"
+                ),
+            ));
+        }
+        Some(export) => Some(export.sig.ident.clone()),
+        None => None,
+    };
     for name in query_filter_names(table) {
         if !filter_methods.iter().any(|method| method.name.value() == name.value()) {
             return Err(syn::Error::new_spanned(
@@ -658,7 +678,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         Some(_) => quote!(),
     };
 
-    let construct_fields = quote!(#construct_fields infolist,);
+    let construct_fields = quote!(#construct_fields infolist, export,);
     let projection = if *without_projection {
         Projection::whole(&construct_fields)
     } else {
@@ -744,6 +764,44 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
     });
 
+    let export_action = match &export {
+        Some(name) => quote!(::core::option::Option::Some(Self::#name(::halogen::export::ExportAction::new()))),
+        None => quote!(::core::option::Option::None),
+    };
+    let export_method = export.as_ref().map(|_| {
+        quote! {
+            fn export<'a>(
+                &'a self,
+                user: &'a #user,
+                query: ::halogen::TableQuery,
+            ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::export::Export>> {
+                ::std::boxed::Box::pin(async move {
+                    let ::core::option::Option::Some(action) = &self.export else {
+                        return ::core::result::Result::Ok(::core::option::Option::None);
+                    };
+                    let scope = self.current_scope();
+                    #authorize_view_any
+                    let table = self.table.visible_to(user).await?;
+                    let sheet = action.sheet(&table);
+                    let shown = sheet.names();
+                    let matching = filtered(&table, &query, user, scope);
+                    let rows = ::core::clone::Clone::clone(&matching).count().await?;
+                    // Pages rather than a cursor, which reads no relation and holds its connection
+                    // until it ends, so that the relation columns load with each page.
+                    let pages = eager(sorted(matching, &table, &query), &shown).chunk(::halogen::export::CHUNK_SIZE);
+                    let export = action.prepare(sheet, rows, pages, move |model: &ResourceModel| {
+                        let mut record = to_json(model)?;
+                        if let Value::Object(attributes) = &mut record {
+                            attributes.extend(relation_values(model, &shown)?);
+                        }
+                        ::core::result::Result::Ok(record)
+                    });
+                    ::core::result::Result::Ok(::core::option::Option::Some(export))
+                })
+            }
+        }
+    });
+
     Ok(quote! {
         #block
 
@@ -751,6 +809,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             form: ::halogen::form::Form<#model>,
             infolist: ::core::option::Option<::halogen::entries::Infolist<#model>>,
             table: ::halogen::table::Table<#model>,
+            export: ::core::option::Option<::halogen::export::ExportAction<#model>>,
             labels: ::halogen::Labels,
             #action_fields
             #attributes_fields
@@ -876,6 +935,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     }
                     #boot_checks
                     let infolist = #infolist;
+                    let export = #export_action;
                     let labels = #labels;
                     #action_lists
                     #construct
@@ -972,26 +1032,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
                 #index_names
                 let row = |model: &ResourceModel, record: Value| #index_row_of;
-                let mut builder = eager(filtered(table, &query, user, scope), &shown);
-                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-                let sort = query
-                    .sort
-                    .as_deref()
-                    .and_then(|sort| table.sort_columns(sort))
-                    .unwrap_or_else(|| ::std::vec![key]);
-                let direction = if query.descending {
-                    ::laravel::db::Direction::Desc
-                } else {
-                    ::laravel::db::Direction::Asc
-                };
-                // The key breaks ties, so that every record has one place in the order and pages
-                // neither repeat nor skip records that sort alike.
-                for name in &sort {
-                    builder = order(builder, name, direction);
-                }
-                if !sort.contains(&key) {
-                    builder = builder.order_by(column(key).order(direction));
-                }
+                let builder = sorted(eager(filtered(table, &query, user, scope), &shown), table, &query);
                 let per_page = table.per_page(query.per_page);
                 // The framework serializes the paginator, around the projected records.
                 let (mut records, (can, record_urls, record_actions, bulk_actions)) = match table.pagination_mode() {
@@ -1023,6 +1064,34 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     record_actions,
                     bulk_actions,
                 })
+            }
+
+            /// The records in the order of the table's sort, or of their key without one. The key breaks
+            /// ties, so that every record has one place in the order and pages neither repeat nor skip
+            /// records that sort alike.
+            fn sorted(
+                mut builder: ::laravel::db::Builder<ResourceModel>,
+                table: &::halogen::table::Table<ResourceModel>,
+                query: &::halogen::TableQuery,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                let sort = query
+                    .sort
+                    .as_deref()
+                    .and_then(|sort| table.sort_columns(sort))
+                    .unwrap_or_else(|| ::std::vec![key]);
+                let direction = if query.descending {
+                    ::laravel::db::Direction::Desc
+                } else {
+                    ::laravel::db::Direction::Asc
+                };
+                for name in &sort {
+                    builder = order(builder, name, direction);
+                }
+                if !sort.contains(&key) {
+                    builder = builder.order_by(column(key).order(direction));
+                }
+                builder
             }
 
             /// Page `page` of the records, the table's own, or the first without one: never the
@@ -1921,6 +1990,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         schema.table = ::halogen::schema::Table {
                             record_actions: actions.record_actions,
                             toolbar_actions: actions.toolbar_actions,
+                            exportable: self.export.is_some(),
                             ..table.to_schema()
                         };
                         #filter_relationship_options
@@ -1947,6 +2017,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         route_keys(records)
                     })
                 }
+
+                #export_method
 
                 fn view_record<'a>(
                     &'a self,

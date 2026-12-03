@@ -13,7 +13,15 @@ import {
     type PaginationState,
     type SortingState,
 } from '@tanstack/react-table';
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CircleHelpIcon, Columns3Icon, SearchIcon } from 'lucide-react';
+import {
+    ArrowDownIcon,
+    ArrowUpDownIcon,
+    ArrowUpIcon,
+    CircleHelpIcon,
+    Columns3Icon,
+    DownloadIcon,
+    SearchIcon,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
@@ -96,6 +104,16 @@ type Props = {
     embedded?: EmbeddedTable;
 };
 type Params = Record<string, FilterValue | number | undefined>;
+
+/** `params` as a query string, with a list's values under `key[]`, as the server reads a repeated filter. */
+function queryString(params: Params): string {
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+        if (Array.isArray(value)) for (const item of value) search.append(`${key}[]`, item);
+        else if (value !== undefined) search.append(key, String(value));
+    }
+    return search.toString();
+}
 
 /** The props that change with the list's query: its records, and what they allow. */
 const RECORD_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions'];
@@ -199,11 +217,10 @@ export function DataTable({
     };
 
     /**
-     * Visits the list with `changes` to its query string, filtered by `next`. A list whose filters the user cleared
-     * sends an empty `filter[]`, as the filters' defaults would filter it otherwise; `defaults` sends none, to filter
-     * it by them again.
+     * The list's query string with `changes`, filtered by `next`. A list whose filters the user cleared sends an empty
+     * `filter[]`, as the filters' defaults would filter it otherwise; `defaults` sends none, to filter it by them again.
      */
-    const visit = (changes: Params, next = filters, defaults = false) => {
+    const listParams = (changes: Params, next = filters, defaults = false): Params => {
         const cleared = !defaults && !Object.keys(next).length && resource.table.filters.some(hasDefault);
         const params: Params = {
             search: query.search ?? undefined,
@@ -217,7 +234,12 @@ export function DataTable({
         const data = Object.fromEntries(
             Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
         );
-        const state = cleared ? { ...data, 'filter[]': '' } : data;
+        return cleared ? { ...data, 'filter[]': '' } : data;
+    };
+
+    /** Visits the list with `changes` to its query string, filtered by `next`, as `listParams` builds it. */
+    const visit = (changes: Params, next = filters, defaults = false) => {
+        const state = listParams(changes, next, defaults);
         if (embedded)
             router.get(withoutNamespace(embedded.namespace), namespaced(embedded.namespace, state), visitOptions);
         else router.get(base, state, visitOptions);
@@ -387,6 +409,11 @@ export function DataTable({
 
     const narrowed = !!query.search || Object.keys(filters).length > 0;
     const visibleColumns = table.getVisibleLeafColumns().length;
+    // The export holds every record that the list's search, filters, tab and sort select, rather than its page.
+    const exportUrl =
+        resource.table.exportable && !embedded
+            ? `${base}/export?${queryString(listParams({ page: undefined, per_page: undefined }))}`
+            : undefined;
 
     return (
         <div className="flex flex-col gap-4">
@@ -422,8 +449,16 @@ export function DataTable({
                     onChange={changeFilter}
                     onReset={reset}
                 />
+                {exportUrl && (
+                    // A plain link: the browser saves the file and stays on the list, or follows the redirect
+                    // back to it with a toast when the export is refused.
+                    <Button variant="outline" className="ml-auto" nativeButton={false} render={<a href={exportUrl} />}>
+                        <DownloadIcon />
+                        {t('table.export')}
+                    </Button>
+                )}
                 <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto" />}>
+                    <DropdownMenuTrigger render={<Button variant="outline" className={cn(!exportUrl && 'ml-auto')} />}>
                         <Columns3Icon />
                         {t('table.columns')}
                     </DropdownMenuTrigger>

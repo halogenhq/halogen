@@ -1,1 +1,0 @@
-import{Kt as e}from"./action-trigger-eq8YnRqC.js";import{s as t}from"./DialogTitle-CJsNH-it.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

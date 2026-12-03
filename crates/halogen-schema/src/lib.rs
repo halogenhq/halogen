@@ -252,6 +252,10 @@ pub struct Table {
     /// search input.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub searchable: bool,
+    /// Whether the list offers its records as a CSV file, as its search, filters, tab and sort
+    /// select them.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub exportable: bool,
     /// The page sizes that the per-page selector offers, the only ones a request may ask for.
     #[serde(default)]
     pub pagination_page_options: Vec<u64>,
@@ -457,6 +461,7 @@ mod tests {
                 }),
                 create_another: true,
                 searchable: true,
+                exportable: true,
                 pagination_page_options: vec![10, 25, 50],
                 default_pagination_page_option: 25,
                 max_selectable_records: 1000,
