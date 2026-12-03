@@ -1,5 +1,6 @@
 //! Form fields, one module per field type.
 
+pub(super) mod builder;
 pub(super) mod checkbox;
 pub(super) mod checkbox_list;
 pub(super) mod color_picker;
