@@ -93,6 +93,7 @@ impl PostResource {
             Select::relationship(Post::user_id, User::name)
                 .label("Author")
                 .required()
+                .default_for(|user: &User| user.id)
                 .hidden_on(Operation::Edit),
             TextInput::new(Post::title).required().max_length(255).autofocus(),
             Grid::new().columns(two_from_md()).schema((

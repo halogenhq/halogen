@@ -188,7 +188,7 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `enum_options` | Post `stage`, Staff `role` | |
 | `boolean` | Meetup `paid` ("Entry") | |
 | `options_from` | Post `subcategory_id`, from `category_id` | A subcategory is a child of the chosen category. |
-| `Select::relationship`, `hidden_on(Operation::Edit)` | Post `user_id` ("Author") | The author is set once. |
+| `Select::relationship`, `hidden_on(Operation::Edit)`, `default_for` | Post `user_id` ("Author") | The author is set once, and a new post starts with its writer as the author. |
 | `modify_query`, `searchable_columns`, `option_label`, `editable_by` | Post `reviewer_id` | Verified staff only, found by name or email, shown with their email; editors choose. |
 | `preload`, `ignore_record` | Category `parent_id` | Few categories; none is its own parent. |
 | `preload`, `option_label` | Meetup `venue_id` | Few venues, named with their city. |
