@@ -264,6 +264,12 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
         .await
         .assert_halogen()
         .has_count("widget:pending-comments.records.data", 1);
+    // Nor is the page's own `page`.
+    reload(&app, &moderator, "page=2", "widget:pending-comments")
+        .await
+        .assert_halogen()
+        .equals("widget:pending-comments.records.current_page", 1)
+        .has_count("widget:pending-comments.records.data", 10);
     Ok(())
 }
 
