@@ -100,7 +100,15 @@ export function FormRenderer({
     recordKey,
     files,
 }: Props) {
-    const context = { store, resourceUrl, optionLabels, entryUrls, columns: grid.gridColumns(columns), recordKey, files };
+    const context = {
+        store,
+        resourceUrl,
+        optionLabels,
+        entryUrls,
+        columns: grid.gridColumns(columns),
+        recordKey,
+        files,
+    };
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, store.processing, store.errors);
     useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
