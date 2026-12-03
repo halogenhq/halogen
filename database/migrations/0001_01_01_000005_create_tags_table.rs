@@ -5,6 +5,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("tags", |table| {
             table.id();
             table.string("name").unique();
+            table.string("handle").unique();
             table.timestamps();
         })
         .await
