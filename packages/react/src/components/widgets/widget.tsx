@@ -1,6 +1,6 @@
 import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
 import { cn } from 'cn';
-import { lazy, type ReactNode, Suspense } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect } from 'react';
 import * as grid from '@/components/fields/grid';
 import { HostComponent } from '@/components/host-component';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { TableWidget } from '@/components/widgets/table';
 import { useTranslator } from '@/lib/i18n';
+import { isWriting, useIsWriting } from '@/lib/writes';
 import type { Breakpoints, Chart, RelationManagerTable, StatsOverview, Widget } from '@/types';
 
 // Loaded on first use, since Recharts brings its weight to its chunk.
@@ -88,9 +89,17 @@ function WidgetCard({ widget }: { widget: Widget }) {
     );
 }
 
-/** Reloads the widget's data every `interval` milliseconds, and nothing else of the page. */
+/**
+ * Reloads the widget's data every `interval` milliseconds, and nothing else of the page. It pauses while a save is in
+ * flight, which would otherwise race it for the save's toast (see `lib/writes`), and skips a tick that a save beat.
+ */
 function Poll({ prop, interval }: { prop: string; interval: number }) {
-    usePoll(interval, { only: [prop] });
+    const poll = usePoll(interval, { only: [prop], onBefore: () => !isWriting() }, { autoStart: false });
+    const writing = useIsWriting();
+    useEffect(() => {
+        if (writing) poll.stop();
+        else poll.start();
+    }, [writing]);
     return null;
 }
 
