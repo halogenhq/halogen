@@ -7,6 +7,7 @@ pub(super) mod date_time_picker;
 pub(super) mod file_upload;
 pub(super) mod hidden;
 pub(super) mod key_value;
+pub(super) mod markdown_editor;
 pub(super) mod radio;
 pub(super) mod relation;
 pub(super) mod rich_editor;

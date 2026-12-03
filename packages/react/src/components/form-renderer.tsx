@@ -87,6 +87,10 @@ const settled: FieldState = { hidden: false, required: false, disabled: false };
 const RichEditorField = lazy(() =>
     import('@/components/fields/rich-editor').then((module) => ({ default: module.RichEditorField })),
 );
+// Loaded on first use, with marked and DOMPurify for its preview.
+const MarkdownEditorField = lazy(() =>
+    import('@/components/fields/markdown-editor').then((module) => ({ default: module.MarkdownEditorField })),
+);
 
 /**
  * Renders the store's form. Each field shows its value in the store and writes it back, and the store evaluates the
@@ -373,6 +377,12 @@ function BuiltinField({
                     />
                 </Suspense>
             );
+        case 'MarkdownEditor':
+            return (
+                <Suspense fallback={<EditorPlaceholder />}>
+                    <MarkdownEditorField component={component} {...props} />
+                </Suspense>
+            );
         default:
             return unreachable(component);
     }
@@ -395,6 +405,7 @@ function showsReadOnly(component: FieldComponent) {
         case 'KeyValue':
         case 'FileUpload':
         case 'RichEditor':
+        case 'MarkdownEditor':
             return true;
         default:
             return false;

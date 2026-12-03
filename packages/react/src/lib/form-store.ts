@@ -378,6 +378,8 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
         case 'RichEditor':
             if (component.json) return typeof json === 'object' && json !== null && !Array.isArray(json) ? json : null;
             return typeof json === 'string' && json !== '' ? json : component.nullable ? null : '';
+        case 'MarkdownEditor':
+            return typeof value === 'string' && value !== '' ? value : component.nullable ? null : '';
         case 'Hidden':
             return json;
         default:

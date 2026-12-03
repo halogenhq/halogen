@@ -118,6 +118,8 @@ fn generate() -> String {
         FileUpload,
         RichEditor,
         RichEditorTool,
+        MarkdownEditor,
+        MarkdownEditorTool,
         Table,
         TableTab,
         FiltersLayout,

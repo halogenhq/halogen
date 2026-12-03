@@ -38,6 +38,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     ImageEntry: true,
     RepeatableEntry: true,
     RichEditor: true,
+    MarkdownEditor: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {

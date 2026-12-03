@@ -46,6 +46,7 @@ page.on('pageerror', (error) => errors.push(error.message));
 
 const title = `Rich night ${Date.now().toString(36)}`;
 const editor = () => page.getByRole('textbox', { name: 'Description' });
+const toolbar = () => page.getByRole('toolbar', { name: 'Formatting of Description' });
 
 try {
     await page.goto(`${base}/admin/login`);
@@ -61,7 +62,7 @@ try {
     // The toolbar formats what the user types next, and is one tab stop that the arrow keys move along.
     await editor().click();
     await page.keyboard.type('Welcome ');
-    const bold = page.getByRole('button', { name: 'Bold', exact: true });
+    const bold = toolbar().getByRole('button', { name: 'Bold', exact: true });
     await bold.click();
     check((await bold.getAttribute('aria-pressed')) === 'true', 'the bold button is pressed once bold is on');
     await page.keyboard.type('everyone');
@@ -77,7 +78,7 @@ try {
     await page.keyboard.down('Shift');
     for (let i = 0; i < 'everyone'.length; i++) await page.keyboard.press('ArrowLeft');
     await page.keyboard.up('Shift');
-    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    await toolbar().getByRole('button', { name: 'Link', exact: true }).click();
     await page.getByLabel('Link address').fill('https://halogen.test/meetups');
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
     check(

@@ -65,6 +65,7 @@ mod image_column;
 mod image_entry;
 mod key_value;
 mod key_value_entry;
+mod markdown_editor;
 mod panel_user;
 mod radio;
 mod repeatable_entry;
@@ -103,6 +104,7 @@ pub use image_column::ImageColumn;
 pub use image_entry::ImageEntry;
 pub use key_value::KeyValue;
 pub use key_value_entry::KeyValueEntry;
+pub use markdown_editor::{MarkdownEditor, MarkdownEditorTool};
 pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use repeatable_entry::RepeatableEntry;
@@ -161,6 +163,7 @@ pub enum BuiltinComponent {
     ImageEntry(ImageEntry),
     RepeatableEntry(RepeatableEntry),
     RichEditor(RichEditor),
+    MarkdownEditor(MarkdownEditor),
 }
 
 impl From<BuiltinComponent> for Component {

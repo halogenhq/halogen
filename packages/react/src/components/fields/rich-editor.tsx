@@ -36,13 +36,13 @@ import {
     Undo2Icon,
     type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { EditorToolbar, ToolButton, type ToolbarButtonProps } from '@/components/fields/editor-toolbar';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { toggleVariants } from '@/components/ui/toggle';
 import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator, type MessageKey } from '@/lib/i18n';
 import { proseClass } from '@/lib/prose';
@@ -373,10 +373,7 @@ export function RichEditorField(props: Props) {
     );
 }
 
-/**
- * The toolbar: one tab stop, the button last focused, whose neighbours the arrow keys, Home and End reach. A button is
- * pressed while its format is on where the cursor is.
- */
+/** The toolbar of `groups`, whose buttons are pressed while their format is on where the cursor is. */
 function Toolbar({
     editor,
     groups,
@@ -389,7 +386,6 @@ function Toolbar({
     onAttach: () => void;
 }) {
     const t = useTranslator();
-    const [current, setCurrent] = useState(0);
     const state = useEditorState({
         editor,
         selector: ({ editor }) => ({
@@ -401,121 +397,48 @@ function Toolbar({
             canRedo: editor.can().redo(),
         }),
     });
-    const stop = Math.min(current, groups.flat().length - 1);
 
-    const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-        const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-tool]'));
-        const from = buttons.indexOf(document.activeElement as HTMLButtonElement);
-        const forward = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
-        const to = {
-            ArrowRight: from + forward,
-            ArrowLeft: from - forward,
-            Home: 0,
-            End: buttons.length - 1,
-        }[event.key];
-        if (to === undefined || from === -1) return;
-        event.preventDefault();
-        buttons[(to + buttons.length) % buttons.length]?.focus();
-    };
-
-    let index = -1;
     return (
-        <div
-            role="toolbar"
-            aria-label={label}
-            onKeyDown={onKeyDown}
-            className="flex flex-wrap items-center gap-1 border-b border-input p-1"
-        >
-            {groups.map((group, groupIndex) => (
-                <div key={groupIndex} className="flex items-center gap-0.5 not-first:border-s not-first:ps-1">
-                    {group.map((tool) => {
-                        index += 1;
-                        const position = index;
-                        const shared = {
-                            'data-tool': tool,
-                            tabIndex: position === stop ? 0 : -1,
-                            onFocus: () => setCurrent(position),
-                            className: toggleVariants({ size: 'sm' }),
-                        };
-                        if (tool === 'link') {
-                            return <LinkTool key={tool} editor={editor} active={!!state?.link} button={shared} />;
-                        }
-                        if (tool === 'attachFiles') {
-                            return (
-                                <ToolButton
-                                    key={tool}
-                                    {...shared}
-                                    label={t('forms.fields.editor.attach_files')}
-                                    onClick={onAttach}
-                                >
-                                    <ImagePlusIcon aria-hidden="true" />
-                                </ToolButton>
-                            );
-                        }
-                        const { icon: ToolIcon, label: toolLabel, run, isActive } = tools[tool];
-                        const unavailable =
-                            (tool === 'undo' && !state?.canUndo) || (tool === 'redo' && !state?.canRedo);
-                        return (
-                            <ToolButton
-                                key={tool}
-                                {...shared}
-                                label={t(toolLabel)}
-                                pressed={isActive ? !!state?.active[tool] : undefined}
-                                unavailable={unavailable}
-                                onClick={() => run?.(editor)}
-                            >
-                                <ToolIcon aria-hidden="true" />
-                            </ToolButton>
-                        );
-                    })}
-                </div>
-            ))}
-        </div>
-    );
-}
-
-type ButtonProps = {
-    'data-tool': string;
-    tabIndex: number;
-    onFocus: () => void;
-    className: string;
-};
-
-/** A button of the toolbar. One that is unavailable, such as undo with nothing to undo, stays focusable. */
-function ToolButton({
-    label,
-    pressed,
-    unavailable,
-    onClick,
-    children,
-    ...button
-}: ButtonProps & {
-    label: string;
-    pressed?: boolean;
-    unavailable?: boolean;
-    onClick: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <button
-            type="button"
-            {...button}
-            className={cn(button.className, 'aria-disabled:opacity-50')}
-            aria-label={label}
-            title={label}
-            aria-pressed={pressed}
-            aria-disabled={unavailable || undefined}
-            // Keeps the editor's selection, which a click on the button would otherwise move focus away from.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={unavailable ? undefined : onClick}
-        >
-            {children}
-        </button>
+        <EditorToolbar
+            groups={groups}
+            label={label}
+            renderTool={(tool, button) => {
+                if (tool === 'link') {
+                    return <LinkTool key={tool} editor={editor} active={!!state?.link} button={button} />;
+                }
+                if (tool === 'attachFiles') {
+                    return (
+                        <ToolButton
+                            key={tool}
+                            {...button}
+                            label={t('forms.fields.editor.attach_files')}
+                            onClick={onAttach}
+                        >
+                            <ImagePlusIcon aria-hidden="true" />
+                        </ToolButton>
+                    );
+                }
+                const { icon: ToolIcon, label: toolLabel, run, isActive } = tools[tool];
+                const unavailable = (tool === 'undo' && !state?.canUndo) || (tool === 'redo' && !state?.canRedo);
+                return (
+                    <ToolButton
+                        key={tool}
+                        {...button}
+                        label={t(toolLabel)}
+                        pressed={isActive ? !!state?.active[tool] : undefined}
+                        unavailable={unavailable}
+                        onClick={() => run?.(editor)}
+                    >
+                        <ToolIcon aria-hidden="true" />
+                    </ToolButton>
+                );
+            }}
+        />
     );
 }
 
 /** The link button, which opens a popover that sets the selection's link, or removes it. */
-function LinkTool({ editor, active, button }: { editor: Editor; active: boolean; button: ButtonProps }) {
+function LinkTool({ editor, active, button }: { editor: Editor; active: boolean; button: ToolbarButtonProps }) {
     const t = useTranslator();
     const [open, setOpen] = useState(false);
     const [href, setHref] = useState('');
