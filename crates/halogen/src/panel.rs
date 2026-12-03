@@ -18,6 +18,9 @@ use crate::schema::{self, ActionItem};
 
 const ASSETS: Embedded = laravel::embed!("dist");
 
+/// The panel's own paths, which a resource's routes would collide with.
+const RESERVED_SLUGS: [&str; 3] = ["login", "logout", "uploads"];
+
 /// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
 pub struct Panel<U> {
     pub(crate) path: &'static str,
@@ -207,10 +210,16 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// label, or the label of a form field or entry, a column, a filter or an action. Assistive
     /// technology names a control by its label, so a control without one can't be told apart. And
     /// when a relationship select of an action's modal has none of the same column and title in the
-    /// form, whose records it chooses among.
+    /// form, whose records it chooses among. And when its slug is another resource's, or one of the
+    /// panel's own paths (`login`, `logout`, `uploads`), whose routes would shadow it.
     pub fn resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
         let schema = resource.schema();
         let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
+        let slug = resource.slug();
+        assert!(
+            !RESERVED_SLUGS.contains(&slug) && self.resources.iter().all(|other| other.slug() != slug),
+            "{name}'s slug `{slug}` is taken: give it another with `#[halogen::resource(slug = \"..\")]`"
+        );
         let unlabeled = unlabeled(&schema);
         if !unlabeled.is_empty() {
             panic!(
