@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod pages;
 pub mod relation_managers;
 pub mod resources;
 
@@ -60,4 +61,5 @@ pub fn panel() -> Panel<User> {
         .resource(resources::MeetupResource::new())
         .resource(resources::CommentResource::new())
         .resource(resources::TagResource::new())
+        .page::<pages::ProfilePage>()
 }
