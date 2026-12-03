@@ -7,9 +7,9 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::resources::PostResource;
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Post, PostPolicy, Stage, User};
 
-/// Publishes a draft, at once or at the time its modal sets, and tells its author in their
+/// Publishes a post, at once or at the time its modal sets, and tells its author in their
 /// notifications.
 #[derive(Action)]
 pub struct Publish;
@@ -39,7 +39,11 @@ impl Action<PostResource> for Publish {
 
     async fn handle(post: &mut Post, _user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
         let published_at = input.published_at.unwrap_or_else(Timestamp::now);
-        post.update().published(true).published_at(published_at).await?;
+        post.update()
+            .stage(Stage::Ready)
+            .published(true)
+            .published_at(published_at)
+            .await?;
         let url = ResourcePage::View(&post.id).url::<User>("posts")?;
         // Stored in the action's transaction, so a publish that rolls back notifies nobody.
         let author = User::find_or_fail(post.user_id).await?;

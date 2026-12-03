@@ -3,7 +3,7 @@ use laravel::auth::Access;
 use laravel::time::Timestamp;
 
 use crate::admin::resources::PostResource;
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Post, PostPolicy, Stage, User};
 
 /// Publishes the selected drafts at once, at most ten times a minute. A post that is already
 /// published, or that the user may not publish, is skipped.
@@ -28,6 +28,10 @@ impl BulkAction<PostResource> for PublishSelected {
     }
 
     async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
-        post.update().published(true).published_at(Timestamp::now()).await
+        post.update()
+            .stage(Stage::Ready)
+            .published(true)
+            .published_at(Timestamp::now())
+            .await
     }
 }

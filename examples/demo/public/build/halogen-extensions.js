@@ -6,8 +6,22 @@
 import { lazy } from 'react';
 import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/react/registry';
 
+const location = () => import('./halogen/location.js');
+
 registerHalogenComponent(
     'MapPicker',
     lazy(() => import('./halogen/map-picker.js')),
 );
-registerHalogenPage('Reports', () => import('./halogen/reports.js'));
+registerHalogenComponent(
+    'LocationColumn',
+    lazy(() => location().then((module) => ({ default: module.LocationColumn }))),
+);
+registerHalogenComponent(
+    'LocationEntry',
+    lazy(() => location().then((module) => ({ default: module.LocationEntry }))),
+);
+registerHalogenComponent(
+    'NextMeetup',
+    lazy(() => import('./halogen/next-meetup.js')),
+);
+registerHalogenPage('Calendar', () => import('./halogen/calendar.js'));

@@ -1,28 +1,22 @@
 use halogen::Dashboard;
-use halogen::form::{DatePicker, Form, Grid, Select, Toggle};
+use halogen::form::{DatePicker, Form};
 use halogen::widgets::Widgets;
-use laravel::time::{ToSpan, civil};
+use laravel::time::civil;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::resources::STATUSES;
-use crate::admin::widgets::{Activity, LatestPosts, PostCosts, PostsOverview};
-use crate::models::{PostPolicy, User};
+use crate::admin::widgets::{
+    AudienceOverview, NewSubscribers, NextMeetup, PendingComments, PostsByCategory, WriterFees,
+};
+use crate::models::{CommentPolicy, PostPolicy, SubscriberPolicy, User};
 
-/// What the dashboard's widgets read, from the query string, as `filters[status]=draft`.
+/// What the dashboard's widgets read, from the query string, as `filters[from]=2026-11-01`.
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct DashboardFilters {
-    /// The status of the posts that the overview counts and the latest posts list: any, unless set.
-    pub status: Option<String>,
-    /// The first day of the activity chart: 30 days ago, unless set.
+    /// The first day the charts count from: 30 days ago, unless set.
     pub from: Option<civil::Date>,
-    /// Whether the latest posts list only those that are published, which the query string carries
-    /// as `filters[published_only]=true`.
-    #[serde(default)]
-    pub published_only: bool,
 }
 
-/// The panel's home page: an overview of the posts that the user may list, their activity, and the
-/// latest of them; and for admins, what they cost.
+/// The panel's home page: the editor-in-chief's morning.
 pub struct AdminDashboard;
 
 impl Dashboard for AdminDashboard {
@@ -30,18 +24,16 @@ impl Dashboard for AdminDashboard {
     type Filters = DashboardFilters;
 
     fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
-        form.components((Grid::new().columns(2).schema((
-            Select::new(DashboardFilters::status).options(STATUSES),
-            DatePicker::new(DashboardFilters::from).label("Activity from"),
-            Toggle::new(DashboardFilters::published_only).label("Published posts only"),
-        )),))
+        form.components((DatePicker::new(DashboardFilters::from).label("From"),))
     }
 
     fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
         widgets
-            .add_with::<PostsOverview>(|widget| widget.cache(1.minute(), 5.minutes()))
-            .add::<Activity>()
-            .add_with::<PostCosts>(|widget| widget.can_view(PostPolicy::view_cost))
-            .add::<LatestPosts>()
+            .add_with::<AudienceOverview>(|widget| widget.can_view(SubscriberPolicy::view_any).column_span_full())
+            .add_with::<WriterFees>(|widget| widget.can_view(PostPolicy::view_fee))
+            .add_with::<NewSubscribers>(|widget| widget.can_view(SubscriberPolicy::view_any))
+            .add::<PostsByCategory>()
+            .add_with::<PendingComments>(|widget| widget.can_view(CommentPolicy::view_any))
+            .add::<NextMeetup>()
     }
 }
