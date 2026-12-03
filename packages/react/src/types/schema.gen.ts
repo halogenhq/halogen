@@ -3080,6 +3080,11 @@ createAnother?: boolean,
  */
 searchable?: boolean,
 /**
+ * Whether the list offers its records as a CSV file, as its search, filters, tab and sort
+ * select them.
+ */
+exportable?: boolean,
+/**
  * The page sizes that the per-page selector offers, the only ones a request may ask for.
  */
 paginationPageOptions: Array<number>,

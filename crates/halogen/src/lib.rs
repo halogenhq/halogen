@@ -8,6 +8,7 @@ mod dashboard;
 mod database_notifications;
 pub mod entries;
 pub mod events;
+pub mod export;
 pub mod form;
 mod http;
 mod i18n;
