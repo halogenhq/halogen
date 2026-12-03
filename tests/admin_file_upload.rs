@@ -299,3 +299,21 @@ async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Resu
     app.get(&url).await.assert_not_found();
     Ok(())
 }
+
+#[laravel::test]
+async fn an_editor_who_may_not_view_the_post_gets_no_private_preview(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let ghost = create!(User::factory() { email: "ghost@ghostwriter.test" }).await?;
+    local.put("covers/private.png", "pixels").await?;
+    let post = create!(Post::factory() { user: &ghost, title: "Covered", cover: "covers/private.png" }).await?;
+
+    let edit = app
+        .halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&ghost)
+        .await
+        .assert_halogen();
+    edit.equals("record.cover", "covers/private.png")
+        .equals("fileUrls", json!({}));
+    Ok(())
+}
