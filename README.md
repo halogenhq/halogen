@@ -17,7 +17,7 @@ Staff are users with a `role`. Every staff member is a persona of the magazine, 
 | `Moderator` | Community managers | Comments, meetups, venues and subscribers. They write no posts and have no staff list. They edit a meetup's logistics but not its agenda, which is the editors' programme. |
 | `Viewer` | Board members, analysts | Read everything but subscribers; write nothing. |
 
-Nobody deletes themselves, a published post must be unpublished before it is deleted, and a confirmed agenda slot can't be removed, only rescheduled.
+Nobody deletes themselves, a published post must be unpublished before it is deleted, and a confirmed agenda slot can't be removed, only rescheduled, so neither can its meetup. Who may publish a post or choose its reviewer is checked in the post's model hooks, so a form, an action and a relation manager are held to the same rule.
 
 The panel, "The Forge", opens on the dashboard, then:
 
@@ -148,7 +148,7 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `view = true` without an infolist | Staff | A colleague's profile is the read-only form. |
 | `version = Post::lock_version` | Posts | Writer and editor co-edit a post; a counter survives same-second saves. |
 | `updated_at` version token (the default) | Staff and the rest | The default needs no column. |
-| `database_transactions = false` | Subscribers | `after_create` sends the double opt-in mail, which must not wait on a transaction. |
+| `database_transactions = false` | Subscribers | `after_create` sends the double opt-in mail, which must not wait on a transaction. Its signed link (`ValidateSignature`) confirms the subscription once. |
 | `query` | Posts, Staff | Authors and contributors reach only their own posts and their own staff record. |
 | `navigation_badge` | Comments | The count of pending comments, `Color::Warning`. |
 | `before_create` | Posts | A writer holds at most 20 drafts. |
@@ -200,7 +200,7 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `Radio::enum_options`, `descriptions`, `inline`, `default` | Post `visibility` | Three choices, each explained. |
 | `Radio::options` | Subscriber `locale` | Two languages. |
 | `Radio::boolean` | Post `comments_enabled` | |
-| `Toggle`, `on_icon`, `off_icon`, `on_color` | Post `published` | |
+| `Toggle`, `on_icon`, `off_icon`, `on_color`, `editable_by` | Post `published` and `published_at`, `editable_by(PostPolicy::publish_posts)` | A contributor sees whether and when their post is out; an editor publishes it. |
 | `Toggle::inline`, `default` | Meetup `online`, `inline(false)`, `default(false)` | Its conditions read the default on the create page. |
 | `Checkbox`, `visible_to` | Post `featured`, `visible_to(PostPolicy::feature)` | Editors feature. |
 | `Checkbox::accepted` | Post `cover_licensed`, `visible_when(field(Post::cover).filled())` | Nobody uploads a cover without the rights to it. |
@@ -367,7 +367,7 @@ Every row names one place and why it belongs there. This is the living copy of t
 | Feature | Place | Why there |
 |---|---|---|
 | Has-many manager, default `CreateAction`, `EditAction`, `DeleteAction`, `icon` | Staff → Posts | A writer's work, created as theirs. |
-| `foreign_key`, `label`, `AssociateAction`, `DissociateAction` | Staff → Reviews (`reviewed_posts`) | Assign and release reviews. |
+| `foreign_key`, `label`, `AssociateAction`, `DissociateAction` | Staff → Reviews (`reviewed_posts`) | An editor assigns and releases reviews. |
 | Belongs-to-many manager, `CreateAction`, `AttachAction`, `EditAction`, `DetachAction` | Post → Tags | |
 | `RelationManager::eager` | Venue → Meetups | A venue's page is about its meetups. |
 | Read-only managers on the View page | Staff, Venues | |
@@ -377,7 +377,7 @@ Every row names one place and why it belongs there. This is the living copy of t
 | Feature | Place | Why there |
 |---|---|---|
 | `#[halogen::page]`: `components`, `mount`, `submit`, `header_actions`, `policy`, `navigation_group` | `SettingsPage` (the `Setting` row) | A singular resource: the publication's settings. |
-| `CustomPage`, typed `Props` exported with ts-rs | `CalendarPage` ("Calendar") | The month's scheduled posts and meetups need a calendar that no schema page renders. |
+| `CustomPage`, typed `Props` exported with ts-rs | `CalendarPage` ("Calendar") | The month's published and scheduled posts, in the Posts resource's scope, and its meetups need a calendar that no schema page renders. |
 | `asset_module` with `registerHalogenComponent` and `registerHalogenPage` | `public/build/halogen-extensions.js` | Registers `MapPicker`, `LocationColumn`, `LocationEntry`, the dashboard's `NextMeetup` and `Calendar`. |
 | `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan`, `BulkActionRan`, `#[listener(at_dispatch)]` | `src/listeners.rs` → `AuditEntry` | The magazine keeps an audit log that commits with each write. |
 | `halogen::events::{ACTOR, PANEL}` in a job | `ReindexPost`, dispatched by `after_save` | The site's search index learns who saved. |
@@ -390,10 +390,10 @@ Every row names one place and why it belongs there. This is the living copy of t
 | Feature | Place | Why there |
 |---|---|---|
 | `StatsOverviewWidget`, `.eager()` | Dashboard: subscribers with their 30-day trend, pending comments, upcoming meetups | The editor-in-chief's morning. |
-| `Stat::sum(Post::fee)`, `.can_view(..)` | Dashboard, "Writer fees this month", admins only | Pay is private. |
+| `Stat::sum(Post::fee)`, `Stat::money`, `.can_view(..)` | Dashboard, "Writer fees this month": the fees and the highest fee in VND, admins only | Pay is private; a month before any fee shows ₫0. |
 | `ChartWidget` line, `Trend::count(..).per(Interval::Day).last(30)`, `.cache(..)` | Dashboard: new subscribers per day | The count is expensive and changes slowly. |
 | Doughnut chart | Dashboard: published posts by section | |
-| `TableWidget` (`pending-comments[page]`), `.poll(..)` | Dashboard: pending comments, in the moderation queue's table | New comments arrive while the moderators work. |
+| `TableWidget` (`pending-comments[page]`), `filter`, `default_sort`, `.poll(..)` | Dashboard: pending comments, newest first, in the moderation queue's table | New comments arrive while the moderators work. |
 | Dashboard filters (typed `Input`), `after_or_equal` | Dashboard: From and To, which the new subscribers' chart counts | A Category filter waits on relationship selects in dashboard filters (roadmap Backlog). |
 | `CustomWidget` | Dashboard: the next meetup, with its venue's map | Reuses the map component. |
 | `header_widgets` with a bar chart | Posts index: posts published per week | |
@@ -456,7 +456,7 @@ These have no honest place in the domain. Each is decided:
 
 - **Sibling rules whose placed sibling shares their code path:** `gt`, `gte` and `lt` (beside `lte`), `before` (beside `after`, `after_or_equal` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::color` (beside `colors`), `format_state` (beside `dehydrate_state`). Crate unit tests cover their rules and schema; README documents them.
 - **Rules no field of a magazine needs:** `declined`, `same`, `prohibited`, `prohibits`, `hex_color` (the `ColorPicker` validates its own value) and `uuid`. Crate unit tests and README.
-- **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers). README and crate tests.
+- **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), and `TableWidget::per_page` (the moderation queue keeps the comments table's own size). README and crate tests.
 - **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them.
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
 - **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and README.
