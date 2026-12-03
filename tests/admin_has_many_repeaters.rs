@@ -2,7 +2,7 @@
 //! meetup's save writes in order, each authorized by `AgendaItemPolicy`, inside the save's
 //! transaction.
 
-use app::admin::resources::MeetupResource;
+use app::admin::resources::{AgendaItemResource, MeetupResource};
 use app::models::{AgendaItem, Meetup, User};
 use halogen::Status;
 use halogen::events::{FieldChange, RecordUpdated};
@@ -370,5 +370,124 @@ async fn more_records_than_the_repeater_processes_are_a_413(app: Application) ->
         .assert_status(413)
         .assert_json_path("message", "The `agenda_items` field processes at most 500 items.");
     assert_eq!(Meetup::query().count().await?, 0);
+    Ok(())
+}
+
+/// The version of the meetup that the edit page shows.
+async fn version_on_edit(app: &Application, user: &User, meetup: &Meetup) -> Value {
+    let page = app
+        .halogen()
+        .edit::<MeetupResource>(meetup.id)
+        .acting_as(user)
+        .await
+        .assert_halogen();
+    page.prop("record.version")
+        .cloned()
+        .expect("the edit page's record has a version")
+}
+
+/// A save from the edit page opened at `version`, which changes the doors' slot, keeps the talks'
+/// as it was opened, and leaves any other slot out.
+async fn stale_save(
+    app: &Application,
+    user: &User,
+    meetup: &Meetup,
+    version: &Value,
+    (doors, talks): (i64, i64),
+) -> TestResponse {
+    let edit = format!("/admin/meetups/{}/edit", meetup.id);
+    let mut body = input(
+        "RustConf",
+        json!([
+            { "id": doors, "title": "Doors open", "minutes": 30 },
+            { "id": talks, "title": "Talks", "minutes": 90 },
+        ]),
+    );
+    body["version"] = version.clone();
+    app.halogen()
+        .update_raw::<MeetupResource>(meetup.id, body)
+        .acting_as(user)
+        .from(&edit)
+        .follow_redirects()
+        .await
+}
+
+#[laravel::test]
+async fn a_save_conflicts_with_a_record_that_changed_since_the_page_opened(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let saved = meetup("RustConf", &[("Doors open", Some(15)), ("Talks", Some(90))]).await?;
+    let keys = (key_of(&saved, "Doors open").await?, key_of(&saved, "Talks").await?);
+    let opened = version_on_edit(&app, &admin, &saved).await;
+
+    // The talks' slot changes through its own resource, which leaves the meetup as it was.
+    app.halogen()
+        .update_raw::<AgendaItemResource>(keys.1, json!({ "title": "Talks", "minutes": 120 }))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    let current = version_on_edit(&app, &admin, &saved).await;
+    assert_ne!(current, opened, "the agenda is part of the meetup's version");
+
+    stale_save(&app, &admin, &saved, &opened, keys)
+        .await
+        .assert_halogen()
+        .flash("conflict.version", &current)
+        .flash("conflict.theirs.agenda_items.1.minutes", 120)
+        .missing_flash("toast");
+    assert_eq!(
+        agenda(&saved).await?,
+        ordered(&[("Doors open", 15), ("Talks", 120)]),
+        "the stale save writes nothing"
+    );
+
+    // The save from the current version writes the agenda.
+    stale_save(&app, &admin, &saved, &current, keys)
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Saved.");
+    assert_eq!(agenda(&saved).await?, ordered(&[("Doors open", 30), ("Talks", 90)]));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_save_conflicts_with_a_record_added_or_deleted_since_the_page_opened(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let saved = meetup("RustConf", &[("Doors open", Some(15)), ("Talks", Some(90))]).await?;
+    let keys = (key_of(&saved, "Doors open").await?, key_of(&saved, "Talks").await?);
+
+    // A slot added since the page opened is never deleted as one that the save left out.
+    let opened = version_on_edit(&app, &admin, &saved).await;
+    saved
+        .agenda_items()
+        .create()
+        .title("Raffle")
+        .minutes(Some(10))
+        .position(3)
+        .await?;
+    stale_save(&app, &admin, &saved, &opened, keys)
+        .await
+        .assert_halogen()
+        .flash("conflict.theirs.agenda_items.2.title", "Raffle");
+    assert_eq!(
+        agenda(&saved).await?,
+        ordered(&[("Doors open", 15), ("Talks", 90), ("Raffle", 10)])
+    );
+
+    // A slot deleted since the page opened is never created again from the item that held it.
+    let opened = version_on_edit(&app, &admin, &saved).await;
+    AgendaItem::find_or_fail(keys.1).await?.delete().await?;
+    stale_save(&app, &admin, &saved, &opened, keys)
+        .await
+        .assert_halogen()
+        .flash("conflict.theirs.agenda_items.1.title", "Raffle");
+    assert_eq!(
+        agenda(&saved).await?,
+        [
+            ("Doors open".to_owned(), Some(15), 1),
+            ("Raffle".to_owned(), Some(10), 3)
+        ]
+    );
     Ok(())
 }
