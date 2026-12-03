@@ -5,6 +5,7 @@ use halogen::testing::prelude::*;
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::civil;
 use serde_json::Value;
 
 /// The names of the tags that the post links, by name.
@@ -56,11 +57,12 @@ async fn a_belongs_to_many_select_syncs_the_chosen_records_through_the_join_tabl
     assert_eq!(labels, ["Laravel", "React", "Rust"], "ordered by title");
 
     app.halogen()
-        .store::<PostResource>(json!({
-            "user_id": author.id,
-            "title": "Tagged",
-            "tags": [rust.id.to_string(), react.id],
-        }))
+        .store::<PostResource>(
+            FormData::new()
+                .set(Post::user_id, author.id)
+                .set(Post::title, "Tagged")
+                .set_relationship(Post::tags, [rust.id, react.id]),
+        )
         .acting_as(&author)
         .await
         .assert_redirect_contains("/edit");
@@ -83,27 +85,36 @@ async fn a_belongs_to_many_select_syncs_the_chosen_records_through_the_join_tabl
         );
 
     // A save links exactly the chosen records, and one that leaves the field out keeps them.
-    let update = |input: Value| app.halogen().update::<PostResource>(post.id, input).acting_as(&author);
-    update(json!({ "title": "Tagged", "tags": [laravel.id, rust.id] }))
-        .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+    let update = |input: FormData<Post>| app.halogen().update::<PostResource>(post.id, input).acting_as(&author);
+    let renamed = || FormData::new().set(Post::title, "Renamed");
+    update(
+        FormData::new()
+            .set(Post::title, "Tagged")
+            .set_relationship(Post::tags, [laravel.id, rust.id]),
+    )
+    .await
+    .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(tag_names(&post).await?, ["Laravel", "Rust"]);
-    update(json!({ "title": "Renamed" }))
-        .await
-        .assert_redirect_contains("/edit");
+    update(renamed()).await.assert_redirect_contains("/edit");
     assert_eq!(tag_names(&post).await?, ["Laravel", "Rust"]);
-    update(json!({ "title": "Renamed", "tags": [] }))
+    update(renamed().set_relationship(Post::tags, Vec::<i64>::new()))
         .await
         .assert_redirect_contains("/edit");
     assert!(tag_names(&post).await?.is_empty());
 
-    for tags in [json!([rust.id, 999_999]), json!(["x"]), json!(rust.id), json!([null])] {
-        update(json!({ "title": "Renamed", "tags": tags }))
+    update(renamed().set_relationship(Post::tags, [rust.id, 999_999]))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["tags"]);
+    for tags in [json!(["x"]), json!(rust.id), json!([null])] {
+        app.halogen()
+            .update_raw::<PostResource>(post.id, json!({ "title": "Renamed", "tags": tags }))
+            .acting_as(&author)
             .await
             .assert_unprocessable()
             .assert_invalid(&["tags"]);
     }
-    update(json!({ "title": "Renamed", "tags": [999_999] }))
+    update(renamed().set_relationship(Post::tags, [999_999]))
         .await
         .assert_invalid_messages(&[("tags", "The selected tags is invalid.")]);
     assert!(tag_names(&post).await?.is_empty());
@@ -123,18 +134,23 @@ async fn a_user_who_may_not_list_the_related_records_keeps_the_linked_ones(app: 
         .acting_as(&writer)
         .await
         .assert_forbidden();
-    let update = |tags: Value| {
+    let update = |tags: Vec<i64>| {
         app.halogen()
-            .update::<PostResource>(post.id, json!({ "title": "Mine", "tags": tags }))
+            .update::<PostResource>(
+                post.id,
+                FormData::new()
+                    .set(Post::title, "Mine")
+                    .set_relationship(Post::tags, tags),
+            )
             .acting_as(&writer)
     };
-    update(json!([laravel.id]))
+    update(vec![laravel.id])
         .await
         .assert_unprocessable()
         .assert_invalid(&["tags"]);
-    update(json!([rust.id])).await.assert_redirect_contains("/edit");
+    update(vec![rust.id]).await.assert_redirect_contains("/edit");
     assert_eq!(tag_names(&post).await?, ["Rust"]);
-    update(json!([])).await.assert_redirect_contains("/edit");
+    update(vec![]).await.assert_redirect_contains("/edit");
     assert!(tag_names(&post).await?.is_empty(), "removing a record needs no listing");
     Ok(())
 }
@@ -159,7 +175,12 @@ async fn a_sync_that_fails_rolls_the_write_back(app: Application) -> laravel::Re
     .await?;
 
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": author.id, "title": "Refused", "tags": [laravel.id] }))
+        .store::<PostResource>(
+            FormData::new()
+                .set(Post::user_id, author.id)
+                .set(Post::title, "Refused")
+                .set_relationship(Post::tags, [laravel.id]),
+        )
         .acting_as(&author)
         .from("/admin/posts/create")
         .follow_redirects()
@@ -170,7 +191,12 @@ async fn a_sync_that_fails_rolls_the_write_back(app: Application) -> laravel::Re
         .await;
 
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Changed", "tags": [laravel.id] }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new()
+                .set(Post::title, "Changed")
+                .set_relationship(Post::tags, [laravel.id]),
+        )
         .acting_as(&author)
         .from(&format!("/admin/posts/{}/edit", post.id))
         .follow_redirects()
@@ -212,14 +238,22 @@ async fn a_relationship_checkbox_list_offers_the_related_resources_records(app: 
     assert_eq!(offered, json!([{ "value": anns.id.to_string(), "label": "Ann's" }]));
 
     app.halogen()
-        .store::<TagResource>(json!({ "name": "Mixed", "posts": [anns.id, admins.id] }))
+        .store::<TagResource>(
+            FormData::new()
+                .set(Tag::name, "Mixed")
+                .set_relationship(Tag::posts, [anns.id, admins.id]),
+        )
         .acting_as(&ann)
         .await
         .assert_unprocessable()
         .assert_invalid(&["posts"]);
     app.assert_database_missing("tags", json!({ "name": "Mixed" })).await;
     app.halogen()
-        .store::<TagResource>(json!({ "name": "Both", "posts": [anns.id, admins.id] }))
+        .store::<TagResource>(
+            FormData::new()
+                .set(Tag::name, "Both")
+                .set_relationship(Tag::posts, [anns.id, admins.id]),
+        )
         .acting_as(&admin)
         .await
         .assert_redirect_contains("/edit");
@@ -229,7 +263,12 @@ async fn a_relationship_checkbox_list_offers_the_related_resources_records(app: 
 
     // Ann keeps the admin's post on the tag, which she can't see, when she unchecks her own.
     app.halogen()
-        .update::<TagResource>(both.id, json!({ "name": "Both", "posts": [admins.id] }))
+        .update::<TagResource>(
+            both.id,
+            FormData::new()
+                .set(Tag::name, "Both")
+                .set_relationship(Tag::posts, [admins.id]),
+        )
         .acting_as(&ann)
         .await
         .assert_redirect_contains("/edit");
@@ -256,13 +295,14 @@ async fn a_checkbox_list_writes_several_of_its_options(app: Application) -> lara
     );
     assert_eq!(audiences["default"], json!([]));
 
-    let meetup = json!({ "title": "Rust night", "starts_at": "18:30" });
-    let store = |audiences: Value| {
-        let mut input = meetup.clone();
-        input["audiences"] = audiences;
-        app.halogen().store::<MeetupResource>(input).acting_as(&admin)
-    };
-    store(json!(["beginners", "teams"]))
+    app.halogen()
+        .store::<MeetupResource>(
+            FormData::new()
+                .set(Meetup::title, "Rust night")
+                .set(Meetup::starts_at, civil::time(18, 30, 0, 0))
+                .set(Meetup::audiences, vec![Audience::Beginners, Audience::Teams]),
+        )
+        .acting_as(&admin)
         .await
         .assert_redirect_contains("/edit");
     let saved = Meetup::first_where(Meetup::title.eq("Rust night"))
@@ -270,7 +310,9 @@ async fn a_checkbox_list_writes_several_of_its_options(app: Application) -> lara
         .expect("created");
     assert_eq!(saved.audiences.0, [Audience::Beginners, Audience::Teams]);
     for invalid in [json!(["beginners", "managers"]), json!("beginners")] {
-        store(invalid)
+        app.halogen()
+            .store_raw::<MeetupResource>(json!({ "title": "Rust night", "starts_at": "18:30", "audiences": invalid }))
+            .acting_as(&admin)
             .await
             .assert_unprocessable()
             .assert_invalid(&["audiences"]);

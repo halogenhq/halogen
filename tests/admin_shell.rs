@@ -82,7 +82,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
     // A request that the CSRF check refuses, as one whose session expired is.
     let response = app
         .halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Changed" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Changed"))
         .acting_as(&user)
         .from(&edit)
         .header("sec-fetch-site", "cross-site")
@@ -93,7 +93,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Kept");
 
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Changed" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Changed"))
         .acting_as(&user)
         .from(&edit)
         .header("sec-fetch-site", "cross-site")
@@ -107,7 +107,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
 
     // Outside an Inertia visit, the refusal stays the framework's `419`.
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Changed" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Changed"))
         .acting_as(&user)
         .from(&edit)
         .header("sec-fetch-site", "cross-site")

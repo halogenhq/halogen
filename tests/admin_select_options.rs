@@ -7,6 +7,7 @@ use app::models::{Audience, Category, Meetup, Post, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::civil;
 use serde_json::Value;
 
 #[laravel::test]
@@ -33,13 +34,23 @@ async fn a_relationship_select_offers_what_its_query_finds_labelled_as_it_says(
     // A write may only choose a reviewer that the select offers.
     let post = create!(Post::factory() { user: &editor, title: "Reviewed" }).await?;
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Reviewed", "reviewer_id": unverified.id }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new()
+                .set(Post::title, "Reviewed")
+                .set(Post::reviewer_id, unverified.id),
+        )
         .acting_as(&editor)
         .await
         .assert_unprocessable()
         .assert_invalid(&["reviewer_id"]);
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Reviewed", "reviewer_id": editor.id }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new()
+                .set(Post::title, "Reviewed")
+                .set(Post::reviewer_id, editor.id),
+        )
         .acting_as(&editor)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
@@ -92,13 +103,25 @@ async fn a_category_cant_be_its_own_parent(app: Application) -> laravel::Result<
     assert_eq!(options, json!([{ "value": tech.id.to_string(), "label": "Tech" }]));
 
     app.halogen()
-        .update::<CategoryResource>("news", json!({ "name": "News", "slug": "news", "parent_id": news.id }))
+        .update::<CategoryResource>(
+            "news",
+            FormData::new()
+                .set(Category::name, "News")
+                .set(Category::slug, "news")
+                .set(Category::parent_id, news.id),
+        )
         .acting_as(&user)
         .await
         .assert_unprocessable()
         .assert_invalid(&["parent_id"]);
     app.halogen()
-        .update::<CategoryResource>("news", json!({ "name": "News", "slug": "news", "parent_id": tech.id }))
+        .update::<CategoryResource>(
+            "news",
+            FormData::new()
+                .set(Category::name, "News")
+                .set(Category::slug, "news")
+                .set(Category::parent_id, tech.id),
+        )
         .acting_as(&user)
         .await
         .assert_redirect_to("/admin/categories/news/edit");
@@ -132,7 +155,7 @@ async fn the_meetup_form_groups_limits_and_labels_its_choices(app: Application) 
         for (key, value) in choices.as_object().expect("an object") {
             input[key] = value.clone();
         }
-        app.halogen().store::<MeetupResource>(input).acting_as(&user)
+        app.halogen().store_raw::<MeetupResource>(input).acting_as(&user)
     };
     for (invalid, field) in [
         (json!({ "level": "masterclass" }), "level"),
@@ -144,14 +167,19 @@ async fn the_meetup_form_groups_limits_and_labels_its_choices(app: Application) 
     ] {
         meetup(invalid).await.assert_unprocessable().assert_invalid(&[field]);
     }
-    meetup(json!({
-        "level": "advanced",
-        "languages": ["en", "vi"],
-        "paid": true,
-        "audiences": ["experts"],
-    }))
-    .await
-    .assert_redirect_contains("/edit");
+    app.halogen()
+        .store::<MeetupResource>(
+            FormData::new()
+                .set(Meetup::title, "Rust night")
+                .set(Meetup::starts_at, civil::time(18, 30, 0, 0))
+                .set(Meetup::level, "advanced")
+                .set(Meetup::languages, vec!["en".to_owned(), "vi".to_owned()])
+                .set(Meetup::paid, true)
+                .set(Meetup::audiences, vec![Audience::Experts]),
+        )
+        .acting_as(&user)
+        .await
+        .assert_redirect_contains("/edit");
     let saved = Meetup::first_where(Meetup::title.eq("Rust night"))
         .await?
         .expect("created");

@@ -119,7 +119,12 @@ async fn a_manager_creates_edits_and_deletes_the_owners_posts_and_tags_them(app:
     assert_eq!(tags.as_array().map(Vec::len), Some(2), "{tags}");
 
     posts
-        .store(json!({ "title": "From the manager", "status": "review", "tags": [rust.id] }))
+        .store(
+            FormData::new()
+                .set(Post::title, "From the manager")
+                .set(Post::status, "review")
+                .set_relationship(Post::tags, [rust.id]),
+        )
         .acting_as(&owner)
         .from(&from)
         .follow_redirects()
@@ -143,7 +148,12 @@ async fn a_manager_creates_edits_and_deletes_the_owners_posts_and_tags_them(app:
 
     // Detaching one tag and attaching another goes through the edit modal's tags.
     posts
-        .update(created.id, json!({ "title": "Renamed", "tags": [react.id] }))
+        .update(
+            created.id,
+            FormData::new()
+                .set(Post::title, "Renamed")
+                .set_relationship(Post::tags, [react.id]),
+        )
         .acting_as(&owner)
         .submitted_from(&from)
         .await
@@ -175,7 +185,7 @@ async fn an_owner_the_user_cant_update_is_forbidden(app: Application) -> laravel
 
     posts.page().acting_as(&editor).await.assert_status(403);
     posts
-        .store(json!({ "title": "Sneaky" }))
+        .store(FormData::new().set(Post::title, "Sneaky"))
         .acting_as(&editor)
         .await
         .assert_status(403);
@@ -343,7 +353,7 @@ async fn a_posts_tags_are_attached_and_detached(app: Application) -> laravel::Re
     assert!(Tag::find(rust.id).await?.is_some(), "a detached tag stays");
 
     // A tag created through the manager is attached to the post.
-    tags.store(json!({ "name": "React" }))
+    tags.store(FormData::new().set(Tag::name, "React"))
         .acting_as(&author)
         .submitted_from(&from)
         .await
