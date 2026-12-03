@@ -6,49 +6,19 @@
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core BASE_URL=http://127.0.0.1:8001 \
 //     node examples/demo/e2e/field-behaviour.mjs
 //
-// playwright-core is not a dependency of the repo: install it in a scratch directory. The script
-// uses the Chromium in Playwright's cache unless CHROMIUM names an executable. It creates two
-// categories and saves the first post.
-import { readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+// See `support.mjs` for the browser. It creates two categories named for the run, and saves a seeded syndicated
+// post unchanged.
+import { base, check, checkNoErrors, launch, logIn, run, watch } from './support.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
-const base = process.env.BASE_URL ?? 'http://127.0.0.1:8001';
-
-function chromiumPath() {
-    if (process.env.CHROMIUM) return process.env.CHROMIUM;
-    const cache = join(homedir(), 'Library/Caches/ms-playwright');
-    const dir = readdirSync(cache).find((name) => /^chromium-\d+$/.test(name));
-    if (!dir) throw new Error(`No Chromium in ${cache}; set CHROMIUM`);
-    return process.platform === 'darwin'
-        ? join(cache, dir, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')
-        : join(cache, dir, 'chrome-linux64/chrome');
-}
-
-function check(condition, message) {
-    if (!condition) throw new Error(`Failed: ${message}`);
-    console.log(`ok - ${message}`);
-}
-
-const browser = await chromium.launch({ executablePath: chromiumPath() });
-const page = await browser.newPage();
+const browser = await launch();
 const errors = [];
-page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-page.on('pageerror', (error) => errors.push(error.message));
+const page = watch(await browser.newPage(), errors);
 
 const name = () => page.getByLabel('Name', { exact: true });
 const slug = () => page.getByLabel('Slug', { exact: true });
-const run = Date.now().toString(36);
 
 try {
-    await page.goto(`${base}/admin/login`);
-    await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByLabel('Password').fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL(`${base}/admin`);
+    await logIn(page);
 
     // The slug follows the name as the user types it, until the user edits the slug.
     await page.goto(`${base}/admin/categories/create`);
@@ -75,13 +45,19 @@ try {
     await name().fill(`Go Weekly ${run}`);
     check((await slug().inputValue()) === `go-weekly-${run}`, "a stored slug that is the name's follows it");
 
-    // A disabled field shows its hint, and the form never submits it.
-    await page.goto(`${base}/admin/posts`);
+    // A disabled field shows its hint, and the form never submits it: a syndicated post's canonical URL, which
+    // only the posts import sets, in the collapsed "Search engines" section.
+    await page.goto(`${base}/admin/posts?search=accessible-forms-in-practice`);
     const edit = await page.locator('tbody a[href$="/edit"]').first().getAttribute('href');
     await page.goto(`${base}${edit}`);
+    await page.getByRole('button', { name: 'Search engines' }).click();
     const canonical = page.getByLabel('Canonical URL', { exact: true });
     await canonical.waitFor();
     check(await canonical.isDisabled(), 'the canonical URL is disabled');
+    check(
+        (await canonical.inputValue()) === 'https://blog.example.org/accessible-forms-in-practice',
+        'it shows where the post first ran',
+    );
     check((await page.getByText('Set on import').count()) === 1, 'its hint shows beside its label');
     check(
         (await canonical.getAttribute('aria-describedby'))?.includes('canonical_url-hint'),
@@ -93,7 +69,7 @@ try {
     check(!('canonical_url' in body) && 'title' in body, 'a disabled field submits nothing');
     await page.getByText('Saved.').waitFor();
 
-    check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join('; ')}` : ''}`);
+    checkNoErrors(errors);
 } finally {
     await browser.close();
 }
