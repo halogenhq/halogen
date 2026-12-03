@@ -149,6 +149,8 @@ try {
     // A prefetch from an expired session isn't the page the guest returns to after logging in.
     await page.goto(`${base}/admin/posts`);
     await page.locator('tbody tr').first().waitFor();
+    // The sidebar's deferred badges would otherwise answer after the cookies go, with the session's again.
+    await page.waitForLoadState('networkidle');
     await context.clearCookies();
     const guestPrefetch = page.waitForResponse((response) => isPrefetch(response.request()));
     await rowLink(second).hover();
