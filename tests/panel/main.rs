@@ -1,0 +1,16 @@
+//! The Forge's panel itself: its routes, login and assets, the shell, the sidebar, the languages,
+//! the history, the auth pages, the bell, and the misuse that fails at boot.
+
+#[path = "../support/mod.rs"]
+mod support;
+
+mod auth_pages;
+mod boot_check;
+mod history;
+mod i18n;
+mod login;
+mod navigation;
+mod notification_store;
+mod notifications;
+mod routes;
+mod shell;
