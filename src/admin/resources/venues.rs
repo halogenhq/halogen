@@ -1,16 +1,19 @@
-use halogen::Icon;
-use halogen::custom::{CustomColumn, CustomField};
-use halogen::form::{Form, TextInput};
-use halogen::relation_manager::RelationManagers;
-use halogen::table::{Table, TextColumn};
+use halogen::custom::{CustomColumn, CustomEntry, CustomField};
+use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
+use halogen::form::{Fieldset, FileUpload, FileVisibility, Form, KeyValue, TextInput, ToggleButtons};
+use halogen::relation_manager::{RelationManager, RelationManagers};
+use halogen::schema::Alignment;
+use halogen::table::{ImageColumn, Table, TextColumn};
 use halogen::widgets::Widgets;
+use halogen::{HasOptions, Icon};
 
-use crate::admin::components::{LocationColumn, LocationProps, MapPicker, MapPickerProps};
+use crate::admin::components::{LocationColumn, LocationEntry, LocationProps, MapPicker, MapPickerProps};
 use crate::admin::relation_managers::MeetupsRelationManager;
 use crate::admin::widgets::VenueActivity;
-use crate::models::{User, Venue, VenuePolicy};
+use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
 
-/// The places where the magazine holds its meetups.
+/// The places where the magazine holds its meetups, whose View page tells organisers the logistics
+/// of the night.
 #[halogen::resource(
     model = Venue,
     policy = VenuePolicy,
@@ -24,14 +27,53 @@ impl VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.columns(2).components((
             TextInput::new(Venue::name).required().max_length(255),
-            TextInput::new(Venue::address).required().max_length(255),
-            TextInput::new(Venue::city).required().max_length(100),
-            TextInput::new(Venue::country_code)
-                .label("Country")
-                .required()
-                .alpha()
-                .length(2),
-            TextInput::new(Venue::capacity).required().min_value(1),
+            TextInput::new(Venue::capacity).required().min_value(1).suffix("seats"),
+            Fieldset::new("Address").columns(2).column_span_full().schema((
+                TextInput::new(Venue::address)
+                    .required()
+                    .max_length(255)
+                    .column_span_full(),
+                TextInput::new(Venue::city).required().max_length(100),
+                // Vietnamese postcodes are six digits.
+                TextInput::new(Venue::postal_code).integer().length(6),
+                // The Forge runs meetups in three countries.
+                TextInput::new(Venue::country_code)
+                    .label("Country")
+                    .required()
+                    .alpha()
+                    .length(2)
+                    .one_of(["VN", "SG", "TH"])
+                    .helper_text("VN, SG or TH."),
+            )),
+            TextInput::new(Venue::phone).tel().max_length(30),
+            TextInput::new(Venue::website)
+                .url()
+                .prefix_icon(Icon::Globe)
+                .max_length(255),
+            ToggleButtons::new(Venue::amenities)
+                .options(Amenity::options())
+                .icons([
+                    (Amenity::Wifi, Icon::Wifi),
+                    (Amenity::StepFreeAccess, Icon::PersonWheelchair),
+                    (Amenity::Projector, Icon::Projector),
+                    (Amenity::Parking, Icon::Car),
+                ])
+                .multiple()
+                .column_span_full(),
+            KeyValue::new(Venue::details)
+                .key_label("Detail")
+                .value_label("Value")
+                .key_placeholder("Door code")
+                .value_placeholder("2468#")
+                .helper_text("What organisers need on the night: the Wi-Fi, the door code, a contact.")
+                .column_span_full(),
+            // The first photo leads on the website.
+            FileUpload::new(Venue::photos)
+                .image()
+                .disk("public")
+                .directory("venues")
+                .reorderable()
+                .column_span_full(),
             MapPicker::new(
                 Venue::location,
                 MapPickerProps {
@@ -44,8 +86,59 @@ impl VenueResource {
         ))
     }
 
+    fn infolist(infolist: Infolist<Venue>) -> Infolist<Venue> {
+        infolist.columns(2).components((
+            TextEntry::new(Venue::address).inline_label().icon(Icon::MapPin),
+            TextEntry::new(Venue::capacity)
+                .inline_label()
+                .numeric(0)
+                .suffix(" seats")
+                .alignment(Alignment::End),
+            TextEntry::new(Venue::city),
+            TextEntry::new(Venue::phone).placeholder("No phone"),
+            ImageEntry::new(Venue::photos)
+                .alt("Photo of the venue")
+                .disk("public")
+                .stacked()
+                .limit(4)
+                .size(96)
+                .placeholder("No photos")
+                .column_span_full(),
+            KeyValueEntry::new(Venue::details)
+                .key_label("Detail")
+                .value_label("Value")
+                .column_span_full(),
+            LocationEntry::new(Venue::location, LocationProps { zoom: 16 })
+                .label("Location")
+                .column_span_full(),
+            RepeatableEntry::relationship(Venue::meetups)
+                .label("Meetups")
+                .placeholder("No meetups yet")
+                .grid(2)
+                .schema((
+                    TextEntry::new(Meetup::title).hidden_label(),
+                    TextEntry::new(Meetup::starts_at).label("Starts").date_time(),
+                    TextEntry::new(Meetup::ends_at)
+                        .label("Ends")
+                        .time()
+                        .placeholder("Open end"),
+                    TextEntry::new(Meetup::price)
+                        .label("Entry")
+                        .money("VND")
+                        .placeholder("Free"),
+                ))
+                .column_span_full(),
+        ))
+    }
+
     fn table(table: Table<Venue>) -> Table<Venue> {
         table.columns((
+            ImageColumn::new(Venue::photos)
+                .decorative()
+                .disk("public")
+                .visibility(FileVisibility::Public)
+                .stacked()
+                .limit(3),
             TextColumn::new(Venue::name).sortable().searchable(),
             TextColumn::new(Venue::city).sortable().searchable(),
             TextColumn::new(Venue::capacity).numeric(0).sortable(),
@@ -57,7 +150,8 @@ impl VenueResource {
         widgets.add::<VenueActivity>()
     }
 
+    /// A venue's page is about its meetups, so their table comes with the page.
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-        managers.add::<MeetupsRelationManager>()
+        managers.add_with::<MeetupsRelationManager>(RelationManager::eager)
     }
 }
