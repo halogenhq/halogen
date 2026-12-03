@@ -494,14 +494,14 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 if !scope.related.can_view_any(user).await? {
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
-                let title: &str = #title;
+                let title: &'static str = #title;
                 let records = linkable(user, scope)
                     .when_some(search, |query, term| query.filter(column(title).contains(term)))
                     .order_by(column(title).order(::laravel::db::Direction::Asc))
                     .limit(::halogen::form::OPTIONS_LIMIT)
                     .get()
                     .await?;
-                options(records, title)
+                record_options(&records, &::halogen::RecordOptions::new(title, ::halogen::form::OPTIONS_LIMIT))
             })
         }
     } else {

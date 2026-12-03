@@ -56,6 +56,10 @@ macro_rules! columns {
             impl $crate::HasUniqueRule for $model {
                 type Unique = ::laravel::validation::Unique;
             }
+
+            impl $crate::HasQuery for $model {
+                type Query = ::laravel::db::Builder<$model>;
+            }
         )+
     };
 }
@@ -82,6 +86,14 @@ pub trait HasRelation<R> {
 pub trait HasUniqueRule {
     /// `laravel::validation::Unique`.
     type Unique: 'static;
+}
+
+/// A model whose queries are laravel-rust's `Builder<Self>`, which a relationship select's
+/// [`modify_query`](crate::form::Select::modify_query) takes. `halogen` can't name it, as it builds
+/// without a database driver, so [`columns!`](crate::columns) names it for each model.
+pub trait HasQuery: 'static {
+    /// `laravel::db::Builder<Self>`.
+    type Query: Send + 'static;
 }
 
 /// What a relation column shows of the records that its relation relates.
@@ -425,7 +437,7 @@ pub(crate) mod fixtures {
     use laravel::time::{Timestamp, civil};
     use sqlx::types::Json;
 
-    use super::{HasRelation, HasUniqueRule, ModelColumn};
+    use super::{HasQuery, HasRelation, HasUniqueRule, ModelColumn};
 
     pub struct Post;
 
@@ -473,6 +485,16 @@ pub(crate) mod fixtures {
 
     impl User {
         pub const NAME: Column<String, User> = Column("name", PhantomData);
+        pub const EMAIL: Column<String, User> = Column("email", PhantomData);
+    }
+
+    /// A query of the users, as the conditions that narrow it.
+    impl HasQuery for User {
+        type Query = Vec<String>;
+    }
+
+    impl HasQuery for Post {
+        type Query = Vec<String>;
     }
 
     impl Tag {

@@ -5,9 +5,11 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::select::as_text;
+use crate::RecordOptions;
 use crate::form::layouts::at_least_one;
 use crate::form::{Field, FormValue, List, field};
 use crate::model_column::ModelColumn;
+use crate::options::{EnumColumn, enum_options};
 use crate::schema::{self, Breakpoints, Relationship, SelectOption};
 
 /// A choice of several options shown as checkboxes, bound to a list column of type `V`, such as
@@ -28,7 +30,6 @@ pub struct CheckboxList<M, V> {
     options: Vec<SelectOption>,
     columns: Breakpoints<u8>,
     bulk_toggleable: bool,
-    relationship: Option<&'static str>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -38,18 +39,18 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         C: ModelColumn<M, Value = V>,
         V: List + Serialize + DeserializeOwned,
     {
-        Self::with_field(column.name(), None)
+        Self::with_field(column.name())
     }
 
-    /// The checkbox list of the field `name`, whose options are the records of a related model,
-    /// labelled by its `title` column.
-    pub(super) fn for_relation(name: &'static str, title: &'static str) -> Self {
-        Self::with_field(name, Some(title))
+    /// The checkbox list of the field `name`, whose options are the records of a related model that
+    /// `options` reads.
+    pub(super) fn for_relation(name: &'static str, options: RecordOptions) -> Self {
+        let mut list = Self::with_field(name);
+        list.field.set_relationship(options);
+        list
     }
 
-    /// The checkbox list of the field `name`, whose options are the records of a related model when
-    /// `relationship` names the column that labels them.
-    fn with_field(name: &'static str, relationship: Option<&'static str>) -> Self {
+    fn with_field(name: &'static str) -> Self {
         let mut field = Field::new(name, V::NULLABLE);
         field.set_default(Value::Array(Vec::new()));
         Self {
@@ -57,7 +58,6 @@ impl<M, V: FormValue> CheckboxList<M, V> {
             options: Vec::new(),
             columns: Breakpoints::default(),
             bulk_toggleable: false,
-            relationship,
             model: PhantomData,
         }
     }
@@ -74,7 +74,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.field.name();
         assert!(
-            self.relationship.is_none(),
+            self.field.relationship().is_none(),
             "the `{name}` checkbox list gets its options from its relationship"
         );
         assert!(
@@ -102,6 +102,21 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         let values = self.options.iter().map(|option| option.value.clone()).collect();
         self.field.rules_mut().one_of_options(values, true);
         self
+    }
+
+    /// Sets the options of a list of a type that implements [`HasOptions`](crate::HasOptions), such
+    /// as `Json<Vec<Audience>>` for an enum `Audience`: each of its values, labelled by its
+    /// [`HasLabel`](crate::HasLabel), in their order.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_options(self) -> Self
+    where
+        V: EnumColumn,
+    {
+        self.options(enum_options::<V>())
     }
 
     /// Sets the options that the create page starts with checked, which a create also writes when
@@ -145,8 +160,9 @@ impl<M, V> CheckboxList<M, V> {
             options: self.options.clone(),
             columns: self.columns,
             bulk_toggleable: self.bulk_toggleable,
-            relationship: self.relationship.map(|title| Relationship {
-                title_attribute: title.into(),
+            relationship: self.field.relationship().map(|options| Relationship {
+                title_attribute: options.title().into(),
+                ..Relationship::default()
             }),
         }
     }

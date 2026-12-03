@@ -41,6 +41,24 @@ fn main() {
         Select::relationship(Post::id, Post::title),
     ));
     let _ = Form::<Post>::new().components((
+        Select::relationship(Post::id, Post::title)
+            .modify_query(|mut query, _user: &String| {
+                query.push("published");
+                query
+            })
+            .searchable_columns([Post::title])
+            .searchable_columns([Post::status])
+            .option_label(|_: &Post| "Post")
+            .ignore_record()
+            .preload(),
+        Select::new(Post::status)
+            .options([("draft", "Draft")])
+            .option_groups([("Done", [("published", "Published")])])
+            .disable_option_when(|status| status == "published"),
+        Select::new(Post::tags).options([("rust", "Rust")]).min_items(1).max_items(2),
+        Select::new(Post::published).boolean().default(true),
+    ));
+    let _ = Form::<Post>::new().components((
         TextInput::new(Post::title).prefix("https://").suffix(".com"),
         Textarea::new(Post::body).rows(3).autosize(),
         Toggle::new(Post::published)

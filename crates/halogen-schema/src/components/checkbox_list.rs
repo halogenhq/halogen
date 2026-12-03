@@ -65,6 +65,7 @@ mod tests {
             field: field("tags"),
             relationship: Some(Relationship {
                 title_attribute: "name".into(),
+                ..Relationship::default()
             }),
             ..CheckboxList::default()
         }));

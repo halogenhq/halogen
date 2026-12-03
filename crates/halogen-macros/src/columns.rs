@@ -27,8 +27,6 @@ pub struct ManyRelationship {
     pub relation: Ident,
     /// The related model: `Tag`.
     pub related: Path,
-    /// The related model's column that labels its records: `name`.
-    pub title: Ident,
 }
 
 /// A `relationship(Post::user_id, User::name)` call, or a filter's
@@ -236,14 +234,13 @@ impl<'ast> Visit<'ast> for Finder<'_> {
             Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "belongs_to_many")
         );
         if is_many {
-            if let (Some(relation), Some((related, title))) =
+            if let (Some(relation), Some((related, _))) =
                 (self.column(call.args.first()), related_column(call.args.iter().nth(1)))
                 && !self.found.many.iter().any(|many| many.relation == *relation)
             {
                 self.found.many.push(ManyRelationship {
                     relation: relation.clone(),
                     related,
-                    title,
                 });
             }
             return;

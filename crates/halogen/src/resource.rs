@@ -1,5 +1,6 @@
-use std::any::{Any, TypeId};
+use std::any::{Any, TypeId, type_name};
 use std::collections::BTreeMap;
+use std::fmt;
 use std::future::Future;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::pin::Pin;
@@ -71,18 +72,20 @@ pub trait Resource<U>: Send + Sync {
 
     /// The options of the relationship select on `field`: at most
     /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of the records of `related`, the related
-    /// model's resource, whose title contains `search`, ordered by title. None when `field` isn't a
-    /// relationship select.
+    /// model's resource, that the select's [`RecordOptions`] find for `search`, without the record
+    /// whose route key is `record` when the select ignores the record being edited. None when
+    /// `field` isn't a relationship select.
     fn relationship_options<'a>(
         &'a self,
         user: &'a U,
         field: &'a str,
         related: &'a dyn Resource<U>,
         search: Option<&'a str>,
+        record: Option<&'a str>,
     ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
 
     /// The option of the record of `related` whose key is `value`, the value of the relationship
-    /// select on `field`. None when there is no such record.
+    /// select on `field`, among those that the select offers. None when there is no such record.
     fn relationship_option<'a>(
         &'a self,
         user: &'a U,
@@ -100,23 +103,20 @@ pub trait Resource<U>: Send + Sync {
         parent: Value,
     ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
 
-    /// This resource's records as the options of another resource's relationship: at most `limit`
-    /// of those in the user's query scope whose `title` column contains `search`, ordered by it,
-    /// each labelled by it. `title` is a column of this resource's model.
+    /// This resource's records as the options of another resource's relationship: those of the
+    /// user's query scope that `options` finds, ordered by their title (see [`RecordOptions`]).
     fn record_options<'a>(
         &'a self,
         user: &'a U,
-        title: &'static str,
-        search: Option<&'a str>,
-        limit: u64,
+        options: &'a RecordOptions,
     ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
 
-    /// The option, labelled by its `title` column, of the record in the user's query scope whose
-    /// key is `key`. None when there is no such record.
+    /// The option of the record whose key is `key` among those that `options` finds, without its
+    /// search and its limit. None when there is no such record.
     fn record_option<'a>(
         &'a self,
         user: &'a U,
-        title: &'static str,
+        options: &'a RecordOptions,
         key: &'a Value,
     ) -> BoxFuture<'a, Option<schema::SelectOption>>;
 
@@ -228,6 +228,154 @@ pub trait Resource<U>: Send + Sync {
         record: &'a (dyn Any + Send + Sync),
         ability: RecordAbility,
     ) -> BoxFuture<'a, Access>;
+}
+
+type ModifyFn =
+    dyn Fn(Box<dyn Any + Send>, &(dyn Any + Send + Sync)) -> laravel::Result<Box<dyn Any + Send>> + Send + Sync;
+type LabelFn = dyn Fn(&dyn Any) -> Option<String> + Send + Sync;
+
+/// Which records of a related model a relationship offers as its options, and how it labels them,
+/// which [`Resource::record_options`] reads from the related model's resource: the records of its
+/// query scope, narrowed by the relationship's `modify_query`, whose search columns contain the
+/// search, without the record being edited when the relationship ignores it, ordered by the title
+/// column and labelled by it or by the relationship's `option_label`.
+#[derive(Clone)]
+pub struct RecordOptions {
+    title: &'static str,
+    search_columns: Vec<&'static str>,
+    modify_query: Option<Arc<ModifyFn>>,
+    option_label: Option<Arc<LabelFn>>,
+    ignore_record: bool,
+    search: Option<String>,
+    except: Option<String>,
+    limit: u64,
+}
+
+impl RecordOptions {
+    /// The first `limit` records, labelled by their `title` column, which the search looks in.
+    pub fn new(title: &'static str, limit: u64) -> Self {
+        Self {
+            title,
+            search_columns: Vec::new(),
+            modify_query: None,
+            option_label: None,
+            ignore_record: false,
+            search: None,
+            except: None,
+            limit,
+        }
+    }
+
+    /// The column that orders the records and labels them, unless an `option_label` does.
+    pub fn title(&self) -> &'static str {
+        self.title
+    }
+
+    /// The search, which keeps the records whose search columns contain it.
+    pub fn search(&self) -> Option<&str> {
+        self.search.as_deref()
+    }
+
+    /// The columns that the search looks in: the title column unless `searchable_columns` sets them.
+    pub fn search_columns(&self) -> &[&'static str] {
+        match self.search_columns.is_empty() {
+            true => std::slice::from_ref(&self.title),
+            false => &self.search_columns,
+        }
+    }
+
+    /// The route key of the record to leave out: the one being edited, when the relationship
+    /// ignores it.
+    pub fn except(&self) -> Option<&str> {
+        self.except.as_deref().filter(|_| self.ignore_record)
+    }
+
+    /// The most records to read.
+    pub fn limit(&self) -> u64 {
+        self.limit
+    }
+
+    /// `query`, a query of the related model, as the relationship's `modify_query` narrows it for
+    /// `user`. A query or a user of another type than `modify_query` takes is a `500`.
+    pub fn modify_query<Q: Send + 'static, U: Send + Sync + 'static>(&self, query: Q, user: &U) -> laravel::Result<Q> {
+        let Some(modify) = &self.modify_query else {
+            return Ok(query);
+        };
+        let modified = modify(Box::new(query), user)?;
+        modified.downcast().map(|query| *query).map_err(|_| laravel::abort(500))
+    }
+
+    /// The option of `record`, a related record, whose JSON is `json` and whose key column is `key`:
+    /// its key, as text, and its label.
+    pub fn option<R: Any>(&self, record: &R, json: &Value, key: &str) -> schema::SelectOption {
+        let mut option = crate::form::option_of(json, key, self.title);
+        if let Some(label) = self.option_label.as_ref().and_then(|label| label(record)) {
+            option.label = label;
+        }
+        option
+    }
+
+    pub(crate) fn set_search_columns(&mut self, columns: impl IntoIterator<Item = &'static str>) {
+        self.search_columns.extend(columns);
+    }
+
+    /// Narrows the records with `modify`, which takes a query of the related model, `Q`, and the
+    /// panel's user, `U`.
+    pub(crate) fn set_modify_query<Q, U, F>(&mut self, modify: F)
+    where
+        Q: Send + 'static,
+        U: Send + Sync + 'static,
+        F: Fn(Q, &U) -> Q + Send + Sync + 'static,
+    {
+        self.modify_query = Some(Arc::new(move |query, user| {
+            let (Ok(query), Some(user)) = (query.downcast::<Q>(), user.downcast_ref::<U>()) else {
+                return Err(laravel::abort_with(
+                    500,
+                    format!(
+                        "a relationship's `modify_query` takes a `{}` and a `{}`, a query of its related model and \
+                         the panel's user",
+                        type_name::<Q>(),
+                        type_name::<U>()
+                    ),
+                ));
+            };
+            Ok(Box::new(modify(*query, user)))
+        }));
+    }
+
+    /// Labels each record, a `R`, with `label`.
+    pub(crate) fn set_option_label<R: 'static>(&mut self, label: impl Fn(&R) -> String + Send + Sync + 'static) {
+        self.option_label = Some(Arc::new(move |record| record.downcast_ref::<R>().map(&label)));
+    }
+
+    pub(crate) fn set_ignore_record(&mut self) {
+        self.ignore_record = true;
+    }
+
+    pub(crate) fn is_ignoring_record(&self) -> bool {
+        self.ignore_record
+    }
+
+    pub(crate) fn set_search(&mut self, search: Option<&str>) {
+        self.search = search.map(Into::into);
+    }
+
+    pub(crate) fn set_except(&mut self, record: Option<&str>) {
+        self.except = record.map(Into::into);
+    }
+}
+
+impl fmt::Debug for RecordOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RecordOptions")
+            .field("title", &self.title)
+            .field("search_columns", &self.search_columns)
+            .field("ignore_record", &self.ignore_record)
+            .field("search", &self.search)
+            .field("except", &self.except)
+            .field("limit", &self.limit)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The table's actions as one user sees them, which [`Resource::table_actions_for`] returns.

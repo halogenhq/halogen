@@ -6,17 +6,28 @@ import {
     ComboboxChip,
     ComboboxChips,
     ComboboxChipsInput,
+    ComboboxCollection,
     ComboboxContent,
     ComboboxEmpty,
+    ComboboxGroup,
     ComboboxInput,
     ComboboxItem,
+    ComboboxLabel,
     ComboboxList,
     ComboboxValue,
     useComboboxAnchor,
 } from '@/components/ui/combobox';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
-import { Select as SelectRoot, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Select as SelectRoot,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectLabel,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { FieldProps, OptionLabels, Select, SelectOption } from '@/types';
@@ -24,20 +35,30 @@ import type { FieldProps, OptionLabels, Select, SelectOption } from '@/types';
 /**
  * The props of a select beside the field contract: the resource's URL, under which a relationship select searches its
  * options and a dependent select loads them, the label of the record that a relationship select starts with, or the
- * options of the records that a `belongs_to_many` select starts with, which the edit page preloads, and the value of
- * the field that a dependent select's options depend on.
+ * options of the records that a `belongs_to_many` select starts with, which the edit page preloads, the value of the
+ * field that a dependent select's options depend on, and the route key of the record being edited, which a
+ * relationship select that ignores it sends with its searches.
  */
 type Props = FieldProps<Select> & {
     optionsUrl: string;
     optionLabel?: OptionLabels[string];
     parentValue?: FormDataConvertible;
+    recordKey?: string;
 };
+
+/** Options shown under a heading, or without one when `label` is empty, as the combobox groups its items. */
+type Group = { label: string; items: SelectOption[] };
 
 /** What every kind of select renders with. */
 type Choice = {
     name: string;
     id: string;
+    /** Every option, in the order shown. */
     options: SelectOption[];
+    /** The options by heading, when some have one. */
+    groups: Group[] | null;
+    /** Whether an option is shown but can't be chosen, given the current choices. */
+    isDisabled: (value: string, chosen: string[]) => boolean;
     required: boolean;
     clearable: boolean;
     disabled: boolean;
@@ -52,16 +73,38 @@ type Choice = {
  * that clearing it writes `[]`. A select whose options depend on another field loads them for that field's value.
  */
 export function SelectField(props: Props) {
-    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue } =
-        props;
-    const { name, required, placeholder, helperText, searchable, multiple, relationship, optionsFrom } = component;
+    const { component, value, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue } = props;
+    const { name, required, placeholder, helperText, searchable, multiple, relationship, optionsFrom, boolean } =
+        component;
     const url = `${props.optionsUrl}/fields/${encodeURIComponent(name)}/options`;
+    // A boolean select sends `true` and `false` rather than their keys.
+    const onChange = (next: FormDataConvertible) =>
+        props.onChange(boolean && typeof next === 'string' ? next === 'true' : next);
     const dependent = useDependentOptions(optionsFrom ? url : null, toKey(parentValue), value, onChange);
     const t = useTranslator();
+    const ungrouped: SelectOption[] = boolean
+        ? [
+              { value: 'true', label: t('values.true') },
+              { value: 'false', label: t('values.false') },
+          ]
+        : (dependent?.options ?? component.options ?? []);
+    const optionGroups = component.optionGroups ?? [];
+    const disabledOptions = component.disabledOptions ?? [];
+    const maxItems = component.maxItems ?? null;
     const choice: Choice = {
         name,
         id,
-        options: dependent?.options ?? component.options ?? [],
+        options: [...ungrouped, ...optionGroups.flatMap((group) => group.options)],
+        groups:
+            optionGroups.length === 0
+                ? null
+                : [
+                      ...(ungrouped.length > 0 ? [{ label: '', items: ungrouped }] : []),
+                      ...optionGroups.map((group) => ({ label: group.label, items: group.options })),
+                  ],
+        // A multiple select offers no more options once it holds `maxItems`.
+        isDisabled: (key, chosen) =>
+            disabledOptions.includes(key) || (maxItems !== null && chosen.length >= maxItems && !chosen.includes(key)),
         required,
         clearable: !!component.nullable && !required,
         disabled: disabled || !!dependent?.loading,
@@ -74,17 +117,26 @@ export function SelectField(props: Props) {
     const shown = dependent && !dependent.loaded ? null : value;
     const single = { choice, value: toKey(shown), onChange: (key: string | null) => onChange(key) };
     const list = { choice, value: toList(shown), onChange: (keys: string[]) => onChange(keys) };
+    const related: Related = {
+        url,
+        preload: !!relationship?.preload,
+        params: relationship?.ignoreRecord && props.recordKey !== undefined ? { record: props.recordKey } : {},
+    };
 
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
             {relationship && multiple ? (
-                <RelationshipMultiple {...list} labels={Array.isArray(optionLabel) ? optionLabel : []} url={url} />
+                <RelationshipMultiple
+                    {...list}
+                    labels={Array.isArray(optionLabel) ? optionLabel : []}
+                    related={related}
+                />
             ) : relationship ? (
                 <RelationshipSingle
                     {...single}
                     label={typeof optionLabel === 'string' ? optionLabel : undefined}
-                    url={url}
+                    related={related}
                 />
             ) : multiple ? (
                 searchable ? (
@@ -213,7 +265,8 @@ type ListProps = { choice: Choice; value: string[]; onChange: (keys: string[]) =
 function PlainSingle({ choice, value, onChange }: SingleProps) {
     const items: { value: string | null; label: string }[] = choice.options;
     // Without a value-less item, a chosen option couldn't be cleared from the select itself.
-    const all = choice.clearable ? [{ value: null, label: choice.placeholder ?? '—' }, ...items] : items;
+    const none = { value: null, label: choice.placeholder ?? '—' };
+    const all = choice.clearable ? [none, ...items] : items;
 
     return (
         <SelectRoot
@@ -228,11 +281,12 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
                 <SelectValue placeholder={choice.placeholder} />
             </Trigger>
             <SelectContent>
-                {all.map((item) => (
-                    <SelectItem key={item.value ?? ''} value={item.value}>
-                        {item.value === null ? <span className="text-muted-foreground">{item.label}</span> : item.label}
+                {choice.clearable && (
+                    <SelectItem value={null}>
+                        <span className="text-muted-foreground">{none.label}</span>
                     </SelectItem>
-                ))}
+                )}
+                <SelectOptions choice={choice} chosen={value === null ? [] : [value]} />
             </SelectContent>
         </SelectRoot>
     );
@@ -261,11 +315,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
                 </SelectValue>
             </Trigger>
             <SelectContent>
-                {choice.options.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                    </SelectItem>
-                ))}
+                <SelectOptions choice={choice} chosen={value} />
             </SelectContent>
         </SelectRoot>
     );
@@ -275,7 +325,7 @@ function SearchableSingle({ choice, value, onChange }: SingleProps) {
     return (
         <Combobox
             {...optionProps}
-            items={choice.options}
+            items={choice.groups ?? choice.options}
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
@@ -283,7 +333,7 @@ function SearchableSingle({ choice, value, onChange }: SingleProps) {
             onValueChange={(option) => onChange(option?.value ?? null)}
         >
             <SearchInput choice={choice} />
-            <Options />
+            <Options choice={choice} chosen={value === null ? [] : [value]} />
         </Combobox>
     );
 }
@@ -296,7 +346,7 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
         <Combobox
             {...optionProps}
             multiple
-            items={choice.options}
+            items={choice.groups ?? choice.options}
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
@@ -326,20 +376,29 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
                     className="bg-transparent placeholder:text-muted-foreground"
                 />
             </ComboboxChips>
-            <Options anchor={anchor} />
+            <Options choice={choice} chosen={value} anchor={anchor} />
         </Combobox>
     );
 }
+
+/** What a relationship select searches: its field-options endpoint, whether it loads as it shows, and what it sends. */
+type Related = { url: string; preload: boolean; params: Record<string, string> };
 
 /**
  * A combobox over a related model's records, searched on the server as the user types. It starts with
  * the chosen record, labelled by the preloaded label, and loads the first records when it opens.
  */
-function RelationshipSingle({ choice, value, onChange, label, url }: SingleProps & { label?: string; url: string }) {
+function RelationshipSingle({
+    choice,
+    value,
+    onChange,
+    label,
+    related: search,
+}: SingleProps & { label?: string; related: Related }) {
     const [initial] = useState(() => (value === null ? null : { value, label: label ?? value }));
     // The chosen record keeps its label while the options show the results of another search.
     const [chosen, setChosen] = useState(initial);
-    const related = useRelatedSearch(url, initial ? [initial] : []);
+    const related = useRelatedSearch(search, initial ? [initial] : []);
     const t = useTranslator();
 
     return (
@@ -363,7 +422,7 @@ function RelationshipSingle({ choice, value, onChange, label, url }: SingleProps
             onInputValueChange={related.onInputValueChange}
         >
             <SearchInput choice={choice} placeholder={choice.placeholder ?? t('forms.fields.select.search')} />
-            <Options empty={related.empty} />
+            <Options choice={choice} chosen={value === null ? [] : [value]} empty={related.empty} />
         </Combobox>
     );
 }
@@ -377,11 +436,11 @@ function RelationshipMultiple({
     value,
     onChange,
     labels,
-    url,
-}: ListProps & { labels: SelectOption[]; url: string }) {
+    related: search,
+}: ListProps & { labels: SelectOption[]; related: Related }) {
     // The chosen records keep their labels while the options show the results of another search.
     const [known, setKnown] = useState(labels);
-    const related = useRelatedSearch(url, []);
+    const related = useRelatedSearch(search, []);
     const t = useTranslator();
     const anchor = useComboboxAnchor();
     const option = (key: string) =>
@@ -427,21 +486,23 @@ function RelationshipMultiple({
                     className="bg-transparent placeholder:text-muted-foreground"
                 />
             </ComboboxChips>
-            <Options anchor={anchor} empty={related.empty} />
+            <Options choice={choice} chosen={value} anchor={anchor} empty={related.empty} />
         </Combobox>
     );
 }
 
 /**
- * The options of a relationship's combobox: `initial` until it first opens, which loads the first records from the
- * field-options endpoint at `url`, and then the records that the typed search finds.
+ * The options of a relationship's combobox: `initial` until it first opens, or with `preload` until it shows, which
+ * loads the first records from its field-options endpoint, and then the records that the typed search finds.
  */
-function useRelatedSearch(url: string, initial: SelectOption[]) {
+function useRelatedSearch({ url, preload, params }: Related, initial: SelectOption[]) {
     const [options, setOptions] = useState(initial);
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
-    const [search, setSearch] = useState<string | null>(null);
+    const [search, setSearch] = useState<string | null>(preload ? '' : null);
     const t = useTranslator();
+    // The params as text, so that the search runs again only when they change.
+    const sent = JSON.stringify(params);
 
     useEffect(() => {
         if (search === null) return;
@@ -453,7 +514,7 @@ function useRelatedSearch(url: string, initial: SelectOption[]) {
                 const response = await http.getClient().request({
                     method: 'get',
                     url,
-                    params: search === '' ? {} : { search },
+                    params: { ...(JSON.parse(sent) as Record<string, string>), ...(search === '' ? {} : { search }) },
                     headers: { Accept: 'application/json' },
                     signal: controller.signal,
                 });
@@ -469,7 +530,7 @@ function useRelatedSearch(url: string, initial: SelectOption[]) {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [search, url]);
+    }, [search, url, sent]);
 
     return {
         options,
@@ -512,17 +573,55 @@ function SearchInput({ choice, placeholder = choice.placeholder }: { choice: Cho
     );
 }
 
-function Options({ anchor, empty }: { anchor?: RefObject<HTMLDivElement | null>; empty?: string }) {
+/** The items of a plain select's options, under their headings when they have some. */
+function SelectOptions({ choice, chosen }: { choice: Choice; chosen: string[] }) {
+    const item = (option: SelectOption) => (
+        <SelectItem key={option.value} value={option.value} disabled={choice.isDisabled(option.value, chosen)}>
+            {option.label}
+        </SelectItem>
+    );
+    if (choice.groups === null) return choice.options.map(item);
+    return choice.groups.map((group) =>
+        group.label === '' ? (
+            group.items.map(item)
+        ) : (
+            <SelectGroup key={group.label}>
+                <SelectLabel>{group.label}</SelectLabel>
+                {group.items.map(item)}
+            </SelectGroup>
+        ),
+    );
+}
+
+function Options({
+    choice,
+    chosen,
+    anchor,
+    empty,
+}: {
+    choice: Choice;
+    chosen: string[];
+    anchor?: RefObject<HTMLDivElement | null>;
+    empty?: string;
+}) {
     const t = useTranslator();
+    const item = (option: SelectOption) => (
+        <ComboboxItem key={option.value} value={option} disabled={choice.isDisabled(option.value, chosen)}>
+            {option.label}
+        </ComboboxItem>
+    );
     return (
         <ComboboxContent anchor={anchor}>
             <ComboboxEmpty>{empty ?? t('forms.fields.select.empty')}</ComboboxEmpty>
             <ComboboxList>
-                {(option: SelectOption) => (
-                    <ComboboxItem key={option.value} value={option}>
-                        {option.label}
-                    </ComboboxItem>
-                )}
+                {choice.groups === null
+                    ? item
+                    : (group: Group) => (
+                          <ComboboxGroup key={group.label} items={group.items}>
+                              {group.label !== '' && <ComboboxLabel>{group.label}</ComboboxLabel>}
+                              <ComboboxCollection>{item}</ComboboxCollection>
+                          </ComboboxGroup>
+                      )}
             </ComboboxList>
         </ComboboxContent>
     );

@@ -1,0 +1,22 @@
+error[E0277]: a boolean component can't show a column of type `String`
+ --> tests/ui/select_boolean_on_a_text_column.rs:8:71
+  |
+8 |     let _ = Form::<Post>::new().components((Select::new(Post::status).boolean(),));
+  |                                                                       ^^^^^^^ this column isn't `bool`
+  |
+  = help: the trait `Boolean` is not implemented for `String`
+  = note: `Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and `IconColumn::boolean` take a `bool` column
+help: the trait `Boolean` is implemented for `bool`
+ --> src/model_column.rs
+  |
+  | impl Boolean for bool {}
+  | ^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::form::Select::<M, V>::boolean`
+ --> src/form/fields/select.rs
+  |
+  | impl<M, V: FormValue> Select<M, V> {
+...
+  |     pub fn boolean(mut self) -> Self
+  |     where
+  |         V: Boolean,
+  |            ^^^^^^^ required by this bound in `Select::<M, V>::boolean`

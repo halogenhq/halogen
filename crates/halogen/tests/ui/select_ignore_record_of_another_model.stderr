@@ -1,0 +1,7 @@
+error[E0599]: no method named `ignore_record` found for struct `halogen::form::Select<Post, i64, User>` in the current scope
+  --> tests/ui/select_ignore_record_of_another_model.rs:11:93
+   |
+11 |     let _ = Form::<Post>::new().components((Select::relationship(Post::user_id, User::name).ignore_record(),));
+   |                                                                                             ^^^^^^^^^^^^^ method not found in `halogen::form::Select<Post, i64, User>`
+   |
+   = note: the method was found for `halogen::form::Select<M, V, M>`

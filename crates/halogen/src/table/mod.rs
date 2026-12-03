@@ -11,7 +11,7 @@ pub use column::Column;
 pub(crate) use column::column;
 pub use columns::icon_column::IconColumn;
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
-pub use columns::text_column::{Aggregated, Computed, Counted, HasLabel, Related, Stored, TextColumn};
+pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
 pub(crate) use filter::filter;
 pub use filter::{Constraint, Filter, FilterValue, MAX_FILTER_VALUES};
 pub use filters::date_filter::DateFilter;

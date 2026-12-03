@@ -327,6 +327,7 @@ impl ManagerAction {
                 multiple: true,
                 relationship: Some(schema::Relationship {
                     title_attribute: title.to_owned(),
+                    ..schema::Relationship::default()
                 }),
                 ..schema::Select::default()
             };

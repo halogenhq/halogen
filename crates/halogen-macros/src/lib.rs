@@ -4,10 +4,32 @@ mod action;
 mod args;
 mod columns;
 mod input;
+mod options;
 mod relation_manager;
 mod resource;
 
 use proc_macro::TokenStream;
+
+/// Labels each variant of a unit-only enum: `#[derive(halogen::HasLabel)]` implements
+/// `halogen::HasLabel` with the variant's `#[label("In review")]`, or else its name in sentence
+/// case, as "In review" for `InReview`.
+#[proc_macro_derive(HasLabel, attributes(label))]
+pub fn has_label(item: TokenStream) -> TokenStream {
+    options::expand_label(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes each variant of a unit-only enum an option: `#[derive(halogen::HasOptions)]` implements
+/// `halogen::HasOptions` with the variants in their order, which a select, a radio or a checkbox list
+/// on a column of the enum offers with `enum_options()`. The enum also derives `HasLabel`, `Clone`,
+/// `Serialize` and `Deserialize`, whose names the form sends and writes.
+#[proc_macro_derive(HasOptions)]
+pub fn has_options(item: TokenStream) -> TokenStream {
+    options::expand_options(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
 
 /// Names an action on the wire: `#[derive(halogen::Action)] pub struct PublishSelected;` is the
 /// action `publish-selected`, its type's name in kebab case. Implement `halogen::Action<R>` for the
