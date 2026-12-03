@@ -10,7 +10,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | `crates/halogen-macros` | `#[halogen::resource]` and other proc macros |
 | `crates/halogen` | Panel provider, resources, form and table builders, HTTP layer, console commands. `dist/` holds the generated bundle, which is committed. |
 | `packages/react` | `@halogenhq/react`, the renderer: `pages/`, `layouts/`, `components/` (`ui/` is shadcn), `hooks/`, `types/`. It builds into `crates/halogen/dist`. |
-| `examples/demo` | A Laravel for Rust host app for feature and E2E tests |
+| `examples/demo` | The reference host app, The Forge: one domain that uses every feature (P43), for feature and E2E tests |
 | `docs/roadmap` | Roadmap, phase specs (`phases/*.md`) and decisions (`decisions.md`) |
 | `docs/spike` | Spike records: S4 (typed writes, which the resource macro's write path is built on) and S5 (typed relations, which `HasRelation` and the relationship columns are built on) |
 | `.claude/references` | Local clones of the latest reference repos (gitignored) |
@@ -62,6 +62,10 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
   - Components, layouts, hooks and lib files are kebab-case with named exports; pages and layouts are default exports.
   - Types live in `types/`, with `global.d.ts` and the generated `schema.gen.ts`.
   - Flash messages use `inertia::flash("toast", ..)`.
+- **Demo:**
+  - `examples/demo` is the reference app, The Forge: a software magazine and its community (P43). A feature lands where the magazine needs it, never as a model, field, column or resource that exists only to show or test it.
+  - The coverage map in `examples/demo/README.md` names each feature's place and why it belongs there. A change that adds, moves or removes a feature updates the map in the same commit. Until P43 lands, the map is the one in its spec.
+  - Personas are the `Role` enum in the policies, never email addresses. The seed is deterministic and serves every E2E scenario, with no SQL file.
 - **Repo:**
   - Markdown file names are lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE` and `SKILL`.
   - Branch names are lowercase.
@@ -75,7 +79,7 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
   - In the same change, delete code, tests, docs and dependencies that are dead, unused, redundant, incorrect or superseded.
   - Nothing is published before launch, so there are no compatibility aliases, shims, deprecated paths or "kept for now" leftovers.
   - Never leave commented-out code or TODO stubs.
-- Write HTTP feature tests in the demo app and unit tests for pure logic. Don't test the framework itself. Any async feature (write events, broadcasts, queued work) ships with its fake-based assertion in `halogen::testing` in the same change (D35).
+- Write HTTP feature tests in the demo app, in the domain area where the feature lives, and unit tests for pure logic. A resource defined in a test is only a fixture of misuse, a hostile configuration, a race or a security opt-out. Don't test the framework itself. Any async feature (write events, broadcasts, queued work) ships with its fake-based assertion in `halogen::testing` in the same change (D35).
 
 ## Working on the repo
 
