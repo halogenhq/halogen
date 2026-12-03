@@ -1,0 +1,121 @@
+//! A Hanoi newsroom: the panel speaks the staff member's language, or else the browser's, with the
+//! demo's Vietnamese messages (`src/admin/mod.rs`, `resources/lang/halogen/vi.json`).
+
+use app::admin::resources::{CategoryResource, CommentResource, StaffResource};
+use app::models::{Category, Comment, Role, User};
+use halogen::Status;
+use halogen::action::DeleteBulkAction;
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+use crate::support::{draft, pending_comment, staff};
+
+const VIETNAMESE: &str = "vi-VN,vi;q=0.9,en;q=0.8";
+
+#[laravel::test]
+async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()> {
+    let minh = create!(User::factory().editor() { locale: "vi" }).await?;
+    let linh = create!(User::factory().editor() { locale: "en" }).await?;
+    let section = |name: &str, slug: &str| FormData::new().set(Category::name, name).set(Category::slug, slug);
+
+    app.halogen()
+        .store::<CategoryResource>(section("Tin tức", "tin-tuc"))
+        .acting_as(&minh)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Đã tạo.");
+    app.halogen()
+        .update::<CategoryResource>("tin-tuc", section("Tin mới", "tin-tuc"))
+        .acting_as(&minh)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Đã lưu.");
+
+    // The staff member's language wins over the browser's.
+    app.halogen()
+        .store::<CategoryResource>(section("News", "news"))
+        .acting_as(&linh)
+        .header("accept-language", VIETNAMESE)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Created.");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_bulk_delete_reports_its_counts_in_the_language(app: Application) -> laravel::Result<()> {
+    let moderator = create!(User::factory().moderator() { locale: "vi" }).await?;
+    let post = draft(&staff(Role::Author).await?, "Bài viết").await?;
+    let comments: Vec<Comment> = vec![pending_comment(&post).await?, pending_comment(&post).await?];
+    app.halogen()
+        .call_bulk_action::<CommentResource, DeleteBulkAction>(comments.iter().map(|comment| comment.id), ())
+        .acting_as(&moderator)
+        .from("/admin/comments")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Đã xóa 2.");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Result<()> {
+    let minh = create!(User::factory().admin() { locale: "vi" }).await?;
+    let page = app
+        .halogen()
+        .index::<StaffResource>()
+        .acting_as(&minh)
+        .await
+        .assert_halogen();
+    page.equals("panel.locale", "vi");
+    let translations = &page.page().props["translations"];
+    assert_eq!(translations["resources.created"], "Đã tạo.");
+    // A message that the Vietnamese catalog leaves out keeps its English one.
+    assert_eq!(translations["table.filters.indicator"], ":label: :value");
+    let once = &page.page().metadata.once_props;
+    assert!(
+        once.keys().any(|key| key.starts_with("halogen.translations.vi.")),
+        "{once:?}"
+    );
+
+    let linh = create!(User::factory().admin() { locale: "en" }).await?;
+    app.halogen()
+        .index::<StaffResource>()
+        .acting_as(&linh)
+        .header("accept-language", VIETNAMESE)
+        .await
+        .assert_halogen()
+        .equals("panel.locale", "en");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_guest_gets_the_browsers_language(app: Application) -> laravel::Result<()> {
+    let html = app
+        .get("/admin/login")
+        .header("accept-language", VIETNAMESE)
+        .await
+        .text();
+    assert!(html.contains(r#"<html lang="vi" dir="ltr""#), "{html}");
+    let html = app.get("/admin/login").header("accept-language", "fr-FR").await.text();
+    assert!(html.contains(r#"<html lang="en" dir="ltr""#), "{html}");
+    let html = app.get("/admin/login").await.text();
+    assert!(html.contains(r#"<html lang="en" dir="ltr""#), "{html}");
+
+    let editor = User::factory().role(Role::Editor).create().await?;
+    let response = app
+        .post("/admin/login")
+        .header("accept-language", "vi")
+        .json(json!({ "email": editor.email, "password": "wrong" }))
+        .await;
+    response.assert_unprocessable();
+    assert_eq!(
+        response.json()["errors"]["email"][0],
+        "Thông tin đăng nhập không khớp với dữ liệu của chúng tôi."
+    );
+    Ok(())
+}

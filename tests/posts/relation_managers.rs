@@ -1,0 +1,202 @@
+//! A post's Tags tab: the editors attach, create, edit and detach its tags, which outlive it, while a
+//! writer sees them and changes none, and the View page's tab is read-only.
+
+use app::admin::relation_managers::TagsRelationManager;
+use app::admin::resources::PostResource;
+use app::models::{Post, Tag, User};
+use halogen::Status;
+use halogen::action::{AttachAction, DetachAction};
+use halogen::events::ActionRan;
+use halogen::testing::prelude::*;
+use laravel::event;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+
+use crate::support::draft;
+
+/// The titles of the records of a manager's table, in its order.
+fn titles(page: &AssertableHalogenPage, prop: &str, title: &str) -> Vec<String> {
+    page.prop(&format!("{prop}.records.data"))
+        .and_then(Value::as_array)
+        .unwrap_or_else(|| panic!("the page has the table of `{prop}`"))
+        .iter()
+        .map(|record| record[title].as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+/// The names of the tags linked to `post`, sorted.
+async fn linked(post: &Post) -> laravel::Result<Vec<String>> {
+    let mut names: Vec<String> = post
+        .tags()
+        .query()
+        .get()
+        .await?
+        .into_iter()
+        .map(|tag| tag.name)
+        .collect();
+    names.sort();
+    Ok(names)
+}
+
+#[laravel::test]
+async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let post = draft(&editor, "Tagged").await?;
+    let rust = create!(Tag {
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    let laravel = create!(Tag {
+        name: "Laravel",
+        handle: "laravel"
+    })
+    .await?;
+    let tags = app
+        .halogen()
+        .relation_manager::<PostResource, TagsRelationManager>(post.id);
+    let from = tags.page_url();
+
+    tags.link::<AttachAction>([rust.id, laravel.id])
+        .acting_as(&editor)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Attached.");
+    let page = tags.page().acting_as(&editor).await.assert_halogen();
+    let mut shown = titles(&page, &tags.prop(), "name");
+    shown.sort();
+    assert_eq!(shown, ["Laravel", "Rust"]);
+    let rows: Vec<&Value> = page
+        .prop(&format!("{}.resource.table.recordActions", tags.prop()))
+        .and_then(Value::as_array)
+        .expect("row actions")
+        .iter()
+        .map(|action| &action["name"])
+        .collect();
+    assert_eq!(rows, ["edit", "detach"]);
+
+    // Attaching opens a modal that searches the tags to attach by their name.
+    let attach = &page
+        .prop(&format!("{}.resource.table.headerActions", tags.prop()))
+        .expect("header actions")[1];
+    assert_eq!(attach["name"], "attach");
+    assert_eq!(attach["schema"][0]["name"], "records");
+    assert_eq!(attach["schema"][0]["multiple"], true);
+    assert_eq!(attach["schema"][0]["relationship"], json!({ "titleAttribute": "name" }));
+    tags.link::<AttachAction>(Vec::<i64>::new())
+        .acting_as(&editor)
+        .await
+        .assert_status(422);
+
+    // An attached tag isn't offered again, nor attached twice.
+    let options = tags.linkable::<AttachAction>("").acting_as(&editor).await.json();
+    assert_eq!(options, json!([]));
+    tags.link::<AttachAction>([rust.id])
+        .acting_as(&editor)
+        .await
+        .assert_status(422);
+
+    let events = event::fake();
+    tags.call_action::<DetachAction>(rust.id)
+        .acting_as(&editor)
+        .submitted_from(&from)
+        .await
+        .assert_redirect();
+    assert_write_event::<ActionRan>(&events, |event| {
+        event.resource == "tags" && event.action == "detach" && event.key == json!(rust.id)
+    });
+    assert_eq!(linked(&post).await?, ["Laravel"]);
+    assert!(Tag::find(rust.id).await?.is_some(), "a detached tag stays");
+
+    // A tag created through the manager is attached to the post.
+    tags.store(FormData::new().set(Tag::name, "React").set(Tag::handle, "react"))
+        .acting_as(&editor)
+        .submitted_from(&from)
+        .await
+        .assert_redirect();
+    assert_eq!(linked(&post).await?, ["Laravel", "React"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_view_pages_tags_are_read_only(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let viewer = User::factory().viewer().create().await?;
+    let post = Post::factory().for_(Post::user, &editor).published().create().await?;
+    let rust = create!(Tag {
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    post.tags().attach([&rust]).await?;
+
+    let view = app
+        .get(format!("/admin/posts/{}?relation=tags", post.id))
+        .acting_as(&viewer)
+        .await
+        .assert_halogen();
+    view.component("Halogen/Resources/View")
+        .equals("relationManager:tags.resource.table.headerActions", json!([]))
+        .equals("relationManager:tags.resource.table.recordActions", json!([]))
+        .equals("relationManager:tags.recordActions", json!({}));
+    assert_eq!(titles(&view, "relationManager:tags", "name"), ["Rust"]);
+
+    // The viewer reads the post but updates nothing, so the manager's writes are forbidden.
+    app.halogen()
+        .relation_manager::<PostResource, TagsRelationManager>(post.id)
+        .call_action::<DetachAction>(rust.id)
+        .acting_as(&viewer)
+        .await
+        .assert_status(403);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_writer_neither_attaches_nor_detaches_a_tag(app: Application) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let post = draft(&author, "Tagged").await?;
+    let rust = create!(Tag {
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    let laravel = create!(Tag {
+        name: "Laravel",
+        handle: "laravel"
+    })
+    .await?;
+    post.tags().attach([&rust]).await?;
+    let tags = app
+        .halogen()
+        .relation_manager::<PostResource, TagsRelationManager>(post.id);
+    let from = tags.page_url();
+
+    // The row offers neither Edit nor Detach, which the tag policy's `update` denies to writers.
+    let page = tags.page().acting_as(&author).await.assert_halogen();
+    let states = page
+        .prop(&format!("{}.recordActions", tags.prop()))
+        .expect("the rows' actions");
+    assert_eq!(states[rust.id.to_string()], json!({}));
+
+    let events = event::fake();
+    tags.call_action::<DetachAction>(rust.id)
+        .acting_as(&author)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The editors curate the tags.");
+    tags.link::<AttachAction>([laravel.id])
+        .acting_as(&author)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The editors curate the tags.");
+    assert_eq!(linked(&post).await?, ["Rust"], "the join table is unchanged");
+    events.assert_not_dispatched::<ActionRan>();
+    Ok(())
+}

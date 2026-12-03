@@ -1,0 +1,175 @@
+use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::entries::{Infolist, TextEntry};
+use halogen::form::{CheckboxList, Form, Hidden, Radio, Select, TextInput};
+use halogen::table::{DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::widgets::Widgets;
+use halogen::{Color, HasOptions, Icon};
+use laravel::mail::{self, Message};
+use serde_json::Value;
+
+use crate::admin::actions::UnsubscribeSelected;
+use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
+use crate::http::handlers::subscriptions;
+use crate::models::{EDITIONS, Subscriber, SubscriberPolicy, SubscriberStatus, User};
+
+/// The languages the newsletter is written in.
+const LOCALES: [(&str, &str); 2] = [("en", "English"), ("vi", "Vietnamese")];
+
+/// The newsletter's readers, whom the community team looks up for support. Its writes skip the
+/// panel's transaction: `after_create` mails the double opt-in, which must not wait on one.
+#[halogen::resource(
+    model = Subscriber,
+    policy = SubscriberPolicy,
+    view = true,
+    database_transactions = false,
+    navigation_icon = Icon::Mail,
+    navigation_group = "Audience",
+    navigation_sort = 1,
+    record_title_attribute = "email"
+)]
+impl SubscriberResource {
+    fn form(form: Form<Subscriber>) -> Form<Subscriber> {
+        form.columns(2).components((
+            // Addresses are stored lowercased, so that a reader can't subscribe twice in two cases.
+            TextInput::new(Subscriber::email)
+                .email()
+                .required()
+                .max_length(255)
+                .unique()
+                .placeholder("reader@example.com")
+                .suffix_icon(Icon::Mail)
+                .dehydrate_state(|email| match email {
+                    Value::String(email) => Value::String(email.trim().to_lowercase()),
+                    other => other,
+                })
+                .column_span_full(),
+            TextInput::new(Subscriber::first_name).required().max_length(100),
+            TextInput::new(Subscriber::last_name).max_length(100),
+            Select::new(Subscriber::status)
+                .enum_options()
+                .required()
+                .default(SubscriberStatus::Pending),
+            Radio::new(Subscriber::locale)
+                .label("Language")
+                .options(LOCALES)
+                .default("en")
+                .inline(),
+            CheckboxList::new(Subscriber::interests)
+                .label("Editions")
+                .options(EDITIONS)
+                .columns(2)
+                .column_span_full(),
+            Hidden::new(Subscriber::source).default("panel"),
+        ))
+    }
+
+    /// Mails a reader whom the team adds the link that confirms their address, as the website does.
+    async fn after_create(subscriber: &Subscriber, _user: &User) -> laravel::Result<()> {
+        if subscriber.status != SubscriberStatus::Pending {
+            return Ok(());
+        }
+        let link = laravel::url::signed_route(subscriptions::confirm, subscriber.id)?;
+        let message = Message::new()
+            .subject("Confirm your subscription to The Forge")
+            .text(format!(
+                "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}",
+                subscriber.first_name
+            ));
+        mail::to(&subscriber.email).queue(message).await
+    }
+
+    fn infolist(infolist: Infolist<Subscriber>) -> Infolist<Subscriber> {
+        infolist.components((
+            TextEntry::new(Subscriber::email)
+                .icon(Icon::Mail)
+                .inline_label()
+                .copyable(),
+            TextEntry::new(Subscriber::status)
+                .badge()
+                .labels(SubscriberStatus::options())
+                .colors(status_colors()),
+            TextEntry::state("editions", |subscriber: &Subscriber| {
+                subscriber
+                    .interests
+                    .0
+                    .iter()
+                    .map(|key| edition(key).to_owned())
+                    .collect::<Vec<_>>()
+            })
+            .list()
+            .bulleted()
+            .placeholder("No edition"),
+            TextEntry::new(Subscriber::source).label("Subscribed from"),
+            TextEntry::new(Subscriber::confirmed_at)
+                .label("Confirmed")
+                .date_time()
+                .placeholder("Not yet"),
+        ))
+    }
+
+    /// A long list, which pages by cursor so that no page counts it, with the confirmed readers who
+    /// get the newsletter first.
+    fn table(table: Table<Subscriber>) -> Table<Subscriber> {
+        table
+            .columns((
+                TextColumn::new(Subscriber::email).sortable().searchable(),
+                TextColumn::computed("name", |subscriber: &Subscriber| match &subscriber.last_name {
+                    Some(last_name) => format!("{} {last_name}", subscriber.first_name),
+                    None => subscriber.first_name.clone(),
+                })
+                .sortable_by([Subscriber::last_name])
+                .sortable_by([Subscriber::first_name]),
+                TextColumn::new(Subscriber::status)
+                    .badge()
+                    .labels(SubscriberStatus::options())
+                    .colors(status_colors()),
+                TextColumn::new(Subscriber::created_at)
+                    .label("Subscribed")
+                    .date()
+                    .sortable(),
+            ))
+            .searchable((Subscriber::first_name, Subscriber::last_name))
+            .filters((
+                SelectFilter::new(Subscriber::status)
+                    .options(SubscriberStatus::options())
+                    .default(SubscriberStatus::Subscribed),
+                TernaryFilter::new(Subscriber::confirmed_at)
+                    .label("Confirmed")
+                    .default(true),
+                DateFilter::new(Subscriber::created_at).label("Subscribed"),
+            ))
+            .filters_layout(FiltersLayout::Dropdown)
+            .cursor_paginate()
+            .select_current_page_only()
+            .paginated([25, 50, 100])
+            .default_pagination_page_option(50)
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<EditAction>().add::<DeleteAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<UnsubscribeSelected>().add::<DeleteBulkAction>()
+    }
+
+    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<AudienceGrowth>().add::<SubscribersByStatus>()
+    }
+}
+
+fn status_colors() -> [(SubscriberStatus, Color); 3] {
+    [
+        (SubscriberStatus::Pending, Color::Warning),
+        (SubscriberStatus::Subscribed, Color::Success),
+        (SubscriberStatus::Bounced, Color::Danger),
+    ]
+}
+
+/// The name of the edition `key`, or the key of one the newsletter no longer has.
+fn edition(key: &str) -> &str {
+    EDITIONS
+        .iter()
+        .find(|(edition, _)| *edition == key)
+        .map_or(key, |(_, name)| name)
+}

@@ -1,53 +1,37 @@
-// E2E for the database notifications (P13): the bell's unread count, which a poll raises with no visit and never
-// while a write is in flight; the drawer, which marks as read and unread, marks all as read, removes and clears at
-// once and keeps each change across a reload, and restores the list when a change fails; an action that marks its
-// notification as read as it opens; the `Publish` action's persistent toast, which stays until it is closed; and
-// axe on the page with the drawer open, in light and dark mode.
+// E2E for the database notifications: a contributor writes drafts, which an editor publishes, and each publish
+// notifies the contributor, who reads the panel in Vietnamese. The bell's unread count, which a poll raises with no visit and never while a write is in
+// flight; the drawer, which marks as read and unread, marks all as read, removes and clears at once and keeps each
+// change across a reload, and restores the list when a change fails; Open the post, which marks its notification as
+// read as it opens; the `Publish` action's persistent toast, which stays until it is closed; and axe on the page with
+// the drawer open, in light and dark mode.
 //
 // Start the demo on a free port >= 8001 over a database after `migrate:fresh --seed`, then run:
 //
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core BASE_URL=http://127.0.0.1:8001 \
 //     node examples/demo/e2e/database-notifications.mjs
 //
-// playwright-core is not a dependency of the repo: install it in a scratch directory. axe-core is read from
-// `packages/react/node_modules` (`npm ci` there) unless AXE_CORE names `axe.min.js`. The script uses the Chromium in
-// Playwright's cache unless CHROMIUM names an executable. It publishes the seeded user's three drafts, which
-// `action-modals.mjs` needs, so reseed before running that one after it.
-import { readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+// See `support.mjs` for the browser and axe. The contributor's drafts carry titles unique to the run, and the
+// contributor ends with no notifications, as the seed has them.
+import { readFileSync } from 'node:fs';
+import { audit, base, check, launch, logIn, run, watch } from './support.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
-const axePath =
-    process.env.AXE_CORE ??
-    createRequire(new URL('../../../packages/react/package.json', import.meta.url)).resolve('axe-core/axe.min.js');
-const base = process.env.BASE_URL ?? 'http://127.0.0.1:8001';
 const COUNT = 'unreadDatabaseNotificationsCount';
-const FAILED = "The notifications couldn't be updated. Try again.";
+const vi = JSON.parse(readFileSync(new URL('../resources/lang/halogen/vi.json', import.meta.url), 'utf8'));
 
-function chromiumPath() {
-    if (process.env.CHROMIUM) return process.env.CHROMIUM;
-    const cache = join(homedir(), 'Library/Caches/ms-playwright');
-    const dir = readdirSync(cache).find((name) => /^chromium-\d+$/.test(name));
-    if (!dir) throw new Error(`No Chromium in ${cache}; set CHROMIUM`);
-    return process.platform === 'darwin'
-        ? join(cache, dir, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')
-        : join(cache, dir, 'chrome-linux64/chrome');
-}
-
-function check(condition, message) {
-    if (!condition) throw new Error(`Failed: ${message}`);
-    console.log(`ok - ${message}`);
-}
+/** The contributor's Vietnamese for `key`, with `count` in it. Vietnamese has one plural form. */
+const t = (key, count) => (vi[key] ?? vi[`${key}.other`]).replace(':count', count);
+const BELL = t('notifications.heading');
+const unread = (count) => (count === 0 ? BELL : t('notifications.open', count));
+const EMPTY = t('notifications.empty.heading');
+const MARK_AS_READ = t('notifications.mark_as_read');
+const MARK_AS_UNREAD = t('notifications.mark_as_unread');
 
 async function until(condition, message) {
     for (let attempt = 0; attempt < 50 && !(await condition()); attempt++) await new Promise((r) => setTimeout(r, 100));
     check(await condition(), message);
 }
 
-const browser = await chromium.launch({ executablePath: chromiumPath() });
+const browser = await launch();
 const errors = [];
 
 /** A page whose clock the script moves on, so that a poll comes when it says rather than after 30 seconds. */
@@ -55,59 +39,43 @@ async function newPage(colorScheme) {
     const context = await browser.newContext({ colorScheme });
     await context.clock.install();
     const page = await context.newPage();
-    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-    page.on('pageerror', (error) => errors.push(error.message));
+    watch(page, errors);
     page.on('request', (request) => /:517\d\//.test(request.url()) && errors.push(`Vite request ${request.url()}`));
     return page;
 }
 
-/** Runs axe against WCAG 2.2 A and AA, and checks that it finds nothing serious or critical. */
-async function audit(page, name) {
-    if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ path: axePath });
-    const violations = await page.evaluate(async () => {
-        const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
-        const { violations } = await window.axe.run(document, { runOnly: { type: 'tag', values: tags } });
-        return violations
-            .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-            .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`);
-    });
-    check(
-        violations.length === 0,
-        `axe finds no serious violation on ${name}${violations.length ? `:\n  ${violations.join('\n  ')}` : ''}`,
-    );
+const contributor = 'contributor@example.com';
+const titles = [1, 2, 3].map((number) => `Notice ${number} of ${run}`);
+
+/** Writes a draft as the contributor. */
+async function writeDraft(page, title) {
+    await page.goto(`${base}/admin/posts/create`);
+    await page.getByLabel('Title', { exact: true }).fill(title);
+    await page.getByRole('button', { name: t('resources.form.create'), exact: true }).click();
+    await page.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
 }
 
-async function logIn(page) {
-    await page.goto(`${base}/admin/login`);
-    await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByLabel('Password').fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL(`${base}/admin`);
-}
-
-/** Publishes the first draft of the posts list, whose toast says so. */
-async function publishDraft(page) {
-    await page.goto(`${base}/admin/posts`);
-    const draft = page
-        .locator('tbody tr[data-record-row]')
-        .filter({ has: page.getByRole('button', { name: 'Publish' }) });
-    await draft.first().getByRole('button', { name: 'Publish' }).click();
+/** Publishes the draft titled `title` from the posts list, whose toast says so. */
+async function publishDraft(page, title) {
+    await page.goto(`${base}/admin/posts?search=${encodeURIComponent(title)}`);
+    const row = page.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) });
+    await row.getByRole('button', { name: 'Publish', exact: true }).click();
     await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Confirm' }).click();
     const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Published.' });
     await toast.waitFor();
     return toast;
 }
 
-const bellOf = (page) => page.getByRole('button', { name: /^Notifications/ });
-const drawerOf = (page) => page.getByRole('dialog', { name: 'Notifications' });
+const bellOf = (page) => page.getByRole('button', { name: new RegExp(`^${BELL}`) });
+const drawerOf = (page) => page.getByRole('dialog', { name: BELL });
 // The open drawer, a modal, hides the bell from the accessibility tree.
 const label = (page) =>
-    page.getByRole('button', { name: /^Notifications/, includeHidden: true }).getAttribute('aria-label');
+    page.getByRole('button', { name: new RegExp(`^${BELL}`), includeHidden: true }).getAttribute('aria-label');
 
 async function openDrawer(page) {
     await bellOf(page).click();
     const drawer = drawerOf(page);
-    await drawer.getByRole('listitem').first().or(drawer.getByText('No notifications')).waitFor();
+    await drawer.getByRole('listitem').first().or(drawer.getByText(EMPTY)).waitFor();
     return drawer;
 }
 
@@ -122,28 +90,38 @@ try {
     // A change asks for the count too, but with its own method.
     const isPoll = (request) => request.method() === 'GET' && request.headers()['x-inertia-partial-data'] === COUNT;
     page.on('request', (request) => isPoll(request) && polls.push(request));
-    await logIn(page);
+    await logIn(page, contributor);
     await bellOf(page).waitFor();
-    check((await label(page)) === 'Notifications', 'the bell shows no count without unread notifications');
     const empty = await openDrawer(page);
-    check((await empty.getByText('No notifications').count()) === 1, 'the empty drawer says there are none');
+    // What a run that stopped halfway left behind.
+    if ((await empty.getByRole('listitem').count()) > 0) {
+        await empty.getByRole('button', { name: t('notifications.clear') }).click();
+        await empty.getByText(EMPTY).waitFor();
+        await page.reload();
+        await openDrawer(page);
+    }
+    check((await empty.getByText(EMPTY).count()) === 1, 'the empty drawer says there are none');
+    check((await label(page)) === unread(0), 'the bell shows no count without unread notifications');
     await closeDrawer(page);
 
-    // Another session of the same user publishes a draft while this page sits still.
-    const other = await newPage('light');
-    await logIn(other);
-    await publishDraft(other);
-    await other.context().close();
+    // The contributor writes three drafts, and an editor publishes the first while the contributor's page sits still.
+    const writer = await newPage('light');
+    await logIn(writer, contributor);
+    for (const title of titles) await writeDraft(writer, title);
+    await writer.context().close();
+    const editor = await newPage('light');
+    await logIn(editor, 'test@example.com');
+    await publishDraft(editor, titles[0]);
     await page.clock.fastForward(30_000);
     await until(
-        async () => (await label(page)) === 'Notifications, 1 unread',
+        async () => (await label(page)) === unread(1),
         'a poll shows the new notification on the bell within one interval, with no visit',
     );
     check(page.url() === `${base}/admin` && polls.length > 0, 'the poll reloads the count alone');
     await until(
         async () =>
             (await page.locator('[aria-live=polite][aria-atomic=true]').textContent()) ===
-            'You have 1 unread notification.',
+            t('notifications.unread', 1),
         'the live region reads out the rise',
     );
 
@@ -152,26 +130,27 @@ try {
     let item = drawer.getByRole('listitem').first();
     check(
         // The title reads with its unread label, which only screen readers see.
-        (await item.getByText('Unread: Published', { exact: true }).count()) === 1 &&
+        (await item.getByText(`${t('notifications.unread_label')} Published`, { exact: true }).count()) === 1 &&
             (await item.locator('time').count()) === 1 &&
-            (await item.getByRole('button', { name: 'View post' }).count()) === 1,
+            (await item.getByText(titles[0]).count()) === 1 &&
+            (await item.getByRole('button', { name: 'Open the post' }).count()) === 1,
         'the drawer shows the notification with its date and its action',
     );
     await audit(page, 'the page with the drawer open');
 
     // Mark as read shows at once and survives a reload.
-    await item.getByRole('button', { name: 'Mark as read' }).click();
+    await item.getByRole('button', { name: MARK_AS_READ }).click();
     await until(
         async () =>
-            (await item.getByRole('button', { name: 'Mark as unread' }).count()) === 1 &&
-            (await label(page)) === 'Notifications',
+            (await item.getByRole('button', { name: MARK_AS_UNREAD }).count()) === 1 &&
+            (await label(page)) === unread(0),
         'marking as read updates the list and the count',
     );
     await page.reload();
     drawer = await openDrawer(page);
     item = drawer.getByRole('listitem').first();
     check(
-        (await item.getByRole('button', { name: 'Mark as unread' }).count()) === 1,
+        (await item.getByRole('button', { name: MARK_AS_UNREAD }).count()) === 1,
         'the read notification stays read',
     );
 
@@ -182,14 +161,14 @@ try {
         await failing;
         await route.fulfill({ status: 500, body: 'failed' });
     });
-    await item.getByRole('button', { name: 'Mark as unread' }).click();
-    await until(async () => (await label(page)) === 'Notifications, 1 unread', 'the change shows before it fails');
+    await item.getByRole('button', { name: MARK_AS_UNREAD }).click();
+    await until(async () => (await label(page)) === unread(1), 'the change shows before it fails');
     fail();
-    await page.getByText(FAILED).waitFor();
+    await page.getByText(t('notifications.failed')).waitFor();
     await until(
         async () =>
-            (await item.getByRole('button', { name: 'Mark as unread' }).count()) === 1 &&
-            (await label(page)) === 'Notifications',
+            (await item.getByRole('button', { name: MARK_AS_UNREAD }).count()) === 1 &&
+            (await label(page)) === unread(0),
         'a failed change rolls the list and the count back',
     );
     await page.unroute('**/admin/database-notifications/**');
@@ -202,9 +181,9 @@ try {
         await route.continue();
     });
     const before = polls.length;
-    await item.getByRole('button', { name: 'Mark as unread' }).click();
+    await item.getByRole('button', { name: MARK_AS_UNREAD }).click();
     await until(
-        async () => (await label(page)) === 'Notifications, 1 unread',
+        async () => (await label(page)) === unread(1),
         'marking as unread raises the count before the server answers',
     );
     await page.clock.fastForward(31_000);
@@ -218,8 +197,8 @@ try {
     await closeDrawer(page);
 
     // Publish's toast stays until it is closed, with its action.
-    const toast = await publishDraft(page);
-    await page.clock.fastForward(20_000);
+    const toast = await publishDraft(editor, titles[1]);
+    await editor.clock.fastForward(20_000);
     check(
         (await toast.isVisible()) && (await toast.getByRole('button', { name: 'View post' }).count()) === 1,
         'a persistent toast with an action stays',
@@ -227,51 +206,51 @@ try {
     await toast.getByRole('button', { name: 'Close toast' }).click();
     await toast.waitFor({ state: 'detached' });
     check(true, 'closing the persistent toast dismisses it');
-    await publishDraft(page);
-    await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Close toast' }).click();
+    await publishDraft(editor, titles[2]);
+    await editor.locator('[data-sonner-toast]').getByRole('button', { name: 'Close toast' }).click();
 
     // Mark all as read, then remove one: each at once, and after a reload.
     await page.goto(`${base}/admin`);
-    check((await label(page)) === 'Notifications, 3 unread', 'a visit carries the count');
+    check((await label(page)) === unread(3), 'a visit carries the count');
     drawer = await openDrawer(page);
-    await drawer.getByRole('button', { name: 'Mark all as read' }).click();
+    await drawer.getByRole('button', { name: t('notifications.mark_all_as_read') }).click();
     await until(
         async () =>
-            (await drawer.getByRole('button', { name: 'Mark as read' }).count()) === 0 &&
-            (await label(page)) === 'Notifications',
+            (await drawer.getByRole('button', { name: MARK_AS_READ }).count()) === 0 &&
+            (await label(page)) === unread(0),
         'mark all as read updates the list and the count',
     );
-    await drawer.getByRole('listitem').first().getByRole('button', { name: 'Remove' }).click();
+    await drawer.getByRole('listitem').first().getByRole('button', { name: t('notifications.remove') }).click();
     await until(async () => (await drawer.getByRole('listitem').count()) === 2, 'removing takes the notification out');
     await page.reload();
     drawer = await openDrawer(page);
     check(
         (await drawer.getByRole('listitem').count()) === 2 &&
-            (await drawer.getByRole('button', { name: 'Mark as read' }).count()) === 0,
+            (await drawer.getByRole('button', { name: MARK_AS_READ }).count()) === 0,
         'both survive a reload',
     );
 
     // An action that marks its notification as read does so, then opens its URL.
     item = drawer.getByRole('listitem').first();
-    await item.getByRole('button', { name: 'Mark as unread' }).click();
-    await until(async () => (await label(page)) === 'Notifications, 1 unread', 'the notification is unread again');
-    await item.getByRole('button', { name: 'View post' }).click();
-    await page.waitForURL(/\/admin\/posts\/\d+$/);
+    await item.getByRole('button', { name: MARK_AS_UNREAD }).click();
+    await until(async () => (await label(page)) === unread(1), 'the notification is unread again');
+    await item.getByRole('button', { name: 'Open the post' }).click();
+    await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
     await until(
-        async () => (await label(page)) === 'Notifications',
-        'View post marks the notification as read as it opens',
+        async () => (await label(page)) === unread(0),
+        'Open the post marks the notification as read as it opens',
     );
 
     // Clear empties the drawer, and the dark page with the drawer open passes axe.
     drawer = await openDrawer(page);
-    await drawer.getByRole('button', { name: 'Clear' }).click();
-    await drawer.getByText('No notifications').waitFor();
+    await drawer.getByRole('button', { name: t('notifications.clear') }).click();
+    await drawer.getByText(EMPTY).waitFor();
     await page.reload();
     drawer = await openDrawer(page);
-    check((await drawer.getByText('No notifications').count()) === 1, 'clearing survives a reload');
+    check((await drawer.getByText(EMPTY).count()) === 1, 'clearing survives a reload');
 
     const dark = await newPage('dark');
-    await logIn(dark);
+    await logIn(dark, contributor);
     await openDrawer(dark);
     await audit(dark, 'the page with the drawer open in dark mode');
 

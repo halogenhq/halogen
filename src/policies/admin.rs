@@ -1,28 +1,45 @@
 use laravel::auth::{Access, policy};
 
-use crate::models::User;
+use crate::models::{Role, User};
 
+/// What the panel itself lets each role do, beside the resources' policies.
 pub struct AdminPolicy;
 
 #[policy]
 impl AdminPolicy {
-    /// Everyone but the `@outsider.test` users. The panel's email verification keeps unverified users
-    /// on its prompt.
-    pub fn view_panel(user: &User) -> bool {
-        !user.email.ends_with("@outsider.test")
+    /// Every staff member. The panel's email verification keeps those who haven't verified their
+    /// address, such as an invitee, on its prompt.
+    pub fn view_panel(_user: &User) -> bool {
+        true
     }
 
-    /// The sidebar's link to the website, which authors don't get.
-    pub fn view_website(user: &User) -> bool {
-        !user.is_author()
+    /// The traffic, in the external analytics tool that editors and admins read.
+    pub fn view_analytics(user: &User) -> bool {
+        user.role.can_edit()
     }
 
-    /// The profile page, which `@readonly.test` users may not open.
-    pub fn edit_profile(user: &User) -> Access {
-        if user.email.ends_with("@readonly.test") {
-            Access::deny("You can't edit your profile.")
-        } else {
-            Access::allow()
+    /// The house style, which writers and their editors follow.
+    pub fn view_style_guide(user: &User) -> bool {
+        matches!(user.role, Role::Editor | Role::Author | Role::Contributor)
+    }
+
+    /// The publication's settings, which editors and admins change and viewers read.
+    pub fn view_settings(user: &User) -> Access {
+        match user.role.can_edit() || user.role == Role::Viewer {
+            true => Access::allow(),
+            false => Access::deny("The editors keep the publication's settings."),
+        }
+    }
+
+    pub fn update_settings(user: &User) -> bool {
+        user.role.can_edit()
+    }
+
+    /// Sends new staff a link to set their password.
+    pub fn invite_staff(user: &User) -> Access {
+        match user.is_admin() {
+            true => Access::allow(),
+            false => Access::deny("Only admins invite staff."),
         }
     }
 }
