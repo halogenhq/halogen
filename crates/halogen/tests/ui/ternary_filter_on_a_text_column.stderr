@@ -20,6 +20,7 @@ note: required by a bound in `TernaryFilter::<M>::new`
  --> src/table/filters/ternary_filter.rs
   |
   | impl<M> TernaryFilter<M> {
+  |     /// A filter of yes, no or either on `column`, labelled from the column's name unless `label` sets another.
   |     pub fn new<C>(column: C) -> Self
 ...
   |         C::Value: Ternary,

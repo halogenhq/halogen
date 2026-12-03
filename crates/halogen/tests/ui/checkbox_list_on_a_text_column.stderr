@@ -19,6 +19,7 @@ note: required by a bound in `halogen::form::CheckboxList::<M, V>::new`
  --> src/form/fields/checkbox_list.rs
   |
   | impl<M, V: FormValue> CheckboxList<M, V> {
+  |     /// A list of checkboxes that writes `column`, labelled from the column's name unless `label` sets another.
   |     pub fn new<C>(column: C) -> Self
 ...
   |         V: List + Serialize + DeserializeOwned,
