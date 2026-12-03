@@ -1,0 +1,76 @@
+// How the renderer visits the Posts list: the sidebar's icons load as their own chunks, a search keystroke reloads
+// only the table's props, and a save invalidates the list that a sidebar link prefetched. It creates a draft named
+// for the run.
+import type { Page, Request } from '@playwright/test';
+
+import { expect, logIn, test } from './support';
+
+const sidebarLink = (page: Page, name: string) =>
+    page.locator('[data-slot="sidebar"]').getByRole('link', { name, exact: true });
+const isInertia = (request: Request) => !!request.headers()['x-inertia'];
+const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch';
+
+/** The number of posts that the list's pagination counts. */
+async function total(page: Page) {
+    const summary = await page.getByText(/^Showing 1 to 10 of \d+ results/).innerText();
+    return Number(summary.match(/of (\d+)/)![1]);
+}
+
+test('the posts list reloads only what changes, and a save invalidates its prefetch', async ({ page, run }) => {
+    const scripts: string[] = [];
+    page.on(
+        'request',
+        (request) => request.resourceType() === 'script' && scripts.push(new URL(request.url()).pathname),
+    );
+    await logIn(page);
+
+    // The sidebar's resource icons come from their own chunks, not from the layout's.
+    await sidebarLink(page, 'Posts').locator('svg path').first().waitFor({ state: 'attached' });
+    expect(scripts, 'the Posts icon loads as its own chunk').toContain('/vendor/halogen/assets/icons/newspaper.js');
+
+    // A search keystroke reloads only the records, their abilities, URLs and actions, the query, and the header
+    // widget, which follows the list's search.
+    await page.goto('/admin/posts');
+    await page.getByLabel('Search').waitFor();
+    const searched = page.waitForRequest((request) => isInertia(request) && request.url().includes('search='));
+    await page.getByLabel('Search').fill('a');
+    const request = await searched;
+    const headers = request.headers();
+    expect(headers['x-inertia-partial-component'], 'the search reloads the list').toBe('Halogen/Resources/Index');
+    expect(headers['x-inertia-partial-data'], 'the search asks for the table and the widget alone').toBe(
+        'records,can,recordUrls,recordActions,bulkActions,query,widget:posts-per-week',
+    );
+    const { props } = await (await request.response())!.json();
+    expect(Object.keys(props), 'the search response holds the records and the query').toEqual(
+        expect.arrayContaining(['records', 'query']),
+    );
+    expect(props, 'the search response leaves out the schema').not.toHaveProperty('resource');
+    expect(props, 'the search response leaves out canCreate').not.toHaveProperty('canCreate');
+
+    // A save invalidates the list that the sidebar prefetched before it.
+    await page.goto('/admin/posts');
+    const before = await total(page);
+    await page.goto('/admin/posts/create');
+    await page.getByLabel('Title', { exact: true }).waitFor();
+    const prefetched = page.waitForResponse(
+        (response) => isPrefetch(response.request()) && new URL(response.url()).pathname === '/admin/posts',
+    );
+    await sidebarLink(page, 'Posts').hover();
+    await prefetched;
+    await page.mouse.move(600, 10);
+
+    await page.getByLabel('Title', { exact: true }).fill(`Fresh from the cache ${run}`);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByText('Created.').waitFor();
+    // A create lands on the new post's edit page.
+    await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
+
+    await sidebarLink(page, 'Dashboard').click();
+    await page.waitForURL('/admin');
+    await sidebarLink(page, 'Posts').click();
+    await page.waitForURL('/admin/posts');
+    await expect(
+        page.getByText(`of ${before + 1} results`),
+        'after a save, the prefetched sidebar link counts the new post',
+    ).toBeVisible();
+});
