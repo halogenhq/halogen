@@ -15,7 +15,7 @@ const LANGUAGES: [(&str, &str); 4] = [
     ("de", "German"),
 ];
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, navigation_icon = Icon::Calendar, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, navigation_icon = Icon::Calendar, navigation_group = "Community", record_title_attribute = "title")]
 impl MeetupResource {
     /// The stream's address is in a group that only an online meetup shows, so an in-person
     /// meetup neither requires nor writes it.
