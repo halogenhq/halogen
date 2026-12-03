@@ -2,7 +2,7 @@
 //! page receives the record's current values to merge.
 
 use app::admin::resources::{AnnouncementResource, PostResource, UserResource};
-use app::models::{Announcement, Post, User};
+use app::models::{Announcement, Post, Tag, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -163,5 +163,64 @@ async fn a_version_column_counts_the_saves(app: Application) -> laravel::Result<
         .flash("conflict.theirs.title", "Theirs");
     let reloaded = Announcement::find_or_fail(announcement.id).await?;
     assert_eq!((reloaded.title.as_str(), reloaded.lock_version), ("Theirs", 1));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_conflict_holds_the_records_that_another_save_linked(app: Application) -> laravel::Result<()> {
+    let ann = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &ann, title: "Mine", body: "Original" }).await?;
+    let rust = Tag::create().name("Rust").await?;
+    let react = Tag::create().name("React").await?;
+    post.tags().attach([&rust]).await?;
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let opened = version_on_edit::<PostResource>(&app, &ann, post.id).await;
+
+    // Another session retitles the post and swaps its tag.
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            json!({ "title": "Theirs", "tags": [react.id], "version": opened }),
+        )
+        .acting_as(&ann)
+        .from(&edit)
+        .await
+        .assert_redirect_to(&edit);
+    let current = version_on_edit::<PostResource>(&app, &ann, post.id).await;
+
+    // The first session changed the body alone, so its merge takes their tags rather than sending
+    // back the tag it opened with.
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            json!({ "title": "Mine", "body": "Mine", "tags": [rust.id], "version": opened }),
+        )
+        .acting_as(&ann)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("conflict.theirs.title", "Theirs")
+        .flash("conflict.theirs.tags", json!([react.id.to_string()]));
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            json!({ "title": "Theirs", "body": "Mine", "tags": [react.id.to_string()], "version": current }),
+        )
+        .acting_as(&ann)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Saved.");
+    let tags: Vec<String> = post
+        .tags()
+        .query()
+        .get()
+        .await?
+        .into_iter()
+        .map(|tag| tag.name)
+        .collect();
+    assert_eq!(tags, ["React"], "the other session's tags stay");
     Ok(())
 }

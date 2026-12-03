@@ -1,7 +1,7 @@
 //! The panel's write events and the actor in the request's context (D25).
 
 use app::admin::resources::{PostResource, UserResource};
-use app::models::{AuditEntry, Post, User};
+use app::models::{AuditEntry, Post, Tag, User};
 use halogen::action::DeleteAction;
 use halogen::events::{FieldChange, MASKED, RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::testing::prelude::*;
@@ -149,4 +149,39 @@ fn change(field: &str, old: Value, new: Value) -> FieldChange {
         old,
         new,
     }
+}
+
+#[laravel::test]
+async fn the_records_that_a_save_links_are_in_its_changes(app: Application) -> laravel::Result<()> {
+    let ann = User::factory().create().await?;
+    let rust = Tag::create().name("Rust").await?;
+    let react = Tag::create().name("React").await?;
+    let events = event::fake();
+
+    app.halogen()
+        .store::<PostResource>(json!({ "user_id": ann.id, "title": "Tagged", "tags": [rust.id] }))
+        .acting_as(&ann)
+        .await
+        .assert_redirect();
+    let post = Post::query().filter(Post::title.eq("Tagged")).first_or_fail().await?;
+    assert_write_event::<RecordCreated>(&events, |event| {
+        event.change("tags") == Some(&change("tags", json!(null), json!([rust.id.to_string()])))
+    });
+
+    // An update that changes only the links is a change, with their keys before and after.
+    app.halogen()
+        .update::<PostResource>(post.id, json!({ "title": "Tagged", "tags": [react.id] }))
+        .acting_as(&ann)
+        .await
+        .assert_redirect();
+    assert_write_event::<RecordUpdated>(&events, |event| {
+        event.key == json!(post.id)
+            && event.changes
+                == [change(
+                    "tags",
+                    json!([rust.id.to_string()]),
+                    json!([react.id.to_string()]),
+                )]
+    });
+    Ok(())
 }
