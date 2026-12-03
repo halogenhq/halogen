@@ -9,6 +9,7 @@ mod description;
 mod form;
 mod list;
 mod speakers;
+mod venues;
 
 use app::models::Meetup;
 use laravel::model::create;
