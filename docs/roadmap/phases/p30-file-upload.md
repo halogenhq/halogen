@@ -1,6 +1,6 @@
 # P30: FileUpload
 
-- **Status:** todo
+- **Status:** review
 - **Effort:** 6 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
@@ -19,8 +19,8 @@
 ## Design notes
 
 - **Stateless tokens.** A token is the upload's temporary path, its `resource.field`, the session's CSRF token and an expiry a day out, encrypted with `laravel::crypt`. laravel-rust saves the whole session at the end of each request, so a token list in the session would lose the tokens of uploads that run side by side. Binding to the field keeps a token uploaded for a lenient field off a stricter one, and binding to the CSRF token keeps it to its session: a login or logout regenerates the token.
-- **Copy, then settle.** The save copies each upload to the field's disk and directory in its transaction rather than moving it, so a failed save leaves the upload for the next try and deletes only its copies. Once the transaction commits (`db::after_commit`), it deletes the uploads and the files the record no longer holds; a file that can't be deleted then is reported, not an error.
+- **Copy, then settle.** The save copies each upload to the field's disk and directory in its transaction rather than moving it, so a failed save leaves the upload for the next try and deletes only its copies. Each save stores its copy under a random name of its own, so two saves that take one token side by side never share a file that replacing one record's file, or rolling back the other save, would delete. Once the transaction commits (`db::after_commit`), it deletes the uploads and the files the record no longer holds; a file that can't be deleted then is reported, not an error.
 - **Multipart only for uploads.** Each file uploads as a multipart request of its own, with its progress, as soon as the user picks it; the save stays JSON with the file's token in its place. The form store counts the pending uploads (`uploading`, `trackUpload`) and doesn't save until they end. This keeps the save's typed JSON decoding, and Precognition, as they are.
 - **`multiple` follows the column.** A list column such as `Json<Vec<String>>` takes several files and a `String` one, so there is no `multiple()` to forget or to put on the wrong column; `reorderable` needs a list column, or the code doesn't compile.
-- **Previews.** The edit and View pages receive `fileUrls`, by field and path. The list's `ImageColumn::disk(..)` shows its paths by URL, and a private image only on the rows that the policy lets the user `view`. A signed URL that expired is a `404`, as laravel-rust serves it.
+- **Previews.** The edit and View pages receive `fileUrls`, by field and path. The edit page requires only `update`, so it signs a private file's URL only when the policy also lets the user `view` the record. The list's `ImageColumn::disk(..)` shows its paths by URL, and a private image only on the rows that the policy lets the user `view`. A signed URL that expired is a `404`, as laravel-rust serves it.
 - **Limits in v1.** A relation manager's form and an action's modal can't upload: `POST {panel}/uploads` finds the field by the resource's slug. An upload request stays under the server's 16 MB limit unless the host raises it with `LimitUploads`. A record that is deleted keeps its files, as in Filament.
