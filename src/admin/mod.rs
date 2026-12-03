@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod components;
 pub mod pages;
 pub mod relation_managers;
 pub mod resources;
@@ -63,4 +64,7 @@ pub fn panel() -> Panel<User> {
         .resource(resources::TagResource::new())
         .resource(resources::AgendaItemResource::new())
         .page::<pages::ProfilePage>()
+        // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node.
+        .asset_module("/build/halogen-extensions.js")
+        .custom_page::<pages::ReportsPage>()
 }
