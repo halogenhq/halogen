@@ -196,7 +196,7 @@ const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and docs/roadmap/
 const review = await agent(
   `Run two Codex reviews of Halogen phase(s) ${P} and return their findings. Do not review the code yourself.
 1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${branch}; cd into it.
-2. Write the focus text below to a temp file outside the repo. Run both reviews in parallel, then wait for both (allow up to 45 minutes):
+2. Write the focus text below to a temp file outside the repo. Start both reviews in ONE Bash call with run_in_background: true, then wait for that call's completion notification. A review takes 20 to 60 minutes. Never return, and never end your turn to "check back later", before that notification arrives: ending your turn kills the reviews.
    node ${CODEX} review --wait --base ${base} > <out-a> 2>&1 &
    node ${CODEX} adversarial-review --wait --base ${base} "$(cat <focus-file>)" > <out-b> 2>&1 &
    wait
@@ -208,7 +208,7 @@ const review = await agent(
    - problem = title plus details;
    - fix = the recommendation.
 5. ok=true only if both commands exited 0 with a final report; otherwise ok=false, with the failing command's last 20 lines in error. Never invent or judge findings.`,
-  { label: `review:${P}`, phase: 'Review', schema: REVIEW, model: 'haiku', effort: 'low' },
+  { label: `review:${P}`, phase: 'Review', schema: REVIEW, model: 'sonnet', effort: 'low' },
 )
 if (!review || !review.ok) {
   log(`review failed: ${review ? review.error : 'no result'}`)
