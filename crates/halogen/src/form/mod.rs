@@ -18,9 +18,11 @@ pub(crate) use fields::file_upload::{FileRules, FileStorage, file_urls, keep_upl
 pub use fields::file_upload::{FileUpload, FileVisibility, StoredFiles};
 pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
+pub use fields::markdown_editor::MarkdownEditor;
 pub use fields::radio::Radio;
 pub(crate) use fields::relation::relation_name;
 pub use fields::relation::{OPTIONS_LIMIT, RelatedKeys, invalid_choice, option_of};
+pub use fields::rich_editor::RichEditor;
 pub use fields::select::{ParentValue, Select};
 pub use fields::tags_input::TagsInput;
 pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
@@ -46,7 +48,7 @@ use serde_json::{Map, Value};
 
 use crate::entries::{Entry, entry_states};
 use crate::schema::{self, Visibility};
-pub use crate::schema::{Breakpoints, ColumnSpan, Derive, Operation};
+pub use crate::schema::{Breakpoints, ColumnSpan, Derive, MarkdownEditorTool, Operation, RichEditorTool};
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
 #[diagnostic::on_unimplemented(

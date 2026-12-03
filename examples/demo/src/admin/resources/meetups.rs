@@ -1,6 +1,6 @@
 use halogen::form::{
-    Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, Select, TagsInput, TextInput, TimePicker,
-    Toggle, ToggleButtons, field,
+    Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, MarkdownEditor, RichEditor, Select, TagsInput,
+    TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{Table, TextColumn};
 use halogen::{Color, Icon, Status};
@@ -82,6 +82,14 @@ impl MeetupResource {
                 .columns(2)
                 .bulk_toggleable()
                 .column_span_full(),
+        ))
+        // The `local` disk is private: the editor shows the images through signed URLs that expire.
+        .components((
+            RichEditor::new(Meetup::description)
+                .file_attachments_disk("local")
+                .file_attachments_directory("meetups")
+                .column_span_full(),
+            MarkdownEditor::new(Meetup::notes).max_length(10_000).column_span_full(),
         ))
     }
 

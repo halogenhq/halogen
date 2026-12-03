@@ -10,7 +10,9 @@ import { ColorPickerField } from '@/components/fields/color-picker';
 import { DateTimePickerField } from '@/components/fields/date-time-picker';
 import { FileUploadField, accepted } from '@/components/fields/file-upload';
 import { KeyValueField } from '@/components/fields/key-value';
+import { MarkdownEditorField, markdownEdit, renderMarkdown } from '@/components/fields/markdown-editor';
 import { RadioField } from '@/components/fields/radio';
+import { RichEditorField, toContent } from '@/components/fields/rich-editor';
 import { SelectField } from '@/components/fields/select';
 import { TagsInputField } from '@/components/fields/tags-input';
 import { TextInputField } from '@/components/fields/text-input';
@@ -18,7 +20,7 @@ import { TextareaField } from '@/components/fields/textarea';
 import { TimePickerField } from '@/components/fields/time-picker';
 import { ToggleField } from '@/components/fields/toggle';
 import { ToggleButtonsField } from '@/components/fields/toggle-buttons';
-import type { FieldBase, FieldProps, SelectOption } from '@/types';
+import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, SelectOption } from '@/types';
 
 afterEach(cleanup);
 
@@ -719,5 +721,120 @@ describe('FileUploadField', () => {
         expect(accepted(['application/pdf', 'csv', '.txt'], false)).toBe('application/pdf,.csv,.txt');
         expect(accepted([], true)).toBe('image/*');
         expect(accepted([], false)).toBeUndefined();
+    });
+});
+
+describe('RichEditorField', () => {
+    const body = {
+        ...base,
+        name: 'body',
+        label: 'Body',
+        nullable: true,
+        toolbarButtons: [['bold', 'link'], ['horizontalRule', 'attachFiles'], ['undo']] as RichEditor['toolbarButtons'],
+        fileAttachmentsAcceptedFileTypes: ['image/png'],
+        fileAttachmentsMaxSize: 1,
+    } satisfies RichEditor;
+
+    it('shows the HTML, writes what the toolbar changes, and takes a value from elsewhere', async () => {
+        const { onChange, set } = controlled('<p>Hello</p>', (props) => (
+            <RichEditorField component={body} {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        expect(editor.innerHTML).toContain('<p>Hello</p>');
+        expect(screen.getByRole('toolbar', { name: 'Formatting of Body' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Bold' }).getAttribute('aria-pressed')).toBe('false');
+        fireEvent.click(screen.getByRole('button', { name: 'Horizontal rule' }));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<hr>')));
+        set('<p>Reset</p>');
+        await waitFor(() => expect(editor.innerHTML).toContain('<p>Reset</p>'));
+        set(null);
+        await waitFor(() => expect(editor.textContent).toBe(''));
+    });
+
+    it('attaches an uploaded image with its token, and keeps one too large from uploading', async () => {
+        const request = vi.fn().mockResolvedValue({ status: 200, data: '{"token":"tok"}', headers: {} });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        URL.createObjectURL = vi.fn(() => 'blob:preview');
+        const end = vi.fn();
+        const { onChange } = controlled(null, (props) => (
+            <RichEditorField component={body} resource="posts" trackUpload={() => end} {...props} />
+        ));
+        await screen.findByRole('textbox', { name: 'Body' });
+        const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+        expect(input.accept).toBe('image/png');
+        const large = new File(['x'.repeat(2048)], 'large.png', { type: 'image/png' });
+        fireEvent.change(input, { target: { files: [large] } });
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 1 KB.');
+        expect(request).not.toHaveBeenCalled();
+        fireEvent.change(input, { target: { files: [new File(['png'], 'a.png', { type: 'image/png' })] } });
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('data-id="tok"')));
+        const sent = request.mock.calls[0][0] as { data: FormData };
+        expect([sent.data.get('resource'), sent.data.get('field')]).toEqual(['posts', 'body']);
+        expect(end).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows attached images from their URLs', () => {
+        const urls = { 'attachments/a.png': 'https://cdn.test/a.png' };
+        expect(toContent('<p><img data-id="attachments/a.png"></p>', urls)).toBe(
+            '<p><img data-id="attachments/a.png" src="https://cdn.test/a.png"></p>',
+        );
+        expect(toContent('<p>Plain</p>', urls)).toBe('<p>Plain</p>');
+        expect(toContent(null, urls)).toBe('');
+        const document = { type: 'doc', content: [{ type: 'image', attrs: { id: 'attachments/a.png' } }] };
+        expect(toContent(document, urls)).toEqual({
+            type: 'doc',
+            content: [{ type: 'image', attrs: { id: 'attachments/a.png', src: 'https://cdn.test/a.png' } }],
+        });
+    });
+});
+
+describe('MarkdownEditorField', () => {
+    const notes = {
+        ...base,
+        name: 'notes',
+        label: 'Notes',
+        nullable: true,
+        toolbarButtons: [['bold', 'link'], ['heading', 'table'], ['undo']] as MarkdownEditor['toolbarButtons'],
+    } satisfies MarkdownEditor;
+
+    it('writes the Markdown as typed, wraps the selection from the toolbar, and clears to null', () => {
+        const { onChange } = controlled('', (props) => <MarkdownEditorField component={notes} {...props} />);
+        const textarea = screen.getByLabelText<HTMLTextAreaElement>('Notes');
+        expect(screen.getByRole('toolbar', { name: 'Formatting of Notes' })).toBeTruthy();
+        fireEvent.change(textarea, { target: { value: 'Hello world' } });
+        expect(onChange).toHaveBeenLastCalledWith('Hello world');
+        textarea.setSelectionRange(6, 11);
+        fireEvent.click(screen.getByRole('button', { name: 'Bold' }));
+        expect(onChange).toHaveBeenLastCalledWith('Hello **world**');
+        expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([8, 13]);
+        fireEvent.keyDown(textarea, { key: 'b', ctrlKey: true });
+        expect(onChange).toHaveBeenLastCalledWith('Hello world');
+        fireEvent.change(textarea, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('previews the Markdown sanitized', async () => {
+        controlled('# Plan\n\n<img src=x onerror="alert(1)"> **bold**', (props) => (
+            <MarkdownEditorField component={notes} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+        const heading = await screen.findByRole('heading', { name: 'Plan' });
+        const preview = heading.parentElement!;
+        expect(preview.querySelector('strong')?.textContent).toBe('bold');
+        expect(preview.querySelector('img')?.hasAttribute('onerror')).toBe(false);
+    });
+
+    it('edits the lines a block covers, and toggles a block off', () => {
+        expect(markdownEdit('one\ntwo', 1, 5, 'orderedList')).toMatchObject({
+            from: 0,
+            to: 7,
+            insert: '1. one\n2. two',
+        });
+        expect(markdownEdit('- one\n- two', 0, 11, 'bulletList')).toMatchObject({ insert: 'one\ntwo' });
+        expect(markdownEdit('Title', 2, 2, 'heading')).toMatchObject({ insert: '## Title', select: [8, 8] });
+        expect(markdownEdit('see', 0, 3, 'link')).toMatchObject({ insert: '[see]()', select: [6, 6] });
+        expect(markdownEdit('a', 1, 1, 'codeBlock')).toMatchObject({ from: 0, to: 1, insert: '```\na\n```' });
+        expect(markdownEdit('Intro', 5, 5, 'table').insert).toBe('\n\n|  |  |\n| --- | --- |\n|  |  |\n');
+        expect(renderMarkdown('<a href="javascript:alert(1)">x</a>')).toBe('<p><a>x</a></p>\n');
     });
 });

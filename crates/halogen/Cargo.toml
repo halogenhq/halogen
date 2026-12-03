@@ -23,6 +23,7 @@ percent-encoding = "2"
 sqlx = { version = "0.9", default-features = false, features = ["json"] }
 # Reads the host's model structs for `make:halogen-resource --generate`.
 syn = { version = "2", features = ["full"] }
+ammonia = "4.2"
 
 [dev-dependencies]
 trybuild = "1"
