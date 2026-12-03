@@ -1,0 +1,554 @@
+use std::any::{TypeId, type_name};
+use std::future::Future;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::marker::PhantomData;
+use std::sync::Arc;
+use std::time::Duration;
+
+use laravel::auth::Ability;
+use laravel::inertia::{self, Props};
+use laravel::str::Str;
+use laravel::time::Span;
+use serde::Serialize;
+use serde_json::Value;
+use ts_rs::TS;
+
+use super::table::{self, TableDefaults};
+use crate::action::Input;
+use crate::http::PanelUser;
+use crate::model_column::HasQuery;
+use crate::relation_manager::{ModelQuery, scoped_query};
+use crate::resource::{BoxAbility, BoxFuture};
+use crate::schema::{self, Breakpoints, ColumnSpan};
+use crate::{Panel, Resource, TableQuery};
+
+/// A widget of the dashboard or of a resource's page: a stats overview, a chart, a table of a
+/// resource's records, or a component of the host's asset module, which its [`Content`](Self::Content)
+/// names.
+///
+/// ```ignore
+/// pub struct PostsOverview;
+///
+/// impl Widget for PostsOverview {
+///     type User = User;
+///     type Filters = ();
+///     type Content = StatsOverviewWidget;
+///
+///     async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+///         let posts = context.scope::<Post>(Post::query());
+///         Ok(StatsOverviewWidget::new([
+///             Stat::count::<Post>().query(posts).label("Posts").await?,
+///             Stat::sum(Post::views).label("Views").await?.description("All time"),
+///         ]))
+///     }
+/// }
+/// ```
+///
+/// A page lists its widgets with [`Widgets`], which authorizes each one for the user before it
+/// computes anything. Each widget's data is a page prop of its own, which the browser loads right
+/// after the page, alongside the others, so that a slow widget holds up none of them; a widget whose
+/// content fails shows its failure while the rest of the page renders.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a widget",
+    label = "no `impl halogen::widgets::Widget` for this type",
+    note = "implement `Widget` with the `Content` it shows, such as `StatsOverviewWidget` or `ChartWidget`"
+)]
+pub trait Widget: Send + Sync + 'static {
+    /// The panel's user model.
+    type User: PanelUser;
+
+    /// The dashboard's filters, which the widget reads: the dashboard's
+    /// [`Filters`](crate::Dashboard::Filters), or `()` on a resource's page or a dashboard without
+    /// filters.
+    type Filters: Input + Sync;
+
+    /// What it shows: a [`StatsOverviewWidget`](super::StatsOverviewWidget), a
+    /// [`ChartWidget`](super::ChartWidget), a [`TableWidget`](super::TableWidget), or the props of a
+    /// [`CustomWidget`](super::CustomWidget).
+    type Content: WidgetContent;
+
+    /// The heading above it.
+    const HEADING: Option<&'static str> = None;
+
+    /// The text under its heading.
+    const DESCRIPTION: Option<&'static str> = None;
+
+    /// What the widget shows to the user of `context`, with the page's filters, and on a resource's
+    /// page, its table's query or its record's key.
+    fn content(context: &Context<'_, Self>) -> impl Future<Output = laravel::Result<Self::Content>> + Send;
+}
+
+/// What a [`Widget`] shows, which names the component that renders it. The trait is sealed:
+/// Halogen renders a stats overview, a chart or a resource's table itself, and a host's
+/// [`CustomWidget`](super::CustomWidget) through its asset module.
+pub trait WidgetContent: sealed::Sealed + Send + 'static {
+    /// The component that renders it.
+    const COMPONENT: &'static str;
+
+    /// The model of the resource whose records it lists, for a table.
+    fn model() -> Option<TypeId> {
+        None
+    }
+
+    /// The columns of the page's grid that it spans unless its options set them: one by default.
+    fn column_span() -> Breakpoints<ColumnSpan> {
+        Breakpoints::default()
+    }
+
+    /// What the page receives of it.
+    fn into_data(self) -> laravel::Result<Data>;
+}
+
+pub(crate) mod sealed {
+    pub trait Sealed {}
+}
+
+/// The props of a widget that a component of the host's asset module renders, which the asset
+/// module registers under [`COMPONENT`](Self::COMPONENT) with
+/// `registerHalogenComponent('SalesMap', lazy(() => import('./sales-map')))`, as a
+/// [`CustomField`](crate::custom::CustomField)'s. The component receives them as `data`, beside its
+/// `widget`, typed by the same struct through ts-rs.
+///
+/// ```ignore
+/// #[derive(Serialize, halogen::TS)]
+/// #[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/sales-map.gen.ts")]
+/// pub struct SalesMap {
+///     pub regions: Vec<Region>,
+/// }
+///
+/// impl CustomWidget for SalesMap {
+///     const COMPONENT: &'static str = "SalesMap";
+/// }
+///
+/// impl Widget for SalesByRegion {
+///     type User = User;
+///     type Filters = ();
+///     type Content = SalesMap;
+///     // ..
+/// }
+/// ```
+pub trait CustomWidget: Serialize + TS + Send + 'static {
+    /// The name that the asset module registers the component under.
+    const COMPONENT: &'static str;
+}
+
+impl<P: CustomWidget> sealed::Sealed for P {}
+
+impl<P: CustomWidget> WidgetContent for P {
+    const COMPONENT: &'static str = P::COMPONENT;
+
+    fn into_data(self) -> laravel::Result<Data> {
+        Data::json(self)
+    }
+}
+
+/// What a page receives of a widget's content: its JSON, or the records of a resource's table,
+/// which the panel reads for the user.
+pub struct Data(pub(crate) DataKind);
+
+pub(crate) enum DataKind {
+    Json(Value),
+    Table(TableDefaults),
+}
+
+impl Data {
+    /// `value` as JSON.
+    pub(crate) fn json(value: impl Serialize) -> laravel::Result<Self> {
+        Ok(Self(DataKind::Json(serde_json::to_value(value)?)))
+    }
+}
+
+/// Where a widget shows, which its content may follow.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) enum Location {
+    Dashboard,
+    /// A resource's list, with its table's query.
+    Index(TableQuery),
+    /// A record's edit or View page, with the record's route key.
+    Record(String),
+}
+
+/// What a widget's [`content`](Widget::content) reads: the user, the dashboard's validated filters,
+/// and the page it shows on.
+pub struct Context<'a, W: Widget + ?Sized> {
+    panel: &'a Panel<W::User>,
+    user: &'a W::User,
+    filters: &'a W::Filters,
+    location: &'a Location,
+}
+
+impl<W: Widget + ?Sized> Context<'_, W> {
+    pub fn user(&self) -> &W::User {
+        self.user
+    }
+
+    /// The dashboard's filters, validated by the fields of its filters form.
+    pub fn filters(&self) -> &W::Filters {
+        self.filters
+    }
+
+    /// The query of the list's table, when the widget shows above or below a resource's list.
+    pub fn table_query(&self) -> Option<&TableQuery> {
+        match self.location {
+            Location::Index(query) => Some(query),
+            _ => None,
+        }
+    }
+
+    /// The route key of the record, when the widget shows on a record's edit or View page.
+    pub fn record_key(&self) -> Option<&str> {
+        match self.location {
+            Location::Record(key) => Some(key),
+            _ => None,
+        }
+    }
+
+    /// `query`, a query of the model `M`, narrowed to the user's query scope of `M`'s resource in
+    /// the panel (its `query` function), so that the widget only counts the records that the user
+    /// may list. A model without a resource keeps its query.
+    pub fn scope<M: HasQuery>(&self, query: M::Query) -> M::Query {
+        match self.panel.resource_of(TypeId::of::<M>()) {
+            Some(resource) => resource.scope(self.user, ModelQuery::new(query)).downcast(),
+            None => query,
+        }
+    }
+}
+
+/// How a widget shows on a page, which [`Widgets::add_with`] configures.
+pub struct WidgetOptions<U> {
+    can_view: Option<BoxAbility<U>>,
+    poll: Option<Duration>,
+    cache: Option<(Span, Span)>,
+    eager: bool,
+    column_span: Breakpoints<ColumnSpan>,
+}
+
+impl<U: Send + Sync + 'static> WidgetOptions<U> {
+    /// Shows the widget only to the users whom `ability`, a policy method such as
+    /// `AdminPolicy::view_revenue`, allows. A user it denies neither sees the widget nor receives its
+    /// data, and its content never runs for them, which every reload of its data checks again.
+    pub fn can_view<F, M>(mut self, ability: F) -> Self
+    where
+        F: Ability<U, (), M> + 'static,
+        M: 'static,
+    {
+        self.can_view = Some(BoxAbility::new(ability));
+        self
+    }
+
+    /// Reloads the widget's data every `interval` while the page is open.
+    pub fn poll(mut self, interval: Duration) -> Self {
+        self.poll = Some(interval);
+        self
+    }
+
+    /// Caches the widget's data through `cache::flexible`: for `fresh`, the cached data shows as it
+    /// is, and until `stale` it still shows while it is computed again in the background. The cache
+    /// key holds the widget, the page's validated filters, its table query or record, and the user,
+    /// whose query scope the data follows.
+    pub fn cache(mut self, fresh: Span, stale: Span) -> Self {
+        self.cache = Some((fresh, stale));
+        self
+    }
+
+    /// Sends the widget's data with the page, rather than right after it.
+    pub fn eager(mut self) -> Self {
+        self.eager = true;
+        self
+    }
+
+    /// How many of the page's widget columns the widget spans: a number from the `sm` breakpoint up,
+    /// [`ColumnSpan::Full`], or [`Breakpoints`] of them.
+    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+        self.column_span = span.into();
+        self
+    }
+
+    /// Spans every widget column, on every screen.
+    pub fn column_span_full(self) -> Self {
+        self.column_span(Breakpoints::all(ColumnSpan::Full))
+    }
+}
+
+type ContentFn<U, F> = fn(Arc<Panel<U>>, U, Arc<F>, Location) -> BoxFuture<'static, Data>;
+
+/// A widget as [`Widgets`] lists it, with its options and its type erased.
+pub struct WidgetConfiguration<U, F = ()> {
+    name: String,
+    type_name: &'static str,
+    component: &'static str,
+    heading: Option<&'static str>,
+    description: Option<&'static str>,
+    model: Option<TypeId>,
+    options: WidgetOptions<U>,
+    content: ContentFn<U, F>,
+}
+
+impl<U, F> Clone for WidgetConfiguration<U, F> {
+    fn clone(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            type_name: self.type_name,
+            component: self.component,
+            heading: self.heading,
+            description: self.description,
+            model: self.model,
+            options: self.options.clone(),
+            content: self.content,
+        }
+    }
+}
+
+impl<U> Clone for WidgetOptions<U> {
+    fn clone(&self) -> Self {
+        Self {
+            can_view: self.can_view.clone(),
+            poll: self.poll,
+            cache: self.cache,
+            eager: self.eager,
+            column_span: self.column_span,
+        }
+    }
+}
+
+/// The widgets of a page, in order: the dashboard's, typed by its filters `F`, or a resource's
+/// header or footer, as its `fn header_widgets(widgets: Widgets<User>) -> Widgets<User>` lists them.
+pub struct Widgets<U, F = ()> {
+    widgets: Vec<WidgetConfiguration<U, F>>,
+    owner: PhantomData<fn() -> (U, F)>,
+}
+
+impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
+    pub fn new() -> Self {
+        Self {
+            widgets: Vec::new(),
+            owner: PhantomData,
+        }
+    }
+
+    /// Adds the widget `W`.
+    ///
+    /// # Panics
+    ///
+    /// When the page has `W` already.
+    pub fn add<W: Widget<User = U, Filters = F>>(self) -> Self {
+        self.add_with::<W>(|options| options)
+    }
+
+    /// Adds the widget `W` as `configure` sets its options:
+    /// `widgets.add_with::<RevenueChart>(|widget| widget.can_view(AdminPolicy::view_revenue).poll(Duration::from_secs(30)))`.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does.
+    pub fn add_with<W: Widget<User = U, Filters = F>>(
+        mut self,
+        configure: impl FnOnce(WidgetOptions<U>) -> WidgetOptions<U>,
+    ) -> Self {
+        let type_name = type_name::<W>();
+        let name = type_name.rsplit("::").next().unwrap_or_default().kebab();
+        assert!(
+            self.widgets.iter().all(|widget| widget.type_name != type_name),
+            "the widget `{name}` is added twice",
+        );
+        assert!(
+            !W::Content::COMPONENT.trim().is_empty(),
+            "the widget `{name}`'s component is empty: give its `CustomWidget` the name that the asset module registers"
+        );
+        let options = configure(WidgetOptions {
+            can_view: None,
+            poll: None,
+            cache: None,
+            eager: false,
+            column_span: W::Content::column_span(),
+        });
+        self.widgets.push(WidgetConfiguration {
+            name,
+            type_name,
+            component: W::Content::COMPONENT,
+            heading: W::HEADING,
+            description: W::DESCRIPTION,
+            model: W::Content::model(),
+            options,
+            content: content::<W>,
+        });
+        self
+    }
+
+    /// The widgets, in order.
+    pub fn into_vec(self) -> Vec<WidgetConfiguration<U, F>> {
+        self.widgets
+    }
+}
+
+impl<U: PanelUser, F: Input + Sync> Default for Widgets<U, F> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn content<W: Widget>(
+    panel: Arc<Panel<W::User>>,
+    user: W::User,
+    filters: Arc<W::Filters>,
+    location: Location,
+) -> BoxFuture<'static, Data> {
+    Box::pin(async move {
+        let context = Context::<W> {
+            panel: &panel,
+            user: &user,
+            filters: &filters,
+            location: &location,
+        };
+        W::content(&context).await?.into_data()
+    })
+}
+
+/// The prop of a page that holds the data of the widget named `name`, such as `widget:posts-overview`.
+pub(crate) fn prop_name(name: &str) -> String {
+    format!("widget:{name}")
+}
+
+impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
+    /// Whether `user` may see the widget: its `can_view` allows them, and a table's resource lets them
+    /// list its records.
+    async fn can_view(&self, panel: &Panel<U>, user: &U) -> laravel::Result<bool> {
+        if let Some(ability) = &self.options.can_view
+            && !ability.check(user).await?.allowed()
+        {
+            return Ok(false);
+        }
+        match self.model {
+            Some(model) => match panel.resource_of(model) {
+                Some(resource) => resource.can_view_any(user).await,
+                None => Ok(false),
+            },
+            None => Ok(true),
+        }
+    }
+
+    fn schema(&self) -> schema::Widget {
+        schema::Widget {
+            name: self.name.clone(),
+            component: self.component.into(),
+            heading: self.heading.map(Into::into),
+            description: self.description.map(Into::into),
+            column_span: self.options.column_span,
+            polling_interval: self.options.poll.map(|interval| interval.as_millis() as u64),
+            eager: self.options.eager,
+        }
+    }
+
+    /// The widget's data for `user`, from the cache when the widget caches it.
+    async fn data(
+        &self,
+        panel: Arc<Panel<U>>,
+        user: U,
+        filters: Arc<F>,
+        location: Location,
+        query_string: String,
+    ) -> laravel::Result<Value> {
+        let Some((fresh, stale)) = self.options.cache else {
+            return resolve(self.content, &self.name, panel, user, filters, location, query_string).await;
+        };
+        let mut hasher = DefaultHasher::new();
+        (
+            serde_json::to_string(&*filters)?,
+            serde_json::to_string(&user.auth_id())?,
+            serde_json::to_string(&location)?,
+            scoped_query(&query_string, &self.name),
+        )
+            .hash(&mut hasher);
+        let key = format!("halogen:widget:{}:{:016x}", self.type_name, hasher.finish());
+        let (content, name) = (self.content, self.name.clone());
+        laravel::cache::flexible(&key, fresh, stale, async move || {
+            resolve(content, &name, panel, user, filters, location, query_string).await
+        })
+        .await
+    }
+}
+
+/// The JSON of a widget's content: a table's records are read for `user` from the query of the
+/// table's namespace, the widget's name, in `query_string`.
+async fn resolve<U: PanelUser, F>(
+    content: ContentFn<U, F>,
+    name: &str,
+    panel: Arc<Panel<U>>,
+    user: U,
+    filters: Arc<F>,
+    location: Location,
+    query_string: String,
+) -> laravel::Result<Value> {
+    match content(Arc::clone(&panel), user.clone(), filters, location).await?.0 {
+        DataKind::Json(value) => Ok(value),
+        DataKind::Table(defaults) => {
+            let query = scoped_query(&query_string, name);
+            serde_json::to_value(table::page(&panel, &user, defaults, &query).await?).map_err(Into::into)
+        }
+    }
+}
+
+/// The schemas of the `widgets` that `user` may see on a page, and the props of their data: each
+/// loads right after the page in a group of its own, unless it is eager, and a failure to compute
+/// one is reported in `rescuedProps` rather than failing the page. A widget that `user` may not see
+/// has neither, so that no reload can reach its content. A page checks again on every request,
+/// partial reloads included.
+pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
+    panel: &Panel<U>,
+    user: &U,
+    widgets: &[WidgetConfiguration<U, F>],
+    filters: Arc<F>,
+    location: Location,
+    query_string: &str,
+) -> laravel::Result<(Vec<schema::Widget>, Props)> {
+    let mut schemas = Vec::new();
+    let mut props = Props::new();
+    if widgets.is_empty() {
+        return Ok((schemas, props));
+    }
+    let shared = Arc::new(panel.clone());
+    for widget in widgets {
+        if !widget.can_view(panel, user).await? {
+            continue;
+        }
+        schemas.push(widget.schema());
+        let (widget_, panel, user) = (widget.clone(), Arc::clone(&shared), user.clone());
+        let (filters, location, query_string) = (Arc::clone(&filters), location.clone(), query_string.to_owned());
+        let prop = inertia::lazy(async move || widget_.data(panel, user, filters, location, query_string).await);
+        let prop = match widget.options.eager {
+            true => prop,
+            false => prop.group(widget.name.clone()),
+        };
+        props.insert(prop_name(&widget.name), prop.rescue());
+    }
+    Ok((schemas, props))
+}
+
+/// The props of the widgets of `resource`'s page at `location`: `headerWidgets` and `footerWidgets`,
+/// the schemas of those that `user` may see, and their data (see [`props`]).
+pub(crate) async fn resource_props<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    location: Location,
+    query_string: &str,
+) -> laravel::Result<Props> {
+    let filters = Arc::new(());
+    let header = resource.header_widgets();
+    let (header, header_data) = props(
+        panel,
+        user,
+        header,
+        Arc::clone(&filters),
+        location.clone(),
+        query_string,
+    )
+    .await?;
+    let (footer, footer_data) = props(panel, user, resource.footer_widgets(), filters, location, query_string).await?;
+    Ok(header_data
+        .into_iter()
+        .chain(footer_data)
+        .collect::<Props>()
+        .with("headerWidgets", header)
+        .with("footerWidgets", footer))
+}

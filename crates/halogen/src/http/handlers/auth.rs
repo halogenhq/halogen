@@ -54,7 +54,7 @@ pub async fn login<U: PanelUser>(
     rate_limit::clear(&key).await?;
 
     auth.login(&user).remember(credentials.remember).await?;
-    Ok(Redirect::intended(dashboard::show, ()))
+    Ok(Redirect::intended(dashboard::show::<U>, ()))
 }
 
 pub async fn logout<U: PanelUser>(panel: Inject<Panel<U>>, auth: Auth<U>) -> laravel::Result<Redirect> {

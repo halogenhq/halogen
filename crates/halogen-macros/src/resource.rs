@@ -215,12 +215,29 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 }
                 None => quote!(::std::vec::Vec::new()),
             };
+            let widgets = |name: &str| match function(name) {
+                Some(widgets) if widgets.sig.asyncness.is_some() => Err(syn::Error::new_spanned(
+                    widgets.sig.asyncness,
+                    format!(
+                        "`{name}` lists the widgets rather than computing them, so it isn't `async`: \
+                         `fn {name}(widgets: Widgets<{user_name}>) -> Widgets<{user_name}>`"
+                    ),
+                )),
+                Some(widgets) => {
+                    let name = &widgets.sig.ident;
+                    Ok(quote!(Self::#name(::halogen::widgets::Widgets::new()).into_vec()))
+                }
+                None => Ok(quote!(::std::vec::Vec::new())),
+            };
+            let (header_widgets, footer_widgets) = (widgets("header_widgets")?, widgets("footer_widgets")?);
             quote! {
                 let record_actions = #record_actions;
                 let toolbar_actions = #toolbar_actions;
                 let edit_actions = ::halogen::action::Actions::new().add::<::halogen::action::DeleteAction>();
                 let view_actions = ::halogen::action::Actions::new().add::<::halogen::action::EditAction>();
                 let relation_managers = #relation_managers;
+                let header_widgets = #header_widgets;
+                let footer_widgets = #footer_widgets;
             }
         }
         Some(_) => {
@@ -626,6 +643,19 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     } = match &manager {
         None => resource_mode(&args, &context, &narrow),
         Some(manager) => crate::relation_manager::mode(&args, &context, manager)?,
+    };
+    // A relation manager's tab has no widgets of its own.
+    let widget_methods = match &manager {
+        None => quote! {
+            fn header_widgets(&self) -> &[::halogen::widgets::WidgetConfiguration<#user>] {
+                &self.header_widgets
+            }
+
+            fn footer_widgets(&self) -> &[::halogen::widgets::WidgetConfiguration<#user>] {
+                &self.footer_widgets
+            }
+        },
+        Some(_) => quote!(),
     };
 
     let construct_fields = quote!(#construct_fields infolist,);
@@ -2113,6 +2143,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     #relation_managers
                 }
 
+                #widget_methods
+
                 fn owner<'a>(
                     &'a self,
                     user: &'a #user,
@@ -2390,6 +2422,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             /// The View page's header actions.
             view_actions: ::halogen::action::Actions<#resource>,
             relation_managers: ::std::vec::Vec<::halogen::relation_manager::RelationManager<#user>>,
+            header_widgets: ::std::vec::Vec<::halogen::widgets::WidgetConfiguration<#user>>,
+            footer_widgets: ::std::vec::Vec<::halogen::widgets::WidgetConfiguration<#user>>,
         },
         construct_fields: quote!(
             record_actions,
@@ -2397,6 +2431,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             edit_actions,
             view_actions,
             relation_managers,
+            header_widgets,
+            footer_widgets,
         ),
         table_actions_schema: quote! {
             record_actions: resource.record_actions.to_schema(),

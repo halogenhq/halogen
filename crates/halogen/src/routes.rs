@@ -53,7 +53,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
 
             route.middleware(authenticate).group(|route| {
                 route.post("/logout", auth::logout::<U>);
-                route.get("/", dashboard::show);
+                route.get("/", dashboard::show::<U>);
                 route.post("/uploads", uploads::store::<U>);
                 // A page's fixed path beats the resources' `/{resource}`, whose slugs the panel keeps apart.
                 for page in &pages {

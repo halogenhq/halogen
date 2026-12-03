@@ -1,0 +1,29 @@
+//! Widgets: stats, charts and tables of a resource's records on the dashboard and above or below a
+//! resource's pages, each authorized for the user before any of its queries runs, and loaded right
+//! after the page, apart from the others.
+//!
+//! A widget is a type that implements [`Widget`], whose [`Content`](Widget::Content) is what it
+//! shows. The dashboard lists its widgets in [`Dashboard::widgets`](crate::Dashboard::widgets), and
+//! a resource in its `header_widgets` and `footer_widgets`:
+//!
+//! ```ignore
+//! fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+//!     widgets.add::<PostsOverview>()
+//! }
+//! ```
+
+mod aggregate;
+mod chart;
+pub(crate) mod filters;
+mod stats;
+mod table;
+mod widget;
+
+pub use aggregate::{Aggregate, Aggregates, Function, Interval, StatAggregate, Summable, Trend, TrendValue};
+pub use chart::{ChartWidget, Dataset};
+pub use stats::{Stat, StatsOverviewWidget};
+pub use table::TableWidget;
+pub use widget::{Context, CustomWidget, Data, Widget, WidgetConfiguration, WidgetContent, WidgetOptions, Widgets};
+pub(crate) use widget::{Location, props, resource_props};
+
+pub use crate::schema::ChartType;

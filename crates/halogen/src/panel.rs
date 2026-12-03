@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::branding::{Branding, Colors};
 use crate::custom::{CustomPage, RegisteredPage};
+use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
 use crate::page::{AnyPage, Page, Registered};
@@ -34,6 +35,7 @@ pub struct Panel<U> {
     pub(crate) access: BoxAbility<U>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
+    pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
     pub(crate) asset_modules: Vec<&'static str>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
@@ -73,6 +75,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             access: BoxAbility::new(access),
             resources: Vec::new(),
             pages: Vec::new(),
+            dashboard: None,
             asset_modules: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
@@ -298,6 +301,30 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         );
         assert!(!is_blank(P::TITLE), "{name} has an empty title: give it a `TITLE`");
         self.pages.push(Arc::new(page));
+        self
+    }
+
+    /// Shows the dashboard `D`, its widgets and their filters, on the panel's home page, rather than
+    /// links to its pages.
+    ///
+    /// # Panics
+    ///
+    /// When the label of a field of its filters is empty, or its filters' form can't be validated
+    /// (see [`Dashboard`]), or it lists a widget twice.
+    pub fn dashboard<D: Dashboard<User = U>>(mut self) -> Self {
+        let dashboard = RegisteredDashboard::<D>::new();
+        let name = std::any::type_name::<D>().rsplit("::").next().unwrap_or_default();
+        let mut unlabeled = Vec::new();
+        for component in dashboard.schema().filters.iter().flat_map(|form| &form.components) {
+            unlabeled_fields(&component.component, &component.props, "the filters", &mut unlabeled);
+        }
+        if !unlabeled.is_empty() {
+            panic!(
+                "{name} has an empty label on {}: give each a label, as in `.label(\"From\")`",
+                unlabeled.join(", "),
+            );
+        }
+        self.dashboard = Some(Arc::new(dashboard));
         self
     }
 
@@ -552,6 +579,7 @@ impl<U> Clone for Panel<U> {
             access: self.access.clone(),
             resources: self.resources.clone(),
             pages: self.pages.clone(),
+            dashboard: self.dashboard.clone(),
             asset_modules: self.asset_modules.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),

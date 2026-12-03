@@ -13,6 +13,7 @@ use crate::http::precognition::{self, Precognition};
 use crate::resource::key_segment;
 use crate::schema::{self, Operation, Status};
 use crate::table::{FilterValue, TAB};
+use crate::widgets::{Location, resource_props};
 use crate::{FormRecord, IndexRecords, Notification, Panel, RecordPage, Resource, SavedRecord, TableQuery, Update};
 
 pub async fn index<U: PanelUser>(
@@ -59,9 +60,8 @@ pub async fn index<U: PanelUser>(
         record_actions,
         bulk_actions,
     } = resource.index(&user, query.clone()).await?;
-    Ok(inertia::render(
-        "Halogen/Resources/Index",
-        props! {
+    let widgets = resource_props(&panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
+    let props = props! {
             resource => schema_prop(&schema)?,
             records => records,
             can => can,
@@ -71,9 +71,9 @@ pub async fn index<U: PanelUser>(
             query => query,
             tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
-        },
-    )
-    .without_ssr())
+    };
+    let props = props.into_iter().chain(widgets).collect::<Props>();
+    Ok(inertia::render("Halogen/Resources/Index", props).without_ssr())
 }
 
 /// How many records each of `tabs` keeps, by name, which their badges show. A table that doesn't
@@ -221,6 +221,7 @@ async fn record_page<U: PanelUser>(
     };
     let query_string = request.uri().query().unwrap_or_default();
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
+    let widgets = resource_props(panel, user, &**resource, Location::Record(key.to_owned()), query_string).await?;
     let props = props
         .with("resource", schema_prop(&schema)?)
         .with("record", record)
@@ -228,7 +229,11 @@ async fn record_page<U: PanelUser>(
         .with("headerActions", header_actions)
         .with("actionStates", action_states)
         .with("relationManagers", tabs);
-    Ok(inertia::render(component, props.into_iter().chain(managers).collect::<Props>()).without_ssr())
+    Ok(inertia::render(
+        component,
+        props.into_iter().chain(managers).chain(widgets).collect::<Props>(),
+    )
+    .without_ssr())
 }
 
 /// The resource's schema, with its form and its table's actions as `user` may see them, and what
