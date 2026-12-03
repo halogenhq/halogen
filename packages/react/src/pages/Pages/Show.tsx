@@ -6,6 +6,7 @@ import { WizardActions } from '@/components/layouts/wizard';
 import { hasWizard } from '@/components/resource-form';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
+import { UpdatePasswordForm } from '@/components/update-password-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useFormStore, type FormEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
@@ -17,14 +18,16 @@ type Props = {
     record: ResourceRecord | null;
     /** The URLs that the entries link to, by name. */
     entryUrls: Record<string, string>;
+    /** Whether the page is the panel's profile, which the form that changes the user's password follows. */
+    isProfile: boolean;
 };
 
 /**
  * A schema page (`#[halogen::page]`): its form, which edits the mounted data, or starts from its fields' defaults,
  * and submits to the page's own URL, and the actions in its header. A page without a submit handler shows its form
- * read-only.
+ * read-only. The profile also has the form that changes the user's password.
  */
-export default function Show({ page, record, entryUrls }: Props) {
+export default function Show({ page, record, entryUrls, isProfile }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const url = `${panel.path}/${page.slug}`;
@@ -40,7 +43,7 @@ export default function Show({ page, record, entryUrls }: Props) {
         </Button>
     );
 
-    return (
+    const form = (
         <form
             onSubmit={(event) => {
                 event.preventDefault();
@@ -55,6 +58,15 @@ export default function Show({ page, record, entryUrls }: Props) {
                 {submit && !hasWizard(page.form.components) && <div className="flex gap-2">{submit}</div>}
             </FieldGroup>
         </form>
+    );
+
+    return isProfile ? (
+        <div className="flex flex-col gap-6">
+            {form}
+            <UpdatePasswordForm />
+        </div>
+    ) : (
+        form
     );
 }
 

@@ -2,26 +2,38 @@ use std::any::TypeId;
 use std::fmt::Display;
 use std::sync::Arc;
 
-use laravel::auth::{Ability, Authenticatable};
+use laravel::auth::{Ability, Authenticatable, MustVerifyEmail};
 use laravel::container::{Container, Registrar};
 use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
 use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
+use laravel::mail::Address;
+use laravel::routing::Router;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::branding::{Branding, Colors};
 use crate::custom::{CustomPage, RegisteredPage};
+use crate::http::handlers::password_resets;
+use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
 use crate::page::{AnyPage, Page, Registered};
 use crate::resource::{BoxAbility, Resource};
-use crate::schema::{self, ActionItem};
+use crate::schema::{self, ActionItem, Icon};
 
 const ASSETS: Embedded = laravel::embed!("dist");
 
 /// The panel's own paths, which a resource's or a page's routes would collide with.
-const RESERVED_SLUGS: [&str; 3] = ["login", "logout", "uploads"];
+const RESERVED_SLUGS: [&str; 7] = [
+    "login",
+    "logout",
+    "uploads",
+    "forgot-password",
+    "reset-password",
+    "verify-email",
+    "password",
+];
 
 /// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
 pub struct Panel<U> {
@@ -29,6 +41,10 @@ pub struct Panel<U> {
     pub(crate) brand_name: &'static str,
     pub(crate) branding: Branding,
     pub(crate) login: bool,
+    /// The guest routes of the password reset, which [`password_reset`](Self::password_reset) adds.
+    pub(crate) password_reset: Option<fn(&mut Router)>,
+    pub(crate) verification: Option<Verification<U>>,
+    pub(crate) profile: Option<Profile>,
     pub(crate) encrypt_history: bool,
     pub(crate) database_transactions: bool,
     pub(crate) access: BoxAbility<U>,
@@ -46,6 +62,14 @@ pub struct Panel<U> {
     pub(crate) locale: &'static str,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
+}
+
+/// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
+#[derive(Clone, Copy)]
+pub(crate) struct Profile {
+    pub(crate) page: TypeId,
+    pub(crate) label: &'static str,
+    pub(crate) icon: Icon,
 }
 
 /// Picks a request's locale from the request and its logged-in user.
@@ -68,6 +92,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             brand_name: "Admin",
             branding: Branding::default(),
             login: true,
+            password_reset: None,
+            verification: None,
+            profile: None,
             encrypt_history: true,
             database_transactions: false,
             access: BoxAbility::new(access),
@@ -145,6 +172,38 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Lets users who forgot their password reset it, from a "Forgot password?" link on the login
+    /// page: `{panel}/forgot-password` emails a link to `{panel}/reset-password/{token}` to the user
+    /// who logs in as the address given, when the panel's access rule lets them in. Every request
+    /// gets the same answer, so the page doesn't tell who has an account.
+    ///
+    /// The email is laravel-rust's `ResetPasswordEmail`, which the queue sends, so a worker must run,
+    /// and the user type must convert into a mail [`Address`]. A link works once, for 60 minutes, and
+    /// a reset logs the user out of their other sessions.
+    pub fn password_reset(mut self) -> Self
+    where
+        for<'a> &'a U: Into<Address>,
+    {
+        self.password_reset = Some(password_resets::routes::<U>);
+        self
+    }
+
+    /// Keeps users who haven't verified their email address on `{panel}/verify-email`, which offers
+    /// to send them a new link, until they have. A request that expects JSON gets a `403` instead.
+    ///
+    /// The link is laravel-rust's `VerificationEmail`, which opens the application's page marked
+    /// `#[laravel::auth::page(verify_email)]`. That page's `Redirect::intended` brings the user back
+    /// to the panel page they asked for. The user type derives `MustVerifyEmail` and converts into a
+    /// mail [`Address`].
+    pub fn email_verification(mut self) -> Self
+    where
+        U: MustVerifyEmail,
+        for<'a> &'a U: Into<Address>,
+    {
+        self.verification = Some(Verification::new());
+        self
+    }
+
     /// Keeps the panel's pages unencrypted in the browser's history. By default they are encrypted,
     /// so that the records a page showed can't be restored from the history after logging out. The
     /// browser encrypts only in a secure context, over HTTPS or on `localhost`, so turn encryption
@@ -217,7 +276,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// technology names a control by its label, so a control without one can't be told apart. And
     /// when a relationship select of an action's modal has none of the same column and title in the
     /// form, whose records it chooses among. And when its slug is another resource's or a page's, or
-    /// one of the panel's own paths (`login`, `logout`, `uploads`), whose routes would shadow it.
+    /// one of the panel's own paths, such as `login` or `verify-email`, whose routes would shadow it.
     pub fn resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
         let schema = resource.schema();
         let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
@@ -252,7 +311,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     ///
     /// When its title or the label of a field or entry of its form, or of a header action or its
     /// modal's fields, is empty, when its form can't be submitted (see [`Page`]), and when its slug is a resource's or another page's, or one of the
-    /// panel's own paths (`login`, `logout`, `uploads`).
+    /// panel's own paths, such as `login` or `verify-email`.
     pub fn page<P: Page<User = U>>(mut self) -> Self {
         let page = Registered::<P>::new();
         let name = std::any::type_name::<P>().rsplit("::").next().unwrap_or_default();
@@ -280,6 +339,29 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Adds the schema page `P` as the user's profile, such as the one that
+    /// `make:halogen-page EditProfile --profile` writes: at its slug under the panel, as
+    /// [`page`](Self::page) adds it, but first in the user menu instead of in the sidebar, with its
+    /// navigation label and icon, or [`Icon::CircleUser`]. Below its form, the page offers to change
+    /// the user's password, which asks for the current one and logs the user out of their other
+    /// sessions.
+    ///
+    /// With [`email_verification`](Self::email_verification), a save that leaves the user's email
+    /// unverified, such as a new address, sends the address a link at once and leads to the prompt.
+    ///
+    /// # Panics
+    ///
+    /// As [`page`](Self::page) does.
+    pub fn profile<P: Page<User = U>>(mut self) -> Self {
+        self = self.page::<P>();
+        self.profile = Some(Profile {
+            page: TypeId::of::<P>(),
+            label: P::NAVIGATION_LABEL,
+            icon: P::NAVIGATION_ICON.unwrap_or(Icon::CircleUser),
+        });
+        self
+    }
+
     /// Adds the custom page `P`, which a page component of an [`asset_module`](Self::asset_module)
     /// renders, at its slug under the panel, with an item in the sidebar unless it opts out.
     ///
@@ -287,7 +369,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     ///
     /// When its title or component is empty, when its component is in Halogen's own `Halogen/`
     /// namespace, and when its slug is a resource's or another page's, or one of the panel's own
-    /// paths (`login`, `logout`, `uploads`).
+    /// paths, such as `login` or `verify-email`.
     pub fn custom_page<P: CustomPage<User = U>>(mut self) -> Self {
         let page = RegisteredPage::<P>::new();
         let name = std::any::type_name::<P>().rsplit("::").next().unwrap_or_default();
@@ -429,6 +511,20 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         laravel::url::to(&format!("{}{path}", self.path))
     }
 
+    /// The page where users log in: the panel's, or else the application's.
+    pub(crate) fn login_url(&self) -> String {
+        if self.login {
+            self.url("/login")
+        } else {
+            laravel::url::to("/")
+        }
+    }
+
+    /// Whether `page` is the user's [`profile`](Self::profile).
+    pub(crate) fn is_profile(&self, page: TypeId) -> bool {
+        self.profile.is_some_and(|profile| profile.page == page)
+    }
+
     /// The registered page `P`, which only its own routes reach.
     pub(crate) fn find_page<P: Page<User = U>>(&self) -> laravel::Result<&Registered<P>> {
         self.pages
@@ -547,6 +643,9 @@ impl<U> Clone for Panel<U> {
             brand_name: self.brand_name,
             branding: self.branding.clone(),
             login: self.login,
+            password_reset: self.password_reset,
+            verification: self.verification,
+            profile: self.profile,
             encrypt_history: self.encrypt_history,
             database_transactions: self.database_transactions,
             access: self.access.clone(),
