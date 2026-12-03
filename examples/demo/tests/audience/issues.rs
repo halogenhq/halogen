@@ -1,0 +1,507 @@
+//! The newsletter's issues: a wizard whose steps the server validates over Precognition on the
+//! resource's own `store` and `update` routes (D29), a builder of heading, story and sponsor blocks,
+//! the editor's note in Markdown, and the test send.
+
+use app::admin::actions::SendTestIssue;
+use app::admin::resources::IssueResource;
+use app::models::{HeadingBlock, Issue, IssueSection, IssueStatus, Role, StoryBlock};
+use halogen::Status;
+use halogen::testing::prelude::*;
+use laravel::db::Json;
+use laravel::mail::{self, Message};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
+use serde_json::{Value, json};
+
+use crate::support::staff;
+
+fn heading(content: &str) -> IssueSection {
+    IssueSection::Heading(HeadingBlock {
+        content: content.into(),
+    })
+}
+
+fn story(title: &str) -> IssueSection {
+    IssueSection::Story(StoryBlock {
+        title: title.into(),
+        summary: "What happened, in two lines.".into(),
+        url: "https://theforge.example/posts/1".into(),
+    })
+}
+
+/// A new issue's input, which the form requires, as a direct request sends it.
+fn issue(number: i32, sections: Value) -> Value {
+    json!({ "number": number, "subject": "Rust 1.92 lands", "status": "draft", "sections": sections })
+}
+
+/// A wizard step's request: a Precognition request that validates only `fields`.
+fn step(request: TestRequest, user: &app::models::User, fields: &str) -> TestRequest {
+    request
+        .acting_as(user)
+        .header("accept", "application/json")
+        .header("precognition", "true")
+        .header("precognition-validate-only", fields)
+}
+
+#[track_caller]
+fn assert_valid(response: &TestResponse) {
+    response
+        .assert_no_content()
+        .assert_header("precognition", "true")
+        .assert_header("precognition-success", "true");
+}
+
+/// The names of the fields that a JSON response's errors name, in order.
+#[track_caller]
+fn error_names(response: &TestResponse) -> Vec<String> {
+    response.assert_status(422);
+    let errors = response.json()["errors"].clone();
+    errors.as_object().expect("the errors").keys().cloned().collect()
+}
+
+#[track_caller]
+fn assert_invalid(response: &TestResponse, fields: &[&str]) {
+    response
+        .assert_header("precognition", "true")
+        .assert_header_missing("precognition-success");
+    let mut names = error_names(response);
+    names.sort_unstable();
+    assert_eq!(names, fields);
+}
+
+#[laravel::test]
+async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+
+    let create = app
+        .halogen()
+        .create::<IssueResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    create
+        .equals("resource.form.components.0.component", "Wizard")
+        .equals("resource.form.components.0.children.0.label", "Compose")
+        .equals("resource.form.components.0.children.0.icon", "pen-line")
+        .equals(
+            "resource.form.components.0.children.0.description",
+            "The subject line and the editor's note.",
+        )
+        .equals("resource.form.components.0.children.1.label", "Sections")
+        .equals("resource.form.components.0.children.2.label", "Schedule")
+        .equals("resource.form.components.0.children.2.children.0.component", "Callout")
+        .equals("resource.form.components.0.children.2.children.0.status", "warning")
+        .missing("resource.table.createAnother");
+    assert_eq!(create.form_field("track_opens")["component"], json!("ToggleButtons"));
+    assert_eq!(create.form_field("send_at")["timezone"], json!("Asia/Ho_Chi_Minh"));
+
+    // An issue keeps its number.
+    let saved = create!(Issue::factory() { number: 7 }).await?;
+    app.halogen()
+        .edit::<IssueResource>(saved.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_form_field_disabled("number");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let store = |input: Value| app.halogen().store_raw::<IssueResource>(input);
+
+    let response = step(store(json!({ "subject": "" })), &editor, "number,subject").await;
+    assert_invalid(&response, &["number", "subject"]);
+    assert_eq!(
+        response.json()["errors"]["subject"],
+        json!(["The subject field is required."])
+    );
+
+    // The sections, which a later step asks for, aren't validated yet.
+    let invalid_sections = json!([{ "type": "story", "data": { "title": "" } }]);
+    assert_valid(&step(store(issue(1, invalid_sections.clone())), &editor, "number,subject").await);
+    let response = step(store(issue(1, invalid_sections)), &editor, "number,subject,sections").await;
+    assert_invalid(
+        &response,
+        &[
+            "sections.0.data.summary",
+            "sections.0.data.title",
+            "sections.0.data.url",
+        ],
+    );
+    // A scheduled issue needs its send time once the last step asks for it.
+    let scheduled = json!({ "number": 1, "subject": "Rust", "status": "scheduled" });
+    assert_invalid(
+        &step(store(scheduled.clone()), &editor, "number,subject,status,send_at").await,
+        &["send_at"],
+    );
+    // A send time that no timestamp decodes from fills the field, but the save would refuse it.
+    let mut someday = scheduled;
+    someday["send_at"] = json!("someday");
+    assert_invalid(
+        &step(store(someday), &editor, "number,subject,status,send_at").await,
+        &["send_at"],
+    );
+    assert_eq!(
+        Issue::query().count().await?,
+        0,
+        "a Precognition request writes nothing"
+    );
+
+    // The last step submits as any save.
+    store(issue(1, json!([])))
+        .acting_as(&editor)
+        .submitted_from(&app.halogen().create_url::<IssueResource>())
+        .await
+        .assert_redirect_contains("/edit");
+    assert_eq!(Issue::query().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_step_is_authorized_first(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    step(app.halogen().store::<IssueResource>(FormData::new()), &author, "number")
+        .await
+        .assert_status(403)
+        .assert_header("precognition", "true")
+        .assert_json_path("message", "The editors write the newsletter.");
+    assert_eq!(Issue::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_edits_step_validates_without_saving_or_conflicting(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let saved = create!(Issue::factory() { subject: "Before" }).await?;
+    let update = |subject: &str| {
+        app.halogen().update::<IssueResource>(
+            saved.id,
+            FormData::new().set(Issue::subject, subject).version(json!("stale")),
+        )
+    };
+
+    assert_invalid(&step(update(""), &editor, "subject").await, &["subject"]);
+    assert_valid(&step(update("After"), &editor, "subject").await);
+    assert_eq!(Issue::find_or_fail(saved.id).await?.subject, "Before");
+    Ok(())
+}
+
+#[laravel::test]
+async fn steps_are_throttled_but_saves_are_not(app: Application) -> laravel::Result<()> {
+    // The limit refills one step a second, so a slow run would earn the 61st back.
+    app.freeze_time();
+    let editor = staff(Role::Editor).await?;
+    let store = || app.halogen().store::<IssueResource>(FormData::new());
+    for _ in 0..60 {
+        step(store(), &editor, "number").await.assert_status(422);
+    }
+    step(store(), &editor, "number")
+        .await
+        .assert_status(429)
+        .assert_header("precognition", "true")
+        .assert_header_present("retry-after");
+    store()
+        .acting_as(&editor)
+        .submitted_from(&app.halogen().create_url::<IssueResource>())
+        .await
+        .assert_redirect_back_with_errors(&["number", "subject"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_builder_describes_each_block_to_the_page(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let create = app
+        .halogen()
+        .create::<IssueResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    let sections = create.form_field("sections");
+    assert_eq!(
+        (
+            &sections["component"],
+            &sections["default"],
+            &sections["addActionLabel"]
+        ),
+        (&json!("Builder"), &json!([]), &json!("Add a section"))
+    );
+    assert_eq!(
+        (&sections["maxItems"], &sections["cloneable"], &sections["collapsed"]),
+        (&json!(20), &json!(true), &json!(true))
+    );
+    let blocks: Vec<_> = sections["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|block| (block["name"].as_str().unwrap(), block["label"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        blocks,
+        [("heading", "Heading"), ("story", "Story"), ("sponsor", "Sponsor")]
+    );
+    assert_eq!(sections["blocks"][0]["children"][0]["hiddenLabel"], json!(true));
+    let story_fields: Vec<_> = sections["blocks"][1]["children"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|child| child["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(story_fields, ["title", "summary", "url"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_builder_writes_its_blocks_in_order_and_the_edit_page_shows_them(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    app.halogen()
+        .store::<IssueResource>(
+            FormData::new()
+                .set(Issue::number, 12)
+                .set(Issue::subject, "Rust 1.92 lands")
+                .set(Issue::sections, Json(vec![heading("This week"), story("Rust 1.92")])),
+        )
+        .acting_as(&editor)
+        .await
+        .assert_redirect_contains("/edit");
+    let saved = Issue::first_where(Issue::number.eq(12)).await?.expect("created");
+    assert_eq!(saved.sections.0, [heading("This week"), story("Rust 1.92")]);
+
+    app.halogen()
+        .edit::<IssueResource>(saved.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("record.sections.0.type", "heading")
+        .equals("record.sections.1.data.title", "Rust 1.92");
+
+    // A reordered list, whose blocks send a key their form doesn't hold.
+    app.halogen()
+        .update_raw::<IssueResource>(
+            saved.id,
+            json!({ "subject": "Rust 1.92 lands", "status": "draft", "sections": [
+                {
+                    "type": "story",
+                    "data": {
+                        "title": "Rust 1.92",
+                        "summary": "What happened, in two lines.",
+                        "url": "https://theforge.example/posts/1",
+                        "clicks": 3,
+                    },
+                },
+                { "type": "heading", "data": { "content": "This week" } },
+            ] }),
+        )
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to(app.halogen().edit_url::<IssueResource>(saved.id));
+    assert_eq!(
+        Issue::find_or_fail(saved.id).await?.sections.0,
+        [story("Rust 1.92"), heading("This week")]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_block_is_validated_with_its_type_form_and_its_errors_name_it(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let invalid = app
+        .halogen()
+        .store_raw::<IssueResource>(issue(
+            3,
+            json!([
+                { "type": "heading", "data": { "content": "This week" } },
+                { "type": "sponsor", "data": { "name": "", "url": "not a url", "blurb": "Fast hosting" } },
+                { "type": "poll", "data": {} },
+            ]),
+        ))
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .await;
+    assert_eq!(
+        error_names(&invalid),
+        ["sections.1.data.name", "sections.1.data.url", "sections.2"]
+    );
+    assert_eq!(
+        invalid.json()["errors"]["sections.1.data.name"],
+        json!(["The name field is required."])
+    );
+    assert_eq!(Issue::query().count().await?, 0, "nothing is written");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_editors_note_is_markdown_stored_as_written(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let intro = "## This week\n\n- **Rust 1.92**\n- <b onclick=\"track()\">Our meetup</b>";
+
+    let create = app
+        .halogen()
+        .create::<IssueResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    let field = create.form_field("intro");
+    assert_eq!(field["component"], json!("MarkdownEditor"));
+    assert_eq!(field["maxLength"], json!(2_000));
+    let tools = field["toolbarButtons"].to_string();
+    assert!(tools.contains("bold") && !tools.contains("table"), "{tools}");
+
+    app.halogen()
+        .store::<IssueResource>(
+            FormData::new()
+                .set(Issue::number, 5)
+                .set(Issue::subject, "WebAssembly")
+                .set(Issue::intro, Some(intro.to_owned())),
+        )
+        .acting_as(&editor)
+        .await
+        .assert_redirect_contains("/edit");
+    let saved = Issue::first_where(Issue::number.eq(5)).await?.expect("created");
+    assert_eq!(saved.intro.as_deref(), Some(intro));
+
+    let update = |intro: Value| {
+        app.halogen()
+            .update_raw::<IssueResource>(
+                saved.id,
+                json!({ "subject": "WebAssembly", "status": "draft", "intro": intro }),
+            )
+            .acting_as(&editor)
+    };
+    update(Value::Null)
+        .await
+        .assert_redirect_to(app.halogen().edit_url::<IssueResource>(saved.id));
+    assert_eq!(Issue::find_or_fail(saved.id).await?.intro, None);
+    update(json!("x".repeat(2_001)))
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["intro"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_create_lands_on_the_issues_edit_page_and_a_save_stays_there(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let store = |number: i32| {
+        app.halogen()
+            .store::<IssueResource>(FormData::new().set(Issue::number, number).set(Issue::subject, "Rust"))
+            .acting_as(&editor)
+    };
+
+    let response = store(1).await;
+    let first = Issue::first_where(Issue::number.eq(1)).await?.expect("created");
+    response.assert_redirect_to(app.halogen().edit_url::<IssueResource>(first.id));
+    let page = store(2).follow_redirects().await;
+    let second = Issue::first_where(Issue::number.eq(2)).await?.expect("created");
+    page.assert_halogen()
+        .component("Halogen/Resources/Edit")
+        .equals("record.id", second.id)
+        .assert_notified(Status::Success, "Created.");
+
+    app.halogen()
+        .update::<IssueResource>(
+            second.id,
+            FormData::new()
+                .set(Issue::subject, "Rust again")
+                .set(Issue::status, IssueStatus::Draft),
+        )
+        .acting_as(&editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Edit")
+        .equals("record.subject", "Rust again")
+        .assert_notified(Status::Success, "Saved.");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let sent = create!(Issue::factory() { subject: "Sent", status: IssueStatus::Sent }).await?;
+    let edit = app.halogen().edit_url::<IssueResource>(sent.id);
+
+    app.halogen()
+        .update::<IssueResource>(
+            sent.id,
+            FormData::new()
+                .set(Issue::subject, "Changed")
+                .set(Issue::status, IssueStatus::Draft),
+        )
+        .acting_as(&editor)
+        .from(&edit)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "A sent issue can't change.");
+    assert_eq!(Issue::find_or_fail(sent.id).await?.subject, "Sent");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let mail = mail::fake();
+    let empty = create!(Issue::factory() { number: 1 }).await?;
+    let ready = create!(Issue::factory() {
+        number: 2,
+        subject: "Rust 1.92 lands",
+        intro: "The release is here.",
+        sections: Json(vec![heading("This week"), story("Rust 1.92")]),
+    })
+    .await?;
+
+    let list = app
+        .halogen()
+        .index::<IssueResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    list.assert_record_action_visible::<SendTestIssue>(ready.id)
+        .equals(&format!("recordActions.{}.send-test-issue.disabled", empty.id), true)
+        .missing(&format!("recordActions.{}.send-test-issue.disabled", ready.id));
+    list.equals("resource.table.recordActions.0.name", "send-test-issue")
+        .equals("resource.table.recordActions.0.view", "button");
+
+    // An issue without a section has nothing to send.
+    app.halogen()
+        .call_action::<IssueResource, SendTestIssue>(empty.id, ())
+        .acting_as(&editor)
+        .await
+        .assert_forbidden();
+    mail.assert_nothing_sent();
+
+    app.halogen()
+        .call_action::<IssueResource, SendTestIssue>(ready.id, ())
+        .acting_as(&editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, &format!("Test sent to {}.", editor.email));
+    mail.assert_sent_where::<Message>(|sent| {
+        sent.has_to(&editor.email)
+            && sent.subject() == "[Test] Rust 1.92 lands"
+            && sent
+                .text()
+                .is_some_and(|text| text.starts_with("The release is here.") && text.contains("## This week"))
+    });
+
+    // Writers read the newsletter but send no tests.
+    let author = staff(Role::Author).await?;
+    app.halogen()
+        .index::<IssueResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .assert_record_action_hidden::<SendTestIssue>(ready.id);
+    app.halogen()
+        .call_action::<IssueResource, SendTestIssue>(ready.id, ())
+        .acting_as(&author)
+        .await
+        .assert_forbidden();
+    Ok(())
+}
