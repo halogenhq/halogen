@@ -1,6 +1,7 @@
 // E2E for the panel's shell (P23): the theme that the server paints from the `appearance` cookie with no
 // script, the user menu's theme choice, the prompt before leaving a form with unsaved changes, and the toast
-// of a save whose CSRF token expired, which keeps the form.
+// of a save that failed, as its CSRF token expired or its record is gone, which keeps the create or edit form
+// with its values unsaved.
 //
 // Start the demo on a free port >= 8001 over a database after `migrate:fresh --seed`, then run:
 //
@@ -136,6 +137,45 @@ try {
     await page.getByRole('link', { name: 'Posts' }).click();
     await page.waitForURL(`${base}/admin/posts`);
     check(true, 'accepting the prompt leaves the form');
+
+    // An edit page keeps the user's values, still unsaved, across a save that expired and one whose record is
+    // gone, rather than starting over from the record as stored.
+    const update = `${base}/admin/categories/news`;
+    const name = page.getByLabel('Name', { exact: true });
+    await page.goto(`${update}/edit`);
+    await name.fill('Unsaved news');
+    const failedSaves = [
+        ['an expired save', update, { 'x-xsrf-token': 'expired' }, 'The page expired, so nothing was saved.'],
+        ['a save whose record is gone', `${update}-gone`, {}, 'The record no longer exists, so nothing was saved.'],
+    ];
+    for (const [save, url, rewrite, toast] of failedSaves) {
+        await page.route(update, async (route) => {
+            if (route.request().method() !== 'PATCH') return route.continue();
+            // The expired save drops `Sec-Fetch-Site`, as the create page's above does.
+            const headers = Object.fromEntries(
+                Object.entries(await route.request().allHeaders()).filter(
+                    ([header]) => !rewrite['x-xsrf-token'] || !header.startsWith('sec-fetch-'),
+                ),
+            );
+            const response = await route.fetch({ url, headers: { ...headers, ...rewrite }, maxRedirects: 0 });
+            return route.fulfill({ response });
+        });
+        await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+        await page.getByText(toast).waitFor();
+        await page.unroute(update);
+        check(page.url() === `${update}/edit`, `${save} stays on the edit page with a toast`);
+        check((await name.inputValue()) === 'Unsaved news', `the edit form keeps what the user typed after ${save}`);
+    }
+    const stillAsked = [];
+    page.once('dialog', (dialog) => {
+        stillAsked.push(dialog.message());
+        dialog.accept();
+    });
+    await page.getByRole('link', { name: 'Posts' }).click();
+    await page.waitForURL(`${base}/admin/posts`);
+    check(stillAsked.length === 1, 'the edit form is still unsaved after the failed saves, so leaving asks');
+    await page.goto(`${update}/edit`);
+    check((await name.inputValue()) === 'News', 'the failed saves wrote nothing');
 
     check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } finally {
