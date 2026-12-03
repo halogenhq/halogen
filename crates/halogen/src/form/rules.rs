@@ -580,21 +580,33 @@ impl<M: 'static> Form<M> {
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
         let (states, mut input) = self.resolve(operation, input, record, &FieldAccess::default())?;
+        self.validate_resolved(operation, &states, &mut input, Rules::new(), unique)
+            .await?;
+        Ok(input)
+    }
+
+    /// Validates `input`, which [`resolve`](Self::resolve) resolved to `states`, with `rules` and
+    /// the fields' own, then resolves and validates the items of its repeaters and builders in
+    /// place, each with its own form's rules.
+    pub(crate) async fn validate_resolved<R: Into<Rule>>(
+        &self,
+        operation: Operation,
+        states: &FieldStates,
+        input: &mut Map<String, Value>,
+        rules: Rules,
+        unique: impl FnMut(&'static str) -> R,
+    ) -> laravel::Result<()> {
         let mut errors = match self
-            .extend_rules(Rules::new(), operation, &states, unique)
-            .validate(&input)
+            .extend_rules(rules, operation, states, unique)
+            .validate(input)
             .await
         {
             Ok(()) => InvalidInput::new(),
             Err(validation::ValidationError::Invalid(errors)) => errors,
             Err(validation::ValidationError::Failed(error)) => return Err(error),
         };
-        self.resolve_items(operation, &mut input, &mut errors).await?;
-        if errors.is_empty() {
-            Ok(input)
-        } else {
-            Err(errors.into())
-        }
+        self.resolve_items(operation, input, &mut errors).await?;
+        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 
     /// The states of the fields that `operation`'s page shows, and the values it writes, over

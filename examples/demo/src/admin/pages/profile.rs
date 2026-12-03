@@ -5,6 +5,7 @@ use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification,
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::actions::ProposeMeetup;
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
@@ -34,7 +35,7 @@ impl ProfilePage {
     }
 
     fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
-        actions.add::<RegenerateApiToken>()
+        actions.add::<RegenerateApiToken>().add::<ProposeMeetup>()
     }
 
     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {

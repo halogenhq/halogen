@@ -1,3 +1,4 @@
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::custom::CustomField;
 use halogen::form::{
     Builder, Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, MarkdownEditor, Repeater, RichEditor,
@@ -6,6 +7,7 @@ use halogen::form::{
 use halogen::table::{Table, TextColumn};
 use halogen::{Color, Icon, Status};
 
+use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
 use crate::admin::components::{MapPicker, MapPickerProps};
 use crate::models::{AgendaBlock, AgendaItem, HeadingBlock, Meetup, MeetupPolicy, Speaker, TalkBlock};
 
@@ -165,5 +167,15 @@ impl MeetupResource {
             TextColumn::new(Meetup::kind).badge().labels(KINDS),
             TextColumn::new(Meetup::starts_at).sortable(),
         ))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .add::<AddSpeakers>()
+            .group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<AddSpeakersToSelected>().add::<DeleteBulkAction>()
     }
 }

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
 use laravel::time::{Timestamp, civil};
-use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
+use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use sqlx::types::Json;
@@ -373,17 +373,10 @@ impl FormInput {
             Some(precognition) => precognition.only_errors(result),
             None => result,
         };
-        let mut errors = match form
-            .extend_rules(rules, operation, &states, unique)
-            .validate(&input)
-            .await
-        {
-            Ok(()) => InvalidInput::new(),
-            Err(ValidationError::Invalid(errors)) => errors,
-            Err(ValidationError::Failed(error)) => return Err(error),
-        };
-        form.resolve_items(operation, &mut input, &mut errors).await?;
-        only(if errors.is_empty() { Ok(()) } else { Err(errors.into()) })?;
+        only(
+            form.validate_resolved(operation, &states, &mut input, rules, unique)
+                .await,
+        )?;
         only(form.check_dependent_options(operation, &input, record).await)?;
         let mut input = Self::new(input, &form.writable(operation));
         if let Some(precognition) = precognition {
