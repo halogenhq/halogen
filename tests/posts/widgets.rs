@@ -27,6 +27,8 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
     create!(Post::factory().published() { user: &editor }).await?;
     create!(Post::factory().published() { user: &author }).await?;
     create!(Post::factory() { user: &author }).await?;
+    // Unpublished since: it keeps its publication time, but is no longer out.
+    create!(Post::factory() { user: &author, published_at: laravel::now() }).await?;
 
     let index = app
         .halogen()

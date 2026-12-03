@@ -37,8 +37,9 @@ use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, 
     record_title_attribute = "title"
 )]
 impl PostResource {
-    /// Authors and contributors reach only their own posts: anyone else's is a 404 to them.
-    fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
+    /// Authors and contributors reach only their own posts: anyone else's is a 404 to them. The
+    /// calendar keeps to it too.
+    pub fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
         query.when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)))
     }
 
