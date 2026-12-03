@@ -157,6 +157,7 @@ impl PostResource {
                 .visible_to(PostPolicy::view_fee),
         ))
         .components((
+            // A contributor sees whether and when the post is out, and an editor publishes it.
             Section::new("Publishing")
                 .description("When and to whom readers see the post.")
                 .collapsible()
@@ -164,10 +165,12 @@ impl PostResource {
                     Toggle::new(Post::published)
                         .on_icon(Icon::Eye)
                         .off_icon(Icon::EyeOff)
-                        .on_color(Color::Success),
+                        .on_color(Color::Success)
+                        .editable_by(PostPolicy::publish_posts),
                     DateTimePicker::new(Post::published_at)
                         .min_date(Self::FOUNDED_ON)
-                        .visible_when(field(Post::published).is_true()),
+                        .visible_when(field(Post::published).is_true())
+                        .editable_by(PostPolicy::publish_posts),
                     DatePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
                     Radio::new(Post::visibility)
                         .enum_options()

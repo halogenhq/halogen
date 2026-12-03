@@ -254,22 +254,50 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
         .acting_as(&author)
         .await
         .assert_status(422);
+    assert_eq!(Post::find_or_fail(unrelated.id).await?.reviewer_id, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> laravel::Result<()> {
+    // An author edits their own staff record and their own posts, but an editor chooses reviewers.
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let own = review(&author, &author, "Own draft").await?;
+    let unreviewed = draft(&author, "Unreviewed").await?;
+    let reviews = app
+        .halogen::<User>()
+        .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
+
+    for request in [
+        reviews.link::<AssociateAction>([unreviewed.id]),
+        reviews.call_action::<DissociateAction>(own.id),
+    ] {
+        request
+            .acting_as(&author)
+            .from(&reviews.page_url())
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Danger, "An editor chooses the reviewer.");
+    }
+    assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, None);
+    assert_eq!(Post::find_or_fail(own.id).await?.reviewer_id, Some(author.id));
+
     reviews
         .link::<AssociateAction>([unreviewed.id])
-        .acting_as(&author)
+        .acting_as(&editor)
         .submitted_from(&reviews.page_url())
         .await
         .assert_redirect();
     assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, Some(author.id));
-
     reviews
         .call_action::<DissociateAction>(own.id)
-        .acting_as(&author)
+        .acting_as(&editor)
         .submitted_from(&reviews.page_url())
         .await
         .assert_redirect();
     assert_eq!(Post::find(own.id).await?.expect("the post stays").reviewer_id, None);
-    assert_eq!(Post::find(unrelated.id).await?.and_then(|post| post.reviewer_id), None);
     Ok(())
 }
 

@@ -36,7 +36,8 @@ pub enum Visibility {
 }
 
 /// An article of the magazine, from pitch to publication. The slug is never a form field: the hooks
-/// keep it in sync with the title.
+/// keep it in sync with the title. They also hold publishing and the choice of reviewer to the policy
+/// on every write that a staff member makes, whether from the form, an action or a relation manager.
 #[model(hooks)]
 pub struct Post {
     pub id: i64,
@@ -111,12 +112,36 @@ impl Hooks for Post {
         if let Some(slug) = post.get(Post::title).map(|title| title.slug()) {
             post.set(Post::slug, slug);
         }
+        let publishes = post.get(Post::published) == Some(&true);
+        let reviewed = post.get(Post::reviewer_id).is_some_and(Option::is_some);
+        if (publishes || reviewed)
+            && let Some(user) = User::acting().await?
+        {
+            if publishes {
+                publishing(&user, post.get(Post::user_id).copied().unwrap_or(user.id)).authorize()?;
+            }
+            if reviewed {
+                PostPolicy::assign_reviewer(&user).authorize()?;
+            }
+        }
         Ok(())
     }
 
     async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
         if changes.has(Post::title) {
             self.slug = self.title.slug();
+        }
+        let publishes = changes.has(Post::published) && self.published;
+        let reviews = changes.has(Post::reviewer_id);
+        if (publishes || reviews)
+            && let Some(user) = User::acting().await?
+        {
+            if publishes {
+                PostPolicy::publish(&user, self).authorize()?;
+            }
+            if reviews {
+                PostPolicy::assign_reviewer(&user).authorize()?;
+            }
         }
         Ok(())
     }
@@ -163,13 +188,19 @@ impl PostPolicy {
         }
     }
 
-    /// Editors publish any post and authors their own; an editor publishes a contributor's.
+    /// Turns a post's publication on, from the form or an action: editors publish any post and
+    /// authors their own; an editor publishes a contributor's.
     pub fn publish(user: &User, post: &Post) -> Access {
+        publishing(user, post.user_id)
+    }
+
+    /// Publishes the posts they reach at all, which is an author's own: the form's publishing fields
+    /// are read-only to anyone else.
+    pub fn publish_posts(user: &User) -> Access {
         match user.role {
-            Role::Admin | Role::Editor => Access::allow(),
-            Role::Author if post.user_id == user.id => Access::allow(),
+            Role::Admin | Role::Editor | Role::Author => Access::allow(),
             Role::Contributor => Access::deny("An editor publishes your posts."),
-            _ => Access::deny("You can only publish your own posts."),
+            Role::Moderator | Role::Viewer => Access::deny("You can only publish your own posts."),
         }
     }
 
@@ -186,15 +217,29 @@ impl PostPolicy {
         user.role.can_edit()
     }
 
-    /// Chooses a post's reviewer, whom writers see but can't change.
-    pub fn assign_reviewer(user: &User) -> bool {
-        user.role.can_edit()
+    /// Chooses or releases a post's reviewer, on the form or the Reviews manager. Writers see the
+    /// reviewer but can't change it.
+    pub fn assign_reviewer(user: &User) -> Access {
+        match user.role.can_edit() {
+            true => Access::allow(),
+            false => Access::deny("An editor chooses the reviewer."),
+        }
     }
 
     /// Sees what the magazine pays for posts.
     pub fn view_fee(user: &User) -> bool {
         user.is_admin()
     }
+}
+
+/// Whether `user` may publish a post that `author` writes. The model's hooks ask it of every write a
+/// staff member makes, so that no form, action or manager publishes around the policy.
+fn publishing(user: &User, author: i64) -> Access {
+    let access = PostPolicy::publish_posts(user);
+    if access.allowed() && !user.role.can_edit() && author != user.id {
+        return Access::deny("You can only publish your own posts.");
+    }
+    access
 }
 
 #[factory(Post)]

@@ -338,3 +338,53 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
     assert_eq!(Post::find_or_fail(pitched.id).await?.category_id, Some(tutorials.id));
     Ok(())
 }
+
+#[laravel::test]
+async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> laravel::Result<()> {
+    let contributor = User::factory().contributor().create().await?;
+    let author = User::factory().author().create().await?;
+    let pitched = draft(&contributor, "Pitched").await?;
+    let forged = |title: &str| json!({ "title": title, "excerpt": "Out", "published": true, "published_at": "2026-12-02T10:00:00Z" });
+
+    // An editor publishes a contributor's post: its publishing fields are read-only to them, and a
+    // forged request writes neither, on create or on update.
+    app.halogen()
+        .edit::<PostResource>(pitched.id)
+        .acting_as(&contributor)
+        .await
+        .assert_halogen()
+        .assert_form_field_read_only("published")
+        .assert_form_field_read_only("published_at");
+    let mut create = forged("Forged on create");
+    create["user_id"] = json!(contributor.id);
+    app.halogen()
+        .store_raw::<PostResource>(create)
+        .acting_as(&contributor)
+        .await
+        .assert_redirect_contains("/edit");
+    app.halogen()
+        .update_raw::<PostResource>(pitched.id, forged("Forged on update"))
+        .acting_as(&contributor)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Saved.");
+    for title in ["Forged on create", "Forged on update"] {
+        let post = Post::first_where(Post::title.eq(title)).await?.expect("written");
+        assert!(
+            !post.published && post.published_at.is_none(),
+            "{title} stays unpublished"
+        );
+    }
+
+    // An author publishes their own post from the form.
+    let own = draft(&author, "Own").await?;
+    app.halogen()
+        .update::<PostResource>(own.id, edit_of(&own).set(Post::published, true))
+        .acting_as(&author)
+        .await
+        .assert_redirect_contains("/edit");
+    assert!(Post::find_or_fail(own.id).await?.published);
+    Ok(())
+}
