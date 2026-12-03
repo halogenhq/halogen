@@ -205,7 +205,7 @@ async fn the_confirmation_link_subscribes_the_reader_once(app: Application) -> l
     let path = &link[link.find("/subscriptions/").expect("a path")..];
 
     // The link works only as the mail signed it.
-    app.get(&path.replace("signature=", "signature=x"))
+    app.get(path.replace("signature=", "signature=x"))
         .await
         .assert_forbidden();
     let reader = Subscriber::first_where(Subscriber::email.eq("mai@example.com"))

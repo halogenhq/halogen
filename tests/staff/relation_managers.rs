@@ -256,7 +256,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
     let other = staff(Role::Author).await?;
     let own = review(&author, &author, "Own draft").await?;
     let foreign = review(&other, &author, "Bob's draft").await?;
-    let unreviewed = draft(&author, "Unreviewed").await?;
+    draft(&author, "Unreviewed").await?;
     let reviews = app
         .halogen::<User>()
         .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
