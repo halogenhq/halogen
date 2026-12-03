@@ -7,46 +7,63 @@ use syn::{Ident, ImplItem, ItemImpl, LitStr, Type};
 
 use crate::args::Args;
 use crate::columns::{
-    BoundColumns, RelatedColumn, RelationColumn, RelationValue, Relationship, ShownColumns, bound_columns,
-    shown_columns,
+    BoundColumns, ManyRelationship, RelatedColumn, RelationColumn, RelationValue, Relationship, ShownColumns,
+    bound_columns, shown_columns,
 };
+use crate::relation_manager::Manager;
 
 pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let args = Args::parse(args)?;
     let block: ItemImpl = syn::parse2(item)?;
+    generate(args, block, None)
+}
+
+/// The name of the type that an `impl` block under `attribute` implements, such as `PostResource`.
+pub fn self_type<'a>(block: &'a ItemImpl, attribute: &str, example: &str) -> syn::Result<&'a Ident> {
     if let Some((_, trait_, _)) = &block.trait_ {
         return Err(syn::Error::new_spanned(
             trait_,
-            "`#[halogen::resource]` goes on an inherent `impl`, such as `impl PostResource { .. }`",
+            format!("`{attribute}` goes on an inherent `impl`, such as `impl {example} {{ .. }}`"),
         ));
     }
     if !block.generics.params.is_empty() {
         return Err(syn::Error::new_spanned(
             &block.generics,
-            "a resource can't have generic parameters",
+            format!("`{attribute}` takes no generic parameters"),
         ));
     }
     let Type::Path(self_ty) = &*block.self_ty else {
         return Err(syn::Error::new_spanned(
             &block.self_ty,
-            "expected a type name, such as `PostResource`",
+            format!("expected a type name, such as `{example}`"),
         ));
     };
-    let Some(resource) = self_ty.path.get_ident() else {
-        return Err(syn::Error::new_spanned(
-            self_ty,
-            "expected a type name, such as `PostResource`",
-        ));
+    self_ty
+        .path
+        .get_ident()
+        .ok_or_else(|| syn::Error::new_spanned(self_ty, format!("expected a type name, such as `{example}`")))
+}
+
+/// Expands a resource, or with `manager`, a relation manager: a resource of the records related to an
+/// owner record, which `#[halogen::relation_manager]` declares.
+pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> syn::Result<TokenStream> {
+    let attribute = match manager {
+        Some(_) => "#[halogen::relation_manager]",
+        None => "#[halogen::resource]",
     };
+    let resource = &self_type(&block, attribute, "PostResource")?.clone();
 
     let Args {
         model,
-        policy,
         user,
         without_projection,
         ..
     } = &args;
     let model_name = &model.segments.last().expect("a path has a segment").ident;
+    let user_name = &user.segments.last().expect("a path has a segment").ident;
+    let filter_signature =
+        format!("(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>");
+    let filter_methods = filter_methods(&mut block.items, &filter_signature)?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -58,14 +75,31 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             syn::Error::new_spanned(
                 resource,
                 format!(
-                    "`#[halogen::resource]` needs `fn {name}({name}: {kind}<{model_name}>) -> {kind}<{model_name}>` \
-                     in this `impl`"
+                    "`{attribute}` needs `fn {name}({name}: {kind}<{model_name}>) -> {kind}<{model_name}>` in this \
+                     `impl`"
                 ),
             )
         })
     };
     let form = required("form", "Form")?;
     let table = required("table", "Table")?;
+    for name in query_filter_names(table) {
+        if !filter_methods.iter().any(|method| method.name.value() == name.value()) {
+            return Err(syn::Error::new_spanned(
+                &name,
+                format!(
+                    "`QueryFilter::new({name:?})` needs a method that applies it: \
+                     `#[filter({name:?})] fn {ident}{filter_signature}` in this `impl`",
+                    name = name.value(),
+                    ident = filter_ident(&name),
+                ),
+            ));
+        }
+    }
+    let filter_names: Vec<&LitStr> = filter_methods.iter().map(|method| &method.name).collect();
+    let filter_calls = filter_methods.iter().map(|FilterMethod { name, method }| {
+        quote_spanned!(method.span()=> #name => #resource::#method(builder, user, value),)
+    });
     let rules = match function("rules") {
         Some(rules) => {
             let name = &rules.sig.ident;
@@ -76,7 +110,16 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             ::laravel::validation::Rules::new()
         }),
     };
-    let scope = match function("query") {
+    // The resource's `query` narrows its model's queries to the user's scope. A relation manager's
+    // records are its related resource's, whose `query` narrows them.
+    let narrow = match function("query") {
+        Some(query) if manager.is_some() => {
+            return Err(syn::Error::new_spanned(
+                &query.sig.ident,
+                "a relation manager's records keep to the query scope of its related model's resource: narrow them \
+                 in that resource's `query`",
+            ));
+        }
         Some(query) if query.sig.asyncness.is_some() => {
             return Err(syn::Error::new_spanned(
                 query.sig.asyncness,
@@ -88,46 +131,93 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         }
         Some(query) => {
             let name = &query.sig.ident;
-            quote!(#resource::#name(ResourceModel::query(), user))
+            quote!(#resource::#name(query, user))
         }
         None => quote!({
             let _ = user;
-            ResourceModel::query()
+            query
         }),
     };
     // Without its own lists, a resource shows Edit and Delete in each row's menu, and offers Delete
-    // on the selected records.
-    let actions = |name: &str, kind: &str, default: TokenStream| match function(name) {
+    // on the selected records. A relation manager shows Edit and Delete in each row, and Create in its
+    // header.
+    let lists = |name: &str, kind: &str, module: &str, generic: &str, default: TokenStream| match function(name) {
         Some(actions) if actions.sig.asyncness.is_some() => Err(syn::Error::new_spanned(
             actions.sig.asyncness,
             format!(
                 "`{name}` lists the actions rather than running them, so it isn't `async`: \
-                 `fn {name}(actions: {kind}<Self>) -> {kind}<Self>`"
+                 `fn {name}(actions: {kind}{generic}) -> {kind}{generic}`"
             ),
         )),
         Some(actions) => {
             let name = &actions.sig.ident;
-            let kind = format_ident!("{kind}");
-            Ok(quote!(Self::#name(::halogen::action::#kind::new())))
+            let (kind, module) = (format_ident!("{kind}"), format_ident!("{module}"));
+            Ok(quote!(Self::#name(::halogen::#module::#kind::new())))
         }
         None => Ok(default),
     };
-    let record_actions = actions(
-        "record_actions",
-        "Actions",
-        quote!(
-            ::halogen::action::Actions::new().group(
-                ::halogen::action::ActionGroup::new()
-                    .add::<::halogen::action::EditAction>()
-                    .add::<::halogen::action::DeleteAction>()
-            )
-        ),
-    )?;
-    let toolbar_actions = actions(
-        "toolbar_actions",
-        "BulkActions",
-        quote!(::halogen::action::BulkActions::new().add::<::halogen::action::DeleteBulkAction>()),
-    )?;
+    let action_lists = match &manager {
+        None => {
+            let record_actions = lists(
+                "record_actions",
+                "Actions",
+                "action",
+                "<Self>",
+                quote!(
+                    ::halogen::action::Actions::new().group(
+                        ::halogen::action::ActionGroup::new()
+                            .add::<::halogen::action::EditAction>()
+                            .add::<::halogen::action::DeleteAction>()
+                    )
+                ),
+            )?;
+            let toolbar_actions = lists(
+                "toolbar_actions",
+                "BulkActions",
+                "action",
+                "<Self>",
+                quote!(::halogen::action::BulkActions::new().add::<::halogen::action::DeleteBulkAction>()),
+            )?;
+            let relation_managers = match function("relation_managers") {
+                Some(managers) => {
+                    let name = &managers.sig.ident;
+                    quote!(Self::#name(::halogen::relation_manager::RelationManagers::new()).into_vec())
+                }
+                None => quote!(::std::vec::Vec::new()),
+            };
+            quote! {
+                let record_actions = #record_actions;
+                let toolbar_actions = #toolbar_actions;
+                let edit_actions = ::halogen::action::Actions::new().add::<::halogen::action::DeleteAction>();
+                let view_actions = ::halogen::action::Actions::new().add::<::halogen::action::EditAction>();
+                let relation_managers = #relation_managers;
+            }
+        }
+        Some(_) => {
+            let record_actions = lists(
+                "record_actions",
+                "RecordActions",
+                "relation_manager",
+                "",
+                quote!(
+                    ::halogen::relation_manager::RecordActions::new()
+                        .add::<::halogen::action::EditAction>()
+                        .add::<::halogen::action::DeleteAction>()
+                ),
+            )?;
+            let header_actions = lists(
+                "header_actions",
+                "HeaderActions",
+                "relation_manager",
+                "",
+                quote!(::halogen::relation_manager::HeaderActions::new().add::<::halogen::action::CreateAction>()),
+            )?;
+            quote! {
+                let record_actions = #record_actions;
+                let header_actions = #header_actions;
+            }
+        }
+    };
     // Each hook runs inside the write's transaction, and its error halts the write. A hook may be
     // `async`, to query the database.
     let hook = |name: &str, arguments: TokenStream| match function(name) {
@@ -219,13 +309,18 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             ::core::assert!(
                 form.fields().all(|field| field.name() != "version"),
                 "{} can't show a field named `version`: the edit page's record holds the record's version there. Add \
-                 `without_version_check` to `#[halogen::resource]`",
+                 `without_version_check` to `{}`",
                 ::core::stringify!(#resource),
+                #attribute,
             );
         }
     });
 
-    let BoundColumns { columns, relationships } = bound_columns(model, form);
+    let BoundColumns {
+        columns,
+        relationships,
+        many,
+    } = bound_columns(model, form);
     let BoundColumns {
         columns: table_columns,
         relationships: table_relationships,
@@ -251,7 +346,16 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         }
     }
     let search_fns = search(&relation_searches, &relation_search_keys, &search_columns);
-    let create = write(quote!(create), quote!(ResourceModel::create()), &columns);
+    // A relation manager creates through its relation, which fills the owner's key in, and for a
+    // `#[belongs_to_many]` relation, attaches the record to the owner.
+    let create = match &manager {
+        None => write(quote!(create), quote!(ResourceModel::create()), &columns),
+        Some(Manager { relation, .. }) => write(
+            quote!(create),
+            quote!(OwnerModel::#relation(scope.owner).create()),
+            &columns,
+        ),
+    };
     let update = write(quote!(update), quote!(record.update()), &columns);
     // The record a relationship chooses must exist, so that a bad key is a field error rather than
     // a foreign key violation or an orphan row.
@@ -351,23 +455,35 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
 
-    let projection = if *without_projection {
-        Projection::whole()
-    } else {
-        Projection::rows(&args, resource, &shown, &relation_columns, &columns)?
+    let Links {
+        names: link_names,
+        fns: link_fns,
+        link_stored,
+        check_exists,
+        options: link_options,
+        option: link_option,
+        scoped: link_scoped,
+        types: link_types,
+        take: take_links,
+        sync_create,
+        sync_update,
+        add_changes,
+        link_record,
+        link_theirs,
+    } = links(resource, user, &many);
+    // A save takes the keys of the `#[belongs_to_many]` fields from its input before it writes.
+    let links_mut = (!many.is_empty()).then(|| quote!(mut));
+    // A Precognition request decodes the values as the write takes them, and stops before it.
+    let decode_links = (!many.is_empty()).then(|| quote!(let _ = take_links(form);));
+    let decoded = match columns.is_empty() && many.is_empty() {
+        true => quote!(_),
+        false => quote!(form),
     };
-    let Projection {
-        rows: row_structs,
-        row_impls,
-        attributes_fields,
-        construct,
-        index_row,
-        index_names,
-        index_row_of,
-        edit_record_of,
-    } = projection;
 
-    let labels = labels(&args, &model_name.to_string());
+    let labels = match &manager {
+        None => labels(&args, &model_name.to_string()),
+        Some(_) => crate::relation_manager::labels(&args, &model_name.to_string()),
+    };
     let navigation_icon = match &args.navigation_icon {
         Some(icon) => quote_spanned!(icon.span()=> ::core::option::Option::Some::<::halogen::Icon>(#icon)),
         None => quote!(::core::option::Option::None),
@@ -390,18 +506,67 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
         >::Model;
     );
-    let [view_any, create_ability, update_ability, delete_ability, view_ability] =
-        ["view_any", "create", "update", "delete", "view"].map(|method| {
-            let method = format_ident!("{method}", span = policy.span());
-            quote_spanned!(policy.span()=> #policy::#method)
-        });
-    // Without `view = true`, the View page falls back to `update`.
-    let (view_ability, can_view) = if args.view {
-        let can_view = quote!(check_record(#view_ability, user, record).await?.allowed());
-        (view_ability, can_view)
-    } else {
-        (update_ability.clone(), quote!(update))
+    let context = Context {
+        resource,
+        model,
+        user,
+        labels: &labels,
+        database_transactions: &database_transactions,
+        navigation_icon: &navigation_icon,
     };
+    let Mode {
+        items: mode_items,
+        resource_items,
+        action_fields,
+        construct_fields,
+        table_actions_schema,
+        row_states,
+        form_record_actions,
+        can_view,
+        impl_header,
+        slug,
+        schema,
+        table_actions_for,
+        can_view_any,
+        can_create,
+        authorize_view_any,
+        authorize_create,
+        run_bulk_action,
+        run_action,
+        relation_managers,
+        owner,
+        scope,
+        access,
+        boot_checks,
+    } = match &manager {
+        None => resource_mode(&args, &context, &narrow),
+        Some(manager) => crate::relation_manager::mode(&args, &context, manager)?,
+    };
+
+    let projection = if *without_projection {
+        Projection::whole(&construct_fields)
+    } else {
+        Projection::rows(
+            &args,
+            resource,
+            &shown,
+            &relation_columns,
+            &columns,
+            &many,
+            &construct_fields,
+        )?
+    };
+    let Projection {
+        rows: row_structs,
+        row_impls,
+        attributes_fields,
+        construct,
+        index_row,
+        index_names,
+        index_row_of,
+        edit_record_of,
+    } = projection;
+
     // A save that sends a version always runs in a transaction, even with the panel's transactions
     // off, since the row's lock lasts only until the transaction ends: without one, two saves from
     // the same version could both pass the check.
@@ -410,17 +575,34 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     } else {
         database_transactions.clone()
     };
+    // A save that links records through a `#[belongs_to_many]` field always runs in a transaction
+    // too, so that a sync that fails rolls the write back.
+    let (store_transactions, update_transactions) = if many.is_empty() {
+        (database_transactions.clone(), update_transactions)
+    } else {
+        (
+            quote!({
+                let _ = #database_transactions;
+                true
+            }),
+            quote!({
+                let _ = #update_transactions;
+                true
+            }),
+        )
+    };
     let check_version = version_check.then(|| {
         quote! {
             // Inside the write's transaction, the row stays locked until it ends, so that no other
             // save comes between the check and the write. The locked row is authorized again, since
             // a save that came first may have taken it out of the user's reach.
             if let ::core::option::Option::Some(version) = &version {
-                record = find_locked(user, key).await?.ok_or_else(|| ::laravel::abort(404))?;
-                check_record(#update_ability, user, &record).await?.authorize()?;
-                let theirs = edit_record(self, &record)?;
+                record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
+                allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                let #links_mut theirs = edit_record(self, &record)?;
                 let current = version_of(&record, &theirs);
                 if current != *version {
+                    #link_theirs
                     let Value::Object(theirs) = theirs else {
                         return ::core::result::Result::Err(::laravel::abort(500));
                     };
@@ -440,12 +622,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             form: ::halogen::form::Form<#model>,
             table: ::halogen::table::Table<#model>,
             labels: ::halogen::Labels,
-            record_actions: ::halogen::action::Actions<#resource>,
-            toolbar_actions: ::halogen::action::BulkActions<#resource>,
-            /// The edit page's header actions.
-            edit_actions: ::halogen::action::Actions<#resource>,
-            /// The View page's header actions.
-            view_actions: ::halogen::action::Actions<#resource>,
+            #action_fields
             #attributes_fields
         }
 
@@ -475,11 +652,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             type RouteKey = <ResourceModel as ::laravel::routing::RouteModel>::Key;
 
             impl #resource {
-                /// The URL of one of the resource's pages, as in
-                /// `PostResource::url(ResourcePage::Edit(&post.id))`.
-                pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
-                    page.url::<#user>(&#labels.slug)
-                }
+                #resource_items
 
                 /// Builds the form and table. Panics when a form field's column isn't written as
                 /// `Model::field`, because the resource couldn't save it, when a unique field's
@@ -488,7 +661,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 /// sorted by a nullable column, which a cursor can't hold.
                 pub fn new() -> Self {
                     let form = Self::form(::halogen::form::Form::new());
-                    let columns: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#columns)),*];
+                    let columns: &[&str] = &[
+                        #(::laravel::model::Column::name(&ResourceModel::#columns),)*
+                        #(#link_names,)*
+                    ];
                     for field in form.fields() {
                         ::core::assert!(
                             columns.contains(&field.name()) || field.is_virtual(),
@@ -511,6 +687,22 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     }
                     let table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
                     #relation_checks
+                    let filters: &[&str] = &[#(#filter_names),*];
+                    let query_filters = table.query_filters();
+                    for name in &query_filters {
+                        ::core::assert!(
+                            filters.contains(name),
+                            "{} can't apply `QueryFilter::new({name:?})`: add a `#[filter({name:?})]` method",
+                            ::core::stringify!(#resource),
+                        );
+                    }
+                    for name in filters {
+                        ::core::assert!(
+                            query_filters.contains(name),
+                            "{}'s `#[filter({name:?})]` method applies no filter: add `QueryFilter::new({name:?})` to `table()`",
+                            ::core::stringify!(#resource),
+                        );
+                    }
                     for name in table.searchable_columns() {
                         ::core::assert!(
                             can_search(name),
@@ -538,71 +730,33 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             }
                         }
                     }
+                    #boot_checks
                     let labels = #labels;
-                    let record_actions = #record_actions;
-                    let toolbar_actions = #toolbar_actions;
-                    let edit_actions = ::halogen::action::Actions::new().add::<::halogen::action::DeleteAction>();
-                    let view_actions = ::halogen::action::Actions::new().add::<::halogen::action::EditAction>();
+                    #action_lists
                     #construct
                 }
             }
 
-            impl ::halogen::ModelResource for #resource {
-                type Model = #model;
-                type User = #user;
-
-                async fn check(
-                    user: &#user,
-                    record: &ResourceModel,
-                    ability: ::halogen::RecordAbility,
-                ) -> ::laravel::Result<::laravel::auth::Access> {
-                    match ability {
-                        ::halogen::RecordAbility::View => check_record(#view_ability, user, record).await,
-                        ::halogen::RecordAbility::Update => check_record(#update_ability, user, record).await,
-                        ::halogen::RecordAbility::Delete => check_record(#delete_ability, user, record).await,
-                    }
-                }
-
-                fn index_url() -> ::laravel::Result<::std::string::String> {
-                    #resource::url(::halogen::ResourcePage::Index)
-                }
-
-                fn record_url(
-                    record: &ResourceModel,
-                    page: ::halogen::RecordPage,
-                ) -> ::laravel::Result<::std::string::String> {
-                    let key = ::halogen::parse_key::<RouteKey>(&route_key(&to_json(record)?)?)?;
-                    #resource::url(match page {
-                        ::halogen::RecordPage::Edit => ::halogen::ResourcePage::Edit(&key),
-                        ::halogen::RecordPage::View => ::halogen::ResourcePage::View(&key),
-                    })
-                }
-
-                async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                    delete_record(&#labels.slug, user, ::core::clone::Clone::clone(record)).await
-                }
-            }
+            #mode_items
 
             #row_impls
 
-            // The policy checks return a named type, so that a missing policy method is one error
-            // rather than one more for each use of its result.
-
-            /// Runs a policy method that takes no record, such as `create`.
-            fn check<'a, A: ::laravel::auth::Ability<#user, (), M> + 'a, M: 'a>(
-                ability: A,
-                user: &'a #user,
-            ) -> ::halogen::BoxFuture<'a, ::laravel::auth::Access> {
-                ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), ()))
-            }
-
-            /// Runs a policy method that takes the record, such as `update`.
-            fn check_record<'a, A: ::laravel::auth::Ability<#user, &'a ResourceModel, M> + 'a, M: 'a>(
-                ability: A,
-                user: &'a #user,
-                record: &'a ResourceModel,
-            ) -> ::halogen::BoxFuture<'a, ::laravel::auth::Access> {
-                ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), record))
+            /// The schema of the resource's pages, with every field, column and action.
+            fn resource_schema(resource: &#resource) -> ::halogen::schema::Resource {
+                ::halogen::schema::Resource {
+                    v: ::halogen::schema::Version,
+                    slug: resource.labels.slug.clone(),
+                    model_label: resource.labels.model_label.clone(),
+                    plural_model_label: resource.labels.plural_model_label.clone(),
+                    navigation_label: resource.labels.navigation_label.clone(),
+                    record_route_key_name: <ResourceModel as ::laravel::model::Model>::META.route_key.into(),
+                    record_title_attribute: #record_title_attribute,
+                    form: resource.form.to_schema(),
+                    table: ::halogen::schema::Table {
+                        #table_actions_schema
+                        ..resource.table.to_schema()
+                    },
+                }
             }
 
             /// Decodes a field's input into the column's type, which the column tells, so that the
@@ -614,11 +768,6 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 form.take::<T>(column.name())
             }
 
-            /// The records that the user may reach through the resource: those of its `query`.
-            fn scoped(user: &#user) -> ::laravel::db::Builder<ResourceModel> {
-                #scope
-            }
-
             /// The records of the user's scope that a table's search and filters match: each term of
             /// the search matches one of the searchable columns. The table is the one the user sees,
             /// whose search and filters leave out the columns withheld from them.
@@ -626,8 +775,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 table: &::halogen::table::Table<ResourceModel>,
                 query: &::halogen::TableQuery,
                 user: &#user,
+                scope: Scope<'_>,
             ) -> ::laravel::db::Builder<ResourceModel> {
-                let mut builder = scoped(user);
+                let mut builder = scoped(user, scope);
                 let searchable = table.searchable_columns();
                 if let (::core::option::Option::Some(search), false) = (&query.search, searchable.is_empty()) {
                     for term in table.search_terms(search) {
@@ -636,10 +786,32 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         ));
                     }
                 }
-                for condition in table.constraints(&query.filters).into_iter().filter_map(condition) {
-                    builder = builder.filter(condition);
+                for constraint in table.constraints(&query.filters) {
+                    builder = match constraint {
+                        ::halogen::table::Constraint::Query(name, value) => query_filter(builder, name, &value, user),
+                        constraint => match condition(constraint) {
+                            ::core::option::Option::Some(condition) => builder.filter(condition),
+                            ::core::option::Option::None => builder,
+                        },
+                    };
                 }
                 builder
+            }
+
+            /// Applies the `QueryFilter` named `name` through the resource's `#[filter(name)]` method.
+            fn query_filter(
+                builder: ::laravel::db::Builder<ResourceModel>,
+                name: &str,
+                value: &::halogen::table::FilterValue,
+                user: &#user,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                match name {
+                    #(#filter_calls)*
+                    _ => {
+                        let _ = (value, user);
+                        builder
+                    }
+                }
             }
 
             /// The page of records that the table's search, filters, sort and page select. A page
@@ -648,12 +820,13 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 resource: &#resource,
                 query: ::halogen::TableQuery,
                 user: &#user,
+                scope: Scope<'_>,
             ) -> ::laravel::Result<::halogen::IndexRecords> {
                 let table = &resource.table.visible_to(user).await?;
                 let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
                 #index_names
                 let row = |model: &ResourceModel, record: Value| #index_row_of;
-                let mut builder = eager(filtered(table, &query, user), &shown);
+                let mut builder = eager(filtered(table, &query, user, scope), &shown);
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
                 let sort = query
                     .sort
@@ -675,52 +848,76 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 }
                 let per_page = table.per_page(query.per_page);
                 // The framework serializes the paginator, around the projected records.
-                match table.pagination_mode() {
+                let (records, (can, record_urls, record_actions, bulk_actions)) = match table.pagination_mode() {
                     ::halogen::table::PaginationMode::Default => {
-                        let mut page = numbered_page(&builder, per_page, query.page).await?;
-                        if page.current_page() > page.last_page() {
-                            page = numbered_page(&builder, per_page, ::core::option::Option::Some(page.last_page())).await?;
-                        }
-                        let (rows, can, record_urls, record_actions, bulk_actions) =
-                            rows(user, table, resource, page.items(), &shown, row).await?;
+                        let page = numbered_page(&builder, per_page, query.page).await?;
+                        let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                         let mut rows = rows.into_iter();
-                        ::core::result::Result::Ok(::halogen::IndexRecords {
-                            records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
-                            can,
-                            record_urls,
-                            record_actions,
-                            bulk_actions,
-                        })
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
+                    }
+                    ::halogen::table::PaginationMode::Simple => {
+                        let page = simple_page(&builder, per_page, query.page).await?;
+                        let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                        let mut rows = rows.into_iter();
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
                     }
                     ::halogen::table::PaginationMode::Cursor => {
-                        let page = cursor_page(builder, per_page).await?;
-                        let (rows, can, record_urls, record_actions, bulk_actions) =
-                            rows(user, table, resource, page.items(), &shown, row).await?;
+                        let page = cursor_page(builder, per_page, query.cursor).await?;
+                        let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                         let mut rows = rows.into_iter();
-                        ::core::result::Result::Ok(::halogen::IndexRecords {
-                            records: ::halogen::json::to_value(page.map(|_| rows.next()))?,
-                            can,
-                            record_urls,
-                            record_actions,
-                            bulk_actions,
-                        })
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
                     }
-                }
+                };
+                ::core::result::Result::Ok(::halogen::IndexRecords {
+                    records,
+                    can,
+                    record_urls,
+                    record_actions,
+                    bulk_actions,
+                })
             }
 
+            /// Page `page` of the records, or the last page for a page past it. The last page's rows
+            /// are then fetched by themselves, so that the records are counted once.
             async fn numbered_page(
                 builder: &::laravel::db::Builder<ResourceModel>,
                 per_page: u64,
                 page: ::core::option::Option<u64>,
             ) -> ::laravel::Result<::laravel::pagination::Paginator<ResourceModel>> {
-                builder.paginate(per_page).page(page).await
+                let page: ::laravel::pagination::Paginator<ResourceModel> = builder.paginate(per_page).page(page).await?;
+                let (last, total) = (page.last_page(), page.total());
+                if page.current_page() <= last {
+                    return ::core::result::Result::Ok(page);
+                }
+                let items = if total == 0 {
+                    ::std::vec::Vec::new()
+                } else {
+                    ::core::clone::Clone::clone(builder)
+                        .offset((last - 1) * per_page)
+                        .limit(per_page)
+                        .get()
+                        .await?
+                };
+                ::core::result::Result::Ok(::laravel::pagination::Paginator::new(items, total, per_page, last))
             }
 
+            async fn simple_page(
+                builder: &::laravel::db::Builder<ResourceModel>,
+                per_page: u64,
+                page: ::core::option::Option<u64>,
+            ) -> ::laravel::Result<::laravel::pagination::SimplePaginator<ResourceModel>> {
+                builder.simple_paginate(per_page).page(page).await
+            }
+
+            /// The page after or before `cursor`, the table's own, or the first page without one: never
+            /// the request's `cursor`, which another table on the page may own.
             async fn cursor_page(
                 builder: ::laravel::db::Builder<ResourceModel>,
                 per_page: u64,
+                cursor: ::core::option::Option<::std::string::String>,
             ) -> ::laravel::Result<::laravel::pagination::CursorPaginator<ResourceModel>> {
-                builder.cursor_paginate(per_page).await
+                // Text that isn't a cursor reads as the first page.
+                builder.cursor_paginate(per_page).cursor(cursor.unwrap_or_default()).await
             }
 
             /// The rows of a page's records, with the values of the `shown` relation columns, what
@@ -733,15 +930,18 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 records: &[ResourceModel],
                 shown: &[&str],
                 row: impl Fn(&ResourceModel, Value) -> #index_row,
+                scope: Scope<'_>,
             ) -> ::laravel::Result<(
                 ::std::vec::Vec<#index_row>,
-                ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
-                ::std::collections::BTreeMap<::std::string::String, ::core::option::Option<::std::string::String>>,
-                ::std::collections::BTreeMap<
-                    ::std::string::String,
-                    ::std::collections::BTreeMap<::std::string::String, ::halogen::schema::RecordActionState>,
-                >,
-                ::std::collections::BTreeMap<::std::string::String, ::std::vec::Vec<::std::string::String>>,
+                (
+                    ::std::collections::BTreeMap<::std::string::String, ::halogen::Abilities>,
+                    ::std::collections::BTreeMap<::std::string::String, ::core::option::Option<::std::string::String>>,
+                    ::std::collections::BTreeMap<
+                        ::std::string::String,
+                        ::std::collections::BTreeMap<::std::string::String, ::halogen::schema::RecordActionState>,
+                    >,
+                    ::std::collections::BTreeMap<::std::string::String, ::std::vec::Vec<::std::string::String>>,
+                ),
             )> {
                 let mut rows = ::std::vec::Vec::with_capacity(records.len());
                 let mut can = ::std::collections::BTreeMap::new();
@@ -763,28 +963,28 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                             urls.insert(key.clone(), ::core::option::Option::None);
                         }
                     }
-                    states.insert(key.clone(), resource.record_actions.states(user, model).await?);
-                    let allowed = resource.toolbar_actions.allowed(user, model).await?;
-                    if !allowed.is_empty() {
-                        bulk.insert(key.clone(), allowed);
-                    }
-                    can.insert(key, abilities(user, model).await?);
+                    #row_states
+                    can.insert(key, abilities(user, model, scope).await?);
                     rows.push(row(model, record));
                 }
-                ::core::result::Result::Ok((rows, can, urls, states, bulk))
+                ::core::result::Result::Ok((rows, (can, urls, states, bulk)))
             }
 
             /// What the user may do to the record: `view`, `update` and `delete`, as the policy allows.
-            async fn abilities(user: &#user, record: &ResourceModel) -> ::laravel::Result<::halogen::Abilities> {
+            async fn abilities(
+                user: &#user,
+                record: &ResourceModel,
+                scope: Scope<'_>,
+            ) -> ::laravel::Result<::halogen::Abilities> {
                 let mut can = ::std::vec::Vec::new();
-                let update = check_record(#update_ability, user, record).await?.allowed();
+                let update = allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed();
                 if #can_view {
                     can.push("view");
                 }
                 if update {
                     can.push("update");
                 }
-                if check_record(#delete_ability, user, record).await?.allowed() {
+                if allows(scope, user, record, ::halogen::RecordAbility::Delete).await?.allowed() {
                     can.push("delete");
                 }
                 ::core::result::Result::Ok(can)
@@ -792,16 +992,24 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
             /// The record that a create or an update saved: its route key, which the page redirects
             /// to, and what the user may now do to it.
-            async fn saved(user: &#user, record: &ResourceModel) -> ::laravel::Result<::halogen::SavedRecord> {
+            async fn saved(
+                user: &#user,
+                record: &ResourceModel,
+                scope: Scope<'_>,
+            ) -> ::laravel::Result<::halogen::SavedRecord> {
                 ::core::result::Result::Ok(::halogen::SavedRecord {
                     key: route_key(&to_json(record)?)?,
-                    can: abilities(user, record).await?,
+                    can: abilities(user, record, scope).await?,
                 })
             }
 
             /// Inserts the record that a create's input describes, through the model's setters,
             /// which run its hooks and dispatch its events.
-            async fn create_record(form: ::halogen::form::FormInput) -> ::laravel::Result<ResourceModel> {
+            async fn create_record(
+                form: ::halogen::form::FormInput,
+                scope: Scope<'_>,
+            ) -> ::laravel::Result<ResourceModel> {
+                let _ = scope;
                 #create
                 create.await
             }
@@ -829,53 +1037,6 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     key,
                     actor,
                     changes,
-                })
-                .await
-            }
-
-            /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan`
-            /// with what the action changed in the form's columns.
-            async fn run_record_action(
-                resource: &#resource,
-                user: &#user,
-                action: &::halogen::action::RecordAction<#resource>,
-                record: &mut ResourceModel,
-                input: Map<String, Value>,
-                relationships: &::halogen::action::Relationships<'_, #user>,
-            ) -> ::laravel::Result<::halogen::ActionResult> {
-                let before = ::core::clone::Clone::clone(&*record);
-                let result = action.run(user, record, input, relationships).await?;
-                let (panel, actor) = ::halogen::events::origin(user)?;
-                ::laravel::event::dispatch(::halogen::events::ActionRan {
-                    panel,
-                    resource: resource.labels.slug.clone(),
-                    key: key_value(record)?,
-                    actor,
-                    action: action.name().into(),
-                    changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
-                })
-                .await?;
-                ::core::result::Result::Ok(result)
-            }
-
-            /// Runs a bulk action on `record`, one of the selected records that it allows, and
-            /// dispatches `BulkActionRan` with what the action changed in the form's columns.
-            async fn run_bulk_record(
-                resource: &#resource,
-                user: &#user,
-                run: &::halogen::action::BulkRun<'_, #resource>,
-                record: &mut ResourceModel,
-            ) -> ::laravel::Result<()> {
-                let before = ::core::clone::Clone::clone(&*record);
-                run.run(user, record).await?;
-                let (panel, actor) = ::halogen::events::origin(user)?;
-                ::laravel::event::dispatch(::halogen::events::BulkActionRan {
-                    panel,
-                    resource: resource.labels.slug.clone(),
-                    key: key_value(record)?,
-                    actor,
-                    action: run.name().into(),
-                    changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
                 })
                 .await
             }
@@ -1027,18 +1188,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 };
                 let mut record = edit_record(resource, model)?;
                 #add_version
+                #link_record
                 if let Value::Object(record) = &mut record {
                     record.extend(entries);
                 }
-                let actions = match operation {
-                    ::halogen::form::Operation::View => &resource.view_actions,
-                    _ => &resource.edit_actions,
-                };
-                ::core::result::Result::Ok(::halogen::FormRecord {
-                    record,
-                    header_actions: actions.to_schema_for(user).await?,
-                    action_states: actions.states(user, model).await?,
-                })
+                #form_record_actions
             }
 
             /// The record, projected to the attributes that the edit and View pages show.
@@ -1048,6 +1202,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             }
 
             #version_fns
+
+            #link_fns
 
             fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
                 ::core::result::Result::Ok(::halogen::json::to_value(record)?)
@@ -1069,9 +1225,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             /// The record that a URL names by its route key, which the schema advertises as
             /// `recordRouteKeyName`. A key that doesn't parse, or that no record of the user's
             /// scope has, is a `404`.
-            async fn find(user: &#user, key: &str) -> ::laravel::Result<ResourceModel> {
+            async fn find(user: &#user, key: &str, scope: Scope<'_>) -> ::laravel::Result<ResourceModel> {
                 let key = ::halogen::parse_key::<RouteKey>(key)?;
-                find_by_route_key(user, key).await?.ok_or_else(|| ::laravel::abort(404))
+                find_by_route_key(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))
             }
 
             /// The record of `find`, locked until the transaction ends. None when the key doesn't
@@ -1079,18 +1235,20 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             async fn find_locked(
                 user: &#user,
                 key: &str,
+                scope: Scope<'_>,
             ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
                 let ::core::result::Result::Ok(key) = ::halogen::parse_key::<RouteKey>(key) else {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 };
-                first(by_route_key(user, key).lock_for_update()).await
+                first(by_route_key(user, key, scope).lock_for_update()).await
             }
 
             async fn find_by_key(
                 user: &#user,
                 key: <ResourceModel as ::laravel::model::Model>::Key,
+                scope: Scope<'_>,
             ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
-                scoped(user).find(key).await
+                scoped(user, scope).find(key).await
             }
 
             /// The records as the options of a relationship, labelled by their `title` column.
@@ -1108,14 +1266,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             async fn find_by_route_key(
                 user: &#user,
                 key: RouteKey,
+                scope: Scope<'_>,
             ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
-                first(by_route_key(user, key)).await
+                first(by_route_key(user, key, scope)).await
             }
 
             /// The record of the user's scope whose route key is `key`.
-            fn by_route_key(user: &#user, key: RouteKey) -> ::laravel::db::Builder<ResourceModel> {
+            fn by_route_key(user: &#user, key: RouteKey, scope: Scope<'_>) -> ::laravel::db::Builder<ResourceModel> {
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                scoped(user).filter(column(route_key).eq(key))
+                scoped(user, scope).filter(column(route_key).eq(key))
             }
 
             async fn first(
@@ -1247,14 +1406,16 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         ::core::option::Option::None => rule.into(),
                     }
                 };
-                // An edit's conditions read the record's values for the fields its input leaves out.
-                let stored = match record {
+                // An edit's conditions read the record's values for the fields its input leaves out,
+                // and the keys that its relations link for its `#[belongs_to_many]` fields.
+                let #links_mut stored = match record {
                     ::core::option::Option::Some(record) => match to_json(record)? {
                         Value::Object(stored) => ::core::option::Option::Some(stored),
                         _ => return ::core::result::Result::Err(::laravel::abort(500)),
                     },
                     ::core::option::Option::None => ::core::option::Option::None,
                 };
+                #link_stored
                 let input = ::halogen::form::FormInput::validate(
                     form,
                     operation,
@@ -1266,9 +1427,20 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     unique,
                 )
                 .await?;
+                #check_exists
                 input
-                    .check_relationships(form, user, &[#(#scoped_relationships),*], related, stored.as_ref())
+                    .check_relationships(
+                        form,
+                        user,
+                        &[#(#scoped_relationships,)* #(#link_scoped,)*],
+                        related,
+                        stored.as_ref(),
+                    )
                     .await?;
+                input.stop_precognition(|#decoded| {
+                    #(let _ = take(form, ResourceModel::#columns);)*
+                    #decode_links
+                })?;
                 ::core::result::Result::Ok(input)
             }
 
@@ -1276,21 +1448,88 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ::laravel::db::col(::std::format!("{}.{name}", <ResourceModel as ::laravel::model::Model>::META.table))
             }
 
+            /// The condition of a filter's constraint, or `None` for a value that its column can't
+            /// take, and for a `QueryFilter`'s, which its method applies.
             fn condition(constraint: ::halogen::table::Constraint) -> ::core::option::Option<::laravel::db::Condition> {
                 use ::halogen::table::Constraint;
                 ::core::option::Option::Some(match constraint {
                     Constraint::IsNull(name) => column(name).is_null(),
                     Constraint::IsNotNull(name) => column(name).is_not_null(),
-                    Constraint::Equals(name, Value::Bool(value)) => column(name).eq(value),
-                    Constraint::Equals(name, Value::String(value)) => column(name).eq(value),
-                    Constraint::Equals(name, Value::Number(value)) => column(name).eq(value.as_i64()?),
-                    Constraint::Equals(..) => return ::core::option::Option::None,
+                    Constraint::Equals(name, value) => column(name).eq(literal(name, value)?),
+                    Constraint::In(name, values) => column(name).is_in(
+                        values
+                            .into_iter()
+                            .map(|value| literal(name, value))
+                            .collect::<::core::option::Option<::std::vec::Vec<_>>>()?,
+                    ),
+                    Constraint::Gt(name, value) => column(name).gt(literal(name, value)?),
+                    Constraint::Gte(name, value) => column(name).ge(literal(name, value)?),
+                    Constraint::Lt(name, value) => column(name).lt(literal(name, value)?),
+                    Constraint::Lte(name, value) => column(name).le(literal(name, value)?),
+                    Constraint::Between(name, low, high) => {
+                        column(name).between(literal(name, low)?, literal(name, high)?)
+                    }
+                    Constraint::Query(..) => return ::core::option::Option::None,
                 })
             }
 
-            impl ::halogen::Resource<#user> for #resource {
+            /// A filter's value bound as the type of the table's column `name`, so that a date or a
+            /// timestamp compares as one rather than as text. `None` for a value that doesn't decode
+            /// as the column's type, or that is `null`. A column of a type that doesn't decode from
+            /// JSON binds the value as `untyped` does.
+            fn literal(name: &str, value: Value) -> ::core::option::Option<::laravel::db::Expr> {
+                #(
+                    if name == ::laravel::model::Column::name(&ResourceModel::#table_columns) {
+                        return (&&Filtered(ResourceModel::#table_columns)).literal(value);
+                    }
+                )*
+                let _ = name;
+                untyped(value)
+            }
+
+            // A column's type that decodes from JSON and binds, or any other, told apart as
+            // `Nullable` is.
+            struct Filtered<T>(::laravel::model::Column<ResourceModel, T>);
+
+            trait TypedLiteral {
+                fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr>;
+            }
+
+            impl<T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>>
+                TypedLiteral for &Filtered<T>
+            {
+                fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr> {
+                    let value: ::laravel::db::Value<'static> = ::halogen::json::from_value::<T>(value).ok()?.into();
+                    (!is_null(&value)).then(|| ::laravel::db::expr(value))
+                }
+            }
+
+            trait UntypedLiteral {
+                fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr>;
+            }
+
+            impl<T> UntypedLiteral for Filtered<T> {
+                fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr> {
+                    untyped(value)
+                }
+            }
+
+            /// A filter's value as a bound value: a boolean, a string, or a whole or decimal number.
+            fn untyped(value: Value) -> ::core::option::Option<::laravel::db::Expr> {
+                ::core::option::Option::Some(match value {
+                    Value::Bool(value) => ::laravel::db::expr(value),
+                    Value::String(value) => ::laravel::db::expr(value),
+                    Value::Number(value) => match value.as_i64() {
+                        ::core::option::Option::Some(value) => ::laravel::db::expr(value),
+                        ::core::option::Option::None => ::laravel::db::expr(value.as_f64()?),
+                    },
+                    _ => return ::core::option::Option::None,
+                })
+            }
+
+            #impl_header {
                 fn slug(&self) -> &str {
-                    &self.labels.slug
+                    #slug
                 }
 
                 fn navigation_label(&self) -> &str {
@@ -1302,21 +1541,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 }
 
                 fn schema(&self) -> ::halogen::schema::Resource {
-                    ::halogen::schema::Resource {
-                        v: ::halogen::schema::Version,
-                        slug: self.labels.slug.clone(),
-                        model_label: self.labels.model_label.clone(),
-                        plural_model_label: self.labels.plural_model_label.clone(),
-                        navigation_label: self.labels.navigation_label.clone(),
-                        record_route_key_name: <ResourceModel as ::laravel::model::Model>::META.route_key.into(),
-                        record_title_attribute: #record_title_attribute,
-                        form: self.form.to_schema(),
-                        table: ::halogen::schema::Table {
-                            record_actions: self.record_actions.to_schema(),
-                            toolbar_actions: self.toolbar_actions.to_schema(),
-                            ..self.table.to_schema()
-                        },
-                    }
+                    #schema
                 }
 
                 fn form_for<'a>(
@@ -1330,12 +1555,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     &'a self,
                     user: &'a #user,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::TableActions> {
-                    ::std::boxed::Box::pin(async move {
-                        ::core::result::Result::Ok(::halogen::TableActions {
-                            record_actions: self.record_actions.to_schema_for(user).await?,
-                            toolbar_actions: self.toolbar_actions.to_schema_for(user).await?,
-                        })
-                    })
+                    #table_actions_for
                 }
 
                 fn model(&self) -> ::core::any::TypeId {
@@ -1343,7 +1563,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 }
 
                 fn relationships(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
-                    ::std::vec![#(#relationship_types),*]
+                    ::std::vec![#(#relationship_types,)* #(#link_types,)*]
                 }
 
                 fn relationship_options<'a>(
@@ -1356,6 +1576,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     ::std::boxed::Box::pin(async move {
                         let _ = (user, field, related, search);
                         #(#field_relationship_options)*
+                        #(#link_options)*
                         ::core::result::Result::Ok(::std::vec::Vec::new())
                     })
                 }
@@ -1370,6 +1591,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     ::std::boxed::Box::pin(async move {
                         let _ = (user, field, related, value);
                         #(#relationship_option)*
+                        #(#link_option)*
                         ::core::result::Result::Ok(::core::option::Option::None)
                     })
                 }
@@ -1390,7 +1612,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     limit: u64,
                 ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
                     ::std::boxed::Box::pin(async move {
-                        let records = scoped(user)
+                        let records = scoped(user, self.current_scope())
                             .when_some(search, |query, term| query.filter(column(title).contains(term)))
                             .order_by(column(title).order(::laravel::db::Direction::Asc))
                             .limit(limit)
@@ -1412,22 +1634,22 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         else {
                             return ::core::result::Result::Ok(::core::option::Option::None);
                         };
-                        let record = find_by_key(user, key).await?;
+                        let record = find_by_key(user, key, self.current_scope()).await?;
                         ::core::result::Result::Ok(options(record.into_iter().collect(), title)?.pop())
                     })
                 }
 
                 fn can_view_any<'a>(&'a self, user: &'a #user) -> ::halogen::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
-                        ::core::result::Result::Ok(check(#view_any, user).await?.allowed())
+                        let scope = self.current_scope();
+                        #can_view_any
                     })
                 }
 
                 fn can_create<'a>(&'a self, user: &'a #user) -> ::halogen::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
-                        ::core::result::Result::Ok(
-                            check(#create_ability, user).await?.allowed(),
-                        )
+                        let scope = self.current_scope();
+                        #can_create
                     })
                 }
 
@@ -1437,8 +1659,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     query: ::halogen::TableQuery,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::IndexRecords> {
                     ::std::boxed::Box::pin(async move {
-                        check(#view_any, user).await?.authorize()?;
-                        paginate(self, query, user).await
+                        let scope = self.current_scope();
+                        #authorize_view_any
+                        paginate(self, query, user, scope).await
                     })
                 }
 
@@ -1468,10 +1691,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     limit: u64,
                 ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
                     ::std::boxed::Box::pin(async move {
-                        check(#view_any, user).await?.authorize()?;
+                        let scope = self.current_scope();
+                        #authorize_view_any
                         let meta = <ResourceModel as ::laravel::model::Model>::META;
                         let table = self.table.visible_to(user).await?;
-                        let records = filtered(&table, &query, user)
+                        let records = filtered(&table, &query, user, scope)
                             .order_by(column(meta.key.name()).order(::laravel::db::Direction::Asc))
                             .limit(limit)
                             .get()
@@ -1486,8 +1710,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     key: &'a str,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::FormRecord> {
                     ::std::boxed::Box::pin(async move {
-                        let model = find(user, key).await?;
-                        check_record(#view_ability, user, &model).await?.authorize()?;
+                        let scope = self.current_scope();
+                        let model = find(user, key, scope).await?;
+                        allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
                         form_record(self, user, &model, ::halogen::form::Operation::View).await
                     })
                 }
@@ -1498,8 +1723,9 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     key: &'a str,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::FormRecord> {
                     ::std::boxed::Box::pin(async move {
-                        let model = find(user, key).await?;
-                        check_record(#update_ability, user, &model).await?.authorize()?;
+                        let scope = self.current_scope();
+                        let model = find(user, key, scope).await?;
+                        allows(scope, user, &model, ::halogen::RecordAbility::Update).await?.authorize()?;
                         form_record(self, user, &model, ::halogen::form::Operation::Edit).await
                     })
                 }
@@ -1512,9 +1738,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     database_transactions: bool,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::SavedRecord> {
                     ::std::boxed::Box::pin(async move {
-                        check(#create_ability, user).await?.authorize()?;
-                        transaction(#database_transactions, async || {
-                            let form = validate(
+                        let scope = self.current_scope();
+                        #authorize_create
+                        transaction(#store_transactions, async || {
+                            let #links_mut form = validate(
                                 &self.form,
                                 ::halogen::form::Operation::Create,
                                 user,
@@ -1523,19 +1750,23 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                                 related,
                             )
                             .await?;
+                            #take_links
                             #before_create
-                            let record = create_record(form).await?;
+                            let record = create_record(form, scope).await?;
+                            #sync_create
+                            let #links_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
+                            #add_changes
                             let (panel, actor) = ::halogen::events::origin(user)?;
                             ::laravel::event::dispatch(::halogen::events::RecordCreated {
                                 panel,
-                                resource: self.labels.slug.clone(),
+                                resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
                                 key: key_value(&record)?,
                                 actor,
-                                changes: changes(::core::option::Option::None, ::core::option::Option::Some(&record))?,
+                                changes,
                             })
                             .await?;
                             #after_create
-                            saved(user, &record).await
+                            saved(user, &record, scope).await
                         })
                         .await
                     })
@@ -1551,11 +1782,12 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 ) -> ::halogen::BoxFuture<'a, ::halogen::Update> {
                     ::std::boxed::Box::pin(async move {
                         #take_version
-                        let mut record = find(user, key).await?;
-                        check_record(#update_ability, user, &record).await?.authorize()?;
+                        let scope = self.current_scope();
+                        let mut record = find(user, key, scope).await?;
+                        allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                         transaction(#update_transactions, async || {
                             #check_version
-                            let form = validate(
+                            let #links_mut form = validate(
                                 &self.form,
                                 ::halogen::form::Operation::Edit,
                                 user,
@@ -1564,16 +1796,19 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                                 related,
                             )
                             .await?;
+                            #take_links
                             #before_save
                             // Called as a function, so that a struct that isn't a model stays one error.
                             let before = ::core::clone::Clone::clone(&record);
                             update_record(&mut record, form).await?;
-                            let changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
+                            #sync_update
+                            let #links_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
+                            #add_changes
                             if !changes.is_empty() {
                                 let (panel, actor) = ::halogen::events::origin(user)?;
                                 ::laravel::event::dispatch(::halogen::events::RecordUpdated {
                                     panel,
-                                    resource: self.labels.slug.clone(),
+                                    resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
                                     key: key_value(&record)?,
                                     actor,
                                     changes,
@@ -1581,7 +1816,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                                 .await?;
                             }
                             #after_save
-                            ::core::result::Result::Ok(::halogen::Update::Saved(saved(user, &record).await?))
+                            ::core::result::Result::Ok(::halogen::Update::Saved(saved(user, &record, scope).await?))
                         })
                         .await
                     })
@@ -1597,45 +1832,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     database_transactions: bool,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::action::BulkOutcome> {
                     ::std::boxed::Box::pin(async move {
-                        let bulk_action = self.toolbar_actions.find(action)?;
-                        bulk_action.throttle(user, &self.labels.slug).await?;
-                        let relationships = ::halogen::action::Relationships::new(self, related);
-                        let run = bulk_action.prepare(user, input, &relationships).await?;
-                        let enabled = #database_transactions;
-                        let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                        let mut outcome = ::halogen::action::BulkOutcome::new(keys.len());
-                        for chunk in keys.chunks(::halogen::action::BULK_CHUNK) {
-                            let keys: ::std::vec::Vec<RouteKey> =
-                                chunk.iter().filter_map(|key| ::halogen::parse_key(key).ok()).collect();
-                            let records = scoped(user).filter(column(route_key_name).is_in(keys)).get().await?;
-                            for record in records {
-                                if !run.allows(user, &record).await? {
-                                    continue;
-                                }
-                                let key = route_key(&to_json(&record)?)?;
-                                // The record is read again, locked, and checked again inside its
-                                // transaction, as a record action's is. A run that fails, such as a
-                                // delete that a foreign key restricts, rolls its record back, so
-                                // that the summary still tells what the others did.
-                                let ran = transaction(enabled, async || {
-                                    let ::core::option::Option::Some(mut record) = find_locked(user, &key).await? else {
-                                        return ::core::result::Result::Ok(false);
-                                    };
-                                    if !run.allows(user, &record).await? {
-                                        return ::core::result::Result::Ok(false);
-                                    }
-                                    run_bulk_record(self, user, &run, &mut record).await?;
-                                    ::core::result::Result::Ok(true)
-                                })
-                                .await;
-                                match ran {
-                                    ::core::result::Result::Ok(true) => outcome.succeeded += 1,
-                                    ::core::result::Result::Ok(false) => {}
-                                    ::core::result::Result::Err(_) => outcome.failed += 1,
-                                }
-                            }
-                        }
-                        ::core::result::Result::Ok(outcome)
+                        let scope = self.current_scope();
+                        #run_bulk_action
                     })
                 }
 
@@ -1649,29 +1847,650 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                     database_transactions: bool,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::ActionResult> {
                     ::std::boxed::Box::pin(async move {
-                        // The pages' header actions run here too, such as the edit page's Delete.
-                        let action = self
-                            .record_actions
-                            .find(action)
-                            .or_else(|_| self.edit_actions.find(action))
-                            .or_else(|_| self.view_actions.find(action))?;
-                        action.authorize(user, &find(user, key).await?).await?;
-                        action.throttle(user, &self.labels.slug, key).await?;
-                        let relationships = ::halogen::action::Relationships::new(self, related);
-                        transaction(#database_transactions, async || {
-                            // Inside the run's transaction, the row stays locked until it ends, and
-                            // the locked row is authorized again, since a run that came first, such
-                            // as a change of author, may have taken it out of the user's reach.
-                            let mut record = find_locked(user, key).await?.ok_or_else(|| ::laravel::abort(404))?;
-                            action.authorize(user, &record).await?;
-                            run_record_action(self, user, action, &mut record, input, &relationships).await
-                        })
-                        .await
+                        let scope = self.current_scope();
+                        #run_action
+                    })
+                }
+
+                fn relation_managers(&self) -> &[::halogen::relation_manager::RelationManager<#user>] {
+                    #relation_managers
+                }
+
+                fn owner<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    key: &'a str,
+                    page: ::halogen::RecordPage,
+                ) -> ::halogen::BoxFuture<'a, ::halogen::relation_manager::Owner> {
+                    ::std::boxed::Box::pin(async move {
+                        let scope = self.current_scope();
+                        #owner
+                    })
+                }
+
+                fn scope(
+                    &self,
+                    user: &#user,
+                    query: ::halogen::relation_manager::ModelQuery,
+                ) -> ::halogen::relation_manager::ModelQuery {
+                    let scope = self.current_scope();
+                    #scope
+                }
+
+                fn access<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    record: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+                    ability: ::halogen::RecordAbility,
+                ) -> ::halogen::BoxFuture<'a, ::laravel::auth::Access> {
+                    ::std::boxed::Box::pin(async move {
+                        let scope = self.current_scope();
+                        #access
                     })
                 }
             }
         };
     })
+}
+
+/// What the expansion of a resource and of a relation manager share, which their own parts take.
+pub struct Context<'a> {
+    pub resource: &'a Ident,
+    pub model: &'a syn::Path,
+    pub user: &'a syn::Path,
+    /// The `Labels` the resource is built with.
+    pub labels: &'a TokenStream,
+    /// Whether the writes run in a transaction: the panel's setting, or the resource's own.
+    pub database_transactions: &'a TokenStream,
+    pub navigation_icon: &'a TokenStream,
+}
+
+/// The parts of the expansion that differ between a resource and a relation manager: how they reach
+/// their records (`Scope`, `scoped`), whose policy decides what a user may do (`allows`), their
+/// actions, and the bodies of the `Resource` methods that depend on them. Each statement of a
+/// `Resource` method runs with `scope`, the `Scope` of `self`, in hand.
+pub struct Mode {
+    /// The items of the expansion's `const` block that only this kind has.
+    pub items: TokenStream,
+    /// The methods of `impl Resource` that only this kind has, such as a resource's `url`.
+    pub resource_items: TokenStream,
+    /// The fields of the struct that hold its actions, and their names, which `new` builds it from.
+    pub action_fields: TokenStream,
+    pub construct_fields: TokenStream,
+    /// The fields of `schema::Table` that hold its actions.
+    pub table_actions_schema: TokenStream,
+    /// The statements of `rows` that add what the record's actions are, to `states` and `bulk`.
+    pub row_states: TokenStream,
+    /// The end of `form_record`, which returns the record with its page's header actions.
+    pub form_record_actions: TokenStream,
+    /// Whether the policy lets `user` view `record`, in `abilities`, where `update` holds whether it
+    /// lets them update it.
+    pub can_view: TokenStream,
+    /// `impl Resource<User> for ..`.
+    pub impl_header: TokenStream,
+    pub slug: TokenStream,
+    pub schema: TokenStream,
+    pub table_actions_for: TokenStream,
+    pub can_view_any: TokenStream,
+    pub can_create: TokenStream,
+    pub authorize_view_any: TokenStream,
+    pub authorize_create: TokenStream,
+    pub run_bulk_action: TokenStream,
+    pub run_action: TokenStream,
+    pub relation_managers: TokenStream,
+    pub owner: TokenStream,
+    pub scope: TokenStream,
+    pub access: TokenStream,
+    /// The checks that `new` runs on the built resource.
+    pub boot_checks: TokenStream,
+}
+
+/// A resource reaches the records of its `query`, under its policy, whose methods the macro calls
+/// directly.
+fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
+    let Context {
+        resource,
+        model,
+        user,
+        labels,
+        database_transactions,
+        ..
+    } = *context;
+    let policy = args
+        .policy
+        .as_ref()
+        .expect("`Args::parse` requires a resource's policy");
+    let [view_any, create_ability, update_ability, delete_ability, view_ability] =
+        ["view_any", "create", "update", "delete", "view"].map(|method| {
+            let method = format_ident!("{method}", span = policy.span());
+            quote_spanned!(policy.span()=> #policy::#method)
+        });
+    // Without `view = true`, the View page falls back to `update`.
+    let (view_ability, can_view) = if args.view {
+        let can_view = quote!(
+            allows(scope, user, record, ::halogen::RecordAbility::View)
+                .await?
+                .allowed()
+        );
+        (view_ability, can_view)
+    } else {
+        (update_ability.clone(), quote!(update))
+    };
+    let items = quote! {
+        impl ::halogen::ModelResource for #resource {
+            type Model = #model;
+            type User = #user;
+
+            async fn check(
+                user: &#user,
+                record: &ResourceModel,
+                ability: ::halogen::RecordAbility,
+            ) -> ::laravel::Result<::laravel::auth::Access> {
+                allows(Scope(::core::marker::PhantomData), user, record, ability).await
+            }
+
+            fn index_url() -> ::laravel::Result<::std::string::String> {
+                #resource::url(::halogen::ResourcePage::Index)
+            }
+
+            fn record_url(
+                record: &ResourceModel,
+                page: ::halogen::RecordPage,
+            ) -> ::laravel::Result<::std::string::String> {
+                let key = ::halogen::parse_key::<RouteKey>(&route_key(&to_json(record)?)?)?;
+                #resource::url(match page {
+                    ::halogen::RecordPage::Edit => ::halogen::ResourcePage::Edit(&key),
+                    ::halogen::RecordPage::View => ::halogen::ResourcePage::View(&key),
+                })
+            }
+
+            async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
+                delete_record(&#labels.slug, user, ::core::clone::Clone::clone(record)).await
+            }
+        }
+
+        // The policy checks return a named type, so that a missing policy method is one error
+        // rather than one more for each use of its result.
+
+        /// Runs a policy method that takes no record, such as `create`.
+        fn check<'a, A: ::laravel::auth::Ability<#user, (), M> + 'a, M: 'a>(
+            ability: A,
+            user: &'a #user,
+        ) -> ::halogen::BoxFuture<'a, ::laravel::auth::Access> {
+            ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), ()))
+        }
+
+        /// Runs a policy method that takes the record, such as `update`.
+        fn check_record<'a, A: ::laravel::auth::Ability<#user, &'a ResourceModel, M> + 'a, M: 'a>(
+            ability: A,
+            user: &'a #user,
+            record: &'a ResourceModel,
+        ) -> ::halogen::BoxFuture<'a, ::laravel::auth::Access> {
+            ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), record))
+        }
+
+        /// What the policy says of `ability` on `record`.
+        async fn allows(
+            scope: Scope<'_>,
+            user: &#user,
+            record: &ResourceModel,
+            ability: ::halogen::RecordAbility,
+        ) -> ::laravel::Result<::laravel::auth::Access> {
+            let _ = scope;
+            match ability {
+                ::halogen::RecordAbility::View => check_record(#view_ability, user, record).await,
+                ::halogen::RecordAbility::Update => check_record(#update_ability, user, record).await,
+                ::halogen::RecordAbility::Delete => check_record(#delete_ability, user, record).await,
+            }
+        }
+
+        /// A resource reaches its records through its `query` alone.
+        #[derive(Clone, Copy)]
+        struct Scope<'a>(::core::marker::PhantomData<&'a ()>);
+
+        impl #resource {
+            fn current_scope(&self) -> Scope<'_> {
+                Scope(::core::marker::PhantomData)
+            }
+        }
+
+        /// `query`, narrowed to the records that the user may reach through the resource: those of
+        /// its `query`.
+        fn narrow(
+            query: ::laravel::db::Builder<ResourceModel>,
+            user: &#user,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            #narrow
+        }
+
+        /// The records that the user may reach through the resource.
+        fn scoped(user: &#user, scope: Scope<'_>) -> ::laravel::db::Builder<ResourceModel> {
+            let _ = scope;
+            narrow(ResourceModel::query(), user)
+        }
+
+        /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan`
+        /// with what the action changed in the form's columns.
+        async fn run_record_action(
+            resource: &#resource,
+            user: &#user,
+            action: &::halogen::action::RecordAction<#resource>,
+            record: &mut ResourceModel,
+            input: Map<String, Value>,
+            relationships: &::halogen::action::Relationships<'_, #user>,
+        ) -> ::laravel::Result<::halogen::ActionResult> {
+            let before = ::core::clone::Clone::clone(&*record);
+            let result = action.run(user, record, input, relationships).await?;
+            let (panel, actor) = ::halogen::events::origin(user)?;
+            ::laravel::event::dispatch(::halogen::events::ActionRan {
+                panel,
+                resource: resource.labels.slug.clone(),
+                key: key_value(record)?,
+                actor,
+                action: action.name().into(),
+                changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
+            })
+            .await?;
+            ::core::result::Result::Ok(result)
+        }
+
+        /// Runs a bulk action on `record`, one of the selected records that it allows, and
+        /// dispatches `BulkActionRan` with what the action changed in the form's columns.
+        async fn run_bulk_record(
+            resource: &#resource,
+            user: &#user,
+            run: &::halogen::action::BulkRun<'_, #resource>,
+            record: &mut ResourceModel,
+        ) -> ::laravel::Result<()> {
+            let before = ::core::clone::Clone::clone(&*record);
+            run.run(user, record).await?;
+            let (panel, actor) = ::halogen::events::origin(user)?;
+            ::laravel::event::dispatch(::halogen::events::BulkActionRan {
+                panel,
+                resource: resource.labels.slug.clone(),
+                key: key_value(record)?,
+                actor,
+                action: run.name().into(),
+                changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
+            })
+            .await
+        }
+    };
+    Mode {
+        items,
+        resource_items: quote! {
+            /// The URL of one of the resource's pages, as in
+            /// `PostResource::url(ResourcePage::Edit(&post.id))`.
+            pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
+                page.url::<#user>(&#labels.slug)
+            }
+        },
+        action_fields: quote! {
+            record_actions: ::halogen::action::Actions<#resource>,
+            toolbar_actions: ::halogen::action::BulkActions<#resource>,
+            /// The edit page's header actions.
+            edit_actions: ::halogen::action::Actions<#resource>,
+            /// The View page's header actions.
+            view_actions: ::halogen::action::Actions<#resource>,
+            relation_managers: ::std::vec::Vec<::halogen::relation_manager::RelationManager<#user>>,
+        },
+        construct_fields: quote!(
+            record_actions,
+            toolbar_actions,
+            edit_actions,
+            view_actions,
+            relation_managers,
+        ),
+        table_actions_schema: quote! {
+            record_actions: resource.record_actions.to_schema(),
+            toolbar_actions: resource.toolbar_actions.to_schema(),
+        },
+        row_states: quote! {
+            states.insert(key.clone(), resource.record_actions.states(user, model).await?);
+            let allowed = resource.toolbar_actions.allowed(user, model).await?;
+            if !allowed.is_empty() {
+                bulk.insert(key.clone(), allowed);
+            }
+        },
+        form_record_actions: quote! {
+            let actions = match operation {
+                ::halogen::form::Operation::View => &resource.view_actions,
+                _ => &resource.edit_actions,
+            };
+            ::core::result::Result::Ok(::halogen::FormRecord {
+                record,
+                header_actions: actions.to_schema_for(user).await?,
+                action_states: actions.states(user, model).await?,
+            })
+        },
+        can_view,
+        impl_header: quote!(impl ::halogen::Resource<#user> for #resource),
+        slug: quote!(&self.labels.slug),
+        schema: quote!(resource_schema(self)),
+        table_actions_for: quote! {
+            ::std::boxed::Box::pin(async move {
+                ::core::result::Result::Ok(::halogen::TableActions {
+                    record_actions: self.record_actions.to_schema_for(user).await?,
+                    toolbar_actions: self.toolbar_actions.to_schema_for(user).await?,
+                })
+            })
+        },
+        can_view_any: quote!({
+            let _ = scope;
+            ::core::result::Result::Ok(check(#view_any, user).await?.allowed())
+        }),
+        can_create: quote!({
+            let _ = scope;
+            ::core::result::Result::Ok(check(#create_ability, user).await?.allowed())
+        }),
+        authorize_view_any: quote!(check(#view_any, user).await?.authorize()?;),
+        authorize_create: quote!(check(#create_ability, user).await?.authorize()?;),
+        run_bulk_action: quote! {
+            let bulk_action = self.toolbar_actions.find(action)?;
+            bulk_action.throttle(user, &self.labels.slug).await?;
+            let relationships = ::halogen::action::Relationships::new(self, related);
+            let run = bulk_action.prepare(user, input, &relationships).await?;
+            let enabled = #database_transactions;
+            let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+            let mut outcome = ::halogen::action::BulkOutcome::new(keys.len());
+            for chunk in keys.chunks(::halogen::action::BULK_CHUNK) {
+                let keys: ::std::vec::Vec<RouteKey> =
+                    chunk.iter().filter_map(|key| ::halogen::parse_key(key).ok()).collect();
+                let records = scoped(user, scope).filter(column(route_key_name).is_in(keys)).get().await?;
+                for record in records {
+                    if !run.allows(user, &record).await? {
+                        continue;
+                    }
+                    let key = route_key(&to_json(&record)?)?;
+                    // The record is read again, locked, and checked again inside its
+                    // transaction, as a record action's is. A run that fails, such as a
+                    // delete that a foreign key restricts, rolls its record back, so
+                    // that the summary still tells what the others did.
+                    let ran = transaction(enabled, async || {
+                        let ::core::option::Option::Some(mut record) = find_locked(user, &key, scope).await? else {
+                            return ::core::result::Result::Ok(false);
+                        };
+                        if !run.allows(user, &record).await? {
+                            return ::core::result::Result::Ok(false);
+                        }
+                        run_bulk_record(self, user, &run, &mut record).await?;
+                        ::core::result::Result::Ok(true)
+                    })
+                    .await;
+                    match ran {
+                        ::core::result::Result::Ok(true) => outcome.succeeded += 1,
+                        ::core::result::Result::Ok(false) => {}
+                        ::core::result::Result::Err(_) => outcome.failed += 1,
+                    }
+                }
+            }
+            ::core::result::Result::Ok(outcome)
+        },
+        run_action: quote! {
+            // The pages' header actions run here too, such as the edit page's Delete.
+            let action = self
+                .record_actions
+                .find(action)
+                .or_else(|_| self.edit_actions.find(action))
+                .or_else(|_| self.view_actions.find(action))?;
+            action.authorize(user, &find(user, key, scope).await?).await?;
+            action.throttle(user, &self.labels.slug, key).await?;
+            let relationships = ::halogen::action::Relationships::new(self, related);
+            transaction(#database_transactions, async || {
+                // Inside the run's transaction, the row stays locked until it ends, and
+                // the locked row is authorized again, since a run that came first, such
+                // as a change of author, may have taken it out of the user's reach.
+                let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
+                action.authorize(user, &record).await?;
+                run_record_action(self, user, action, &mut record, input, &relationships).await
+            })
+            .await
+        },
+        relation_managers: quote!(&self.relation_managers),
+        owner: quote! {
+            let model = find(user, key, scope).await?;
+            let ability = match page {
+                ::halogen::RecordPage::Edit => ::halogen::RecordAbility::Update,
+                ::halogen::RecordPage::View => ::halogen::RecordAbility::View,
+            };
+            allows(scope, user, &model, ability).await?.authorize()?;
+            ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
+        },
+        scope: quote! {
+            let _ = scope;
+            ::halogen::relation_manager::ModelQuery::new(narrow(query.downcast(), user))
+        },
+        access: quote! {
+            let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+            allows(scope, user, record, ability).await
+        },
+        boot_checks: TokenStream::new(),
+    }
+}
+
+/// The code of the form's `#[belongs_to_many]` fields, which link records through their relation's
+/// join table after the write, rather than writing a column.
+struct Links {
+    /// The fields' names, which are the relations'.
+    names: Vec<LitStr>,
+    /// `linked`, `take_links` and `sync_links`.
+    fns: TokenStream,
+    /// The statement of `validate` that adds the keys that an edited record links to its JSON.
+    link_stored: TokenStream,
+    /// The statements of `validate` that check that each key a field adds exists, when the panel has
+    /// no resource of its related model, whose scope `check_relationships` checks.
+    check_exists: TokenStream,
+    /// The branches of `relationship_options` and `relationship_option`.
+    options: Vec<TokenStream>,
+    option: Vec<TokenStream>,
+    /// `check_relationships`' `(field, title)` pairs, and `relationships`' `(field, TypeId)` pairs.
+    scoped: Vec<TokenStream>,
+    types: Vec<TokenStream>,
+    /// The statements of a save that take the fields' keys from the input, then sync them on a create
+    /// or an update, and add what the sync changed to the event's `changes`.
+    take: TokenStream,
+    sync_create: TokenStream,
+    sync_update: TokenStream,
+    add_changes: TokenStream,
+    /// The statements of `form_record` and of a conflict that add the keys that the record links to
+    /// its JSON.
+    link_record: TokenStream,
+    link_theirs: TokenStream,
+}
+
+fn links(resource: &Ident, user: &syn::Path, many: &[ManyRelationship]) -> Links {
+    let names: Vec<LitStr> = many
+        .iter()
+        .map(|many| LitStr::new(&many.relation.unraw().to_string(), many.relation.span()))
+        .collect();
+    let model_key = |related: &syn::Path| quote_spanned!(related.span()=> <#related as ::laravel::model::Model>::Key);
+    let each = |body: &dyn Fn(&LitStr, &ManyRelationship) -> TokenStream| -> Vec<TokenStream> {
+        names.iter().zip(many).map(|(name, many)| body(name, many)).collect()
+    };
+    if many.is_empty() {
+        return Links {
+            names,
+            fns: TokenStream::new(),
+            link_stored: TokenStream::new(),
+            check_exists: TokenStream::new(),
+            options: Vec::new(),
+            option: Vec::new(),
+            scoped: Vec::new(),
+            types: Vec::new(),
+            take: TokenStream::new(),
+            sync_create: TokenStream::new(),
+            sync_update: TokenStream::new(),
+            add_changes: TokenStream::new(),
+            link_record: TokenStream::new(),
+            link_theirs: TokenStream::new(),
+        };
+    }
+    // The relation's method, as a function that returns a `ManyToMany`, which only a
+    // `#[belongs_to_many]` relation's does: any other is one type error, at the relation.
+    let many_to_many = |relation: &Ident, related: &syn::Path| {
+        quote_spanned!(relation.span()=>
+            let relation: fn(&ResourceModel) -> ::laravel::model::ManyToMany<ResourceModel, #related, _> =
+                ResourceModel::#relation;
+        )
+    };
+    let linked = each(&|name, ManyRelationship { relation, related, .. }| {
+        let many_to_many = many_to_many(relation, related);
+        quote_spanned!(related.span()=> {
+            #many_to_many
+            let key = <#related as ::laravel::model::Model>::META.key;
+            let keys = relation(record).query().order_by(key).pluck(key).await?;
+            linked.insert(
+                ::std::string::String::from(#name),
+                Value::Array(keys.iter().map(|key| Value::String(::std::string::ToString::to_string(key))).collect()),
+            );
+        })
+    });
+    let sync = each(&|name, ManyRelationship { relation, related, .. }| {
+        let key = model_key(related);
+        let many_to_many = many_to_many(relation, related);
+        quote_spanned!(related.span()=>
+            if let ::core::option::Option::Some(::core::option::Option::Some(keys)) = links.next() {
+                #many_to_many
+                let column = <#related as ::laravel::model::Model>::META.key;
+                let current_keys = async || -> ::laravel::Result<Value> {
+                    let keys = relation(record).query().order_by(column).pluck(column).await?;
+                    ::core::result::Result::Ok(Value::Array(
+                        keys.iter().map(|key| Value::String(::std::string::ToString::to_string(key))).collect(),
+                    ))
+                };
+                let old = if created { Value::Null } else { current_keys().await? };
+                let keys = keys
+                    .iter()
+                    .map(|key| ::halogen::parse_key::<#key>(key))
+                    .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
+                relation(record).sync(keys).await?;
+                let new = current_keys().await?;
+                if old != new {
+                    changes.push(::halogen::events::FieldChange {
+                        field: ::std::string::String::from(#name),
+                        old,
+                        new,
+                    });
+                }
+            }
+        )
+    });
+    let fns = quote! {
+        /// The keys of the records that each `#[belongs_to_many]` field's relation links to
+        /// `record`, as text, by field.
+        async fn linked(record: &ResourceModel) -> ::laravel::Result<Map<::std::string::String, Value>> {
+            let mut linked = Map::new();
+            #(#linked)*
+            ::core::result::Result::Ok(linked)
+        }
+
+        /// Adds the keys that `model` links through each of the form's `#[belongs_to_many]` fields
+        /// to `record`, its JSON.
+        async fn add_links(resource: &#resource, model: &ResourceModel, record: &mut Value) -> ::laravel::Result<()> {
+            if let Value::Object(record) = record {
+                for (name, keys) in linked(model).await? {
+                    if resource.form.fields().any(|field| field.name() == name) {
+                        record.insert(name, keys);
+                    }
+                }
+            }
+            ::core::result::Result::Ok(())
+        }
+
+        /// The keys that the input links through each `#[belongs_to_many]` field, in `form()`'s
+        /// order: `None` for a field that it doesn't write.
+        fn take_links(
+            form: &mut ::halogen::form::FormInput,
+        ) -> ::std::vec::Vec<::core::option::Option<::std::vec::Vec<::std::string::String>>> {
+            ::std::vec![#(form.take::<::halogen::form::RelatedKeys>(#names)),*]
+        }
+
+        /// Links `record`, which the save `created` or updated, to exactly the records of `links`,
+        /// which `take_links` took, through each relation's `sync`, inside the save's transaction.
+        /// Returns the changes of the fields whose keys changed, for the write's event: their keys
+        /// before, `null` on a create, and after.
+        async fn sync_links(
+            record: &ResourceModel,
+            links: ::std::vec::Vec<::core::option::Option<::std::vec::Vec<::std::string::String>>>,
+            created: bool,
+        ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
+            let mut links = links.into_iter();
+            let mut changes = ::std::vec::Vec::new();
+            #(#sync)*
+            ::core::result::Result::Ok(changes)
+        }
+    };
+    let check_exists = each(&|name, ManyRelationship { related, .. }| {
+        let key = model_key(related);
+        quote_spanned!(related.span()=>
+            if !related.iter().any(|(field, _)| *field == #name) {
+                for key in input.attached(#name, stored.as_ref()).unwrap_or_default() {
+                    let exists = match ::halogen::parse_key::<#key>(&key) {
+                        ::core::result::Result::Ok(key) => #related::query().find(key).await?.is_some(),
+                        ::core::result::Result::Err(_) => false,
+                    };
+                    if !exists {
+                        return ::core::result::Result::Err(::halogen::form::invalid_choice(form, #name));
+                    }
+                }
+            }
+        )
+    });
+    let options = each(&|name, ManyRelationship { related, title, .. }| {
+        quote_spanned!(related.span()=>
+            if field == #name {
+                return ::halogen::Resource::<#user>::record_options(
+                    related,
+                    user,
+                    ::laravel::model::Column::name(&#related::#title),
+                    search,
+                    ::halogen::form::OPTIONS_LIMIT,
+                )
+                .await;
+            }
+        )
+    });
+    let option = each(&|name, ManyRelationship { related, title, .. }| {
+        quote_spanned!(related.span()=>
+            if field == #name {
+                return ::halogen::Resource::<#user>::record_option(
+                    related,
+                    user,
+                    ::laravel::model::Column::name(&#related::#title),
+                    value,
+                )
+                .await;
+            }
+        )
+    });
+    let scoped = each(
+        &|name, ManyRelationship { related, title, .. }| quote_spanned!(related.span()=> (#name, ::laravel::model::Column::name(&#related::#title))),
+    );
+    let types = each(
+        &|name, ManyRelationship { related, .. }| quote_spanned!(related.span()=> (#name, ::core::any::TypeId::of::<#related>())),
+    );
+    Links {
+        fns,
+        link_stored: quote! {
+            if let (::core::option::Option::Some(record), ::core::option::Option::Some(stored)) = (record, stored.as_mut()) {
+                stored.extend(linked(record).await?);
+            }
+        },
+        check_exists: quote!(#(#check_exists)*),
+        options,
+        option,
+        scoped,
+        types,
+        take: quote!(let links = take_links(&mut form);),
+        sync_create: quote!(let link_changes = sync_links(&record, links, true).await?;),
+        sync_update: quote!(let link_changes = sync_links(&record, links, false).await?;),
+        add_changes: quote!(changes.extend(link_changes);),
+        link_record: quote!(add_links(resource, model, &mut record).await?;),
+        // A conflict's record holds the keys, so that merging it never sends back keys that another
+        // save changed.
+        link_theirs: quote!(add_links(self, &record, &mut theirs).await?;),
+        names,
+    }
 }
 
 /// The code of a table's relation columns.
@@ -2067,6 +2886,99 @@ fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
     calls.columns
 }
 
+/// A method that applies a `QueryFilter` of the table, as in `#[filter("mine")] fn mine(..)`.
+struct FilterMethod {
+    name: LitStr,
+    method: Ident,
+}
+
+/// The methods that `#[filter("name")]` marks, whose attributes it takes off, since the compiler
+/// knows no `filter` attribute. `signature` is a filter method's, after its name, for the errors.
+fn filter_methods(items: &mut [ImplItem], signature: &str) -> syn::Result<Vec<FilterMethod>> {
+    let mut methods: Vec<FilterMethod> = Vec::new();
+    for item in items {
+        let ImplItem::Fn(function) = item else {
+            continue;
+        };
+        let (marks, attrs) = std::mem::take(&mut function.attrs)
+            .into_iter()
+            .partition::<Vec<_>, _>(|attr| attr.path().is_ident("filter"));
+        function.attrs = attrs;
+        let ident = &function.sig.ident;
+        let mut marks = marks.into_iter();
+        let Some(mark) = marks.next() else {
+            continue;
+        };
+        if let Some(extra) = marks.next() {
+            return Err(syn::Error::new_spanned(
+                extra,
+                "a method applies one filter: remove this `#[filter]`",
+            ));
+        }
+        let name: LitStr = mark.parse_args().map_err(|error| {
+            syn::Error::new(
+                error.span(),
+                format!("expected the filter's name, as in `#[filter(\"mine\")] fn {ident}{signature}`"),
+            )
+        })?;
+        if let Some(asyncness) = function.sig.asyncness {
+            return Err(syn::Error::new_spanned(
+                asyncness,
+                format!(
+                    "a filter builds the query rather than running it, so it isn't `async`: `fn {ident}{signature}`"
+                ),
+            ));
+        }
+        if methods.iter().any(|method| method.name.value() == name.value()) {
+            return Err(syn::Error::new_spanned(
+                &name,
+                format!("another method already applies the filter {:?}", name.value()),
+            ));
+        }
+        methods.push(FilterMethod {
+            name,
+            method: ident.clone(),
+        });
+    }
+    Ok(methods)
+}
+
+/// The names of the `QueryFilter::new("name")` calls in `table()`.
+fn query_filter_names(table: &syn::ImplItemFn) -> Vec<LitStr> {
+    struct Calls(Vec<LitStr>);
+
+    impl<'ast> Visit<'ast> for Calls {
+        fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(path) = &*call.func
+                && let [.., filter, new] = &path.path.segments.iter().collect::<Vec<_>>()[..]
+                && filter.ident == "QueryFilter"
+                && new.ident == "new"
+                && let Some(syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(name),
+                    ..
+                })) = call.args.first()
+            {
+                self.0.push(name.clone());
+            }
+            visit::visit_expr_call(self, call);
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    let mut calls = Calls(Vec::new());
+    calls.visit_block(&table.block);
+    calls.0
+}
+
+/// A method name for the filter `name`, as `has_comments` for `has-comments`.
+fn filter_ident(name: &LitStr) -> String {
+    name.value()
+        .chars()
+        .map(|character| if character.is_alphanumeric() { character } else { '_' })
+        .collect()
+}
+
 /// The typed write of a create or an update: one setter call per form column on the builder,
 /// which is then named `kind`.
 fn write(kind: TokenStream, builder: TokenStream, columns: &[syn::Ident]) -> TokenStream {
@@ -2121,8 +3033,9 @@ struct Projection {
 }
 
 impl Projection {
-    /// `without_projection`: the pages receive whole records, as the model serializes them.
-    fn whole() -> Self {
+    /// `without_projection`: the pages receive whole records, as the model serializes them. The
+    /// resource is built from `form`, `table`, `labels` and `fields`, its action lists.
+    fn whole(fields: &TokenStream) -> Self {
         Self {
             rows: TokenStream::new(),
             row_impls: TokenStream::new(),
@@ -2131,10 +3044,7 @@ impl Projection {
                 form,
                 table,
                 labels,
-                record_actions,
-                toolbar_actions,
-                edit_actions,
-                view_actions,
+                #fields
             }),
             index_row: quote!(Value),
             index_names: TokenStream::new(),
@@ -2163,11 +3073,10 @@ impl Projection {
         shown_columns: &[Ident],
         relation_columns: &[RelationColumn],
         form_columns: &[Ident],
+        many: &[ManyRelationship],
+        fields: &TokenStream,
     ) -> syn::Result<Self> {
-        let (model, user) = (
-            &args.model.segments.last().expect("a path has a segment").ident,
-            &args.user,
-        );
+        let model = &args.model.segments.last().expect("a path has a segment").ident;
         let mut index = Vec::new();
         let mut edit = Vec::new();
         if let Some(title) = &args.record_title_attribute {
@@ -2190,11 +3099,16 @@ impl Projection {
         for column in form_columns {
             RowField::push(&mut edit, column.clone(), column_name(column));
         }
+        // `form_record` adds the keys that a `#[belongs_to_many]` field's relation links.
+        for ManyRelationship { relation, .. } in many {
+            let name = LitStr::new(&relation.unraw().to_string(), relation.span());
+            RowField::push(&mut edit, relation.clone(), quote!(#name));
+        }
 
         let base = resource.to_string();
-        let base = base
-            .strip_suffix("Resource")
-            .filter(|base| !base.is_empty())
+        let base = ["RelationManager", "Resource"]
+            .into_iter()
+            .find_map(|suffix| base.strip_suffix(suffix).filter(|base| !base.is_empty()))
             .unwrap_or(&base);
         let index_row = format_ident!("{base}IndexRow", span = resource.span());
         let edit_record = format_ident!("{base}EditRecord", span = resource.span());
@@ -2228,14 +3142,11 @@ impl Projection {
                     form,
                     table,
                     labels,
-                    record_actions,
-                    toolbar_actions,
-                    edit_actions,
-                    view_actions,
+                    #fields
                     index_attributes: ::std::vec::Vec::new(),
                     edit_attributes: ::std::vec::Vec::new(),
                 };
-                let schema = ::halogen::Resource::<#user>::schema(&resource);
+                let schema = resource_schema(&resource);
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
                 resource.index_attributes = ::halogen::index_attributes(&schema);
                 let index_keys: &[&str] = &[#(#index_keys),*];

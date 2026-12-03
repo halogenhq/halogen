@@ -1,12 +1,18 @@
 //! Layout components, which arrange the components they hold. A layout writes no column itself:
 //! its fields are validated and written as the form's.
 
+pub(super) mod callout;
+pub(super) mod fieldset;
 pub(super) mod grid;
+pub(super) mod group;
 pub(super) mod section;
+pub(super) mod tabs;
+pub(super) mod wizard;
 
 use crate::entries::Entry;
+use crate::form::expr::{all_of, any_of};
 use crate::form::{Field, FieldAccess, FormComponent};
-use crate::schema::{self, Breakpoints};
+use crate::schema::{self, Breakpoints, Expr, Operation, Visibility};
 
 /// The schemas of a layout's components as one user may see them, by their `access`. `None` when
 /// it hides every one of them, so that the layout isn't shown empty.
@@ -32,4 +38,51 @@ fn children_entries<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec
 /// `columns` with each breakpoint's number of columns at least one.
 pub(super) fn at_least_one(columns: Breakpoints<u8>) -> Breakpoints<u8> {
     columns.map(|columns| columns.max(1))
+}
+
+/// Hides each of `components` wherever `layout` hides the layout that holds them.
+fn hide_children<C: LayoutChild + ?Sized>(components: &mut [Box<C>], layout: &Visibility) {
+    for component in components {
+        component.hide_with(layout);
+    }
+}
+
+/// Adds `layout`, the visibility of a layout, to that of a component it holds, given as its
+/// `hidden_on`, `visible_when` and `hidden_when`: the component is hidden on the layout's pages too,
+/// and while the layout's conditions hide it.
+pub(crate) fn hide_within(
+    hidden_on: &mut Vec<Operation>,
+    visible_when: &mut Option<Expr>,
+    hidden_when: &mut Option<Expr>,
+    layout: &Visibility,
+) {
+    for operation in &layout.hidden_on {
+        if !hidden_on.contains(operation) {
+            hidden_on.push(*operation);
+        }
+    }
+    if let Some(expr) = &layout.visible_when {
+        *visible_when = Some(all_of(visible_when.take().into_iter().chain([expr.clone()])));
+    }
+    if let Some(expr) = &layout.hidden_when {
+        *hidden_when = Some(any_of(hidden_when.take().into_iter().chain([expr.clone()])));
+    }
+}
+
+/// What a layout holds its components as, such as [`dyn FormComponent<M>`](FormComponent) in a
+/// `Form<M>`: a component whose visibility the layout's own adds to, of a model whose conditions it
+/// takes.
+pub trait LayoutChild {
+    type Model;
+
+    /// Hides the component wherever `layout` hides the layout that holds it.
+    fn hide_with(&mut self, layout: &Visibility);
+}
+
+impl<M: 'static> LayoutChild for dyn FormComponent<M> {
+    type Model = M;
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        FormComponent::hide_with(self, layout);
+    }
 }

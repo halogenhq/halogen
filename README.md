@@ -45,7 +45,7 @@ pub fn configure() -> ApplicationBuilder {
 }
 ```
 
-`HalogenServiceProvider` registers `halogen:install` and `make:halogen-resource`, and nothing else. Now install the panel:
+`HalogenServiceProvider` registers `halogen:install`, `make:halogen-resource` and `make:halogen-relation-manager`, and nothing else. Now install the panel:
 
 ```shell
 laravel halogen:install
@@ -197,6 +197,38 @@ The macro takes these arguments:
 | `record_title_attribute` | None. The column that names a record in titles and messages, such as `name`. |
 | `without_projection` | Off. Sends the pages whole records, as the model serializes them, rather than only the attributes they show. |
 
+### Relation managers
+
+A relation manager shows a record's related records in a tab under its edit page, such as a user's posts:
+
+```shell
+laravel make:halogen-relation-manager User posts --generate
+```
+
+The command reads the `posts` relation of `User`, writes `PostsRelationManager` in `src/admin/relation_managers/posts.rs` with a form and a table of `Post`, and adds it to `UserResource`:
+
+```rust
+#[halogen::relation_manager(relationship = User::posts, record_title_attribute = "title")]
+impl PostsRelationManager {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required(),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+
+// In UserResource:
+fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+    managers.add::<PostsRelationManager>()
+}
+```
+
+The manager's records are the user's posts that `PostResource` gives the panel user, under its `query` scope and its policy, so the panel needs a resource of the related model. The user's own `update` authorizes the tab on the edit page, where a post created through the manager is the user's. On the View page, the managers only show their records. Each tab's table loads when the tab first shows; `managers.add_with::<PostsRelationManager>(RelationManager::eager)` sends it with the page.
+
+The rows offer Edit and Delete, and the header New, unless the manager lists its own: `fn header_actions(actions: HeaderActions) -> HeaderActions` takes `CreateAction`, and for a `#[belongs_to_many]` relation `AttachAction`, and `fn record_actions(actions: RecordActions) -> RecordActions` takes `EditAction`, `DeleteAction` and `DetachAction`. A manager with `foreign_key = Post::reviewer_id` can also `AssociateAction` existing records and `DissociateAction` them, which needs a nullable foreign key. Editing, attaching, detaching, associating and dissociating a record each need the related policy's `update` on it.
+
 ## Running the panel
 
 Create your database tables and a user to log in with. The skeleton's seeder creates `test@example.com`, whose password is `password` and whose email is verified:
@@ -224,6 +256,9 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, `min_length`, `max_length`, `length`, `regex`, and the text rules of `TextInput` |
 | `Select` | Any column a form can write: text, numbers, `bool`, or a list such as `Json<Vec<String>>`, where it chooses several options | `options`, `default`, `searchable` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key column. The second column labels the options and is searched. | `searchable` |
+| `Select::belongs_to_many(Post::tags, Tag::name)` | None: a `#[belongs_to_many]` relation, which the save `sync`s to the chosen records in its transaction | |
+| `CheckboxList` | A list column, such as `Json<Vec<String>>`, where it checks several options | `options`, `default`, `columns`, `bulk_toggleable` |
+| `CheckboxList::belongs_to_many(Post::tags, Tag::name)` | As `Select::belongs_to_many`, with a checkbox for each related record | `columns`, `bulk_toggleable` |
 | `Radio` | Any column a form can write, except a list | `options`, `descriptions`, `default`, `inline`; on a `bool` column, `boolean` |
 | `Toggle` | `bool` | `default`, `on_icon`, `off_icon`, `on_color`, `off_color`, `inline` |
 | `Checkbox` | `bool` | `default`, `accepted`, `declined` |
@@ -251,7 +286,7 @@ fn rules(user: &User, record: Option<&Post>) -> Rules {
 
 ### Layouts and conditions
 
-`Section` and `Grid` arrange the components they hold. A layout writes nothing itself: its fields are validated and written as the form's.
+`Section`, `Grid`, `Tabs` and `Wizard` arrange the components they hold. A layout writes nothing itself: its fields are validated and written as the form's.
 
 ```rust
 form.components((
@@ -271,6 +306,24 @@ form.components((
 ```
 
 `Section` also has `collapsed` and `column_span`, and `Grid` has `column_span`.
+
+`Tabs` show one tab's components at a time, beside the list of tabs with `vertical()`. The open tab is kept in the `?tab=` query string, by the slug of its label, and a tab whose fields fail to save shows how many errors they have:
+
+```rust
+Tabs::new()
+    .tab(Tab::new("Profile").icon(Icon::User).schema((TextInput::new(User::name).required(),)))
+    .tab(Tab::new("Recovery").icon(Icon::KeyRound).schema((TextInput::new(User::recovery_code).password(),)))
+```
+
+A `Wizard` asks for one step at a time, kept in the `?step=` query string, and submits on its last step. "Next" sends the step's fields to the form's own `store` or `update` route, a resource's or a relation manager's, as a [Precognition](https://laravel.com/docs/precognition) request: the server authorizes it as the save, by the policy and the fields' `editable_by`, validates only those fields and decodes their values as the save would, and stops before it writes, answering `204` or `422` with the errors. Precognition requests are throttled to 60 a minute per user.
+
+```rust
+Wizard::new()
+    .step(Step::new("Post").description("Which post the comment is on.").schema((
+        Select::relationship(Comment::post_id, Post::title).required(),
+    )))
+    .step(Step::new("Comment").schema((Textarea::new(Comment::body).required(),)))
+```
 
 Every field also has `visible_when`, `hidden_when`, `required_when` and `disabled_when`. Each takes a condition on the form's values, built with `halogen::form::field`: `field(Post::published).is_true()`, `field(Post::status).eq("review")`, `field(Post::status).is_in(["draft", "review"])` or `field(Post::body).filled()`, combined with `and` and `or`. The browser evaluates the conditions as the user edits the form, without a request, and the server evaluates them again when it validates: a field that a condition hides or disables is neither validated nor written. A cycle of conditions fails when the panel boots.
 
@@ -297,11 +350,15 @@ An `ImageColumn` compiles only once `alt` describes its images or `decorative` s
 
 | Filter | Column types | Modifiers of its own |
 |---|---|---|
-| `TernaryFilter` | `bool` or `Option<bool>` on its value, any other `Option` on whether it is set | `placeholder`, `true_label`, `false_label` |
-| `SelectFilter` | The columns a `Select` can write | `options`, `placeholder` |
-| `SelectFilter::relationship(Post::user_id, User::name)` | A foreign key column | `placeholder` |
+| `TernaryFilter` | `bool` or `Option<bool>` on its value, any other `Option` on whether it is set | `placeholder`, `true_label`, `false_label`, `default(true)` |
+| `SelectFilter` | The columns a `Select` can write | `options`, `placeholder`, `multiple`, `searchable`, `has_empty_option`, `empty_option_label`, `default(value)` |
+| `SelectFilter::relationship(Post::user_id, User::name)` | A foreign key column | as `SelectFilter`, and `preload`: a searchable one searches the related records on the server as the user types |
+| `DateFilter` | `Timestamp`, `civil::Date`, or an `Option` of one | none: it keeps the records from one day, until another, or both, as `filter[created_at]=2026-01-01..2026-01-31` |
+| `QueryFilter::new("mine")` | None: the resource's `#[filter("mine")]` method | `toggle`, `default()` |
 
-Every filter also has `name`, the key it reads as `filter[name]` in the URL, and `label`.
+Every filter also has `name`, the key it reads as `filter[name]` in the URL, and `label`. A filter's `default` filters the list while its URL sets no filter, as when it first opens. Up to three filters show above the table, and more in a Filters popover, unless `.filters_layout(FiltersLayout::AboveContent)` or `FiltersLayout::Dropdown` says where. Each active filter shows a chip that removes it, beside a Reset.
+
+`.tabs([Tab::new("all"), Tab::new("published").filter(Post::published, true).badge_count()])` puts tabs above the list, read from `?tab=`; the first is open without one, and `badge_count` counts a tab's records in a table that pages by number. `.empty_state_heading(..)`, `.empty_state_description(..)` and `.empty_state_icon(..)` set what a list without records says beside its create button, and a search or filter that matches nothing offers a Reset instead. `.poll(Duration::from_secs(30))` reloads the records while the list is open, keeping the selection. The browser remembers each list's last search, filters, tab and page, which a visit back to the list without them, such as from the sidebar or after a save, returns to.
 
 Tables page by number, with a total, and offer 10, 25, 50 or 100 rows per page. Call `.cursor_paginate()` on the table for previous and next pages only, which stay fast on large tables and never count the rows. In a cursor-paginated table, make only columns that never hold `NULL` sortable.
 
@@ -311,10 +368,10 @@ A list with searchable columns has a search box over them, and a list without an
 
 These limits are known, and each has a planned phase in the [roadmap](docs/roadmap/README.md):
 
-- **Fields, columns and filters** are the ones listed above. File uploads, rich text and Markdown editors, repeaters, tabs and wizards, more relationship inputs, and options that depend on another field are planned. A column of your own type works with the fields that write any column, such as `Select`, once you implement `halogen::form::FormValue` for it.
+- **Fields, columns and filters** are the ones listed above. File uploads, rich text and Markdown editors, repeaters, more relationship inputs, and options that depend on another field are planned. A column of your own type works with the fields that write any column, such as `Select`, once you implement `halogen::form::FormValue` for it.
 - **No custom React components.** The bundle is prebuilt and embedded, so you can't add your own field, column or page components, nor change the theme beyond the bundle's light and dark modes. The schema is open to plugin components, but the plugin API isn't there yet.
 - **No custom actions or modals.** Rows can be edited and deleted, and lists bulk-deleted; custom row and bulk actions are planned.
-- **No View page and no relation managers.** A belongs-to relationship is a `Select::relationship`; editing has-many records from their parent is planned.
+- **Relation managers run their built-in actions only.** Custom row actions on a manager's records are planned.
 - **The dashboard is empty.** Widgets, global search and notifications are planned.
 - **One panel per application, for one user model,** behind your session guard. The panel's login page covers login and logout only; password reset, profiles and MFA are planned, and until then you can use `.without_login()` with your application's own login page.
 - **Labels are English** and derived from your model and column names, unless you set them with `label` and the macro's label arguments.

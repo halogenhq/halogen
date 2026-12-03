@@ -73,8 +73,10 @@ pub struct Action {
 
 /// The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
 /// `EditAction` and `ViewAction` lead to a record's pages, `DeleteAction` deletes a record, and
-/// `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. Any other
-/// action's name is the host's, which the renderer can't know, and which can't be one of these.
+/// `DeleteBulkAction`, named `delete` among the bulk actions, deletes the selected records. A
+/// relation manager's table also creates a related record (`CreateAction`), links one
+/// (`AttachAction`, `AssociateAction`) and unlinks one (`DetachAction`, `DissociateAction`). Any
+/// other action's name is the host's, which the renderer can't know, and which can't be one of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -82,16 +84,35 @@ pub enum BuiltinActionName {
     Edit,
     View,
     Delete,
+    Create,
+    Attach,
+    Detach,
+    Associate,
+    Dissociate,
 }
 
 impl BuiltinActionName {
-    pub const ALL: [Self; 3] = [Self::Edit, Self::View, Self::Delete];
+    pub const ALL: [Self; 8] = [
+        Self::Edit,
+        Self::View,
+        Self::Delete,
+        Self::Create,
+        Self::Attach,
+        Self::Detach,
+        Self::Associate,
+        Self::Dissociate,
+    ];
 
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Edit => "edit",
             Self::View => "view",
             Self::Delete => "delete",
+            Self::Create => "create",
+            Self::Attach => "attach",
+            Self::Detach => "detach",
+            Self::Associate => "associate",
+            Self::Dissociate => "dissociate",
         }
     }
 }

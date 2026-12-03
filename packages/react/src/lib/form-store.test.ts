@@ -44,6 +44,17 @@ describe('initialValue', () => {
         ['no instant', field('DateTimePicker'), undefined, null],
         ['a hidden value', field('Hidden'), { a: [1] }, { a: [1] }],
         ['no hidden value', field('Hidden'), undefined, undefined],
+        ['a toggle button choice', field('ToggleButtons'), 'draft', 'draft'],
+        ['no toggle button choice', field('ToggleButtons'), undefined, null],
+        ['no toggle buttons list', field('ToggleButtons', { multiple: true }), null, []],
+        ['tags', field('TagsInput'), ['a'], ['a']],
+        ['no tags', field('TagsInput'), null, []],
+        ['pairs', field('KeyValue'), { a: '1' }, { a: '1' }],
+        ['no pairs', field('KeyValue'), null, {}],
+        ['a color', field('ColorPicker'), '#fff', '#fff'],
+        ['no color of a nullable column', field('ColorPicker', { nullable: true }), null, null],
+        ['a time', field('TimePicker'), '18:30:00', '18:30:00'],
+        ['no time', field('TimePicker'), '', null],
     ])('starts %s', (_name, component, value, expected) => {
         expect(initialValue(component, value)).toEqual(expected);
     });
@@ -164,10 +175,27 @@ describe('shownFields', () => {
                     { component: 'TextEntry', name: 'created_at', label: 'Created at' },
                 ],
             } as AnyComponent,
+            {
+                component: 'Group',
+                children: [
+                    { component: 'Callout', heading: 'Note' },
+                    {
+                        component: 'Fieldset',
+                        label: 'Stats',
+                        columns: {},
+                        children: [field('TextInput', { name: 'views' })],
+                    },
+                ],
+            } as AnyComponent,
             { component: 'acme::Rating', name: 'rating' } as AnyComponent,
         ];
-        expect(shownFields(components, 'create').map(({ name }) => name)).toEqual(['title', 'password', 'published']);
-        expect(shownFields(components, 'edit').map(({ name }) => name)).toEqual(['title', 'published']);
+        expect(shownFields(components, 'create').map(({ name }) => name)).toEqual([
+            'title',
+            'password',
+            'published',
+            'views',
+        ]);
+        expect(shownFields(components, 'edit').map(({ name }) => name)).toEqual(['title', 'published', 'views']);
     });
 });
 
@@ -201,5 +229,13 @@ describe('mergeConflict', () => {
     it('sees no conflict where both made the same change', () => {
         const mine = { ...base, published: true };
         expect(mergeConflict(fields, base, mine, { ...base, published: true }).conflicts).toEqual([]);
+    });
+
+    it('adopts the records that another save linked, when this form left them alone', () => {
+        const tags = [field('TextInput', { name: 'title' }), field('Select', { name: 'tags', multiple: true })];
+        const opened = { title: 'Hello', tags: ['1'] };
+        const merge = mergeConflict(tags, opened, { ...opened, title: 'Mine' }, { title: 'Hello', tags: ['2', '3'] });
+        expect(merge.values).toEqual({ title: 'Mine', tags: ['2', '3'] });
+        expect(merge.conflicts).toEqual([]);
     });
 });

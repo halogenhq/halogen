@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use crate::model_column::{ModelColumn, Ternary};
 use crate::schema;
-use crate::table::{Constraint, Filter, TableFilter, filter};
+use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
 /// Filters on yes, no or either: a `bool` or `Option<bool>` column on its value, or another nullable
 /// column on whether it is set.
@@ -52,6 +52,13 @@ impl<M> TernaryFilter<M> {
         self.filter.prop("falseLabel", label.into());
         self
     }
+
+    /// Keeps the `true`, or set, values while the query string sets none of the table's filters, as
+    /// when the list first opens, or the `false`, or null, ones with `default(false)`.
+    pub fn default(mut self, value: bool) -> Self {
+        self.filter.prop("default", if value { "1" } else { "0" });
+        self
+    }
 }
 
 filter!(TernaryFilter);
@@ -65,9 +72,9 @@ impl<M: 'static> TableFilter<M> for TernaryFilter<M> {
         &self.filter
     }
 
-    fn constraint(&self, value: &str) -> Option<Constraint> {
-        let column = self.filter.column();
-        let value = match value {
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
+        let column = self.filter.column()?;
+        let value = match value.as_str()? {
             "1" | "true" => true,
             "0" | "false" => false,
             _ => return None,
@@ -93,7 +100,8 @@ mod tests {
             .name("scheduled")
             .placeholder("Any post")
             .true_label("Scheduled")
-            .false_label("Draft");
+            .false_label("Draft")
+            .default(false);
         assert_eq!(
             serde_json::to_value(filter.to_schema()).unwrap(),
             json!({
@@ -103,6 +111,7 @@ mod tests {
                 "placeholder": "Any post",
                 "trueLabel": "Scheduled",
                 "falseLabel": "Draft",
+                "default": "0",
             })
         );
     }
@@ -111,11 +120,12 @@ mod tests {
     fn values_other_than_yes_and_no_are_ignored() {
         let filter = TernaryFilter::<Post>::new(Post::PUBLISHED);
         assert_eq!(
-            filter.constraint("false"),
+            filter.constraint(&"false".into()),
             Some(Constraint::Equals("published", json!(false)))
         );
         for value in ["", "2", "yes", "TRUE"] {
-            assert_eq!(filter.constraint(value), None, "{value:?}");
+            assert_eq!(filter.constraint(&value.into()), None, "{value:?}");
         }
+        assert_eq!(filter.constraint(&["1"].into()), None);
     }
 }

@@ -232,3 +232,58 @@ describe('FormRenderer layout', () => {
         expect(properties(item('Code'))).toEqual({ '--grid-column': '1 / -1' });
     });
 });
+
+describe('FormRenderer groups, fieldsets and callouts', () => {
+    const schema = [
+        { component: 'Toggle', name: 'published', label: 'Published', required: false },
+        {
+            component: 'Group',
+            visibleWhen: published,
+            children: [
+                {
+                    component: 'TextInput',
+                    name: 'title',
+                    label: 'Title',
+                    required: true,
+                    visibleWhen: published,
+                },
+                {
+                    component: 'Callout',
+                    heading: 'Saving publishes the post',
+                    description: 'Readers see it at once.',
+                    status: 'warning',
+                },
+            ],
+        },
+        {
+            component: 'Fieldset',
+            label: 'Stats',
+            columns: { sm: 2 },
+            hiddenOn: ['create'],
+            children: [
+                { component: 'TextInput', name: 'views', label: 'Views', required: false, hiddenOn: ['create'] },
+            ],
+        },
+    ] as AnyComponent[];
+
+    it("hides a group and its callout while the group's condition fails, keeping them mounted", () => {
+        const store = renderForm(undefined, schema);
+        const notice = screen.getByRole('note', { hidden: true });
+        expect(notice.closest('[hidden]')).not.toBeNull();
+        expect(screen.getByLabelText('Title').closest('[hidden]')).not.toBeNull();
+        expect(screen.queryByLabelText('Views')).toBeNull();
+        expect(store.current.fields.map(({ name }) => name)).toEqual(['published', 'title']);
+
+        fireEvent.click(screen.getByRole('switch'));
+        expect(notice.closest('[hidden]')).toBeNull();
+        expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Warning: Saving publishes the post');
+        expect(notice.textContent).toContain('Readers see it at once.');
+    });
+
+    it('shows a fieldset as a group named by its legend', () => {
+        renderForm({ published: false, title: 'A', views: 3 }, schema);
+        const stats = screen.getByRole('group', { name: 'Stats' });
+        expect(stats.tagName).toBe('FIELDSET');
+        expect(screen.getByLabelText('Views')).toHaveProperty('value', '3');
+    });
+});

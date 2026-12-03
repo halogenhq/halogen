@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { cn } from 'cn';
 import {
     columnVisibilityFeature,
@@ -15,10 +15,13 @@ import {
 } from '@tanstack/react-table';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CircleHelpIcon, Columns3Icon, SearchIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useActionRunner } from '@/components/actions/action-runner';
+import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { isPanelUrl } from '@/components/actions/action-trigger';
-import { DataTablePagination, isCursorPaginator } from '@/components/data-table-pagination';
+import { DataTableEmpty } from '@/components/data-table-empty';
+import { DataTablePagination, isCursorPaginator, recordsTotal } from '@/components/data-table-pagination';
+import { DataTableTabs } from '@/components/data-table-tabs';
+import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { TableFilters } from '@/components/filters/table-filters';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { DataTableBulkBar, SelectPageCheckbox, SelectRowCheckbox } from '@/components/data-table-bulk-bar';
@@ -30,17 +33,22 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
+import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
+import { useIsWriting } from '@/lib/writes';
 import { recordKey, recordUrl } from '@/lib/record';
 import type {
     Alignment,
     Breakpoint,
     BulkActionNames,
     Column,
+    Filter,
+    FilterValue,
     RecordAbilities,
     RecordAbility,
     RecordActionStates,
@@ -59,6 +67,19 @@ const features = tableFeatures({
 });
 const helper = createColumnHelper<typeof features, ResourceRecord>();
 
+/**
+ * A table that another page embeds, such as a relation manager's under a record's edit page. Its state lives in the
+ * page's query string under `namespace`, as `posts[page]`, its visits reload the page's prop `prop` alone, and its
+ * rows link nowhere: their actions run under `recordUrl`, through `runnerFor`'s runner, which also renders their
+ * modal.
+ */
+export type EmbeddedTable = {
+    namespace: string;
+    prop: string;
+    recordUrl: (record: ResourceRecord) => string;
+    runnerFor: (record: ResourceRecord) => ActionRunner;
+};
+
 type Props = {
     resource: Resource;
     records: Records;
@@ -67,8 +88,21 @@ type Props = {
     recordActions?: RecordActionStates;
     bulkActions?: BulkActionNames;
     query: TableQuery;
+    /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
+    tabCounts?: Record<string, number> | null;
+    canCreate?: boolean;
+    embedded?: EmbeddedTable;
 };
-type Params = Record<string, string | number | undefined>;
+type Params = Record<string, FilterValue | number | undefined>;
+
+/** The props that change with the list's query: its records, and what they allow. */
+const RECORD_PROPS = ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions'];
+
+/** The filter key under which the query carries the open tab, which the query string names `tab`. */
+const TAB = 'tab';
+
+/** The rows a list that is loading its first records shows. */
+const SKELETON_ROWS = 5;
 
 /** Prefetching on hover costs a request per row the pointer crosses, so a long page prefetches on mousedown only. */
 const HOVER_PREFETCH_MAX_ROWS = 50;
@@ -102,6 +136,9 @@ export function DataTable({
     recordActions = NO_RECORD_ACTIONS,
     bulkActions = NO_BULK_ACTIONS,
     query,
+    tabCounts,
+    canCreate = false,
+    embedded,
 }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -109,8 +146,9 @@ export function DataTable({
     const key = (record: ResourceRecord) => recordKey(resource, record);
     const allows = (record: ResourceRecord, ability: RecordAbility) => can[key(record)]?.includes(ability) ?? false;
     // A row leads where the table's `record_url` says, or else to the record's edit page, or its View page when
-    // the user may only view it.
+    // the user may only view it. An embedded table's rows open their actions instead.
     const rowTarget = (record: ResourceRecord): RowTarget | null => {
+        if (embedded) return null;
         const rowKey = key(record);
         if (Object.hasOwn(recordUrls, rowKey)) {
             const url = recordUrls[rowKey];
@@ -127,41 +165,123 @@ export function DataTable({
     const isSelectable = (record: ResourceRecord) => Object.hasOwn(bulkActions, key(record));
     const selectable = records.data.some(isSelectable);
     const [search, setSearch] = useState(query.search ?? '');
-    const visibilityKey = `halogen:columns:${panel.path}/${resource.slug}`;
+    // The search the list was last visited with, which the input follows when a visit changes it.
+    const searched = useRef(query.search ?? '');
+    const [loading, setLoading] = useState(false);
+    const { [TAB]: tabValue, ...filters } = query.filters;
+    const tabs = resource.table.tabs ?? [];
+    const tab = typeof tabValue === 'string' ? tabValue : tabs[0]?.name;
+    const optionsUrl = base;
+    const labels = useFilterLabels(resource.table.filters, filters, optionsUrl);
+    const visibilityKey = `halogen:columns:${panel.path}/${resource.slug}${embedded ? `:${embedded.namespace}` : ''}`;
     const [columnVisibility, setColumnVisibility] = useState(() =>
         storedVisibility(visibilityKey, resource.table.columns),
     );
     const schemaColumns = new Map(resource.table.columns.map((column) => [column.name, column]));
     const selection = useBulkSelection(query);
     const tableElement = useRef<HTMLTableElement>(null);
-    const runner = useActionRunner(resource.slug, base);
+    const listRunner = useActionRunner(resource.slug, base);
+    const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? listRunner;
 
-    const visit = (changes: Params) => {
+    // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
+    // An embedded table is one prop of its page, which holds all of them.
+    const visitOptions = {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        only: embedded ? [embedded.prop] : [...RECORD_PROPS, 'query'],
+        onStart: () => setLoading(true),
+        onFinish: () => setLoading(false),
+    };
+
+    /**
+     * Visits the list with `changes` to its query string, filtered by `next`. A list whose filters the user cleared
+     * sends an empty `filter[]`, as the filters' defaults would filter it otherwise; `defaults` sends none, to filter
+     * it by them again.
+     */
+    const visit = (changes: Params, next = filters, defaults = false) => {
+        const cleared = !defaults && !Object.keys(next).length && resource.table.filters.some(hasDefault);
         const params: Params = {
             search: query.search ?? undefined,
             sort: query.sort ? `${query.descending ? '-' : ''}${query.sort}` : undefined,
             page: query.page ?? undefined,
             per_page: query.perPage ?? undefined,
-            ...Object.fromEntries(Object.entries(query.filters).map(([name, value]) => [`filter[${name}]`, value])),
+            tab: tabs.length ? tab : undefined,
+            ...Object.fromEntries(Object.entries(next).map(([name, value]) => [`filter[${name}]`, value])),
             ...changes,
         };
         const data = Object.fromEntries(
             Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
         );
-        // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
-        router.get(base, data, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            only: ['records', 'can', 'recordUrls', 'recordActions', 'bulkActions', 'query'],
-        });
+        const state = cleared ? { ...data, 'filter[]': '' } : data;
+        if (embedded)
+            router.get(withoutNamespace(embedded.namespace), namespaced(embedded.namespace, state), visitOptions);
+        else router.get(base, state, visitOptions);
+    };
+
+    const changeFilter = (name: string, value: FilterValue | undefined) => {
+        const next = { ...filters };
+        if (value === undefined) delete next[name];
+        else next[name] = value;
+        visit({ page: undefined }, next);
+    };
+
+    const reset = () => {
+        searched.current = '';
+        setSearch('');
+        visit({ search: undefined, page: undefined }, {}, true);
     };
 
     useEffect(() => {
-        if (search === (query.search ?? '')) return;
-        const timer = setTimeout(() => visit({ search, page: undefined }), 300);
+        const current = query.search ?? '';
+        if (current === searched.current) return;
+        searched.current = current;
+        setSearch(current);
+    }, [query.search]);
+
+    useEffect(() => {
+        if (search === searched.current) return;
+        const timer = setTimeout(() => {
+            searched.current = search;
+            visit({ search, page: undefined });
+        }, 300);
         return () => clearTimeout(timer);
     }, [search]);
+
+    // A list that polls reloads its records alone, so its query, and with it the selection, stays. It pauses while a
+    // save is in flight, which would otherwise race it for the save's toast (see `lib/writes`).
+    const polling = resource.table.pollingInterval;
+    const poll = usePoll(
+        polling ?? 0,
+        { only: embedded ? [embedded.prop] : [...RECORD_PROPS, 'tabCounts'] },
+        { autoStart: !!polling },
+    );
+    const writing = useIsWriting();
+    useEffect(() => {
+        if (!polling) return;
+        if (writing) poll.stop();
+        else poll.start();
+    }, [polling, writing]);
+
+    // The browser remembers the list's last query, which a visit from another page to the list without one, such as
+    // from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its address
+    // shows what the address says. An embedded table's state is its page's, which the page's address holds.
+    const listKey = `halogen:list:${panel.path}/${resource.slug}`;
+    const restored = useRef(false);
+    useEffect(() => {
+        if (embedded) return;
+        const current = window.location.search.slice(1);
+        if (!restored.current) {
+            restored.current = true;
+            const loaded = isDocumentLoad();
+            const stored = readStorage(listKey);
+            if (current === '' && stored && !loaded) {
+                router.visit(`${base}?${stored}`, visitOptions);
+                return;
+            }
+        }
+        writeStorage(listKey, current);
+    }, [query]);
 
     const columns = useMemo(
         () =>
@@ -215,20 +335,19 @@ export function DataTable({
                             states={recordActions[key(row.original)] ?? NO_STATES}
                             resource={resource}
                             record={row.original}
-                            recordUrl={recordUrl(base, resource, row.original)}
-                            runner={runner}
+                            recordUrl={embedded?.recordUrl(row.original) ?? recordUrl(base, resource, row.original)}
+                            runner={runnerFor(row.original)}
                             view="link"
                         />
                     ),
                 }),
             ]),
-        [resource, base, can, recordUrls, recordActions, runner.running, selectable, prefetch, t],
+        [resource, base, can, recordUrls, recordActions, listRunner.running, embedded, selectable, prefetch, t],
     );
 
     const sorting: SortingState = query.sort ? [{ id: query.sort, desc: query.descending }] : [];
-    const cursored = isCursorPaginator(records);
     const pagination: PaginationState = {
-        pageIndex: cursored ? 0 : records.current_page - 1,
+        pageIndex: isCursorPaginator(records) ? 0 : records.current_page - 1,
         pageSize: records.per_page,
     };
 
@@ -244,7 +363,7 @@ export function DataTable({
         // With a default sort, a list the user stops sorting is sorted by default again, so the toggle only
         // flips the direction.
         enableSortingRemoval: !resource.table.defaultSort,
-        rowCount: cursored ? undefined : records.total,
+        rowCount: recordsTotal(records) ?? undefined,
         state: { sorting, pagination, columnVisibility, rowSelection: selection.rowSelection },
         onSortingChange: (updater) => {
             const [next] = functionalUpdate(updater, sorting);
@@ -262,8 +381,20 @@ export function DataTable({
         onRowSelectionChange: selection.onRowSelectionChange,
     });
 
+    const narrowed = !!query.search || Object.keys(filters).length > 0;
+    const visibleColumns = table.getVisibleLeafColumns().length;
+
     return (
         <div className="flex flex-col gap-4">
+            {tabs.length > 0 && tab !== undefined && (
+                <DataTableTabs
+                    tabs={tabs}
+                    value={tab}
+                    counts={tabCounts ?? undefined}
+                    label={resource.navigationLabel}
+                    onChange={(name) => visit({ tab: name, page: undefined })}
+                />
+            )}
             <div className="flex flex-wrap items-center gap-2">
                 {resource.table.searchable && (
                     <div className="relative w-full max-w-sm">
@@ -280,8 +411,12 @@ export function DataTable({
                 )}
                 <TableFilters
                     filters={resource.table.filters}
-                    values={query.filters}
-                    onChange={(name, value) => visit({ [`filter[${name}]`]: value, page: undefined })}
+                    layout={resource.table.filtersLayout}
+                    values={filters}
+                    labels={labels}
+                    optionsUrl={optionsUrl}
+                    onChange={changeFilter}
+                    onReset={reset}
                 />
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto" />}>
@@ -305,6 +440,14 @@ export function DataTable({
                 </DropdownMenu>
             </div>
 
+            <FilterIndicators
+                filters={resource.table.filters}
+                values={filters}
+                labels={labels}
+                onRemove={(name) => changeFilter(name, undefined)}
+                onReset={reset}
+            />
+
             {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
             <DataTableBulkBar
                 table={table}
@@ -313,12 +456,12 @@ export function DataTable({
                 records={records}
                 query={query}
                 base={base}
-                runner={runner}
+                runner={listRunner}
                 onDeselected={() => tableElement.current?.caption?.focus()}
             />
 
             <div className="overflow-hidden rounded-lg border">
-                <Table ref={tableElement}>
+                <Table ref={tableElement} aria-busy={loading}>
                     {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
                     <caption tabIndex={-1} className="sr-only">
                         {resource.navigationLabel}
@@ -362,7 +505,13 @@ export function DataTable({
                         ))}
                     </TableHeader>
                     <TableBody>
-                        {table.getRowModel().rows.length ? (
+                        {loading ? (
+                            <SkeletonRows
+                                rows={records.data.length || SKELETON_ROWS}
+                                columns={visibleColumns}
+                                label={t('table.loading', { label: resource.pluralModelLabel })}
+                            />
+                        ) : table.getRowModel().rows.length ? (
                             table.getRowModel().rows.map((row) => (
                                 <TableRow key={row.id} data-record-row="">
                                     {row.getVisibleCells().map((cell) => (
@@ -382,12 +531,14 @@ export function DataTable({
                                 </TableRow>
                             ))
                         ) : (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={table.getVisibleLeafColumns().length}
-                                    className="h-24 text-center text-muted-foreground"
-                                >
-                                    {t('table.empty', { label: resource.pluralModelLabel })}
+                            <TableRow className="hover:bg-transparent">
+                                <TableCell colSpan={visibleColumns} className="whitespace-normal">
+                                    <DataTableEmpty
+                                        resource={resource}
+                                        narrowed={narrowed}
+                                        createUrl={canCreate && !embedded ? `${base}/create` : null}
+                                        onReset={reset}
+                                    />
                                 </TableCell>
                             </TableRow>
                         )}
@@ -395,11 +546,80 @@ export function DataTable({
                 </Table>
             </div>
 
-            <DataTablePagination records={records} onChange={visit} />
+            <DataTablePagination records={records} options={resource.table.paginationPageOptions} onChange={visit} />
 
-            {runner.modal}
+            {!embedded && listRunner.modal}
         </div>
     );
+}
+
+/** Rows of placeholders in the place of the records, while a visit loads the list's next ones. */
+function SkeletonRows({ rows, columns, label }: { rows: number; columns: number; label: string }) {
+    return Array.from({ length: rows }, (_, row) => (
+        <TableRow key={row} aria-hidden={row > 0 ? true : undefined} className="hover:bg-transparent">
+            {Array.from({ length: columns }, (_, column) => (
+                <TableCell key={column}>
+                    <Skeleton className="h-4 w-full max-w-48" />
+                    {row === 0 && column === 0 && <span className="sr-only">{label}</span>}
+                </TableCell>
+            ))}
+        </TableRow>
+    ));
+}
+
+/** The page's address without the query string keys of the table under `namespace`, which a visit then sets. */
+function withoutNamespace(namespace: string) {
+    const url = new URL(window.location.href);
+    const kept = new URLSearchParams([...url.searchParams].filter(([key]) => !key.startsWith(`${namespace}[`)));
+    const query = kept.toString();
+    return query ? `${url.pathname}?${query}` : url.pathname;
+}
+
+/** A table's query string keys under `namespace`: `page` is `posts[page]`, and `filter[status]` `posts[filter][status]`. */
+function namespaced(namespace: string, params: Params) {
+    return Object.fromEntries(
+        Object.entries(params).map(([key, value]) => {
+            const bracket = key.indexOf('[');
+            const [name, rest] = bracket < 0 ? [key, ''] : [key.slice(0, bracket), key.slice(bracket)];
+            return [`${namespace}[${name}]${rest}`, value];
+        }),
+    );
+}
+
+/** Whether a filter filters the list while its query string sets no filter. */
+function hasDefault(filter: Filter) {
+    return filter.default !== undefined;
+}
+
+/** Whether no list has rendered since the browser loaded the document. */
+let firstList = true;
+
+/**
+ * Whether the list renders as the page that the browser loaded, rather than after a visit from another page. Only
+ * the first list that renders after the load can be.
+ */
+function isDocumentLoad() {
+    const [load] = performance.getEntriesByType('navigation');
+    const loaded = firstList && load?.name === window.location.href;
+    firstList = false;
+    return loaded;
+}
+
+/** The query string that the browser remembers for a list, which storage may not offer, as in a private window. */
+function readStorage(key: string) {
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+function writeStorage(key: string, value: string) {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        // The list then opens without its last query.
+    }
 }
 
 /** The classes of a column's header and cells: its alignment, and from which breakpoint it shows. */

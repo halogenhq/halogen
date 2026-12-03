@@ -1,20 +1,39 @@
 import { HeaderActions } from '@/components/actions/header-actions';
+import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { ResourceForm } from '@/components/resource-form';
 import { translator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
-import type { ActionItem, LayoutProps, RecordActionState, Resource, ResourceRecord, SharedData } from '@/types';
+import type {
+    ActionItem,
+    LayoutProps,
+    OptionLabels,
+    RecordActionState,
+    RelationManagerTab,
+    Resource,
+    ResourceRecord,
+    SharedData,
+} from '@/types';
 
 type Props = {
     resource: Resource;
     record: ResourceRecord;
-    optionLabels: Record<string, string>;
+    optionLabels: OptionLabels;
     /** The header's actions, the built-in Delete, and what each is on the record. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;
+    /** The tabs of the record's relation managers, under the form. */
+    relationManagers: RelationManagerTab[];
 };
 
-export default function Edit({ resource, record, optionLabels }: Props) {
-    return <ResourceForm resource={resource} record={record} optionLabels={optionLabels} />;
+export default function Edit({ resource, record, optionLabels, relationManagers }: Props) {
+    return (
+        <div className="flex flex-col gap-8">
+            <ResourceForm resource={resource} record={record} optionLabels={optionLabels} />
+            {relationManagers.length > 0 && (
+                <RelationManagers tabs={relationManagers} resource={resource} record={record} />
+            )}
+        </div>
+    );
 }
 
 Edit.layout = (props: Props & SharedData): LayoutProps => {

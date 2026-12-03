@@ -4,31 +4,35 @@ use halogen::form::{
     Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
     Toggle, field,
 };
-use halogen::table::{Breakpoint, IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::relation_manager::RelationManagers;
+use halogen::table::{
+    Breakpoint, FilterValue, FiltersLayout, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn,
+};
 use halogen::{Color, Icon};
 use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
 
 use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
+use crate::admin::relation_managers::TagsRelationManager;
 use crate::jobs::NotePostSaved;
-use crate::models::{Category, Post, PostPolicy, User};
+use crate::models::{Category, Post, PostPolicy, Tag, User};
 
 /// The most drafts one user may hold. A create past it halts with a toast.
 pub const MAX_DRAFTS: u64 = 20;
 
-const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
-const TAGS: [(&str, &str); 4] = [
-    ("rust", "Rust"),
-    ("laravel", "Laravel"),
-    ("react", "React"),
-    ("release", "Release"),
-];
+pub const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
 
 #[halogen::resource(model = Post, policy = PostPolicy, view = true, navigation_icon = Icon::Newspaper, record_title_attribute = "title")]
 impl PostResource {
     /// Authors reach only their own posts: anyone else's is a 404 to them.
     fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
         query.when(user.is_author(), |query| query.filter(Post::user_id.eq(user.id)))
+    }
+
+    /// The "My posts" toggle: the posts the user wrote.
+    #[filter("mine")]
+    fn mine(query: Builder<Post>, user: &User, _value: &FilterValue) -> Builder<Post> {
+        query.filter(Post::user_id.eq(user.id))
     }
 
     async fn before_create(user: &User) -> laravel::Result<()> {
@@ -88,7 +92,7 @@ impl PostResource {
                 })
                 .schema((
                     Select::new(Post::status).options(STATUSES).default("draft"),
-                    Select::new(Post::tags).options(TAGS).multiple().searchable(),
+                    Select::belongs_to_many(Post::tags, Tag::name),
                 )),
             Textarea::new(Post::body)
                 .max_length(5_000)
@@ -212,7 +216,10 @@ impl PostResource {
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::published_at).name("scheduled"),
                 SelectFilter::relationship(Post::user_id, User::name).label("Author"),
+                SelectFilter::new(Post::status).options(STATUSES).multiple(),
+                QueryFilter::new("mine").label("My posts").toggle(),
             ))
+            .filters_layout(FiltersLayout::AboveContent)
             .cursor_paginate()
             .searchable([Post::id])
     }
@@ -230,10 +237,14 @@ impl PostResource {
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.add::<PublishSelected>().add::<DeleteBulkAction>()
     }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<TagsRelationManager>()
+    }
 }
 
 /// The children of the post's category, which its subcategory is one of.
-async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<Item = (i64, String)>> {
+pub async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<Item = (i64, String)>> {
     let children = Category::query()
         .filter(Category::parent_id.eq(category))
         .order_by(Category::name.asc())

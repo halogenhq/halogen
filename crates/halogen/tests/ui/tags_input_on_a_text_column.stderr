@@ -1,0 +1,28 @@
+error[E0277]: a tags input can't write a column of type `String`
+ --> tests/ui/tags_input_on_a_text_column.rs:8:60
+  |
+8 |     let _ = Form::<Post>::new().components([TagsInput::new(Post::keywords)]);
+  |                                             -------------- ^^^^^^^^^^^^^^ this column isn't a list of text
+  |                                             |
+  |                                             required by a bound introduced by this call
+  |
+  = help: the trait `TextList` is not implemented for `String`
+  = note: `TagsInput::new` takes a `Json<Vec<String>>` or `Vec<String>` column, or an `Option` of one; on a text column, `TagsInput::separated(column, ",")` joins the tags
+help: the following other types implement trait `TextList`
+ --> src/model_column.rs
+  |
+  | impl TextList for Json<Vec<String>> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<String>>`
+  | impl TextList for Vec<String> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<String>`
+  | impl<T: TextList> TextList for Option<T> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+note: required by a bound in `halogen::form::TagsInput::<M>::new`
+ --> src/form/fields/tags_input.rs
+  |
+  | impl<M> TagsInput<M> {
+  |     /// Writes a list column, such as `Json<Vec<String>>`, a tag per item. It starts without any tag.
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         C::Value: TextList,
+  |                   ^^^^^^^^ required by this bound in `TagsInput::<M>::new`

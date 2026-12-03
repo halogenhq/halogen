@@ -19,6 +19,19 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     TextEntry: true,
     Section: true,
     Grid: true,
+    ToggleButtons: true,
+    TagsInput: true,
+    KeyValue: true,
+    ColorPicker: true,
+    TimePicker: true,
+    CheckboxList: true,
+    Fieldset: true,
+    Group: true,
+    Callout: true,
+    Tabs: true,
+    Tab: true,
+    Wizard: true,
+    Step: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {
@@ -26,18 +39,39 @@ export function isBuiltin(component: AnyComponent): component is BuiltinComponen
 }
 
 /** A built-in that lays out other components, its `children`. */
-export type LayoutComponent = Extract<BuiltinComponent, { component: 'Section' | 'Grid' }>;
+export type LayoutComponent = Extract<
+    BuiltinComponent,
+    { component: 'Section' | 'Grid' | 'Fieldset' | 'Group' | 'Tabs' | 'Tab' | 'Wizard' | 'Step' }
+>;
 
 /** A built-in entry, which shows the record's value under its `name` and writes nothing. */
 export type EntryComponent = Extract<BuiltinComponent, { component: 'TextEntry' }>;
 
+/** A built-in that shows content of its own, such as a callout, and writes nothing. */
+export type ContentComponent = Extract<BuiltinComponent, { component: 'Callout' }>;
+
 /** A built-in field, which writes the column `name`. */
-export type FieldComponent = Exclude<BuiltinComponent, LayoutComponent | EntryComponent>;
+export type FieldComponent = Exclude<BuiltinComponent, LayoutComponent | EntryComponent | ContentComponent>;
+
+const layouts: Record<LayoutComponent['component'], true> = {
+    Section: true,
+    Grid: true,
+    Fieldset: true,
+    Group: true,
+    Tabs: true,
+    Tab: true,
+    Wizard: true,
+    Step: true,
+};
 
 export function isLayout(component: BuiltinComponent): component is LayoutComponent {
-    return component.component === 'Section' || component.component === 'Grid';
+    return Object.hasOwn(layouts, component.component);
 }
 
 export function isEntry(component: BuiltinComponent): component is EntryComponent {
     return component.component === 'TextEntry';
+}
+
+export function isContent(component: BuiltinComponent): component is ContentComponent {
+    return component.component === 'Callout';
 }

@@ -1,0 +1,73 @@
+use halogen::form::{
+    Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, TagsInput, TextInput, TimePicker, Toggle,
+    ToggleButtons, field,
+};
+use halogen::table::{Table, TextColumn};
+use halogen::{Color, Icon, Status};
+
+use crate::models::{Meetup, MeetupPolicy};
+
+const KINDS: [(&str, &str); 3] = [("talk", "Talk"), ("workshop", "Workshop"), ("social", "Social")];
+const AUDIENCES: [(&str, &str); 4] = [
+    ("beginners", "Beginners"),
+    ("experts", "Experts"),
+    ("students", "Students"),
+    ("teams", "Teams"),
+];
+
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, navigation_icon = Icon::Calendar, record_title_attribute = "title")]
+impl MeetupResource {
+    /// The stream's address is in a group that only an online meetup shows, so an in-person
+    /// meetup neither requires nor writes it.
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            TextInput::new(Meetup::title).required().max_length(255),
+            ToggleButtons::new(Meetup::kind)
+                .options(KINDS)
+                .colors([("workshop", Color::Warning), ("social", Color::Success)])
+                .icons([
+                    ("talk", Icon::Presentation),
+                    ("workshop", Icon::Hammer),
+                    ("social", Icon::Coffee),
+                ])
+                .default("talk")
+                .grouped(),
+            Group::new().columns(2).schema((
+                TimePicker::new(Meetup::starts_at).required().without_seconds(),
+                TimePicker::new(Meetup::ends_at).without_seconds(),
+            )),
+            ColorPicker::new(Meetup::color).helper_text("Its color on the calendar."),
+            Fieldset::new("Discovery").schema((
+                TagsInput::new(Meetup::topics).suggestions(["rust", "laravel", "react"]),
+                TagsInput::separated(Meetup::keywords, ",").helper_text("Separate keywords with commas."),
+            )),
+            Toggle::new(Meetup::online),
+            Group::new()
+                .visible_when(field(Meetup::online).is_true())
+                .column_span_full()
+                .schema((
+                    Callout::new("Online meetups are recorded")
+                        .description("Attendees agree to the recording when they join the stream.")
+                        .status(Status::Info),
+                    TextInput::new(Meetup::stream_url).label("Stream URL").url().required(),
+                )),
+            KeyValue::new(Meetup::details)
+                .key_label("Detail")
+                .value_placeholder("Hall A")
+                .column_span_full(),
+            CheckboxList::new(Meetup::audiences)
+                .options(AUDIENCES)
+                .columns(2)
+                .bulk_toggleable()
+                .column_span_full(),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((
+            TextColumn::new(Meetup::title).sortable().searchable(),
+            TextColumn::new(Meetup::kind).badge().labels(KINDS),
+            TextColumn::new(Meetup::starts_at).sortable(),
+        ))
+    }
+}

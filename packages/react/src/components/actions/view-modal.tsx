@@ -8,10 +8,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
-import type { Resource, ResourceRecord } from '@/types';
+import type { OptionLabels, Resource, ResourceRecord } from '@/types';
 
 /** What the modal shows of the View page: the props that its partial reload asks for. */
-type ViewProps = { resource: Resource; record: ResourceRecord; optionLabels: Record<string, string> };
+type ViewProps = { resource: Resource; record: ResourceRecord; optionLabels: OptionLabels };
 
 export type ViewModalProps = {
     /** The record's View page. */

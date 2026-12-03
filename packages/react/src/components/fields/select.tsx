@@ -19,14 +19,19 @@ import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import type { FieldProps, Select, SelectOption } from '@/types';
+import type { FieldProps, OptionLabels, Select, SelectOption } from '@/types';
 
 /**
  * The props of a select beside the field contract: the resource's URL, under which a relationship select searches its
- * options and a dependent select loads them, the label of the record that a relationship select starts with, which
- * the edit page preloads, and the value of the field that a dependent select's options depend on.
+ * options and a dependent select loads them, the label of the record that a relationship select starts with, or the
+ * options of the records that a `belongs_to_many` select starts with, which the edit page preloads, and the value of
+ * the field that a dependent select's options depend on.
  */
-type Props = FieldProps<Select> & { optionsUrl: string; optionLabel?: string; parentValue?: FormDataConvertible };
+type Props = FieldProps<Select> & {
+    optionsUrl: string;
+    optionLabel?: OptionLabels[string];
+    parentValue?: FormDataConvertible;
+};
 
 /** What every kind of select renders with. */
 type Choice = {
@@ -73,8 +78,14 @@ export function SelectField(props: Props) {
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            {relationship ? (
-                <RelationshipSingle {...single} label={optionLabel} url={url} />
+            {relationship && multiple ? (
+                <RelationshipMultiple {...list} labels={Array.isArray(optionLabel) ? optionLabel : []} url={url} />
+            ) : relationship ? (
+                <RelationshipSingle
+                    {...single}
+                    label={typeof optionLabel === 'string' ? optionLabel : undefined}
+                    url={url}
+                />
             ) : multiple ? (
                 searchable ? (
                     <SearchableMultiple {...list} />
@@ -328,7 +339,105 @@ function RelationshipSingle({ choice, value, onChange, label, url }: SingleProps
     const [initial] = useState(() => (value === null ? null : { value, label: label ?? value }));
     // The chosen record keeps its label while the options show the results of another search.
     const [chosen, setChosen] = useState(initial);
-    const [options, setOptions] = useState<SelectOption[]>(initial ? [initial] : []);
+    const related = useRelatedSearch(url, initial ? [initial] : []);
+    const t = useTranslator();
+
+    return (
+        <Combobox
+            {...optionProps}
+            items={related.options}
+            filter={null}
+            name={choice.name}
+            required={choice.required}
+            disabled={choice.disabled}
+            value={
+                value === null
+                    ? null
+                    : ([chosen, initial].find((option) => option?.value === value) ?? { value, label: value })
+            }
+            onValueChange={(option) => {
+                setChosen(option);
+                onChange(option?.value ?? null);
+            }}
+            onOpenChange={related.onOpenChange}
+            onInputValueChange={related.onInputValueChange}
+        >
+            <SearchInput choice={choice} placeholder={choice.placeholder ?? t('forms.fields.select.search')} />
+            <Options empty={related.empty} />
+        </Combobox>
+    );
+}
+
+/**
+ * The chips of the records of a related model that a `belongs_to_many` select links, over a combobox that searches
+ * them on the server as the user types. The chips start labelled by the preloaded labels.
+ */
+function RelationshipMultiple({
+    choice,
+    value,
+    onChange,
+    labels,
+    url,
+}: ListProps & { labels: SelectOption[]; url: string }) {
+    // The chosen records keep their labels while the options show the results of another search.
+    const [known, setKnown] = useState(labels);
+    const related = useRelatedSearch(url, []);
+    const t = useTranslator();
+    const anchor = useComboboxAnchor();
+    const option = (key: string) =>
+        known.find((option) => option.value === key) ?? find(related.options, key) ?? { value: key, label: key };
+
+    return (
+        <Combobox
+            {...optionProps}
+            multiple
+            items={related.options}
+            filter={null}
+            name={choice.name}
+            required={choice.required}
+            disabled={choice.disabled}
+            value={value.map(option)}
+            onValueChange={(chosen) => {
+                setKnown((known) => [...known, ...chosen.filter((option) => !find(known, option.value))]);
+                onChange(chosen.map((option) => option.value));
+            }}
+            onOpenChange={related.onOpenChange}
+            onInputValueChange={related.onInputValueChange}
+        >
+            <ComboboxChips ref={anchor}>
+                <ComboboxValue>
+                    {(chosen: SelectOption[]) =>
+                        chosen.map((option) => (
+                            <ComboboxChip
+                                key={option.value}
+                                removeLabel={t('forms.fields.select.remove', { label: option.label })}
+                            >
+                                {option.label}
+                            </ComboboxChip>
+                        ))
+                    }
+                </ComboboxValue>
+                <ComboboxChipsInput
+                    id={choice.id}
+                    disabled={choice.disabled}
+                    onBlur={choice.onBlur}
+                    aria-invalid={choice.invalid}
+                    aria-describedby={choice.describedBy}
+                    placeholder={choice.placeholder ?? t('forms.fields.select.search')}
+                    className="bg-transparent placeholder:text-muted-foreground"
+                />
+            </ComboboxChips>
+            <Options anchor={anchor} empty={related.empty} />
+        </Combobox>
+    );
+}
+
+/**
+ * The options of a relationship's combobox: `initial` until it first opens, which loads the first records from the
+ * field-options endpoint at `url`, and then the records that the typed search finds.
+ */
+function useRelatedSearch(url: string, initial: SelectOption[]) {
+    const [options, setOptions] = useState(initial);
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
     const [search, setSearch] = useState<string | null>(null);
@@ -362,38 +471,16 @@ function RelationshipSingle({ choice, value, onChange, label, url }: SingleProps
         };
     }, [search, url]);
 
-    return (
-        <Combobox
-            {...optionProps}
-            items={options}
-            filter={null}
-            name={choice.name}
-            required={choice.required}
-            disabled={choice.disabled}
-            value={
-                value === null
-                    ? null
-                    : ([chosen, initial].find((option) => option?.value === value) ?? { value, label: value })
-            }
-            onValueChange={(option) => {
-                setChosen(option);
-                onChange(option?.value ?? null);
-            }}
-            onOpenChange={(open) => {
-                if (open && search === null) setSearch('');
-            }}
-            onInputValueChange={(text, details) => {
-                if (details.reason === 'input-change' || details.reason === 'input-clear') setSearch(text);
-            }}
-        >
-            <SearchInput choice={choice} placeholder={choice.placeholder ?? t('forms.fields.select.search')} />
-            <Options
-                empty={
-                    loading ? t('forms.fields.select.searching') : failed ? t('forms.fields.select.failed') : undefined
-                }
-            />
-        </Combobox>
-    );
+    return {
+        options,
+        empty: loading ? t('forms.fields.select.searching') : failed ? t('forms.fields.select.failed') : undefined,
+        onOpenChange: (open: boolean) => {
+            if (open && search === null) setSearch('');
+        },
+        onInputValueChange: (text: string, details: { reason: string }) => {
+            if (details.reason === 'input-change' || details.reason === 'input-clear') setSearch(text);
+        },
+    };
 }
 
 function Trigger({ choice, children }: { choice: Choice; children: ReactNode }) {

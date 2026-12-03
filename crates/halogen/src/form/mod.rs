@@ -11,17 +11,29 @@ pub use expr::{Condition, FieldRef, field};
 pub use field::Field;
 pub(crate) use field::{derived, field};
 pub use fields::checkbox::Checkbox;
+pub use fields::checkbox_list::CheckboxList;
+pub use fields::color_picker::ColorPicker;
 pub use fields::date_time_picker::{DatePicker, DateTimePicker};
 pub use fields::hidden::Hidden;
+pub use fields::key_value::KeyValue;
 pub use fields::radio::Radio;
-pub use fields::relation::{OPTIONS_LIMIT, option_of};
+pub use fields::relation::{OPTIONS_LIMIT, RelatedKeys, invalid_choice, option_of};
 pub use fields::select::{ParentValue, Select};
+pub use fields::tags_input::TagsInput;
 pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
 pub use fields::textarea::Textarea;
+pub use fields::time_picker::TimePicker;
 pub use fields::toggle::Toggle;
+pub use fields::toggle_buttons::ToggleButtons;
 pub use input::{FormInput, FormValue, List};
+pub use layouts::callout::Callout;
+pub use layouts::fieldset::Fieldset;
 pub use layouts::grid::Grid;
+pub use layouts::group::Group;
+pub(crate) use layouts::hide_within;
 pub use layouts::section::Section;
+pub use layouts::tabs::{Tab, Tabs};
+pub use layouts::wizard::{Step, Wizard};
 pub(crate) use rules::attribute;
 pub use rules::{RuleKind, SchemaError};
 
@@ -30,7 +42,7 @@ use std::any::Any;
 use serde_json::{Map, Value};
 
 use crate::entries::Entry;
-use crate::schema;
+use crate::schema::{self, Visibility};
 pub use crate::schema::{Breakpoints, ColumnSpan, Derive, Operation};
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
@@ -52,6 +64,11 @@ pub trait FormComponent<M>: Send + Sync + 'static {
     /// The fields the component writes: the field itself, or a layout's fields.
     fn fields(&self) -> Vec<&Field>;
 
+    /// Hides the component wherever `layout`, the visibility of a layout that holds it, hides that
+    /// layout, so that a field it hides submits nothing there, and the server neither validates nor
+    /// writes it.
+    fn hide_with(&mut self, layout: &Visibility);
+
     /// The entries the component shows: the entry itself, or a layout's entries.
     fn entries(&self) -> Vec<&dyn Entry<M>> {
         Vec::new()
@@ -69,6 +86,10 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 
     fn fields(&self) -> Vec<&Field> {
         (**self).fields()
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        (**self).hide_with(layout);
     }
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {

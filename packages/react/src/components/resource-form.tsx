@@ -1,15 +1,16 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormRenderer } from '@/components/form-renderer';
+import { WizardActions } from '@/components/layouts/wizard';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { resourceCacheTag } from '@/lib/cache-tags';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore, type FormEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { recordUrl } from '@/lib/record';
-import type { Resource, ResourceRecord } from '@/types';
+import { isBuiltin, isLayout, type AnyComponent, type OptionLabels, type Resource, type ResourceRecord } from '@/types';
 
-type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: Record<string, string> };
+type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: OptionLabels };
 
 /** The name of the submit button that creates the record and returns to a blank create form. */
 const ANOTHER = 'another';
@@ -17,50 +18,67 @@ const ANOTHER = 'another';
 /**
  * The create form, or with a `record`, the edit form, which submits the form store's values as JSON. An edit that
  * another save overtook asks which values to keep where both changed a field, in a dialog that renders in a portal
- * outside the form element.
+ * outside the form element. A form with a wizard shows its buttons in the wizard, and its submit buttons on the last
+ * step only.
  */
 export function ResourceForm({ resource, record, optionLabels }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
-    const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record);
+    const endpoint: FormEndpoint = record
+        ? { method: 'patch', url: recordUrl(base, resource, record) }
+        : { method: 'post', url: base };
+    const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record, endpoint);
     const invalidateCacheTags = resourceCacheTag(resource.slug);
+
+    const submit = (
+        <>
+            <Button type="submit" disabled={store.processing}>
+                {t(record ? 'resources.form.save' : 'resources.form.create')}
+            </Button>
+            {!record && resource.table.createAnother && (
+                <Button type="submit" name={ANOTHER} variant="outline" disabled={store.processing}>
+                    {t('resources.form.create_another')}
+                </Button>
+            )}
+        </>
+    );
+    const cancel = (
+        <Button variant="outline" render={<Link href={base} />}>
+            {t('actions.cancel')}
+        </Button>
+    );
 
     return (
         <form
             onSubmit={(event) => {
                 event.preventDefault();
                 if (record) {
-                    store.submit('patch', recordUrl(base, resource, record), { invalidateCacheTags });
+                    store.submit(endpoint.method, endpoint.url, { invalidateCacheTags });
                 } else if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === ANOTHER) {
                     // The server returns to this page, whose form then starts over blank unless the save failed.
                     store.submit('post', `${base}?_another=1`, { invalidateCacheTags, preserveState: 'errors' });
                 } else {
-                    store.submit('post', base, { invalidateCacheTags });
+                    store.submit(endpoint.method, endpoint.url, { invalidateCacheTags });
                 }
             }}
             className="max-w-2xl rounded-lg border bg-card p-6"
         >
             <FieldGroup>
-                <FormRenderer
-                    store={store}
-                    resourceUrl={base}
-                    optionLabels={optionLabels}
-                    columns={resource.form.columns}
-                />
-                <div className="flex gap-2">
-                    <Button type="submit" disabled={store.processing}>
-                        {t(record ? 'resources.form.save' : 'resources.form.create')}
-                    </Button>
-                    {!record && resource.table.createAnother && (
-                        <Button type="submit" name={ANOTHER} variant="outline" disabled={store.processing}>
-                            {t('resources.form.create_another')}
-                        </Button>
-                    )}
-                    <Button variant="outline" render={<Link href={base} />}>
-                        {t('actions.cancel')}
-                    </Button>
-                </div>
+                <WizardActions value={{ submit, cancel }}>
+                    <FormRenderer
+                        store={store}
+                        resourceUrl={base}
+                        optionLabels={optionLabels}
+                        columns={resource.form.columns}
+                    />
+                </WizardActions>
+                {!hasWizard(resource.form.components) && (
+                    <div className="flex gap-2">
+                        {submit}
+                        {cancel}
+                    </div>
+                )}
             </FieldGroup>
             {store.conflicts.length > 0 && (
                 <ConflictDialog
@@ -70,5 +88,15 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
                 />
             )}
         </form>
+    );
+}
+
+/** Whether a wizard is among `components`, inside layouts or not. */
+function hasWizard(components: AnyComponent[]): boolean {
+    return components.some(
+        (component) =>
+            isBuiltin(component) &&
+            isLayout(component) &&
+            (component.component === 'Wizard' || hasWizard(component.children)),
     );
 }

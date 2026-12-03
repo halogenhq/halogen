@@ -44,7 +44,7 @@ pub const MASKED: &str = "[redacted]";
 
 /// A form field whose column a write changed, with its value before and after. A create's values
 /// were `null` before, and a delete's are `null` after. A secret value is [`MASKED`], unless it is
-/// `null`.
+/// `null`. A `#[belongs_to_many]` field's values are the keys of the records it links, as text.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FieldChange {
     pub field: String,

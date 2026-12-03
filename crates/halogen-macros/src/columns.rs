@@ -14,6 +14,18 @@ pub struct BoundColumns {
     pub columns: Vec<Ident>,
     /// The relationships, one per foreign key column.
     pub relationships: Vec<Relationship>,
+    /// The `#[belongs_to_many]` relationships, one per relation, whose fields write no column.
+    pub many: Vec<ManyRelationship>,
+}
+
+/// A `belongs_to_many(Post::tags, Tag::name)` call.
+pub struct ManyRelationship {
+    /// The relation, which names the field: `tags`.
+    pub relation: Ident,
+    /// The related model: `Tag`.
+    pub related: Path,
+    /// The related model's column that labels its records: `name`.
+    pub title: Ident,
 }
 
 /// A `relationship(Post::user_id, User::name)` call.
@@ -120,6 +132,7 @@ impl<'a> Finder<'a> {
             found: BoundColumns {
                 columns: Vec::new(),
                 relationships: Vec::new(),
+                many: Vec::new(),
             },
         }
     }
@@ -194,6 +207,33 @@ impl<'ast> Visit<'ast> for Finder<'_> {
         // An entry holds no field, so its arguments, such as a state's closure, bind no column, and a
         // relation column's arguments are relations and the related model's columns.
         if is_entry(call) || relation_constructor(call).is_some() {
+            return;
+        }
+        // A `#[belongs_to_many]` field's first argument is a relation, which links records through
+        // the join table rather than writing a column.
+        let is_many = matches!(
+            &*call.func,
+            Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "belongs_to_many")
+        );
+        if is_many {
+            if let (Some(relation), Some(Expr::Path(title))) = (self.column(call.args.first()), call.args.iter().nth(1))
+                && title.path.segments.len() > 1
+                && !self.found.many.iter().any(|many| many.relation == *relation)
+            {
+                let mut related = title.path.clone();
+                let title = related
+                    .segments
+                    .pop()
+                    .expect("the path has segments")
+                    .into_value()
+                    .ident;
+                related.segments.pop_punct();
+                self.found.many.push(ManyRelationship {
+                    relation: relation.clone(),
+                    related,
+                    title,
+                });
+            }
             return;
         }
         if let Some(column) = self.column(call.args.first()) {

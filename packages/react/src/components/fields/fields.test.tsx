@@ -5,12 +5,18 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { useState, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxField } from '@/components/fields/checkbox';
+import { CheckboxListField } from '@/components/fields/checkbox-list';
+import { ColorPickerField } from '@/components/fields/color-picker';
 import { DateTimePickerField } from '@/components/fields/date-time-picker';
+import { KeyValueField } from '@/components/fields/key-value';
 import { RadioField } from '@/components/fields/radio';
 import { SelectField } from '@/components/fields/select';
+import { TagsInputField } from '@/components/fields/tags-input';
 import { TextInputField } from '@/components/fields/text-input';
 import { TextareaField } from '@/components/fields/textarea';
+import { TimePickerField } from '@/components/fields/time-picker';
 import { ToggleField } from '@/components/fields/toggle';
+import { ToggleButtonsField } from '@/components/fields/toggle-buttons';
 import type { FieldBase, FieldProps, SelectOption } from '@/types';
 
 afterEach(cleanup);
@@ -195,6 +201,50 @@ describe('CheckboxField', () => {
     });
 });
 
+describe('CheckboxListField', () => {
+    const list = { ...base, name: 'tags', options, bulkToggleable: true };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('checks the values and writes the list of the checked options', () => {
+        const { onChange } = controlled(['draft'], (props) => (
+            <CheckboxListField component={list} optionsUrl="/admin/posts" {...props} />
+        ));
+        const [draft, published] = screen.getAllByRole('checkbox');
+        expect(draft.getAttribute('aria-checked')).toBe('true');
+        expect(screen.getByRole('checkbox', { name: 'Draft' })).toBe(draft);
+        expect(document.getElementById('title')).not.toBeNull();
+        fireEvent.click(published);
+        expect(onChange).toHaveBeenLastCalledWith(['draft', 'published']);
+        fireEvent.click(draft);
+        expect(onChange).toHaveBeenLastCalledWith(['published']);
+    });
+
+    it('checks or unchecks every option at once, keeping a value that no option shows', () => {
+        const { onChange } = controlled(['hidden', 'draft'], (props) => (
+            <CheckboxListField component={list} optionsUrl="/admin/posts" {...props} />
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+        expect(onChange).toHaveBeenLastCalledWith(['hidden', 'draft', 'published']);
+        fireEvent.click(screen.getByRole('button', { name: 'Deselect all' }));
+        expect(onChange).toHaveBeenLastCalledWith(['hidden']);
+    });
+
+    it("loads a relationship's records from the field-options endpoint", async () => {
+        const request = vi.fn(async ({ url }: { url: string }) => ({
+            data: JSON.stringify(url.endsWith('/fields/tags/options') ? options : []),
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const related = { ...base, name: 'tags', relationship: { titleAttribute: 'name' } };
+        const { onChange } = controlled([], (props) => (
+            <CheckboxListField component={related} optionsUrl="/admin/posts" {...props} />
+        ));
+        fireEvent.click(await screen.findByRole('checkbox', { name: 'Published' }));
+        expect(onChange).toHaveBeenLastCalledWith(['published']);
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('DateTimePickerField', () => {
     // Seconds other than `00`, which the input's value would leave out.
     const local = '2026-12-02T10:30:15';
@@ -351,6 +401,26 @@ describe('SelectField', () => {
         fireEvent.click(await screen.findByRole('option', { name: 'Draft' }));
         expect(onChange).toHaveBeenLastCalledWith(['published', 'draft']);
     });
+
+    it("writes the related records chosen from the server's search, starting with their preloaded labels", async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify(options) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const component = { ...base, name: 'tags', multiple: true, relationship: { titleAttribute: 'name' } };
+        const { onChange } = controlled(['7'], (props) => (
+            <SelectField
+                component={component}
+                optionsUrl={url}
+                optionLabel={[{ value: '7', label: 'Rust' }]}
+                {...props}
+            />
+        ));
+        expect(screen.getByText('Rust')).toBeTruthy();
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+        fireEvent.click(await screen.findByRole('option', { name: 'Draft' }));
+        expect(onChange).toHaveBeenLastCalledWith(['7', 'draft']);
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: `${url}/fields/tags/options` }));
+        vi.restoreAllMocks();
+    });
 });
 
 describe('SelectField with options from another field', () => {
@@ -409,5 +479,120 @@ describe('SelectField with options from another field', () => {
         await waitFor(() => expect(parents()).toEqual(['1', '1']));
         await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('Paris'));
         expect(onChange).not.toHaveBeenCalled();
+    });
+});
+
+describe('ToggleButtonsField', () => {
+    it("presses the chosen option's button and writes another, keeping a choice on a required column", () => {
+        const component = { ...base, options, colors: { published: 'success' as const } };
+        const { onChange } = controlled('draft', (props) => <ToggleButtonsField component={component} {...props} />);
+        const draft = screen.getByRole('button', { name: 'Draft' });
+        expect(draft.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: 'Published' }));
+        expect(onChange).toHaveBeenLastCalledWith('published');
+        const published = screen.getByRole('button', { name: 'Published' });
+        expect(published.className).toContain('data-pressed:bg-emerald-700');
+        fireEvent.click(published);
+        expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('writes null when a nullable choice is pressed again, and booleans from a boolean field', () => {
+        const nullable = { ...base, options, nullable: true };
+        const first = controlled('draft', (props) => <ToggleButtonsField component={nullable} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+        expect(first.onChange).toHaveBeenLastCalledWith(null);
+        cleanup();
+        const boolean = { ...base, boolean: true };
+        const second = controlled(true, (props) => <ToggleButtonsField component={boolean} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'No' }));
+        expect(second.onChange).toHaveBeenLastCalledWith(false);
+    });
+
+    it('writes the list of the chosen options when it chooses several', () => {
+        const component = { ...base, options, multiple: true };
+        const { onChange } = controlled(['draft'], (props) => <ToggleButtonsField component={component} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Published' }));
+        expect(onChange).toHaveBeenLastCalledWith(['draft', 'published']);
+        fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+        expect(onChange).toHaveBeenLastCalledWith(['published']);
+    });
+});
+
+describe('TagsInputField', () => {
+    it('adds a tag on Enter, removes one by its button or Backspace, and skips repeats', () => {
+        const { onChange } = controlled(['rust'], (props) => <TagsInputField component={base} {...props} />);
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: ' laravel ' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onChange).toHaveBeenLastCalledWith(['rust', 'laravel']);
+        expect(input).toHaveProperty('value', '');
+        fireEvent.change(input, { target: { value: 'rust' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onChange).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByRole('button', { name: 'Remove rust' }));
+        expect(onChange).toHaveBeenLastCalledWith(['laravel']);
+        fireEvent.keyDown(input, { key: 'Backspace' });
+        expect(onChange).toHaveBeenLastCalledWith([]);
+    });
+
+    it("adds the tags typed or pasted before a text column's separator, and the rest on blur", () => {
+        const component = { ...base, separator: ',', suggestions: ['react'] };
+        const { onChange } = controlled([], (props) => <TagsInputField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(document.querySelector('datalist option')?.getAttribute('value')).toBe('react');
+        fireEvent.change(input, { target: { value: 'a, b,c' } });
+        expect(onChange).toHaveBeenLastCalledWith(['a', 'b']);
+        expect(input).toHaveProperty('value', 'c');
+        fireEvent.blur(input);
+        expect(onChange).toHaveBeenLastCalledWith(['a', 'b', 'c']);
+    });
+});
+
+describe('KeyValueField', () => {
+    it('edits a row per key, adds and deletes rows, and leaves out a row without a key', () => {
+        const { onChange, set } = controlled({ venue: 'Hall A' }, (props) => (
+            <KeyValueField component={base} {...props} />
+        ));
+        expect(screen.getByLabelText('Key 1')).toHaveProperty('value', 'venue');
+        fireEvent.change(screen.getByLabelText('Value 1'), { target: { value: 'Hall B' } });
+        expect(onChange).toHaveBeenLastCalledWith({ venue: 'Hall B' });
+        fireEvent.click(screen.getByRole('button', { name: 'Add row' }));
+        expect(onChange).toHaveBeenCalledTimes(1);
+        fireEvent.change(screen.getByLabelText('Value 2'), { target: { value: '2' } });
+        expect(onChange).toHaveBeenLastCalledWith({ venue: 'Hall B' });
+        expect(screen.getByLabelText('Value 2')).toHaveProperty('value', '2');
+        fireEvent.change(screen.getByLabelText('Key 2'), { target: { value: 'floor' } });
+        expect(onChange).toHaveBeenLastCalledWith({ venue: 'Hall B', floor: '2' });
+        fireEvent.click(screen.getByRole('button', { name: 'Delete row 1' }));
+        expect(onChange).toHaveBeenLastCalledWith({ floor: '2' });
+        set({});
+        expect(screen.queryByLabelText('Key 1')).toBeNull();
+    });
+});
+
+describe('ColorPickerField', () => {
+    it('writes the typed hex or the picked color, and null when a nullable column is cleared', () => {
+        const component = { ...base, nullable: true };
+        const { onChange } = controlled('#FFF', (props) => <ColorPickerField component={component} {...props} />);
+        const swatch = screen.getByLabelText('Pick a color');
+        expect(swatch).toHaveProperty('value', '#ffffff');
+        fireEvent.change(swatch, { target: { value: '#f59e0b' } });
+        expect(onChange).toHaveBeenLastCalledWith('#f59e0b');
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+});
+
+describe('TimePickerField', () => {
+    it('shows the time, without seconds when it asks, and writes it or null when empty', () => {
+        const component = { ...base, withoutSeconds: true };
+        const { onChange } = controlled('18:30:00', (props) => <TimePickerField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '18:30');
+        expect(input.getAttribute('step')).toBe('60');
+        fireEvent.change(input, { target: { value: '09:15' } });
+        expect(onChange).toHaveBeenLastCalledWith('09:15');
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
     });
 });

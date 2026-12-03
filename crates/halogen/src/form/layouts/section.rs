@@ -1,7 +1,7 @@
-use super::{children_entries, children_fields, children_schema};
+use super::{children_entries, children_fields, children_schema, hide_children};
 use crate::entries::Entry;
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents};
-use crate::schema::{self, Breakpoints, ColumnSpan};
+use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 
 /// A titled group of components, laid out in the form's columns, that the user can collapse when
 /// it is `collapsible`.
@@ -111,6 +111,10 @@ impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
 
     fn fields(&self) -> Vec<&Field> {
         children_fields(&self.components)
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        hide_children(&mut self.components, layout);
     }
 
     fn entries(&self) -> Vec<&dyn Entry<M>> {

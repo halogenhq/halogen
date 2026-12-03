@@ -1,11 +1,17 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
-import type { Panel, PanelUser, RecordActionState } from './schema.gen';
+import type { Icon, Panel, PanelUser, RecordActionState, Resource, SelectOption } from './schema.gen';
 
 export * from './components';
 export * from './schema.gen';
 
 export type ResourceRecord = Record<string, unknown>;
+
+/**
+ * The labels of the records that a record's relationship fields have chosen, by field, which the edit and View pages
+ * preload: a `belongs_to_many` field's as the options of its records.
+ */
+export type OptionLabels = Record<string, string | SelectOption[]>;
 
 /**
  * The props of a field in `components/fields`, which a plugin's field also takes: its built-in's props, its value in
@@ -23,6 +29,17 @@ export type FieldProps<C> = {
     disabled: boolean;
 };
 
+/**
+ * An entry of a `Paginator`'s `links`: the previous page, a page, a gap with the label `...` and no `page`, or the
+ * next page.
+ */
+export type PaginatorLink = {
+    url: string | null;
+    label: string;
+    page?: number | null;
+    active: boolean;
+};
+
 export type Paginator<T> = {
     data: T[];
     current_page: number;
@@ -31,6 +48,18 @@ export type Paginator<T> = {
     total: number;
     from: number | null;
     to: number | null;
+    links: PaginatorLink[];
+};
+
+/** The JSON of Laravel for Rust's `SimplePaginator`, which a table with `simple_paginate()` sends: no total. */
+export type SimplePaginator<T> = {
+    data: T[];
+    current_page: number;
+    per_page: number;
+    from: number | null;
+    to: number | null;
+    next_page_url: string | null;
+    prev_page_url: string | null;
 };
 
 /** The JSON of Laravel for Rust's `CursorPaginator`, which a table with `cursor_paginate()` sends. */
@@ -41,16 +70,20 @@ export type CursorPaginator<T> = {
     prev_cursor: string | null;
 };
 
-/** A table's page of records: numbered with a total, or by cursor. */
-export type Records = Paginator<ResourceRecord> | CursorPaginator<ResourceRecord>;
+/** A table's page of records: numbered with a total, numbered without one, or by cursor. */
+export type Records = Paginator<ResourceRecord> | SimplePaginator<ResourceRecord> | CursorPaginator<ResourceRecord>;
+
+/** A filter's value in the query string: one for `filter[name]`, or a list for a repeated `filter[name][]`. */
+export type FilterValue = string | string[];
 
 export type TableQuery = {
     search: string | null;
     sort: string | null;
     descending: boolean;
     page: number | null;
+    cursor: string | null;
     perPage: number | null;
-    filters: Record<string, string>;
+    filters: Record<string, FilterValue>;
 };
 
 /** What the user may do to a record, as the `can` props name it. */
@@ -70,6 +103,21 @@ export type RecordUrls = Record<string, string | null>;
  * show an action that it has no state for.
  */
 export type RecordActionStates = Record<string, Record<string, RecordActionState>>;
+
+/** A relation manager's tab under a record's edit and View pages, which their `relationManagers` prop lists. */
+export type RelationManagerTab = { name: string; label: string; icon?: Icon };
+
+/**
+ * A relation manager's table, the page's prop `relationManager:{name}`: the manager's schema, with the header actions
+ * that the user may run, and a page of the owner's related records, with what the user may do to each.
+ */
+export type RelationManagerTable = {
+    resource: Resource;
+    records: Records;
+    can: RecordAbilities;
+    recordActions: RecordActionStates;
+    query: TableQuery;
+};
 
 /**
  * The names of the bulk actions that each record of the list page allows, by route key. A record without any can't be

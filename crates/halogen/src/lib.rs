@@ -10,6 +10,7 @@ mod i18n;
 mod model_column;
 mod notification;
 mod panel;
+pub mod relation_manager;
 mod resource;
 mod resource_url;
 mod routes;
@@ -17,12 +18,12 @@ pub mod table;
 pub mod testing;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
-pub use halogen_macros::{Action, Input, resource};
+pub use halogen_macros::{Action, Input, relation_manager, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
 pub use model_column::{
     Boolean, DateTime, HasRelation, HasUniqueRule, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text,
-    TextInputValue,
+    TextInputValue, TextList, TextMap, Time,
 };
 pub use notification::Notification;
 pub use panel::{HalogenServiceProvider, Panel, any_user};

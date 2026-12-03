@@ -137,14 +137,14 @@ pub fn add_resource(source: &str, resource: &str) -> Option<String> {
     Some(out.join("\n") + "\n")
 }
 
-/// Declares `pub mod resources;` unless the file declares it already.
-pub fn add_resources_module(source: &str) -> String {
+/// Declares `pub mod name;` unless the file declares it already.
+pub fn add_public_module(source: &str, name: &str) -> String {
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
-    if lines.iter().any(|line| module_name(line) == Some("resources")) {
+    if lines.iter().any(|line| module_name(line) == Some(name)) {
         return source.to_owned();
     }
     let at = preamble_end(&lines);
-    lines.insert(at, "pub mod resources;".to_owned());
+    lines.insert(at, format!("pub mod {name};"));
     if lines
         .get(at + 1)
         .is_some_and(|line| !line.trim().is_empty() && module_name(line).is_none())
@@ -189,7 +189,7 @@ fn struct_start(source: &str, name: &str) -> Option<usize> {
 }
 
 /// The offset of the brace that closes the one at `open`, past comments and string literals.
-fn closing_brace(source: &str, open: usize) -> Option<usize> {
+pub fn closing_brace(source: &str, open: usize) -> Option<usize> {
     let bytes = source.as_bytes();
     let (mut depth, mut i) = (0usize, open);
     while i < bytes.len() {
@@ -326,13 +326,13 @@ mod tests {
     #[test]
     fn declares_the_resources_module_once() {
         assert_eq!(
-            add_resources_module("use halogen::Panel;\n"),
+            add_public_module("use halogen::Panel;\n", "resources"),
             "pub mod resources;\n\nuse halogen::Panel;\n"
         );
         let declared = "pub mod resources;\n\nuse halogen::Panel;\n";
-        assert_eq!(add_resources_module(declared), declared);
+        assert_eq!(add_public_module(declared, "resources"), declared);
         assert_eq!(
-            add_resources_module("//! The panel.\n\nmod other;\n"),
+            add_public_module("//! The panel.\n\nmod other;\n", "resources"),
             "//! The panel.\n\npub mod resources;\nmod other;\n"
         );
     }

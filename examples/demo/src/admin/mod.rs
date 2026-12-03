@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod relation_managers;
 pub mod resources;
 
 use halogen::Panel;
@@ -19,4 +20,7 @@ pub fn panel() -> Panel<User> {
         .resource(resources::PostResource::new())
         .resource(resources::CategoryResource::new())
         .resource(resources::AnnouncementResource::new())
+        .resource(resources::MeetupResource::new())
+        .resource(resources::CommentResource::new())
+        .resource(resources::TagResource::new())
 }

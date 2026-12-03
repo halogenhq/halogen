@@ -10,9 +10,6 @@ use crate::http::PanelUser;
 use crate::schema::{ActionItem, BuiltinActionName, Status};
 use crate::{Notification, Panel, TableQuery};
 
-/// The most records one bulk action runs on, whether listed in `keys` or matched with `all` (D12).
-const MAX_BULK_RECORDS: u64 = 1000;
-
 /// A run of a bulk action: on the route keys in `keys`, or with `all`, on every record that the
 /// table's search and filters in the query string match, as the "select all" banner offers, with
 /// the modal's `input`.
@@ -20,7 +17,6 @@ const MAX_BULK_RECORDS: u64 = 1000;
 #[validate(anyone)]
 pub struct BulkActionRun {
     #[serde(default)]
-    #[validate(max_items(1000))]
     keys: Vec<String>,
     #[serde(default)]
     all: bool,
@@ -31,8 +27,9 @@ pub struct BulkActionRun {
 /// Runs a bulk action, `POST {panel}/{resource}/bulk-actions/{action}`, on the selected records,
 /// then goes back with a toast that sums up the run. The panel's middleware authenticates the
 /// request, and the resource authorizes each record, skipping those the action doesn't allow rather
-/// than failing the whole selection. An unknown action is a `404`, and invalid input a `422` with the
-/// fields' errors.
+/// than failing the whole selection. A selection of more records than the table's
+/// `max_selectable_records` runs on none, and goes back with a danger toast (D12). An unknown
+/// action is a `404`, and invalid input a `422` with the fields' errors.
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -40,27 +37,26 @@ pub async fn store<U: PanelUser>(
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Redirect> {
     let resource = panel.find(&slug)?;
+    let table = resource.schema().table;
+    let max = table.max_selectable_records;
     let (run, request) = input.into_parts();
-    let keys = if run.all {
+    let keys: Vec<String> = if run.all {
         let query = TableQuery::parse(request.uri().query().unwrap_or_default());
-        let keys = resource.matching_keys(&user, query, MAX_BULK_RECORDS + 1).await?;
-        if keys.len() as u64 > MAX_BULK_RECORDS {
-            Notification::new(panel.trans("bulk_actions.too_many", &[("max", &MAX_BULK_RECORDS)]))
-                .status(Status::Danger)
-                .send()?;
-            return Ok(Redirect::back());
-        }
-        keys
+        resource.matching_keys(&user, query, max.saturating_add(1)).await?
     } else {
         run.keys.into_iter().collect::<BTreeSet<_>>().into_iter().collect()
     };
+    if keys.len() as u64 > max {
+        Notification::new(panel.trans("bulk_actions.too_many", &[("max", &max)]))
+            .status(Status::Danger)
+            .send()?;
+        return Ok(Redirect::back());
+    }
     let related = panel.related_resources(&**resource);
     let outcome = resource
         .run_bulk_action(&user, &action, &keys, run.input, &related, panel.database_transactions)
         .await?;
-    let label = resource
-        .schema()
-        .table
+    let label = table
         .toolbar_actions
         .into_iter()
         .flat_map(|item| match item {

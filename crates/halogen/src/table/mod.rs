@@ -5,6 +5,7 @@ mod columns;
 mod filter;
 mod filters;
 mod pagination;
+mod tab;
 
 pub use column::Column;
 pub(crate) use column::column;
@@ -12,13 +13,21 @@ pub use columns::icon_column::IconColumn;
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::text_column::{Aggregated, Computed, Counted, HasLabel, Related, Stored, TextColumn};
 pub(crate) use filter::filter;
-pub use filter::{Constraint, Filter};
-pub use filters::select_filter::{MAX_RELATIONSHIP_OPTIONS, SelectFilter, option_text};
+pub use filter::{Constraint, Filter, FilterValue, MAX_FILTER_VALUES};
+pub use filters::date_filter::DateFilter;
+pub use filters::query_filter::QueryFilter;
+pub use filters::select_filter::{EMPTY_OPTION, MAX_RELATIONSHIP_OPTIONS, SelectFilter, option_text};
 pub use filters::ternary_filter::TernaryFilter;
-pub use pagination::{MAX_PER_PAGE, PER_PAGE_OPTIONS, PaginationMode};
+pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
+pub use tab::Tab;
 
 pub use crate::model_column::{RelationKey, RelationValue};
-pub use crate::schema::{Alignment, Breakpoint};
+pub use crate::schema::{Alignment, Breakpoint, FiltersLayout};
+
+/// The query-string key that names a list's open [`Tab`], as in `?tab=published`. A
+/// [`TableQuery`] holds it among its filters, so that a table's constraints read it as they read
+/// the filters' values.
+pub const TAB: &str = "tab";
 
 /// The longest search a table runs, in characters, as long as the search input takes.
 pub const MAX_SEARCH_LENGTH: usize = 1000;
@@ -27,12 +36,16 @@ pub const MAX_SEARCH_LENGTH: usize = 1000;
 /// can't expand into an unbounded number of conditions.
 pub const MAX_SEARCH_TERMS: usize = 50;
 
+use std::borrow::Borrow;
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{Map, Value};
 
 use crate::form::{list, tuples};
+use crate::schema::Icon;
 use crate::{ModelColumn, TableQuery, schema};
+use pagination::Pagination;
 
 /// A column of a `Table<M>`.
 #[diagnostic::on_unimplemented(
@@ -68,7 +81,7 @@ pub trait TableFilter<M>: Send + Sync + 'static {
 
     /// What the query-string value asks of the list query, or `None` to ignore a value the filter
     /// doesn't understand.
-    fn constraint(&self, value: &str) -> Option<Constraint>;
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint>;
 }
 
 impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
@@ -98,7 +111,7 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
         (**self).filter()
     }
 
-    fn constraint(&self, value: &str) -> Option<Constraint> {
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         (**self).constraint(value)
     }
 }
@@ -138,10 +151,22 @@ pub struct Table<M> {
     searched_columns: Vec<&'static str>,
     split_search_terms: bool,
     filters: Vec<Arc<dyn TableFilter<M>>>,
-    pagination_mode: PaginationMode,
+    filters_layout: Option<FiltersLayout>,
+    tabs: Vec<Tab<M>>,
+    pagination: Pagination,
     default_sort: Option<(&'static str, SortDirection)>,
     record_url: RowLink<M>,
     create_another: bool,
+    empty_state: EmptyState,
+    poll: Option<Duration>,
+}
+
+/// What a list says when it has no records at all.
+#[derive(Debug, Clone, Default)]
+struct EmptyState {
+    heading: Option<String>,
+    description: Option<String>,
+    icon: Option<Icon>,
 }
 
 /// The direction of a sort.
@@ -190,10 +215,14 @@ impl<M: 'static> Table<M> {
             searched_columns: Vec::new(),
             split_search_terms: true,
             filters: Vec::new(),
-            pagination_mode: PaginationMode::Default,
+            filters_layout: None,
+            tabs: Vec::new(),
+            pagination: Pagination::default(),
             default_sort: None,
             record_url: RowLink::Page,
             create_another: true,
+            empty_state: EmptyState::default(),
+            poll: None,
         }
     }
 
@@ -229,8 +258,66 @@ impl<M: 'static> Table<M> {
     }
 
     /// Adds filters after the ones the table already has.
+    ///
+    /// # Panics
+    ///
+    /// When a filter is named `tab`, which the query string keeps for the list's [`Tab`]s.
+    #[track_caller]
     pub fn filters<K>(mut self, filters: impl IntoFilters<M, K>) -> Self {
-        self.filters.extend(filters.into_filters().into_iter().map(Arc::from));
+        for filter in filters.into_filters() {
+            assert!(
+                filter.filter().name() != TAB,
+                "a table filter can't be named `{TAB}`: the query string names the list's tab with it"
+            );
+            self.filters.push(Arc::from(filter));
+        }
+        self
+    }
+
+    /// Sets where the filters show. Without a layout, up to three show above the table, and more in
+    /// a popover behind a Filters button.
+    pub fn filters_layout(mut self, layout: FiltersLayout) -> Self {
+        self.filters_layout = Some(layout);
+        self
+    }
+
+    /// Adds tabs above the list after the ones the table already has, each of which keeps the
+    /// records it matches. The first is open until the user opens another.
+    pub fn tabs(mut self, tabs: impl IntoIterator<Item = Tab<M>>) -> Self {
+        self.tabs.extend(tabs);
+        self
+    }
+
+    /// Sets the heading of the list when it has no records at all. It says "No posts" without one.
+    pub fn empty_state_heading(mut self, heading: impl Into<String>) -> Self {
+        self.empty_state.heading = Some(heading.into());
+        self
+    }
+
+    /// Sets the text under the heading of the list when it has no records at all.
+    pub fn empty_state_description(mut self, description: impl Into<String>) -> Self {
+        self.empty_state.description = Some(description.into());
+        self
+    }
+
+    /// Sets the icon above the heading of the list when it has no records at all.
+    pub fn empty_state_icon(mut self, icon: Icon) -> Self {
+        self.empty_state.icon = Some(icon);
+        self
+    }
+
+    /// Reloads the list's records every `interval` while the page is open, keeping the selection.
+    ///
+    /// # Panics
+    ///
+    /// When `interval` is shorter than a millisecond.
+    #[track_caller]
+    pub fn poll(mut self, interval: Duration) -> Self {
+        assert!(
+            interval.as_millis() > 0,
+            "a table can't poll more often than every millisecond"
+        );
+        self.poll = Some(interval);
         self
     }
 
@@ -258,10 +345,14 @@ impl<M: 'static> Table<M> {
             searched_columns: self.searched_columns.clone(),
             split_search_terms: self.split_search_terms,
             filters: self.filters.clone(),
-            pagination_mode: self.pagination_mode,
+            filters_layout: self.filters_layout,
+            tabs: self.tabs.clone(),
+            pagination: self.pagination.clone(),
             default_sort: self.default_sort,
             record_url: self.record_url.clone(),
             create_another: self.create_another,
+            empty_state: self.empty_state.clone(),
+            poll: self.poll,
         })
     }
 
@@ -348,11 +439,11 @@ impl<M: 'static> Table<M> {
         self.withheld.contains(&name) && !self.iter_columns().any(|column| column.name() == name)
     }
 
-    /// The filters the table offers: those on a column it doesn't withhold.
+    /// The filters the table offers: the query filters, and those on a column it doesn't withhold.
     fn shown_filters(&self) -> impl Iterator<Item = &Arc<dyn TableFilter<M>>> {
         self.filters
             .iter()
-            .filter(|filter| !self.is_withheld(filter.filter().column()))
+            .filter(|filter| filter.filter().column().is_none_or(|column| !self.is_withheld(column)))
     }
 
     /// The filter that reads `filter[name]`.
@@ -453,26 +544,54 @@ impl<M: 'static> Table<M> {
             .collect()
     }
 
-    /// The constraints that the `filter[..]` values of a query string ask for. Unknown filters and
-    /// values are ignored.
-    pub fn constraints<K: AsRef<str>, V: AsRef<str>>(
+    /// The constraints that the `filter[..]` values of a query string ask for, and those of the tab
+    /// that its [`TAB`] value names, or else of the first tab. Unknown filters, tabs and values are
+    /// ignored.
+    pub fn constraints<K: AsRef<str>, V: Borrow<FilterValue>>(
         &self,
         values: impl IntoIterator<Item = (K, V)>,
     ) -> Vec<Constraint> {
-        values
-            .into_iter()
-            .filter_map(|(name, value)| self.filter_named(name.as_ref())?.constraint(value.as_ref()))
+        let mut tab = self.tabs.first();
+        let mut constraints = Vec::new();
+        for (name, value) in values {
+            let (name, value) = (name.as_ref(), value.borrow());
+            if name == TAB {
+                tab = self.tab_named(value).or(tab);
+            } else if let Some(constraint) = self.filter_named(name).and_then(|filter| filter.constraint(value)) {
+                constraints.push(constraint);
+            }
+        }
+        constraints.extend(tab.into_iter().flat_map(|tab| tab.constraints().iter().cloned()));
+        constraints
+    }
+
+    fn tab_named(&self, value: &FilterValue) -> Option<&Tab<M>> {
+        let name = value.as_str()?;
+        self.tabs.iter().find(|tab| tab.name() == name)
+    }
+
+    /// The names of the table's [`QueryFilter`]s, each of which the resource's `#[filter(name)]`
+    /// method applies.
+    pub fn query_filters(&self) -> Vec<&'static str> {
+        self.filters
+            .iter()
+            .filter(|filter| filter.filter().column().is_none())
+            .map(|filter| filter.filter().name())
             .collect()
     }
 
     /// Gives each relationship filter on `column` in `schema`, this table's schema, the related
     /// records as its `options`, labels keyed by value. `#[halogen::resource]` loads them, because
-    /// `halogen` builds without a database driver.
+    /// `halogen` builds without a database driver. A searchable filter that doesn't preload them
+    /// searches them as the user types instead.
     pub fn fill_relationship_options(&self, schema: &mut schema::Table, column: &str, options: Map<String, Value>) {
         for (filter, filter_schema) in self.shown_filters().zip(&mut schema.filters) {
             let props = &mut filter_schema.props;
-            if filter.filter().column() == column
+            let is_set = |key: &str| props.get(key) == Some(&Value::Bool(true));
+            let preloads = !is_set("searchable") || is_set("preload");
+            if filter.filter().column() == Some(column)
                 && props.contains_key("relationship")
+                && preloads
                 && !props.contains_key("options")
             {
                 props.insert("options".into(), Value::Object(options.clone()));
@@ -492,6 +611,18 @@ impl<M: 'static> Table<M> {
                 }),
             create_another: self.create_another,
             searchable: !self.searchable_columns().is_empty(),
+            pagination_page_options: self.pagination_page_options().to_vec(),
+            default_pagination_page_option: self.default_per_page(),
+            max_selectable_records: self.pagination.max_selectable_records,
+            select_current_page_only: self.pagination.select_current_page_only,
+            tabs: self.tabs.iter().map(Tab::to_schema).collect(),
+            filters_layout: self.filters_layout,
+            empty_state_heading: self.empty_state.heading.clone(),
+            empty_state_description: self.empty_state.description.clone(),
+            empty_state_icon: self.empty_state.icon,
+            polling_interval: self
+                .poll
+                .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
             ..schema::Table::default()
         }
     }
@@ -510,12 +641,41 @@ fn is_link(url: &str) -> bool {
 }
 
 impl TableQuery {
-    /// The query, sorted as `table`, a table's schema, sorts by default when it asks for no sort,
-    /// so that the list is sorted and its header shows the sort.
-    pub fn with_default_sort(mut self, table: &schema::Table) -> Self {
+    /// The query as the list of `table`, a table's schema, runs it, parsed from `query_string`, so
+    /// that the page shows what the list does:
+    ///
+    /// - sorted by the table's default sort when it asks for no sort;
+    /// - on the table's first tab when it names none of its tabs;
+    /// - filtered by the filters' defaults when the query string sets none of the table's filters,
+    ///   as when the list first opens. A list whose filters the user cleared sends an empty
+    ///   `filter[]`, which sets none.
+    pub fn with_defaults(mut self, table: &schema::Table, query_string: &str) -> Self {
         if let (None, Some(sort)) = (&self.sort, &table.default_sort) {
             self.sort = Some(sort.column.clone());
             self.descending = sort.descending;
+        }
+        if let Some(first) = table.tabs.first() {
+            let named = self.filters.get(TAB).and_then(FilterValue::as_str);
+            if !table.tabs.iter().any(|tab| Some(tab.name.as_str()) == named) {
+                self.filters.insert(TAB.into(), first.name.as_str().into());
+            }
+        }
+        let sets_filters = form_urlencoded::parse(query_string.as_bytes())
+            .any(|(key, _)| key.starts_with("filter[") && key != "filter[tab]");
+        if !sets_filters {
+            for filter in &table.filters {
+                let default = match filter.props.get("default") {
+                    Some(Value::String(value)) => FilterValue::One(value.clone()),
+                    Some(Value::Array(values)) => FilterValue::Many(
+                        values
+                            .iter()
+                            .filter_map(|value| value.as_str().map(Into::into))
+                            .collect(),
+                    ),
+                    _ => continue,
+                };
+                self.filters.insert(filter.name.clone(), default);
+            }
         }
         self
     }
@@ -638,6 +798,31 @@ mod tests {
             ))
     }
 
+    /// The `filter[..]` values of a query string, one per filter.
+    fn on<const N: usize>(values: [(&'static str, &'static str); N]) -> BTreeMap<&'static str, FilterValue> {
+        values.into_iter().map(|(name, value)| (name, value.into())).collect()
+    }
+
+    #[test]
+    fn query_filters_are_shown_and_constrain_through_their_method() {
+        let table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::RATING).hidden(),))
+            .filters((
+                QueryFilter::new("rating").toggle(),
+                SelectFilter::new(Post::TITLE).options([("a", "A"), ("b", "B")]),
+            ));
+        assert_eq!(table.query_filters(), ["rating"]);
+        assert_eq!(names(&table.to_schema().filters), [json!("rating"), json!("title")]);
+        let values = BTreeMap::from([("rating", FilterValue::from("1")), ("title", ["a", "b"].into())]);
+        assert_eq!(
+            table.constraints(&values),
+            [
+                Constraint::Query("rating", "1".into()),
+                Constraint::In("title", vec![json!("a"), json!("b")]),
+            ]
+        );
+    }
+
     #[test]
     fn columns_and_filters_serialize() {
         let schema = serde_json::to_value(table().to_schema()).unwrap();
@@ -674,7 +859,7 @@ mod tests {
             table
                 .filters
                 .iter()
-                .map(|filter| filter.filter().column())
+                .filter_map(|filter| filter.filter().column())
                 .collect::<Vec<_>>(),
             ["published_at", "published", "title"]
         );
@@ -719,7 +904,7 @@ mod tests {
 
     #[test]
     fn filter_values_become_constraints() {
-        let values = BTreeMap::from([
+        let values = on([
             ("scheduled", "0"),
             ("published", "true"),
             ("title", "Hello"),
@@ -734,10 +919,10 @@ mod tests {
             ]
         );
         assert_eq!(
-            table().constraints([("scheduled", "1")]),
+            table().constraints(on([("scheduled", "1")])),
             [Constraint::IsNotNull("published_at")]
         );
-        assert!(table().constraints([("scheduled", "maybe")]).is_empty());
+        assert!(table().constraints(on([("scheduled", "maybe")])).is_empty());
     }
 
     #[test]
@@ -769,16 +954,16 @@ mod tests {
             json!({ "column": "published_at", "descending": true })
         );
 
-        let query = TableQuery::parse("search=x").with_default_sort(&schema);
+        let query = TableQuery::parse("search=x").with_defaults(&schema, "search=x");
         assert_eq!((query.sort.as_deref(), query.descending), (Some("published_at"), true));
-        let query = TableQuery::parse("sort=title").with_default_sort(&schema);
+        let query = TableQuery::parse("sort=title").with_defaults(&schema, "sort=title");
         assert_eq!((query.sort.as_deref(), query.descending), (Some("title"), false));
 
         let sorted = table().default_sort(Post::TITLE, SortDirection::Asc);
         assert_eq!(sorted.sortable_columns(), ["id", "title", "created_at"]);
-        let query = TableQuery::parse("").with_default_sort(&sorted.to_schema());
+        let query = TableQuery::parse("").with_defaults(&sorted.to_schema(), "");
         assert_eq!((query.sort.as_deref(), query.descending), (Some("title"), false));
-        assert_eq!(TableQuery::parse("").with_default_sort(&table().to_schema()).sort, None);
+        assert_eq!(TableQuery::parse("").with_defaults(&table().to_schema(), "").sort, None);
     }
 
     #[test]
@@ -829,11 +1014,11 @@ mod tests {
     fn a_nullable_bool_is_filtered_on_its_value() {
         let table = Table::<Post>::new().filters([TernaryFilter::new(Post::FEATURED)]);
         assert_eq!(
-            table.constraints([("featured", "1")]),
+            table.constraints(on([("featured", "1")])),
             [Constraint::Equals("featured", json!(true))]
         );
         assert_eq!(
-            table.constraints([("featured", "0")]),
+            table.constraints(on([("featured", "0")])),
             [Constraint::Equals("featured", json!(false))]
         );
     }
@@ -882,7 +1067,7 @@ mod tests {
 
     #[test]
     fn a_column_shows_only_to_the_users_its_ability_allows() {
-        let values = [("rated", "1"), ("has_body", "1"), ("featured", "1")];
+        let values = on([("rated", "1"), ("has_body", "1"), ("featured", "1")]);
         for table in [rated(), ready(rated().visible_to(&Viewer { is_admin: false })).unwrap()] {
             let schema = table.to_schema();
             assert_eq!(names(&schema.columns), [json!("title")]);
@@ -891,7 +1076,10 @@ mod tests {
             assert_eq!(table.sortable_columns(), ["title"]);
             assert_eq!(table.searchable_columns(), ["title"]);
             assert_eq!(table.sort_columns("rating"), None);
-            assert_eq!(table.constraints(values), [Constraint::Equals("featured", json!(true))]);
+            assert_eq!(
+                table.constraints(&values),
+                [Constraint::Equals("featured", json!(true))]
+            );
             assert!(table.is_withheld("rating") && table.is_withheld("body") && !table.is_withheld("title"));
         }
 
@@ -904,7 +1092,7 @@ mod tests {
         assert_eq!(table.sortable_columns(), ["title", "rating"]);
         assert_eq!(table.searchable_columns(), ["title"]);
         assert_eq!(table.sort_columns("rating"), Some(vec!["rating"]));
-        assert_eq!(table.constraints(values).len(), 2);
+        assert_eq!(table.constraints(&values).len(), 2);
         assert!(!table.is_withheld("rating") && table.is_withheld("body"));
     }
 
@@ -919,7 +1107,7 @@ mod tests {
         assert!(!table.is_withheld("body"));
         assert_eq!(names(&table.to_schema().columns), [json!("body")]);
         assert!(table.searchable_columns().is_empty());
-        assert_eq!(table.constraints([("body", "1")]), [Constraint::IsNotNull("body")]);
+        assert_eq!(table.constraints(on([("body", "1")])), [Constraint::IsNotNull("body")]);
     }
 
     #[test]
@@ -946,5 +1134,138 @@ mod tests {
     #[should_panic(expected = "checks another user")]
     fn visibility_is_checked_for_the_panels_user_type() {
         let _ = ready(rated().visible_to(&"guest"));
+    }
+
+    fn tabbed() -> Table<Post> {
+        table().tabs([
+            Tab::new("all"),
+            Tab::new("published").filter(Post::PUBLISHED, true).badge_count(),
+        ])
+    }
+
+    #[test]
+    fn the_open_tab_constrains_the_list_and_the_first_is_open_without_one() {
+        let table = tabbed();
+        let published = || Constraint::Equals("published", json!(true));
+        assert_eq!(table.constraints(on([("tab", "published")])), [published()]);
+        assert!(table.constraints(on([("tab", "all")])).is_empty());
+        assert!(table.constraints(on([("tab", "unknown")])).is_empty());
+        assert_eq!(
+            table.constraints(on([("tab", "published"), ("title", "Hello")])),
+            [Constraint::Equals("title", json!("Hello")), published()]
+        );
+        let first = Table::<Post>::new().tabs([
+            Tab::new("published").filter(Post::PUBLISHED, true),
+            Tab::new("drafts").filter(Post::PUBLISHED, false),
+        ]);
+        assert_eq!(first.constraints(on([])), [published()]);
+    }
+
+    #[test]
+    fn tabs_parse_from_the_query_string_and_open_the_first_by_default() {
+        let schema = tabbed().to_schema();
+        assert_eq!(
+            serde_json::to_value(&schema).unwrap()["tabs"],
+            json!([{ "name": "all", "label": "All" }, { "name": "published", "label": "Published", "badgeCount": true }])
+        );
+        let query = TableQuery::parse("tab=published").with_defaults(&schema, "tab=published");
+        assert_eq!(query.filters[TAB], "published".into());
+        for raw in ["", "tab=other"] {
+            let query = TableQuery::parse(raw).with_defaults(&schema, raw);
+            assert_eq!(query.filters[TAB], "all".into(), "{raw:?}");
+        }
+        assert!(
+            !TableQuery::parse("")
+                .with_defaults(&table().to_schema(), "")
+                .filters
+                .contains_key(TAB)
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "can't be named `tab`")]
+    fn no_filter_takes_the_tabs_key() {
+        let _ = Table::<Post>::new().filters([TernaryFilter::new(Post::PUBLISHED).name("tab")]);
+    }
+
+    #[test]
+    fn defaults_filter_a_list_whose_query_string_sets_no_filter() {
+        let schema = Table::<Post>::new()
+            .filters((
+                SelectFilter::new(Post::ID).multiple().default([1, 2]),
+                TernaryFilter::new(Post::PUBLISHED).default(true),
+                QueryFilter::new("mine").default(),
+                TernaryFilter::new(Post::FEATURED),
+            ))
+            .to_schema();
+        let defaults = BTreeMap::from([
+            ("id".to_owned(), FilterValue::from(["1", "2"])),
+            ("mine".to_owned(), "1".into()),
+            ("published".to_owned(), "1".into()),
+        ]);
+        for raw in ["", "search=x&page=2", "tab=all", "filter[tab]=all"] {
+            let mut filters = TableQuery::parse(raw).with_defaults(&schema, raw).filters;
+            filters.remove(TAB);
+            assert_eq!(filters, defaults, "{raw:?}");
+        }
+        let featured = TableQuery::parse("filter[featured]=1").with_defaults(&schema, "filter[featured]=1");
+        assert_eq!(featured.filters, BTreeMap::from([("featured".to_owned(), "1".into())]));
+        for cleared in ["filter[]=", "filter%5B%5D="] {
+            assert!(
+                TableQuery::parse(cleared)
+                    .with_defaults(&schema, cleared)
+                    .filters
+                    .is_empty()
+            );
+        }
+    }
+
+    #[test]
+    fn layout_empty_state_and_polling_are_in_the_schema() {
+        let schema = table()
+            .filters_layout(FiltersLayout::AboveContent)
+            .empty_state_heading("No posts yet")
+            .empty_state_description("Write the first one.")
+            .empty_state_icon(Icon::Newspaper)
+            .poll(Duration::from_secs(10))
+            .to_schema();
+        let schema = serde_json::to_value(schema).unwrap();
+        assert_eq!(
+            [
+                &schema["filtersLayout"],
+                &schema["emptyStateHeading"],
+                &schema["emptyStateDescription"],
+                &schema["emptyStateIcon"],
+                &schema["pollingInterval"],
+            ],
+            [
+                &json!("aboveContent"),
+                &json!("No posts yet"),
+                &json!("Write the first one."),
+                &json!("newspaper"),
+                &json!(10_000),
+            ]
+        );
+        let plain = serde_json::to_value(table().to_schema()).unwrap();
+        for key in ["tabs", "filtersLayout", "emptyStateHeading", "pollingInterval"] {
+            assert!(plain.get(key).is_none(), "{key}");
+        }
+    }
+
+    #[test]
+    fn a_searchable_relationship_filter_loads_its_options_only_when_it_preloads_them() {
+        let table = Table::<Post>::new().filters((
+            SelectFilter::relationship(Post::ID, Post::TITLE)
+                .name("searched")
+                .searchable(),
+            SelectFilter::relationship(Post::ID, Post::TITLE)
+                .name("preloaded")
+                .searchable()
+                .preload(),
+        ));
+        let mut schema = table.to_schema();
+        table.fill_relationship_options(&mut schema, "id", Map::from_iter([("7".to_owned(), json!("Ann"))]));
+        assert!(!schema.filters[0].props.contains_key("options"));
+        assert_eq!(schema.filters[1].props["options"], json!({ "7": "Ann" }));
     }
 }

@@ -1,6 +1,8 @@
 //! The write path of a form: which values an operation may write, and how each decodes into its
 //! column's type. `#[halogen::resource]` calls the model's typed setter with each decoded value.
 
+use std::collections::BTreeMap;
+
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule, Rules};
@@ -8,8 +10,10 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use sqlx::types::Json;
 
+use super::fields::relation::{add_invalid_choice, attached};
 use super::{Form, Operation};
 use crate::Resource;
+use crate::http::precognition::Precognition;
 use crate::table::option_text;
 
 /// A column type that a form field can write, and the type its JSON input decodes into, which the
@@ -34,12 +38,12 @@ pub trait FormValue: Send + 'static {
 }
 
 /// A column type that holds a list: a JSON column such as `Json<Vec<String>>`, or a `Vec`, or an
-/// `Option` of one. A multiple select writes it, `TextColumn::list` shows its items one per line and
-/// `ImageColumn::stacked` overlaps its images.
+/// `Option` of one. A multiple select and a checkbox list write it, `TextColumn::list` shows its items
+/// one per line and `ImageColumn::stacked` overlaps its images.
 #[diagnostic::on_unimplemented(
     message = "a list modifier can't take a column of type `{Self}`",
     label = "this column isn't a list",
-    note = "`Select::multiple`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value"
+    note = "`Select::multiple`, `CheckboxList::new`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value"
 )]
 pub trait List: FormValue {}
 
@@ -143,6 +147,40 @@ pub(crate) fn is_date(text: &str) -> bool {
         })
 }
 
+/// A time of day, sent as `HH:MM` or `HH:MM:SS`. No time zone applies to it.
+impl FormValue for civil::Time {
+    type Input = civil::Time;
+
+    fn decode(value: Value) -> Option<civil::Time> {
+        match value {
+            Value::String(text) if is_time(&text) => text.parse().ok(),
+            _ => None,
+        }
+    }
+}
+
+/// Whether `text` is a time of day as `HH:MM` or `HH:MM:SS`, with nothing after it.
+fn is_time(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    matches!(bytes.len(), 5 | 8)
+        && bytes.iter().enumerate().all(|(i, byte)| {
+            if i == 2 || i == 5 {
+                *byte == b':'
+            } else {
+                byte.is_ascii_digit()
+            }
+        })
+}
+
+/// A JSON column that holds text by key, sent as a JSON object of strings.
+impl FormValue for Json<BTreeMap<String, String>> {
+    type Input = Json<BTreeMap<String, String>>;
+
+    fn decode(value: Value) -> Option<Self::Input> {
+        deserialize(value).map(Json)
+    }
+}
+
 /// `null` clears the column.
 impl<T: FormValue> FormValue for Option<T> {
     type Input = Option<T::Input>;
@@ -228,6 +266,9 @@ impl FormInput {
     /// value (see [`Select::options_from`](crate::form::Select::options_from)). The errors
     /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
     /// JSON request with the errors.
+    ///
+    /// A Precognition request validates only the fields it names, and keeps only those (see
+    /// [`stop_precognition`](Self::stop_precognition)).
     #[expect(clippy::too_many_arguments, reason = "the generated write path passes each of them")]
     pub async fn validate<M: 'static, U: Send + Sync + 'static, R: Into<Rule>>(
         form: &Form<M>,
@@ -253,18 +294,32 @@ impl FormInput {
             .fold(rules, |rules, field| {
                 rules.field(field.name(), [field.field_rules().required()])
             });
-        form.extend_rules(rules, operation, &states, unique)
-            .validate(&input)
-            .await?;
-        form.check_dependent_options(operation, &input, record).await?;
-        Ok(Self::new(input, &form.writable(operation)))
+        let precognition = Precognition::current();
+        let only = |result| match &precognition {
+            Some(precognition) => precognition.only_errors(result),
+            None => result,
+        };
+        only(
+            form.extend_rules(rules, operation, &states, unique)
+                .validate(&input)
+                .await
+                .map_err(laravel::Error::from),
+        )?;
+        only(form.check_dependent_options(operation, &input, record).await)?;
+        let mut input = Self::new(input, &form.writable(operation));
+        if let Some(precognition) = precognition {
+            input.values.retain(|field, _| precognition.validates(field));
+        }
+        Ok(input)
     }
 
-    /// Checks that each relationship select that the input writes chooses a record that the
-    /// related model's resource gives `user`, in its query scope. `relationships` names each
-    /// select's column with its related model's title column, and `related` the resources of the
-    /// related models, by column. A select without a resource in `related`, a null value, and on an
-    /// update, the value that `record` already holds, aren't checked.
+    /// Checks that each relationship field that the input writes chooses records that the related
+    /// model's resource gives `user`, in its query scope. `relationships` names each field with its
+    /// related model's title column, and `related` the resources of the related models, by field. A
+    /// field without a resource in `related`, a null value, and on an update, the value that
+    /// `record` already holds, aren't checked. A `#[belongs_to_many]` field's value is a list, whose
+    /// keys that `record` doesn't link yet are checked, and only for a user whom the resource allows
+    /// to `view_any`.
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field.
@@ -284,20 +339,57 @@ impl FormInput {
             ) else {
                 continue;
             };
-            let current = record.and_then(|record| record.get(field)).and_then(option_text);
-            if current.is_some_and(|current| option_text(value) == Some(current)) {
-                continue;
-            }
-            if resource.record_option(user, title, value).await?.is_none() {
-                let label = form
-                    .fields()
-                    .find(|candidate| candidate.name() == field)
-                    .map(|field| field.field_rules().attribute(&field.label()))
-                    .unwrap_or_default();
-                errors.add(field, format!("The selected {label} is invalid."));
+            let stored = record.and_then(|record| record.get(field));
+            let allowed = match value {
+                Value::Array(_) => match attached(value, stored) {
+                    Some(keys) if keys.is_empty() => true,
+                    Some(keys) if resource.can_view_any(user).await? => {
+                        let mut found = true;
+                        for key in keys {
+                            found &= resource
+                                .record_option(user, title, &Value::String(key))
+                                .await?
+                                .is_some();
+                        }
+                        found
+                    }
+                    _ => false,
+                },
+                value => {
+                    let current = stored.and_then(option_text);
+                    current.is_some_and(|current| option_text(value) == Some(current))
+                        || resource.record_option(user, title, value).await?.is_some()
+                }
+            };
+            if !allowed {
+                add_invalid_choice(&mut errors, form, field);
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+    }
+
+    /// Stops the save of a Precognition request once its input is valid, before anything is written
+    /// (D29): `decode` takes each value as the write would, from a copy of the input, so that a value
+    /// that doesn't decode into its column's type is the field error that the save would answer. Any
+    /// other request goes on.
+    pub fn stop_precognition(&self, decode: impl FnOnce(&mut Self)) -> laravel::Result<()> {
+        if Precognition::current().is_none() {
+            return Ok(());
+        }
+        let mut copy = Self {
+            values: self.values.clone(),
+            errors: InvalidInput::new(),
+        };
+        decode(&mut copy);
+        copy.finish()?;
+        Precognition::stop()
+    }
+
+    /// The keys that the `#[belongs_to_many]` field `field` adds to those that `record`, the JSON of
+    /// the record being edited with the keys it links, holds: all of its keys on create. None when
+    /// the input doesn't write the field, or its value isn't a list of keys.
+    pub fn attached(&self, field: &str, record: Option<&Map<String, Value>>) -> Option<Vec<String>> {
+        attached(self.values.get(field)?, record.and_then(|record| record.get(field)))
     }
 
     /// The decoded value of `field`. `None` when it wasn't sent, or when it doesn't decode, which
@@ -429,5 +521,39 @@ mod tests {
         assert_eq!(<Option<Json<Vec<String>>>>::decode(Value::Null), Some(None));
         const { assert!(<Option<Json<Vec<i64>>> as FormValue>::LIST) };
         const { assert!(!<Option<String> as FormValue>::LIST) };
+    }
+
+    #[test]
+    fn a_time_is_only_a_time_of_day() {
+        assert_eq!(civil::Time::decode(json!("14:30")), Some(civil::time(14, 30, 0, 0)));
+        assert_eq!(civil::Time::decode(json!("09:05:07")), Some(civil::time(9, 5, 7, 0)));
+        for invalid in [
+            json!("9:05"),
+            json!("14:30:00.5"),
+            json!("24:00"),
+            json!("2026-12-02T14:30:00"),
+            json!(1430),
+        ] {
+            assert_eq!(civil::Time::decode(invalid.clone()), None, "{invalid}");
+        }
+        assert_eq!(<Option<civil::Time>>::decode(Value::Null), Some(None));
+    }
+
+    #[test]
+    fn text_by_key_decodes_from_an_object_of_strings() {
+        assert_eq!(
+            <Json<BTreeMap<String, String>>>::decode(json!({ "venue": "Hall A", "floor": "2" })),
+            Some(Json(BTreeMap::from([
+                ("floor".to_owned(), "2".to_owned()),
+                ("venue".to_owned(), "Hall A".to_owned()),
+            ])))
+        );
+        for invalid in [json!({ "floor": 2 }), json!(["a"]), json!("a")] {
+            assert_eq!(
+                <Json<BTreeMap<String, String>>>::decode(invalid.clone()),
+                None,
+                "{invalid}"
+            );
+        }
     }
 }

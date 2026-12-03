@@ -33,100 +33,15 @@ impl Resource<'_> {
     pub fn render(&self) -> String {
         let model = &self.model.name;
         let policy = format!("{model}Policy");
-        let mut form_imports = BTreeSet::from(["Form"]);
-        let mut table_imports = BTreeSet::from(["Table"]);
-        let mut models = BTreeSet::from([model.clone()]);
-        let (mut fields, mut columns, mut filters) = (Vec::new(), Vec::new(), Vec::new());
+        let mut body = Body::new(self.model, self.relations, self.generate, &[]);
 
-        if self.generate {
-            for field in self
-                .model
-                .fields
-                .iter()
-                .filter(|f| (!f.hidden || f.kind == Kind::PasswordHash) && !f.is_relation && f.name != "deleted_at")
-            {
-                let name = &field.name;
-                let column = format!("{model}::{name}");
-                let required = if field.nullable || field.has_default {
-                    ""
-                } else {
-                    ".required()"
-                };
-                // A create can't leave a required password out, so the form asks for one there.
-                if field.kind == Kind::PasswordHash {
-                    if !required.is_empty() {
-                        form_imports.extend(["Operation", "TextInput"]);
-                        fields.push(format!(
-                            "TextInput::new({column}).password().required_on(Operation::Create)"
-                        ));
-                    }
-                    continue;
-                }
-                let writable = !MANAGED.contains(&name.as_str());
-                if let Some(relation) = self.relations.iter().find(|r| &r.column == name) {
-                    let related = &relation.model;
-                    let args = format!("({column}, {related}::{})", relation.title);
-                    let label = label_for(&related_snake(name));
-                    models.insert(related.clone());
-                    form_imports.insert("Select");
-                    table_imports.insert("SelectFilter");
-                    fields.push(format!("Select::relationship{args}.label(\"{label}\"){required}"));
-                    filters.push(format!("SelectFilter::relationship{args}.label(\"{label}\")"));
-                    continue;
-                }
-                match field.kind {
-                    Kind::Text => {
-                        let email = if name == "email" { ".email()" } else { "" };
-                        table_imports.insert("TextColumn");
-                        if writable {
-                            form_imports.insert("TextInput");
-                            fields.push(format!("TextInput::new({column}){email}{required}"));
-                        }
-                        columns.push(format!("TextColumn::new({column}).sortable().searchable()"));
-                    }
-                    Kind::Boolean if !field.nullable => {
-                        table_imports.extend(["IconColumn", "TernaryFilter"]);
-                        if writable {
-                            form_imports.insert("Toggle");
-                            fields.push(format!("Toggle::new({column})"));
-                        }
-                        columns.push(format!("IconColumn::new({column}).boolean()"));
-                        filters.push(format!("TernaryFilter::new({column})"));
-                    }
-                    Kind::Timestamp | Kind::Date => {
-                        let date_format = if field.kind == Kind::Date { "date" } else { "date_time" };
-                        let toggleable = if writable { "" } else { ".toggleable()" };
-                        if writable {
-                            form_imports.insert("DateTimePicker");
-                            fields.push(format!("DateTimePicker::new({column}){required}"));
-                        }
-                        table_imports.insert("TextColumn");
-                        columns.push(format!(
-                            "TextColumn::new({column}).{date_format}().sortable(){toggleable}"
-                        ));
-                    }
-                    Kind::Integer if name == "id" => {
-                        table_imports.insert("TextColumn");
-                        columns.push(format!("TextColumn::new({column}).label(\"ID\").sortable()"));
-                    }
-                    Kind::Integer => {
-                        table_imports.insert("TextColumn");
-                        columns.push(format!("TextColumn::new({column}).sortable()"));
-                    }
-                    _ => {}
-                }
-            }
-        }
-
-        let mut out = String::new();
-        out += &format!("use halogen::form::{};\n", list(&form_imports));
-        out += &format!("use halogen::table::{};\n\n", list(&table_imports));
+        let mut out = body.imports();
         if self.policy_module == "crate::models" {
-            models.insert(policy.clone());
-            out += &format!("use crate::models::{};\n\n", list(&models));
+            body.models.insert(policy.clone());
+            out += &format!("use crate::models::{};\n\n", list(&body.models));
         } else {
             let mut uses = [
-                format!("use crate::models::{};\n", list(&models)),
+                format!("use crate::models::{};\n", list(&body.models)),
                 format!("use {}::{policy};\n", self.policy_module),
             ];
             uses.sort();
@@ -140,18 +55,213 @@ impl Resource<'_> {
         }
         out += &format!("#[halogen::resource({args})]\n");
         out += &format!("impl {model}Resource {{\n");
-        out += &format!("    fn form(form: Form<{model}>) -> Form<{model}> {{\n");
-        out += &match fields.len() {
+        out += &body.functions(model);
+        out += "}\n";
+        out
+    }
+}
+
+/// What a relation manager is generated from: the owner model's relation, such as `User::posts`, and
+/// its related model.
+pub struct RelationManager<'a> {
+    pub owner: &'a str,
+    pub relation: &'a str,
+    pub related: &'a Model,
+    /// Whether the relation is a `#[belongs_to_many]`, whose records the manager attaches and detaches.
+    pub many: bool,
+    /// The related model's column that holds the owner's key, which the relation fills in, so the
+    /// form leaves it out.
+    pub foreign_key: Option<&'a str>,
+    /// Whether to choose the fields and columns from the related model's fields.
+    pub generate: bool,
+    pub relations: &'a [Relation],
+}
+
+impl RelationManager<'_> {
+    /// The manager's type: `PostsRelationManager` for `posts`.
+    pub fn name(relation: &str) -> String {
+        format!("{}RelationManager", relation.studly())
+    }
+
+    pub fn render(&self) -> String {
+        let related = &self.related.name;
+        let skip: Vec<&str> = self.foreign_key.into_iter().collect();
+        let mut body = Body::new(self.related, self.relations, self.generate, &skip);
+        body.models.insert(self.owner.to_owned());
+        let title = self.related.title_column();
+        // Attaching searches the records by their title, so a model without one can't attach.
+        let links = self.many && title.is_some();
+
+        let mut out = body.imports();
+        if links {
+            out = format!("use halogen::action::{{AttachAction, CreateAction, DetachAction, EditAction}};\n{out}");
+            out = out.replacen(
+                "use halogen::table::",
+                "use halogen::relation_manager::{HeaderActions, RecordActions};\nuse halogen::table::",
+                1,
+            );
+        }
+        out += &format!("use crate::models::{};\n\n", list(&body.models));
+
+        let mut args = format!("relationship = {}::{}", self.owner, self.relation);
+        if let Some(title) = title {
+            args += &format!(", record_title_attribute = \"{title}\"");
+        }
+        out += &format!("#[halogen::relation_manager({args})]\n");
+        out += &format!("impl {} {{\n", Self::name(self.relation));
+        out += &body.functions(related);
+        if links {
+            out += "\n    fn header_actions(actions: HeaderActions) -> HeaderActions {\n";
+            out += "        actions.add::<CreateAction>().add::<AttachAction>()\n    }\n\n";
+            out += "    fn record_actions(actions: RecordActions) -> RecordActions {\n";
+            out += "        actions.add::<EditAction>().add::<DetachAction>()\n    }\n";
+        }
+        out += "}\n";
+        out
+    }
+}
+
+/// A form's fields and a table's columns and filters, generated from a model's fields, and what they
+/// import.
+struct Body {
+    form_imports: BTreeSet<&'static str>,
+    table_imports: BTreeSet<&'static str>,
+    models: BTreeSet<String>,
+    fields: Vec<String>,
+    columns: Vec<String>,
+    filters: Vec<String>,
+}
+
+impl Body {
+    /// The fields, columns and filters of `model`'s fields, with `generate`, other than those `skip`
+    /// names; without it, none.
+    fn new(model: &Model, relations: &[Relation], generate: bool, skip: &[&str]) -> Self {
+        let mut body = Self {
+            form_imports: BTreeSet::from(["Form"]),
+            table_imports: BTreeSet::from(["Table"]),
+            models: BTreeSet::from([model.name.clone()]),
+            fields: Vec::new(),
+            columns: Vec::new(),
+            filters: Vec::new(),
+        };
+        if generate {
+            body.generate(model, relations, skip);
+        }
+        body
+    }
+
+    fn generate(&mut self, model: &Model, relations: &[Relation], skip: &[&str]) {
+        let Self {
+            form_imports,
+            table_imports,
+            models,
+            fields,
+            columns,
+            filters,
+        } = self;
+        let model_name = &model.name;
+        for field in model.fields.iter().filter(|f| {
+            (!f.hidden || f.kind == Kind::PasswordHash)
+                && f.relation.is_none()
+                && f.name != "deleted_at"
+                && !skip.contains(&f.name.as_str())
+        }) {
+            let name = &field.name;
+            let column = format!("{model_name}::{name}");
+            let required = if field.nullable || field.has_default {
+                ""
+            } else {
+                ".required()"
+            };
+            // A create can't leave a required password out, so the form asks for one there.
+            if field.kind == Kind::PasswordHash {
+                if !required.is_empty() {
+                    form_imports.extend(["Operation", "TextInput"]);
+                    fields.push(format!(
+                        "TextInput::new({column}).password().required_on(Operation::Create)"
+                    ));
+                }
+                continue;
+            }
+            let writable = !MANAGED.contains(&name.as_str());
+            if let Some(relation) = relations.iter().find(|r| &r.column == name) {
+                let related = &relation.model;
+                let args = format!("({column}, {related}::{})", relation.title);
+                let label = label_for(&related_snake(name));
+                models.insert(related.clone());
+                form_imports.insert("Select");
+                table_imports.insert("SelectFilter");
+                fields.push(format!("Select::relationship{args}.label(\"{label}\"){required}"));
+                filters.push(format!("SelectFilter::relationship{args}.label(\"{label}\")"));
+                continue;
+            }
+            match field.kind {
+                Kind::Text => {
+                    let email = if name == "email" { ".email()" } else { "" };
+                    table_imports.insert("TextColumn");
+                    if writable {
+                        form_imports.insert("TextInput");
+                        fields.push(format!("TextInput::new({column}){email}{required}"));
+                    }
+                    columns.push(format!("TextColumn::new({column}).sortable().searchable()"));
+                }
+                Kind::Boolean if !field.nullable => {
+                    table_imports.extend(["IconColumn", "TernaryFilter"]);
+                    if writable {
+                        form_imports.insert("Toggle");
+                        fields.push(format!("Toggle::new({column})"));
+                    }
+                    columns.push(format!("IconColumn::new({column}).boolean()"));
+                    filters.push(format!("TernaryFilter::new({column})"));
+                }
+                Kind::Timestamp | Kind::Date => {
+                    let date_format = if field.kind == Kind::Date { "date" } else { "date_time" };
+                    let toggleable = if writable { "" } else { ".toggleable()" };
+                    if writable {
+                        form_imports.insert("DateTimePicker");
+                        fields.push(format!("DateTimePicker::new({column}){required}"));
+                    }
+                    table_imports.insert("TextColumn");
+                    columns.push(format!(
+                        "TextColumn::new({column}).{date_format}().sortable(){toggleable}"
+                    ));
+                }
+                Kind::Integer if name == "id" => {
+                    table_imports.insert("TextColumn");
+                    columns.push(format!("TextColumn::new({column}).label(\"ID\").sortable()"));
+                }
+                Kind::Integer => {
+                    table_imports.insert("TextColumn");
+                    columns.push(format!("TextColumn::new({column}).sortable()"));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The `use` lines of the form's and the table's builders.
+    fn imports(&self) -> String {
+        format!(
+            "use halogen::form::{};\nuse halogen::table::{};\n\n",
+            list(&self.form_imports),
+            list(&self.table_imports),
+        )
+    }
+
+    /// The `form` and `table` functions over `model`.
+    fn functions(&self, model: &str) -> String {
+        let mut out = format!("    fn form(form: Form<{model}>) -> Form<{model}> {{\n");
+        out += &match self.fields.len() {
             0 => "        form\n".to_owned(),
-            1..=MAX_TUPLE => format!("        form.components({})\n", tuple(&fields, 12)),
-            _ => format!("        form{}\n", calls("components", &fields)),
+            1..=MAX_TUPLE => format!("        form.components({})\n", tuple(&self.fields, 12)),
+            _ => format!("        form{}\n", calls("components", &self.fields)),
         };
         out += "    }\n\n";
         out += &format!("    fn table(table: Table<{model}>) -> Table<{model}> {{\n");
         out += "        table";
-        out += &calls("columns", &columns);
-        out += &calls("filters", &filters);
-        out += "\n    }\n}\n";
+        out += &calls("columns", &self.columns);
+        out += &calls("filters", &self.filters);
+        out += "\n    }\n";
         out
     }
 }

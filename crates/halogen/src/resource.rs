@@ -1,4 +1,4 @@
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -14,7 +14,9 @@ use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, BulkOutcome};
 use crate::form::FieldAccess;
+use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::{self, Icon};
+use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
@@ -39,7 +41,11 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 /// The pages receive a projection of each record rather than the whole model: a row struct that
 /// `#[halogen::resource]` generates, of the attributes that [`index_attributes`] and
 /// [`edit_attributes`] name.
-pub trait Resource<U>: Send + Sync + 'static {
+///
+/// A relation manager bound to its owner record is a resource of the related records too (see
+/// [`BoundRelation`](crate::relation_manager::BoundRelation)): its reads keep to the owner's related
+/// records, and its policy checks are the related resource's.
+pub trait Resource<U>: Send + Sync {
     fn slug(&self) -> &str;
     fn navigation_label(&self) -> &str;
     fn navigation_icon(&self) -> Option<Icon>;
@@ -200,6 +206,28 @@ pub trait Resource<U>: Send + Sync + 'static {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
     ) -> BoxFuture<'a, BulkOutcome>;
+
+    /// The relation managers of the edit and View pages, in the order of their tabs.
+    fn relation_managers(&self) -> &[RelationManager<U>];
+
+    /// The record whose route key is `key`, as the owner of the relation managers of `page`: one of
+    /// the user's query scope, which the policy lets them `update` on the edit page and `view` on the
+    /// View page, as the page itself requires. A key outside the scope is a `404`, and a denial a
+    /// `403`.
+    fn owner<'a>(&'a self, user: &'a U, key: &'a str, page: RecordPage) -> BoxFuture<'a, Owner>;
+
+    /// `query`, a query of the resource's model, narrowed to the user's query scope, as a relation
+    /// manager of the model reads its records.
+    fn scope(&self, user: &U, query: ModelQuery) -> ModelQuery;
+
+    /// What the policy says of `ability` on `record`, a record of the resource's model, as a relation
+    /// manager of the model checks its records. A record of another model is a `500`.
+    fn access<'a>(
+        &'a self,
+        user: &'a U,
+        record: &'a (dyn Any + Send + Sync),
+        ability: RecordAbility,
+    ) -> BoxFuture<'a, Access>;
 }
 
 /// The table's actions as one user sees them, which [`Resource::table_actions_for`] returns.
@@ -452,8 +480,8 @@ pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
     }
 }
 
-/// A table's search, sort, filters and page, read from a query string such as
-/// `?search=ann&sort=-name&filter[verified]=1&page=2`.
+/// A table's search, sort, filters, tab and page, read from a query string such as
+/// `?search=ann&sort=-name&filter[verified]=1&filter[status][]=draft&filter[status][]=review&tab=mine&page=2`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableQuery {
@@ -461,8 +489,13 @@ pub struct TableQuery {
     pub sort: Option<String>,
     pub descending: bool,
     pub page: Option<u64>,
+    /// The page of a cursor-paginated table, `?cursor=..`, which the table reads from here rather
+    /// than from the request, so that a relation manager's `posts[cursor]` pages its own table.
+    pub cursor: Option<String>,
     pub per_page: Option<u64>,
-    pub filters: BTreeMap<String, String>,
+    /// The filters' values, by filter name: one for `filter[name]`, and a list for a repeated
+    /// `filter[name][]`, of at most [`MAX_FILTER_VALUES`] values, and the open tab under [`TAB`].
+    pub filters: BTreeMap<String, FilterValue>,
 }
 
 impl TableQuery {
@@ -480,15 +513,40 @@ impl TableQuery {
                     table.sort = Some(value.trim_start_matches('-').to_owned());
                 }
                 "page" => table.page = value.parse().ok(),
+                "cursor" => table.cursor = Some(value.to_owned()),
                 "per_page" => table.per_page = value.parse().ok(),
+                TAB => {
+                    table.filters.insert(TAB.to_owned(), value.into());
+                }
                 key => {
-                    if let Some(column) = key.strip_prefix("filter[").and_then(|k| k.strip_suffix(']')) {
-                        table.filters.insert(column.to_owned(), value.to_owned());
+                    let Some(name) = key.strip_prefix("filter[") else {
+                        continue;
+                    };
+                    if let Some(name) = name.strip_suffix("][]") {
+                        let entry = table.filters.entry(name.to_owned());
+                        let values = entry.or_insert_with(|| FilterValue::Many(Vec::new()));
+                        match values {
+                            FilterValue::Many(values) if values.len() < MAX_FILTER_VALUES => {
+                                values.push(value.to_owned());
+                            }
+                            FilterValue::Many(_) => {}
+                            one => *one = FilterValue::Many(vec![value.to_owned()]),
+                        }
+                    } else if let Some(name) = name.strip_suffix(']') {
+                        table.filters.insert(name.to_owned(), value.into());
                     }
                 }
             }
         }
         table
+    }
+
+    /// The query of the table under `namespace` in `query`, such as a relation manager's
+    /// `?posts[search]=ann&posts[page]=2&posts[filter][status][]=draft` under `posts`, which keeps
+    /// the state of several tables on one page apart (see
+    /// [`scoped_query`](crate::relation_manager::scoped_query)).
+    pub fn parse_in(query: &str, namespace: &str) -> Self {
+        Self::parse(&scoped_query(query, namespace))
     }
 }
 
@@ -658,6 +716,19 @@ mod tests {
         assert!(query.descending);
         assert_eq!(query.page, Some(2));
         assert_eq!(query.per_page, None);
-        assert_eq!(query.filters.get("verified").map(String::as_str), Some("1"));
+        assert_eq!(query.filters.get("verified"), Some(&"1".into()));
+    }
+
+    #[test]
+    fn a_repeated_filter_key_holds_a_list() {
+        let query = TableQuery::parse(
+            "filter%5Bstatus%5D%5B%5D=draft&filter[status][]=&filter[status][]=published&filter[mine]=1&filter[x]=1&filter[x][]=2",
+        );
+        assert_eq!(query.filters["status"], ["draft", "published"].into());
+        assert_eq!(query.filters["mine"], "1".into());
+        assert_eq!(query.filters["x"], ["2"].into());
+
+        let many = "filter[id][]=1&".repeat(MAX_FILTER_VALUES + 5);
+        assert_eq!(TableQuery::parse(&many).filters["id"].values().len(), MAX_FILTER_VALUES);
     }
 }

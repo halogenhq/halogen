@@ -6,7 +6,8 @@ use syn::{Expr, ExprLit, Lit, LitBool, LitStr, Path};
 /// The arguments of `#[halogen::resource(..)]`.
 pub struct Args {
     pub model: Path,
-    pub policy: Path,
+    /// The policy, which a relation manager has none of: its related resource's authorizes its records.
+    pub policy: Option<Path>,
     pub user: Path,
     pub slug: Option<LitStr>,
     pub model_label: Option<LitStr>,
@@ -141,7 +142,7 @@ impl Args {
         let [view, database_transactions] = bools.map(|(_, value)| value.map(|value| value.value));
         Ok(Self {
             model: model.ok_or_else(|| missing("model"))?,
-            policy: policy.ok_or_else(|| missing("policy"))?,
+            policy: Some(policy.ok_or_else(|| missing("policy"))?),
             user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
             slug,
             model_label,

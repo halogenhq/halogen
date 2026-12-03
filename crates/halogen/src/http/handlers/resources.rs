@@ -1,15 +1,19 @@
+use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use laravel::inertia::{self, Page, Prop, props};
+use laravel::inertia::{self, Page, Prop, Props, props};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
+use super::relation_managers::manager_props;
 use crate::form::FieldAccess;
 use crate::http::PanelUser;
+use crate::http::precognition::{self, Precognition};
 use crate::resource::key_segment;
 use crate::schema::{self, Operation, Status};
-use crate::{FormRecord, IndexRecords, Notification, Panel, Resource, SavedRecord, TableQuery, Update};
+use crate::table::{FilterValue, TAB};
+use crate::{FormRecord, IndexRecords, Notification, Panel, RecordPage, Resource, SavedRecord, TableQuery, Update};
 
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
@@ -30,7 +34,24 @@ pub async fn index<U: PanelUser>(
         form: resource.form_for(&user).await?.0,
         ..resource.index_schema(&user, &related).await?
     };
-    let query = TableQuery::parse(request.uri().query().unwrap_or_default()).with_default_sort(&schema.table);
+    let query_string = request.uri().query().unwrap_or_default();
+    let query = TableQuery::parse(query_string).with_defaults(&schema.table, query_string);
+    let counted: Vec<String> = schema
+        .table
+        .tabs
+        .iter()
+        .filter(|tab| tab.badge_count)
+        .map(|tab| tab.name.clone())
+        .collect();
+    // The fewest records a page offers, as counting reads one page of each tab.
+    let per_page = schema.table.pagination_page_options.iter().min().copied();
+    let tab_counts = match counted.is_empty() {
+        true => inertia::null(),
+        false => {
+            let (resource, user) = (Arc::clone(&resource), user.clone());
+            inertia::defer(async move || tab_counts(&*resource, &user, counted, per_page).await)
+        }
+    };
     let IndexRecords {
         records,
         can,
@@ -48,10 +69,34 @@ pub async fn index<U: PanelUser>(
             recordActions => record_actions,
             bulkActions => bulk_actions,
             query => query,
+            tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
         },
     )
     .without_ssr())
+}
+
+/// How many records each of `tabs` keeps, by name, which their badges show. A table that doesn't
+/// count its records, because it pages without a total, has none.
+async fn tab_counts<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    tabs: Vec<String>,
+    per_page: Option<u64>,
+) -> laravel::Result<BTreeMap<String, u64>> {
+    let mut counts = BTreeMap::new();
+    for tab in tabs {
+        let query = TableQuery {
+            per_page,
+            filters: BTreeMap::from([(TAB.to_owned(), FilterValue::One(tab.clone()))]),
+            ..TableQuery::default()
+        };
+        let records = resource.index(user, query).await?.records;
+        if let Some(total) = records.get("total").and_then(Value::as_u64) {
+            counts.insert(tab, total);
+        }
+    }
+    Ok(counts)
 }
 
 pub async fn create<U: PanelUser>(
@@ -76,56 +121,68 @@ pub struct StoreQuery {
     another: bool,
 }
 
+/// Creates a record, or answers a Precognition request, which validates the create's input and
+/// writes nothing (D29).
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
     Query(query): Query<StoreQuery>,
     Json(input): Json<Map<String, Value>>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let related = panel.related_resources(&**resource);
     let stored = resource
         .store(&user, input, &related, panel.database_transactions)
         .await;
+    if Precognition::current().is_some() {
+        return precognition::respond(stored);
+    }
     respond(stored, panel.trans("resources.created", &[]), |saved| {
-        match query.another {
+        Redirect::to(match query.another {
             true => panel.url(&format!("/{slug}/create")),
             false => saved_url(&panel, &slug, &saved),
-        }
+        })
     })
 }
 
 /// The View page: the record's form, read-only, under the policy's `view`, or its `update` when the
-/// resource declares no `view`, with `EditAction` in its header.
+/// resource declares no `view`, with `EditAction` in its header, and its relation managers,
+/// read-only.
 pub async fn show<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
+    request: Request,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
     let record = resource.view_record(&user, &key).await?;
-    record_page(&panel, &user, &**resource, record, Operation::View).await
+    record_page(&panel, &user, resource, &key, &request, record, Operation::View).await
 }
 
-/// The edit page, under the policy's `update`, with `DeleteAction` in its header.
+/// The edit page, under the policy's `update`, with `DeleteAction` in its header, and its relation
+/// managers.
 pub async fn edit<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
+    request: Request,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
     let record = resource.edit_record(&user, &key).await?;
-    record_page(&panel, &user, &**resource, record, Operation::Edit).await
+    record_page(&panel, &user, resource, &key, &request, record, Operation::Edit).await
 }
 
 /// The edit or View page of `record`: its form as the user may see it, the record without the
-/// fields they may not see, the labels of its relationship selects' records, and its header's
-/// actions with what each is on the record.
+/// fields they may not see, the labels of its relationship selects' records, its header's actions
+/// with what each is on the record, and the tabs of its relation managers with their tables (see
+/// `relation_managers::manager_props`).
 async fn record_page<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
-    resource: &dyn Resource<U>,
+    resource: &Arc<dyn Resource<U>>,
+    key: &str,
+    request: &Request,
     record: FormRecord,
     operation: Operation,
 ) -> laravel::Result<Page> {
@@ -135,29 +192,28 @@ async fn record_page<U: PanelUser>(
         action_states,
         ..
     } = record;
-    let (schema, access) = form_schema(resource, user).await?;
+    let (schema, access) = form_schema(&**resource, user).await?;
     hide_fields(&access, &mut record);
-    let option_labels = option_labels(panel, user, resource, &schema, &record, operation).await?;
-    let component = match operation {
-        Operation::View => "Halogen/Resources/View",
-        _ => "Halogen/Resources/Edit",
+    let option_labels = option_labels(panel, user, &**resource, &schema, &record, operation).await?;
+    let (component, page) = match operation {
+        Operation::View => ("Halogen/Resources/View", RecordPage::View),
+        _ => ("Halogen/Resources/Edit", RecordPage::Edit),
     };
-    Ok(inertia::render(
-        component,
-        props! {
-            resource => schema_prop(&schema)?,
-            record => record,
-            optionLabels => option_labels,
-            headerActions => header_actions,
-            actionStates => action_states,
-        },
-    )
-    .without_ssr())
+    let query_string = request.uri().query().unwrap_or_default();
+    let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
+    let props = Props::new()
+        .with("resource", schema_prop(&schema)?)
+        .with("record", record)
+        .with("optionLabels", option_labels)
+        .with("headerActions", header_actions)
+        .with("actionStates", action_states)
+        .with("relationManagers", tabs);
+    Ok(inertia::render(component, props.into_iter().chain(managers).collect::<Props>()).without_ssr())
 }
 
 /// The resource's schema, with its form and its table's actions as `user` may see them, and what
 /// they may do with its fields.
-async fn form_schema<U: PanelUser>(
+pub(super) async fn form_schema<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
 ) -> laravel::Result<(schema::Resource, FieldAccess)> {
@@ -173,7 +229,7 @@ async fn form_schema<U: PanelUser>(
 }
 
 /// Leaves the values of the fields that the user may not see out of `record`.
-fn hide_fields(access: &FieldAccess, record: &mut Value) {
+pub(super) fn hide_fields(access: &FieldAccess, record: &mut Value) {
     if let Value::Object(record) = record {
         access.hide_in(record);
     }
@@ -191,9 +247,10 @@ fn schema_prop(schema: &schema::Resource) -> laravel::Result<Prop> {
 }
 
 /// The labels of the related records that the record's relationship selects have chosen, keyed by
-/// field, so that `operation`'s page shows them before any search. A field the page hides or leaves
-/// out, or whose related records the user may not see, has none.
-async fn option_labels<U: PanelUser>(
+/// field, so that `operation`'s page shows them before any search: a `#[belongs_to_many]` field's
+/// as a list of options. A field the page hides or leaves out, or whose related records the user may
+/// not see, has none.
+pub(super) async fn option_labels<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
     resource: &dyn Resource<U>,
@@ -221,21 +278,42 @@ async fn option_labels<U: PanelUser>(
         let Some(related) = panel.related(user, resource, field).await? else {
             continue;
         };
-        if let Some(option) = resource.relationship_option(user, field, related, value).await? {
+        // A `#[belongs_to_many]` field's value is a list of keys, which gets a list of options.
+        if let Value::Array(keys) = value {
+            let mut options = Vec::new();
+            for key in keys {
+                if let Some(option) = resource.relationship_option(user, field, related, key).await? {
+                    options.push(serde_json::to_value(option)?);
+                }
+            }
+            if !options.is_empty() {
+                labels.insert(field.to_owned(), Value::Array(options));
+            }
+        } else if let Some(option) = resource.relationship_option(user, field, related, value).await? {
             labels.insert(field.to_owned(), Value::String(option.label));
         }
     }
     Ok(labels)
 }
 
+/// Updates a record, or answers a Precognition request, which validates the update's input and
+/// writes nothing (D29).
 pub async fn update<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
-    Json(input): Json<Map<String, Value>>,
-) -> laravel::Result<Redirect> {
+    Json(mut input): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let related = panel.related_resources(&**resource);
+    if Precognition::current().is_some() {
+        // Validating isn't saving, so a save since the page opened is no conflict yet.
+        input.remove("version");
+        let updated = resource
+            .update(&user, &key, input, &related, panel.database_transactions)
+            .await;
+        return precognition::respond(updated);
+    }
     let updated = resource
         .update(&user, &key, input, &related, panel.database_transactions)
         .await;
@@ -246,12 +324,12 @@ pub async fn update<U: PanelUser>(
         Ok(Update::Conflict(mut conflict)) => {
             resource.form_for(&user).await?.1.hide_in(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
-            return Ok(Redirect::back());
+            return Ok(Redirect::back().into_response());
         }
         Err(error) => Err(error),
     };
     respond(saved, panel.trans("resources.saved", &[]), |saved| {
-        saved_url(&panel, &slug, &saved)
+        Redirect::to(saved_url(&panel, &slug, &saved))
     })
 }
 
@@ -274,18 +352,22 @@ fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) ->
 /// `laravel::abort_with(409, "..")`, shows the error's message as a toast on the previous page rather
 /// than replacing it with an error page. A missing record stays a `404`, and invalid input a `422`
 /// with the fields' errors.
-fn respond<T>(result: laravel::Result<T>, message: String, to: impl FnOnce(T) -> String) -> laravel::Result<Redirect> {
+pub(super) fn respond<T>(
+    result: laravel::Result<T>,
+    message: String,
+    to: impl FnOnce(T) -> Redirect,
+) -> laravel::Result<Response> {
     match result {
         Ok(value) => {
             Notification::new(message).status(Status::Success).send()?;
-            Ok(Redirect::to(to(value)))
+            Ok(to(value).into_response())
         }
         Err(error)
             if error.status().is_client_error()
                 && ![StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY].contains(&error.status()) =>
         {
             Notification::new(error.to_string()).status(Status::Danger).send()?;
-            Ok(Redirect::back())
+            Ok(Redirect::back().into_response())
         }
         Err(error) => Err(error),
     }

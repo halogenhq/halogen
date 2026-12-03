@@ -1,0 +1,394 @@
+//! The endpoints of a record's relation managers, under `{panel}/{resource}/{key}/relations/{relation}`.
+//!
+//! Each request binds the manager to the record as the edit page does, so that every one checks
+//! the owner again: it must be in the user's query scope, and its policy must let them `update` it.
+//! The related resource's `view_any` must let them reach its records, whose scope and policy then
+//! bound what the manager reads and writes. A write goes back to the page it came from, with a toast,
+//! as the resources' own writes do.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use laravel::inertia::{self, Props};
+use laravel::prelude::*;
+use laravel::validation::{Rule, Rules};
+use serde::Serialize;
+use serde_json::{Map, Value};
+
+use super::resources::{form_schema, hide_fields, option_labels, respond};
+use crate::http::PanelUser;
+use crate::http::precognition::{self, Precognition};
+use crate::relation_manager::{
+    BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
+};
+use crate::schema::{self, Operation, RecordActionState};
+use crate::table::option_text;
+use crate::{IndexRecords, Panel, RecordPage, Resource, TableQuery, Update};
+
+/// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
+/// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
+/// owner's or the related resource's policy denies gets a `403`.
+async fn bind<'a, U: PanelUser>(
+    panel: &'a Panel<U>,
+    user: &U,
+    slug: &str,
+    key: &str,
+    relation: &str,
+) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
+    let resource = panel.find(slug)?;
+    let manager = resource
+        .relation_managers()
+        .iter()
+        .map(RelationManager::manager)
+        .find(|manager| manager.relationship() == relation)
+        .ok_or_else(|| laravel::abort(404))?;
+    let related = related_resource(panel, user, manager.related_model()).await?;
+    let owner = resource.owner(user, key, RecordPage::Edit).await?;
+    manager.bind(owner, related)
+}
+
+/// The panel's resource of a manager's related model, which must let `user` list its records.
+async fn related_resource<'a, U: PanelUser>(
+    panel: &'a Panel<U>,
+    user: &U,
+    model: std::any::TypeId,
+) -> laravel::Result<&'a dyn Resource<U>> {
+    let related = panel.resource_of(model).ok_or_else(|| laravel::abort(404))?;
+    if !related.can_view_any(user).await? {
+        return Err(laravel::abort(403));
+    }
+    Ok(&**related)
+}
+
+/// The tabs of the managers that `resource`'s pages show `user`, those of the related resources that
+/// let them list their records, with each tab's table as a prop: sent with the page when the manager
+/// is eager or its tab is open (`?relation=posts`), and otherwise when a partial reload asks for it, as
+/// the tab's `<WhenVisible>` does (D33). The prop checks the owner, the related resource and its
+/// scope again whenever it resolves. On the View page the managers are read-only: their tables offer
+/// no actions.
+pub(super) async fn manager_props<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    key: &str,
+    query_string: &str,
+    page: RecordPage,
+) -> laravel::Result<(Vec<RelationManagerTab>, Props)> {
+    let open = form_urlencoded::parse(query_string.as_bytes())
+        .find(|(name, _)| name == RELATION)
+        .map(|(_, value)| value.into_owned());
+    let mut tabs = Vec::new();
+    let mut props = Props::new();
+    for registered in resource.relation_managers() {
+        let manager = registered.manager();
+        let Some(related) = panel.resource_of(manager.related_model()) else {
+            continue;
+        };
+        if !related.can_view_any(user).await? {
+            continue;
+        }
+        let name = manager.relationship();
+        tabs.push(RelationManagerTab {
+            name: name.to_owned(),
+            label: manager.label().to_owned(),
+            icon: manager.icon(),
+        });
+        let eager = registered.is_eager() || open.as_deref() == Some(name);
+        let (panel, user, resource, registered) =
+            (panel.clone(), user.clone(), Arc::clone(resource), registered.clone());
+        let (key, query_string) = (key.to_owned(), query_string.to_owned());
+        let table = inertia::lazy(async move || {
+            let manager = registered.manager();
+            let related = related_resource(&panel, &user, manager.related_model()).await?;
+            let owner = resource.owner(&user, &key, page).await?;
+            let bound = manager.bind(owner, related)?;
+            manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), page).await
+        });
+        let table = match eager {
+            true => table,
+            false => table.optional(),
+        };
+        props.insert(prop_name(name), table);
+    }
+    Ok((tabs, props))
+}
+
+/// A manager's table, as its tab receives it: the manager's schema, with the header actions that the
+/// user may run, and a page of its records, with what the user may do to each.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ManagerPage {
+    resource: schema::Resource,
+    records: Value,
+    can: BTreeMap<String, crate::Abilities>,
+    record_actions: BTreeMap<String, BTreeMap<String, RecordActionState>>,
+    query: TableQuery,
+}
+
+/// `manager`'s table for `query_string`, its own query string.
+async fn manager_page<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    manager: &dyn BoundRelation<U>,
+    query_string: &str,
+    page: RecordPage,
+) -> laravel::Result<ManagerPage> {
+    let mut related = Vec::new();
+    for (column, _) in manager.relationships() {
+        if let Some(resource) = panel.related(user, manager, column).await? {
+            related.push((column, resource));
+        }
+    }
+    let mut schema = schema::Resource {
+        form: manager.form_for(user).await?.0,
+        ..manager.index_schema(user, &related).await?
+    };
+    let read_only = page == RecordPage::View;
+    schema.table.header_actions = match read_only {
+        true => Vec::new(),
+        false => manager.header_actions_for(user).await?,
+    };
+    let query = TableQuery::parse(query_string).with_defaults(&schema.table, query_string);
+    let IndexRecords {
+        records,
+        can,
+        record_actions,
+        ..
+    } = manager.index(user, query.clone()).await?;
+    if read_only {
+        schema.table.record_actions.clear();
+    }
+    Ok(ManagerPage {
+        resource: schema,
+        records,
+        can,
+        record_actions: match read_only {
+            true => BTreeMap::new(),
+            false => record_actions,
+        },
+        query,
+    })
+}
+
+/// Creates a related record from the manager's create modal, `POST .../relations/{relation}`, with the
+/// owner's key filled in, then goes back to the page. A Precognition request, such as a wizard step's,
+/// validates the input and writes nothing (D29).
+pub async fn store<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, key, relation)): Params<(String, String, String)>,
+    Json(input): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
+    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    if !offers(&manager.header_actions_for(&user).await?, ManagerAction::Create) {
+        return Err(laravel::abort(403));
+    }
+    let related = panel.related_resources(&*manager);
+    let stored = manager.store(&user, input, &related, panel.database_transactions).await;
+    if Precognition::current().is_some() {
+        return precognition::respond(stored);
+    }
+    respond(stored, panel.trans("resources.created", &[]), |_| Redirect::back())
+}
+
+/// Whether `actions` offer the manager's `action`: a manager's endpoints only run the actions it
+/// lists.
+fn offers(actions: &[schema::ActionItem], action: ManagerAction) -> bool {
+    actions
+        .iter()
+        .any(|item| matches!(item, schema::ActionItem::Action(offered) if offered.name == action.name()))
+}
+
+/// The manager whose rows offer `EditAction`, which an edit needs.
+async fn editable<'a, U: PanelUser>(
+    manager: Box<dyn BoundRelation<U> + 'a>,
+    user: &U,
+) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
+    match offers(
+        &manager.table_actions_for(user).await?.record_actions,
+        ManagerAction::Edit,
+    ) {
+        true => Ok(manager),
+        false => Err(laravel::abort(403)),
+    }
+}
+
+/// The record of the manager's edit modal, `GET .../relations/{relation}/{related}`: its fields'
+/// values, with its version, and the labels of its relationship selects' records, as JSON.
+pub async fn edit<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, key, relation, related_key)): Params<(String, String, String, String)>,
+) -> laravel::Result<Json<Value>> {
+    let manager = editable(bind(&panel, &user, &slug, &key, &relation).await?, &user).await?;
+    let mut record = manager.edit_record(&user, &related_key).await?.record;
+    let (schema, access) = form_schema(&*manager, &user).await?;
+    hide_fields(&access, &mut record);
+    let option_labels = option_labels(&panel, &user, &*manager, &schema, &record, Operation::Edit).await?;
+    Ok(Json(
+        serde_json::json!({ "record": record, "optionLabels": option_labels }),
+    ))
+}
+
+/// Updates a related record from the manager's edit modal, `PATCH .../relations/{relation}/{related}`,
+/// then goes back to the page. A save that another overtook goes back with the `conflict` to merge,
+/// as the edit page's does (D24). A Precognition request validates the input and writes nothing.
+pub async fn update<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, key, relation, related_key)): Params<(String, String, String, String)>,
+    Json(mut input): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
+    let manager = editable(bind(&panel, &user, &slug, &key, &relation).await?, &user).await?;
+    let related = panel.related_resources(&*manager);
+    if Precognition::current().is_some() {
+        // Validating isn't saving, so a save since the modal opened is no conflict yet.
+        input.remove("version");
+        let updated = manager
+            .update(&user, &related_key, input, &related, panel.database_transactions)
+            .await;
+        return precognition::respond(updated);
+    }
+    let updated = manager
+        .update(&user, &related_key, input, &related, panel.database_transactions)
+        .await;
+    let saved = match updated {
+        Ok(Update::Saved(saved)) => Ok(saved),
+        Ok(Update::Conflict(mut conflict)) => {
+            manager.form_for(&user).await?.1.hide_in(&mut conflict.theirs);
+            inertia::flash("conflict", conflict)?;
+            return Ok(Redirect::back().into_response());
+        }
+        Err(error) => Err(error),
+    };
+    respond(saved, panel.trans("resources.saved", &[]), |_| Redirect::back())
+}
+
+/// The actions of a manager's rows, which run on one related record.
+pub mod actions {
+    use super::*;
+
+    /// Runs a row's action on a related record, `POST .../relations/{relation}/{related}/actions/{action}`:
+    /// `delete` under the related policy's `delete`, `detach`, or `dissociate` under its `update`.
+    /// An action that the manager's rows don't have is a `404`.
+    pub async fn store<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, key, relation, related_key, action)): Params<(String, String, String, String, String)>,
+    ) -> laravel::Result<Response> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let message = match action.as_str() {
+            name if name == ManagerAction::Delete.name() => "resources.deleted",
+            name if name == ManagerAction::Detach.name() => "relation_managers.detached",
+            name if name == ManagerAction::Dissociate.name() => "relation_managers.dissociated",
+            _ => return Err(laravel::abort(404)),
+        };
+        let ran = manager
+            .run_action(
+                &user,
+                &related_key,
+                &action,
+                Map::new(),
+                &[],
+                panel.database_transactions,
+            )
+            .await;
+        respond(ran, panel.trans(message, &[]), |_| Redirect::back())
+    }
+}
+
+/// The header actions that link existing records to the owner: `attach` and `associate`.
+pub mod links {
+    use super::*;
+
+    /// The options of a header action's modal's select of the records to link,
+    /// `GET .../relations/{relation}/actions/{action}/fields/records/options?search=..`, as
+    /// `[{ "value", "label" }]`: the records of the related resource's scope that the owner isn't
+    /// related to yet, whose title contains the search. Any other field is a `404`.
+    pub async fn index<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, key, relation, action, field)): Params<(String, String, String, String, String)>,
+        request: Request,
+    ) -> laravel::Result<Json<Vec<schema::SelectOption>>> {
+        if field != LINKED {
+            return Err(laravel::abort(404));
+        }
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let search = query_value(&request, "search");
+        Ok(Json(manager.linkable(&user, &action, search.as_deref()).await?))
+    }
+
+    /// Runs a header action that links the records that its modal chose, `{ "records": [key, ..] }`,
+    /// to the owner, `POST .../relations/{relation}/actions/{action}`, then goes back to the page. No
+    /// record, or one that the action may not link, is a `422`.
+    pub async fn store<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, key, relation, action)): Params<(String, String, String, String)>,
+        Json(input): Json<Map<String, Value>>,
+    ) -> laravel::Result<Response> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let message = match action.as_str() {
+            name if name == ManagerAction::Attach.name() => "relation_managers.attached",
+            name if name == ManagerAction::Associate.name() => "relation_managers.associated",
+            _ => return Err(laravel::abort(404)),
+        };
+        Rules::new().field(LINKED, [Rule::required()]).validate(&input).await?;
+        let keys: Vec<String> = match input.get(LINKED) {
+            Some(Value::Array(keys)) => keys.iter().filter_map(option_text).collect(),
+            _ => Vec::new(),
+        };
+        let linked = manager.link(&user, &action, &keys, panel.database_transactions).await;
+        respond(linked, panel.trans(message, &[]), |_| Redirect::back())
+    }
+}
+
+/// The value of `name` in a request's query string, such as its `search`, when it has one.
+fn query_value(request: &Request, name: &str) -> Option<String> {
+    form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
+/// The options of a select of a manager's form that loads them,
+/// `GET .../relations/{relation}/fields/{field}/options`, as a resource's form's are (see
+/// `field_options::index`): a relationship select's for its `?search=..`, and those of a select whose
+/// options depend on another field's for that field's `?parent=..`.
+pub mod field_options {
+    use super::*;
+
+    pub async fn index<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, key, relation, field)): Params<(String, String, String, String)>,
+        request: Request,
+    ) -> laravel::Result<Json<Vec<schema::SelectOption>>> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let (_, access) = manager.form_for(&user).await?;
+        if access.is_hidden(&field) {
+            return Err(laravel::abort(403));
+        }
+        if !manager.relationships().iter().any(|(name, _)| *name == field) {
+            let parent = query_value(&request, "parent").map_or(Value::Null, Value::String);
+            return match manager.dependent_options(&field, parent).await? {
+                Some(options) => Ok(Json(options)),
+                None => Err(laravel::abort(404)),
+            };
+        }
+        // A read-only select shows its choice from the modal's option labels and never searches.
+        if access.is_read_only(&field) {
+            return Err(laravel::abort(403));
+        }
+        let Some(related) = panel.related(&user, &*manager, &field).await? else {
+            return Err(laravel::abort(403));
+        };
+        let search = query_value(&request, "search");
+        Ok(Json(
+            manager
+                .relationship_options(&user, &field, related, search.as_deref())
+                .await?,
+        ))
+    }
+}
