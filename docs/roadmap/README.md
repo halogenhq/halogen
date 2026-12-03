@@ -10,7 +10,7 @@ Two research documents shape the roadmap:
 - The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defines the must-v1 set, the redo phases (R1–R4), the new phases (P22–P38), and the scope additions for P6–P21.
 - The Rust-first research (D23) is in [`docs/research/rust-first-differentiators-2026-12-02.md`](../research/rust-first-differentiators-2026-12-02.md). It amends the parity set with what Halogen's stack does better: the S5 typed-relations spike, stale-write protection and typed write events (P22), typed actions (P8), typed plugins and a schema corpus (P18), and the 1.x phases P39–P42. Decisions D24–D35 record it.
 
-Specs not yet written (P12–P16, P20, P21) must include their additions from section 5 of the parity research, and land their demo usage where P43's coverage map places it. P13 and P14 run before P43, which moves their demo usage there.
+Specs not yet written (P13, P14, P20, P21) must include their additions from section 5 of the parity research, and land their demo usage where P43's coverage map places it. P13 and P14 run before P43, which moves their demo usage there.
 
 ## Milestones
 
@@ -40,13 +40,15 @@ M4  P11 widgets ‖ P13 notifications ‖ P14 auth pages ─▶ P43 reference de
     ─▶ P18 plugin API, schema freeze ─▶ P19 docs and agent skill
     ══ gate ══ ─▶ P21 launch
 1.x P38 realtime ‖ P42 SPA UX ─▶ P40 search and counts ‖ P26 inline editing ─▶ P39 durable work ‖ P20 eject
-    ─▶ P41 operability ‖ P12 ‖ P15 ‖ P16 ‖ P37
+    ─▶ P41 operability ‖ P12 global search ‖ P15 MFA ‖ P37 soft deletes ─▶ P16 panels and tenancy
 ```
 
 Phases in one row own disjoint files and run together in one workflow call.
 
 **Scheduling notes:**
-- `crates/halogen-macros/src/resource.rs` is shared by P22, P24, P25 and P28, so those run in different rows. In 1.x, P38, P39, P40 and P41 also touch it, each from a different row; P26 shares P40's row and P37 shares P41's, so give that file to one lane in those runs.
+- `crates/halogen-macros/src/resource.rs` is shared by P22, P24, P25 and P28, so those run in different rows. In 1.x, P38, P39, P40 and P41 also touch it, each from a different row; P26 shares P40's row, and P12 and P37 share P41's, so give that file to one lane in those runs.
+- In P41's row, P12 and P15 both add to `crates/halogen/src/panel.rs` (options and reserved slugs), `crates/halogen/src/routes.rs` (a route group each), `handle_inertia_requests.rs`, `en.json` and `packages/react/package.json`; give each of those files to one lane.
+- P16 runs alone after that row: T16.1 makes every handler and middleware generic over the panel type, and T16.2 moves the logged-in routes, P12's and P15's included, under the tenant. T16.1 lands before the other P16 tasks.
 - S5 runs alongside R3 and R4, because it touches only `docs/spike/**`. It must finish before wave C, where P24 is the first relation-typed consumer.
 - P22 is the longest phase on the critical path (11.5 d). If wave B is too large for one run, run T22.1–T22.3 in one call and T22.4–T22.5 in a second, still before wave C.
 - P17's streamed export (T17.1) doesn't need P13 or P30, so it can move up to wave E if lanes are free. The queued path keeps its M4 slot.
@@ -103,9 +105,9 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4 | P34, P35, P36 | todo |
 | [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M4 | P18 | todo |
 | P21 | Launch | Launch | gate | todo |
-| P12 | Global search | 1.x | P22 | todo |
-| P15 | MFA (TOTP, recovery codes) | 1.x | P14 | todo |
-| P16 | Multiple panels and tenancy | 1.x | P22 | todo |
+| [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | 1.x | P22, P24, P8, P42 | todo |
+| [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | 1.x | P14, P34, P27, P35 | todo |
+| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership | 1.x | P22, P23, P34, P27, P11, P14; after P12 and P15 | todo |
 | P20 | shadcn eject registry | 1.x | P34 | todo |
 | [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | 1.x | P24, P8, P22 | todo |
 | [P37](phases/p37-soft-deletes.md) | Soft deletes | 1.x | P22 | todo |
@@ -127,7 +129,7 @@ None of U9–U13 blocks a must-v1 item. Package channel registration is already 
 | U2 | Rules introspection (laravel/rust-framework#369) | Client-side validation hints | open upstream |
 | U3 | Column type and relation metadata in `Model::META` | Generator, schema drift checks | todo |
 | U4 | Public `auth::unauthenticated()`, and a way for packages to query the app's login page | P14 | todo |
-| U5 | Writable request extensions in middleware | P16 | todo |
+| U5 | Writable request extensions in middleware | P16 | not needed: `Request::extensions_mut` is public since 0.1.2 (`REG/laravel-rust-http-0.1.2/src/http/request.rs:702`), and P16 stores the tenant there and in the context; panels are types, so no extension names the current panel |
 | U6 | Model-level soft deletes | P37 | todo |
 | U7 | Translation module: catalogs, a per-request locale and validation messages in it. Still absent in 0.1.2 to 0.1.4 (the latest on crates.io) and on `0.x` on 2026-12-02. | P35 (T35.1 ships Halogen's own catalog meanwhile), translated validation messages | tracked upstream: [#485](https://github.com/laravel/rust-framework/issues/485), with the JSON translations prototype [#309](https://github.com/laravel/rust-framework/pull/309) (packages register catalogs with `app.translations(embed!("lang"))`) and validation messages in [#547](https://github.com/laravel/rust-framework/pull/547) |
 | U8 | Precognition support | Live validation | optional (Halogen speaks Precognition itself, D29) |
@@ -136,6 +138,9 @@ None of U9–U13 blocks a must-v1 item. Package channel registration is already 
 | U11 | List batches, not only `find_batch(id)` | An operations console; P39 progress | todo |
 | U12 | Precompressed `.br` and `.gz` serving for `embed!` assets | P41 T41.3 without a Halogen asset route | todo |
 | U13 | A typed client config section for Reverb (key, host, port, scheme). Whether one exists today is unverified. | P38 without reading `REVERB_*` env vars | todo |
+| U16 | First-party two-factor authentication: TOTP, recovery codes and a login that waits for the second factor, as [#269](https://github.com/laravel/rust-framework/pull/269) implemented (`#[derive(TwoFactorAuthenticatable)]`, `TwoFactor<U>`). #269 was closed unmerged on 2026-11-26, and [#505](https://github.com/laravel/rust-framework/issues/505), which asked to revisit it, was closed on 2026-12-02 as covered by it; 0.1.2 to 0.1.4 and `0.x` (v0.1.5) on 2026-12-03 have no TOTP. | P15: its derives and TOTP move to the framework, and Halogen keeps the challenge, the gates and the UI | closed upstream; ask again with P15 as the use case |
+| U17 | Model global scopes, so a condition such as a tenant's applies to every query of a model, `#[model]`'s generated finders included. None in `0.x` on 2026-12-03. | P16: host queries outside the panel scoped to the tenant without `halogen::tenancy::key` | tracked upstream: [#451](https://github.com/laravel/rust-framework/issues/451) (open) |
+| U18 | `Auth::find(id)`, or a public handle on the guard's `UserProvider`, so a package can load a user by ID through the guard's own provider. `Auth` has no lookup by ID in 0.1.2 or `0.x` on 2026-12-03 (`LR/crates/http/src/auth/guard.rs:379-592`). | P15 without a lookup generated by its derives | todo |
 
 ## Running a phase
 
