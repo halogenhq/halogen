@@ -16,7 +16,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
     let events = event::fake();
 
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": ann.id, "title": "Hello" }))
+        .store::<PostResource>(FormData::new().set(Post::user_id, ann.id).set(Post::title, "Hello"))
         .acting_as(&ann)
         .await
         .assert_redirect();
@@ -30,7 +30,10 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
     });
 
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Hello again", "body": null }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new().set(Post::title, "Hello again").set(Post::body, None),
+        )
         .acting_as(&ann)
         .await
         .assert_redirect();
@@ -56,7 +59,7 @@ async fn an_update_that_changes_nothing_dispatches_no_event(app: Application) ->
     let post = create!(Post::factory() { user: &ann, title: "Same" }).await?;
     let events = event::fake();
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Same" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Same"))
         .acting_as(&ann)
         .await
         .assert_redirect();
@@ -73,7 +76,11 @@ async fn secrets_are_masked_in_the_changes(app: Application) -> laravel::Result<
     app.halogen()
         .update::<UserResource>(
             tess.id,
-            json!({ "name": "Tessa", "email": tess.email, "password": "a new password", "recovery_code": "rc_rotated" }),
+            FormData::new()
+                .set(User::name, "Tessa")
+                .set(User::email, &tess.email)
+                .set(User::password, "a new password")
+                .set(User::recovery_code, "rc_rotated"),
         )
         .acting_as(&admin)
         .await
@@ -98,7 +105,7 @@ async fn an_audit_entry_commits_and_rolls_back_with_the_write(app: Application) 
     let audited = || AuditEntry::query().filter(AuditEntry::record_key.eq(post.id.to_string()));
 
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Fresh" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Fresh"))
         .acting_as(&ann)
         .await
         .assert_redirect();
@@ -115,7 +122,7 @@ async fn an_audit_entry_commits_and_rolls_back_with_the_write(app: Application) 
     // `after_save` finds the slug taken, and the write, its audit entry and its job roll back.
     let entries = audited().count().await?;
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Taken" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Taken"))
         .acting_as(&ann)
         .await
         .assert_redirect();
@@ -130,7 +137,7 @@ async fn a_job_that_a_save_starts_knows_the_actor(app: Application) -> laravel::
     let post = create!(Post::factory() { user: &ann, title: "Mine" }).await?;
 
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Edited" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Edited"))
         .acting_as(&ann)
         .await
         .assert_redirect();
@@ -159,7 +166,12 @@ async fn the_records_that_a_save_links_are_in_its_changes(app: Application) -> l
     let events = event::fake();
 
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": ann.id, "title": "Tagged", "tags": [rust.id] }))
+        .store::<PostResource>(
+            FormData::new()
+                .set(Post::user_id, ann.id)
+                .set(Post::title, "Tagged")
+                .set_relationship(Post::tags, [rust.id]),
+        )
         .acting_as(&ann)
         .await
         .assert_redirect();
@@ -170,7 +182,12 @@ async fn the_records_that_a_save_links_are_in_its_changes(app: Application) -> l
 
     // An update that changes only the links is a change, with their keys before and after.
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Tagged", "tags": [react.id] }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new()
+                .set(Post::title, "Tagged")
+                .set_relationship(Post::tags, [react.id]),
+        )
         .acting_as(&ann)
         .await
         .assert_redirect();

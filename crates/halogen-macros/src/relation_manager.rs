@@ -311,6 +311,7 @@ pub fn labels(args: &Args, model: &str) -> TokenStream {
 pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
     let Context {
         resource,
+        model,
         user,
         database_transactions,
         navigation_icon,
@@ -571,7 +572,9 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
 
         #owner_checks
 
-        impl ::halogen::relation_manager::OwnedBy<OwnerModel> for #resource {}
+        impl ::halogen::relation_manager::OwnedBy<OwnerModel> for #resource {
+            type Related = #model;
+        }
 
         impl ::halogen::relation_manager::ManagesRelation<#user> for #resource {
             fn relationship(&self) -> &'static str {

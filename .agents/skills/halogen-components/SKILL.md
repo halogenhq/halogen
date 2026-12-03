@@ -21,7 +21,7 @@ A component exists in four places. Every one must change together.
   - Names follow Filament: `label`, `placeholder`, `helper_text`, `required`, `hidden_on`, `visible_when`, `column_span`, `searchable`, `sortable`, `toggleable`.
   - Predicates are named `is_*`. Opt-outs are named `without_*`.
 - **Validation:** the field contributes `laravel::validation::Rule`s for its column, plus client hints (`required`, `maxLength`, …) in the schema. The server is the source of truth; hints are UX only.
-- **Writing:** the input decodes through `FormValue` (`crates/halogen/src/form/input.rs`), which maps the column type to the type its JSON decodes into. A column type without an impl fails to compile at the field.
+- **Writing:** the input decodes through `FormValue` (`crates/halogen/src/form/input.rs`), which maps the column type to the type its JSON decodes into, and encodes that type back for `halogen::testing::FormData`. A column type without an impl fails to compile at the field.
 - **No string-typed escape hatches** for things the type system can express. No `#[doc(hidden)]` framework APIs (see `writing-laravel-rust-packages`).
 
 ## React component rules

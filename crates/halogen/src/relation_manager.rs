@@ -113,7 +113,10 @@ pub trait BoundRelation<U>: Resource<U> {
     label = "a relation manager of another model",
     note = "a resource lists the managers of its own model's relations, as `#[halogen::relation_manager(relationship = {M}::posts)]`"
 )]
-pub trait OwnedBy<M> {}
+pub trait OwnedBy<M> {
+    /// The related model, whose records the manager's form writes.
+    type Related: 'static;
+}
 
 /// An owner record, with its type erased, which [`Resource::owner`] finds and
 /// [`ManagesRelation::bind`] binds a manager to.

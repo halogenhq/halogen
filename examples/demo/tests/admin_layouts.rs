@@ -12,7 +12,7 @@ use laravel::event;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use serde_json::{Value, json};
+use serde_json::json;
 
 /// A wizard step's request: a Precognition request that validates only `fields`.
 fn step(request: TestRequest, user: &User, fields: &str) -> TestRequest {
@@ -69,7 +69,10 @@ async fn the_user_form_lays_out_its_fields_in_tabs(app: Application) -> laravel:
     app.halogen()
         .update::<UserResource>(
             tess.id,
-            json!({ "name": "Tess", "email": tess.email, "recovery_code": "x".repeat(65) }),
+            FormData::new()
+                .set(User::name, "Tess")
+                .set(User::email, &tess.email)
+                .set(User::recovery_code, "x".repeat(65)),
         )
         .acting_as(&admin)
         .submitted_from(&app.halogen().edit_url::<UserResource>(tess.id))
@@ -82,9 +85,10 @@ async fn the_user_form_lays_out_its_fields_in_tabs(app: Application) -> laravel:
 async fn a_wizard_step_is_validated_alone_and_writes_nothing(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
     let post = create!(Post::factory() { user: &admin, title: "Hello" }).await?;
-    let store = |input: Value| app.halogen().store::<CommentResource>(input);
+    let store = |input: FormData<Comment>| app.halogen().store::<CommentResource>(input);
+    let comment = |body: &str| FormData::new().set(Comment::post_id, post.id).set(Comment::body, body);
 
-    let response = step(store(json!({ "post_id": null, "body": "" })), &admin, "post_id").await;
+    let response = step(store(FormData::new().set(Comment::body, "")), &admin, "post_id").await;
     assert_invalid(&response, &["post_id"]);
     assert_eq!(
         response.json()["errors"]["post_id"],
@@ -92,17 +96,10 @@ async fn a_wizard_step_is_validated_alone_and_writes_nothing(app: Application) -
     );
 
     // The body, which a later step asks for, isn't validated yet.
-    assert_valid(&step(store(json!({ "post_id": post.id, "body": "" })), &admin, "post_id").await);
-    let response = step(store(json!({ "post_id": post.id, "body": "" })), &admin, "post_id,body").await;
+    assert_valid(&step(store(comment("")), &admin, "post_id").await);
+    let response = step(store(comment("")), &admin, "post_id,body").await;
     assert_invalid(&response, &["body"]);
-    assert_valid(
-        &step(
-            store(json!({ "post_id": post.id, "body": "Nice" })),
-            &admin,
-            "post_id,body",
-        )
-        .await,
-    );
+    assert_valid(&step(store(comment("Nice")), &admin, "post_id,body").await);
     assert_eq!(
         Comment::query().count().await?,
         0,
@@ -110,7 +107,7 @@ async fn a_wizard_step_is_validated_alone_and_writes_nothing(app: Application) -
     );
 
     // The last step submits as any save.
-    store(json!({ "post_id": post.id, "body": "Nice" }))
+    store(comment("Nice"))
         .acting_as(&admin)
         .submitted_from(&app.halogen().create_url::<CommentResource>())
         .await
@@ -127,7 +124,7 @@ async fn a_wizard_step_checks_its_relationship_against_the_users_scope(app: Appl
     let own = create!(Post::factory() { user: &author, title: "Own" }).await?;
     let store = |post: i64| {
         app.halogen()
-            .store::<CommentResource>(json!({ "post_id": post, "body": "" }))
+            .store::<CommentResource>(FormData::new().set(Comment::post_id, post).set(Comment::body, ""))
     };
 
     assert_invalid(&step(store(theirs.id), &author, "post_id").await, &["post_id"]);
@@ -139,7 +136,7 @@ async fn a_wizard_step_checks_its_relationship_against_the_users_scope(app: Appl
 async fn a_wizard_step_is_authorized_first(app: Application) -> laravel::Result<()> {
     let reader = create!(User::factory() { email: "reed@readonly.test" }).await?;
     let response = step(
-        app.halogen().store::<CommentResource>(json!({ "post_id": null })),
+        app.halogen().store::<CommentResource>(FormData::new()),
         &reader,
         "post_id",
     )
@@ -157,11 +154,16 @@ async fn an_edits_step_validates_without_saving_or_conflicting(app: Application)
     let admin = User::factory().create().await?;
     let post = create!(Post::factory() { user: &admin, title: "Hello" }).await?;
     let comment = Comment::create().post_id(post.id).body("Before").await?;
-    let update = |input: Value| app.halogen().update::<CommentResource>(comment.id, input);
+    let update = |body: &str| {
+        app.halogen().update::<CommentResource>(
+            comment.id,
+            FormData::new().set(Comment::body, body).version(json!("stale")),
+        )
+    };
 
-    let response = step(update(json!({ "body": "", "version": "stale" })), &admin, "body").await;
+    let response = step(update(""), &admin, "body").await;
     assert_invalid(&response, &["body"]);
-    assert_valid(&step(update(json!({ "body": "After", "version": "stale" })), &admin, "body").await);
+    assert_valid(&step(update("After"), &admin, "body").await);
     assert_eq!(Comment::find_or_fail(comment.id).await?.body, "Before");
     Ok(())
 }
@@ -169,7 +171,7 @@ async fn an_edits_step_validates_without_saving_or_conflicting(app: Application)
 #[laravel::test]
 async fn wizard_steps_are_throttled(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
-    let store = || app.halogen().store::<CommentResource>(json!({ "post_id": null }));
+    let store = || app.halogen().store::<CommentResource>(FormData::new());
     for _ in 0..60 {
         step(store(), &admin, "post_id").await.assert_status(422);
     }
@@ -190,7 +192,10 @@ async fn wizard_steps_are_throttled(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn a_step_reports_a_value_that_its_column_cant_take(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
-    let store = |starts_at: &str| app.halogen().store::<MeetupResource>(json!({ "starts_at": starts_at }));
+    let store = |starts_at: &str| {
+        app.halogen()
+            .store_raw::<MeetupResource>(json!({ "starts_at": starts_at }))
+    };
 
     // "25:99" fills the required field, but no time of day decodes from it, as the save would find.
     assert_invalid(&step(store("25:99"), &admin, "starts_at").await, &["starts_at"]);
@@ -210,13 +215,13 @@ async fn a_relation_managers_steps_validate_without_writing(app: Application) ->
 
     // The create modal's steps, on the manager's `store` route.
     assert_invalid(
-        &step(posts.store(json!({ "title": "" })), &owner, "title").await,
+        &step(posts.store(FormData::new().set(Post::title, "")), &owner, "title").await,
         &["title"],
     );
-    assert_valid(&step(posts.store(json!({ "title": "Draft" })), &owner, "title").await);
+    assert_valid(&step(posts.store(FormData::new().set(Post::title, "Draft")), &owner, "title").await);
 
     // The edit modal's steps, on its `update` route, where an older version is no conflict yet.
-    let update = |title: &str| posts.update(post.id, json!({ "title": title, "version": "stale" }));
+    let update = |title: &str| posts.update(post.id, FormData::new().set(Post::title, title).version(json!("stale")));
     assert_invalid(&step(update(""), &owner, "title").await, &["title"]);
     assert_valid(&step(update("After"), &owner, "title").await);
 

@@ -2,13 +2,14 @@
 
 Halogen's pages are ordinary Inertia responses, so you test a panel with the feature tests you already write for Laravel for Rust: send a request with `app.get(…)`, then assert on the response. `halogen::testing` adds two things on top:
 
-- Request helpers named after a resource's actions, such as `app.halogen().edit::<PostResource>(post.id)`, so that tests don't spell out the panel's URLs.
+- Request helpers named after a resource's actions, such as `app.halogen().edit::<PostResource>(post.id)`, so that tests don't spell out the panel's URLs, and `FormData`, the input of a create or an update typed by the model's columns.
 - `assert_halogen()`, which reads a Halogen page and asserts on the resource it shows: its table's records, columns and filters, what the user may do to its records, its form's fields and errors, and the notification it shows. The assertions take Filament's names, in snake case: `assert_can_see_table_records`, `assert_notified`.
 
 - [Setting up](#setting-up)
 - [Visiting pages](#visiting-pages)
 - [Asserting on pages](#asserting-on-pages)
 - [Writing records](#writing-records)
+- [Form input](#form-input)
 - [Validation errors](#validation-errors)
 - [Notifications and denied writes](#notifications-and-denied-writes)
 - [Actions](#actions)
@@ -159,18 +160,18 @@ On an edit or View page, the record action assertions read the actions of the pa
 
 ## Writing records
 
-`store` and `update` send what the panel's forms send: the form's input as JSON. A successful create or save redirects to the record's edit page, or when the policy no longer lets the user update the record, to its View page if they may view it and to the list page otherwise. A write that the policy denies, or that a resource hook halts with a client error, redirects back with a danger toast. A delete runs the built-in `DeleteAction` (see [Actions](#actions)), and redirects to the list page, with the search, filters and page it had when the request comes from it (`.from("/admin/posts?page=2")`):
+`store` and `update` send what the panel's forms send: the form's input as JSON, which `FormData` builds (see [Form input](#form-input)). A successful create or save redirects to the record's edit page, or when the policy no longer lets the user update the record, to its View page if they may view it and to the list page otherwise. A write that the policy denies, or that a resource hook halts with a client error, redirects back with a danger toast. A delete runs the built-in `DeleteAction` (see [Actions](#actions)), and redirects to the list page, with the search, filters and page it had when the request comes from it (`.from("/admin/posts?page=2")`):
 
 ```rust
 app.halogen()
-    .store::<PostResource>(json!({ "user_id": author.id, "title": "Hello" }))
+    .store::<PostResource>(FormData::new().set(Post::user_id, author.id).set(Post::title, "Hello"))
     .acting_as(&author)
     .await
     .assert_redirect_contains("/edit");
 app.assert_database_has("posts", json!({ "title": "Hello" })).await;
 
 app.halogen()
-    .update::<PostResource>(post.id, json!({ "title": "Renamed" }))
+    .update::<PostResource>(post.id, FormData::new().set(Post::title, "Renamed"))
     .acting_as(&author)
     .await
     .assert_redirect_to(app.halogen().edit_url::<PostResource>(post.id));
@@ -182,13 +183,42 @@ app.halogen()
     .assert_redirect_to("/admin/posts");
 ```
 
+## Form input
+
+`FormData::<Post>::new()` is the input of a create or an update of a post, as its form sends it. `set` sets the field of a column, and takes the type that the column's field writes: `bool` for a `bool` column, a `civil::Date` for a date, text for a `String` and for the plaintext of a `PasswordHash`, and for an `Option` column, a value or `None`, which clears it. A field that the input leaves out isn't written on an update, and has its default on a create.
+
+```rust
+use laravel::time::civil;
+
+let input = FormData::<Post>::new()
+    .set(Post::title, "Hello")
+    .set(Post::body, "First")
+    .set(Post::published, true)
+    .set(Post::expires_on, civil::date(2026, 12, 31))
+    .set(Post::reviewer_id, None)
+    .set_relationship(Post::tags, [rust.id, laravel.id]);
+```
+
+`set_relationship` sets the field of a `#[belongs_to_many]` relation to the keys of the records it links. `set_virtual` sets a field that no column holds, such as the `password_confirmation` of `TextInput::virtual_field`, and `version` sends the record's version that the edit page opened with (see [Stale saves](#stale-saves)). `store` and `update` infer the model from the resource, so `FormData::new()` needs no type there.
+
+A value of the wrong type, such as `.set(Post::published, "yes")`, or a column of another model fails to compile. To send what the form never sends, a value its column can't take or a key the form doesn't have, use `store_raw` and `update_raw`, which take any JSON:
+
+```rust
+app.halogen()
+    .store_raw::<PostResource>(json!({ "user_id": author.id, "title": "Typed", "published": "yes" }))
+    .acting_as(&author)
+    .await
+    .assert_unprocessable()
+    .assert_invalid(&["published"]);
+```
+
 ## Validation errors
 
 Sent as JSON, invalid input answers `422` with the errors:
 
 ```rust
 app.halogen()
-    .store::<PostResource>(json!({ "title": "" }))
+    .store::<PostResource>(FormData::new().set(Post::title, ""))
     .acting_as(&author)
     .await
     .assert_unprocessable()
@@ -200,7 +230,7 @@ The panel's forms submit as Inertia, and then a validation error redirects back 
 ```rust
 let rejected = app
     .halogen()
-    .store::<PostResource>(json!({ "title": "" }))
+    .store::<PostResource>(FormData::new().set(Post::title, ""))
     .acting_as(&author)
     .submitted_from("/admin/posts/create")
     .await;
@@ -223,7 +253,7 @@ A write flashes a notification, shown as a toast, for the page it redirects to: 
 
 ```rust
 app.halogen()
-    .update::<PostResource>(theirs.id, json!({ "title": "Mine" }))
+    .update::<PostResource>(theirs.id, FormData::new().set(Post::title, "Mine"))
     .acting_as(&author)
     .from("/admin/posts")
     .follow_redirects()
@@ -237,7 +267,7 @@ To assert on the redirect too, send the next request with the cookies of the fir
 ```rust
 let denied = app
     .halogen()
-    .update::<PostResource>(theirs.id, json!({ "title": "Mine" }))
+    .update::<PostResource>(theirs.id, FormData::new().set(Post::title, "Mine"))
     .acting_as(&author)
     .from("/admin/posts")
     .await;
@@ -327,12 +357,12 @@ let posts = app.halogen().relation_manager::<UserResource, PostsRelationManager>
 let page = posts.clone().search("draft").page().acting_as(&owner).await.assert_halogen();
 page.equals(&format!("{}.query.search", posts.prop()), "draft");
 
-posts.store(json!({ "title": "Hello" })).acting_as(&owner).await.assert_redirect();
+posts.store(FormData::new().set(Post::title, "Hello")).acting_as(&owner).await.assert_redirect();
 posts.call_action::<DeleteAction>(post.id).acting_as(&owner).await.assert_redirect();
 tags.link::<AttachAction>([rust.id]).acting_as(&owner).await.assert_redirect();
 ```
 
-`edit(key)` fetches the edit modal's record as JSON, `update(key, input)` saves it, `linkable::<AttachAction>(search)` fetches the records that a header action may link, and `options(field, search)` the options of a relationship select of the manager's form. Every request checks the owner as its edit page does, so a user who may not update the owner gets a `403`.
+`store` and `update` take the `FormData` of the related model, and a manager of a relation of another model than the resource's fails to compile. `edit(key)` fetches the edit modal's record as JSON, `update(key, input)` saves it, `linkable::<AttachAction>(search)` fetches the records that a header action may link, and `options(field, search)` the options of a relationship select of the manager's form. Every request checks the owner as its edit page does, so a user who may not update the owner gets a `403`.
 
 ## Write events
 
@@ -344,7 +374,7 @@ use laravel::event;
 
 let events = event::fake();
 app.halogen()
-    .update::<PostResource>(post.id, json!({ "title": "New" }))
+    .update::<PostResource>(post.id, FormData::new().set(Post::title, "New"))
     .acting_as(&author)
     .await
     .assert_redirect();
@@ -357,11 +387,21 @@ Inside the panel's transaction, the fake records an event when the transaction c
 
 ## Stale saves
 
-The edit page's record carries its version, `record.version`. An update that sends a version the record has moved past writes nothing and goes back with a `conflict` flash:
+The edit page's record carries its version, `record.version`, which `FormData::version` sends back. An update that sends a version the record has moved past writes nothing and goes back with a `conflict` flash:
 
 ```rust
+let opened = app
+    .halogen()
+    .edit::<PostResource>(post.id)
+    .acting_as(&author)
+    .await
+    .assert_halogen()
+    .prop("record.version")
+    .cloned()
+    .expect("the record's version");
+
 app.halogen()
-    .update::<PostResource>(post.id, json!({ "title": "Mine", "version": opened }))
+    .update::<PostResource>(post.id, FormData::new().set(Post::title, "Mine").version(opened))
     .acting_as(&author)
     .from(&edit)
     .follow_redirects()
@@ -378,10 +418,12 @@ app.halogen()
 |---|---|
 | `index::<PostResource>()` | `GET /admin/posts` |
 | `create::<PostResource>()` | `GET /admin/posts/create` |
-| `store::<PostResource>(input)` | `POST /admin/posts` with `input` as JSON |
+| `store::<PostResource>(input)` | `POST /admin/posts` with `input`, a `FormData<Post>`, as JSON |
+| `store_raw::<PostResource>(json)` | `POST /admin/posts` with any JSON |
 | `show::<PostResource>(key)` | `GET /admin/posts/{key}`, the View page |
 | `edit::<PostResource>(key)` | `GET /admin/posts/{key}/edit` |
-| `update::<PostResource>(key, input)` | `PATCH /admin/posts/{key}` with `input` as JSON |
+| `update::<PostResource>(key, input)` | `PATCH /admin/posts/{key}` with `input`, a `FormData<Post>`, as JSON |
+| `update_raw::<PostResource>(key, json)` | `PATCH /admin/posts/{key}` with any JSON |
 | `call_action::<PostResource, Publish>(key, input)` | `POST /admin/posts/{key}/actions/publish` with `input` as JSON |
 | `call_bulk_action::<PostResource, PublishSelected>(keys, input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "keys": [...], "input": {...} }` |
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "all": true, "input": {...} }` |
@@ -393,4 +435,4 @@ app.halogen()
 
 `assert_halogen()` returns an `AssertableHalogenPage`, whose assertions are listed in [Asserting on pages](#asserting-on-pages).
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`) and `SubmitsHalogenForms` (`request.submitted_from(page)`). The prelude also brings `assert_write_event`.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`) and `SubmitsHalogenForms` (`request.submitted_from(page)`). The prelude also brings `FormData` and `assert_write_event`.

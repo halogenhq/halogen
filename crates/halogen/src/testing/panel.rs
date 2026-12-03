@@ -6,8 +6,11 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
+use super::FormData;
 use crate::action::{Action, ActionName, BulkAction};
-use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, RELATION, prop_name};
+use crate::relation_manager::{
+    LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, OwnedBy, RELATION, prop_name,
+};
 use crate::resource::key_segment;
 use crate::{ModelResource, Resource};
 
@@ -101,7 +104,17 @@ impl<'a, U> TestPanel<'a, U> {
 
     /// Creates a record from the form's `input`, as JSON.
     #[track_caller]
-    pub fn store<R: Resource<U> + Default>(&self, input: impl Serialize) -> TestRequest {
+    pub fn store<R>(&self, input: FormData<R::Model>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        self.store_raw::<R>(input.into_values())
+    }
+
+    /// Creates a record from `input`, as JSON, which needn't be what the form sends: a value that its
+    /// column doesn't take, or a key that the form doesn't have.
+    #[track_caller]
+    pub fn store_raw<R: Resource<U> + Default>(&self, input: impl Serialize) -> TestRequest {
         self.app.post(self.url::<R>("")).json(input)
     }
 
@@ -119,7 +132,17 @@ impl<'a, U> TestPanel<'a, U> {
 
     /// Updates the record whose route key is `key` from the form's `input`, as JSON.
     #[track_caller]
-    pub fn update<R: Resource<U> + Default>(&self, key: impl Display, input: impl Serialize) -> TestRequest {
+    pub fn update<R>(&self, key: impl Display, input: FormData<R::Model>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        self.update_raw::<R>(key, input.into_values())
+    }
+
+    /// Updates the record whose route key is `key` from `input`, as JSON, which needn't be what the
+    /// form sends.
+    #[track_caller]
+    pub fn update_raw<R: Resource<U> + Default>(&self, key: impl Display, input: impl Serialize) -> TestRequest {
         self.app.patch(self.record_url::<R>(key, "")).json(input)
     }
 
@@ -179,11 +202,12 @@ impl<'a, U> TestPanel<'a, U> {
     }
 
     /// Requests to the relation manager `M` on the edit page of the record of `R` whose route key is
-    /// `key`: `relation_manager::<UserResource, PostsRelationManager>(user.id)`.
-    pub fn relation_manager<R, M>(&self, key: impl Display) -> TestRelationManager<'a, U>
+    /// `key`: `relation_manager::<UserResource, PostsRelationManager>(user.id)`. A manager of
+    /// another model's relation fails to compile.
+    pub fn relation_manager<R, M>(&self, key: impl Display) -> TestRelationManager<'a, U, M::Related>
     where
-        R: Resource<U> + Default,
-        M: ManagesRelation<U> + Default,
+        R: Resource<U> + ModelResource + Default,
+        M: ManagesRelation<U> + OwnedBy<R::Model> + Default,
     {
         let relation = M::default().relationship();
         let record = format!(
@@ -197,7 +221,7 @@ impl<'a, U> TestPanel<'a, U> {
             relation,
             record,
             query: String::new(),
-            user: PhantomData,
+            types: PhantomData,
         }
     }
 
@@ -237,28 +261,31 @@ fn input_map(action: &str, input: impl Serialize) -> Map<String, Value> {
 /// return the framework's `TestRequest`. The page's requests carry the manager's table state in its
 /// namespace, as `posts[search]`, which [`search`](Self::search), [`sort`](Self::sort) and
 /// [`filter`](Self::filter) add.
-pub struct TestRelationManager<'a, U> {
+///
+/// `U` is the panel's user model, and `N` the related model, whose [`FormData`] the manager's form
+/// takes.
+pub struct TestRelationManager<'a, U, N> {
     app: &'a Application,
     relation: &'static str,
     /// The path of the owner record, such as `/admin/users/1`.
     record: String,
     query: String,
-    user: PhantomData<fn() -> U>,
+    types: PhantomData<fn() -> (U, N)>,
 }
 
-impl<U> Clone for TestRelationManager<'_, U> {
+impl<U, N> Clone for TestRelationManager<'_, U, N> {
     fn clone(&self) -> Self {
         Self {
             app: self.app,
             relation: self.relation,
             record: self.record.clone(),
             query: self.query.clone(),
-            user: PhantomData,
+            types: PhantomData,
         }
     }
 }
 
-impl<U> TestRelationManager<'_, U> {
+impl<U, N> TestRelationManager<'_, U, N> {
     /// Adds the manager's table state to the page's query string, under its namespace: `[("page", 2)]`
     /// is `posts[page]=2`, and `[("filter[status]", "draft")]` is `posts[filter][status]=draft`.
     pub fn query<K: AsRef<str>, V: Display>(mut self, pairs: impl IntoIterator<Item = (K, V)>) -> Self {
@@ -324,8 +351,8 @@ impl<U> TestRelationManager<'_, U> {
 
     /// Creates a related record from the form's `input`, as the create modal does.
     #[track_caller]
-    pub fn store(&self, input: impl Serialize) -> TestRequest {
-        self.app.post(self.url("")).json(input)
+    pub fn store(&self, input: FormData<N>) -> TestRequest {
+        self.app.post(self.url("")).json(input.into_values())
     }
 
     /// Fetches the edit modal's record, whose route key is `key`.
@@ -336,10 +363,10 @@ impl<U> TestRelationManager<'_, U> {
 
     /// Updates the related record whose route key is `key` from the form's `input`.
     #[track_caller]
-    pub fn update(&self, key: impl Display, input: impl Serialize) -> TestRequest {
+    pub fn update(&self, key: impl Display, input: FormData<N>) -> TestRequest {
         self.app
             .patch(self.url(&format!("/{}", key_segment(&key.to_string()))))
-            .json(input)
+            .json(input.into_values())
     }
 
     /// Runs the row action `A`, such as `DetachAction`, on the related record whose route key is `key`.

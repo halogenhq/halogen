@@ -1,7 +1,8 @@
 //! Helpers for testing a panel from the host application's feature tests.
 //!
-//! [`TestPanel`] sends requests to a resource's pages and endpoints, and [`AssertableHalogenPage`]
-//! asserts on the pages Halogen renders. Import them with the framework's own test prelude:
+//! [`TestPanel`] sends requests to a resource's pages and endpoints, with the input that [`FormData`]
+//! types by the model's columns, and [`AssertableHalogenPage`] asserts on the pages Halogen renders.
+//! Import them with the framework's own test prelude:
 //!
 //! ```ignore
 //! use app::admin::resources::PostResource;
@@ -26,7 +27,7 @@
 //!         .assert_can_see_table_records([post.id]);
 //!
 //!     app.halogen()
-//!         .store::<PostResource>(json!({ "user_id": admin.id, "title": "Hello" }))
+//!         .store::<PostResource>(FormData::new().set(Post::user_id, admin.id).set(Post::title, "Hello"))
 //!         .acting_as(&admin)
 //!         .follow_redirects()
 //!         .await
@@ -37,6 +38,7 @@
 //! ```
 
 mod events;
+mod form_data;
 mod page;
 mod panel;
 
@@ -44,14 +46,15 @@ use laravel::Application;
 use laravel::testing::{TestRequest, TestResponse};
 
 pub use self::events::assert_write_event;
+pub use self::form_data::{FormData, IntoInput};
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::{TestPanel, TestRelationManager};
 
 /// The traits that give an `Application`, a `TestRequest` and a `TestResponse` their Halogen methods,
-/// and the assertion of write events.
+/// the forms' typed input and the assertion of write events.
 pub mod prelude {
     pub use super::{
-        AssertableHalogenPage, AssertsHalogenPages, InteractsWithHalogen, SubmitsHalogenForms, TestPanel,
+        AssertableHalogenPage, AssertsHalogenPages, FormData, InteractsWithHalogen, SubmitsHalogenForms, TestPanel,
         TestRelationManager, assert_write_event,
     };
 }
