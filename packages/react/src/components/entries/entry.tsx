@@ -7,9 +7,11 @@ import { ImageEntryContent } from '@/components/entries/image-entry';
 import { KeyValueEntryContent } from '@/components/entries/key-value-entry';
 import { RepeatableEntryContent, type RenderSchema } from '@/components/entries/repeatable-entry';
 import { CopyButton, TextEntryContent } from '@/components/entries/text-entry';
+import { HostComponent } from '@/components/host-component';
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import type { Alignment, EntryComponent } from '@/types';
+import type { CustomEntryProps } from '@/lib/registry';
+import { isCustomEntry, type Alignment, type CustomEntry, type EntryComponent } from '@/types';
 
 // A value lies in a flex box, which `items-*` aligns, and its text lines, which `text-*` aligns.
 const alignments: Record<Alignment, string> = {
@@ -19,7 +21,8 @@ const alignments: Record<Alignment, string> = {
 };
 
 type Props = {
-    component: EntryComponent;
+    /** A built-in entry, or one that a component of the host's asset module renders. */
+    component: EntryComponent | CustomEntry;
     /** The entry's value in the record. */
     value: unknown;
     /** The URL that the server gave the entry on this record, if any. */
@@ -42,7 +45,7 @@ export function EntryView({ component, value, url, renderSchema }: Props) {
     if (url) {
         content = link(url, !!component.shouldOpenUrlInNewTab, panel.path, content);
     }
-    if (component.component === 'TextEntry' && component.copyable) {
+    if (!isCustomEntry(component) && component.component === 'TextEntry' && component.copyable) {
         content = (
             <div className="flex items-start gap-1">
                 {content}
@@ -72,6 +75,9 @@ export function EntryView({ component, value, url, renderSchema }: Props) {
 }
 
 function EntryContent({ component, value, renderSchema }: Omit<Props, 'url'>) {
+    if (isCustomEntry(component)) {
+        return <HostComponent<CustomEntryProps> name={component.component} props={{ component, value }} />;
+    }
     switch (component.component) {
         case 'TextEntry':
             return <TextEntryContent component={component} value={value} />;

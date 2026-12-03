@@ -14,7 +14,7 @@ import { Field, FieldContent, FieldLabel, FieldLegend, FieldSet } from '@/compon
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { FieldConflict } from '@/lib/form-store';
 import { useTranslator, type Translator } from '@/lib/i18n';
-import type { FieldComponent } from '@/types';
+import type { FormField } from '@/types';
 
 type Props = {
     conflicts: FieldConflict[];
@@ -100,7 +100,7 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss }: Props) {
 }
 
 /** A field's value as text: an option's label, yes or no, or the value itself. */
-function display(field: FieldComponent, value: FormDataConvertible, t: Translator): string {
+function display(field: FormField, value: FormDataConvertible, t: Translator): string {
     if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) {
         return t('values.empty');
     }

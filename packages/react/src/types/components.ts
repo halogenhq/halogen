@@ -1,4 +1,4 @@
-import type { BuiltinComponent, Component } from './schema.gen';
+import type { BuiltinComponent, Component, CustomEntry, CustomField } from './schema.gen';
 
 /**
  * Any component a form holds: a built-in, or one that no built-in renders, such as a plugin's, whose props are
@@ -94,3 +94,16 @@ export function isEntry(component: BuiltinComponent): component is EntryComponen
 export function isContent(component: BuiltinComponent): component is ContentComponent {
     return component.component === 'Callout';
 }
+
+/** A field that a component of the host's asset module renders (`halogen::custom::CustomField`). */
+export function isCustomField(component: AnyComponent): component is CustomField {
+    return !isBuiltin(component) && component.custom === 'field';
+}
+
+/** An entry that a component of the host's asset module renders (`halogen::custom::CustomEntry`). */
+export function isCustomEntry(component: AnyComponent): component is CustomEntry {
+    return !isBuiltin(component) && component.custom === 'entry';
+}
+
+/** A field of a form, which writes the column `name`: a built-in, or one that the host renders. */
+export type FormField = FieldComponent | CustomField;

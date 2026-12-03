@@ -9,13 +9,14 @@ import { failed } from '@/lib/writes';
 import {
     isBuiltin,
     isContent,
+    isCustomField,
     isEntry,
     isLayout,
     type AnyComponent,
     type ColorPicker,
     type Conflict,
     type FieldBase,
-    type FieldComponent,
+    type FormField,
     type Operation,
     type ResourceRecord,
     type TextInput,
@@ -33,8 +34,8 @@ export type FormStore = {
     components: AnyComponent[];
     operation: Operation;
     record?: ResourceRecord;
-    /** The built-in fields the page shows, inside layouts or not. */
-    fields: FieldComponent[];
+    /** The fields the page shows, inside layouts or not: built-ins and the host's. */
+    fields: FormField[];
     values: FormStoreValues;
     /** What each field's conditions make of it. A disabled or read-only field submits nothing either (see `isLocked`). */
     states: Map<string, FieldState>;
@@ -84,7 +85,7 @@ export type FormStore = {
 export type FormEndpoint = { method: 'post' | 'patch'; url: string };
 
 /** A field that both this form and a save that overtook it changed: its value here, and theirs. */
-export type FieldConflict = { field: FieldComponent; mine: FormDataConvertible; theirs: FormDataConvertible };
+export type FieldConflict = { field: FormField; mine: FormDataConvertible; theirs: FormDataConvertible };
 
 type Submission = {
     method: 'post' | 'patch';
@@ -254,7 +255,7 @@ export function useFormStore(
  * that their record doesn't carry, such as a password, keeps this form's value.
  */
 export function mergeConflict(
-    fields: FieldComponent[],
+    fields: FormField[],
     base: FormStoreValues,
     mine: FormStoreValues,
     theirs: Record<string, unknown>,
@@ -285,7 +286,7 @@ function same(a: unknown, b: unknown) {
  * The fields' states over `values` on `operation`'s page, and the values the form submits with them: a field that is
  * locked there, or that conditions hide or disable, submits nothing, as the server ignores it.
  */
-export function resolveForm(fields: FieldComponent[], values: FormStoreValues, operation: Operation) {
+export function resolveForm(fields: FormField[], values: FormStoreValues, operation: Operation) {
     const locked = fields.filter((field) => isLocked(field, operation)).map(({ name }) => name);
     return resolveFields(fields, (excluded) => {
         const submitted = { ...values };
@@ -311,7 +312,7 @@ export function isLocked(field: FieldBase, operation: Operation) {
  * The fields that follow the field they derive their value from over `values`: those whose value is the one they
  * would derive, as a blank create form's are. Any other, such as a slug edited before, starts edited.
  */
-export function followers(fields: FieldComponent[], values: FormStoreValues): Set<string> {
+export function followers(fields: FormField[], values: FormStoreValues): Set<string> {
     return new Set(
         fields
             .filter(
@@ -327,7 +328,7 @@ export function followers(fields: FieldComponent[], values: FormStoreValues): Se
 }
 
 /** The values the fields start with: the record's, or on the create page, the fields' defaults. */
-export function initialValues(fields: FieldComponent[], record?: ResourceRecord): FormStoreValues {
+export function initialValues(fields: FormField[], record?: ResourceRecord): FormStoreValues {
     return Object.fromEntries(
         fields.flatMap((component) => {
             const value = initialValue(component, record ? record[component.name] : component.default);
@@ -338,10 +339,12 @@ export function initialValues(fields: FieldComponent[], record?: ResourceRecord)
 
 /**
  * The value a field starts with, as it submits it: a switch is a boolean, a number input a number, a multiple select
- * a list, and no value `null`. A password starts empty, and a `Hidden` field without a value submits nothing.
+ * a list, and no value `null`. A password starts empty, and a `Hidden` field without a value submits nothing. A host's
+ * field starts from its JSON as it is, which its component reads.
  */
-export function initialValue(component: FieldComponent, value: unknown): FormDataConvertible | undefined {
+export function initialValue(component: FormField, value: unknown): FormDataConvertible | undefined {
     const json = value as FormDataConvertible | undefined;
+    if (isCustomField(component)) return json ?? null;
     switch (component.component) {
         case 'TextInput':
             if (component.type === 'number') {
@@ -446,11 +449,12 @@ export function shownComponents(components: AnyComponent[], operation?: Operatio
 }
 
 /**
- * The built-in fields that `operation`'s page, or without one, every page, shows, inside layouts or not. Entries write
- * nothing, so they aren't. A repeater's item fields are its own, not the form's.
+ * The fields that `operation`'s page, or without one, every page, shows, inside layouts or not: built-ins and the
+ * host's. Entries write nothing, so they aren't. A repeater's item fields are its own, not the form's.
  */
-export function shownFields(components: AnyComponent[], operation?: Operation): FieldComponent[] {
+export function shownFields(components: AnyComponent[], operation?: Operation): FormField[] {
     return shownComponents(components, operation).flatMap((component) => {
+        if (isCustomField(component)) return [component];
         if (!isBuiltin(component) || isEntry(component) || isContent(component)) return [];
         return isLayout(component) ? shownFields(component.children, operation) : [component];
     });

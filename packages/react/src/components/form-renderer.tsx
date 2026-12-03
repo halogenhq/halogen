@@ -6,6 +6,7 @@ import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
 import * as colorPicker from '@/components/fields/color-picker';
 import * as dateTimePicker from '@/components/fields/date-time-picker';
+import { FieldHeading } from '@/components/fields/field-label';
 import * as fileUpload from '@/components/fields/file-upload';
 import * as grid from '@/components/fields/grid';
 import * as keyValue from '@/components/fields/key-value';
@@ -19,10 +20,12 @@ import * as textarea from '@/components/fields/textarea';
 import * as timePicker from '@/components/fields/time-picker';
 import * as toggle from '@/components/fields/toggle';
 import * as toggleButtons from '@/components/fields/toggle-buttons';
+import { HostComponent, UnknownComponent } from '@/components/host-component';
 import * as callout from '@/components/layouts/callout';
 import * as fieldset from '@/components/layouts/fieldset';
 import * as tabs from '@/components/layouts/tabs';
 import * as wizard from '@/components/layouts/wizard';
+import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { fieldState, type FieldState } from '@/lib/expr';
 import {
@@ -35,10 +38,12 @@ import {
     shownFields,
     type FormStore,
 } from '@/lib/form-store';
-import { useTranslator } from '@/lib/i18n';
+import type { CustomFieldProps } from '@/lib/registry';
 import {
     isBuiltin,
     isContent,
+    isCustomEntry,
+    isCustomField,
     isEntry,
     isLayout,
     type AnyComponent,
@@ -46,8 +51,10 @@ import {
     type BuiltinComponent,
     type ColumnSpan,
     type ContentComponent,
+    type CustomField,
     type FieldComponent,
     type FileUrls,
+    type FormField,
     type LayoutComponent,
     type Operation,
     type OptionLabels,
@@ -101,8 +108,9 @@ const MarkdownEditorField = lazy(() =>
  * fields' `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen` as the user edits it, without a request. A
  * conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
  * validate it. Layouts nest components in their `children`, whose fields the form submits as its own. Entries show
- * the record's value under their name, and submit nothing. The first field with `autofocus` takes the focus when the
- * page opens, and a submit that fails validation focuses the first invalid field.
+ * the record's value under their name, and submit nothing. The host's fields and entries render the components that its
+ * asset modules register. The first field with `autofocus` takes the focus when the page opens, and a submit that fails
+ * validation focuses the first invalid field.
  */
 export function FormRenderer({
     store,
@@ -149,6 +157,36 @@ function Items({
 }) {
     const { operation, states } = context.store;
     return shownComponents(components, operation).map((component, index) => {
+        if (isCustomField(component)) {
+            const state = states.get(component.name) ?? settled;
+            const span = grid.gridItem(columns, component, fallback);
+            return (
+                <div
+                    key={component.name}
+                    hidden={state.hidden}
+                    className={cn('min-w-0', span.className)}
+                    style={span.style}
+                >
+                    <HostField
+                        component={onPage(component, operation, state.required)}
+                        state={state}
+                        context={context}
+                    />
+                </div>
+            );
+        }
+        if (isCustomEntry(component)) {
+            const span = grid.gridItem(columns, component, fallback);
+            return (
+                <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
+                    <EntryView
+                        component={component}
+                        value={context.store.record?.[component.name]}
+                        url={context.entryUrls[component.name]}
+                    />
+                </div>
+            );
+        }
         if (!isBuiltin(component)) {
             return (
                 <div key={index} className="col-span-full">
@@ -302,28 +340,9 @@ function BuiltinField({
     context: Context;
 }) {
     const { store, resourceUrl, optionLabels, recordKey, files } = context;
-    const { name, helperText, hint, hintIcon } = component;
-    const error = store.errors[name];
-    const id = (context.idPrefix ?? '') + name;
+    const { name } = component;
     // A text input shows a read-only value as it is, and any other control, which has no read-only state, disabled.
-    const readOnly = !!component.readOnly && !showsReadOnly(component);
-    const props = {
-        value: store.values[name],
-        onChange: (value: Parameters<FormStore['setValue']>[1]) => store.setValue(name, value),
-        id,
-        ariaDescribedBy:
-            [helperText && descriptionId(id), (hint || hintIcon) && hintId(id), error && errorId(id)]
-                .filter(Boolean)
-                .join(' ') || undefined,
-        error,
-        // The View page shows the form read-only.
-        disabled:
-            store.operation === 'view' ||
-            state.hidden ||
-            state.disabled ||
-            isDisabled(component, store.operation) ||
-            readOnly,
-    };
+    const props = controlProps(component, state, context, !showsReadOnly(component));
     switch (component.component) {
         case 'TextInput':
             return <textInput.TextInputField component={component} {...props} />;
@@ -413,6 +432,53 @@ function BuiltinField({
     }
 }
 
+/**
+ * A host's field: the control that its asset module registers, with the props of a built-in's, inside the field's
+ * label, helper text and error. A control has no read-only state of its own, so a read-only field shows it disabled.
+ */
+function HostField({ component, state, context }: { component: CustomField; state: FieldState; context: Context }) {
+    const props: CustomFieldProps = { component, ...controlProps(component, state, context, true) };
+    return (
+        <Field data-invalid={!!props.error}>
+            <FieldHeading component={component} id={props.id} />
+            <HostComponent name={component.component} props={props} fallback={<ControlPlaceholder />} />
+            {component.helperText && (
+                <FieldDescription id={descriptionId(props.id)}>{component.helperText}</FieldDescription>
+            )}
+            <FieldError id={errorId(props.id)}>{props.error}</FieldError>
+        </Field>
+    );
+}
+
+/**
+ * What a field's control renders with, but its schema: its value in the store and the `onChange` that writes it, its
+ * id, the ids that describe it, its error, and whether it is disabled, which a read-only field is too when its control
+ * `disablesReadOnly`.
+ */
+function controlProps(component: FormField, state: FieldState, context: Context, disablesReadOnly: boolean) {
+    const { store } = context;
+    const { name, helperText, hint, hintIcon } = component;
+    const error = store.errors[name];
+    const id = (context.idPrefix ?? '') + name;
+    return {
+        value: store.values[name],
+        onChange: (value: Parameters<FormStore['setValue']>[1]) => store.setValue(name, value),
+        id,
+        ariaDescribedBy:
+            [helperText && descriptionId(id), (hint || hintIcon) && hintId(id), error && errorId(id)]
+                .filter(Boolean)
+                .join(' ') || undefined,
+        error,
+        // The View page shows the form read-only.
+        disabled:
+            store.operation === 'view' ||
+            state.hidden ||
+            state.disabled ||
+            isDisabled(component, store.operation) ||
+            (!!component.readOnly && disablesReadOnly),
+    };
+}
+
 /** Whether the conditions of a layout or a callout hide it over the values that the form submits. */
 function isHiddenByConditions(component: LayoutComponent | ContentComponent, values: FormStore['submitted']) {
     return 'visibleWhen' in component || 'hiddenWhen' in component ? fieldState(component, values).hidden : false;
@@ -451,24 +517,19 @@ function useAutofocus(name: string | undefined) {
 }
 
 /** The built-in as `operation`'s page shows it: `required` there when `requiredOn` names the page or `requiredWhen` holds. */
-function onPage<C extends FieldComponent>(component: C, operation: Operation, requiredWhen: boolean): C {
+function onPage<C extends FormField>(component: C, operation: Operation, requiredWhen: boolean): C {
     const required = component.required || (component.requiredOn ?? []).includes(operation) || requiredWhen;
     return required === component.required ? component : { ...component, required };
+}
+
+/** Holds a host's control's place while its chunk loads. */
+function ControlPlaceholder() {
+    return <div aria-hidden="true" className="h-9 animate-pulse rounded-md border border-input bg-muted/40" />;
 }
 
 /** Holds an editor's place while its chunk loads, as tall as the editor starts. */
 function EditorPlaceholder() {
     return <div aria-hidden="true" className="h-56 animate-pulse rounded-lg border border-input bg-muted/40" />;
-}
-
-/** A component that no built-in renders, such as a plugin's that isn't registered. */
-export function UnknownComponent({ name }: { name: string }) {
-    const t = useTranslator();
-    return (
-        <div role="alert" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-            {t('forms.unknown_component')} <code className="font-mono text-foreground">{name}</code>
-        </div>
-    );
 }
 
 function unreachable(component: never): never {

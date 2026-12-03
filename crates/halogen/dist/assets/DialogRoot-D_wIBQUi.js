@@ -1,0 +1,1 @@
+import{Xt as e}from"./useRender-CKvGx9WN.js";import{f as t}from"./live-region-C1S8kFfc.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};
