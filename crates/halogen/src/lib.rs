@@ -4,6 +4,7 @@ pub mod action;
 mod branding;
 mod console;
 pub mod custom;
+mod dashboard;
 mod database_notifications;
 pub mod entries;
 pub mod events;
@@ -22,9 +23,11 @@ mod resource_url;
 mod routes;
 pub mod table;
 pub mod testing;
+pub mod widgets;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
 pub use branding::{Colors, ThemeColor};
+pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
     Action, Blocks, HasLabel, HasOptions, Input, database_notification, page, relation_manager, resource,

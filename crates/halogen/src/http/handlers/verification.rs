@@ -71,7 +71,7 @@ where
     for<'a> &'a U: Into<Address>,
 {
     if user.has_verified_email() {
-        return Ok(Redirect::intended(dashboard::show, ()).into_response());
+        return Ok(Redirect::intended(dashboard::show::<U>, ()).into_response());
     }
     if session.pull::<bool>(SEND_LINK).unwrap_or_default() {
         verification.send_link(&user).await?;
@@ -98,7 +98,7 @@ where
     for<'a> &'a U: Into<Address>,
 {
     if user.has_verified_email() {
-        return Ok(Redirect::intended(dashboard::show, ()));
+        return Ok(Redirect::intended(dashboard::show::<U>, ()));
     }
     let id = serde_json::to_value(user.auth_id())?;
     throttle(

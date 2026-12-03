@@ -67,7 +67,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             });
 
             route.middleware(authenticate.with(verified)).group(|route| {
-                route.get("/", dashboard::show);
+                route.get("/", dashboard::show::<U>);
                 route.post("/uploads", uploads::store::<U>);
                 if has_profile {
                     route.put("/password", passwords::update::<U>);

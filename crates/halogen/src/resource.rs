@@ -19,6 +19,7 @@ use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::{self, Icon};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
+use crate::widgets::WidgetConfiguration;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
@@ -229,6 +230,18 @@ pub trait Resource<U>: Send + Sync {
 
     /// The relation managers of the edit and View pages, in the order of their tabs.
     fn relation_managers(&self) -> &[RelationManager<U>];
+
+    /// The widgets above the list and the records' edit and View pages, which read the list's table
+    /// query or the record's key from their context. None by default.
+    fn header_widgets(&self) -> &[WidgetConfiguration<U>] {
+        &[]
+    }
+
+    /// The widgets below the list and the records' edit and View pages, as
+    /// [`header_widgets`](Self::header_widgets) are above them. None by default.
+    fn footer_widgets(&self) -> &[WidgetConfiguration<U>] {
+        &[]
+    }
 
     /// The record whose route key is `key`, as the owner of the relation managers of `page`: one of
     /// the user's query scope, which the policy lets them `update` on the edit page and `view` on the

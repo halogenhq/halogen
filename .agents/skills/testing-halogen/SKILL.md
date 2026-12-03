@@ -52,6 +52,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
    - `rich-editor.mjs` covers the meetup form's rich editor: toolbar formatting and its arrow keys, a link, an image that uploads before the save and shows again through its signed URL, after `migrate:fresh --seed`. It creates a meetup.
    - `custom-components.mjs` covers the host registry: the Reports page of the demo's asset module, which renders inside the persistent layout with no document swap and the sidebar left mounted, and the meetup form's map picker, which gets its typed props and round-trips its value, after `migrate:fresh --seed`. It creates a meetup.
    - `auth-pages.mjs` covers the auth pages: the reset link, which works once, the verification prompt and its link back to the page the user asked for, the profile's password form, and a new email that waits on the prompt, with axe on each auth page, after `migrate:fresh --seed`. The server runs with `QUEUE_CONNECTION=sync`, `APP_URL` set to its own URL and its stderr in `SERVER_LOG`, where the `log` mailer writes the links. It creates a user.
+   - `dashboard.mjs` covers the dashboard: its widgets loading after the page, the activity chart with its table of values, the latest posts' table, an invalid filter and Reset, and axe in light and dark mode, after `migrate:fresh --seed`. It saves nothing.
 
    Run one with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/<name>.mjs`.
 6. Stop only the server you started.

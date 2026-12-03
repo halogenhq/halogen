@@ -196,6 +196,82 @@ hasSubmit?: boolean,
 headerActions?: Array<ActionItem>, };
 
 /**
+ * The panel's dashboard: its widgets, and the form of the filters that they read, which the
+ * query string carries as `filters[name]`.
+ */
+export type Dashboard = { v: 1, title: string,
+/**
+ * The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
+ */
+columns: Breakpoints<number>,
+/**
+ * The form of the dashboard's filters, when it has any.
+ */
+filters?: Form | null, widgets: Array<Widget>, };
+
+/**
+ * A widget of the dashboard, or of the header or footer of a resource's page. Its data is the
+ * page prop `widget:{name}`, which loads right after the page, in a group of its own, unless the
+ * widget is eager.
+ */
+export type Widget = { name: string,
+/**
+ * The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`, or the
+ * name that the host's asset module registers a custom widget under.
+ */
+component: string, heading?: string | null, description?: string | null,
+/**
+ * How many of the page's widget columns it spans, one unless set.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * How often its data reloads, in milliseconds.
+ */
+pollingInterval?: number | null,
+/**
+ * Whether its data comes with the page rather than right after it.
+ */
+eager?: boolean, };
+
+/**
+ * The data of a `StatsOverviewWidget`.
+ */
+export type StatsOverview = { stats: Array<Stat>, };
+
+/**
+ * One labelled figure of a stats overview.
+ */
+export type Stat = { label: string,
+/**
+ * A number, which the renderer formats in the page's locale, or text shown as it is.
+ */
+value: number | string | null, description?: string | null, descriptionIcon?: Icon | null, color?: Color | null,
+/**
+ * The points of a sparkline under the figure.
+ */
+chart?: Array<number>, };
+
+/**
+ * The data of a `ChartWidget`: a value of each dataset per label. A pie or doughnut chart shows
+ * its first dataset, a slice per label.
+ */
+export type Chart = { type: ChartType, labels: Array<string>, datasets: Array<ChartDataset>, };
+
+/**
+ * The kind of a `ChartWidget`'s chart.
+ */
+export type ChartType = "line" | "bar" | "area" | "pie" | "doughnut";
+
+/**
+ * A series of a chart, with a value per label.
+ */
+export type ChartDataset = { label: string, data: Array<number>,
+/**
+ * Its color, or the next of the theme's chart colors.
+ */
+color?: Color | null, };
+
+/**
  * The create and edit form of a resource.
  */
 export type Form = {

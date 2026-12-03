@@ -175,6 +175,11 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// user, runs it inside the write's transaction when the panel has one, and dispatches
 /// `halogen::events::ActionRan` with the changes to the form's columns.
 ///
+/// Optional `fn header_widgets(widgets: Widgets<User>) -> Widgets<User>` and `fn footer_widgets`
+/// list the widgets above and below the list and the records' edit and View pages, as
+/// `widgets.add::<PostsOverview>()`, where `PostsOverview` implements `halogen::widgets::Widget`.
+/// A widget reads the list's table query or the record's key from its `Context`.
+///
 /// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules` adds rules to those of the
 /// form's fields. `user` is the acting user, and `record` the record being edited, or `None` on
 /// create. The policy sees the record as it was before the write, so check the values a user may

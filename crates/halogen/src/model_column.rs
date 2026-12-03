@@ -60,6 +60,112 @@ macro_rules! columns {
             impl $crate::HasQuery for $model {
                 type Query = ::laravel::db::Builder<$model>;
             }
+
+            impl $crate::widgets::Aggregates for $model {
+                fn query() -> ::laravel::db::Builder<$model> {
+                    <$model>::query()
+                }
+
+                fn aggregate(
+                    query: ::laravel::db::Builder<$model>,
+                    aggregate: $crate::widgets::Aggregate,
+                ) -> $crate::BoxFuture<'static, $crate::json::Value> {
+                    use $crate::widgets::Function;
+                    let table = <$model as ::laravel::model::Model>::META.table;
+                    let column = ::laravel::db::col(::std::format!("{table}.{}", aggregate.column));
+                    ::std::boxed::Box::pin(async move {
+                        let value = match (aggregate.function, aggregate.integer) {
+                            (Function::Count, _) => $crate::json::to_value(query.count().await?),
+                            (Function::Avg, _) => $crate::json::to_value(query.avg(column).await?),
+                            (Function::Sum, true) => $crate::json::to_value(query.sum::<i64>(column).await?),
+                            (Function::Sum, false) => $crate::json::to_value(query.sum::<f64>(column).await?),
+                            (Function::Min, true) => $crate::json::to_value(query.min::<i64>(column).await?),
+                            (Function::Min, false) => $crate::json::to_value(query.min::<f64>(column).await?),
+                            (Function::Max, true) => $crate::json::to_value(query.max::<i64>(column).await?),
+                            (Function::Max, false) => $crate::json::to_value(query.max::<f64>(column).await?),
+                        };
+                        ::core::result::Result::Ok(value?)
+                    })
+                }
+
+                fn trend(
+                    query: ::laravel::db::Builder<$model>,
+                    aggregate: $crate::widgets::Aggregate,
+                    date: &'static str,
+                    interval: $crate::widgets::Interval,
+                    from: ::laravel::time::civil::Date,
+                    to: ::laravel::time::civil::Date,
+                ) -> $crate::BoxFuture<'static, ::std::vec::Vec<(::laravel::time::civil::Date, f64)>> {
+                    use ::laravel::db::{Builder, Decode, Expr, col};
+                    use ::laravel::time::civil::Date;
+                    use $crate::widgets::{Function, Interval};
+
+                    // Each bucket by its first day, from the calendar date, or its year and month,
+                    // which `Expr::date`, `year` and `month` read alike on every driver.
+                    async fn buckets<T: Decode + ::core::marker::Send + 'static>(
+                        query: Builder,
+                        interval: Interval,
+                        date: Expr,
+                        value: Expr,
+                        number: fn(T) -> f64,
+                    ) -> ::laravel::Result<::std::vec::Vec<(Date, f64)>> {
+                        let value = value.alias("aggregate");
+                        let rows: ::std::vec::Vec<(Date, ::core::option::Option<T>)> = match interval {
+                            Interval::Day => {
+                                let day = date.date();
+                                query.select((day.clone().alias("bucket"), value)).group_by([day]).get().await?
+                            }
+                            Interval::Month => {
+                                let (year, month) = (date.clone().year(), date.month());
+                                let rows: ::std::vec::Vec<(i64, i64, ::core::option::Option<T>)> = query
+                                    .select((year.clone().alias("year"), month.clone().alias("month"), value))
+                                    .group_by([year, month])
+                                    .get()
+                                    .await?;
+                                rows.into_iter()
+                                    .map(|(year, month, value)| {
+                                        ::core::result::Result::Ok((Date::new(year.try_into()?, month.try_into()?, 1)?, value))
+                                    })
+                                    .collect::<::laravel::Result<::std::vec::Vec<_>>>()?
+                            }
+                            Interval::Year => {
+                                let year = date.year();
+                                let rows: ::std::vec::Vec<(i64, ::core::option::Option<T>)> =
+                                    query.select((year.clone().alias("year"), value)).group_by([year]).get().await?;
+                                rows.into_iter()
+                                    .map(|(year, value)| ::core::result::Result::Ok((Date::new(year.try_into()?, 1, 1)?, value)))
+                                    .collect::<::laravel::Result<::std::vec::Vec<_>>>()?
+                            }
+                        };
+                        ::core::result::Result::Ok(
+                            rows.into_iter().map(|(bucket, value)| (bucket, value.map_or(0.0, number))).collect(),
+                        )
+                    }
+
+                    let table = <$model as ::laravel::model::Model>::META.table;
+                    let date = col(::std::format!("{table}.{date}"));
+                    let column = col(::std::format!("{table}.{}", aggregate.column));
+                    let value = match aggregate.function {
+                        Function::Count => col("*").count(),
+                        Function::Sum => column.sum(),
+                        Function::Avg => column.avg(),
+                        Function::Min => column.min(),
+                        Function::Max => column.max(),
+                    };
+                    let query = query
+                        .unordered()
+                        .filter(date.clone().date().ge(from))
+                        .filter(date.clone().date().le(to))
+                        .select_column(date.clone());
+                    ::std::boxed::Box::pin(async move {
+                        if aggregate.function != Function::Avg && aggregate.integer {
+                            buckets::<i64>(query, interval, date, value, |value| value as f64).await
+                        } else {
+                            buckets::<f64>(query, interval, date, value, |value| value).await
+                        }
+                    })
+                }
+            }
         )+
     };
 }

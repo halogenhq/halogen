@@ -254,5 +254,15 @@
     "bulk_actions.ran": ":label: done for :count.",
     "bulk_actions.ran_and_skipped": ":label: done for :count, skipped :skipped.",
     "bulk_actions.deleted": "Deleted :deleted.",
-    "bulk_actions.deleted_and_skipped": "Deleted :deleted, skipped :skipped."
+    "bulk_actions.deleted_and_skipped": "Deleted :deleted, skipped :skipped.",
+
+    "widgets.loading": "Loading :heading",
+    "widgets.failed": "This widget could not be loaded.",
+    "widgets.retry": "Try again",
+    "widgets.empty": "No data to show.",
+    "widgets.chart.data": "Show the data",
+    "widgets.chart.label": "Label",
+    "widgets.filters.label": "Filters",
+    "widgets.filters.apply": "Apply",
+    "widgets.filters.reset": "Reset"
 }
