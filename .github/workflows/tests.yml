@@ -77,3 +77,37 @@ jobs:
         # (0.0.1 there only reserves the names). Publish them in this order.
         run: cargo package -p halogen-schema -p halogen-macros -p halogen --locked
         if: matrix.laravel == 'latest'
+
+  # The stats and trends that widgets compute run in the host's database, so the demo's aggregate
+  # tests also run on MySQL and SQLite, which must bucket dates and add up columns as Postgres does.
+  aggregates:
+    name: aggregates (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: mysql
+            url: mysql://root:password@127.0.0.1:3306/halogen_demo
+          - database: sqlite
+            url: sqlite:///tmp/halogen_demo.sqlite?mode=rwc
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: halogen_demo
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -ppassword"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: ${{ matrix.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup default stable
+      - name: Run the demo's aggregate tests against ${{ matrix.database }}
+        run: cargo test -p halogen-demo --features laravel-rust/database-${{ matrix.database }} --test admin_dashboard on_every_database
