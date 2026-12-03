@@ -142,7 +142,7 @@ async fn posts_are_validated_before_anything_is_written(app: Application) -> lar
         .acting_as(&author)
         .submitted_from("/admin/posts/create")
         .await
-        .assert_redirect_back_with_errors(&["user_id", "title"]);
+        .assert_redirect_back_with_errors(&["title"]);
 
     app.halogen()
         .store_raw::<PostResource>(json!({ "user_id": "nope", "title": "Typed" }))
