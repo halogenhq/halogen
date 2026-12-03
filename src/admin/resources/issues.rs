@@ -85,7 +85,11 @@ impl IssueResource {
                         Callout::new("Issues go out on Hanoi time")
                             .description("The send time is Asia/Ho_Chi_Minh, whatever your browser's time zone.")
                             .status(Status::Warning),
-                        ToggleButtons::new(Issue::track_opens).boolean().label("Track opens"),
+                        ToggleButtons::new(Issue::track_opens)
+                            .boolean()
+                            .label("Track opens")
+                            .required()
+                            .default(false),
                         // An issue is sent by the mailing, never by hand.
                         Select::new(Issue::status)
                             .options([(IssueStatus::Draft, "Draft"), (IssueStatus::Scheduled, "Scheduled")])

@@ -94,6 +94,7 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
         .equals("resource.form.components.0.children.2.children.0.status", "warning")
         .missing("resource.table.createAnother");
     assert_eq!(create.form_field("track_opens")["component"], json!("ToggleButtons"));
+    assert_eq!(create.form_field("track_opens")["default"], json!(false));
     assert_eq!(create.form_field("send_at")["timezone"], json!("Asia/Ho_Chi_Minh"));
 
     // An issue keeps its number.
@@ -136,6 +137,15 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
     assert_invalid(
         &step(store(scheduled.clone()), &editor, "number,subject,status,send_at").await,
         &["send_at"],
+    );
+    // Tracking is a yes or a no, which the page starts at no.
+    let mut untracked = scheduled.clone();
+    untracked["track_opens"] = Value::Null;
+    let response = step(store(untracked), &editor, "track_opens").await;
+    assert_invalid(&response, &["track_opens"]);
+    assert_eq!(
+        response.json()["errors"]["track_opens"],
+        json!(["The track opens field is required."])
     );
     // A send time that no timestamp decodes from fills the field, but the save would refuse it.
     let mut someday = scheduled;
@@ -282,7 +292,7 @@ async fn the_builder_writes_its_blocks_in_order_and_the_edit_page_shows_them(app
     app.halogen()
         .update_raw::<IssueResource>(
             saved.id,
-            json!({ "subject": "Rust 1.92 lands", "status": "draft", "sections": [
+            json!({ "subject": "Rust 1.92 lands", "status": "draft", "track_opens": true, "sections": [
                 {
                     "type": "story",
                     "data": {
@@ -367,7 +377,7 @@ async fn the_editors_note_is_markdown_stored_as_written(app: Application) -> lar
         app.halogen()
             .update_raw::<IssueResource>(
                 saved.id,
-                json!({ "subject": "WebAssembly", "status": "draft", "intro": intro }),
+                json!({ "subject": "WebAssembly", "status": "draft", "track_opens": false, "intro": intro }),
             )
             .acting_as(&editor)
     };
@@ -407,7 +417,8 @@ async fn a_create_lands_on_the_issues_edit_page_and_a_save_stays_there(app: Appl
             second.id,
             FormData::new()
                 .set(Issue::subject, "Rust again")
-                .set(Issue::status, IssueStatus::Draft),
+                .set(Issue::status, IssueStatus::Draft)
+                .set(Issue::track_opens, false),
         )
         .acting_as(&editor)
         .follow_redirects()
@@ -430,7 +441,8 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
             sent.id,
             FormData::new()
                 .set(Issue::subject, "Changed")
-                .set(Issue::status, IssueStatus::Draft),
+                .set(Issue::status, IssueStatus::Draft)
+                .set(Issue::track_opens, false),
         )
         .acting_as(&editor)
         .from(&edit)
