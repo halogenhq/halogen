@@ -18,16 +18,20 @@ impl TagResource {
             TextInput::new(Tag::name).required().max_length(255).unique(),
             TextInput::new(Tag::handle)
                 .derive_from(Tag::name, Derive::Lowercase)
+                .prefix("#")
                 .required()
+                .max_length(255)
                 .alpha_num()
                 .unique(),
         ))
     }
 
+    /// Editors copy a handle to paste the hashtag into a social post.
     fn table(table: Table<Tag>) -> Table<Tag> {
         table.columns((
             TextColumn::new(Tag::name).sortable().searchable(),
-            TextColumn::new(Tag::handle).prefix("#"),
+            TextColumn::new(Tag::handle).prefix("#").copyable(),
+            TextColumn::count(Tag::posts).label("Posts").sortable(),
         ))
     }
 }

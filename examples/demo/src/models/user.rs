@@ -147,6 +147,11 @@ impl UserPolicy {
         }
     }
 
+    /// Decides what a staff member does at the magazine, which only admins do.
+    pub fn assign_role(user: &User) -> bool {
+        user.is_admin()
+    }
+
     /// Rotates a staff member's API token, such as a departing writer's.
     pub fn regenerate_api_token(user: &User, _record: &User) -> Access {
         match user.is_admin() {

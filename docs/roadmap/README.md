@@ -118,6 +118,14 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P41](phases/p41-operability-and-developer-kit.md) | Operability and developer kit: doctor, spans, snapshots, smoke tests | 1.x | P36, P18 | todo |
 | [P42](phases/p42-spa-speed-and-power-user-ux.md) | SPA speed and power-user UX: drafts, instant create, key bindings, command palette, column manager | 1.x | R4, P22, P23, P8, P24, P35 | todo |
 
+## Backlog
+
+What the demo needs that Halogen can't do yet, and that no phase owns. A gap that an existing phase owns goes into that phase's spec as a task instead. Each row names the place in the demo, so the phase that takes it lands it there. A phase that takes a row moves it into its spec and deletes it here. A gap in laravel-rust also gets an upstream ask below.
+
+| Gap | Place in the demo | Found in |
+|---|---|---|
+| A `FileUpload` on a schema page, which stores its file through the page rather than a resource: `Page::new` refuses one today (`crates/halogen/src/page.rs`) | The profile's `avatar` (`src/admin/profile.rs`), which staff change themselves; until then an editor sets it on the Staff form | P43 T43.2 |
+
 ## Upstream (laravel-rust)
 
 Issues and pull requests for the framework. Each one removes a workaround in Halogen. Before opening one, check that it doesn't already exist, then follow the repository's templates.

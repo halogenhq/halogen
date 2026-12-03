@@ -15,6 +15,8 @@ impl Action<CommentResource> for Approve {
         definition
             .icon(Icon::Check)
             .color(Color::Success)
+            .icon_button()
+            .tooltip("Show on the website")
             .visible(|comment| comment.status != CommentStatus::Approved)
     }
 

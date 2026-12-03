@@ -1,0 +1,329 @@
+//! The staff list: search, sort, filter and pages, what each role may do to each member, the
+//! columns only admins see, and the records it projects.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use app::admin::resources::StaffResource;
+use app::models::{Post, Role, User};
+use halogen::Status;
+use halogen::action::{DeleteAction, DeleteBulkAction};
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+
+use crate::support::{Masthead, staff};
+
+/// The names of the list's columns, as `user` receives them.
+fn columns(page: &AssertableHalogenPage) -> Vec<String> {
+    page.prop("resource.table.columns")
+        .and_then(Value::as_array)
+        .expect("the table's columns")
+        .iter()
+        .map(|column| column["name"].as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+/// The attributes of a projected record, sorted.
+fn attributes(record: Option<&Value>) -> Vec<String> {
+    let mut names: Vec<String> = record
+        .and_then(Value::as_object)
+        .expect("a record")
+        .keys()
+        .cloned()
+        .collect();
+    names.sort();
+    names
+}
+
+#[laravel::test]
+async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) -> laravel::Result<()> {
+    let admin = create!(User::factory().admin() { name: "Zelda", email: "zelda@example.com" }).await?;
+    let ann = create!(User::factory() { name: "Ann", email: "ann@example.com" }).await?;
+    create!(User::factory() { name: "Annie", email: "annie@example.com" }).await?;
+    let anna = create!(User::factory().unverified() { name: "Anna", email: "anna@example.com" }).await?;
+    // Between "Anna" and "Ann" by name, so that "Ann" is on the second page of ten.
+    for n in 0..9 {
+        create!(User::factory() { name: format!("Ann {n}"), email: format!("ann{n}@example.com") }).await?;
+    }
+
+    app.halogen()
+        .search("ann")
+        .sort("-name")
+        .query([("page", "1")])
+        .index::<StaffResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .resource("staff")
+        .equals("resource.modelLabel", "staff member")
+        .equals("resource.pluralModelLabel", "staff")
+        .assert_table_column_exists("email")
+        .assert_table_filter_exists("verified")
+        .assert_can_see_table_records([anna.id])
+        .assert_can_not_see_table_records([ann.id, admin.id])
+        .assert_count_table_records(12)
+        .equals("records.data.0.name", "Annie")
+        .equals("records.data.1.name", "Anna")
+        .missing("records.data.0.password")
+        .equals("query.descending", true)
+        .equals("canCreate", true);
+
+    app.halogen()
+        .search("ann")
+        .filter("verified", 0)
+        .index::<StaffResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([anna.id]);
+
+    // A column that the table doesn't sort by is ignored.
+    app.halogen()
+        .sort("password")
+        .index::<StaffResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .equals("records.data.0.name", "Zelda");
+    Ok(())
+}
+
+/// Counts the queries that count the staff from now on.
+fn staff_counts() -> Arc<AtomicUsize> {
+    let counts = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&counts);
+    laravel::db::listen(move |query| {
+        let sql = query.sql.to_lowercase();
+        if sql.starts_with("select count(") && sql.contains("\"users\"") {
+            seen.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+    counts
+}
+
+#[laravel::test]
+async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    User::factory().count(11).create().await?;
+    let counts = staff_counts();
+
+    app.halogen()
+        .query([("page", 999)])
+        .index::<StaffResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .equals("records.current_page", 2)
+        .equals("records.last_page", 2)
+        .equals("records.total", 12)
+        .equals("records.from", 11)
+        .has_count("records.data", 2)
+        .equals("resource.table.paginationPageOptions", json!([10, 25, 50, 100]))
+        .equals("resource.table.defaultPaginationPageOption", 10)
+        .equals("resource.table.maxSelectableRecords", 1000)
+        .missing("resource.table.selectCurrentPageOnly");
+    assert_eq!(counts.load(Ordering::SeqCst), 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    let writer = create!(User::factory().contributor() { name: "Freelancer" }).await?;
+    create!(Post::factory() { user: &writer, fee: 1_500_000, reading_time: 4 }).await?;
+    create!(Post::factory() { user: &writer, fee: 500_000, reading_time: 7 }).await?;
+
+    let page = app
+        .halogen()
+        .search("Freelancer")
+        .index::<StaffResource>()
+        .acting_as(&masthead.admin)
+        .await
+        .assert_halogen();
+    let shown = columns(&page);
+    assert_eq!(
+        shown,
+        [
+            "avatar",
+            "name",
+            "email",
+            "role",
+            "posts_count",
+            "posts_sum_fee",
+            "posts_avg_reading_time"
+        ]
+    );
+    page.equals("records.data.0.posts_count", 2)
+        .equals("records.data.0.posts_sum_fee", 2_000_000)
+        .equals("records.data.0.posts_avg_reading_time", 5.5)
+        .equals("records.data.0.role", "contributor")
+        .equals("resource.table.columns.0.circular", true)
+        .equals("resource.table.columns.0.decorative", true)
+        .equals("resource.table.columns.0.defaultUrl", "/avatars/default.svg")
+        .equals("resource.table.columns.5.numeric", json!({ "currency": "VND" }))
+        .equals(
+            "resource.table.columns.5.headerTooltip",
+            "What the magazine paid for their posts",
+        );
+
+    for member in [&masthead.editor, &masthead.viewer] {
+        let page = app
+            .halogen()
+            .search("Freelancer")
+            .index::<StaffResource>()
+            .acting_as(member)
+            .await
+            .assert_halogen();
+        assert!(!columns(&page).contains(&"posts_sum_fee".to_owned()));
+        page.missing("records.data.0.posts_sum_fee");
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    let colleague = staff(Role::Editor).await?;
+    let (admin, editor) = (&masthead.admin, &masthead.editor);
+
+    app.halogen()
+        .index::<StaffResource>()
+        .acting_as(editor)
+        .await
+        .assert_halogen()
+        .equals("canCreate", false)
+        .equals(&format!("can.{}", editor.id), ["view", "update"])
+        .equals(&format!("can.{}", colleague.id), ["view", "update"])
+        .equals(&format!("can.{}", admin.id), ["view"]);
+    app.halogen()
+        .index::<StaffResource>()
+        .acting_as(admin)
+        .await
+        .assert_halogen()
+        .equals("canCreate", true)
+        .equals(&format!("can.{}", admin.id), ["view", "update"])
+        .equals(&format!("can.{}", editor.id), ["view", "update", "delete"])
+        .equals("resource.table.toolbarActions.0.group.0.name", "delete")
+        .equals(&format!("bulkActions.{}", editor.id), ["delete"])
+        .missing(&format!("bulkActions.{}", admin.id));
+
+    // Writers reach only their own record; moderators have no staff list.
+    let author = &masthead.author;
+    app.halogen()
+        .index::<StaffResource>()
+        .acting_as(author)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([author.id]);
+    app.halogen()
+        .show::<StaffResource>(editor.id)
+        .acting_as(author)
+        .await
+        .assert_not_found();
+    app.halogen()
+        .index::<StaffResource>()
+        .acting_as(&masthead.moderator)
+        .await
+        .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
+async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let leaving = staff(Role::Author).await?;
+    let departed = staff(Role::Contributor).await?;
+
+    // The policy denies it, so the row doesn't offer it: a forced request is forbidden.
+    app.halogen()
+        .call_action::<StaffResource, DeleteAction>(admin.id, ())
+        .acting_as(&admin)
+        .from("/admin/staff")
+        .await
+        .assert_forbidden();
+    app.assert_database_has("users", json!({ "id": admin.id })).await;
+
+    let deleted = app
+        .halogen()
+        .call_action::<StaffResource, DeleteAction>(leaving.id, ())
+        .acting_as(&admin)
+        .await;
+    deleted.assert_redirect_to("/admin/staff");
+    app.halogen()
+        .index::<StaffResource>()
+        .acting_as(&admin)
+        .with_cookies_from(&deleted)
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Deleted.")
+        .assert_can_not_see_table_records([leaving.id]);
+    app.assert_database_missing("users", json!({ "id": leaving.id })).await;
+    app.halogen()
+        .call_action::<StaffResource, DeleteAction>(424242, ())
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+
+    app.halogen()
+        .call_bulk_action::<StaffResource, DeleteBulkAction>([departed.id, admin.id], ())
+        .acting_as(&admin)
+        .from("/admin/staff")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "Deleted 1, skipped 1.");
+    app.assert_database_missing("users", json!({ "id": departed.id })).await;
+    app.assert_database_has("users", json!({ "id": admin.id })).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn pages_receive_only_the_attributes_they_show(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let tess = create!(User::factory() { name: "Tess", email: "tess@example.com", api_token: "tok_secret" }).await?;
+
+    let index = app
+        .halogen()
+        .search("tess@example.com")
+        .index::<StaffResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    index
+        .has_count("records.data", 1)
+        .equals("records.data.0.email", "tess@example.com")
+        .missing("records.data.0.api_token")
+        .missing("records.data.0.remember_token");
+    assert_eq!(
+        attributes(index.prop("records.data.0")),
+        [
+            "avatar",
+            "email",
+            "id",
+            "name",
+            "posts_avg_reading_time",
+            "posts_count",
+            "posts_sum_fee",
+            "role"
+        ],
+        "the route key, the title and the table's columns"
+    );
+
+    let edit = app
+        .halogen()
+        .edit::<StaffResource>(tess.id)
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    edit.equals("record.name", "Tess").missing("record.api_token");
+    assert_eq!(
+        attributes(edit.prop("record")),
+        ["avatar", "bio", "categories", "email", "id", "name", "role", "version"],
+        "the form's fields, without the passwords, and the record's version"
+    );
+    Ok(())
+}

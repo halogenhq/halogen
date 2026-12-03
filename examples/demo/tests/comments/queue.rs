@@ -1,0 +1,230 @@
+//! The queue: its tabs and their counts, newest first, the exact-phrase search, the post and date
+//! filters, its empty state and polling, and the pending count in the sidebar.
+
+use app::admin::resources::CommentResource;
+use app::models::{Comment, CommentStatus, Role};
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+use crate::support::{draft, pending_comment, staff};
+
+#[laravel::test]
+async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let older = pending_comment(&post).await?;
+    let newer = pending_comment(&post).await?;
+    let approved = create!(Comment::factory() { post: &post, status: CommentStatus::Approved }).await?;
+    let spam = create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
+
+    let index = app.halogen().index::<CommentResource>().acting_as(&moderator).await;
+    let page = index
+        .assert_halogen()
+        .equals(
+            "resource.table.tabs",
+            json!([
+                { "name": "pending", "label": "Pending", "icon": "clock", "badgeCount": true },
+                { "name": "approved", "label": "Approved", "icon": "check" },
+                { "name": "spam", "label": "Spam", "icon": "shield-x", "badgeCount": true },
+            ]),
+        )
+        .equals(
+            "resource.table.defaultSort",
+            json!({ "column": "created_at", "descending": true }),
+        )
+        .equals("query.filters.tab", "pending")
+        .equals("records.data.0.id", newer.id)
+        .equals("records.data.1.id", older.id)
+        .assert_can_not_see_table_records([approved.id, spam.id])
+        .missing("tabCounts")
+        .clone();
+    // The counts load after the page, for the tabs that show one.
+    page.deferred("default", &["tabCounts"])
+        .load_deferred_props()
+        .await
+        .equals("tabCounts", json!({ "pending": 2, "spam": 1 }));
+
+    for (tab, id) in [("approved", approved.id), ("spam", spam.id)] {
+        app.halogen()
+            .query([("tab", tab)])
+            .index::<CommentResource>()
+            .acting_as(&moderator)
+            .await
+            .assert_halogen()
+            .equals("query.filters.tab", tab)
+            .assert_can_see_table_records([id])
+            .assert_count_table_records(1);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn moderators_search_for_an_exact_phrase(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let phrase = create!(Comment::factory() { post: &post, body: "Buy cheap watches at our shop" }).await?;
+    let words = create!(Comment::factory() { post: &post, body: "Watches are never cheap, sadly" }).await?;
+
+    app.halogen()
+        .search("cheap watches")
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([phrase.id])
+        .assert_can_not_see_table_records([words.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let author = staff(Role::Author).await?;
+    let rust = draft(&author, "Rust news").await?;
+    let go = draft(&staff(Role::Author).await?, "Go news").await?;
+    pending_comment(&rust).await?;
+
+    // The page carries no options: the filter loads them as the moderator types.
+    app.halogen()
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals("resource.table.filters.0.name", "post")
+        .equals("resource.table.filters.0.searchable", true)
+        .equals(
+            "resource.table.filters.0.relationship",
+            json!({ "name": "post", "titleAttribute": "title" }),
+        )
+        .missing("resource.table.filters.0.options");
+
+    let found = app
+        .halogen()
+        .search("Rust")
+        .filter_options::<CommentResource>("post")
+        .acting_as(&moderator)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(found, json!([{ "value": rust.id.to_string(), "label": "Rust news" }]));
+    // The chips label the chosen posts by key.
+    let chosen = app
+        .halogen()
+        .query([("values[]", go.id.to_string()), ("values[]", "0".to_owned())])
+        .filter_options::<CommentResource>("post")
+        .acting_as(&moderator)
+        .await
+        .json();
+    assert_eq!(chosen, json!([{ "value": go.id.to_string(), "label": "Go news" }]));
+
+    app.halogen()
+        .filter("post", go.id)
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(0);
+
+    // A writer's options keep to the posts they may see.
+    let own = app
+        .halogen()
+        .filter_options::<CommentResource>("post")
+        .acting_as(&author)
+        .await
+        .json();
+    assert_eq!(own, json!([{ "value": rust.id.to_string(), "label": "Rust news" }]));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_date_filter_keeps_the_comments_of_a_range_of_days(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let today = pending_comment(&post).await?;
+    let day = today.created_at.to_string()[..10].to_owned();
+
+    for (range, count) in [
+        (format!("{day}..{day}"), 1),
+        (format!("..{day}"), 1),
+        ("2000-01-01..2000-01-31".to_owned(), 0),
+    ] {
+        app.halogen()
+            .filter("created_at", &range)
+            .index::<CommentResource>()
+            .acting_as(&moderator)
+            .await
+            .assert_halogen()
+            .assert_count_table_records(count);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_empty_queue_says_so_and_the_list_polls(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+
+    app.halogen()
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals("resource.table.emptyStateHeading", "No comments yet")
+        .equals(
+            "resource.table.emptyStateDescription",
+            "Comments show here once a reader writes one.",
+        )
+        .equals("resource.table.emptyStateIcon", "message-square")
+        .equals("resource.table.pollingInterval", 30_000)
+        .equals("resource.table.maxSelectableRecords", 500)
+        .assert_count_table_records(0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn rows_link_nowhere_since_moderation_happens_in_their_actions(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let comment = pending_comment(&draft(&staff(Role::Author).await?, "Rust 2027").await?).await?;
+
+    app.halogen()
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals(&format!("recordUrls.{}", comment.id), serde_json::Value::Null)
+        .equals(&format!("can.{}", comment.id), json!(["view", "update", "delete"]));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_sidebar_counts_the_pending_comments(app: Application) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let pending = [pending_comment(&post).await?, pending_comment(&post).await?];
+    create!(Comment::factory() { post: &post, status: CommentStatus::Approved }).await?;
+
+    let dashboard = app.get("/admin").acting_as(&viewer).await;
+    dashboard
+        .assert_halogen()
+        .missing("navigationBadges")
+        .equals("panel.hasNavigationBadges", true)
+        .reload_only(&["navigationBadges"])
+        .await
+        .equals(
+            "navigationBadges",
+            json!({ "/admin/comments": { "label": "2", "color": "warning" } }),
+        );
+
+    // An empty queue has no badge.
+    for mut comment in pending {
+        comment.update().status(CommentStatus::Approved).await?;
+    }
+    app.get("/admin")
+        .acting_as(&viewer)
+        .await
+        .assert_halogen()
+        .reload_only(&["navigationBadges"])
+        .await
+        .equals("navigationBadges", json!({}));
+    Ok(())
+}

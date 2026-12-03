@@ -1,13 +1,21 @@
-use halogen::form::{Form, Operation, Select, TextInput};
+use halogen::action::{
+    ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction,
+};
+use halogen::entries::TextEntry;
+use halogen::form::{
+    CheckboxList, FileUpload, FileVisibility, Form, Operation, Select, Tab, Tabs, TextInput, Textarea,
+};
 use halogen::relation_manager::RelationManagers;
-use halogen::table::{Table, TextColumn};
+use halogen::table::{ImageColumn, Table, TernaryFilter, TextColumn};
 use halogen::{HasOptions, Icon};
 use laravel::db::Builder;
 
+use crate::admin::actions::RegenerateApiToken;
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
-use crate::models::{Role, User, UserPolicy};
+use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
 
-/// The magazine's staff, the users of the panel. Writers reach only their own record.
+/// The magazine's staff, the users of the panel. Writers reach only their own record, and a
+/// colleague's profile is the read-only form on the View page.
 #[halogen::resource(
     model = User,
     policy = UserPolicy,
@@ -25,27 +33,106 @@ impl StaffResource {
         query.when(user.role.is_writer(), |query| query.filter(User::id.eq(user.id)))
     }
 
+    /// A person's settings read down a list of tabs: who they are, how they log in, and the
+    /// sections they cover.
     fn form(form: Form<User>) -> Form<User> {
-        form.components((
-            TextInput::new(User::name).required().max_length(255),
-            TextInput::new(User::email).email().required().unique(),
-            Select::new(User::role).enum_options().required(),
-            TextInput::new(User::password)
-                .password()
-                .revealable()
-                .required_on(Operation::Create)
-                .min_length(8),
-        ))
+        form.components((Tabs::new()
+            .vertical()
+            .tab(
+                Tab::new("Profile").icon(Icon::User).schema((
+                    TextInput::new(User::name).required().max_length(255),
+                    TextInput::new(User::email).email().required().unique(),
+                    // Most new staff write; only admins decide otherwise.
+                    Select::new(User::role)
+                        .enum_options()
+                        .required()
+                        .default(Role::Author)
+                        .editable_by(UserPolicy::assign_role),
+                    Textarea::new(User::bio).rows(3).max_length(500),
+                    // The website shows the portrait too, so it has a public URL.
+                    FileUpload::new(User::avatar)
+                        .image()
+                        .disk("public")
+                        .directory("avatars")
+                        .visibility(FileVisibility::Public)
+                        .max_size_kb(1024),
+                    // Only the profile tells when the email was verified.
+                    TextEntry::new(User::email_verified_at)
+                        .label("Email verified")
+                        .placeholder("Not verified")
+                        .date_time()
+                        .visible_on(Operation::View),
+                )),
+            )
+            .tab(
+                Tab::new("Security").icon(Icon::KeyRound).schema((
+                    TextInput::new(User::password)
+                        .password()
+                        .revealable()
+                        .required_on(Operation::Create)
+                        .min_length(8)
+                        .confirmed(),
+                    TextInput::virtual_field("password_confirmation")
+                        .label("Confirm password")
+                        .password(),
+                )),
+            )
+            .tab(
+                Tab::new("Beats")
+                    .icon(Icon::Folder)
+                    .schema((CheckboxList::belongs_to_many(User::categories, Category::name)
+                        .label("Beats")
+                        .helper_text("The sections they cover.")
+                        .columns(2),)),
+            ),))
     }
 
+    /// Each member's portrait, role and output. Only admins see what the magazine paid them.
     fn table(table: Table<User>) -> Table<User> {
-        table.columns((
-            TextColumn::new(User::name).sortable().searchable(),
-            TextColumn::new(User::email).sortable().searchable(),
-            TextColumn::new(User::role).badge().labels(Role::options()),
-        ))
+        table
+            .columns((
+                // The name beside it says who.
+                ImageColumn::new(User::avatar)
+                    .decorative()
+                    .disk("public")
+                    .circular()
+                    .size(32)
+                    .default_url("/avatars/default.svg"),
+                TextColumn::new(User::name).sortable().searchable(),
+                TextColumn::new(User::email).sortable().searchable().toggleable(),
+                TextColumn::new(User::role).badge().labels(Role::options()),
+                TextColumn::count(User::posts).label("Posts").sortable(),
+                TextColumn::sum(User::posts, Post::fee)
+                    .label("Fees")
+                    .money("VND")
+                    .header_tooltip("What the magazine paid for their posts")
+                    .visible_when(PostPolicy::view_fee),
+                TextColumn::avg(User::posts, Post::reading_time)
+                    .label("Average reading time")
+                    .numeric(1)
+                    .suffix(" min")
+                    .toggleable(),
+            ))
+            .filters([TernaryFilter::new(User::email_verified_at)
+                .name("verified")
+                .label("Email verified")])
     }
 
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.group(
+            ActionGroup::new()
+                .add::<ViewAction>()
+                .add::<EditAction>()
+                .add::<RegenerateApiToken>()
+                .add::<DeleteAction>(),
+        )
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.group(BulkActionGroup::new().add::<DeleteBulkAction>())
+    }
+
+    /// A writer's posts and the posts they review, in tabs under the form; read-only on the View page.
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers.add::<PostsRelationManager>().add::<ReviewsRelationManager>()
     }
