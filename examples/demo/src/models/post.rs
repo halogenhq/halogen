@@ -49,6 +49,8 @@ pub struct Post {
     pub category_id: Option<i64>,
     /// A child of the post's category, among which the post form offers the category's.
     pub subcategory_id: Option<i64>,
+    /// The path of the post's cover image on the `local` disk, which the post form uploads.
+    pub cover: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

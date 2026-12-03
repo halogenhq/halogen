@@ -1,0 +1,28 @@
+error[E0277]: a file component can't take a column of type `bool`
+ --> tests/ui/file_upload_on_a_bool_column.rs:8:45
+  |
+8 |     let _ = Form::<Post>::new().components([FileUpload::new(Post::published)]);
+  |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column doesn't hold file paths
+  |
+  = help: the trait `FilePath` is not implemented for `bool`
+  = note: `FileUpload` and `ImageColumn` take a `String` or `Json<Vec<String>>` column of paths or URLs, or an `Option` of one
+help: the following other types implement trait `FilePath`
+ --> src/model_column.rs
+  |
+  | impl FilePath for String {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^ `String`
+  | impl FilePath for Option<String> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+  | impl FilePath for Json<Vec<String>> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<String>>`
+  | impl FilePath for Option<Json<Vec<String>>> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx_core::types::json::Json<Vec<String>>>`
+note: required by a bound in `halogen::form::FileUpload::<M, V>::new`
+ --> src/form/fields/file_upload.rs
+  |
+  | impl<M, V> FileUpload<M, V> {
+...
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         V: FilePath + FormValue,
+  |            ^^^^^^^^ required by this bound in `FileUpload::<M, V>::new`

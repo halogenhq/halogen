@@ -10,6 +10,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use sqlx::types::Json;
 
+use super::fields::file_upload::{StoredFiles, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
 use super::{Form, Operation};
 use crate::Resource;
@@ -38,12 +39,12 @@ pub trait FormValue: Send + 'static {
 }
 
 /// A column type that holds a list: a JSON column such as `Json<Vec<String>>`, or a `Vec`, or an
-/// `Option` of one. A multiple select and a checkbox list write it, `TextColumn::list` shows its items
-/// one per line and `ImageColumn::stacked` overlaps its images.
+/// `Option` of one. A multiple select, a checkbox list and a file upload of many files write it,
+/// `TextColumn::list` shows its items one per line and `ImageColumn::stacked` overlaps its images.
 #[diagnostic::on_unimplemented(
     message = "a list modifier can't take a column of type `{Self}`",
     label = "this column isn't a list",
-    note = "`Select::multiple`, `CheckboxList::new`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value"
+    note = "`Select::multiple`, `CheckboxList::new`, `FileUpload::reorderable`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value"
 )]
 pub trait List: FormValue {}
 
@@ -388,6 +389,23 @@ impl FormInput {
         decode(&mut copy);
         copy.finish()?;
         Precognition::stop()
+    }
+
+    /// Stores the uploads that the input's file fields submit for the resource `resource`, and puts
+    /// their paths in place of their tokens, so that the write takes the paths. `record` is the
+    /// record being edited as stored, whose paths its fields may keep. Any other value is a `422`:
+    /// a forged or stale token, one of another session or field, or a path the record doesn't hold
+    /// (see [`FileUpload`](crate::form::FileUpload)).
+    ///
+    /// The save commits the returned files once it is written, which deletes the uploads and the
+    /// files the record no longer holds, or discards them when it fails.
+    pub async fn store_files<M: 'static>(
+        &mut self,
+        form: &Form<M>,
+        resource: &str,
+        record: Option<&Value>,
+    ) -> laravel::Result<StoredFiles> {
+        store_files(form, resource, &mut self.values, record).await
     }
 
     /// The keys that the `#[belongs_to_many]` field `field` adds to those that `record`, the JSON of

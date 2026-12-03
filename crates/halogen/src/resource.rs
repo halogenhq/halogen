@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, BulkOutcome};
-use crate::form::FieldAccess;
+use crate::form::{Field, FieldAccess};
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::{self, Icon};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
@@ -56,6 +56,10 @@ pub trait Resource<U>: Send + Sync {
     /// the fields that `visible_to` hides from them, and with those that `editable_by` keeps them
     /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
     fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
+
+    /// The fields of the form, which the uploads of its file fields and the previews of their files
+    /// read.
+    fn form_fields(&self) -> Vec<&Field>;
 
     /// The table's record and bulk actions as `user` sees them, which the schema of every page
     /// carries: their modals without the fields that `visible_to` hides from the user, and with

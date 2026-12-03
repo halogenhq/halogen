@@ -6,3 +6,4 @@ pub mod field_options;
 pub mod filter_options;
 pub mod relation_managers;
 pub mod resources;
+pub mod uploads;

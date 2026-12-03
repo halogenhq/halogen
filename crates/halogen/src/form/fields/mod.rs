@@ -4,6 +4,7 @@ pub(super) mod checkbox;
 pub(super) mod checkbox_list;
 pub(super) mod color_picker;
 pub(super) mod date_time_picker;
+pub(super) mod file_upload;
 pub(super) mod hidden;
 pub(super) mod key_value;
 pub(super) mod radio;

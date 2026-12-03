@@ -10,6 +10,7 @@ use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, auth, bulk_action_runs, dashboard, field_options, filter_options, relation_managers, resources,
+    uploads,
 };
 use crate::http::middleware::{Authenticate, HandleInertiaRequests, RedirectIfAuthenticated, SetLocale};
 use crate::http::precognition::HandlePrecognitiveRequests;
@@ -46,6 +47,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             route.middleware(authenticate).group(|route| {
                 route.post("/logout", auth::logout::<U>);
                 route.get("/", dashboard::show);
+                route.post("/uploads", uploads::store::<U>);
                 route.get("/{resource}", resources::index::<U>);
                 route.get("/{resource}/create", resources::create::<U>);
                 route

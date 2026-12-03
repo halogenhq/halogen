@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use super::Operation;
 use super::expr::{FieldState, any_of, fields_read};
+use super::fields::file_upload::Upload;
 use super::fields::select::OptionsFrom;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
@@ -51,6 +52,7 @@ pub struct Field {
     editable_by: Option<FieldAbility>,
     options_from: Option<OptionsFrom>,
     relationship: Option<RecordOptions>,
+    upload: Option<Upload>,
     is_virtual: bool,
     unique_where: Option<UniqueWhere>,
 }
@@ -88,6 +90,7 @@ impl Field {
             editable_by: None,
             options_from: None,
             relationship: None,
+            upload: None,
             is_virtual: false,
             unique_where: None,
         }
@@ -450,6 +453,19 @@ impl Field {
 
     pub(crate) fn set_relationship(&mut self, options: RecordOptions) {
         self.relationship = Some(options);
+    }
+
+    /// What a file field uploads and where it stores the files.
+    pub(crate) fn upload(&self) -> Option<&Upload> {
+        self.upload.as_ref()
+    }
+
+    pub(crate) fn upload_mut(&mut self) -> Option<&mut Upload> {
+        self.upload.as_mut()
+    }
+
+    pub(crate) fn set_upload(&mut self, upload: Upload) {
+        self.upload = Some(upload);
     }
 }
 

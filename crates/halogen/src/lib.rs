@@ -23,7 +23,7 @@ pub use halogen_macros::{Action, HasLabel, HasOptions, Input, relation_manager, 
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
 pub use model_column::{
-    Boolean, DateTime, HasQuery, HasRelation, HasUniqueRule, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text,
+    Boolean, DateTime, FilePath, HasQuery, HasRelation, HasUniqueRule, ModelColumn, Numeric, Searchable, Ternary, Text,
     TextInputValue, TextList, TextMap, Time,
 };
 pub use notification::Notification;

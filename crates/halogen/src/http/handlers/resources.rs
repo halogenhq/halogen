@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use super::relation_managers::manager_props;
-use crate::form::FieldAccess;
+use crate::form::{FieldAccess, file_urls};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::resource::key_segment;
@@ -195,6 +195,7 @@ async fn record_page<U: PanelUser>(
     let (schema, access) = form_schema(&**resource, user).await?;
     hide_fields(&access, &mut record);
     let option_labels = option_labels(panel, user, &**resource, &schema, &record, operation).await?;
+    let file_urls = file_urls(resource.form_fields(), &record).await?;
     let (component, page) = match operation {
         Operation::View => ("Halogen/Resources/View", RecordPage::View),
         _ => ("Halogen/Resources/Edit", RecordPage::Edit),
@@ -205,6 +206,7 @@ async fn record_page<U: PanelUser>(
         .with("resource", schema_prop(&schema)?)
         .with("record", record)
         .with("optionLabels", option_labels)
+        .with("fileUrls", file_urls)
         .with("headerActions", header_actions)
         .with("actionStates", action_states)
         .with("relationManagers", tabs);
