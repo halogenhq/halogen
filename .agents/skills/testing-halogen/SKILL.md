@@ -47,6 +47,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
    - `locale.mjs` covers a Vietnamese browser: `<html lang dir>`, the Vietnamese pages and the demo's `vi` toast override, and a visit after switching to English, after `migrate:fresh --seed`. It creates an announcement, so run it after `table-defaults.mjs`.
    - `list-states.mjs` covers the Announcements tabs with their badge, the list query that the browser remembers across an edit, the Comments empty states, its post filter that searches the server with its chip, and a poll that keeps the selection, after `migrate:fresh --seed` and `examples/demo/e2e/list-states.sql`. It renames an announcement.
    - `relation-managers.mjs` covers the user edit page's Posts and Reviews tabs and the post edit page's Tags tab: tables that load as their tab shows or scrolls into view, a search under `posts[search]`, the create and edit modals, delete, associate, dissociate, attach and detach, and a link that opens a tab, after `migrate:fresh --seed`. It creates and deletes a post of the seeded user.
+   - `panel-shell.mjs` covers the dark first paint from the `appearance` cookie with JavaScript off and no inline script, the user menu's theme choice, the prompt before leaving a dirty form, and the toast of a save whose CSRF token expired, which keeps the form, after `migrate:fresh --seed`. It saves nothing.
 
    Run one with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/<name>.mjs`.
 6. Stop only the server you started.

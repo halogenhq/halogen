@@ -25,7 +25,15 @@ locale: string,
 /**
  * The sidebar: the links to the resources the current user can view, in groups.
  */
-navigation: Array<NavigationGroup>, };
+navigation: Array<NavigationGroup>,
+/**
+ * The links of the user menu that the current user may see.
+ */
+userMenuItems?: Array<MenuItem>,
+/**
+ * Whether leaving a form with unsaved changes asks first.
+ */
+unsavedChangesAlerts?: boolean, };
 
 /**
  * A group of the panel's sidebar. The items without a group form one group without a label.
@@ -63,6 +71,11 @@ export type NavigationBadge = { label: string,
  * The badge's color, `primary` when it has none.
  */
 color?: Color | null, };
+
+/**
+ * A link of the user menu, such as to the user's profile.
+ */
+export type MenuItem = { label: string, url: string, icon?: Icon | null, };
 
 /**
  * A lucide icon, by its kebab-case name.

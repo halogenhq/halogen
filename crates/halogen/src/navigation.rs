@@ -1,4 +1,5 @@
-//! The panel's sidebar: its groups, the resources' items and the panel's own, and their badges.
+//! The panel's sidebar, with its groups, the resources' items and the panel's own, and their badges,
+//! and the user menu's items.
 
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -140,7 +141,7 @@ impl<U> Clone for NavigationItem<U> {
 ///
 /// ```ignore
 /// async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
-///     let drafts = Post::query().where_eq(Post::status, Status::Draft).count().await?;
+///     let drafts = Post::query().filter(Post::published.eq(false)).count().await?;
 ///     Ok((drafts > 0).then(|| Badge::new(drafts).color(Color::Warning)))
 /// }
 /// ```
@@ -162,6 +163,94 @@ impl Badge {
         self.0.color = Some(color);
         self
     }
+}
+
+/// A link of the user menu, above its appearance choice, such as to the user's profile:
+///
+/// ```ignore
+/// Panel::new(AdminPolicy::view_panel).user_menu_items([
+///     MenuItem::new("Profile").url("/profile").icon(Icon::CircleUser),
+///     MenuItem::new("Billing").url("/billing").visible(AdminPolicy::view_billing),
+/// ])
+/// ```
+pub struct MenuItem<U> {
+    label: &'static str,
+    url: Option<&'static str>,
+    icon: Option<Icon>,
+    visible: Option<BoxAbility<U>>,
+}
+
+impl<U: PanelUser> MenuItem<U> {
+    /// An item that the panel needs a [`url`](Self::url) for.
+    pub fn new(label: &'static str) -> Self {
+        Self {
+            label,
+            url: None,
+            icon: None,
+            visible: None,
+        }
+    }
+
+    /// Where the item leads, such as `/profile` or another site's `https://` URL.
+    pub fn url(mut self, url: &'static str) -> Self {
+        self.url = Some(url);
+        self
+    }
+
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// Shows the item only to the users whom `ability`, a policy method without a record such as
+    /// `AdminPolicy::view_billing`, allows.
+    pub fn visible<F, M>(mut self, ability: F) -> Self
+    where
+        F: Ability<U, (), M> + 'static,
+        M: 'static,
+    {
+        self.visible = Some(BoxAbility::new(ability));
+        self
+    }
+
+    /// The item's URL, which the panel requires.
+    pub(crate) fn has_url(&self) -> bool {
+        self.url.is_some()
+    }
+}
+
+impl<U> Clone for MenuItem<U> {
+    fn clone(&self) -> Self {
+        Self {
+            label: self.label,
+            url: self.url,
+            icon: self.icon,
+            visible: self.visible.clone(),
+        }
+    }
+}
+
+/// The user menu's items that `user` may see.
+pub(crate) async fn user_menu<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Vec<schema::MenuItem>> {
+    let mut items = Vec::new();
+    for item in &panel.user_menu_items {
+        if is_visible(item.visible.as_ref(), user).await? {
+            items.push(schema::MenuItem {
+                label: item.label.into(),
+                url: item.url.unwrap_or_default().into(),
+                icon: item.icon,
+            });
+        }
+    }
+    Ok(items)
+}
+
+/// Whether `ability`, an item's visibility, allows `user`: an item without one shows to everyone.
+async fn is_visible<U: PanelUser>(ability: Option<&BoxAbility<U>>, user: &U) -> laravel::Result<bool> {
+    Ok(match ability {
+        Some(ability) => ability.check(user).await?.allowed(),
+        None => true,
+    })
 }
 
 /// An item of the sidebar before it joins its group.
@@ -196,9 +285,7 @@ pub(crate) async fn navigation<U: PanelUser>(
         }
     }
     for item in &panel.navigation_items {
-        if let Some(ability) = &item.visible
-            && !ability.check(user).await?.allowed()
-        {
+        if !is_visible(item.visible.as_ref(), user).await? {
             continue;
         }
         let url = item.url.unwrap_or_default();

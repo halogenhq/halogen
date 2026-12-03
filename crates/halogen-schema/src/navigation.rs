@@ -53,6 +53,17 @@ pub struct NavigationBadge {
     pub color: Option<Color>,
 }
 
+/// A link of the user menu, such as to the user's profile.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct MenuItem {
+    pub label: String,
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

@@ -4,6 +4,7 @@ import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore, type FormEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
@@ -45,6 +46,7 @@ export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUr
         ? { method: 'patch', url: recordUrl(base, resource, record) }
         : { method: 'post', url: base };
     const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record, endpoint);
+    useUnsavedChanges(store.isDirty);
     const invalidateCacheTags = resourceCacheTag(resource.slug);
 
     const submit = (

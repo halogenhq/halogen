@@ -6,13 +6,13 @@ use laravel::auth::{Ability, Authenticatable};
 use laravel::container::{Container, Registrar};
 use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
-use laravel::http::Request;
+use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::branding::{Branding, Colors};
 use crate::i18n::{self, Translator};
-use crate::navigation::{NavigationGroup, NavigationItem};
+use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, ActionItem};
 
@@ -30,6 +30,12 @@ pub struct Panel<U> {
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
+    pub(crate) user_menu_items: Vec<MenuItem<U>>,
+    pub(crate) user_name: Option<BoxUserName<U>>,
+    pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
+    pub(crate) unsaved_changes_alerts: bool,
+    pub(crate) middleware: MiddlewareGroup,
+    pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) locale: &'static str,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
@@ -37,6 +43,10 @@ pub struct Panel<U> {
 
 /// Picks a request's locale from the request and its logged-in user.
 pub(crate) type BoxLocaleResolver<U> = Arc<dyn Fn(&Request, Option<&U>) -> Option<String> + Send + Sync>;
+/// The name that the panel shows for a user.
+pub(crate) type BoxUserName<U> = Arc<dyn Fn(&U) -> String + Send + Sync>;
+/// The URL of a user's avatar, if they have one.
+pub(crate) type BoxUserAvatar<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
 
 impl<U: Authenticatable + Serialize> Panel<U> {
     /// Creates a panel that lets in the users the `access` policy method allows, such as
@@ -57,6 +67,12 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             resources: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
+            user_menu_items: Vec::new(),
+            user_name: None,
+            user_avatar: None,
+            unsaved_changes_alerts: false,
+            middleware: MiddlewareGroup::new(),
+            auth_middleware: MiddlewareGroup::new(),
             locale: i18n::FALLBACK,
             locale_resolver: None,
             translator: Arc::default(),
@@ -235,6 +251,63 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Adds links to the user menu, such as to the user's profile, above its appearance choice.
+    ///
+    /// # Panics
+    ///
+    /// When an item has no [`url`](MenuItem::url), so that the panel fails to boot.
+    pub fn user_menu_items(mut self, items: impl IntoIterator<Item = MenuItem<U>>) -> Self {
+        for item in items {
+            assert!(
+                item.has_url(),
+                "a user menu item has no URL: give it one, as in `MenuItem::new(\"Profile\").url(\"/profile\")`"
+            );
+            self.user_menu_items.push(item);
+        }
+        self
+    }
+
+    /// The name that the user menu shows for a user. It defaults to their `name` attribute, or else
+    /// their login.
+    pub fn user_name<F>(mut self, name: F) -> Self
+    where
+        F: Fn(&U) -> String + Send + Sync + 'static,
+    {
+        self.user_name = Some(Arc::new(name));
+        self
+    }
+
+    /// The URL of a user's avatar in the user menu, such as `|user: &User| user.avatar_url()`. It
+    /// defaults to their `avatar_url` attribute; a user without one shows their initials.
+    pub fn user_avatar<F>(mut self, avatar: F) -> Self
+    where
+        F: Fn(&U) -> Option<String> + Send + Sync + 'static,
+    {
+        self.user_avatar = Some(Arc::new(avatar));
+        self
+    }
+
+    /// Asks before leaving a form with unsaved changes, for a visit to another page as for closing
+    /// or reloading the tab.
+    pub fn unsaved_changes_alerts(mut self) -> Self {
+        self.unsaved_changes_alerts = true;
+        self
+    }
+
+    /// Adds middleware to every route of the panel, its login page included. It runs after
+    /// Halogen's own, inside the session, the locale, Inertia and the CSRF check.
+    pub fn middleware(mut self, middleware: impl IntoMiddleware) -> Self {
+        self.middleware.append(middleware);
+        self
+    }
+
+    /// Adds middleware to the routes of logged-in users, which runs after the panel lets the user
+    /// in.
+    pub fn auth_middleware(mut self, middleware: impl IntoMiddleware) -> Self {
+        self.auth_middleware.append(middleware);
+        self
+    }
+
     /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
         i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
@@ -360,6 +433,12 @@ impl<U> Clone for Panel<U> {
             resources: self.resources.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
+            user_menu_items: self.user_menu_items.clone(),
+            user_name: self.user_name.clone(),
+            user_avatar: self.user_avatar.clone(),
+            unsaved_changes_alerts: self.unsaved_changes_alerts,
+            middleware: self.middleware.clone(),
+            auth_middleware: self.auth_middleware.clone(),
             locale: self.locale,
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),

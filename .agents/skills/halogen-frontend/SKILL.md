@@ -9,7 +9,7 @@ description: Works on Halogen's React renderer in packages/react — Inertia v3 
 
 ## Stack and versions
 
-React 19, `@inertiajs/react` 3.x, Vite 8 (stock, not vite-plus), Tailwind 4, shadcn CLI `4.23.1` with the `base-nova` style on Base UI, `@tanstack/react-table` **exactly** `9.3.1`, lucide icons, sonner, next-themes. Node 24 (`.node-version`).
+React 19, `@inertiajs/react` 3.x, Vite 8 (stock, not vite-plus), Tailwind 4, shadcn CLI `4.23.1` with the `base-nova` style on Base UI, `@tanstack/react-table` **exactly** `9.3.1`, lucide icons, sonner. Node 24 (`.node-version`).
 
 - Don't add `@tanstack/react-store`/`@tanstack/store` directly. A second copy silently breaks table updates (TanStack issue #6677).
 - Don't enable the React Compiler. Several v9 issues are open against it.
@@ -17,7 +17,7 @@ React 19, `@inertiajs/react` 3.x, Vite 8 (stock, not vite-plus), Tailwind 4, sha
 ## Layout and naming
 
 ```
-src/app.tsx                 createInertiaApp + ThemeProvider + Base UI Tooltip.Provider + the Toaster, mounted on the first toast
+src/app.tsx                 createInertiaApp + Base UI Tooltip.Provider + the Toaster, mounted on the first toast; starts the theme (hooks/use-appearance.ts)
 src/pages/**                PascalCase, matching inertia::render("Halogen/<Path>")
 src/layouts/                app-layout.tsx, auth-layout.tsx
 src/components/             kebab-case (app-sidebar.tsx, data-table.tsx, form-renderer.tsx, …); fields/, columns/, filters/ hold one renderer per built-in; ui/ = shadcn (do not hand-edit beyond small fixes; keep only the parts something imports)
