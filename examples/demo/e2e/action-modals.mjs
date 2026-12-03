@@ -24,8 +24,6 @@ try {
     await logIn(page);
 
     await page.goto(`${base}/admin/posts/create`);
-    await page.getByRole('combobox', { name: 'Author' }).click();
-    await page.getByRole('option', { name: 'Linh Tran', exact: true }).click();
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.getByText('Created.').waitFor();

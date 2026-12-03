@@ -61,8 +61,6 @@ try {
     await prefetched;
     await page.mouse.move(600, 10);
 
-    await page.getByRole('combobox', { name: 'Author' }).click();
-    await page.getByRole('option', { name: 'Linh Tran', exact: true }).click();
     await page.getByLabel('Title', { exact: true }).fill(`Fresh from the cache ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.getByText('Created.').waitFor();

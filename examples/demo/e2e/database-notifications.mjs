@@ -50,8 +50,6 @@ const titles = [1, 2, 3].map((number) => `Notice ${number} of ${run}`);
 /** Writes a draft as the contributor. */
 async function writeDraft(page, title) {
     await page.goto(`${base}/admin/posts/create`);
-    await page.getByRole('combobox', { name: 'Author' }).click();
-    await page.getByRole('option', { name: 'Bao Le', exact: true }).click();
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: t('resources.form.create'), exact: true }).click();
     await page.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);

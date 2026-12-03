@@ -28,8 +28,6 @@ try {
     await logIn(page);
 
     await page.goto(`${base}/admin/posts/create`);
-    await page.getByRole('combobox', { name: 'Author' }).click();
-    await page.getByRole('option', { name: 'Linh Tran', exact: true }).click();
     await page.getByLabel('Title', { exact: true }).fill(title);
 
     // The title is the page's `h1`, so the toolbar offers headings from the second level.
