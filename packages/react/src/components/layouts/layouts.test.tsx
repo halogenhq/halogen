@@ -91,6 +91,15 @@ describe('TabsLayout', () => {
         fireEvent(screen.getByLabelText('Hint'), new Event('invalid', { bubbles: false }));
         expect(screen.getByRole('tab', { name: 'Recovery' }).getAttribute('aria-selected')).toBe('true');
     });
+
+    it('keeps the first tab open while the browser reports the later invalid controls', async () => {
+        render(<Form schema={tabs} overrides={{}} />);
+        fireEvent(screen.getByLabelText('Name'), new Event('invalid', { bubbles: false }));
+        // The browser runs microtasks between its reports of one validation.
+        await Promise.resolve();
+        fireEvent(screen.getByLabelText('Hint'), new Event('invalid', { bubbles: false }));
+        expect(screen.getByRole('tab', { name: 'Profile' }).getAttribute('aria-selected')).toBe('true');
+    });
 });
 
 describe('WizardLayout', () => {

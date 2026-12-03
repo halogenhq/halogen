@@ -32,11 +32,12 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
         const element = root.current;
         if (!element) return;
         // The browser reports every invalid control in turn, then focuses the first, so only the first one's tab opens.
+        // It runs microtasks between the reports, which are one task, so the next task ends the round.
         let reported = false;
         const reveal = (event: Event) => {
             if (reported) return;
             reported = true;
-            queueMicrotask(() => (reported = false));
+            setTimeout(() => (reported = false));
             const key = [...panels.current].find(([, panel]) => panel.contains(event.target as Node))?.[0];
             if (key !== undefined) flushSync(() => setOpen(key));
         };
