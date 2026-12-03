@@ -478,6 +478,9 @@ pub struct FormRecord {
     pub header_actions: Vec<schema::ActionItem>,
     /// What each of them is on the record, by name. The record doesn't show one without a state.
     pub action_states: BTreeMap<String, schema::RecordActionState>,
+    /// Whether the policy lets the user `view` the record, which the previews of its private files
+    /// require.
+    pub can_view: bool,
 }
 
 /// The record that [`Resource::store`] or [`Resource::update`] saved, which the pages redirect to.

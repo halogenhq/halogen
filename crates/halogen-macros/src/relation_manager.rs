@@ -784,6 +784,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 entry_urls,
                 header_actions: ::std::vec::Vec::new(),
                 action_states: ::std::collections::BTreeMap::new(),
+                can_view,
             })
         },
         can_view: quote!(

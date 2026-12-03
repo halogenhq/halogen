@@ -1258,12 +1258,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// is on the record for `user`. The record is projected, with its version and the
             /// states of the form's entries that `operation`'s page shows, or on the View page of a
             /// resource with an infolist, only its route key, its title and the states of the
-            /// infolist's entries outside lazy sections.
+            /// infolist's entries outside lazy sections. The user may `view` the record when `can_view`.
             async fn form_record(
                 resource: &#resource,
                 user: &#user,
                 model: &ResourceModel,
                 operation: ::halogen::form::Operation,
+                can_view: bool,
             ) -> ::laravel::Result<::halogen::FormRecord> {
                 let attributes = match to_json(model)? {
                     Value::Object(attributes) => attributes,
@@ -1873,7 +1874,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         if let ::core::option::Option::Some(infolist) = &self.infolist {
                             load_entry_relations(&mut model, infolist, ::core::option::Option::None).await?;
                         }
-                        form_record(self, user, &model, ::halogen::form::Operation::View).await
+                        form_record(self, user, &model, ::halogen::form::Operation::View, true).await
                     })
                 }
 
@@ -1907,7 +1908,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let scope = self.current_scope();
                         let model = find(user, key, scope).await?;
                         allows(scope, user, &model, ::halogen::RecordAbility::Update).await?.authorize()?;
-                        form_record(self, user, &model, ::halogen::form::Operation::Edit).await
+                        let can_view = allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed();
+                        form_record(self, user, &model, ::halogen::form::Operation::Edit, can_view).await
                     })
                 }
 
@@ -2356,6 +2358,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 entry_urls,
                 header_actions: actions.to_schema_for(user).await?,
                 action_states: actions.states(user, model).await?,
+                can_view,
             })
         },
         can_view,

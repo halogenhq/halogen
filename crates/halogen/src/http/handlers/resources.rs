@@ -194,6 +194,7 @@ async fn record_page<U: PanelUser>(
         entry_urls,
         header_actions,
         action_states,
+        can_view,
     } = record;
     let (schema, access) = form_schema(&**resource, user).await?;
     let mut props = Props::new();
@@ -210,7 +211,7 @@ async fn record_page<U: PanelUser>(
         None => {
             hide_fields(&access, &mut record);
             let labels = option_labels(panel, user, &**resource, &schema, &record, operation).await?;
-            let file_urls = file_urls(resource.form_fields(), &record).await?;
+            let file_urls = file_urls(resource.form_fields(), &record, can_view).await?;
             props = props.with("optionLabels", labels).with("fileUrls", file_urls);
         }
     }

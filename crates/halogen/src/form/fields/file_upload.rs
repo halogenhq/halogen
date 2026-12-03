@@ -450,14 +450,18 @@ fn paths(value: &Value) -> BTreeSet<&str> {
 }
 
 /// The URLs of the files that `record` holds in the columns of its file `fields`, by field and then
-/// by path, which the edit and View pages preview them with.
+/// by path, which the edit and View pages preview them with. A private file has a URL only when the
+/// user may `view` the record, as `can_view` says: the edit page requires only `update`.
 pub(crate) async fn file_urls<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
     record: &Value,
+    can_view: bool,
 ) -> laravel::Result<Map<String, Value>> {
     let mut urls = Map::new();
     for field in fields {
-        let Some(upload) = field.upload() else { continue };
+        let Some(upload) = field.upload().filter(|upload| can_view || upload.storage.is_public()) else {
+            continue;
+        };
         let mut by_path = Map::new();
         for path in paths(&record[field.name()]) {
             by_path.insert(path.to_owned(), Value::String(upload.storage.url(path).await?));
