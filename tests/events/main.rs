@@ -1,0 +1,48 @@
+//! Events: the meetups, their agenda and guest speakers, and the venues they are held at.
+
+#[path = "../support/mod.rs"]
+mod support;
+
+mod actions;
+mod agenda;
+mod description;
+mod form;
+mod list;
+mod speakers;
+
+use app::models::Meetup;
+use laravel::model::create;
+use laravel::testing::TestResponse;
+use serde_json::{Value, json};
+
+/// When the meetups of these tests start, as the date and time pickers send it.
+const STARTS_AT: &str = "2027-03-04T11:00:00Z";
+
+/// An in-person talk called `title`, a week from now.
+async fn meetup(title: &str) -> laravel::Result<Meetup> {
+    create!(Meetup::factory() { title: title }).await
+}
+
+/// The meetup called `title` that a save wrote.
+async fn saved(title: &str) -> laravel::Result<Meetup> {
+    Ok(Meetup::first_where(Meetup::title.eq(title))
+        .await?
+        .expect("the meetup is saved"))
+}
+
+/// A save's input of a meetup called `title` that starts at [`STARTS_AT`], with `fields` besides.
+fn input(title: &str, fields: Value) -> Value {
+    let mut input = json!({ "title": title, "starts_at": STARTS_AT });
+    if let Value::Object(fields) = fields {
+        input.as_object_mut().unwrap().extend(fields);
+    }
+    input
+}
+
+/// The names of the fields that a JSON response's errors name, in order.
+#[track_caller]
+fn error_names(response: &TestResponse) -> Vec<String> {
+    response.assert_status(422);
+    let errors = response.json()["errors"].clone();
+    errors.as_object().expect("the errors").keys().cloned().collect()
+}
