@@ -79,8 +79,9 @@ pub trait Resource<U>: Send + Sync {
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
 
-    /// The relationships of the form's selects and of the table's filters, with their related
-    /// models' `TypeId`s: a select's by its foreign key column, and a filter's by its relation.
+    /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
+    /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
+    /// and a filter's by its relation.
     fn relationships(&self) -> Vec<(&'static str, TypeId)>;
 
     /// The options of the relationship select on `field`: at most
@@ -174,7 +175,9 @@ pub trait Resource<U>: Send + Sync {
     /// only choose a record of that resource's query scope for the user, whether or not the user
     /// may list its records: any other value is a field error, and nothing is written. An update
     /// may keep the value the record holds. Any other relationship select only needs its record to
-    /// exist.
+    /// exist. The policy of the resource in `related` of a has-many repeater's related model
+    /// authorizes each record that the repeater creates, updates or deletes (see
+    /// [`Repeater::has_many`](crate::form::Repeater::has_many)).
     fn update<'a>(
         &'a self,
         user: &'a U,

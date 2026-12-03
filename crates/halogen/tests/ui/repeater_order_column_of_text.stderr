@@ -1,0 +1,32 @@
+error[E0277]: a repeater can't keep its order in a column of type `String`
+  --> tests/ui/repeater_order_column_of_text.rs:21:23
+   |
+21 |         .order_column(Comment::body),));
+   |          ------------ ^^^^^^^^^^^^^ this column isn't an integer
+   |          |
+   |          required by a bound introduced by this call
+   |
+   = help: the trait `Position` is not implemented for `String`
+   = note: `order_column` takes an `i16`, `i32` or `i64` column of the related model, which holds each item's position
+help: the following other types implement trait `Position`
+  --> src/form/fields/repeater_relationship.rs
+   |
+   |             impl Position for $ty {}
+   |             ^^^^^^^^^^^^^^^^^^^^^
+   |             |
+   |             `i16`
+   |             `i32`
+   |             `i64`
+...
+   | position!(i16, i32, i64);
+   | ------------------------ in this macro invocation
+note: required by a bound in `form::fields::repeater_relationship::<impl halogen::form::Repeater<M, N>>::order_column`
+  --> src/form/fields/repeater_relationship.rs
+   |
+   | impl<M, N: HasQuery> Repeater<M, N> {
+...
+   |     pub fn order_column<C>(mut self, column: C) -> Self
+...
+   |         C::Value: Position,
+   |                   ^^^^^^^^ required by this bound in `form::fields::repeater_relationship::<impl Repeater<M, N>>::order_column`
+   = note: this error originates in the macro `position` (in Nightly builds, run with -Z macro-backtrace for more info)

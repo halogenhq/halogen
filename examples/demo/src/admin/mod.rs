@@ -61,5 +61,6 @@ pub fn panel() -> Panel<User> {
         .resource(resources::MeetupResource::new())
         .resource(resources::CommentResource::new())
         .resource(resources::TagResource::new())
+        .resource(resources::AgendaItemResource::new())
         .page::<pages::ProfilePage>()
 }

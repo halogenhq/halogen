@@ -451,9 +451,21 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     }
 
     /// Fails, naming the resource and the relation, when a relation manager manages a model that the
-    /// panel has no resource for, since that resource scopes and authorizes the manager's records.
+    /// panel has no resource for, since that resource scopes and authorizes the manager's records, and
+    /// likewise when a has-many repeater writes such a model's records, which it authorizes.
     async fn boot(&self, _app: &Container) -> laravel::Result<()> {
         for resource in &self.resources {
+            for field in resource.form_fields() {
+                let has_many = field.items().and_then(|items| items.has_many());
+                if has_many.is_some_and(|has_many| self.resource_of(has_many.related_model()).is_none()) {
+                    return Err(laravel::Error::msg(format!(
+                        "the `{}` resource's `{}` repeater writes records of a model that the panel has no resource \
+                         for: add that model's resource, whose policy authorizes each of the repeater's writes",
+                        resource.slug(),
+                        field.name(),
+                    )));
+                }
+            }
             for manager in resource.relation_managers() {
                 let manager = manager.manager();
                 if self.resource_of(manager.related_model()).is_none() {
