@@ -28,6 +28,7 @@ pub struct Tabs<C: ?Sized> {
 }
 
 impl<C: ?Sized> Tabs<C> {
+    /// A set of tabs with no tabs.
     pub fn new() -> Self {
         Self {
             vertical: false,
@@ -84,6 +85,7 @@ pub struct Tab<C: ?Sized> {
 }
 
 impl<C: ?Sized> Tab<C> {
+    /// A tab labelled `label`, whose key in the `tab` query string is the label's slug.
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),

@@ -11,6 +11,7 @@ use super::{Breakpoints, FieldBase, Relationship, SelectOption, is_false};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CheckboxList {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// The options, in the order they are shown. A relationship's are loaded from the field-options
@@ -23,6 +24,7 @@ pub struct CheckboxList {
     /// Whether the list offers to check or uncheck every option at once.
     #[serde(default, skip_serializing_if = "is_false")]
     pub bulk_toggleable: bool,
+    /// The relationship whose related records are the options, when the field edits one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
 }

@@ -20,8 +20,10 @@ pub struct Group {
     /// The column of its parent's grid that the group starts at.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub column_start: Breakpoints<u8>,
+    /// When the group is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
+    /// The fields and layouts inside the group.
     pub children: Vec<Component>,
 }
 
@@ -34,6 +36,7 @@ builtin!(Group);
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Visibility {
+    /// The pages that leave the layout out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
     /// Shows the component only while the condition holds.

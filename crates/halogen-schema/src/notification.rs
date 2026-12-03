@@ -13,9 +13,12 @@ use crate::{Action, Color, Icon};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Notification {
+    /// The notification's heading.
     pub title: String,
+    /// The text under the heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
+    /// How the notification shows: its color and icon.
     pub status: Status,
     /// The icon beside the title, instead of the status's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -36,9 +39,13 @@ pub struct Notification {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
+    /// Something went well.
     Success,
+    /// Something needs care.
     Warning,
+    /// Something failed.
     Danger,
+    /// Something to know.
     Info,
 }
 
@@ -46,7 +53,9 @@ pub enum Status {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(TS), ts(type = "number | \"persistent\""))]
 pub enum NotificationDuration {
+    /// That many milliseconds.
     Milliseconds(u64),
+    /// Until the user dismisses it.
     Persistent,
 }
 
@@ -82,7 +91,9 @@ impl<'de> Deserialize<'de> for NotificationDuration {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseNotification {
+    /// The notification's key.
     pub id: String,
+    /// What the notification says.
     pub notification: Notification,
     /// When the user read it, as an RFC 3339 timestamp, or none while it is unread.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -13,6 +13,7 @@ use crate::Component;
 pub struct Fieldset {
     /// The legend, on the border.
     pub label: String,
+    /// The columns that the fieldset lays its children out in.
     pub columns: Breakpoints<u8>,
     /// Whether the fieldset has its border. Without it, the legend still heads its components.
     #[serde(default = "contained", skip_serializing_if = "is_contained")]
@@ -23,8 +24,10 @@ pub struct Fieldset {
     /// The column of its parent's grid that the fieldset starts at.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub column_start: Breakpoints<u8>,
+    /// When the fieldset is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
+    /// The fields and layouts inside the fieldset.
     pub children: Vec<Component>,
 }
 

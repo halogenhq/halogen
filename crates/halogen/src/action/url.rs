@@ -30,6 +30,7 @@ pub struct UrlAction<M> {
 }
 
 impl<M> UrlAction<M> {
+    /// An action labelled `label` that opens the record's URL, which `url` sets.
     pub fn new(label: impl Into<String>) -> Self {
         let label = label.into();
         Self {

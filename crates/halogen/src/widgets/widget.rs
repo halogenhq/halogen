@@ -178,6 +178,7 @@ pub struct Context<'a, W: Widget + ?Sized> {
 }
 
 impl<W: Widget + ?Sized> Context<'_, W> {
+    /// The user the widget shows to.
     pub fn user(&self) -> &W::User {
         self.user
     }
@@ -319,6 +320,7 @@ pub struct Widgets<U, F = ()> {
 }
 
 impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
+    /// No widgets.
     pub fn new() -> Self {
         Self {
             widgets: Vec::new(),

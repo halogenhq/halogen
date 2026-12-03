@@ -20,6 +20,7 @@ pub struct TimePicker<M> {
 }
 
 impl<M> TimePicker<M> {
+    /// A time picker that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

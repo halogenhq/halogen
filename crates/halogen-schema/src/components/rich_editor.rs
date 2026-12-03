@@ -13,6 +13,7 @@ use super::{FieldBase, is_false};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RichEditor {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// Whether the column takes `null`, which the renderer sends for an empty editor.
@@ -37,30 +38,55 @@ builtin!(RichEditor);
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum RichEditorTool {
+    /// Bold text.
     Bold,
+    /// Italic text.
     Italic,
+    /// Underlined text.
     Underline,
+    /// Struck-through text.
     Strike,
+    /// Subscript text.
     Subscript,
+    /// Superscript text.
     Superscript,
+    /// Inline code.
     Code,
+    /// A link on the selection.
     Link,
+    /// A plain paragraph.
     Paragraph,
+    /// A first-level heading.
     H1,
+    /// A second-level heading.
     H2,
+    /// A third-level heading.
     H3,
+    /// Text aligned to the start of the line.
     AlignStart,
+    /// Centered text.
     AlignCenter,
+    /// Text aligned to the end of the line.
     AlignEnd,
+    /// Justified text.
     AlignJustify,
+    /// A quotation.
     Blockquote,
+    /// A block of code.
     CodeBlock,
+    /// A bulleted list.
     BulletList,
+    /// A numbered list.
     OrderedList,
+    /// A horizontal rule.
     HorizontalRule,
+    /// Files attached into the content, which upload before the save.
     AttachFiles,
+    /// Removes the selection's formatting.
     ClearFormatting,
+    /// Undoes the last change.
     Undo,
+    /// Redoes the change that undo took back.
     Redo,
 }
 

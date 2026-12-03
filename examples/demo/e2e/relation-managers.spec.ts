@@ -1,0 +1,134 @@
+// Relation managers: a staff member's Posts and Reviews tabs and a post's Tags tab. Each tab's table loads when the
+// tab first shows, keeps its state in the page's query string under the relation's name, creates and edits in a
+// modal, and links and unlinks records. It creates a post of An Pham, the seeded author, named for the run; has Minh
+// Nguyen, the seeded editor, review it and then not; attaches the "Rust" tag to it and detaches it; and deletes it.
+import type { Page } from '@playwright/test';
+
+import { expect, logIn, test } from './support';
+
+const managers = (page: Page) => page.getByRole('region', { name: 'Related records' });
+const tab = (page: Page, name: string) => managers(page).getByRole('tab', { name });
+const panel = (page: Page) => managers(page).getByRole('tabpanel');
+const rows = (page: Page) => panel(page).locator('tr[data-record-row]');
+const toast = (page: Page, text: string) => page.locator('[data-sonner-toast]', { hasText: text }).first().waitFor();
+
+/** Opens the edit page of the staff member whose email is `email`, and returns their key. */
+async function editStaff(page: Page, email: string) {
+    await page.goto(`/admin/staff?search=${encodeURIComponent(email)}`);
+    await page.locator('tr[data-record-row] a[href$="/edit"]').first().click();
+    await page.waitForURL(/\/admin\/staff\/\d+\/edit/);
+    // The tabs load as they scroll into view, below the form.
+    await managers(page).scrollIntoViewIfNeeded();
+    return page.url().match(/staff\/(\d+)\/edit/)![1];
+}
+
+test('relation managers on staff and posts', async ({ page, run }) => {
+    const partials: string[] = [];
+    page.on('request', (request) => {
+        const only = request.headers()['x-inertia-partial-data'];
+        if (only) partials.push(only);
+    });
+    const title = `From the manager ${run}`;
+    const renamed = `From the manager, renamed ${run}`;
+
+    /** Narrows the open tab's table to the records of this run. */
+    async function search() {
+        await panel(page).getByRole('textbox', { name: 'Search' }).fill(run);
+        await expect(rows(page)).toHaveCount(1);
+    }
+
+    await logIn(page);
+
+    // A writer's edit page: the first response lists the tabs, and the open tab's table loads as it shows.
+    await editStaff(page, 'author@example.com');
+    await expect(tab(page, 'Posts'), 'the edit page shows the Posts tab').toBeVisible();
+    await expect(tab(page, 'Reviews'), 'and the Reviews tab').toBeVisible();
+    await rows(page).first().waitFor();
+    expect(partials, 'the Posts table loads in a partial reload of its prop alone').toContain('relationManager:posts');
+    await expect(rows(page), "the table shows a page of the writer's posts").toHaveCount(10);
+    await expect(panel(page).getByRole('button', { name: 'Next' }), 'which goes by previous and next').toBeEnabled();
+    expect(page.url(), 'the page keeps its URL until a tab opens').not.toContain('relation=');
+
+    // Create in a modal: the post is the writer's, and the table reloads alone.
+    await panel(page).getByRole('button', { name: 'New' }).click();
+    const create = page.getByRole('dialog');
+    await create.getByLabel('Title').fill(title);
+    await create.getByRole('button', { name: 'Create' }).click();
+    await toast(page, 'Created.');
+    await create.waitFor({ state: 'detached' });
+
+    // The table's search lives under the relation's name in the page's query string.
+    await search();
+    expect(page.url(), 'a search narrows the table, under `posts[search]`').toMatch(/posts(%5B|\[)search(%5D|\])=/);
+    await expect(rows(page).first(), 'the created post shows in the table').toContainText(title);
+
+    // Edit in a modal, which starts from the record's values.
+    await rows(page).first().getByRole('button', { name: 'Edit' }).click();
+    const edit = page.getByRole('dialog');
+    await expect(edit.getByLabel('Title'), "the edit modal holds the post's title").toHaveValue(title);
+    await edit.getByLabel('Title').fill(renamed);
+    await edit.getByRole('button', { name: 'Save changes' }).click();
+    await toast(page, 'Saved.');
+    await expect(panel(page).getByText(renamed), 'the edit saves and the row shows it').toBeVisible();
+
+    // An editor's Reviews: the tab loads when it opens, and assigns and releases the writer's post.
+    const editor = await editStaff(page, 'editor@example.com');
+    partials.length = 0;
+    await tab(page, 'Reviews').click();
+    // An opened tab names itself in the URL.
+    await page.waitForURL(/relation=reviewed_posts/);
+    await panel(page).getByRole('button', { name: 'Associate' }).waitFor();
+    expect(partials, 'the Reviews table loads when its tab opens').toContain('relationManager:reviewed_posts');
+    await panel(page).getByRole('button', { name: 'Associate' }).click();
+    const associate = page.getByRole('dialog');
+    await associate.getByRole('combobox', { name: 'Posts' }).click();
+    await page.keyboard.type(run);
+    // A search keeps the option list to the run's post, and choosing it closes the list.
+    await page.getByRole('option', { name: renamed }).click();
+    await associate.getByRole('button', { name: 'Associate' }).click();
+    await toast(page, 'Associated.');
+    await search();
+    await expect(rows(page).first(), 'an associated post shows in the Reviews table').toContainText('An Pham');
+    await rows(page).first().getByRole('button', { name: 'Dissociate' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Dissociate' }).click();
+    await toast(page, 'Dissociated.');
+    await expect(rows(page), 'a dissociated post leaves the table').toHaveCount(0);
+
+    // Tags: a post's tags attach and detach, and the tags themselves stay.
+    await page.goto(`/admin/posts?search=${run}`);
+    await page.locator('tr[data-record-row] a[href$="/edit"]').first().click();
+    await page.waitForURL(/\/admin\/posts\/\d+\/edit/);
+    // The post's form is long, so its Tags table loads once the tab scrolls into view.
+    await page.waitForTimeout(500);
+    expect(partials, 'a tab below the fold waits to load').not.toContain('relationManager:tags');
+    await managers(page).scrollIntoViewIfNeeded();
+    await panel(page).getByRole('button', { name: 'Attach' }).click();
+    expect(partials, 'and loads once it scrolls into view').toContain('relationManager:tags');
+    const attach = page.getByRole('dialog');
+    await attach.getByRole('combobox', { name: 'Tags' }).click();
+    await page.getByRole('option', { name: 'Rust', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await attach.getByRole('button', { name: 'Attach' }).click();
+    await toast(page, 'Attached.');
+    await expect(panel(page).getByText('#rust'), 'an attached tag shows in the Tags table').toBeVisible();
+    await rows(page).first().getByRole('button', { name: 'Detach' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Detach' }).click();
+    await toast(page, 'Detached.');
+    await expect(rows(page), 'a detached tag leaves the table').toHaveCount(0);
+
+    // Delete asks first, then the row goes, as the table reloads alone.
+    await editStaff(page, 'author@example.com');
+    await search();
+    partials.length = 0;
+    await rows(page).first().getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await toast(page, 'Deleted.');
+    await expect(rows(page), 'a deleted post leaves the table').toHaveCount(0);
+    expect(partials, 'the table reloads alone').toContain('relationManager:posts');
+
+    // A link to the editor's Reviews tab opens it, with its table in the first response.
+    partials.length = 0;
+    await page.goto(`/admin/staff/${editor}/edit?relation=reviewed_posts`);
+    await panel(page).getByRole('button', { name: 'Associate' }).waitFor();
+    expect(partials, 'a link to a tab sends its table with the page').not.toContain('relationManager:reviewed_posts');
+});

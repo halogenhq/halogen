@@ -69,6 +69,7 @@ pub struct PageActions<P: Page> {
 }
 
 impl<P: Page> PageActions<P> {
+    /// No actions.
     pub fn new() -> Self {
         Self { actions: Vec::new() }
     }

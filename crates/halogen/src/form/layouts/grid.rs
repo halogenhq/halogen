@@ -30,6 +30,7 @@ pub struct Grid<C: ?Sized> {
 }
 
 impl<C: ?Sized> Grid<C> {
+    /// A grid with no children.
     pub fn new() -> Self {
         Self {
             columns: 2.into(),

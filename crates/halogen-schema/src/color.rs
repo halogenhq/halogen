@@ -9,11 +9,17 @@ use ts_rs::TS;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Color {
+    /// The panel's brand color.
     Primary,
+    /// A neutral gray.
     Gray,
+    /// Green, for what went well.
     Success,
+    /// Amber, for what needs care.
     Warning,
+    /// Red, for what failed or destroys.
     Danger,
+    /// Blue, for what informs.
     Info,
 }
 

@@ -49,6 +49,7 @@ impl Notification {
         self
     }
 
+    /// How the notification shows: its color and icon.
     pub fn status(mut self, status: Status) -> Self {
         self.0.status = status;
         self

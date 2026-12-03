@@ -27,6 +27,7 @@ pub struct Callout<M> {
 }
 
 impl<M> Callout<M> {
+    /// A callout headed `heading`.
     pub fn new(heading: impl Into<String>) -> Self {
         Self {
             heading: heading.into(),

@@ -12,6 +12,7 @@ use super::{FieldBase, is_false};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FileUpload {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// Whether the field holds a list of files.

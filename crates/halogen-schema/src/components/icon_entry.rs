@@ -12,6 +12,7 @@ use crate::{Color, Icon};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct IconEntry {
+    /// The props every entry has.
     #[serde(flatten)]
     pub entry: EntryBase,
     /// Whether `true` shows `trueIcon` in `trueColor` and `false` shows `falseIcon` in `falseColor`.
@@ -29,8 +30,10 @@ pub struct IconEntry {
     /// The color of `false`. It defaults to danger.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub false_color: Option<Color>,
+    /// The icons of the values, unless the entry is `boolean`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub icons: Vec<ValueIcon>,
+    /// The colors of the values, unless the entry is `boolean`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<ValueColor>,
 }

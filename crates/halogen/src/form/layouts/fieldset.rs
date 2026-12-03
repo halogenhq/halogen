@@ -21,6 +21,7 @@ pub struct Fieldset<C: ?Sized> {
 }
 
 impl<C: ?Sized> Fieldset<C> {
+    /// A fieldset whose legend is `label`.
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),

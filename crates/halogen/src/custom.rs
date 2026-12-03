@@ -303,6 +303,7 @@ pub trait CustomPage: Send + Sync + 'static {
     /// The label of its sidebar item, its title unless set.
     const NAVIGATION_LABEL: &'static str = Self::TITLE;
 
+    /// The icon of its sidebar item, if any.
     const NAVIGATION_ICON: Option<Icon> = None;
 
     /// The [`NavigationGroup`](crate::NavigationGroup) of its item, by label.

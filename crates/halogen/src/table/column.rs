@@ -89,18 +89,22 @@ impl Column {
         }
     }
 
+    /// The model column the cell shows, which is also the record's key.
     pub fn name(&self) -> &'static str {
         self.name
     }
 
+    /// The header's text, which defaults to the column's name in sentence case.
     pub fn label(&self) -> String {
         self.label.clone().unwrap_or_else(|| label_for(self.name))
     }
 
+    /// Whether the header sorts the table by the column.
     pub fn is_sortable(&self) -> bool {
         self.sortable
     }
 
+    /// Whether the table's search looks in the column.
     pub fn is_searchable(&self) -> bool {
         self.searchable
     }

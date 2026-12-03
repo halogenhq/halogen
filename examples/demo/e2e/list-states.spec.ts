@@ -1,0 +1,141 @@
+// The list's states on the Comments moderation queue: its tabs with their badges, the list query that the browser
+// remembers across an edit, the Spam tab's badge, which falls as a moderator approves what it held, the post filter
+// that searches the server and shows a chip, and a poll that keeps the selection. The seed's queue holds pending,
+// approved and spam comments, each post's comments in one state. It files two comments from readers named for the run
+// as spam, then approves them, and saves a seeded comment unchanged.
+import type { Page } from '@playwright/test';
+
+import { expect, logIn, test } from './support';
+
+const sidebarLink = (page: Page, name: string) =>
+    page.locator('[data-slot="sidebar"]').getByRole('link', { name, exact: true });
+const rows = (page: Page) => page.getByRole('table', { name: 'Comments' }).locator('tbody tr[data-record-row]');
+const authors = (page: Page) => rows(page).locator('td:nth-child(2)').allInnerTexts();
+const number = (text: string) => Number(text.match(/\d+/)![0]);
+
+/** The number of records that the pagination counts. */
+async function total(page: Page) {
+    const summary = await page.getByText(/^Showing 1 to \d+ of \d+ results?/).innerText();
+    return Number(summary.match(/of (\d+)/)![1]);
+}
+
+/** The number on the Spam tab's badge. */
+const spam = async (page: Page) => number(await page.getByRole('tab', { name: /^Spam \d+$/ }).innerText());
+
+/** Files a comment from `name` on a seeded post as spam. */
+async function fileSpam(page: Page, name: string) {
+    await page.goto('/admin/comments/create');
+    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
+    await page.getByLabel('Author name', { exact: true }).fill(name);
+    await page
+        .getByLabel('Author email', { exact: true })
+        .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
+    await page.getByLabel('Body', { exact: true }).fill('Cheap followers, fast delivery.');
+    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+    await page.getByRole('option', { name: 'Spam', exact: true }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+}
+
+test("the comments queue's tabs, remembered query, filter and poll", async ({ page, run }) => {
+    await page.clock.install();
+    await logIn(page);
+
+    // The tabs: the first one opens, and the queues that need a moderator count their comments.
+    await sidebarLink(page, 'Comments').click();
+    await page.waitForURL('/admin/comments');
+    const pendingTab = page.getByRole('tab', { name: /^Pending \d+$/, selected: true });
+    const pending = number(await pendingTab.innerText());
+    expect(pending, 'the open Pending tab counts its comments in its badge').toBe(await total(page));
+    await expect(page.getByRole('tab', { name: 'Approved', exact: true }), 'the Approved tab has no badge').toHaveCount(
+        1,
+    );
+    await expect(page.getByRole('tab', { name: /^Spam \d+$/ }), 'the Spam tab counts its comments').toHaveCount(1);
+
+    // Page 2 of the approved comments, searched: an edit and a save, then back to the list by the sidebar.
+    await page.getByRole('tab', { name: 'Approved', exact: true }).click();
+    await page.waitForURL(/tab=approved/);
+    await page.getByLabel('Search').fill('team');
+    await page.waitForURL(/search=team/);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.waitForURL(/page=2/);
+    const before = await authors(page);
+    await rows(page).first().getByRole('button', { name: 'Open actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.getByText('Saved.').waitFor();
+    await sidebarLink(page, 'Comments').click();
+    await page.waitForURL((url) => url.search.includes('page=2'));
+    const returned = new URL(page.url()).searchParams;
+    expect(
+        Object.fromEntries(['tab', 'search', 'page'].map((name) => [name, returned.get(name)])),
+        'the list returns to page 2 of the approved tab, searched',
+    ).toEqual({ tab: 'approved', search: 'team', page: '2' });
+    await rows(page).first().waitFor();
+    expect(await authors(page), 'the returned page shows the same comments').toEqual(before);
+
+    // An empty search: nothing matches, and Reset clears the search.
+    await page.getByLabel('Search').fill('No such phrase');
+    await page.getByText('No comments match').waitFor();
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await page.waitForURL((url) => !url.search.includes('search='));
+    await expect(page.getByLabel('Search'), 'Reset clears the search and the input').toHaveValue('');
+
+    // The Spam tab's badge counts what it holds, and falls as a moderator approves it.
+    const seededSpam = await spam(page);
+    await fileSpam(page, `Spammer one ${run}`);
+    await fileSpam(page, `Spammer two ${run}`);
+    await page.goto(`/admin/comments?tab=spam&search=${run}`);
+    await expect(rows(page), 'the Spam tab holds the new spam').toHaveCount(2);
+    expect(await spam(page), 'the Spam badge counts the new spam').toBe(seededSpam + 2);
+    await page.getByRole('checkbox', { name: 'Select page' }).click();
+    await page.getByRole('button', { name: 'Bulk actions' }).click();
+    await page.getByRole('menuitem', { name: 'Approve' }).click();
+    await page.getByText('Approve: done for 2.', { exact: true }).waitFor();
+    await expect(page.getByText('No comments match'), 'the approved comments leave the Spam tab').toBeVisible();
+    await expect(
+        page.getByRole('tab', { name: `Spam ${seededSpam}`, exact: true }),
+        'the Spam badge falls with them',
+    ).toBeVisible();
+
+    // The post filter searches the posts on the server, and shows a chip.
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await page.waitForURL((url) => !url.search.includes('search='));
+    await page.getByRole('tab', { name: /^Pending/ }).click();
+    await page.waitForURL(/tab=pending/);
+    await page.getByRole('combobox', { name: 'Post' }).click();
+    // The search box is in the popup, which focuses it once it opens: keys typed before then are lost.
+    await page.locator('input[aria-label="Post"]:focus').waitFor();
+    await page.keyboard.type('Rust 1.92 in');
+    await page.getByRole('option', { name: 'Rust 1.92 in practice', exact: true }).click();
+    await page.waitForURL(/filter%5Bpost%5D=\d+|filter\[post\]=\d+/);
+    await page.getByText('Post: Rust 1.92 in practice').first().waitFor();
+    await expect(
+        page.getByText(/^Showing 1 to 5 of 5 results/),
+        'the post filter keeps the five pending comments on the post',
+    ).toBeVisible();
+    const chip = page.getByRole('button', { name: 'Remove Post: Rust 1.92 in practice' });
+    await expect(chip, 'the active filter shows a chip that removes it').toHaveCount(1);
+    await chip.click();
+    await page.waitForURL((url) => !/filter%5Bpost%5D|filter\[post\]/.test(url.search));
+    await expect(
+        page.getByText(`of ${pending} results`),
+        'removing the chip shows every pending comment again',
+    ).toBeVisible();
+
+    // A poll reloads the records and keeps the selection.
+    const row = rows(page).first().getByRole('checkbox', { name: 'Select row' });
+    await row.check();
+    const polled = page.waitForRequest(
+        (request) =>
+            !!request.headers()['x-inertia-partial-data']?.includes('tabCounts') &&
+            !request.headers()['x-inertia-partial-data'].includes('query'),
+    );
+    await page.clock.runFor(31_000);
+    await polled;
+    await page.waitForLoadState('networkidle');
+    await expect(row, 'the poll keeps the selected row selected').toBeChecked();
+    await expect(page.getByText('1 selected'), 'the selection still counts one row').toHaveCount(1);
+});

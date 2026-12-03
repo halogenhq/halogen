@@ -56,6 +56,7 @@ enum NumberRule {
 const TEL: &str = r"^[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*$";
 
 impl<M, V> TextInput<M, V> {
+    /// A text input that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
@@ -359,6 +360,7 @@ text_rules!(TextInput<V, S> where V: Text);
     note = "a text column starts with text, and a number column with a number of its own type, such as `5` for an `i32` column or `0.5` for an `f64` one"
 )]
 pub trait TextInputDefault<V> {
+    /// The default as JSON.
     fn into_value(self) -> Value;
 }
 

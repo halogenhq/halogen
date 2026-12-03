@@ -1,5 +1,7 @@
 //! Halogen: a type-safe admin panel framework for Laravel for Rust.
 
+#![warn(missing_docs)]
+
 pub mod action;
 mod branding;
 mod console;
@@ -63,5 +65,6 @@ pub mod json {
 
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
     // and compiler errors then spell `String` as `std::string::String`.
+    /// A JSON value.
     pub type Value = serde_json::Value;
 }

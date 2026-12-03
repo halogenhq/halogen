@@ -11,7 +11,9 @@ use crate::{Color, Icon, Status};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Callout {
+    /// The callout's heading.
     pub heading: String,
+    /// The text under the heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// What kind of notice it is, which gives it its color and icon, and which screen readers
@@ -30,6 +32,7 @@ pub struct Callout {
     /// The column of its parent's grid that the callout starts at.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub column_start: Breakpoints<u8>,
+    /// When the callout is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
 }

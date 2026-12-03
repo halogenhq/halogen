@@ -1,0 +1,115 @@
+// The dashboard, the editor-in-chief's morning: the audience figures show with the page and the other widgets load
+// after it, from skeletons; the new subscribers' chart with its table of values, which the From and To filters narrow;
+// the pending comments in the moderation queue's own table, whose pages keep apart from the page's query; the next
+// meetup with its place on the map; the writer fees and the subscribers' chart, which only those allowed see; an
+// invalid filter shows its error; the posts' weekly chart follows the list's "My posts" toggle; and axe finds no
+// serious or critical violation (WCAG 2.2 AA) in light and dark mode. It changes no data.
+import type { Page } from '@playwright/test';
+
+import { audit, expect, logIn, test } from './support';
+
+/** The ISO date `days` from today. */
+function day(days: number) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return date.toISOString().slice(0, 10);
+}
+
+/** Waits until the widgets have loaded, and none shows its skeleton. */
+async function loaded(page: Page, region: string) {
+    await page.getByRole('region', { name: region }).waitFor();
+    await page.locator('section [role=status]').first().waitFor({ state: 'detached' });
+}
+
+test("the dashboard's widgets and filters", async ({ page, browser }) => {
+    await logIn(page);
+
+    await expect(page.getByText('New each day over 30 days'), 'the audience figures show with the page').toHaveCount(1);
+    const subscribers = page.getByRole('region', { name: 'New subscribers' });
+    await expect(
+        subscribers.locator('[data-slot=chart] svg').first(),
+        "the new subscribers' chart draws once its data loads",
+    ).toBeVisible();
+    await expect(page.locator('section [role=status]'), 'no widget still shows its skeleton').toHaveCount(0);
+    await expect(
+        subscribers.locator('[aria-hidden=true] [data-slot=chart]'),
+        'the drawing is hidden from assistive technology',
+    ).toHaveCount(1);
+    await subscribers.getByText('Show the data').click();
+    await expect(
+        subscribers.getByRole('table').getByRole('row'),
+        'the table of values has a row per day of the last 30, under its header',
+    ).toHaveCount(31);
+    await expect(
+        subscribers.getByRole('columnheader', { name: 'Subscribers' }),
+        'the table has a column per dataset',
+    ).toHaveCount(1);
+    const sections = page.getByRole('region', { name: 'Published posts by section' });
+    await sections.getByText('Show the data').click();
+    await expect(sections.getByRole('row', { name: /^Tutorials/ }), 'the pie counts the posts by section').toHaveCount(
+        1,
+    );
+
+    const pending = page.getByRole('region', { name: 'Pending comments' });
+    const queue = pending.getByRole('table', { name: 'Comments' });
+    await expect(
+        queue.getByRole('cell', { name: 'Pending', exact: true }),
+        'the pending comments show in the moderation queue’s table',
+    ).toHaveCount(10);
+    await pending.getByRole('button', { name: 'Next' }).click();
+    await page.waitForURL((url) => url.search.includes('pending-comments'));
+    const query = new URL(page.url()).searchParams;
+    expect(query.has('page'), "the table's page keeps out of the page's query").toBe(false);
+    expect(query.get('pending-comments[page]'), "the table's page keeps under its own name").toBe('2');
+
+    const meetup = page.getByRole('region', { name: 'Next meetup' });
+    await expect(
+        meetup.getByRole('link', { name: /^Open the map at / }),
+        'the next meetup links to its place on the map',
+    ).toHaveAttribute('href', /#map=\d+\/[\d.]+\/[\d.]+$/);
+    const fees = page.getByRole('region', { name: 'Writer fees this month' });
+    await expect(fees, 'an admin sees the writer fees').toHaveCount(1);
+    await expect(fees.locator('dd').first(), 'the writer fees show in dong, even when none').toContainText('₫');
+    await audit(page, 'the dashboard');
+
+    // axe opens a page of its own in the context, which a context of `browser.newPage()` refuses.
+    const dark = await (await browser.newContext({ colorScheme: 'dark' })).newPage();
+    await logIn(dark);
+    await dark.getByRole('region', { name: 'New subscribers' }).locator('[data-slot=chart] svg').first().waitFor();
+    await loaded(dark, 'New subscribers');
+    await audit(dark, 'the dashboard in dark mode');
+
+    // An author sees neither what the magazine pays its writers nor its subscribers.
+    const author = await browser.newPage();
+    await logIn(author, 'author@example.com');
+    await loaded(author, 'Next meetup');
+    await expect(
+        author.getByRole('region', { name: 'Writer fees this month' }),
+        'an author sees no writer fees',
+    ).toHaveCount(0);
+    await expect(author.getByRole('region', { name: 'New subscribers' }), 'and no subscribers').toHaveCount(0);
+
+    // The filters narrow the charts to their days, and an end before the start is an error.
+    await page.goto(`/admin?filters[from]=${day(-6)}&filters[to]=${day(0)}`);
+    const week = page.getByRole('region', { name: 'New subscribers' });
+    await week.getByText('Show the data').click();
+    await expect(week.getByRole('table').getByRole('row'), 'From and To narrow the chart to their days').toHaveCount(8);
+    await page.goto(`/admin?filters[from]=${day(0)}&filters[to]=${day(-6)}`);
+    const filters = page.getByRole('form', { name: 'Filters' });
+    const to = filters.getByRole('textbox', { name: 'To' });
+    await page.getByRole('region', { name: 'New subscribers' }).waitFor();
+    await expect(to, 'an end before the start shows its error').toHaveAttribute('aria-invalid', 'true');
+    await filters.getByRole('button', { name: 'Reset' }).click();
+    await page.waitForURL('/admin');
+    await expect(to, 'Reset clears the filters and their errors').not.toHaveAttribute('aria-invalid', 'true');
+
+    // The posts' weekly chart counts what the list shows, so the "My posts" toggle reloads it with the records.
+    await page.goto('/admin/posts');
+    await page.getByRole('region', { name: 'Published per week' }).locator('[data-slot=chart] svg').first().waitFor();
+    const reload = page.waitForRequest(
+        (request) => request.headers()['x-inertia-partial-data']?.includes('widget:posts-per-week') ?? false,
+    );
+    await page.getByRole('switch', { name: 'My posts' }).click();
+    await page.waitForURL(/filter%5Bmine%5D|filter\[mine\]/);
+    await reload;
+});

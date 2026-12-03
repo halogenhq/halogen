@@ -15,14 +15,19 @@ use super::ColumnSpan;
 #[cfg_attr(test, derive(TS), ts(optional_fields))]
 #[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct Breakpoints<T> {
+    /// The value below `sm`, and from there up when no breakpoint sets another.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<T>,
+    /// The value from `sm` (40rem) up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sm: Option<T>,
+    /// The value from `md` (48rem) up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub md: Option<T>,
+    /// The value from `lg` (64rem) up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lg: Option<T>,
+    /// The value from `xl` (80rem) up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xl: Option<T>,
 }
@@ -33,9 +38,13 @@ pub struct Breakpoints<T> {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Breakpoint {
+    /// `sm`, 40rem.
     Sm,
+    /// `md`, 48rem.
     Md,
+    /// `lg`, 64rem.
     Lg,
+    /// `xl`, 80rem.
     Xl,
 }
 

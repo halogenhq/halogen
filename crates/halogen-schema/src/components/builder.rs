@@ -14,6 +14,7 @@ use crate::Component;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Builder {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// The types of block that the list takes, in the order the renderer offers them.
@@ -72,10 +73,13 @@ builtin!(Builder);
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct BuilderBlock {
+    /// The block's type, which each item stores beside its data.
     pub name: String,
+    /// The block's name in the menu that adds one, and on its items.
     pub label: String,
     /// The columns that each block lays its children out in.
     pub columns: Breakpoints<u8>,
+    /// The fields and layouts of each block of this type.
     pub children: Vec<Component>,
 }
 

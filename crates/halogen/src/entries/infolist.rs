@@ -13,6 +13,7 @@ use crate::schema::{self, Breakpoints, Operation, Visibility};
     note = "an infolist shows the record and writes nothing, so it holds no fields"
 )]
 pub trait InfolistComponent<M>: Send + Sync + 'static {
+    /// The entry's or layout's schema.
     fn to_schema(&self) -> schema::Component;
 
     /// Hides the component wherever `layout`, the visibility of a layout that holds it, hides that
@@ -36,6 +37,7 @@ pub struct InfolistEntry<'a, M> {
     /// The key of the innermost lazy section that holds the entry. `None` when the View page
     /// receives the entry's state with the record.
     pub lazy: Option<&'a str>,
+    /// The entry.
     pub entry: &'a dyn Entry<M>,
 }
 
@@ -86,6 +88,7 @@ pub struct Infolist<M> {
 }
 
 impl<M: 'static> Infolist<M> {
+    /// An infolist with no entries.
     pub fn new() -> Self {
         Self {
             columns: 2.into(),
@@ -124,6 +127,7 @@ impl<M: 'static> Infolist<M> {
         self
     }
 
+    /// The infolist's schema.
     pub fn to_schema(&self) -> schema::Infolist {
         schema::Infolist {
             columns: self.columns,

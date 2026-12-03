@@ -13,10 +13,14 @@ use crate::{Color, Component, Icon};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Action {
+    /// The action's wire ID.
     pub name: String,
+    /// The trigger's text, and the modal's heading unless `modalHeading` sets another.
     pub label: String,
+    /// The trigger's icon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
+    /// The trigger's color.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// How the trigger shows, when not as its place shows actions: a link in a table's rows, a
@@ -26,6 +30,7 @@ pub struct Action {
     /// The trigger's tooltip. An icon button shows its label there unless this sets another.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
+    /// Whether the action asks the user to confirm before it runs.
     pub requires_confirmation: bool,
     /// The components of the modal that collects the action's input before it runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -87,17 +92,26 @@ pub struct Action {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum BuiltinActionName {
+    /// Opens a record's edit page.
     Edit,
+    /// Opens a record's View page.
     View,
+    /// Deletes a record, or among the bulk actions the selected records.
     Delete,
+    /// Creates a related record from a relation manager's table.
     Create,
+    /// Links an existing record to the owner, in a relation manager's many-to-many table.
     Attach,
+    /// Unlinks a record from the owner, in a relation manager's many-to-many table.
     Detach,
+    /// Links an existing record to the owner, in a relation manager's one-to-many table.
     Associate,
+    /// Unlinks a record from the owner, in a relation manager's one-to-many table.
     Dissociate,
 }
 
 impl BuiltinActionName {
+    /// Every built-in action.
     pub const ALL: [Self; 8] = [
         Self::Edit,
         Self::View,
@@ -109,6 +123,7 @@ impl BuiltinActionName {
         Self::Dissociate,
     ];
 
+    /// The action's name, as the schema writes it.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Edit => "edit",
@@ -128,7 +143,9 @@ impl BuiltinActionName {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum ActionView {
+    /// A button with the label, and the icon before it.
     Button,
+    /// A link with the label, and the icon before it.
     Link,
     /// The icon alone, named by the label, which is also its tooltip unless another is set.
     IconButton,
@@ -138,24 +155,34 @@ pub enum ActionView {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub enum ModalWidth {
+    /// `sm`, 24rem.
     #[serde(rename = "sm")]
     Small,
+    /// `md`, 28rem.
     #[serde(rename = "md")]
     Medium,
+    /// `lg`, 32rem.
     #[serde(rename = "lg")]
     Large,
+    /// `xl`, 36rem.
     #[serde(rename = "xl")]
     ExtraLarge,
+    /// `2xl`, 42rem.
     #[serde(rename = "2xl")]
     TwoExtraLarge,
+    /// `3xl`, 48rem.
     #[serde(rename = "3xl")]
     ThreeExtraLarge,
+    /// `4xl`, 56rem.
     #[serde(rename = "4xl")]
     FourExtraLarge,
+    /// `5xl`, 64rem.
     #[serde(rename = "5xl")]
     FiveExtraLarge,
+    /// `6xl`, 72rem.
     #[serde(rename = "6xl")]
     SixExtraLarge,
+    /// `7xl`, 80rem.
     #[serde(rename = "7xl")]
     SevenExtraLarge,
     /// As wide as the page.
@@ -168,6 +195,7 @@ pub enum ModalWidth {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct ActionGroup {
+    /// The actions in the menu, in order.
     pub group: Vec<Action>,
     /// The trigger's label, which defaults to "Open actions", or for bulk actions "Bulk actions".
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -175,10 +203,13 @@ pub struct ActionGroup {
     /// The trigger's icon, which defaults to an ellipsis on an icon button.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
+    /// The trigger's color.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
+    /// How the trigger shows, when not as an icon button, or for bulk actions a button.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ActionView>,
+    /// The trigger's tooltip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
 }
@@ -188,7 +219,9 @@ pub struct ActionGroup {
 #[cfg_attr(test, derive(TS))]
 #[serde(untagged)]
 pub enum ActionItem {
+    /// An action of its own.
     Action(Box<Action>),
+    /// A group of actions, in one menu.
     Group(ActionGroup),
 }
 

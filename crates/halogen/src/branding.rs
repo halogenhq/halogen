@@ -54,6 +54,7 @@ pub struct Colors {
 }
 
 impl Colors {
+    /// The theme's colors, none of them overridden.
     pub fn new() -> Self {
         Self::default()
     }

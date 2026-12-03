@@ -12,6 +12,7 @@ use super::FieldBase;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Hidden {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
 }

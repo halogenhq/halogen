@@ -33,13 +33,16 @@ pub trait DatabaseNotificationStore<U>: Send + Sync + 'static {
         cursor_name: &str,
     ) -> impl Future<Output = laravel::Result<DatabaseNotificationPage>> + Send;
 
+    /// Marks one of the user's notifications as read.
     fn mark_as_read(user: &U, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
+    /// Marks one of the user's notifications as unread.
     fn mark_as_unread(user: &U, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
     /// Deletes one of the user's notifications.
     fn remove(user: &U, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
+    /// Marks all the user's notifications as read.
     fn mark_all_as_read(user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
 
     /// Deletes all the user's notifications.
@@ -65,6 +68,7 @@ impl DatabaseNotificationPage {
         }
     }
 
+    /// The page's notifications, newest first.
     pub fn notifications(&self) -> &[schema::DatabaseNotification] {
         &self.data
     }

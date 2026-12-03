@@ -13,6 +13,7 @@ use crate::{Color, Icon};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TextColumn {
+    /// The props every column has.
     #[serde(flatten)]
     pub column: ColumnBase,
     /// How many characters show before the text is cut, with the whole text on hover.
@@ -27,6 +28,7 @@ pub struct TextColumn {
     /// The color of the values that `colors` doesn't name. A badge without one is gray.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
+    /// The colors of the cells by their value, which win over `color`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<ValueColor>,
     /// Shows a timestamp or a date in the viewer's locale and time zone.

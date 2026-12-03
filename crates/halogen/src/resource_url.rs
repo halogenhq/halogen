@@ -13,8 +13,11 @@ use crate::http::handlers::resources;
 pub enum ResourcePage<'a, K: ?Sized> {
     /// The list.
     Index,
+    /// The create page.
     Create,
+    /// The edit page of the record with the key.
     Edit(&'a K),
+    /// The View page of the record with the key.
     View(&'a K),
 }
 

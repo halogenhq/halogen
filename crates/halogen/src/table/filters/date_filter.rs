@@ -22,6 +22,7 @@ pub struct DateFilter<M> {
 }
 
 impl<M> DateFilter<M> {
+    /// A filter of dates on `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

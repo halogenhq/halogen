@@ -55,10 +55,13 @@ use pagination::Pagination;
     note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description"
 )]
 pub trait TableColumn<M>: Send + Sync + 'static {
+    /// The column's schema.
     fn to_schema(&self) -> schema::Column;
 
+    /// The props every column has.
     fn column(&self) -> &Column;
 
+    /// The props every column has, to change.
     fn column_mut(&mut self) -> &mut Column;
 
     /// The value that the column computes from `record`, which a computed column shows rather than
@@ -75,8 +78,10 @@ pub trait TableColumn<M>: Send + Sync + 'static {
     note = "a table's filters take its own model's columns, as in `TernaryFilter::new(Post::published)` in a `Table<Post>`"
 )]
 pub trait TableFilter<M>: Send + Sync + 'static {
+    /// The filter's schema.
     fn to_schema(&self) -> schema::Filter;
 
+    /// The props every filter has.
     fn filter(&self) -> &Filter;
 
     /// What the query-string value asks of the list query, or `None` to ignore a value the filter
@@ -172,7 +177,9 @@ struct EmptyState {
 /// The direction of a sort.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SortDirection {
+    /// From the lowest value up.
     Asc,
+    /// From the highest value down.
     Desc,
 }
 
@@ -206,6 +213,7 @@ impl<M> Clone for RowLink<M> {
 }
 
 impl<M: 'static> Table<M> {
+    /// A table with no columns.
     pub fn new() -> Self {
         Self {
             columns: Vec::new(),
@@ -599,6 +607,7 @@ impl<M: 'static> Table<M> {
         }
     }
 
+    /// The table's schema.
     pub fn to_schema(&self) -> schema::Table {
         schema::Table {
             columns: self.shown_columns().map(|column| column.to_schema()).collect(),
@@ -696,6 +705,7 @@ impl<M: 'static> Default for Table<M> {
     note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description"
 )]
 pub trait IntoColumns<M, K> {
+    /// The columns, boxed.
     fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>>;
 }
 
@@ -707,6 +717,7 @@ pub trait IntoColumns<M, K> {
     note = "write the columns as a tuple to mix types: `searchable((Post::id, Post::slug))`"
 )]
 pub trait IntoSearchColumns<M, K> {
+    /// The columns' names.
     fn into_names(self) -> Vec<&'static str>;
 }
 
@@ -718,6 +729,7 @@ pub trait IntoSearchColumns<M, K> {
     note = "write the filters as a tuple to mix types: `(TernaryFilter::new(Post::published), SelectFilter::new(Post::status))`"
 )]
 pub trait IntoFilters<M, K> {
+    /// The filters, boxed.
     fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>>;
 }
 

@@ -12,7 +12,9 @@ use crate::Component;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Section {
+    /// The section's heading.
     pub heading: String,
+    /// The text under the heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// Whether the user can collapse the section.
@@ -31,6 +33,7 @@ pub struct Section {
     /// `lazyEntries.<key>` once the section becomes visible.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lazy: Option<String>,
+    /// The fields, entries and layouts inside the section.
     pub children: Vec<Component>,
 }
 

@@ -13,6 +13,7 @@ use crate::Component;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Grid {
+    /// The columns that the grid lays its children out in.
     pub columns: Breakpoints<u8>,
     /// How many of its parent's grid columns the grid spans. It defaults to all of them.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
@@ -20,6 +21,7 @@ pub struct Grid {
     /// The column of its parent's grid that the grid starts at.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub column_start: Breakpoints<u8>,
+    /// The fields and layouts inside the grid.
     pub children: Vec<Component>,
 }
 

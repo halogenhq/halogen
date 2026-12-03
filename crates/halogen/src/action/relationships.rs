@@ -47,6 +47,7 @@ pub struct Relationships<'a, U> {
 }
 
 impl<'a, U: 'static> Relationships<'a, U> {
+    /// The relationships of `resource`'s actions, whose related resources `related` lists by column.
     pub fn new(resource: &'a dyn Resource<U>, related: &'a [(&'a str, &'a dyn Resource<U>)]) -> Self {
         Self {
             resource: Some(resource),

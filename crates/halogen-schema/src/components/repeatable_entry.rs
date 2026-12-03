@@ -13,6 +13,7 @@ use crate::Component;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RepeatableEntry {
+    /// The props every entry has.
     #[serde(flatten)]
     pub entry: EntryBase,
     /// The columns that each item lays its children out in.
@@ -20,6 +21,7 @@ pub struct RepeatableEntry {
     /// The columns that the items are laid out in. Without any, they stack.
     #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
     pub grid: Breakpoints<u8>,
+    /// The entries and layouts that each item shows.
     pub children: Vec<Component>,
 }
 

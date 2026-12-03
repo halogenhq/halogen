@@ -1,5 +1,7 @@
 //! Procedural macros for Halogen. Use them through the `halogen` crate, as `#[halogen::resource]`.
 
+#![warn(missing_docs)]
+
 mod action;
 mod args;
 mod blocks;
