@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
-/// Hands a post over to another writer, chosen among the users that the post form's author select
+/// Hands a post over to another writer, chosen among the staff that the post form's author select
 /// offers, at most five times a minute for each post.
 #[derive(Action)]
 pub struct ChangeAuthor;
@@ -35,7 +35,7 @@ impl Action<PostResource> for ChangeAuthor {
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
-        Ok(PostPolicy::update(user, post))
+        Ok(PostPolicy::change_author(user, post))
     }
 
     async fn handle(post: &mut Post, _user: &User, input: ChangeAuthorInput) -> laravel::Result<ActionResult> {
