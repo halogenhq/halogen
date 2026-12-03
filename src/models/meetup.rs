@@ -124,7 +124,7 @@ pub struct Meetup {
 halogen::columns!(Meetup);
 
 /// The community team organises meetups; everyone reads them. The agenda is the editors' (see
-/// `AgendaItemPolicy`).
+/// `AgendaItemPolicy`), so a meetup goes only with a programme its deleter may remove.
 pub struct MeetupPolicy;
 
 #[policy]
@@ -141,8 +141,25 @@ impl MeetupPolicy {
         organises(user)
     }
 
-    pub fn delete(user: &User, _meetup: &Meetup) -> Access {
-        organises(user)
+    /// Deleting a meetup deletes its agenda with it, so it asks what removing each slot asks: the
+    /// editors set the programme, and a confirmed slot is never removed.
+    pub async fn delete(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
+        let access = organises(user);
+        if !access.allowed() {
+            return Ok(access);
+        }
+        let agenda = AgendaItem::query().filter(AgendaItem::meetup_id.eq(meetup.id));
+        if agenda.clone().filter(AgendaItem::confirmed.eq(true)).exists().await? {
+            return Ok(Access::deny(
+                "Its agenda has a confirmed slot, which can't be removed, only rescheduled.",
+            ));
+        }
+        if !user.role.can_edit() && agenda.exists().await? {
+            return Ok(Access::deny(
+                "The editors set the programme: they clear its agenda first.",
+            ));
+        }
+        Ok(Access::allow())
     }
 }
 

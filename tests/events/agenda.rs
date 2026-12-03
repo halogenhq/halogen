@@ -6,6 +6,7 @@
 use app::admin::resources::{AgendaItemResource, MeetupResource};
 use app::models::{AgendaItem, Meetup, Role};
 use halogen::Status;
+use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::events::{FieldChange, RecordUpdated};
 use halogen::testing::prelude::*;
 use laravel::event;
@@ -350,6 +351,57 @@ async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel:
         .assert_redirect_to("/admin/meetups/create");
     assert!(Meetup::first_where(Meetup::title.eq("Denied")).await?.is_none());
     assert_eq!(AgendaItem::query().count().await?, 2);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_meetup_goes_only_with_a_programme_its_deleter_may_remove(app: Application) -> laravel::Result<()> {
+    // Deleting a meetup deletes its agenda: moderators delete only a meetup without one, and nobody
+    // one whose agenda has a confirmed slot, alone or among the selected.
+    let (moderator, editor) = (staff(Role::Moderator).await?, staff(Role::Editor).await?);
+    let planned = programme("Planned", &[("Doors open", Some(15))]).await?;
+    let confirmed = programme("Confirmed", &[("Keynote", Some(45))]).await?;
+    AgendaItem::find_or_fail(key_of(&confirmed, "Keynote").await?)
+        .await?
+        .update()
+        .confirmed(true)
+        .await?;
+    let empty = meetup("Empty").await?;
+    let panel = app.halogen();
+
+    panel
+        .call_action::<MeetupResource, DeleteAction>(planned.id, ())
+        .acting_as(&moderator)
+        .from("/admin/meetups")
+        .await
+        .assert_forbidden()
+        .assert_see("The editors set the programme: they clear its agenda first.");
+    panel
+        .call_bulk_action::<MeetupResource, DeleteBulkAction>([planned.id, confirmed.id, empty.id], ())
+        .acting_as(&moderator)
+        .from("/admin/meetups")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "Deleted 1, skipped 2.");
+    assert!(Meetup::find(empty.id).await?.is_none());
+
+    panel
+        .call_action::<MeetupResource, DeleteAction>(confirmed.id, ())
+        .acting_as(&editor)
+        .from("/admin/meetups")
+        .await
+        .assert_forbidden()
+        .assert_see("Its agenda has a confirmed slot, which can't be removed, only rescheduled.");
+    panel
+        .call_action::<MeetupResource, DeleteAction>(planned.id, ())
+        .acting_as(&editor)
+        .from("/admin/meetups")
+        .await
+        .assert_redirect();
+    assert!(Meetup::find(planned.id).await?.is_none());
+    assert!(Meetup::find(confirmed.id).await?.is_some());
+    assert_eq!(AgendaItem::query().count().await?, 1, "the confirmed slot stays");
     Ok(())
 }
 
