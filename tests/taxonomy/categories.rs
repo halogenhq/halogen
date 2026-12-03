@@ -1,0 +1,276 @@
+//! Categories: found by their slug, which follows the name and keeps clear of the website's reserved
+//! paths, a name unique among the top-level sections, the parent, the accent color, the View modal
+//! and the posts count. The editors keep them.
+
+use app::admin::resources::CategoryResource;
+use app::models::{Category, Post, Role};
+use halogen::Status;
+use halogen::action::{DeleteAction, DeleteBulkAction};
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+use crate::support::staff;
+
+fn section(name: &str, slug: &str) -> FormData<Category> {
+    FormData::new().set(Category::name, name).set(Category::slug, slug)
+}
+
+#[laravel::test]
+async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+
+    app.halogen()
+        .index::<CategoryResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("resource.recordRouteKeyName", "slug")
+        .assert_can_see_table_records(["news"]);
+    app.halogen()
+        .edit::<CategoryResource>("news")
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("record.slug", "news")
+        .equals("record.name", "News");
+    app.halogen()
+        .edit::<CategoryResource>(news.id)
+        .acting_as(&editor)
+        .await
+        .assert_not_found();
+
+    app.halogen()
+        .update::<CategoryResource>("news", section("Latest news", "news"))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/categories/news/edit");
+    app.assert_database_has("categories", json!({ "id": news.id, "name": "Latest news" }))
+        .await;
+    app.halogen()
+        .call_action::<CategoryResource, DeleteAction>("news", ())
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/categories");
+    app.assert_database_missing("categories", json!({ "id": news.id }))
+        .await;
+
+    // A bulk action finds its records by slug too, not by id.
+    let first = create!(Category::factory() { name: "First", slug: "first" }).await?;
+    let second = create!(Category::factory() { name: "Second", slug: "second" }).await?;
+    app.halogen()
+        .call_bulk_action::<CategoryResource, DeleteBulkAction>(["first".to_owned(), second.id.to_string()], ())
+        .acting_as(&editor)
+        .from("/admin/categories")
+        .await
+        .assert_redirect_back();
+    app.assert_database_missing("categories", json!({ "id": first.id }))
+        .await;
+    app.assert_database_has("categories", json!({ "id": second.id })).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    create!(Category::factory() { name: "News", slug: "news" }).await?;
+
+    let create = app
+        .halogen()
+        .create::<CategoryResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    let slug = create.form_field("slug");
+    assert_eq!(slug["deriveFrom"], json!({ "field": "name", "using": "slug" }));
+    assert_eq!(slug["hint"], "Follows the name until you edit it");
+    assert_eq!(slug["prefix"], "/categories/");
+
+    for slug in ["news", "feed", "search", "admin", "Not a slug", "/categories/guides"] {
+        app.halogen()
+            .store::<CategoryResource>(section("Guides", slug))
+            .acting_as(&editor)
+            .header("accept", "application/json")
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&["slug"]);
+    }
+    // The prefix is shown, not stored.
+    app.halogen()
+        .store::<CategoryResource>(section("Guides", "guides"))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/categories/guides/edit");
+    app.assert_database_has("categories", json!({ "slug": "guides" })).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_name_is_unique_among_the_top_level_categories(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let events = create!(Category::factory() { name: "Events", slug: "events" }).await?;
+    create!(Category::factory() { name: "Releases", slug: "event-releases", parent_id: events.id }).await?;
+
+    app.halogen()
+        .store::<CategoryResource>(section("News", "more-news"))
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("name", "A top-level category already has this name.")]);
+
+    // News › Releases and Events › Releases share a name.
+    app.halogen()
+        .store::<CategoryResource>(section("Releases", "news-releases").set(Category::parent_id, Some(news.id)))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/categories/news-releases/edit");
+    // A category keeps its own name.
+    app.halogen()
+        .update::<CategoryResource>("news", section("News", "news"))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/categories/news/edit");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_parent_exists_and_is_another_category(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let reviews = create!(Category::factory() { name: "Reviews", slug: "reviews" }).await?;
+
+    for parent in [news.id, 424_242] {
+        app.halogen()
+            .update::<CategoryResource>("news", section("News", "news").set(Category::parent_id, Some(parent)))
+            .acting_as(&editor)
+            .header("accept", "application/json")
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&["parent_id"]);
+    }
+    assert_eq!(Category::find_or_fail(news.id).await?.parent_id, None);
+
+    // The few categories load as the select shows, without the one being edited.
+    let edit = app.halogen().edit::<CategoryResource>("news").acting_as(&editor).await;
+    let page = edit.assert_halogen();
+    assert_eq!(
+        page.form_field("parent_id")["relationship"],
+        json!({ "titleAttribute": "name", "preload": true, "ignoreRecord": true })
+    );
+    page.equals("optionLabels", json!({}));
+    let options = app
+        .halogen()
+        .query([("record", "news")])
+        .options::<CategoryResource>("parent_id")
+        .acting_as(&editor)
+        .await
+        .json();
+    assert_eq!(
+        options,
+        json!([{ "value": reviews.id.to_string(), "label": "Reviews" }])
+    );
+
+    // The edit page names the chosen parent before any search.
+    app.halogen()
+        .store::<CategoryResource>(section("Releases", "releases").set(Category::parent_id, Some(news.id)))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/categories/releases/edit");
+    app.halogen()
+        .edit::<CategoryResource>("releases")
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("record.parent_id", news.id)
+        .equals("optionLabels", json!({ "parent_id": "News" }));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_accent_is_a_hex_color(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+
+    let create = app
+        .halogen()
+        .create::<CategoryResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    assert_eq!(create.form_field("color")["component"], "ColorPicker");
+
+    app.halogen()
+        .store::<CategoryResource>(section("Guides", "guides").set(Category::color, Some("orange".to_owned())))
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["color"]);
+    app.halogen()
+        .store::<CategoryResource>(section("Guides", "guides").set(Category::color, Some("#f59e0b".to_owned())))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_contains("/edit");
+    app.assert_database_has("categories", json!({ "slug": "guides", "color": "#f59e0b" }))
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_category_shows_in_a_modal_from_its_row_with_its_posts_count(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let author = staff(Role::Author).await?;
+    for title in ["One", "Two"] {
+        create!(Post::factory() { user: &author, title: title, category_id: news.id }).await?;
+    }
+
+    app.halogen()
+        .index::<CategoryResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("resource.table.recordActions.0.group.0.name", "view")
+        .equals("resource.table.recordActions.0.group.0.inModal", true)
+        .missing("resource.table.recordActions.0.group.1.inModal")
+        .equals(
+            "recordActions.news.view",
+            json!({ "url": "http://localhost/admin/categories/news" }),
+        )
+        .equals("resource.table.columns.2.name", "posts_count")
+        .equals("records.data.0.posts_count", 2);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_editors_keep_the_sections(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let contributor = staff(Role::Contributor).await?;
+    create!(Category::factory() { name: "News", slug: "news" }).await?;
+
+    app.halogen()
+        .index::<CategoryResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("canCreate", false)
+        .assert_can_see_table_records(["news"]);
+    app.halogen()
+        .store::<CategoryResource>(section("Guides", "guides"))
+        .acting_as(&author)
+        .from("/admin/categories")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The editors keep the sections.");
+    app.halogen()
+        .index::<CategoryResource>()
+        .acting_as(&contributor)
+        .await
+        .assert_forbidden();
+    app.assert_database_missing("categories", json!({ "slug": "guides" }))
+        .await;
+    Ok(())
+}

@@ -4,7 +4,7 @@ use laravel::auth::Access;
 use crate::admin::resources::CommentResource;
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
-/// Hides a comment from the website as spam.
+/// Hides a comment from the website as spam. Staff who may not moderate see it disabled, with the reason.
 #[derive(Action)]
 pub struct MarkAsSpam;
 
@@ -16,6 +16,9 @@ impl Action<CommentResource> for MarkAsSpam {
             .label("Mark as spam")
             .icon(Icon::ShieldX)
             .color(Color::Danger)
+            .icon_button()
+            .tooltip("Hide from the website as spam")
+            .authorization_tooltip()
             .visible(|comment| comment.status != CommentStatus::Spam)
     }
 
