@@ -1,16 +1,31 @@
-use halogen::form::{Form, Operation, Select, TextInput, Textarea};
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
+use halogen::events::{RecordCreated, RecordUpdated};
+use halogen::form::{
+    Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid, Operation, Radio, RichEditor,
+    RichEditorTool, Section, Select, TextInput, Textarea, Toggle, field,
+};
 use halogen::relation_manager::RelationManagers;
-use halogen::table::{IconColumn, Table, TextColumn};
+use halogen::table::{
+    Alignment, Breakpoint, FilterValue, FiltersLayout, IconColumn, ImageColumn, QueryFilter, SelectFilter, Table,
+    TernaryFilter, TextColumn,
+};
 use halogen::widgets::Widgets;
-use halogen::{Color, HasOptions, Icon};
+use halogen::{Color, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status};
 use laravel::db::Builder;
+use laravel::event::{Event, listener};
+use laravel::time::civil;
 use laravel::validation::{Rule, Rules};
+use serde_json::Value;
 
+use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
 use crate::admin::relation_managers::TagsRelationManager;
 use crate::admin::widgets::PostsPerWeek;
-use crate::models::{Category, Post, PostPolicy, Stage, User};
+use crate::jobs::ReindexPost;
+use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, Tag, User, Visibility};
 
-/// The magazine's articles, from pitch to publication. Writers reach only their own.
+/// The magazine's articles, from pitch to publication. Writers reach only their own; an editor and the
+/// writer co-edit a post, so each save counts in `lock_version`.
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
@@ -22,8 +37,54 @@ use crate::models::{Category, Post, PostPolicy, Stage, User};
     record_title_attribute = "title"
 )]
 impl PostResource {
+    /// Authors and contributors reach only their own posts: anyone else's is a 404 to them.
     fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
         query.when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)))
+    }
+
+    /// The "My posts" toggle: the posts the user writes.
+    #[filter("mine")]
+    fn mine(query: Builder<Post>, user: &User, _value: &FilterValue) -> Builder<Post> {
+        query.filter(Post::user_id.eq(user.id))
+    }
+
+    async fn before_create(user: &User) -> laravel::Result<()> {
+        let drafts = Post::query()
+            .filter(Post::user_id.eq(user.id))
+            .filter(Post::published.eq(false))
+            .count()
+            .await?;
+        if drafts >= Self::MAX_DRAFTS {
+            return Err(laravel::abort_with(
+                409,
+                format!("You have {drafts} drafts. Publish or delete one before starting another."),
+            ));
+        }
+        Ok(())
+    }
+
+    async fn after_create(post: &Post, _user: &User) -> laravel::Result<()> {
+        unique_slug(post).await
+    }
+
+    /// Sees the post as it was before the save.
+    fn before_save(post: &Post, user: &User) -> laravel::Result<()> {
+        if user.role.is_writer() && post.published {
+            return Err(laravel::abort_with(
+                409,
+                "An editor changes a post once it's published.",
+            ));
+        }
+        Ok(())
+    }
+
+    /// The model's hooks derive the slug from the title as they write, so only the saved post tells
+    /// whether it's taken. The panel's transaction rolls the write back when it is, and with it the
+    /// audit log's entry and the reindex that a save starts.
+    async fn after_save(post: &Post, _user: &User) -> laravel::Result<()> {
+        unique_slug(post).await?;
+        ReindexPost { post_id: post.id }.dispatch().await?;
+        Ok(())
     }
 
     fn form(form: Form<Post>) -> Form<Post> {
@@ -33,28 +94,283 @@ impl PostResource {
                 .required()
                 .hidden_on(Operation::Edit),
             TextInput::new(Post::title).required().max_length(255).autofocus(),
-            Textarea::new(Post::excerpt).rows(3).max_length(500),
-            Select::new(Post::stage).enum_options().default(Stage::Draft),
-            Select::relationship(Post::category_id, Category::name).label("Category"),
+            Grid::new().columns(two_from_md()).schema((
+                Select::new(Post::stage).enum_options().default(Stage::Draft),
+                Select::belongs_to_many(Post::tags, Tag::name),
+            )),
+            // An editor files a contributor's post: they see its category but list none to choose.
+            Grid::new().columns(two_from_md()).schema((
+                Select::relationship(Post::category_id, Category::name)
+                    .label("Category")
+                    .editable_by(CategoryPolicy::view_any),
+                Select::new(Post::subcategory_id)
+                    .label("Subcategory")
+                    .options_from(Post::category_id, subcategories)
+                    .editable_by(CategoryPolicy::view_any),
+            )),
+            // Writers see the reviewer an editor chose but can't change it. Only verified staff
+            // review, found by name or email.
+            Select::relationship(Post::reviewer_id, User::name)
+                .label("Reviewer")
+                .editable_by(PostPolicy::assign_reviewer)
+                .modify_query(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                .searchable_columns([User::name, User::email])
+                .option_label(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
+                .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
+            Textarea::new(Post::excerpt)
+                .rows(3)
+                .autosize()
+                .max_length(500)
+                .required_if(Post::stage, Stage::Ready)
+                .helper_text("The teaser under the headline, which a post needs before it's ready.")
+                .column_span_full(),
+            // The title is the page's `h1`, and images stay on the private disk.
+            RichEditor::new(Post::content)
+                .disable_toolbar_buttons(&[RichEditorTool::H1])
+                .file_attachments_disk("local")
+                .file_attachments_directory("posts")
+                .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                .file_attachments_max_size_kb(4_096)
+                .column_span_full(),
+            // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
+            // expire.
+            FileUpload::new(Post::cover)
+                .image()
+                .disk("local")
+                .directory("covers")
+                .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                .max_size_kb(2_048)
+                .column_span_full(),
+            Checkbox::new(Post::cover_licensed)
+                .label("Licensed cover")
+                .helper_text("The magazine holds the rights to this cover.")
+                .accepted()
+                .visible_when(field(Post::cover).filled()),
+            TextInput::new(Post::reading_time)
+                .min_value(1)
+                .max_value(600)
+                .suffix("min"),
+            TextInput::new(Post::fee)
+                .min_value(0)
+                .suffix("₫")
+                .helper_text("What the magazine pays a freelance writer.")
+                .visible_to(PostPolicy::view_fee),
+        ))
+        .components((
+            Section::new("Publishing")
+                .description("When and to whom readers see the post.")
+                .collapsible()
+                .schema((
+                    Toggle::new(Post::published)
+                        .on_icon(Icon::Eye)
+                        .off_icon(Icon::EyeOff)
+                        .on_color(Color::Success),
+                    DateTimePicker::new(Post::published_at)
+                        .min_date(Self::FOUNDED_ON)
+                        .visible_when(field(Post::published).is_true()),
+                    DatePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
+                    Radio::new(Post::visibility)
+                        .enum_options()
+                        .descriptions([
+                            (Visibility::Public, "Anyone on the website."),
+                            (Visibility::Members, "Readers who are signed in."),
+                            (Visibility::Private, "Only the staff."),
+                        ])
+                        .default(Visibility::Public)
+                        .inline(),
+                    Radio::new(Post::comments_enabled)
+                        .boolean()
+                        .default(true)
+                        .label("Comments"),
+                    Checkbox::new(Post::featured)
+                        .helper_text("Pin the post to the top of the home page.")
+                        .visible_to(PostPolicy::feature),
+                )),
+            Section::new("Search engines").collapsed().schema((
+                TextInput::new(Post::seo_title)
+                    .label("SEO title")
+                    .derive_from(Post::title, Derive::Copy)
+                    .max_length(255)
+                    .helper_text("Follows the title until edited."),
+                TextInput::new(Post::canonical_url)
+                    .label("Canonical URL")
+                    .url()
+                    .disabled()
+                    .hint("Set on import")
+                    .hint_icon(Icon::Lock),
+            )),
+            TextEntry::new(Post::created_at)
+                .label("Created")
+                .date_time()
+                .hidden_on(Operation::Create),
+            TextEntry::state("word_count", word_count)
+                .label("Words")
+                .hidden_on(Operation::Create),
         ))
     }
 
-    /// A new post's author is the staff member who creates it.
+    /// The View page shows the post rather than its form: its author and tags through their
+    /// relations, its stage as a badge and its dates in the reader's time zone. Its activity and
+    /// comments load once their section shows.
+    fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
+        infolist.components((
+            TextEntry::new(Post::title).column_span_full(),
+            TextEntry::relationship(Post::user, User::name).label("Author"),
+            TextEntry::new(Post::stage)
+                .badge()
+                .labels(Stage::options())
+                .colors(stage_colors()),
+            TextEntry::relationship(Post::tags, Tag::handle)
+                .label("Tags")
+                .badge()
+                .prefix("#")
+                .limit_list(5)
+                .placeholder("No tags"),
+            IconEntry::new(Post::published).boolean(),
+            IconEntry::new(Post::visibility)
+                .icons([
+                    (Visibility::Public, Icon::Globe),
+                    (Visibility::Members, Icon::Users),
+                    (Visibility::Private, Icon::Lock),
+                ])
+                .colors([
+                    (Visibility::Public, Color::Success),
+                    (Visibility::Members, Color::Info),
+                    (Visibility::Private, Color::Gray),
+                ]),
+            TextEntry::new(Post::excerpt)
+                .line_clamp(3)
+                .placeholder("No excerpt yet")
+                .column_span_full(),
+            // The `local` disk is private: the cover shows by a signed URL that expires.
+            ImageEntry::new(Post::cover)
+                .alt("Cover")
+                .disk("local")
+                .placeholder("No cover")
+                .column_span_full(),
+            TextEntry::new(Post::seo_title)
+                .label("SEO title")
+                .limit(60)
+                .placeholder("The title"),
+            TextEntry::new(Post::canonical_url)
+                .label("Canonical URL")
+                .placeholder("Written here")
+                .url(|post: &Post| post.canonical_url.clone())
+                .open_url_in_new_tab()
+                .copyable(),
+            Section::new("Publishing").schema((
+                TextEntry::new(Post::published_at)
+                    .date_time()
+                    .placeholder("Not published"),
+                TextEntry::new(Post::expires_on).date().placeholder("Never"),
+                TextEntry::new(Post::reading_time)
+                    .numeric(0)
+                    .suffix(" min")
+                    .placeholder("Not timed"),
+            )),
+            Section::new("Activity").lazy().collapsible().schema((
+                TextEntry::new(Post::created_at).label("Created").since(),
+                TextEntry::new(Post::updated_at).label("Updated").date_time(),
+                TextEntry::state("word_count", word_count)
+                    .label("Words")
+                    .tooltip("Counted from the content"),
+                RepeatableEntry::relationship(Post::comments)
+                    .label("Comments")
+                    .placeholder("No comments yet")
+                    .schema((
+                        TextEntry::new(Comment::body).hidden_label().column_span_full(),
+                        TextEntry::new(Comment::created_at).label("Written").since(),
+                    ))
+                    .column_span_full(),
+            )),
+        ))
+    }
+
+    /// The policy sees a post as it was before the write, so it can't stop a user from writing
+    /// someone else's id: a new post's author is the staff member who creates it.
     fn rules(user: &User, _record: Option<&Post>) -> Rules {
         Rules::new().field("user_id", [Rule::one_of([user.id.to_string()])])
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((
-            TextColumn::new(Post::title).sortable().searchable(),
-            TextColumn::new(Post::stage)
-                .badge()
-                .labels(Stage::options())
-                .colors([(Stage::InReview, Color::Warning), (Stage::Ready, Color::Success)]),
-            TextColumn::relationship(Post::user, User::name).label("Author"),
-            IconColumn::new(Post::published).boolean(),
-            TextColumn::new(Post::published_at).date_time().sortable(),
-        ))
+        table
+            .columns((
+                TextColumn::new(Post::id).label("ID").sortable().toggleable(),
+                TextColumn::new(Post::title)
+                    .description(Post::excerpt)
+                    .sortable()
+                    .searchable(),
+                TextColumn::new(Post::slug).toggleable(),
+                TextColumn::new(Post::stage)
+                    .badge()
+                    .labels(Stage::options())
+                    .colors(stage_colors())
+                    .toggleable(),
+                TextColumn::relationship(Post::user, User::name)
+                    .label("Author")
+                    .sortable()
+                    .searchable(),
+                TextColumn::relationship(Post::category, Category::name)
+                    .label("Category")
+                    .placeholder("Uncategorized"),
+                IconColumn::new(Post::published).boolean().alignment(Alignment::Center),
+                TextColumn::new(Post::published_at).date_time().sortable(),
+            ))
+            .columns((
+                TextColumn::new(Post::expires_on).date().toggleable(),
+                TextColumn::new(Post::reading_time)
+                    .numeric(0)
+                    .suffix(" min")
+                    .visible_from(Breakpoint::Md)
+                    .toggleable_hidden_by_default(),
+                // Staff writers' posts carry no fee, and show ₫0.
+                TextColumn::new(Post::fee)
+                    .money("VND")
+                    .default(0)
+                    .visible_when(PostPolicy::view_fee),
+                TextColumn::count(Post::comments).label("Comments").numeric(0),
+                ImageColumn::new(Post::cover).alt("Cover").disk("local").size(32),
+                TextColumn::new(Post::created_at)
+                    .date_time()
+                    .label("Created")
+                    .sortable()
+                    .toggleable(),
+            ))
+            .filters((
+                TernaryFilter::new(Post::published),
+                TernaryFilter::new(Post::cover)
+                    .label("Cover")
+                    .placeholder("With or without a cover")
+                    .true_label("With a cover")
+                    .false_label("Without a cover"),
+                SelectFilter::new(Post::stage)
+                    .options(Stage::options())
+                    .multiple()
+                    .placeholder("Any stage"),
+                SelectFilter::relationship(Post::user, User::name).label("Author"),
+                SelectFilter::relationship(Post::category, Category::name)
+                    .label("Category")
+                    .preload()
+                    .has_empty_option()
+                    .empty_option_label("Uncategorized"),
+                QueryFilter::new("mine").label("My posts").toggle(),
+            ))
+            .filters_layout(FiltersLayout::AboveContent)
+            .searchable((Post::id, Post::slug))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Publish>().group(
+            ActionGroup::new()
+                .add::<ChangeAuthor>()
+                .add_url(open_original())
+                .add::<EditAction>()
+                .add::<DeleteAction>(),
+        )
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<PublishSelected>().add::<DeleteBulkAction>()
     }
 
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
@@ -63,5 +379,121 @@ impl PostResource {
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers.add::<TagsRelationManager>()
+    }
+}
+
+/// One column on phones, two from `md` up.
+fn two_from_md() -> Breakpoints<u8> {
+    Breakpoints {
+        md: Some(2),
+        ..Breakpoints::default()
+    }
+}
+
+fn stage_colors() -> [(Stage, Color); 3] {
+    [
+        (Stage::Pitch, Color::Gray),
+        (Stage::InReview, Color::Warning),
+        (Stage::Ready, Color::Success),
+    ]
+}
+
+/// The words of the post's content, without its markup.
+fn word_count(post: &Post) -> usize {
+    let content = post.content.as_deref().unwrap_or_default();
+    let mut text = String::with_capacity(content.len());
+    let mut in_tag = false;
+    for char in content.chars() {
+        match char {
+            '<' => in_tag = true,
+            '>' => {
+                in_tag = false;
+                text.push(' ');
+            }
+            _ if !in_tag => text.push(char),
+            _ => {}
+        }
+    }
+    text.split_whitespace().count()
+}
+
+/// The children of the post's category, which its subcategory is one of.
+pub async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<Item = (i64, String)>> {
+    let children = Category::query()
+        .filter(Category::parent_id.eq(category))
+        .order_by(Category::name.asc())
+        .get()
+        .await?;
+    Ok(children.into_iter().map(|child| (child.id, child.name)))
+}
+
+async fn unique_slug(post: &Post) -> laravel::Result<()> {
+    let taken = Post::query()
+        .filter(Post::slug.eq(post.slug.as_str()))
+        .filter(Post::id.ne(post.id))
+        .exists()
+        .await?;
+    if taken {
+        return Err(laravel::abort_with(
+            409,
+            format!(
+                "Another post already has the address \"{}\". Choose another title.",
+                post.slug
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// Tells the staff member whom a new post names as its reviewer, once the post is saved.
+#[listener]
+pub async fn notify_reviewer_of_new_post(event: Event<RecordCreated>) -> laravel::Result<()> {
+    match event.change("reviewer_id") {
+        Some(change) if event.resource == "posts" => notify_reviewer(&change.new, &event.key, &event.actor).await,
+        _ => Ok(()),
+    }
+}
+
+/// Tells the staff member whom an edit chooses as the post's reviewer, once the post is saved.
+#[listener]
+pub async fn notify_reviewer_of_post(event: Event<RecordUpdated>) -> laravel::Result<()> {
+    match event.change("reviewer_id") {
+        Some(change) if event.resource == "posts" => notify_reviewer(&change.new, &event.key, &event.actor).await,
+        _ => Ok(()),
+    }
+}
+
+/// Notifies `reviewer`, unless they chose themselves.
+async fn notify_reviewer(reviewer: &Value, key: &Value, actor: &Value) -> laravel::Result<()> {
+    let (Some(reviewer), Some(key)) = (reviewer.as_i64(), key.as_i64()) else {
+        return Ok(());
+    };
+    if actor.as_i64() == Some(reviewer) {
+        return Ok(());
+    }
+    let (Some(reviewer), Some(post)) = (User::find(reviewer).await?, Post::find(key).await?) else {
+        return Ok(());
+    };
+    PostResource::open_the_post(Notification::new("You review a post"), &post)?
+        .send_to_database(&reviewer)
+        .await
+}
+
+impl PostResource {
+    /// The most drafts a writer holds. A create past it halts with a toast.
+    pub const MAX_DRAFTS: u64 = 20;
+
+    /// The day The Forge first went out: no post, imported or not, was published before it.
+    pub const FOUNDED_ON: civil::Date = civil::date(2019, 4, 1);
+
+    /// `notification` about `post`, with its title and a link to its edit page, where its writer and
+    /// its reviewer work on it.
+    pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result<Notification> {
+        let url = ResourcePage::Edit(&post.id).url::<User>("posts")?;
+        Ok(notification
+            .body(post.title.clone())
+            .status(Status::Info)
+            .icon(Icon::Newspaper)
+            .actions([NotificationAction::new("Open the post").url(url).mark_as_read()]))
     }
 }

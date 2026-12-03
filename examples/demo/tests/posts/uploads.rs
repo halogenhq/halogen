@@ -1,0 +1,416 @@
+//! The post's licensed cover and the images of its content, which stay on the private `local` disk:
+//! uploads that wait for a save, signed previews and the files a save replaces.
+
+use app::admin::resources::PostResource;
+use app::models::{Post, User};
+use halogen::testing::prelude::*;
+use laravel::http::client::Attachment;
+use laravel::model::create;
+use laravel::storage::{self, FakeDisk};
+use laravel::stream::TryStreamExt;
+use laravel::task;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+
+use crate::edit_of;
+use crate::support::new_post;
+
+/// Uploads `file` for the post form's `field` as `user`, in a session of its own.
+async fn upload(app: &Application, user: &User, field: &str, file: Attachment) -> TestResponse {
+    app.post("/admin/uploads")
+        .acting_as(user)
+        .header("accept", "application/json")
+        .form([("resource", "posts"), ("field", field)])
+        .attach("file", file)
+        .await
+}
+
+fn token(upload: &TestResponse) -> String {
+    upload.assert_ok();
+    upload.json()["token"].as_str().expect("the upload's token").to_owned()
+}
+
+async fn waiting_uploads(local: &FakeDisk) -> laravel::Result<Vec<String>> {
+    local.files("halogen-tmp").try_collect().await
+}
+
+/// A post of `writer`'s whose licensed cover is at `cover`.
+async fn covered(writer: &User, title: &str, cover: &str) -> laravel::Result<Post> {
+    create!(Post::factory() { user: writer, title: title, cover: cover, cover_licensed: true }).await
+}
+
+#[laravel::test]
+async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let author = User::factory().author().create().await?;
+
+    let page = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let field = page.form_field("cover");
+    assert_eq!(field["component"], "FileUpload");
+    assert_eq!(field["image"], true);
+    assert_eq!(
+        field["acceptedFileTypes"],
+        json!(["image/jpeg", "image/png", "image/webp"])
+    );
+    assert_eq!(field["maxSize"], 2_048);
+
+    let uploaded = upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 48)).await;
+    let cover = token(&uploaded);
+    assert_eq!(waiting_uploads(&local).await?.len(), 1, "the upload waits for a save");
+
+    app.halogen()
+        .store::<PostResource>(
+            new_post(&author, "Covered")
+                .set(Post::cover, &cover)
+                .set(Post::cover_licensed, true),
+        )
+        .acting_as(&author)
+        .with_cookies_from(&uploaded)
+        .await
+        .assert_redirect_contains("/edit");
+    let post = Post::first_where(Post::title.eq("Covered")).await?.expect("created");
+    let path = post.cover.expect("the post has a cover");
+    assert!(path.starts_with("covers/") && path.ends_with(".png"), "{path}");
+    local.assert_exists(&path).await;
+    assert!(waiting_uploads(&local).await?.is_empty(), "the save took the upload");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let author = User::factory().author().create().await?;
+    local.put("covers/old.png", "old").await?;
+    let post = covered(&author, "Covered", "covers/old.png").await?;
+
+    // Keeping the stored path, with another change, keeps the file.
+    app.halogen()
+        .update::<PostResource>(
+            post.id,
+            edit_of(&post)
+                .set(Post::title, "Still covered")
+                .set(Post::cover, "covers/old.png"),
+        )
+        .acting_as(&author)
+        .await
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+    local.assert_exists("covers/old.png").await;
+
+    let uploaded = upload(&app, &author, "cover", Attachment::fake_image("new.png", 32, 32)).await;
+    let cover = token(&uploaded);
+    app.halogen()
+        .update::<PostResource>(post.id, edit_of(&post).set(Post::cover, &cover))
+        .acting_as(&author)
+        .with_cookies_from(&uploaded)
+        .await
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+    let path = Post::find_or_fail(post.id).await?.cover.expect("a new cover");
+    assert_ne!(path, "covers/old.png");
+    local.assert_exists(&path).await;
+    local.assert_missing("covers/old.png").await;
+
+    app.halogen()
+        .update::<PostResource>(post.id, edit_of(&post).set(Post::cover, None))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+    assert_eq!(Post::find_or_fail(post.id).await?.cover, None);
+    local.assert_missing(&path).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let editor = User::factory().create().await?;
+    local.put("covers/theirs.png", "theirs").await?;
+    covered(&editor, "Theirs", "covers/theirs.png").await?;
+    let post = create!(Post::factory() { user: &editor, title: "Mine" }).await?;
+
+    for cover in [
+        json!("covers/theirs.png"),
+        json!("forged"),
+        json!(["covers/theirs.png"]),
+        json!(7),
+    ] {
+        app.halogen()
+            .update_raw::<PostResource>(
+                post.id,
+                json!({ "title": post.title, "cover": cover, "cover_licensed": true }),
+            )
+            .acting_as(&editor)
+            .header("accept", "application/json")
+            .await
+            .assert_unprocessable()
+            .assert_invalid_messages(&[("cover", "The selected cover is invalid.")]);
+        app.halogen()
+            .store_raw::<PostResource>(
+                json!({ "user_id": editor.id, "title": "New", "cover": cover, "cover_licensed": true }),
+            )
+            .acting_as(&editor)
+            .header("accept", "application/json")
+            .await
+            .assert_unprocessable();
+    }
+    assert_eq!(Post::find_or_fail(post.id).await?.cover, None);
+    app.assert_database_missing("posts", json!({ "title": "New" })).await;
+    local.assert_exists("covers/theirs.png").await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let author = User::factory().author().create().await?;
+    let post = create!(Post::factory() { user: &author, title: "Mine" }).await?;
+    let with_cover = |cover: &str| FormData::new().set(Post::cover, cover).set(Post::cover_licensed, true);
+
+    let uploaded = upload(&app, &author, "cover", Attachment::fake_image("cover.png", 16, 16)).await;
+    let cover = token(&uploaded);
+    // Another session, such as another user's, can't submit it.
+    app.halogen()
+        .update::<PostResource>(post.id, with_cover(&cover))
+        .acting_as(&author)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable();
+
+    app.travel(25.hours());
+    app.halogen()
+        .update::<PostResource>(post.id, with_cover(&cover))
+        .acting_as(&author)
+        .with_cookies_from(&uploaded)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable();
+    assert_eq!(Post::find_or_fail(post.id).await?.cover, None);
+    assert_eq!(
+        waiting_uploads(&local).await?.len(),
+        1,
+        "a failed save keeps the upload"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let editor = User::factory().create().await?;
+    // The save titled "Taken" finds the address taken once it wrote, after it copied the upload, and
+    // rolls back.
+    create!(Post::factory() { user: &editor, title: "Taken" }).await?;
+    let uploaded = upload(&app, &editor, "cover", Attachment::fake_image("cover.png", 16, 16)).await;
+    let cover = token(&uploaded);
+    let save = |title: &str| {
+        app.halogen()
+            .store::<PostResource>(
+                new_post(&editor, title)
+                    .set(Post::cover, &cover)
+                    .set(Post::cover_licensed, true),
+            )
+            .acting_as(&editor)
+            .with_cookies_from(&uploaded)
+            .into_future()
+    };
+    save("Taken").await.assert_redirect();
+    assert_eq!(Post::query().filter(Post::title.eq("Taken")).count().await?, 1);
+    assert!(
+        local.files("covers").try_collect::<Vec<_>>().await?.is_empty(),
+        "the rolled back save deleted its copy"
+    );
+    assert_eq!(waiting_uploads(&local).await?.len(), 1, "and left the upload");
+
+    // A save that starts once another took the upload finds it gone, a `422`.
+    let saves = task::join!(save("First"), save("Second"), save("Taken"));
+    for response in [&saves.0, &saves.1, &saves.2] {
+        let status = response.status();
+        assert!(status.is_redirection() || status.as_u16() == 422, "{status}");
+    }
+    assert_eq!(Post::query().filter(Post::title.eq("Taken")).count().await?, 1);
+
+    let mut covers = Vec::new();
+    for post in Post::query().filter(Post::cover.is_not_null()).get().await? {
+        let path = post.cover.expect("a cover");
+        local.assert_exists(&path).await;
+        covers.push(path);
+    }
+    assert!(!covers.is_empty(), "a save took the upload");
+    let mut stored: Vec<String> = local.files("covers").try_collect().await?;
+    covers.sort();
+    stored.sort();
+    assert_eq!(
+        stored, covers,
+        "each post holds a file of its own, and the rolled back save left none"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_upload_passes_the_fields_rules(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let author = User::factory().author().create().await?;
+
+    upload(&app, &author, "cover", Attachment::fake("cover.png", 4))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["file"]);
+    upload(&app, &author, "title", Attachment::fake_image("cover.png", 16, 16))
+        .await
+        .assert_not_found();
+    app.post("/admin/uploads")
+        .header("accept", "application/json")
+        .form([("resource", "posts"), ("field", "cover")])
+        .attach("file", Attachment::fake_image("cover.png", 16, 16))
+        .await
+        .assert_unauthorized();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let editor = User::factory().create().await?;
+    local.put("covers/private.png", "pixels").await?;
+    let post = covered(&editor, "Covered", "covers/private.png").await?;
+
+    let edit = app
+        .halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    // The path holds a dot, so it is read by key rather than through a dotted path.
+    let url = edit
+        .prop("fileUrls.cover")
+        .and_then(|urls| urls["covers/private.png"].as_str())
+        .expect("the cover's preview URL")
+        .to_owned();
+    assert!(url.contains("signature="), "{url}");
+    app.get(&url).await.assert_ok();
+
+    let index = app
+        .halogen()
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    let listed = index
+        .prop("records.data.0.cover")
+        .and_then(|url| url.as_str())
+        .expect("the cover's URL in the list")
+        .to_owned();
+    assert!(listed.contains("signature="), "{listed}");
+
+    app.travel(31.minutes());
+    app.get(&url).await.assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_contributor_gets_no_preview_of_a_licensed_cover(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let contributor = User::factory().contributor().create().await?;
+    local.put("covers/private.png", "pixels").await?;
+    let post = covered(&contributor, "Covered", "covers/private.png").await?;
+
+    app.halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&contributor)
+        .await
+        .assert_halogen()
+        .equals("record.cover", "covers/private.png")
+        .equals("fileUrls", json!({}));
+    Ok(())
+}
+
+/// The paths that the `data-id` attributes of `html` hold.
+fn attached(html: &str) -> Vec<&str> {
+    html.split("data-id=\"")
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .collect()
+}
+
+#[laravel::test]
+async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let author = User::factory().author().create().await?;
+
+    let page = app
+        .halogen()
+        .create::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let content = page.form_field("content");
+    assert_eq!(content["component"], "RichEditor");
+    let tools = content["toolbarButtons"].to_string();
+    assert!(!tools.contains("\"h1\"") && tools.contains("\"h2\""), "{tools}");
+
+    let uploaded = upload(&app, &author, "content", Attachment::fake_image("diagram.png", 64, 48)).await;
+    let image = token(&uploaded);
+    app.halogen()
+        .store_raw::<PostResource>(json!({
+            "user_id": author.id,
+            "title": "Illustrated",
+            "content": format!(r#"<p onclick="steal()">See:<script>alert(1)</script></p><img src="blob:preview" alt="Diagram" data-id="{image}">"#),
+        }))
+        .acting_as(&author)
+        .with_cookies_from(&uploaded)
+        .await
+        .assert_redirect_contains("/edit");
+    let post = Post::first_where(Post::title.eq("Illustrated"))
+        .await?
+        .expect("created");
+    let content = post.content.expect("the content");
+    let [path] = attached(&content)[..] else {
+        panic!("one image: {content}");
+    };
+    assert!(path.starts_with("posts/") && path.ends_with(".png"), "{path}");
+    assert_eq!(
+        content,
+        format!(r#"<p>See:</p><img alt="Diagram" data-id="{path}">"#),
+        "scripts and handlers are stripped, and a private image keeps no URL, which would expire"
+    );
+    local.assert_exists(path).await;
+
+    let edit = app
+        .halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen();
+    let url = edit
+        .prop("fileUrls.content")
+        .and_then(|urls| urls[path].as_str())
+        .expect("the image's signed URL")
+        .to_owned();
+    assert!(url.contains("signature="), "{url}");
+
+    // Another post's image, or a forged ID, is refused; an image the content drops is deleted.
+    let other = create!(Post::factory() { user: &author, title: "Other" }).await?;
+    for id in [path, "forged"] {
+        app.halogen()
+            .update_raw::<PostResource>(
+                other.id,
+                json!({ "title": other.title, "content": format!(r#"<img data-id="{id}">"#) }),
+            )
+            .acting_as(&author)
+            .header("accept", "application/json")
+            .await
+            .assert_unprocessable()
+            .assert_invalid_messages(&[("content", "The selected content is invalid.")]);
+    }
+    app.halogen()
+        .update_raw::<PostResource>(post.id, json!({ "title": post.title, "content": "<p>Gone</p>" }))
+        .acting_as(&author)
+        .await
+        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+    local.assert_missing(path).await;
+    Ok(())
+}
