@@ -1074,6 +1074,7 @@ dependencies = [
  "sqlx",
  "syn 2.0.119",
  "trybuild",
+ "ts-rs",
 ]
 
 [[package]]

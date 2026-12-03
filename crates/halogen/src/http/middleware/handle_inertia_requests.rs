@@ -18,6 +18,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         page.view("halogen::app")
             .with_html("class", Html::raw(class))
             .with_html("branding", self.0.branding.head())
+            .with_html("asset_modules", crate::custom::head(&self.0.asset_modules))
             .render()
     }
 
@@ -51,6 +52,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             user_menu_items,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
+            asset_modules: self.0.asset_modules.iter().map(|&url| url.into()).collect(),
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.

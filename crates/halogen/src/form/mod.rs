@@ -1,7 +1,7 @@
 //! The create and edit form of a resource, built from fields bound to typed model columns.
 
 mod expr;
-mod field;
+pub(crate) mod field;
 mod fields;
 mod input;
 mod layouts;
