@@ -144,7 +144,7 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
         .expect("the notifications migration");
     assert_eq!(
         fs::read_to_string(migration).unwrap(),
-        include_str!("../database/migrations/0001_01_01_000028_create_notifications_table.rs")
+        include_str!("../database/migrations/0001_01_01_000016_create_notifications_table.rs")
     );
 }
 

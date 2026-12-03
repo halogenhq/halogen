@@ -1,17 +1,14 @@
-use halogen::action::PageAction;
 use halogen::form::{Form, Repeater, TextInput};
 use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Icon, Input, Notification, Status};
 use laravel::auth::Access;
 use laravel::db::Json;
-use laravel::time::civil;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::pages::ProfilePage;
 use crate::admin::resources::MeetupResource;
-use crate::models::{Meetup, Speaker, User};
+use crate::models::{Meetup, MeetupPolicy, Speaker, User};
 
-/// The speakers that a modal adds, each with a name, a topic and a length, but no email: a keynote
-/// speaker leaves theirs on the meetup's own form.
+/// The guest speakers that a modal adds, each with a name, a topic and a length, but no email: a
+/// keynote speaker leaves theirs on the meetup's own form.
 #[derive(Input, Serialize, Deserialize)]
 pub struct AddSpeakersInput {
     pub speakers: Json<Vec<Speaker>>,
@@ -50,8 +47,8 @@ impl Action<MeetupResource> for AddSpeakers {
         definition.icon(Icon::UserPlus).schema((speakers(),))
     }
 
-    async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
-        Ok(Access::allow())
+    async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
+        Ok(MeetupPolicy::update(user, meetup))
     }
 
     async fn handle(meetup: &mut Meetup, _user: &User, input: AddSpeakersInput) -> laravel::Result<ActionResult> {
@@ -63,7 +60,7 @@ impl Action<MeetupResource> for AddSpeakers {
     }
 }
 
-/// Adds the same speakers to each selected meetup, such as a panel that tours them.
+/// Adds the same speakers to each selected meetup, such as a touring speaker's.
 #[derive(Action)]
 pub struct AddSpeakersToSelected;
 
@@ -79,46 +76,11 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
             .schema((speakers(),))
     }
 
-    async fn authorize(_user: &User, _meetup: &Meetup) -> laravel::Result<Access> {
-        Ok(Access::allow())
+    async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
+        Ok(MeetupPolicy::update(user, meetup))
     }
 
     async fn handle(meetup: &mut Meetup, _user: &User, input: &AddSpeakersInput) -> laravel::Result<()> {
         add(meetup, &input.speakers).await
-    }
-}
-
-/// Proposes an evening meetup that the user's speakers give, from the profile page. Authors write
-/// posts, and propose no meetup.
-#[derive(Action)]
-pub struct ProposeMeetup;
-
-impl PageAction<ProfilePage> for ProposeMeetup {
-    type Input = AddSpeakersInput;
-
-    fn definition(definition: ActionDefinition<(), AddSpeakersInput>) -> ActionDefinition<(), AddSpeakersInput> {
-        definition
-            .label("Propose a meetup")
-            .icon(Icon::CalendarPlus)
-            .schema((speakers(),))
-    }
-
-    async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(match user.is_author() {
-            true => Access::deny("Authors can't propose meetups."),
-            false => Access::allow(),
-        })
-    }
-
-    async fn handle(user: &User, input: AddSpeakersInput) -> laravel::Result<ActionResult> {
-        Meetup::create()
-            .title(format!("{}'s meetup", user.name))
-            .starts_at(civil::time(18, 0, 0, 0))
-            .speakers(input.speakers)
-            .await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Meetup proposed.").status(Status::Success)),
-            ..ActionResult::default()
-        })
     }
 }
