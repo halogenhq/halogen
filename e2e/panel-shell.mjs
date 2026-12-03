@@ -8,31 +8,8 @@
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core BASE_URL=http://127.0.0.1:8001 \
 //     node examples/demo/e2e/panel-shell.mjs
 //
-// playwright-core is not a dependency of the repo: install it in a scratch directory. The script
-// uses the Chromium in Playwright's cache unless CHROMIUM names an executable. It saves nothing.
-import { readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
-const base = process.env.BASE_URL ?? 'http://127.0.0.1:8001';
-
-function chromiumPath() {
-    if (process.env.CHROMIUM) return process.env.CHROMIUM;
-    const cache = join(homedir(), 'Library/Caches/ms-playwright');
-    const dir = readdirSync(cache).find((name) => /^chromium-\d+$/.test(name));
-    if (!dir) throw new Error(`No Chromium in ${cache}; set CHROMIUM`);
-    return process.platform === 'darwin'
-        ? join(cache, dir, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')
-        : join(cache, dir, 'chrome-linux64/chrome');
-}
-
-function check(condition, message) {
-    if (!condition) throw new Error(`Failed: ${message}`);
-    console.log(`ok - ${message}`);
-}
+// See `support.mjs` for the browser. It saves nothing.
+import { base, check, checkNoErrors, launch, logIn, watch } from './support.mjs';
 
 /** Whether the page's background is dark, from its computed color. */
 const isDark = (page) =>
@@ -44,7 +21,7 @@ const isDark = (page) =>
         return (r + g + b) / 3 < 64;
     });
 
-const browser = await chromium.launch({ executablePath: chromiumPath() });
+const browser = await launch();
 const errors = [];
 
 try {
@@ -69,14 +46,9 @@ try {
 
     const context = await browser.newContext({ colorScheme: 'light' });
     const page = await context.newPage();
-    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-    page.on('pageerror', (error) => errors.push(error.message));
+    watch(page, errors);
 
-    await page.goto(`${base}/admin/login`);
-    await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByLabel('Password').fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL(`${base}/admin`);
+    await logIn(page);
     check(!(await isDark(page)), 'the System theme follows a light system');
 
     // The user menu's choice applies at once, and the next page arrives in it from the server.
@@ -177,7 +149,7 @@ try {
     await page.goto(`${update}/edit`);
     check((await name.inputValue()) === 'News', 'the failed saves wrote nothing');
 
-    check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+    checkNoErrors(errors);
 } finally {
     await browser.close();
 }

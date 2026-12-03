@@ -19,3 +19,12 @@
     --sidebar-accent-foreground: oklch(0.967 0.008 264.5);
     --sidebar-border: oklch(1 0 0 / 10%);
 }
+
+/* The sidebar's muted text, such as the user menu's email, which the page's gray loses against the pale ink. */
+[data-sidebar='sidebar'] {
+    --muted-foreground: oklch(0.5 0.02 264.7);
+}
+
+.dark [data-sidebar='sidebar'] {
+    --muted-foreground: oklch(0.72 0.02 264.5);
+}
