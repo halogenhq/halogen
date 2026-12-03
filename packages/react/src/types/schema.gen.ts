@@ -43,7 +43,22 @@ hasNavigationBadges?: boolean,
  * The URLs of the host's ES modules that register its components and pages, which the
  * renderer loads before the first page of the panel's layout.
  */
-assetModules?: Array<string>, };
+assetModules?: Array<string>,
+/**
+ * The users' notifications, when the panel keeps them: the bell in the header shows the prop
+ * `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
+ * scroll prop `databaseNotifications`.
+ */
+databaseNotifications?: DatabaseNotifications | null, };
+
+/**
+ * How the panel shows the users' notifications.
+ */
+export type DatabaseNotifications = {
+/**
+ * How often the bell reloads the unread count, in milliseconds, or never without one.
+ */
+pollingInterval?: number | null, };
 
 /**
  * A group of the panel's sidebar. The items without a group form one group without a label.

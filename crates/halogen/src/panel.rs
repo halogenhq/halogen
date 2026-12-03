@@ -1,6 +1,7 @@
 use std::any::TypeId;
 use std::fmt::Display;
 use std::sync::Arc;
+use std::time::Duration;
 
 use laravel::auth::{Ability, Authenticatable, MustVerifyEmail};
 use laravel::container::{Container, Registrar};
@@ -15,6 +16,8 @@ use serde_json::{Map, Value};
 use crate::branding::{Branding, Colors};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
+use crate::database_notifications::DatabaseNotificationStore;
+use crate::database_notifications::store::{self, UserNotifications};
 use crate::http::handlers::password_resets;
 use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
@@ -26,7 +29,7 @@ use crate::schema::{self, ActionItem, Icon};
 const ASSETS: Embedded = laravel::embed!("dist");
 
 /// The panel's own paths, which a resource's or a page's routes would collide with.
-const RESERVED_SLUGS: [&str; 7] = [
+const RESERVED_SLUGS: [&str; 8] = [
     "login",
     "logout",
     "uploads",
@@ -34,7 +37,11 @@ const RESERVED_SLUGS: [&str; 7] = [
     "reset-password",
     "verify-email",
     "password",
+    "database-notifications",
 ];
+
+/// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
+const DATABASE_NOTIFICATIONS_POLLING_INTERVAL: Duration = Duration::from_secs(30);
 
 /// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
 pub struct Panel<U> {
@@ -59,6 +66,9 @@ pub struct Panel<U> {
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
+    /// The store of the users' notifications, which [`database_notifications`](Self::database_notifications) chose.
+    pub(crate) database_notifications: Option<Arc<dyn UserNotifications<U>>>,
+    pub(crate) database_notifications_polling_interval: Option<Duration>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) locale: &'static str,
@@ -110,6 +120,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             user_name: None,
             user_avatar: None,
             unsaved_changes_alerts: false,
+            database_notifications: None,
+            database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             locale: i18n::FALLBACK,
@@ -502,6 +514,47 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Keeps each user's notifications in the table of the model `S`, which
+    /// `#[halogen::database_notification]` declares and `halogen:install --notifications` writes,
+    /// and shows them in a drawer that a bell in the header opens, with the unread count:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).database_notifications::<DatabaseNotification>()
+    /// ```
+    ///
+    /// `Notification::new("Export ready").send_to_database(&user)` then stores a notification, and
+    /// the user marks it as read or unread, removes it, or marks all as read and clears them from the
+    /// drawer. The bell reloads the count every 30 seconds unless
+    /// [`database_notifications_polling_interval`](Self::database_notifications_polling_interval)
+    /// sets another interval.
+    pub fn database_notifications<S: DatabaseNotificationStore<U>>(mut self) -> Self {
+        self.database_notifications = Some(store::of::<S, U>());
+        self
+    }
+
+    /// How often the bell reloads the unread count of the users'
+    /// [`database_notifications`](Self::database_notifications). It defaults to 30 seconds.
+    ///
+    /// # Panics
+    ///
+    /// When `interval` is shorter than a millisecond.
+    #[track_caller]
+    pub fn database_notifications_polling_interval(mut self, interval: Duration) -> Self {
+        assert!(
+            interval.as_millis() > 0,
+            "the database notifications can't poll more often than every millisecond"
+        );
+        self.database_notifications_polling_interval = Some(interval);
+        self
+    }
+
+    /// Reloads the unread count of the users' [`database_notifications`](Self::database_notifications)
+    /// only with each page, never on a timer.
+    pub fn without_database_notifications_polling(mut self) -> Self {
+        self.database_notifications_polling_interval = None;
+        self
+    }
+
     /// Adds middleware to every route of the panel, its login page included. It runs after
     /// Halogen's own, inside the session, the locale, Inertia and the CSRF check.
     pub fn middleware(mut self, middleware: impl IntoMiddleware) -> Self {
@@ -613,6 +666,9 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.routing().assets("halogen", ASSETS);
         app.instance(self.clone());
+        if let Some(store) = &self.database_notifications {
+            store.register(app);
+        }
 
         let panel = self.clone();
         app.routing().routes(move |route| crate::routes::routes(route, &panel));
@@ -686,6 +742,8 @@ impl<U> Clone for Panel<U> {
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),
             unsaved_changes_alerts: self.unsaved_changes_alerts,
+            database_notifications: self.database_notifications.clone(),
+            database_notifications_polling_interval: self.database_notifications_polling_interval,
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             locale: self.locale,

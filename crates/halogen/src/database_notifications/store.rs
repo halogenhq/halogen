@@ -89,13 +89,64 @@ impl<S: DatabaseNotificationStore<U>, U: 'static> StoreNotification for Store<S,
     }
 }
 
-/// Makes `S` the store that [`Database`](super::Database) sends to.
-#[expect(
-    dead_code,
-    reason = "`Panel::database_notifications` (P13 T13.3) registers its store"
-)]
-pub(crate) fn register<S: DatabaseNotificationStore<U>, U: 'static>(app: &mut Registrar) {
-    app.instance_as::<dyn StoreNotification>(Arc::new(Store::<S, U>(PhantomData)));
+/// The store that `Panel::database_notifications` chose, typed by the panel's user but not by its
+/// model, for the panel's endpoints and props.
+pub(crate) trait UserNotifications<U>: Send + Sync {
+    /// Makes this the store that [`Database`](super::Database) sends to.
+    fn register(&self, app: &mut Registrar);
+
+    fn unread_count<'a>(&self, user: &'a U) -> BoxFuture<'a, u64>;
+
+    fn page<'a>(&self, user: &'a U, per_page: u64, cursor_name: &'a str) -> BoxFuture<'a, DatabaseNotificationPage>;
+
+    fn mark_as_read<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()>;
+
+    fn mark_as_unread<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()>;
+
+    fn remove<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()>;
+
+    fn mark_all_as_read<'a>(&self, user: &'a U) -> BoxFuture<'a, ()>;
+
+    fn clear<'a>(&self, user: &'a U) -> BoxFuture<'a, ()>;
+}
+
+impl<S: DatabaseNotificationStore<U>, U: Sync + 'static> UserNotifications<U> for Store<S, U> {
+    fn register(&self, app: &mut Registrar) {
+        app.instance_as::<dyn StoreNotification>(Arc::new(Store::<S, U>(PhantomData)));
+    }
+
+    fn unread_count<'a>(&self, user: &'a U) -> BoxFuture<'a, u64> {
+        Box::pin(S::unread_count(user))
+    }
+
+    fn page<'a>(&self, user: &'a U, per_page: u64, cursor_name: &'a str) -> BoxFuture<'a, DatabaseNotificationPage> {
+        Box::pin(S::page(user, per_page, cursor_name))
+    }
+
+    fn mark_as_read<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(S::mark_as_read(user, id))
+    }
+
+    fn mark_as_unread<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(S::mark_as_unread(user, id))
+    }
+
+    fn remove<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(S::remove(user, id))
+    }
+
+    fn mark_all_as_read<'a>(&self, user: &'a U) -> BoxFuture<'a, ()> {
+        Box::pin(S::mark_all_as_read(user))
+    }
+
+    fn clear<'a>(&self, user: &'a U) -> BoxFuture<'a, ()> {
+        Box::pin(S::clear(user))
+    }
+}
+
+/// The store of the model `S`, for a panel of the users `U`.
+pub(crate) fn of<S: DatabaseNotificationStore<U>, U: Sync + 'static>() -> Arc<dyn UserNotifications<U>> {
+    Arc::new(Store::<S, U>(PhantomData))
 }
 
 /// Stores `notification` through the registered store.

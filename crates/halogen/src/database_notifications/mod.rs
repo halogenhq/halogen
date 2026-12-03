@@ -22,7 +22,7 @@
 //! ```
 
 mod channel;
-mod store;
+pub(crate) mod store;
 
 pub use self::channel::{Database, NotifiableKey};
 pub use self::store::{DatabaseNotificationPage, DatabaseNotificationStore};

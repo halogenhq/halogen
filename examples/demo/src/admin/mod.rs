@@ -9,7 +9,7 @@ pub mod widgets;
 use halogen::{Colors, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ThemeColor};
 use laravel::http::middleware::CacheHeaders;
 
-use crate::models::User;
+use crate::models::{DatabaseNotification, User};
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
@@ -50,6 +50,8 @@ pub fn panel() -> Panel<User> {
         })
         .user_avatar(|user: &User| user.is_admin().then(|| "/avatars/admin.svg".to_owned()))
         .unsaved_changes_alerts()
+        // Each user's notifications, such as the author's when a post is published, under the bell.
+        .database_notifications::<DatabaseNotification>()
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())

@@ -90,6 +90,21 @@ pub struct Panel {
     /// renderer loads before the first page of the panel's layout.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_modules: Vec<String>,
+    /// The users' notifications, when the panel keeps them: the bell in the header shows the prop
+    /// `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
+    /// scroll prop `databaseNotifications`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database_notifications: Option<DatabaseNotifications>,
+}
+
+/// How the panel shows the users' notifications.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseNotifications {
+    /// How often the bell reloads the unread count, in milliseconds, or never without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polling_interval: Option<u64>,
 }
 
 /// A model managed by a panel.
@@ -558,6 +573,22 @@ mod tests {
             json!([{ "label": "Profile", "url": "/profile", "icon": "user" }])
         );
         assert_eq!(panel["unsavedChangesAlerts"], json!(true));
+    }
+
+    #[test]
+    fn the_panel_shares_how_it_polls_the_database_notifications() {
+        let panel = |polling_interval| {
+            round_trip(Panel {
+                database_notifications: Some(DatabaseNotifications { polling_interval }),
+                ..Panel::default()
+            })
+        };
+        assert_eq!(
+            panel(Some(30_000))["databaseNotifications"],
+            json!({ "pollingInterval": 30_000 })
+        );
+        assert_eq!(panel(None)["databaseNotifications"], json!({}));
+        assert!(round_trip(Panel::default()).get("databaseNotifications").is_none());
     }
 
     #[test]
