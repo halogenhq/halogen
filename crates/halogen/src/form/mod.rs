@@ -1,7 +1,7 @@
 //! The create and edit form of a resource, built from fields bound to typed model columns.
 
 mod expr;
-mod field;
+pub(crate) mod field;
 mod fields;
 mod input;
 mod layouts;
@@ -10,6 +10,7 @@ mod rules;
 pub use expr::{Condition, FieldRef, field};
 pub use field::Field;
 pub(crate) use field::{OPERATIONS, derived, field};
+pub use fields::builder::{Block, BlockList, Blocks, Builder};
 pub use fields::checkbox::Checkbox;
 pub use fields::checkbox_list::CheckboxList;
 pub use fields::color_picker::ColorPicker;
@@ -18,9 +19,14 @@ pub(crate) use fields::file_upload::{FileRules, FileStorage, file_urls, keep_upl
 pub use fields::file_upload::{FileUpload, FileVisibility, StoredFiles};
 pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
+pub use fields::markdown_editor::MarkdownEditor;
 pub use fields::radio::Radio;
 pub(crate) use fields::relation::relation_name;
 pub use fields::relation::{OPTIONS_LIMIT, RelatedKeys, invalid_choice, option_of};
+pub(crate) use fields::repeater::format_items;
+pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater};
+pub use fields::repeater_relationship::{Child, ChildPolicy, ChildWrite, ChildWrites, Children, HasMany, Position};
+pub use fields::rich_editor::RichEditor;
 pub use fields::select::{ParentValue, Select};
 pub use fields::tags_input::TagsInput;
 pub use fields::text_input::{Masked, TextInput, TextInputDefault, Unmasked};
@@ -46,7 +52,7 @@ use serde_json::{Map, Value};
 
 use crate::entries::{Entry, entry_states};
 use crate::schema::{self, Visibility};
-pub use crate::schema::{Breakpoints, ColumnSpan, Derive, Operation};
+pub use crate::schema::{Breakpoints, ColumnSpan, Derive, MarkdownEditorTool, Operation, RichEditorTool};
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
 #[diagnostic::on_unimplemented(
@@ -161,6 +167,14 @@ impl<M: 'static> Form<M> {
         entry_states(entries, operation, record, attributes)
     }
 
+    /// The names of the form's entries, including those inside layouts.
+    pub(crate) fn entry_names(&self) -> impl Iterator<Item = &'static str> {
+        self.components
+            .iter()
+            .flat_map(|component| component.entries())
+            .map(|entry| entry.name())
+    }
+
     /// The columns that `operation` may write: the fields that its page shows, neither disabled nor
     /// read-only, and not virtual. A request may write fewer: those that a user may change, and that no condition
     /// hides or disables.
@@ -197,17 +211,22 @@ impl<M: 'static> Form<M> {
         Ok(access)
     }
 
-    /// The record as the edit and View pages show it: each field's value after its `format_state`.
-    /// A field that the record leaves out, such as a password, stays out.
-    pub fn format_states(&self, mut record: Value) -> Value {
+    /// The record as the edit and View pages show it: each field's value after its `format_state`,
+    /// and each item of a repeater after its own fields'. A field that the record leaves out, such as
+    /// a password, stays out.
+    ///
+    /// # Errors
+    ///
+    /// A `413` when a repeater holds more items than it processes.
+    pub fn format_states(&self, mut record: Value) -> laravel::Result<Value> {
         if let Value::Object(attributes) = &mut record {
             for field in self.fields() {
                 if let Some(value) = attributes.get_mut(field.name()) {
-                    *value = field.format_state(value.take());
+                    *value = field.format_state(format_items(field, value.take())?);
                 }
             }
         }
-        record
+        Ok(record)
     }
 
     pub fn to_schema(&self) -> schema::Form {
@@ -554,7 +573,8 @@ mod tests {
             TextInput::new(Post::TITLE).dehydrate_state(|value| json!(value.as_str().map(str::trim))),
         ));
         assert_eq!(
-            form.format_states(json!({ "id": 1, "views": 1250, "title": " A " })),
+            form.format_states(json!({ "id": 1, "views": 1250, "title": " A " }))
+                .unwrap(),
             json!({ "id": 1, "views": 12.5, "title": " A " })
         );
         assert_eq!(

@@ -229,6 +229,19 @@ impl FormValue for Json<BTreeMap<String, String>> {
     }
 }
 
+/// A JSON column of any JSON, such as a rich editor's TipTap document.
+impl FormValue for Json<Value> {
+    type Input = Json<Value>;
+
+    fn decode(value: Value) -> Option<Self::Input> {
+        Some(Json(value))
+    }
+
+    fn encode(input: Self::Input) -> Value {
+        input.0
+    }
+}
+
 /// `null` clears the column.
 impl<T: FormValue> FormValue for Option<T> {
     type Input = Option<T::Input>;
@@ -318,7 +331,8 @@ impl FormInput {
     /// every other value is the one its field writes (see [`Field::dehydrate_state`](crate::form::Field::dehydrate_state)).
     ///
     /// The rules are `rules`, then those of every field the page shows, labelled as the form labels
-    /// the field. `unique` builds the `unique` rule of a column, such as
+    /// the field, and each item of a repeater is validated with its own fields' (see
+    /// [`Repeater`](crate::form::Repeater)). `unique` builds the `unique` rule of a column, such as
     /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the resource can, because
     /// `halogen` builds without a database. On create, a field whose column is in
     /// `required_on_create` is also required, because the insert would fail without it. Once they
@@ -341,7 +355,7 @@ impl FormInput {
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Self> {
         let access = form.access(user).await?;
-        let (states, input) = form.resolve(operation, input, record, &access)?;
+        let (states, mut input) = form.resolve(operation, input, record, &access)?;
         let rules = form
             .fields()
             .filter(|field| {
@@ -360,10 +374,8 @@ impl FormInput {
             None => result,
         };
         only(
-            form.extend_rules(rules, operation, &states, unique)
-                .validate(&input)
-                .await
-                .map_err(laravel::Error::from),
+            form.validate_resolved(operation, &states, &mut input, rules, unique)
+                .await,
         )?;
         only(form.check_dependent_options(operation, &input, record).await)?;
         let mut input = Self::new(input, &form.writable(operation));
@@ -482,6 +494,12 @@ impl FormInput {
             self.errors.add(field, format!("The {field} field is invalid."));
         }
         input
+    }
+
+    /// The validated values, as their fields write them, for an input that isn't a model, such as a
+    /// page's data.
+    pub(crate) fn into_values(self) -> Map<String, Value> {
+        self.values
     }
 
     /// Fails with the field errors, if any value didn't decode.

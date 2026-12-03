@@ -9,13 +9,14 @@ import { failed } from '@/lib/writes';
 import {
     isBuiltin,
     isContent,
+    isCustomField,
     isEntry,
     isLayout,
     type AnyComponent,
     type ColorPicker,
     type Conflict,
     type FieldBase,
-    type FieldComponent,
+    type FormField,
     type Operation,
     type ResourceRecord,
     type TextInput,
@@ -33,8 +34,8 @@ export type FormStore = {
     components: AnyComponent[];
     operation: Operation;
     record?: ResourceRecord;
-    /** The built-in fields the page shows, inside layouts or not. */
-    fields: FieldComponent[];
+    /** The fields the page shows, inside layouts or not: built-ins and the host's. */
+    fields: FormField[];
     values: FormStoreValues;
     /** What each field's conditions make of it. A disabled or read-only field submits nothing either (see `isLocked`). */
     states: Map<string, FieldState>;
@@ -84,7 +85,7 @@ export type FormStore = {
 export type FormEndpoint = { method: 'post' | 'patch'; url: string };
 
 /** A field that both this form and a save that overtook it changed: its value here, and theirs. */
-export type FieldConflict = { field: FieldComponent; mine: FormDataConvertible; theirs: FormDataConvertible };
+export type FieldConflict = { field: FormField; mine: FormDataConvertible; theirs: FormDataConvertible };
 
 type Submission = {
     method: 'post' | 'patch';
@@ -212,12 +213,8 @@ export function useFormStore(
         // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.
         setValue: (name, value) => {
             following.current.delete(name);
-            const derived = fields.flatMap((field) =>
-                field.deriveFrom?.field === name && following.current.has(field.name)
-                    ? [[field.name, initialValue(field, derive(field.deriveFrom.using, value))]]
-                    : [],
-            );
-            setData((current: FormStoreValues) => ({ ...current, ...Object.fromEntries(derived), [name]: value }));
+            const derived = derivedValues(fields, following.current, name, value);
+            setData((current: FormStoreValues) => ({ ...current, ...derived, [name]: value }));
         },
         submit,
         conflicts,
@@ -254,7 +251,7 @@ export function useFormStore(
  * that their record doesn't carry, such as a password, keeps this form's value.
  */
 export function mergeConflict(
-    fields: FieldComponent[],
+    fields: FormField[],
     base: FormStoreValues,
     mine: FormStoreValues,
     theirs: Record<string, unknown>,
@@ -285,7 +282,7 @@ function same(a: unknown, b: unknown) {
  * The fields' states over `values` on `operation`'s page, and the values the form submits with them: a field that is
  * locked there, or that conditions hide or disable, submits nothing, as the server ignores it.
  */
-export function resolveForm(fields: FieldComponent[], values: FormStoreValues, operation: Operation) {
+export function resolveForm(fields: FormField[], values: FormStoreValues, operation: Operation) {
     const locked = fields.filter((field) => isLocked(field, operation)).map(({ name }) => name);
     return resolveFields(fields, (excluded) => {
         const submitted = { ...values };
@@ -311,7 +308,7 @@ export function isLocked(field: FieldBase, operation: Operation) {
  * The fields that follow the field they derive their value from over `values`: those whose value is the one they
  * would derive, as a blank create form's are. Any other, such as a slug edited before, starts edited.
  */
-export function followers(fields: FieldComponent[], values: FormStoreValues): Set<string> {
+export function followers(fields: FormField[], values: FormStoreValues): Set<string> {
     return new Set(
         fields
             .filter(
@@ -326,8 +323,24 @@ export function followers(fields: FieldComponent[], values: FormStoreValues): Se
     );
 }
 
+/** The values that the fields among `following` derive from the field `name`, whose value becomes `value`. */
+export function derivedValues(
+    fields: FormField[],
+    following: Set<string>,
+    name: string,
+    value: FormDataConvertible,
+): FormStoreValues {
+    return Object.fromEntries(
+        fields.flatMap((field) =>
+            field.deriveFrom?.field === name && following.has(field.name)
+                ? [[field.name, initialValue(field, derive(field.deriveFrom.using, value))]]
+                : [],
+        ),
+    );
+}
+
 /** The values the fields start with: the record's, or on the create page, the fields' defaults. */
-export function initialValues(fields: FieldComponent[], record?: ResourceRecord): FormStoreValues {
+export function initialValues(fields: FormField[], record?: ResourceRecord): FormStoreValues {
     return Object.fromEntries(
         fields.flatMap((component) => {
             const value = initialValue(component, record ? record[component.name] : component.default);
@@ -338,10 +351,12 @@ export function initialValues(fields: FieldComponent[], record?: ResourceRecord)
 
 /**
  * The value a field starts with, as it submits it: a switch is a boolean, a number input a number, a multiple select
- * a list, and no value `null`. A password starts empty, and a `Hidden` field without a value submits nothing.
+ * a list, and no value `null`. A password starts empty, and a `Hidden` field without a value submits nothing. A host's
+ * field starts from its JSON as it is, which its component reads.
  */
-export function initialValue(component: FieldComponent, value: unknown): FormDataConvertible | undefined {
+export function initialValue(component: FormField, value: unknown): FormDataConvertible | undefined {
     const json = value as FormDataConvertible | undefined;
+    if (isCustomField(component)) return json ?? null;
     switch (component.component) {
         case 'TextInput':
             if (component.type === 'number') {
@@ -374,12 +389,35 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
             if (component.multiple) return Array.isArray(json) ? json : [];
             return typeof json === 'string' && json !== '' ? json : null;
         case 'KeyValue':
-            return typeof json === 'object' && json !== null && !Array.isArray(json) ? json : {};
+            return isObject(json) ? json : {};
+        case 'RichEditor':
+            if (component.json) return isObject(json) ? json : null;
+            return typeof json === 'string' && json !== '' ? json : component.nullable ? null : '';
+        case 'MarkdownEditor':
+            return typeof value === 'string' && value !== '' ? value : component.nullable ? null : '';
+        case 'Repeater': {
+            if (!Array.isArray(json)) return [];
+            const fields = shownFields(component.children);
+            return json.map((item) => (isObject(item) ? { ...item, ...initialValues(fields, item) } : item));
+        }
+        case 'Builder': {
+            if (!Array.isArray(json)) return [];
+            return json.map((item) => {
+                const block = isObject(item) && component.blocks.find(({ name }) => name === item.type);
+                if (!block) return item;
+                const data = isObject(item.data) ? item.data : {};
+                return { ...item, data: { ...data, ...initialValues(shownFields(block.children), data) } };
+            });
+        }
         case 'Hidden':
             return json;
         default:
             throw new Error(`Unhandled field ${JSON.stringify(component satisfies never)}`);
     }
+}
+
+function isObject(value: unknown): value is Record<string, FormDataConvertible> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** The value of a text: `null` for an empty text of a nullable column, so that clearing it stores no value. */
@@ -398,6 +436,11 @@ export function numberValue(text: string): number | string | null {
     return Number.isFinite(number) && (!Number.isInteger(number) || Number.isSafeInteger(number)) ? number : text;
 }
 
+/** Whether the field `name` has an error, or one of its items does, as a repeater's `name.0.title`. */
+export function hasError(errors: Record<string, string>, name: string) {
+    return !!errors[name] || Object.keys(errors).some((key) => key.startsWith(`${name}.`));
+}
+
 /** The id of the helper text of the field whose control is `id`. */
 export function descriptionId(id: string) {
     return `${id}-description`;
@@ -413,17 +456,26 @@ export function errorId(id: string) {
     return `${id}-error`;
 }
 
-/** The components that `operation`'s page shows. */
-export function shownComponents(components: AnyComponent[], operation: Operation) {
+/** The components that `operation`'s page shows, or without one, every page. */
+export function shownComponents(components: AnyComponent[], operation?: Operation) {
     return components.filter(
         (component) =>
-            !('hiddenOn' in component && Array.isArray(component.hiddenOn) && component.hiddenOn.includes(operation)),
+            !(
+                operation &&
+                'hiddenOn' in component &&
+                Array.isArray(component.hiddenOn) &&
+                component.hiddenOn.includes(operation)
+            ),
     );
 }
 
-/** The built-in fields that `operation`'s page shows, inside layouts or not. Entries write nothing, so they aren't. */
-export function shownFields(components: AnyComponent[], operation: Operation): FieldComponent[] {
+/**
+ * The fields that `operation`'s page, or without one, every page, shows, inside layouts or not: built-ins and the
+ * host's. Entries write nothing, so they aren't. A repeater's item fields are its own, not the form's.
+ */
+export function shownFields(components: AnyComponent[], operation?: Operation): FormField[] {
     return shownComponents(components, operation).flatMap((component) => {
+        if (isCustomField(component)) return [component];
         if (!isBuiltin(component) || isEntry(component) || isContent(component)) return [];
         return isLayout(component) ? shownFields(component.children, operation) : [component];
     });

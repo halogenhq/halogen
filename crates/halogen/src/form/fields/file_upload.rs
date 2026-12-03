@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 
 use laravel::http::UploadedFile;
@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::relation::add_invalid_choice;
+use super::rich_editor::{self, ContentFormat};
 use crate::form::{Field, Form, FormValue, List, field};
 use crate::model_column::{FilePath, ModelColumn};
 use crate::schema;
@@ -78,17 +79,62 @@ impl FileStorage {
     }
 }
 
-/// What a file field uploads and where its saves store the files.
+/// What a file field uploads and where its saves store the files: a file upload's value, or the
+/// attachments of a rich editor's content.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Upload {
-    storage: FileStorage,
-    directory: String,
-    rules: FileRules,
+    pub(super) storage: FileStorage,
+    pub(super) directory: String,
+    pub(super) rules: FileRules,
+    /// How the rich content whose attachments are the files holds them, for a rich editor.
+    pub(super) content: Option<ContentFormat>,
 }
 
 impl Upload {
     pub(crate) fn rules(&self) -> &FileRules {
         &self.rules
+    }
+
+    /// The paths or tokens of the files that the field's JSON `value` holds, or `None` when it holds
+    /// something else.
+    fn items(&self, value: &Value) -> Option<Vec<String>> {
+        if let Some(format) = self.content {
+            return Some(rich_editor::attachment_ids(format, value));
+        }
+        match value {
+            Value::Null => Some(Vec::new()),
+            Value::String(item) => Some(vec![item.clone()]),
+            Value::Array(items) => items.iter().map(|item| item.as_str().map(str::to_owned)).collect(),
+            _ => None,
+        }
+    }
+
+    /// The paths of the files that a stored record's `value` holds.
+    fn paths(&self, value: &Value) -> BTreeSet<String> {
+        match self.content {
+            Some(format) => rich_editor::attachment_ids(format, value).into_iter().collect(),
+            None => paths(value).into_iter().map(str::to_owned).collect(),
+        }
+    }
+
+    /// Puts in `value` the path that `settled` gives each of its paths and tokens, and for rich
+    /// content, the URL that `urls` gives each path.
+    fn settle(&self, value: &mut Value, settled: &BTreeMap<String, String>, urls: &BTreeMap<String, String>) {
+        if let Some(format) = self.content {
+            rich_editor::attach(format, value, |id| {
+                settled.get(id).map(|path| (path.clone(), urls.get(path).cloned()))
+            });
+            return;
+        }
+        let settle = |item: &mut Value| {
+            if let Some(path) = item.as_str().and_then(|item| settled.get(item)) {
+                *item = Value::String(path.clone());
+            }
+        };
+        match value {
+            Value::Array(items) => items.iter_mut().for_each(settle),
+            item => settle(item),
+        }
     }
 
     /// Where a save stores the upload that waits at `temporary`: in the field's directory, under a
@@ -111,9 +157,9 @@ impl Upload {
 /// The checks of each upload of a file field, which the upload request validates the file with.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct FileRules {
-    image: bool,
-    accepted_file_types: Vec<String>,
-    max_size: Option<u32>,
+    pub(super) image: bool,
+    pub(super) accepted_file_types: Vec<String>,
+    pub(super) max_size: Option<u32>,
 }
 
 impl FileRules {
@@ -338,7 +384,8 @@ async fn delete_all(files: Vec<(FileStorage, String)>) {
 /// `resource`, and puts their paths in place of their tokens. A file field may submit only `null`,
 /// the paths that `record`, the record being edited as stored, holds in its column, and tokens that
 /// this session uploaded for it within a day, whose uploads still wait: any other value is a `422`,
-/// before anything is stored.
+/// before anything is stored. A rich editor's files are the attachments of its content, which take
+/// the same paths and tokens.
 pub(crate) async fn store_files<M: 'static>(
     form: &Form<M>,
     resource: &str,
@@ -360,30 +407,23 @@ pub(crate) async fn store_files<M: 'static>(
         let (Some(upload), Some(value)) = (field.upload(), values.get_mut(field.name())) else {
             continue;
         };
-        let stored: BTreeSet<&str> = record.map(|record| paths(&record[field.name()])).unwrap_or_default();
-        let items = match value {
-            Value::Null => Vec::new(),
-            Value::String(item) => vec![item],
-            Value::Array(items) => match items.iter_mut().map(as_string).collect::<Option<Vec<_>>>() {
-                Some(items) => items,
-                None => {
-                    add_invalid_choice(&mut errors, form, field.name());
-                    continue;
-                }
-            },
-            _ => {
-                add_invalid_choice(&mut errors, form, field.name());
-                continue;
-            }
+        let stored = record
+            .map(|record| upload.paths(&record[field.name()]))
+            .unwrap_or_default();
+        let Some(items) = upload.items(value) else {
+            add_invalid_choice(&mut errors, form, field.name());
+            continue;
         };
         let expected = format!("{resource}.{}", field.name());
         let mut kept = BTreeSet::new();
+        let mut settled = BTreeMap::new();
         for item in items {
-            if stored.contains(item.as_str()) {
+            if stored.contains(&item) {
                 kept.insert(item.clone());
+                settled.insert(item.clone(), item);
                 continue;
             }
-            let token = laravel::crypt::decrypt::<Token>(item)
+            let token = laravel::crypt::decrypt::<Token>(&item)
                 .ok()
                 .filter(|token| token.field == expected && token.session == session && token.expires >= now());
             let Some(token) = token else {
@@ -402,13 +442,21 @@ pub(crate) async fn store_files<M: 'static>(
                     destination
                 }
             };
-            *item = destination;
+            settled.insert(item, destination);
         }
+        // Rich content holds its public files by their URLs, as Filament stores them.
+        let mut urls = BTreeMap::new();
+        if upload.content.is_some() && upload.storage.is_public() {
+            for path in settled.values() {
+                urls.insert(path.clone(), upload.storage.url(path).await?);
+            }
+        }
+        upload.settle(value, &settled, &urls);
         replaced.extend(
             stored
                 .into_iter()
-                .filter(|path| !kept.contains(*path))
-                .map(|path| (upload.storage.clone(), path.to_owned())),
+                .filter(|path| !kept.contains(path))
+                .map(|path| (upload.storage.clone(), path)),
         );
     }
     if !errors.is_empty() {
@@ -431,13 +479,6 @@ pub(crate) async fn store_files<M: 'static>(
         files.stored.push((storage, destination));
     }
     Ok(files)
-}
-
-fn as_string(value: &mut Value) -> Option<&mut String> {
-    match value {
-        Value::String(text) => Some(text),
-        _ => None,
-    }
 }
 
 /// The paths a file column's JSON `value` holds.
@@ -463,8 +504,9 @@ pub(crate) async fn file_urls<'a>(
             continue;
         };
         let mut by_path = Map::new();
-        for path in paths(&record[field.name()]) {
-            by_path.insert(path.to_owned(), Value::String(upload.storage.url(path).await?));
+        for path in upload.paths(&record[field.name()]) {
+            let url = upload.storage.url(&path).await?;
+            by_path.insert(path, Value::String(url));
         }
         if !by_path.is_empty() {
             urls.insert(field.name().to_owned(), Value::Object(by_path));

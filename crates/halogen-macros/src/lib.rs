@@ -2,9 +2,11 @@
 
 mod action;
 mod args;
+mod blocks;
 mod columns;
 mod input;
 mod options;
+mod page;
 mod relation_manager;
 mod resource;
 
@@ -41,17 +43,36 @@ pub fn action(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Makes a struct with named fields the input of an action's modal: `#[derive(halogen::Input,
-/// Serialize, Deserialize)]`.
+/// Makes a struct with named fields the input of an action's modal, or an item of a repeater:
+/// `#[derive(halogen::Input, Serialize, Deserialize)]`.
 ///
-/// Each field gets a typed key, an associated constant of the field's name, which the modal's
-/// fields take as their column: `TextInput::new(PublishInput::note)` for the field `note`. The
-/// modal's validated values decode into the struct with serde, after the values of the types that a
-/// form writes, such as numbers and dates, are decoded as the resource's writes decode them: a
-/// select's `"7"` is the number `7`. A value that doesn't decode is its field's error.
+/// Each field gets a typed key, an associated constant of the field's name, which the fields of the
+/// modal or of the repeater's item form take as their column: `TextInput::new(PublishInput::note)`
+/// for the field `note`. The validated values decode into the struct with serde, after the values
+/// of the types that a form writes, such as numbers and dates, are decoded as the resource's writes
+/// decode them: a select's `"7"` is the number `7`. A value of a modal that doesn't decode is its
+/// field's error. The derive also implements `halogen::form::FormValue`, so that a resource writes a
+/// `Json<Vec<_>>` column of the struct through a `Repeater`.
 #[proc_macro_derive(Input)]
 pub fn input(item: TokenStream) -> TokenStream {
     input::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes an enum the blocks of a builder: `#[derive(halogen::Blocks, Serialize, Deserialize)]` with
+/// `#[serde(tag = "type", content = "data")]`, whose variants each hold a struct that derives
+/// `halogen::Input`, as `Heading(HeadingBlock)`.
+///
+/// Each variant gets a typed block, an associated constant of its name in snake case, which a
+/// builder's `block` takes: `Builder::new(Page::content).block(ContentBlock::heading, |block| ..)`
+/// for the variant `Heading`. Its type is the variant's tag, as the enum's `rename_all` and the
+/// variant's `rename` name it, and its label the variant's `#[label("..")]`, or else its name in
+/// sentence case. The derive implements `halogen::form::FormValue`, which decodes a block through its
+/// struct's, so that a resource writes a `Json<Vec<_>>` column of the enum through a `Builder`.
+#[proc_macro_derive(Blocks, attributes(label))]
+pub fn blocks(item: TokenStream) -> TokenStream {
+    blocks::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
@@ -160,6 +181,66 @@ pub fn input(item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
     resource::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Turns an `impl` block with a `components` function into a schema page of the panel: a page
+/// besides the resources', such as its settings or the user's profile, which needs no Node.
+///
+/// ```ignore
+/// #[derive(halogen::Input, Serialize, Deserialize)]
+/// pub struct Profile {
+///     pub name: String,
+///     pub email: String,
+/// }
+///
+/// #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::UserCog)]
+/// impl ProfilePage {
+///     fn components(form: Form<Profile>) -> Form<Profile> {
+///         form.components((TextInput::new(Profile::name).required(), TextEntry::new(Profile::email)))
+///     }
+///
+///     async fn mount(user: &User) -> laravel::Result<Profile> {
+///         Ok(Profile { name: user.name.clone(), email: user.email.clone() })
+///     }
+///
+///     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
+///         user.clone().update().name(profile.name).await?;
+///         Ok(ActionResult::default())
+///     }
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).page::<ProfilePage>()
+/// ```
+///
+/// The macro declares `pub struct ProfilePage;` and implements `halogen::Page` for it. The page is at
+/// `{panel}/{slug}`, renders as `Halogen/Pages/Show` in the panel's layout, and has a sidebar item for
+/// the users whom the policy method, which takes no record, allows; anyone else gets a `403`.
+///
+/// - `components` lays out the page's form, typed by its data: fields, entries and layouts bound to
+///   the typed keys of a struct that derives `halogen::Input`, or none for `Form<()>`.
+/// - `mount(user)`, optional and possibly `async`, gives the data the form starts from. Without it,
+///   the form starts from its fields' defaults.
+/// - `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules
+///   validated, after the values of the fields that the user may not change are taken from `mount`.
+///   It returns a `laravel::Result<ActionResult>`: the toast, "Saved." unless set, and the page it
+///   leads to, the page itself unless set. Without it, the page shows its form read-only.
+/// - `header_actions(actions: PageActions<Self>) -> PageActions<Self>`, optional, lists the actions
+///   in the page's header, as `actions.add::<RegenerateApiToken>()`, where `RegenerateApiToken`
+///   implements `halogen::action::PageAction<ProfilePage>`.
+///
+/// Arguments:
+///
+/// - `policy` (required): a policy method without a record, such as `SettingsPolicy::view`.
+/// - `user`: the panel's user model, `crate::models::User` by default.
+/// - `slug` and `title`, derived from the type's name without `Page` (`profile`, "Profile") unless
+///   given, and `navigation_label`, the title unless given.
+/// - `navigation_icon`, an `Icon`, `navigation_group`, `navigation_sort`, and `navigation = false`,
+///   which leaves the page out of the sidebar.
+#[proc_macro_attribute]
+pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
+    page::expand(args.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

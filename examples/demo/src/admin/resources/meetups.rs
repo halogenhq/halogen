@@ -1,11 +1,15 @@
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::custom::CustomField;
 use halogen::form::{
-    Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, Select, TagsInput, TextInput, TimePicker,
-    Toggle, ToggleButtons, field,
+    Builder, Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, MarkdownEditor, Repeater, RichEditor,
+    Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{Table, TextColumn};
 use halogen::{Color, Icon, Status};
 
-use crate::models::{Meetup, MeetupPolicy};
+use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
+use crate::admin::components::{MapPicker, MapPickerProps};
+use crate::models::{AgendaBlock, AgendaItem, HeadingBlock, Meetup, MeetupPolicy, Speaker, TalkBlock};
 
 const KINDS: [(&str, &str); 3] = [("talk", "Talk"), ("workshop", "Workshop"), ("social", "Social")];
 const LANGUAGES: [(&str, &str); 4] = [
@@ -82,7 +86,79 @@ impl MeetupResource {
                 .columns(2)
                 .bulk_toggleable()
                 .column_span_full(),
+            // A keynote speaker must leave an email, which each speaker's own toggle decides.
+            Repeater::new(Meetup::speakers)
+                .schema(|speaker: Form<Speaker>| {
+                    speaker.columns(2).components((
+                        TextInput::new(Speaker::name).required().max_length(100),
+                        TextInput::new(Speaker::topic).required(),
+                        TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
+                        Toggle::new(Speaker::keynote),
+                        TextInput::new(Speaker::email)
+                            .email()
+                            .required_when(field(Speaker::keynote).is_true())
+                            .column_span_full(),
+                    ))
+                })
+                .item_label(Speaker::name)
+                .add_action_label("Add speaker")
+                .max_items(8)
+                .cloneable()
+                .collapsible()
+                .column_span_full(),
+            // The agenda's slots are records of their own, which the meetup's save writes in order.
+            Repeater::has_many(Meetup::agenda_items)
+                .schema(|slot: Form<AgendaItem>| {
+                    slot.columns(2).components((
+                        TextInput::new(AgendaItem::title).required().max_length(100),
+                        TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
+                    ))
+                })
+                .label("Agenda")
+                .item_label(AgendaItem::title)
+                .add_action_label("Add slot")
+                .order_column(AgendaItem::position)
+                .max_items(12)
+                .cloneable()
+                .column_span_full(),
         ))
+        // The `local` disk is private: the editor shows the images through signed URLs that expire.
+        .components((
+            RichEditor::new(Meetup::description)
+                .file_attachments_disk("local")
+                .file_attachments_directory("meetups")
+                .column_span_full(),
+            MarkdownEditor::new(Meetup::notes).max_length(10_000).column_span_full(),
+        ))
+        .components((Builder::new(Meetup::agenda)
+            .block(AgendaBlock::heading, |heading| {
+                heading.components((TextInput::new(HeadingBlock::content).required().max_length(100),))
+            })
+            .block(AgendaBlock::talk, |talk| {
+                talk.columns(2).components((
+                    TextInput::new(TalkBlock::title).required(),
+                    TextInput::new(TalkBlock::minutes)
+                        .required()
+                        .min_value(5)
+                        .max_value(120),
+                    TextInput::new(TalkBlock::speaker).column_span_full(),
+                ))
+            })
+            .add_action_label("Add to agenda")
+            .max_items(20)
+            .cloneable()
+            .collapsible()
+            .column_span_full(),))
+        // A field whose control is the host's own React, with props typed by `MapPickerProps`.
+        .components((MapPicker::new(
+            Meetup::location,
+            MapPickerProps {
+                center: [21.0285, 105.8542],
+                zoom: 13,
+            },
+        )
+        .helper_text("Where the meetup takes place.")
+        .column_span_full(),))
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
@@ -91,5 +167,15 @@ impl MeetupResource {
             TextColumn::new(Meetup::kind).badge().labels(KINDS),
             TextColumn::new(Meetup::starts_at).sortable(),
         ))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .add::<AddSpeakers>()
+            .group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<AddSpeakersToSelected>().add::<DeleteBulkAction>()
     }
 }

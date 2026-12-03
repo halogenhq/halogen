@@ -3,8 +3,8 @@ use quote::quote;
 use syn::ext::IdentExt;
 use syn::{Data, DeriveInput, Fields};
 
-/// `#[derive(halogen::Input)]`: a typed key per field, which an action's modal fields take as their
-/// column, and the decoding of the modal's values.
+/// `#[derive(halogen::Input)]`: a typed key per field, which the fields of an action's modal or of a
+/// repeater's items take as their column, and the decoding of their values.
 pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;
@@ -31,7 +31,7 @@ pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         let (vis, ty) = (&field.vis, &field.ty);
         let field = field.ident.as_ref().expect("named fields have names");
         let name = field.unraw().to_string();
-        let doc = format!("The `{name}` field, for the fields of an action's modal.");
+        let doc = format!("The `{name}` field, for the fields of an action's modal or a repeater's items.");
         quote! {
             #[doc = #doc]
             #vis const #field: ::halogen::action::InputField<Self, #ty> = ::halogen::action::InputField::new(#name);
@@ -84,6 +84,22 @@ pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             impl ::halogen::action::Input for #ident {
                 fn decode(values: ::halogen::json::Map<::std::string::String, Value>) -> ::laravel::Result<Self> {
                     ::halogen::action::decode_input(values, &[#(#normalizers),*])
+                }
+            }
+
+            // A repeater's item, which the column's list decodes one item at a time.
+            impl ::halogen::form::FormValue for #ident {
+                type Input = Self;
+
+                fn decode(value: Value) -> ::core::option::Option<Self> {
+                    match value {
+                        Value::Object(values) => <Self as ::halogen::action::Input>::decode(values).ok(),
+                        _ => ::core::option::Option::None,
+                    }
+                }
+
+                fn encode(input: Self) -> Value {
+                    ::halogen::json::to_value(input).unwrap_or(Value::Null)
                 }
             }
         };

@@ -76,6 +76,7 @@ mod definition;
 mod group;
 mod input;
 mod modal;
+mod page;
 mod relationships;
 mod trigger;
 mod url;
@@ -96,6 +97,7 @@ pub use self::definition::ActionDefinition;
 use self::definition::RecordFn;
 pub use self::group::ActionGroup;
 pub use self::input::{Input, InputField, Normalize, decode_input};
+pub use self::page::{PageAction, PageActions};
 pub use self::relationships::Relationships;
 pub(crate) use self::relationships::unrelated_selects;
 pub use self::url::UrlAction;
@@ -599,9 +601,10 @@ async fn modal_for<I: 'static, U: Send + Sync + 'static>(
     }
 }
 
-/// Validates `input` against the modal's `form`, as a create form validates `user`'s input, checks
-/// that its relationship selects choose records that `relationships` offer, and decodes what the
-/// form writes into the action's input. Without a modal, the input is empty.
+/// Validates `input` against the modal's `form`, as a create form validates `user`'s input, with
+/// each repeater and builder item's own rules, checks that its relationship selects choose records
+/// that `relationships` offer, and decodes what the form writes into the action's input. Without a
+/// modal, the input is empty.
 async fn validate<I: Input, U: Send + Sync + 'static>(
     form: Option<&Form<I>>,
     user: &U,
@@ -612,15 +615,11 @@ async fn validate<I: Input, U: Send + Sync + 'static>(
         return I::decode(Map::new());
     };
     let access = form.access(user).await?;
-    let (states, values) = form.resolve(Operation::Create, input, None, &access)?;
-    form.extend_rules(
-        laravel::validation::Rules::new(),
-        Operation::Create,
-        &states,
-        |_| -> laravel::validation::Rule { unreachable!("`Actions::add` rejects a unique field") },
-    )
-    .validate(&values)
-    .await?;
+    let (states, mut values) = form.resolve(Operation::Create, input, None, &access)?;
+    let rules = laravel::validation::Rules::new();
+    let unique = |_| -> laravel::validation::Rule { unreachable!("`Actions::add` rejects a unique field") };
+    form.validate_resolved(Operation::Create, &states, &mut values, rules, unique)
+        .await?;
     relationships.check(user, &form.to_schema().components, &values).await?;
     I::decode(values)
 }

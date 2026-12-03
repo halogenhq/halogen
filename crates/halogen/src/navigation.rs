@@ -1,5 +1,5 @@
-//! The panel's sidebar, with its groups, the resources' items and the panel's own, and their badges,
-//! and the user menu's items.
+//! The panel's sidebar, with its groups, the resources' and pages' items and the panel's own, and the
+//! resources' badges, and the user menu's items.
 
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -279,6 +279,25 @@ pub(crate) async fn navigation<U: PanelUser>(
                     url,
                     icon: resource.navigation_icon(),
                     sort: resource.navigation_sort(),
+                    ..schema::NavigationItem::default()
+                },
+            });
+        }
+    }
+    for page in &panel.pages {
+        let Some(navigation) = page.navigation() else {
+            continue;
+        };
+        if page.can_access(user).await? {
+            let url = format!("{}/{}", panel.path, page.slug());
+            entries.push(Entry {
+                group: navigation.group,
+                item: schema::NavigationItem {
+                    label: navigation.label.into(),
+                    active_pattern: url.clone(),
+                    url,
+                    icon: navigation.icon,
+                    sort: navigation.sort,
                     ..schema::NavigationItem::default()
                 },
             });

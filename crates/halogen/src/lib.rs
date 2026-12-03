@@ -3,6 +3,7 @@
 pub mod action;
 mod branding;
 mod console;
+pub mod custom;
 pub mod entries;
 pub mod events;
 pub mod form;
@@ -12,6 +13,7 @@ mod model_column;
 mod navigation;
 mod notification;
 mod options;
+mod page;
 mod panel;
 pub mod relation_manager;
 mod resource;
@@ -22,16 +24,17 @@ pub mod testing;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
 pub use branding::{Colors, ThemeColor};
-pub use halogen_macros::{Action, HasLabel, HasOptions, Input, relation_manager, resource};
+pub use halogen_macros::{Action, Blocks, HasLabel, HasOptions, Input, page, relation_manager, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
 pub use model_column::{
-    Boolean, DateTime, FilePath, HasQuery, HasRelation, HasUniqueRule, ModelColumn, Numeric, Searchable, Ternary, Text,
-    TextInputValue, TextList, TextMap, Time,
+    Boolean, DateTime, FilePath, HasQuery, HasRelation, HasUniqueRule, ModelColumn, Numeric, RichContent, Searchable,
+    Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem};
 pub use notification::Notification;
 pub use options::{EnumColumn, HasLabel, HasOptions};
+pub use page::Page;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, ModelResource, RecordAbility, RecordOptions, RecordPage,
@@ -39,6 +42,7 @@ pub use resource::{
     version_token,
 };
 pub use resource_url::ResourcePage;
+pub use ts_rs::{self, TS};
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.

@@ -46,11 +46,13 @@ macro_rules! builtin_column {
 
 mod alignment;
 mod breakpoints;
+mod builder;
 mod callout;
 mod checkbox;
 mod checkbox_list;
 mod color_picker;
 mod column;
+mod custom;
 mod date_time_picker;
 mod entry;
 mod field;
@@ -65,9 +67,12 @@ mod image_column;
 mod image_entry;
 mod key_value;
 mod key_value_entry;
+mod markdown_editor;
 mod panel_user;
 mod radio;
 mod repeatable_entry;
+mod repeater;
+mod rich_editor;
 mod section;
 mod select;
 mod tabs;
@@ -83,11 +88,13 @@ mod wizard;
 
 pub use alignment::Alignment;
 pub use breakpoints::{Breakpoint, Breakpoints};
+pub use builder::{Builder, BuilderBlock};
 pub use callout::Callout;
 pub use checkbox::Checkbox;
 pub use checkbox_list::CheckboxList;
 pub use color_picker::ColorPicker;
 pub use column::{ColumnBase, ValueColor, ValueLabel};
+pub use custom::{Custom, CustomColumn, CustomEntry, CustomField};
 pub use date_time_picker::DateTimePicker;
 pub use entry::{EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase};
@@ -102,9 +109,12 @@ pub use image_column::ImageColumn;
 pub use image_entry::ImageEntry;
 pub use key_value::KeyValue;
 pub use key_value_entry::KeyValueEntry;
+pub use markdown_editor::{MarkdownEditor, MarkdownEditorTool};
 pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use repeatable_entry::RepeatableEntry;
+pub use repeater::Repeater;
+pub use rich_editor::{RichEditor, RichEditorTool};
 pub use section::Section;
 pub use select::{OptionGroup, Relationship, Select, SelectOption};
 pub use tabs::{Tab, Tabs};
@@ -158,6 +168,10 @@ pub enum BuiltinComponent {
     KeyValueEntry(KeyValueEntry),
     ImageEntry(ImageEntry),
     RepeatableEntry(RepeatableEntry),
+    RichEditor(RichEditor),
+    MarkdownEditor(MarkdownEditor),
+    Repeater(Repeater),
+    Builder(Builder),
 }
 
 impl From<BuiltinComponent> for Component {

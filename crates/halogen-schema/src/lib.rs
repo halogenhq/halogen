@@ -86,6 +86,10 @@ pub struct Panel {
     /// `navigationBadges`.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub has_navigation_badges: bool,
+    /// The URLs of the host's ES modules that register its components and pages, which the
+    /// renderer loads before the first page of the panel's layout.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub asset_modules: Vec<String>,
 }
 
 /// A model managed by a panel.
@@ -108,6 +112,25 @@ pub struct Resource {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub infolist: Option<Infolist>,
     pub table: Table,
+}
+
+/// A page of the panel besides the resources', such as its settings: a form of fields, entries and
+/// layouts, which it submits when it has a submit handler, and the actions in its header.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Page {
+    #[cfg_attr(test, ts(type = "1"))]
+    pub v: Version,
+    pub slug: String,
+    pub title: String,
+    pub form: Form,
+    /// Whether the page submits its form. A page that doesn't shows its form read-only.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub has_submit: bool,
+    /// The actions in the page's header, which run on no record.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub header_actions: Vec<ActionItem>,
 }
 
 /// The create and edit form of a resource.

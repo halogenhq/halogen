@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -13,6 +14,36 @@ function facadeEntry(): Plugin {
         name: 'halogen:facade-entry',
         resolveId: (id) => (id === entry ? id : null),
         load: (id) => (id === entry ? "import '/src/app.tsx';" : null),
+    };
+}
+
+// The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
+// resolves to these entries (`SHARED_MODULES` in `crates/halogen/src/custom.rs`), so that the host's components share
+// the panel's module instances: one React, one Inertia router, one registry. Like `app.js`, each entry is a facade over
+// the shared chunks, which the panel's own chunks import directly. React ships CommonJS, whose names an ES module must
+// spell out, so its facades list the names that the installed version exports.
+const require = createRequire(import.meta.url);
+const runtimePrefix = '\0halogen-runtime:';
+
+function commonJs(specifier: string): string {
+    const names = Object.keys(require(specifier)).filter((name) => /^[A-Za-z_$][\w$]*$/.test(name));
+    return `import module from '${specifier}';\nexport default module;\nexport const { ${names.join(', ')} } = module;`;
+}
+
+const runtime: Record<string, () => string> = {
+    'runtime/react': () => commonJs('react'),
+    'runtime/react-jsx-runtime': () => commonJs('react/jsx-runtime'),
+    'runtime/react-dom': () => commonJs('react-dom'),
+    'runtime/inertia-react': () => "export * from '@inertiajs/react';",
+    'runtime/halogen': () => "export * from '/src/index.ts';",
+    'runtime/halogen-registry': () => "export * from '/src/registry.ts';",
+};
+
+function runtimeEntries(): Plugin {
+    return {
+        name: 'halogen:runtime-entries',
+        resolveId: (id) => (id.startsWith(runtimePrefix) ? id : null),
+        load: (id) => (id.startsWith(runtimePrefix) ? runtime[id.slice(runtimePrefix.length)]() : null),
     };
 }
 
@@ -35,7 +66,7 @@ function isIcon(chunk: { facadeModuleId: string | null; moduleIds: string[] }): 
 export default defineConfig({
     base: '/vendor/halogen/',
     publicDir: false,
-    plugins: [react(), tailwindcss(), facadeEntry()],
+    plugins: [react(), tailwindcss(), facadeEntry(), runtimeEntries()],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     build: {
         outDir: '../../crates/halogen/dist',
@@ -43,9 +74,14 @@ export default defineConfig({
         cssCodeSplit: false,
         modulePreload: { resolveDependencies: (file, deps) => (file.startsWith('assets/icons/') ? [] : deps) },
         rolldownOptions: {
-            input: { app: entry },
+            // Vite drops the exports of an application's entries, which the runtime entries exist for.
+            preserveEntrySignatures: 'exports-only',
+            input: {
+                app: entry,
+                ...Object.fromEntries(Object.keys(runtime).map((name) => [name, runtimePrefix + name])),
+            },
             output: {
-                entryFileNames: 'app.js',
+                entryFileNames: (chunk) => (chunk.name === 'app' ? 'app.js' : '[name].js'),
                 chunkFileNames: (chunk) =>
                     isIcon(chunk)
                         ? 'assets/icons/[name].js'

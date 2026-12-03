@@ -79,8 +79,9 @@ pub trait Resource<U>: Send + Sync {
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
 
-    /// The relationships of the form's selects and of the table's filters, with their related
-    /// models' `TypeId`s: a select's by its foreign key column, and a filter's by its relation.
+    /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
+    /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
+    /// and a filter's by its relation.
     fn relationships(&self) -> Vec<(&'static str, TypeId)>;
 
     /// The options of the relationship select on `field`: at most
@@ -174,7 +175,9 @@ pub trait Resource<U>: Send + Sync {
     /// only choose a record of that resource's query scope for the user, whether or not the user
     /// may list its records: any other value is a field error, and nothing is written. An update
     /// may keep the value the record holds. Any other relationship select only needs its record to
-    /// exist.
+    /// exist. The policy of the resource in `related` of a has-many repeater's related model
+    /// authorizes each record that the repeater creates, updates or deletes (see
+    /// [`Repeater::has_many`](crate::form::Repeater::has_many)).
     fn update<'a>(
         &'a self,
         user: &'a U,
@@ -549,12 +552,15 @@ fn record_keys(schema: &schema::Resource) -> impl Iterator<Item = String> {
 }
 
 /// The names of a form component's fields that the edit page shows a value of, and of its children's
-/// in a layout.
+/// in a layout. A field's own children, such as a repeater's, fill its items rather than the record.
 fn form_attributes(component: &str, props: &Map<String, Value>, names: &mut Vec<String>) {
     let is_entry = component == "TextEntry";
     let is_password = component == "TextInput" && props.get("type") == Some(&"password".into());
-    if let (Some(Value::String(name)), false) = (props.get("name"), is_entry || is_password) {
-        names.push(name.clone());
+    if let Some(Value::String(name)) = props.get("name") {
+        if !is_entry && !is_password {
+            names.push(name.clone());
+        }
+        return;
     }
     for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
         if let (Some(Value::String(component)), Some(props)) = (child.get("component"), child.as_object()) {

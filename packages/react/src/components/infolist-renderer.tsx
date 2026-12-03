@@ -2,8 +2,8 @@ import { WhenVisible } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import { EntryView } from '@/components/entries/entry';
-import { UnknownComponent } from '@/components/form-renderer';
 import * as grid from '@/components/fields/grid';
+import { UnknownComponent } from '@/components/host-component';
 import { SectionLayout } from '@/components/fields/section';
 import { FieldsetLayout } from '@/components/layouts/fieldset';
 import { TabsLayout } from '@/components/layouts/tabs';
@@ -13,6 +13,7 @@ import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 import {
     isBuiltin,
+    isCustomEntry,
     isEntry,
     isLayout,
     type AnyComponent,
@@ -74,6 +75,18 @@ function Items({
     context: Context;
 }) {
     return shownComponents(components, 'view').map((component, index) => {
+        if (isCustomEntry(component)) {
+            const span = grid.gridItem(columns, component, fallback);
+            return (
+                <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
+                    <EntryView
+                        component={component}
+                        value={context.values[component.name]}
+                        url={context.urls[component.name]}
+                    />
+                </div>
+            );
+        }
         if (!isBuiltin(component)) {
             return (
                 <div key={index} className="col-span-full">

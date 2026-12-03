@@ -54,9 +54,8 @@ impl<'a, U: 'static> Relationships<'a, U> {
         }
     }
 
-    /// No resource to check against, for the actions of unit tests, whose modals have no
-    /// relationship select.
-    #[cfg(test)]
+    /// No resource to check against, for the actions of a page, and of unit tests, whose modals have
+    /// no relationship select.
     pub(crate) fn none() -> Self {
         Self {
             resource: None,

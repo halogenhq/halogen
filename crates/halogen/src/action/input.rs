@@ -7,8 +7,9 @@ use serde_json::{Map, Value};
 
 use crate::ModelColumn;
 
-/// What an action's modal collects, which its `handle` receives. Derive it on a struct with named
-/// fields, beside serde's derives:
+/// What an action's modal collects, which its `handle` receives, or an item of a
+/// [`Repeater`](crate::form::Repeater). Derive it on a struct with named fields, beside serde's
+/// derives:
 ///
 /// ```ignore
 /// #[derive(halogen::Input, Serialize, Deserialize)]
@@ -20,7 +21,8 @@ use crate::ModelColumn;
 /// The derive gives the struct a typed key per field, such as `PublishInput::published_at`, which
 /// the modal's fields take as their column: `DateTimePicker::new(PublishInput::published_at)`. The
 /// input is `Serialize` and `DeserializeOwned` so that a queued action can carry it. An action
-/// without a modal takes `()`.
+/// without a modal takes `()`. The derive also implements [`FormValue`](crate::form::FormValue),
+/// which decodes a repeater's item from its values as `decode` does.
 pub trait Input: Serialize + DeserializeOwned + Send + 'static {
     /// Decodes the modal's validated values, which the derive does with [`decode_input`].
     fn decode(values: Map<String, Value>) -> laravel::Result<Self>;
@@ -33,7 +35,8 @@ impl Input for () {
 }
 
 /// A typed key of the input `S`, such as `PublishInput::published_at`, which `#[derive(halogen::Input)]`
-/// declares for each field, and which the fields of an action's modal take as their column.
+/// declares for each field, and which the fields of an action's modal or a repeater's items take as
+/// their column.
 pub struct InputField<S, T> {
     name: &'static str,
     input: PhantomData<fn() -> (S, T)>,

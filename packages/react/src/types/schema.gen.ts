@@ -38,7 +38,12 @@ unsavedChangesAlerts?: boolean,
  * Whether an item has a badge, which the page then asks for as the optional prop
  * `navigationBadges`.
  */
-hasNavigationBadges?: boolean, };
+hasNavigationBadges?: boolean,
+/**
+ * The URLs of the host's ES modules that register its components and pages, which the
+ * renderer loads before the first page of the panel's layout.
+ */
+assetModules?: Array<string>, };
 
 /**
  * A group of the panel's sidebar. The items without a group form one group without a label.
@@ -143,6 +148,20 @@ export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabe
 infolist?: Infolist | null, table: Table, };
 
 /**
+ * A page of the panel besides the resources', such as its settings: a form of fields, entries and
+ * layouts, which it submits when it has a submit handler, and the actions in its header.
+ */
+export type Page = { v: 1, slug: string, title: string, form: Form,
+/**
+ * Whether the page submits its form. A page that doesn't shows its form read-only.
+ */
+hasSubmit?: boolean,
+/**
+ * The actions in the page's header, which run on no record.
+ */
+headerActions?: Array<ActionItem>, };
+
+/**
  * The create and edit form of a resource.
  */
 export type Form = {
@@ -185,7 +204,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder;
 
 /**
  * The props every built-in field has.
@@ -2310,6 +2329,593 @@ disabledWhen?: Expr | null,
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
 deriveFrom?: DeriveFrom | null, };
+
+/**
+ * A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the
+ * column takes it and the editor is empty. An image the user attaches uploads as a file upload's
+ * does, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON
+ * image node) until the save stores the file under a path.
+ */
+export type RichEditor = {
+/**
+ * Whether the column takes `null`, which the renderer sends for an empty editor.
+ */
+nullable?: boolean,
+/**
+ * Whether the column holds TipTap's JSON document rather than HTML.
+ */
+json?: boolean,
+/**
+ * The toolbar's buttons, in groups.
+ */
+toolbarButtons: Array<Array<RichEditorTool>>,
+/**
+ * The MIME types of the images the user may attach. The server checks each upload's content.
+ */
+fileAttachmentsAcceptedFileTypes: Array<string>,
+/**
+ * The largest image the user may attach, in kilobytes of 1,024 bytes.
+ */
+fileAttachmentsMaxSize?: number | null,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
+
+/**
+ * A button of a rich editor's toolbar, named as Filament's.
+ */
+export type RichEditorTool = "bold" | "italic" | "underline" | "strike" | "subscript" | "superscript" | "code" | "link" | "paragraph" | "h1" | "h2" | "h3" | "alignStart" | "alignCenter" | "alignEnd" | "alignJustify" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "horizontalRule" | "attachFiles" | "clearFormatting" | "undo" | "redo";
+
+/**
+ * A Markdown editor: a textarea with a toolbar that inserts Markdown, and a preview. Its value is
+ * the Markdown as written, which the preview sanitizes when it renders it.
+ */
+export type MarkdownEditor = {
+/**
+ * Whether the column takes `null`, which the renderer sends for an empty editor.
+ */
+nullable?: boolean, maxLength?: number | null, minLength?: number | null,
+/**
+ * The toolbar's buttons, in groups.
+ */
+toolbarButtons: Array<Array<MarkdownEditorTool>>,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
+
+/**
+ * A button of a Markdown editor's toolbar, named as Filament's.
+ */
+export type MarkdownEditorTool = "bold" | "italic" | "strike" | "link" | "heading" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "table" | "undo" | "redo";
+
+/**
+ * A list of items that each fill the form of its `children`, laid out in its `columns`. The value
+ * is a JSON array of objects, each the values of an item's fields by name, and an item's errors
+ * are keyed by its path, such as `members.0.name`.
+ */
+export type Repeater = {
+/**
+ * The columns that each item lays its children out in.
+ */
+columns: Breakpoints<number>,
+/**
+ * The fewest items the list takes.
+ */
+minItems?: number | null,
+/**
+ * The most items the list takes, past which it can't add one.
+ */
+maxItems?: number | null,
+/**
+ * The field of each item whose value labels the item.
+ */
+itemLabel?: string | null,
+/**
+ * The label of the button that adds an item. The renderer's default is the catalog's.
+ */
+addActionLabel?: string | null,
+/**
+ * Whether the user may add items.
+ */
+addable?: boolean,
+/**
+ * Whether the user may delete items.
+ */
+deletable?: boolean,
+/**
+ * Whether the user may move items up and down.
+ */
+reorderable?: boolean,
+/**
+ * Whether the user may add a copy of an item after it.
+ */
+cloneable?: boolean,
+/**
+ * Whether the user can collapse each item.
+ */
+collapsible?: boolean,
+/**
+ * Whether collapsible items start collapsed.
+ */
+collapsed?: boolean, children: Array<Component>,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
+
+/**
+ * A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
+ * JSON array of `{ "type": .., "data": .. }` objects, `data` holding the values of the block's
+ * fields by name, and a block's errors are keyed by its path, such as `content.0.data.title`.
+ */
+export type Builder = {
+/**
+ * The types of block that the list takes, in the order the renderer offers them.
+ */
+blocks: Array<BuilderBlock>,
+/**
+ * The fewest blocks the list takes.
+ */
+minItems?: number | null,
+/**
+ * The most blocks the list takes, past which it can't add one.
+ */
+maxItems?: number | null,
+/**
+ * The label of the button that adds a block. The renderer's default is the catalog's.
+ */
+addActionLabel?: string | null,
+/**
+ * Whether the user may add blocks.
+ */
+addable?: boolean,
+/**
+ * Whether the user may delete blocks.
+ */
+deletable?: boolean,
+/**
+ * Whether the user may move blocks up and down.
+ */
+reorderable?: boolean,
+/**
+ * Whether the user may add a copy of a block after it.
+ */
+cloneable?: boolean,
+/**
+ * Whether the user can collapse each block.
+ */
+collapsible?: boolean,
+/**
+ * Whether collapsible blocks start collapsed.
+ */
+collapsed?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
+
+/**
+ * A type of block of a [`Builder`]: the `type` its blocks carry, and the form of its `children`
+ * that their `data` fills, laid out in its `columns`.
+ */
+export type BuilderBlock = { name: string, label: string,
+/**
+ * The columns that each block lays its children out in.
+ */
+columns: Breakpoints<number>, children: Array<Component>, };
+
+/**
+ * A form field that a component of the host's asset module renders, by the name it registers,
+ * with the field's props and the host's own, typed by the field's `Props`.
+ */
+export type CustomField = { component: string, custom: "field", props: JsonValue,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
+
+/**
+ * An entry that a component of the host's asset module renders, as [`CustomField`] is a field.
+ */
+export type CustomEntry = { component: string, custom: "entry", props: JsonValue,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * A table column whose cells a component of the host's asset module renders, as [`CustomField`]
+ * is a field.
+ */
+export type CustomColumn = { component: string, custom: "column", props: JsonValue,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
 
 /**
  * The list page of a resource.

@@ -1,0 +1,301 @@
+//! Schema pages: the [`Page`] trait, which `#[halogen::page]` implements, and the registered pages
+//! that the panel routes to.
+
+use std::any::{Any, TypeId};
+use std::future::Future;
+
+use laravel::auth::Access;
+use laravel::routing::Router;
+use serde_json::{Map, Value};
+
+use crate::action::{ActionResult, Input, PageActions};
+use crate::form::{Form, FormInput, Operation};
+use crate::http::PanelUser;
+use crate::http::handlers::{page_action_runs, pages};
+use crate::http::precognition::{HandlePrecognitiveRequests, Precognition};
+use crate::resource::BoxFuture;
+use crate::schema::{self, Icon, Version};
+
+/// A schema page: a page of the panel besides the resources', such as its settings, built from the
+/// same fields, entries and layouts as a resource's form, which needs no Node in the host.
+///
+/// `#[halogen::page]` implements [`Page`] for an `impl` block:
+///
+/// ```ignore
+/// #[derive(halogen::Input, Serialize, Deserialize)]
+/// pub struct Profile {
+///     pub name: String,
+///     pub email: String,
+/// }
+///
+/// #[halogen::page(slug = "profile", policy = AdminPolicy::view_panel, navigation_icon = Icon::UserCog)]
+/// impl ProfilePage {
+///     fn components(form: Form<Profile>) -> Form<Profile> {
+///         form.components((TextInput::new(Profile::name).required(), TextEntry::new(Profile::email)))
+///     }
+///
+///     async fn mount(user: &User) -> laravel::Result<Profile> {
+///         Ok(Profile { name: user.name.clone(), email: user.email.clone() })
+///     }
+///
+///     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
+///         user.clone().update().name(profile.name).await?;
+///         Ok(ActionResult::default())
+///     }
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).page::<ProfilePage>()
+/// ```
+///
+/// The page lives at `{panel}/{slug}`, renders as `Halogen/Pages/Show` inside the panel's layout and
+/// has an item in the sidebar. Its form is typed by its data, a struct that derives
+/// [`Input`](crate::Input): `mount` fills it, and `submit` receives it validated by the fields' rules.
+/// A page without `mount` starts from its fields' defaults, and one without `submit` shows its form
+/// read-only. A singular resource, such as the user's own profile or an application's settings, is a
+/// page whose `mount` reads the record and whose `submit` writes it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a panel page",
+    label = "no `impl halogen::Page` for this type",
+    note = "add `#[halogen::page(slug = \"..\", policy = ..)]` to an `impl {Self}` block with `fn components`"
+)]
+pub trait Page: Send + Sync + 'static {
+    /// The panel's user model.
+    type User: PanelUser;
+
+    /// What the page's form holds: a struct that derives `halogen::Input`, or `()` for a page without
+    /// fields.
+    type Data: Input;
+
+    /// The page's path segment under the panel, such as `settings`.
+    const SLUG: &'static str;
+
+    /// The page's heading and the title of its browser tab.
+    const TITLE: &'static str;
+
+    /// The label of its sidebar item, its title unless set.
+    const NAVIGATION_LABEL: &'static str = Self::TITLE;
+
+    const NAVIGATION_ICON: Option<Icon> = None;
+
+    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, by label.
+    const NAVIGATION_GROUP: Option<&'static str> = None;
+
+    /// Its item's place in its group, lowest first.
+    const NAVIGATION_SORT: Option<i32> = None;
+
+    /// Whether the sidebar has an item for the page.
+    const SHOULD_REGISTER_NAVIGATION: bool = true;
+
+    /// Whether the page submits its form, to [`submit`](Self::submit).
+    const HAS_SUBMIT: bool = false;
+
+    /// Whether `user` may open the page, usually through a policy method. A user it denies neither
+    /// sees the page's item nor may open or submit the page, which is a `403` with the denial's message.
+    fn authorize(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// The page's form, built on `form`, as a resource's `form` builds on the form it is given.
+    fn components(form: Form<Self::Data>) -> Form<Self::Data>;
+
+    /// The data that the form starts from for `user`. `None`, by default, starts it from its fields'
+    /// defaults.
+    fn mount(user: &Self::User) -> impl Future<Output = laravel::Result<Option<Self::Data>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
+    /// The actions in the page's header, built on `actions`: `actions.add::<RegenerateApiToken>()`,
+    /// where `RegenerateApiToken` implements [`PageAction<Self>`](crate::action::PageAction). None by default.
+    fn header_actions(actions: PageActions<Self>) -> PageActions<Self>
+    where
+        Self: Sized,
+    {
+        actions
+    }
+
+    /// Handles the form's validated `data`: the toast that the result names, or else "Saved.", and the
+    /// page it leads to, or else the page itself. A client error such as `laravel::abort_with(409, "..")`
+    /// shows its message as a danger toast, and the form keeps what the user typed.
+    fn submit(user: &Self::User, data: Self::Data) -> impl Future<Output = laravel::Result<ActionResult>> + Send {
+        let _ = (user, data);
+        async { Err(laravel::abort(405)) }
+    }
+}
+
+/// A page that [`Panel::page`](crate::Panel::page) registered, with its form built once and its type
+/// erased.
+pub(crate) trait AnyPage<U>: Send + Sync + 'static {
+    /// The `TypeId` of the page's type, which its handlers find it by.
+    fn page_type(&self) -> TypeId;
+
+    fn as_any(&self) -> &dyn Any;
+
+    fn slug(&self) -> &'static str;
+
+    /// Its sidebar item, when it has one, before its group and visibility.
+    fn navigation(&self) -> Option<Navigation>;
+
+    /// Whether `user` may open the page.
+    fn can_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
+
+    /// Adds the page's routes to the panel's group of logged-in users.
+    fn routes(&self, route: &mut Router);
+}
+
+/// What the sidebar shows of a page.
+pub(crate) struct Navigation {
+    pub label: &'static str,
+    pub icon: Option<Icon>,
+    pub group: Option<&'static str>,
+    pub sort: Option<i32>,
+}
+
+/// The page `P` with its form.
+pub(crate) struct Registered<P: Page> {
+    form: Form<P::Data>,
+    actions: PageActions<P>,
+}
+
+impl<P: Page> Registered<P> {
+    /// Builds the page's form.
+    ///
+    /// # Panics
+    ///
+    /// When its fields' conditions read one another in a cycle, or a field needs what only a
+    /// resource has: a `unique` rule, which needs a table, or options or files that a resource's
+    /// routes serve, as a relationship select, a select whose options follow another field, or a
+    /// file upload.
+    pub(crate) fn new() -> Self {
+        let form = P::components(Form::new());
+        let name = std::any::type_name::<P>().rsplit("::").next().unwrap_or_default();
+        if let Err(error) = form.check(&[]) {
+            panic!("{name}'s form: {error}");
+        }
+        for field in form.fields() {
+            let need = if field.is_unique() {
+                "a `unique` rule needs a table"
+            } else if field.relationship().is_some() {
+                "a relationship select needs a resource of its records"
+            } else if field.options_from().is_some() {
+                "a select whose options follow another field needs a resource to serve them"
+            } else {
+                continue;
+            };
+            panic!("{name} can't show `{}`: {need}, which a page hasn't", field.name());
+        }
+        let uploads = form
+            .to_schema()
+            .components
+            .iter()
+            .find_map(|component| file_upload(&component.component, &component.props));
+        if let Some(upload) = uploads {
+            panic!(
+                "{name} can't show `{upload}`: a file upload needs a resource to store its files, which a page hasn't"
+            );
+        }
+        let actions = P::header_actions(PageActions::new());
+        Self { form, actions }
+    }
+
+    pub(crate) fn form(&self) -> &Form<P::Data> {
+        &self.form
+    }
+
+    pub(crate) fn actions(&self) -> &PageActions<P> {
+        &self.actions
+    }
+
+    /// The page's schema, with every field of its form.
+    pub(crate) fn schema(&self) -> schema::Page {
+        schema::Page {
+            v: Version,
+            slug: P::SLUG.into(),
+            title: P::TITLE.into(),
+            form: self.form.to_schema(),
+            has_submit: P::HAS_SUBMIT,
+            header_actions: self.actions.to_schema(),
+        }
+    }
+
+    /// The operation of the page's form: a page that submits edits the data that `mount` gave, or
+    /// creates it from its fields' defaults, and one that doesn't shows it read-only.
+    pub(crate) fn operation(mounted: bool) -> Operation {
+        match (P::HAS_SUBMIT, mounted) {
+            (false, _) => Operation::View,
+            (true, true) => Operation::Edit,
+            (true, false) => Operation::Create,
+        }
+    }
+
+    /// Validates `user`'s `input` against the form, as a resource's save does, and decodes it into the
+    /// page's data. `mounted` is the data that the form started from, whose values the fields that the
+    /// user may not change keep. A Precognition request stops once its fields are valid.
+    pub(crate) async fn validate(
+        &self,
+        user: &P::User,
+        input: Map<String, Value>,
+        mounted: Option<Map<String, Value>>,
+    ) -> laravel::Result<P::Data> {
+        let operation = Self::operation(mounted.is_some());
+        let rules = laravel::validation::Rules::new();
+        let unique = |_| -> laravel::validation::Rule { unreachable!("`Registered::new` rejects a unique field") };
+        let validated =
+            FormInput::validate(&self.form, operation, user, input, mounted.as_ref(), rules, &[], unique).await?;
+        Precognition::stop()?;
+        let mut values = validated.into_values();
+        for (name, value) in mounted.into_iter().flatten() {
+            values.entry(name).or_insert(value);
+        }
+        P::Data::decode(values)
+    }
+}
+
+impl<P: Page> AnyPage<P::User> for Registered<P> {
+    fn page_type(&self) -> TypeId {
+        TypeId::of::<P>()
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn slug(&self) -> &'static str {
+        P::SLUG
+    }
+
+    fn navigation(&self) -> Option<Navigation> {
+        P::SHOULD_REGISTER_NAVIGATION.then_some(Navigation {
+            label: P::NAVIGATION_LABEL,
+            icon: P::NAVIGATION_ICON,
+            group: P::NAVIGATION_GROUP,
+            sort: P::NAVIGATION_SORT,
+        })
+    }
+
+    fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
+        Box::pin(async move { Ok(P::authorize(user).await?.allowed()) })
+    }
+
+    fn routes(&self, route: &mut Router) {
+        let path = format!("/{}", P::SLUG);
+        route.get(&path, pages::show::<P>);
+        if P::HAS_SUBMIT {
+            route
+                .patch(&path, pages::update::<P>)
+                .middleware(HandlePrecognitiveRequests);
+        }
+        route.post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P>);
+    }
+}
+
+/// The name of the first file upload of a form component: the component itself, or one inside it
+/// when it is a layout.
+fn file_upload(component: &str, props: &Map<String, Value>) -> Option<String> {
+    if component == "FileUpload" {
+        return props.get("name").and_then(Value::as_str).map(str::to_owned);
+    }
+    let children = props.get("children").and_then(Value::as_array)?;
+    children.iter().find_map(|child| {
+        let props = child.as_object()?;
+        file_upload(props.get("component")?.as_str()?, props)
+    })
+}

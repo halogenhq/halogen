@@ -2,12 +2,20 @@ import './css/app.css';
 import { Tooltip } from '@base-ui/react/tooltip';
 import type { Page } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
-import { lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { createElement, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { initializeAppearance } from '@/hooks/use-appearance';
+import { loadAssetModules, registeredPage, type CustomPage, type CustomPageProps } from '@/lib/registry';
 import { hasToasts, subscribeToToasts, toast } from '@/lib/toast';
 import type { LayoutProps, SharedData } from '@/types';
 
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
+
+/** Halogen's own page `name`, such as `Halogen/Resources/Index`. */
+async function halogenPage(name: string): Promise<ComponentType> {
+    const page = pages[`./pages/${name.replace(/^Halogen\//, '')}.tsx`];
+    if (!page) throw new Error(`Page not found: ${name}`);
+    return (await page()).default;
+}
 
 const layouts = {
     app: () => import('@/layouts/app-layout'),
@@ -19,6 +27,28 @@ const loadedLayouts: Partial<Record<keyof typeof layouts, ComponentType<LayoutPr
 function layoutOf(name: string): keyof typeof layouts | null {
     if (name === 'Halogen/Error') return null;
     return name.startsWith('Halogen/Auth/') ? 'auth' : 'app';
+}
+
+/** The host's page components, as Inertia renders them, by name: each passes its layout its title unless it sets one. */
+const hostPages = new Map<string, CustomPage<never>>();
+
+/**
+ * The host's page `name`, which an asset module registers (`lib/registry`). A page that sets no `layout` passes the
+ * panel's layout its title, through a wrapper made once, so that a visit back to the page keeps it mounted.
+ */
+async function hostPage(name: string): Promise<ComponentType> {
+    const load = registeredPage(name);
+    if (!load) throw new Error(`Page not found: ${name}`);
+    const page = (await load()).default;
+    if (page.layout) return page as ComponentType;
+    let wrapper = hostPages.get(name);
+    if (!wrapper) {
+        wrapper = Object.assign((props: CustomPageProps<never>) => createElement(page, props), {
+            layout: ({ title }: CustomPageProps<never>) => ({ title }),
+        });
+        hostPages.set(name, wrapper);
+    }
+    return wrapper as ComponentType;
 }
 
 /** Keeps `<html lang dir>`, which the server writes on the first page, on the locale of the page a visit shows. */
@@ -53,18 +83,19 @@ function Toasts() {
 }
 
 void createInertiaApp({
-    resolve: async (name) => {
-        const page = pages[`./pages/${name.replace(/^Halogen\//, '')}.tsx`];
-        if (!page) throw new Error(`Page not found: ${name}`);
+    resolve: async (name, page) => {
         const layout = layoutOf(name);
+        // The host's components and pages render only in the panel's layout, whose pages wait for its asset modules.
+        const modules = layout === 'app' ? loadAssetModules(page?.props.panel?.assetModules ?? []) : Promise.resolve();
         // Loaded with the page, so that `layout` can return the component synchronously.
-        const [module] = await Promise.all([
-            page(),
+        const [component] = await Promise.all([
+            name.startsWith('Halogen/') ? halogenPage(name) : modules.then(() => hostPage(name)),
             layout && !loadedLayouts[layout]
                 ? layouts[layout]().then((module) => (loadedLayouts[layout] = module.default))
                 : null,
+            modules,
         ]);
-        return module.default;
+        return component;
     },
     layout: (name) => {
         const layout = layoutOf(name);
