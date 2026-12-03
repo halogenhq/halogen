@@ -35,6 +35,7 @@ pub struct SelectFilter<M> {
 }
 
 impl<M> SelectFilter<M> {
+    /// A filter of options on `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

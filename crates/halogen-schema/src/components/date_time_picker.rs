@@ -12,6 +12,7 @@ use crate::Icon;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DateTimePicker {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// Whether the input picks a date only. Its value is then the date itself, which no time zone
@@ -31,8 +32,10 @@ pub struct DateTimePicker {
     /// than the browser's. The wire still carries the instant in UTC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timezone: Option<String>,
+    /// The icon before the input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix_icon: Option<Icon>,
+    /// The icon after the input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix_icon: Option<Icon>,
 }

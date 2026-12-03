@@ -13,6 +13,7 @@ use crate::Component;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Repeater {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// The columns that each item lays its children out in.
@@ -47,6 +48,7 @@ pub struct Repeater {
     /// Whether collapsible items start collapsed.
     #[serde(default, skip_serializing_if = "is_false")]
     pub collapsed: bool,
+    /// The fields and layouts of each item.
     pub children: Vec<Component>,
 }
 

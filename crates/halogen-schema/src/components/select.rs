@@ -10,6 +10,7 @@ use super::{FieldBase, is_false};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Select {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// Whether the column takes `null`, which the renderer sends when the choice is cleared.
@@ -40,6 +41,7 @@ pub struct Select {
     /// The most options that a multiple select takes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_items: Option<u32>,
+    /// The relationship whose related records are the options, when the field edits one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
     /// The field whose value the options depend on, which the renderer loads them for from the
@@ -54,7 +56,9 @@ builtin!(Select);
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct OptionGroup {
+    /// The group's heading in the list of options.
     pub label: String,
+    /// The options in the group, in order.
     pub options: Vec<SelectOption>,
 }
 
@@ -62,7 +66,9 @@ pub struct OptionGroup {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct SelectOption {
+    /// The value that the field submits.
     pub value: String,
+    /// The option's text.
     pub label: String,
 }
 

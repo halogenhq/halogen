@@ -115,6 +115,7 @@ impl Field {
         self.name
     }
 
+    /// The label, which defaults to the column's name in sentence case.
     pub fn label(&self) -> String {
         self.label.clone().unwrap_or_else(|| label_for(self.name))
     }
@@ -124,6 +125,7 @@ impl Field {
         self.is_required_on(Operation::Create) && self.is_required_on(Operation::Edit)
     }
 
+    /// Whether `operation`'s page requires a value.
     pub fn is_required_on(&self, operation: Operation) -> bool {
         self.rules.is_required_on(operation)
     }
@@ -167,6 +169,7 @@ impl Field {
         self.disabled_on.contains(&operation)
     }
 
+    /// Whether the field shows its value and writes none.
     pub fn is_read_only(&self) -> bool {
         self.read_only
     }
@@ -908,6 +911,7 @@ macro_rules! field {
                 self
             }
 
+            /// Text shown in the empty input.
             pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
                 self.field.set_placeholder(placeholder.into());
                 self

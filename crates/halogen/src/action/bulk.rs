@@ -79,12 +79,16 @@ pub trait BulkAction<R: ModelResource>: ActionName + Send + Sync + 'static {
 /// failed. The others were skipped.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BulkOutcome {
+    /// How many records were selected.
     pub total: u64,
+    /// How many records the action ran on.
     pub succeeded: u64,
+    /// How many records the action failed on.
     pub failed: u64,
 }
 
 impl BulkOutcome {
+    /// The outcome of a run on `total` selected records, before it runs on any.
     pub fn new(total: usize) -> Self {
         Self {
             total: total as u64,
@@ -111,6 +115,7 @@ enum BulkEntry<R: ModelResource> {
 }
 
 impl<R: ModelResource> BulkActions<R> {
+    /// No bulk actions.
     pub fn new() -> Self {
         Self { entries: Vec::new() }
     }
@@ -219,6 +224,7 @@ pub struct BulkActionGroup<R: ModelResource> {
 }
 
 impl<R: ModelResource> BulkActionGroup<R> {
+    /// A group with no actions.
     pub fn new() -> Self {
         Self {
             trigger: Trigger::default(),

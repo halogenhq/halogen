@@ -35,6 +35,7 @@ pub struct ToggleButtons<M, V> {
 }
 
 impl<M, V: FormValue> ToggleButtons<M, V> {
+    /// A group of toggle buttons that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

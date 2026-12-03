@@ -13,6 +13,7 @@ use crate::{Component, Icon};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Tabs {
+    /// Whether the tabs read down a list beside their content, rather than across above it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub vertical: bool,
     /// How many of its parent's grid columns the tabs span. It defaults to all of them.
@@ -34,9 +35,12 @@ builtin!(Tabs);
 pub struct Tab {
     /// The tab's value in the `tab` query string: the slug of its label.
     pub key: String,
+    /// The tab's text.
     pub label: String,
+    /// The icon before the tab's text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
+    /// The fields, entries and layouts of the tab.
     pub children: Vec<Component>,
 }
 

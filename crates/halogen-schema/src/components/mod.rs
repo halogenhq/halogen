@@ -141,38 +141,71 @@ pub(crate) use field::field;
 #[cfg_attr(test, derive(TS))]
 #[serde(tag = "component")]
 pub enum BuiltinComponent {
+    /// A [`TextInput`].
     TextInput(TextInput),
+    /// A [`Textarea`].
     Textarea(Textarea),
+    /// A [`Select`].
     Select(Select),
+    /// A [`Toggle`].
     Toggle(Toggle),
+    /// A [`DateTimePicker`].
     DateTimePicker(DateTimePicker),
+    /// A [`Checkbox`].
     Checkbox(Checkbox),
+    /// A [`Radio`].
     Radio(Radio),
+    /// A [`Hidden`].
     Hidden(Hidden),
+    /// A [`TextEntry`].
     TextEntry(TextEntry),
+    /// A [`Section`].
     Section(Section),
+    /// A [`Grid`].
     Grid(Grid),
+    /// A [`ToggleButtons`].
     ToggleButtons(ToggleButtons),
+    /// A [`TagsInput`].
     TagsInput(TagsInput),
+    /// A [`KeyValue`].
     KeyValue(KeyValue),
+    /// A [`ColorPicker`].
     ColorPicker(ColorPicker),
+    /// A [`TimePicker`].
     TimePicker(TimePicker),
+    /// A [`CheckboxList`].
     CheckboxList(CheckboxList),
+    /// A [`Fieldset`].
     Fieldset(Fieldset),
+    /// A [`Group`].
     Group(Group),
+    /// A [`Callout`].
     Callout(Callout),
+    /// A [`Tabs`].
     Tabs(Tabs),
+    /// A [`Tab`].
     Tab(Tab),
+    /// A [`Wizard`].
     Wizard(Wizard),
+    /// A [`Step`].
     Step(Step),
+    /// A [`FileUpload`].
     FileUpload(FileUpload),
+    /// A [`IconEntry`].
     IconEntry(IconEntry),
+    /// A [`KeyValueEntry`].
     KeyValueEntry(KeyValueEntry),
+    /// A [`ImageEntry`].
     ImageEntry(ImageEntry),
+    /// A [`RepeatableEntry`].
     RepeatableEntry(RepeatableEntry),
+    /// A [`RichEditor`].
     RichEditor(RichEditor),
+    /// A [`MarkdownEditor`].
     MarkdownEditor(MarkdownEditor),
+    /// A [`Repeater`].
     Repeater(Repeater),
+    /// A [`Builder`].
     Builder(Builder),
 }
 
@@ -198,8 +231,11 @@ impl From<BuiltinComponent> for Component {
     reason = "a built-in column only lives until it converts into a `Column`"
 )]
 pub enum BuiltinColumn {
+    /// A [`TextColumn`].
     TextColumn(TextColumn),
+    /// An [`IconColumn`].
     IconColumn(IconColumn),
+    /// An [`ImageColumn`].
     ImageColumn(ImageColumn),
 }
 

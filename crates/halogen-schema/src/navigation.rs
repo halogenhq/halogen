@@ -11,13 +11,16 @@ use crate::{Color, Icon, Live};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationGroup {
+    /// The group's heading, or none for the items without a group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// The icon beside the group's heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// Whether the user can collapse the group.
     #[serde(default, skip_serializing_if = "is_false")]
     pub collapsible: bool,
+    /// The links in the group, in order.
     pub items: Vec<NavigationItem>,
 }
 
@@ -26,8 +29,11 @@ pub struct NavigationGroup {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationItem {
+    /// The link's text.
     pub label: String,
+    /// Where the link leads.
     pub url: String,
+    /// The icon before the link's text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The item is active on the pages whose URL, path and query string, matches this pattern, in
@@ -47,6 +53,7 @@ pub struct NavigationItem {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationBadge {
+    /// The badge's text.
     pub label: String,
     /// The badge's color, `primary` when it has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -58,8 +65,11 @@ pub struct NavigationBadge {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MenuItem {
+    /// The link's text.
     pub label: String,
+    /// Where the link leads.
     pub url: String,
+    /// The icon before the link's text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
 }

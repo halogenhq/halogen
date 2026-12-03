@@ -25,6 +25,7 @@ use crate::table::option_text;
     note = "implement `halogen::form::FormValue` for the column's type to decode its JSON input"
 )]
 pub trait FormValue: Send + 'static {
+    /// What the field's JSON input decodes into, before it becomes the column's value.
     type Input: Send + 'static;
 
     /// Whether the column takes `null`: it is an `Option`.

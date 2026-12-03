@@ -29,6 +29,7 @@ pub struct MarkdownEditor<M> {
 }
 
 impl<M> MarkdownEditor<M> {
+    /// A Markdown editor that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

@@ -14,6 +14,7 @@ use crate::{Color, Icon};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ToggleButtons {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// Whether the column takes `null`, which the renderer sends when no option is chosen.

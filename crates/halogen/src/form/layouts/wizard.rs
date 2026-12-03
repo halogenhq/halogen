@@ -29,6 +29,7 @@ pub struct Wizard<C: ?Sized> {
 }
 
 impl<C: ?Sized> Wizard<C> {
+    /// A wizard with no steps.
     pub fn new() -> Self {
         Self {
             column_span: Breakpoints::default(),
@@ -88,6 +89,7 @@ pub struct Step<C: ?Sized> {
 }
 
 impl<C: ?Sized> Step<C> {
+    /// A step labelled `label`, whose key in the `step` query string is the label's slug.
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),

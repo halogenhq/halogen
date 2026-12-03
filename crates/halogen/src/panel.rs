@@ -130,6 +130,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         }
     }
 
+    /// The URL path the panel serves under, `/admin` unless set.
     pub fn path(mut self, path: &'static str) -> Self {
         self.path = path;
         self

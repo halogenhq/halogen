@@ -23,6 +23,7 @@ pub struct KeyValue<M> {
 }
 
 impl<M> KeyValue<M> {
+    /// A list of key-value pairs that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

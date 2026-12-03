@@ -32,11 +32,15 @@ builtin!(Wizard);
 pub struct Step {
     /// The step's value in the `step` query string: the slug of its label.
     pub key: String,
+    /// The step's name.
     pub label: String,
+    /// The text under the step's name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// The icon of the step.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
+    /// The fields and layouts of the step.
     pub children: Vec<Component>,
 }
 

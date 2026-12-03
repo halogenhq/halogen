@@ -21,6 +21,7 @@ pub struct IconColumn<M, V> {
 }
 
 impl<M, V> IconColumn<M, V> {
+    /// A column of icons that shows `column`, headed by the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self {
             column: Column::new(column.name()),

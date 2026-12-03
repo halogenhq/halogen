@@ -19,6 +19,7 @@ pub struct StatsOverviewWidget {
 }
 
 impl StatsOverviewWidget {
+    /// An overview of `stats`, in order.
     pub fn new(stats: impl IntoIterator<Item = Stat>) -> Self {
         Self {
             stats: stats.into_iter().collect(),
@@ -51,6 +52,7 @@ impl WidgetContent for StatsOverviewWidget {
 pub struct Stat(schema::Stat);
 
 impl Stat {
+    /// A stat that shows `value` under `label`.
     pub fn new(label: impl Into<String>, value: impl Into<Value>) -> Self {
         Self(schema::Stat {
             label: label.into(),

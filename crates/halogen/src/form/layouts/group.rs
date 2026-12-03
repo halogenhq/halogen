@@ -33,6 +33,7 @@ pub struct Group<C: ?Sized> {
 }
 
 impl<C: ?Sized> Group<C> {
+    /// A group with no children.
     pub fn new() -> Self {
         Self {
             columns: Breakpoints::default(),

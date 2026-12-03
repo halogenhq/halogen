@@ -45,6 +45,7 @@ impl DatePicker {
         clippy::new_ret_no_self,
         reason = "a date picker is a date and time picker without the time"
     )]
+    /// A date picker that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<M, C>(column: C) -> DateTimePicker<M, C::Value>
     where
         C: ModelColumn<M>,
@@ -55,6 +56,7 @@ impl DatePicker {
 }
 
 impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
+    /// A date and time picker that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

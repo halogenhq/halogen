@@ -23,6 +23,7 @@ pub struct IconEntry<M, V> {
 }
 
 impl<M, V> IconEntry<M, V> {
+    /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self {
             entry: EntryBase::new(column.name()),

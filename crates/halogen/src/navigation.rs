@@ -29,6 +29,7 @@ pub struct NavigationGroup {
 }
 
 impl NavigationGroup {
+    /// A group headed `label`.
     pub fn new(label: &'static str) -> Self {
         Self {
             label,
@@ -37,6 +38,7 @@ impl NavigationGroup {
         }
     }
 
+    /// The icon beside the group's heading.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
         self
@@ -88,6 +90,7 @@ impl<U: PanelUser> NavigationItem<U> {
         self
     }
 
+    /// The icon before the item's label.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
         self
@@ -151,6 +154,7 @@ impl<U> Clone for NavigationItem<U> {
 pub struct Badge(schema::NavigationBadge);
 
 impl Badge {
+    /// A badge that shows `label`.
     pub fn new(label: impl Display) -> Self {
         Self(schema::NavigationBadge {
             label: label.to_string(),
@@ -197,6 +201,7 @@ impl<U: PanelUser> MenuItem<U> {
         self
     }
 
+    /// The icon before the item's label.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
         self

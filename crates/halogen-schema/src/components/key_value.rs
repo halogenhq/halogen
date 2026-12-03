@@ -10,6 +10,7 @@ use super::FieldBase;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct KeyValue {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// The heading of the keys' column. The renderer's default is the catalog's.
@@ -18,8 +19,10 @@ pub struct KeyValue {
     /// The heading of the values' column. The renderer's default is the catalog's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_label: Option<String>,
+    /// Text shown in an empty key input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key_placeholder: Option<String>,
+    /// Text shown in an empty value input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_placeholder: Option<String>,
 }

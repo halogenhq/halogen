@@ -67,6 +67,7 @@ impl<M: 'static> Table<M> {
         self
     }
 
+    /// How the table pages its records.
     pub fn pagination_mode(&self) -> PaginationMode {
         self.pagination.mode
     }

@@ -46,16 +46,22 @@ impl<T: Summable> Summable for Option<T> {
 /// What an aggregate computes over the rows of a query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Function {
+    /// How many rows there are.
     Count,
+    /// The sum of the column.
     Sum,
+    /// The average of the column.
     Avg,
+    /// The smallest value of the column.
     Min,
+    /// The largest value of the column.
     Max,
 }
 
 /// An aggregate of a model's column, which [`Aggregates`] runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Aggregate {
+    /// What it computes.
     pub function: Function,
     /// The column it computes over, or `*` for a count.
     pub column: &'static str,
@@ -89,9 +95,12 @@ impl Aggregate {
 /// How a [`Trend`] buckets its rows: by calendar day, month or year of its date column.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Interval {
+    /// By calendar day.
     #[default]
     Day,
+    /// By calendar month.
     Month,
+    /// By calendar year.
     Year,
 }
 
@@ -277,7 +286,9 @@ enum Range {
 /// A bucket of a [`Trend`]: its label, such as `2026-12-03`, and the aggregate's value.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TrendValue {
+    /// The bucket's label, such as `2026-12-03`, `2026-12` or `2026`.
     pub date: String,
+    /// The aggregate's value over the bucket's rows.
     pub aggregate: f64,
 }
 

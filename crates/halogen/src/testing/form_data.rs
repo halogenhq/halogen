@@ -87,6 +87,7 @@ impl<M> FormData<M> {
     note = "`FormData::set` takes a value of the type that the column's field writes, such as `bool` for a `bool` column; send any other JSON with `store_raw` or `update_raw`"
 )]
 pub trait IntoInput<T> {
+    /// The value as the field's input.
     fn into_input(self) -> T;
 }
 

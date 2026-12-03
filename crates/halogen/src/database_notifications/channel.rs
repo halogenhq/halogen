@@ -54,6 +54,7 @@ impl Database {
 pub struct NotifiableKey(Value);
 
 impl NotifiableKey {
+    /// The key `key`, as JSON.
     pub fn new(key: impl Serialize) -> Self {
         Self(serde_json::to_value(key).unwrap_or_default())
     }

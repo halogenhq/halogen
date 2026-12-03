@@ -12,6 +12,7 @@ use super::{EntryBase, is_false};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ImageEntry {
+    /// The props every entry has.
     #[serde(flatten)]
     pub entry: EntryBase,
     /// The text alternative of each image.

@@ -13,6 +13,7 @@ use crate::Icon;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TextInput {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// The input's `type`. It defaults to `text`.
@@ -24,8 +25,10 @@ pub struct TextInput {
     /// Whether the column takes `null`, which the renderer sends for an empty input.
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
+    /// The most characters the value may have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_length: Option<usize>,
+    /// The fewest characters the value may have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_length: Option<usize>,
     /// A regex that the whole value must match, as the input's `pattern` checks it.
@@ -63,12 +66,16 @@ pub struct TextInput {
 
 builtin!(TextInput);
 
+/// A text input's `type`, when it isn't `text`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum TextInputType {
+    /// An email address, which the browser checks and offers a keyboard for.
     Email,
+    /// A number, which the form submits as a JSON number.
     Number,
+    /// A password, whose characters the input hides.
     Password,
 }
 
@@ -77,9 +84,13 @@ pub enum TextInputType {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum InputMode {
+    /// Digits and a decimal separator.
     Decimal,
+    /// Digits only.
     Numeric,
+    /// A telephone keypad.
     Tel,
+    /// A keyboard for URLs.
     Url,
 }
 

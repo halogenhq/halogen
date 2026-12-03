@@ -47,8 +47,11 @@ pub const MASKED: &str = "[redacted]";
 /// `null`. A `#[belongs_to_many]` field's values are the keys of the records it links, as text.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FieldChange {
+    /// The field's name.
     pub field: String,
+    /// The value before the write.
     pub old: Value,
+    /// The value after the write.
     pub new: Value,
 }
 

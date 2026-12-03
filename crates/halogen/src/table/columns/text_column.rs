@@ -72,6 +72,7 @@ pub enum Aggregated {}
 type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
 
 impl<M, V> TextColumn<M, V> {
+    /// A column of text that shows `column`, headed by the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(Column::new(column.name()), None)
     }

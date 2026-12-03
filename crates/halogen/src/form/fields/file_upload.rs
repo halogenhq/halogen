@@ -30,7 +30,9 @@ const PREVIEW_LIFETIME_MINUTES: i64 = 30;
 /// expires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileVisibility {
+    /// On the public disk, at a URL that anyone may open.
     Public,
+    /// On a private disk, at a signed URL that expires.
     Private,
 }
 

@@ -26,6 +26,7 @@ pub struct NotificationAction {
 }
 
 impl NotificationAction {
+    /// A link labelled `label`, which `url` points somewhere.
     pub fn new(label: impl Into<String>) -> Self {
         let label = label.into();
         Self {

@@ -122,6 +122,7 @@ pub type Definition<A, R> = ActionDefinition<<R as ModelResource>::Model, <A as 
     note = "add `#[derive(halogen::Action)]` to `{Self}`"
 )]
 pub trait ActionName {
+    /// The action's name, such as `publish-selected`.
     const NAME: &'static str;
 }
 
@@ -167,7 +168,9 @@ pub trait Action<R: ModelResource>: ActionName + Send + Sync + 'static {
 /// the action ran from.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ActionResult {
+    /// The toast that the run shows, if any.
     pub notification: Option<Notification>,
+    /// The page that the run goes to, if any.
     pub redirect: Option<String>,
 }
 
@@ -183,6 +186,7 @@ enum Entry<R: ModelResource> {
 }
 
 impl<R: ModelResource> Actions<R> {
+    /// No actions.
     pub fn new() -> Self {
         Self { entries: Vec::new() }
     }
@@ -339,7 +343,10 @@ pub enum ActionState {
     /// The row offers the action.
     Enabled,
     /// The row shows the action, disabled, with the tooltip that tells why.
-    Disabled { tooltip: Option<String> },
+    Disabled {
+        /// Why the action is disabled, if the row says.
+        tooltip: Option<String>,
+    },
     /// The row doesn't show the action.
     Hidden,
 }

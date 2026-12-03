@@ -10,6 +10,7 @@ use super::EntryBase;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct KeyValueEntry {
+    /// The props every entry has.
     #[serde(flatten)]
     pub entry: EntryBase,
     /// The heading of the keys' column. The renderer's default is the catalog's.

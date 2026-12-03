@@ -14,9 +14,13 @@ use crate::Color;
 pub struct ColumnBase {
     /// The column the cell shows, which is also the record's key.
     pub name: String,
+    /// The header's text.
     pub label: String,
+    /// Whether the header sorts the table by the column.
     pub sortable: bool,
+    /// Whether the table's search looks in the column.
     pub searchable: bool,
+    /// Whether the user can hide and show the column.
     pub toggleable: bool,
     /// Whether a toggleable column starts hidden, until the user shows it.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -39,7 +43,9 @@ pub struct ColumnBase {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct ValueColor {
+    /// The value, as the record carries it.
     pub value: Value,
+    /// The color of the cells with the value.
     pub color: Color,
 }
 
@@ -47,7 +53,9 @@ pub struct ValueColor {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct ValueLabel {
+    /// The value, as the record carries it.
     pub value: Value,
+    /// The text shown for the value.
     pub label: String,
 }
 
