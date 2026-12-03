@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslator } from '@/lib/i18n';
+import { isSafeUrl } from '@/lib/url';
 import type { Action, ActionView, RecordActionState } from '@/types';
 
 type TriggerProps = {
@@ -111,9 +112,10 @@ export function ActionMenuItem({ action, state, running, onRun, bulk }: MenuItem
 
 /**
  * The link of a URL action to `url`. A URL into the panel that stays in the tab is an Inertia link; any other is a plain
- * link, and one in a new tab gets no access to the panel's window.
+ * link, and one in a new tab gets no access to the panel's window. A URL that could run script links nowhere.
  */
 function link(url: string, action: Action, panelPath: string) {
+    if (!isSafeUrl(url)) return <a />;
     if (action.shouldOpenUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
     // A built-in action's page is the panel's, at the path of the URL that the application's own URL builds.
     if (builtinName(action)) return <Link href={pathOf(url)} />;

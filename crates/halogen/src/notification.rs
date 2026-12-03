@@ -6,9 +6,9 @@ use laravel::inertia;
 use laravel::notification::{self, Receives};
 
 pub use self::action::NotificationAction;
-use crate::action::is_allowed_url;
 use crate::database_notifications::Database;
 use crate::schema::{self, NotificationDuration, Status};
+use crate::url::is_safe_url;
 use crate::{Color, Icon};
 
 /// A message for the user: a toast on the page that the response leads to, such as after a save
@@ -123,7 +123,7 @@ pub(crate) fn check(notification: &schema::Notification) -> laravel::Result<()> 
         action
             .url
             .as_deref()
-            .filter(|url| !is_allowed_url(url))
+            .filter(|url| !is_safe_url(url))
             .map(|url| (action, url))
     });
     match unsafe_url {

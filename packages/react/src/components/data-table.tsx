@@ -50,6 +50,7 @@ import { linkCacheTags, recordCacheTag, resourceCacheTag } from '@/lib/cache-tag
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 import { recordKey, recordUrl } from '@/lib/record';
+import { isSafeUrl } from '@/lib/url';
 import type {
     Alignment,
     Breakpoint,
@@ -174,7 +175,7 @@ export function DataTable({
         const rowKey = key(record);
         if (Object.hasOwn(recordUrls, rowKey)) {
             const url = recordUrls[rowKey];
-            return url === null ? null : { url, cacheTags: linkCacheTags(panel.path, url) };
+            return url === null || !isSafeUrl(url) ? null : { url, cacheTags: linkCacheTags(panel.path, url) };
         }
         const cacheTags = [resourceCacheTag(resource.slug), recordCacheTag(resource.slug, rowKey)];
         if (allows(record, 'update')) return { url: `${recordUrl(base, resource, record)}/edit`, cacheTags };

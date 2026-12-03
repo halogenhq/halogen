@@ -26,6 +26,7 @@ mod resource_url;
 mod routes;
 pub mod table;
 pub mod testing;
+mod url;
 pub mod widgets;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};

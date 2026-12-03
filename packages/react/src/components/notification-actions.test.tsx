@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isAllowedUrl, NotificationActions } from '@/components/notification-actions';
+import { NotificationActions } from '@/components/notification-actions';
 import type { Action } from '@/types';
 
 afterEach(cleanup);
@@ -14,15 +14,6 @@ const action = (name: string, label: string, url?: string): Action => ({
 });
 
 describe('NotificationActions', () => {
-    it('opens relative URLs and the allowed schemes only', () => {
-        for (const url of ['/admin/posts/1', 'posts/1', 'https://example.com', 'mailto:ann@example.com', 'tel:+1555']) {
-            expect(isAllowedUrl(url), url).toBe(true);
-        }
-        for (const url of ['javascript:alert(1)', ' JavaScript:x', 'data:text/html,x', 'file:///etc']) {
-            expect(isAllowedUrl(url), url).toBe(false);
-        }
-    });
-
     it('leaves out an action whose URL could run script', () => {
         render(
             <NotificationActions

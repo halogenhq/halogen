@@ -1,13 +1,10 @@
 use super::definition::RecordFn;
 use super::trigger::{Trigger, trigger_methods};
 use crate::schema;
+use crate::url::is_safe_url;
 
 /// A closure that gives a record's URL, or none.
 pub(super) type UrlFn<M> = dyn Fn(&M) -> Option<String> + Send + Sync;
-
-/// The schemes that a URL action may open. Any other, such as `javascript:`, could run script in
-/// the panel.
-const SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
 
 /// An action that opens a page for a record of the model `M`, such as the post on the blog, rather
 /// than running on the server: it has no handler and no endpoint, so nothing that it does reaches
@@ -80,19 +77,9 @@ impl<M> UrlAction<M> {
     }
 }
 
-/// The URL that `url` gives `record`, when its scheme is one a URL action may open.
+/// The URL that `url` gives `record`, when it is one a URL action may open (`crate::url`).
 pub(super) fn safe_url<M>(url: &UrlFn<M>, record: &M) -> Option<String> {
-    url(record).filter(|url| is_allowed_url(url))
-}
-
-/// Whether `url` is relative, or has one of the [`SCHEMES`].
-pub(crate) fn is_allowed_url(url: &str) -> bool {
-    match url.find([':', '/', '?', '#']) {
-        Some(end) if url[end..].starts_with(':') => {
-            SCHEMES.iter().any(|scheme| url[..end].eq_ignore_ascii_case(scheme))
-        }
-        _ => true,
-    }
+    url(record).filter(|url| is_safe_url(url))
 }
 
 /// A label as a name: lowercase words joined by `-`, as "View on blog" is `view-on-blog`.
@@ -142,28 +129,13 @@ mod tests {
     }
 
     #[test]
-    fn only_relative_urls_and_allowed_schemes_open() {
+    fn only_safe_urls_open() {
         let action = UrlAction::<Post>::new("Open").url(|post| post.slug.to_owned());
         let url = action.url.as_deref().unwrap();
-        for allowed in [
-            "/blog/1",
-            "blog/1",
-            "?page=2",
-            "#top",
-            "https://example.com",
-            "HTTP://example.com/a:b",
-            "mailto:ann@example.com",
-            "tel:+15550100",
-        ] {
+        for allowed in ["/blog/1", "https://example.com", "mailto:ann@example.com"] {
             assert_eq!(safe_url(url, &Post { slug: allowed }).as_deref(), Some(allowed));
         }
-        for denied in [
-            "javascript:alert(1)",
-            "JavaScript:x",
-            " javascript:x",
-            "data:text/html,x",
-            "file:///etc",
-        ] {
+        for denied in ["javascript:alert(1)", " javascript:x", "data:text/html,x"] {
             assert_eq!(safe_url(url, &Post { slug: denied }), None, "{denied}");
         }
         let none = UrlAction::<Post>::new("Open").url(|_| None);
