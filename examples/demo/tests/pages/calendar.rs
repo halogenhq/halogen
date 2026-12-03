@@ -79,6 +79,31 @@ async fn the_calendar_shows_the_months_posts_and_meetups(app: Application) -> la
 }
 
 #[laravel::test]
+async fn the_calendar_shows_writers_their_own_posts_that_are_still_out(app: Application) -> laravel::Result<()> {
+    let (editor, author) = (staff(Role::Editor).await?, staff(Role::Author).await?);
+    let now = Timestamp::now();
+    create!(Post::factory().published() { user: &author, title: "Mine", published_at: now }).await?;
+    create!(Post::factory().published() { user: &editor, title: "The editor's", published_at: now }).await?;
+    // Unpublished since: it keeps its publication time, but is no longer out.
+    create!(Post::factory() { user: &author, title: "Withdrawn", published_at: now }).await?;
+
+    for (user, expected) in [(&author, vec!["Mine"]), (&editor, vec!["Mine", "The editor's"])] {
+        let page = app.get("/admin/calendar").acting_as(user).await.assert_halogen();
+        let mut posts: Vec<String> = page
+            .prop("props.events")
+            .and_then(Value::as_array)
+            .expect("the month's events")
+            .iter()
+            .filter(|event| event["kind"] == "post")
+            .filter_map(|event| event["title"].as_str().map(str::to_owned))
+            .collect();
+        posts.sort();
+        assert_eq!(posts, expected);
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_calendar_has_a_sidebar_item_in_the_newsroom(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 

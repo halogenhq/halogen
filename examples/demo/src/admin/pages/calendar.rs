@@ -6,6 +6,7 @@ use laravel::auth::{Ability, Access};
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
 use serde::Serialize;
 
+use crate::admin::resources::PostResource;
 use crate::models::{Meetup, Post, User};
 use crate::policies::AdminPolicy;
 
@@ -59,10 +60,13 @@ impl CustomPage for CalendarPage {
         Ability::check(AdminPolicy::view_panel, Some(user), ())
     }
 
-    async fn props(_user: &User) -> laravel::Result<CalendarProps> {
+    /// The posts are those the user reaches on the posts list, so a writer sees only their own; a
+    /// post that was unpublished keeps its publication time but is no longer out.
+    async fn props(user: &User) -> laravel::Result<CalendarProps> {
         let first = today().first_of_month();
         let (from, to) = (start(first)?, start(first.plus(1.month()))?);
-        let posts = Post::query()
+        let posts = PostResource::query(Post::query(), user)
+            .filter(Post::published.eq(true))
             .filter(Post::published_at.ge(from) & Post::published_at.lt(to))
             .order_by(Post::published_at.asc())
             .get()

@@ -14,7 +14,8 @@ impl Widget for PostsPerWeek {
     const HEADING: Option<&'static str> = Some("Published per week");
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
-        let posts = context.scope::<Post>(Post::query());
+        // An unpublished post keeps its publication time, but no longer counts as published.
+        let posts = context.scope::<Post>(Post::query()).filter(Post::published.eq(true));
         let mine = context
             .table_query()
             .and_then(|query| query.filters.get("mine"))
