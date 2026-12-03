@@ -94,7 +94,7 @@ pub use key_value::KeyValue;
 pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use section::Section;
-pub use select::{Relationship, Select, SelectOption};
+pub use select::{OptionGroup, Relationship, Select, SelectOption};
 pub use tabs::{Tab, Tabs};
 pub use tags_input::TagsInput;
 pub use text_column::{DateFormat, NumberFormat, TextColumn};

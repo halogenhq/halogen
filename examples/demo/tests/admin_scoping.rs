@@ -94,7 +94,7 @@ async fn relationship_options_keep_to_the_related_resources_scope(app: Applicati
         .acting_as(&ann)
         .await
         .assert_halogen()
-        .equals("resource.table.filters.2.name", "user_id")
+        .equals("resource.table.filters.2.name", "user")
         .equals(
             "resource.table.filters.2.options",
             json!({ ann.id.to_string(): "Ann Author" }),

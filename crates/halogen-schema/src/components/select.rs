@@ -15,15 +15,31 @@ pub struct Select {
     /// Whether the column takes `null`, which the renderer sends when the choice is cleared.
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
-    /// The options, in the order they are shown.
+    /// The options, in the order they are shown, before those of the groups.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<SelectOption>,
+    /// The options shown under a heading, in the order they are shown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub option_groups: Vec<OptionGroup>,
+    /// The values of the options that are shown but can't be chosen.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled_options: Vec<String>,
+    /// Whether the options are `true` and `false`, which the renderer labels with the catalog's
+    /// `values.true` and `values.false` and sends as booleans.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub boolean: bool,
     /// Whether the user can filter the options by typing.
     #[serde(default, skip_serializing_if = "is_false")]
     pub searchable: bool,
     /// Whether the user chooses several options, which the field writes as a list.
     #[serde(default, skip_serializing_if = "is_false")]
     pub multiple: bool,
+    /// The fewest options that a multiple select takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_items: Option<u32>,
+    /// The most options that a multiple select takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_items: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
     /// The field whose value the options depend on, which the renderer loads them for from the
@@ -33,6 +49,14 @@ pub struct Select {
 }
 
 builtin!(Select);
+
+/// Options of a [`Select`] shown under a heading.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub struct OptionGroup {
+    pub label: String,
+    pub options: Vec<SelectOption>,
+}
 
 /// One option of a [`Select`]. The value is the text the browser sends for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +73,13 @@ pub struct SelectOption {
 pub struct Relationship {
     /// The related model's column that labels each option.
     pub title_attribute: String,
+    /// Whether the renderer loads the first options as the field mounts, rather than when it opens.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub preload: bool,
+    /// Whether the options leave out the record being edited, whose route key the renderer sends
+    /// as `record`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ignore_record: bool,
 }
 
 #[cfg(test)]
@@ -69,6 +100,7 @@ mod tests {
             },
             relationship: Some(Relationship {
                 title_attribute: "name".into(),
+                ..Relationship::default()
             }),
             ..Select::default()
         });

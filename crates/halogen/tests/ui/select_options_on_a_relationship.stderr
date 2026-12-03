@@ -1,0 +1,5 @@
+error[E0599]: no method named `options` found for struct `halogen::form::Select<Post, i64, User>` in the current scope
+  --> tests/ui/select_options_on_a_relationship.rs:10:93
+   |
+10 |     let _ = Form::<Post>::new().components((Select::relationship(Post::user_id, User::name).options([(1, "One")]),));
+   |                                                                                             ^^^^^^^ private field, not a method

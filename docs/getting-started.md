@@ -44,8 +44,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 Then write the model in `src/models/post.rs`. Each column's Rust type decides which fields and columns Halogen accepts for it: `String` for text, `bool` for a toggle, `Option<Timestamp>` for a nullable date and time.
 
 ```rust
-use laravel::model::model;
+use laravel::model::{BelongsTo, model};
 use laravel::time::Timestamp;
+
+use crate::models::User;
 
 #[model]
 pub struct Post {
@@ -60,12 +62,15 @@ pub struct Post {
     pub published_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub user: BelongsTo<User>,
 }
 
 halogen::columns!(Post);
 ```
 
-`halogen::columns!(Post)` lets Halogen's builders take `Post`'s columns, such as `Post::title`. Every model with a resource needs it once.
+`halogen::columns!(Post)` lets Halogen's builders take `Post`'s columns, such as `Post::title`, and its relations, such as `Post::user`. Every model with a resource needs it once.
 
 ## Who may do what
 
@@ -202,14 +207,14 @@ Add the list page to the resource:
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::published_at).name("scheduled"),
                 SelectFilter::new(Post::status).options(STATUSES),
-                SelectFilter::relationship(Post::user_id, User::name).label("Author"),
+                SelectFilter::relationship(Post::user, User::name).label("Author"),
             ))
     }
 ```
 
 `badge()` shows the status as a badge, colored by its value: `colors` takes values of the column's own type, here `String`, so a `bool` column's would be `(true, Color::Success)`. `IconColumn::new(Post::published).boolean()` shows a check or a cross, and compiles only on a `bool` column, as `since()` and `date_time()` compile only on a timestamp or a date, which they show in the viewer's locale and time zone.
 
-Only `title` is searchable and only `title` and `created_at` are sortable: the list endpoint ignores a search or sort on any other column, whatever the URL says. A `TernaryFilter` on a `bool` filters on its value, and on any other nullable column, such as `published_at`, on whether it is set. The filters' state lives in the URL, as in `/admin/posts?filter[published]=1&sort=-created_at`, so a filtered list can be bookmarked and shared.
+Only `title` is searchable and only `title` and `created_at` are sortable: the list endpoint ignores a search or sort on any other column, whatever the URL says. A `TernaryFilter` on a `bool` filters on its value, and on any other nullable column, such as `published_at`, on whether it is set. `SelectFilter::relationship(Post::user, User::name)` filters through the `user` relation, as `filter[user]=3`, and offers the users that `UserResource` lets the viewer see. The filters' state lives in the URL, as in `/admin/posts?filter[published]=1&sort=-created_at`, so a filtered list can be bookmarked and shared.
 
 For a table that grows large, add `.cursor_paginate()` after `.filters(..)`. It pages with previous and next only, after a cursor, so deep pages stay fast and the table is never counted. A cursor can't point past a `NULL`, so in a cursor-paginated table only make columns that never hold `NULL` sortable.
 

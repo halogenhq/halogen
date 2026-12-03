@@ -1,0 +1,32 @@
+error[E0277]: `String` isn't a column of a type with options
+ --> tests/ui/select_enum_options_on_a_text_column.rs:9:71
+  |
+9 |     let _ = Form::<Post>::new().components((Select::new(Post::status).enum_options(),));
+  |                                                                       ^^^^^^^^^^^^ `enum_options()` needs a column of a type that implements `halogen::HasOptions`
+  |
+  = help: the trait `HasOptions` is not implemented for `String`
+  = note: derive `HasLabel` and `HasOptions` on a unit-only enum, as `#[derive(halogen::HasLabel, halogen::HasOptions)]`
+help: the following other types implement trait `EnumColumn`
+ --> src/options.rs
+  |
+  | impl<E: HasOptions + Serialize> EnumColumn for Option<E> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<E>`
+...
+  | impl<E: HasOptions + Serialize> EnumColumn for Vec<E> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<E>`
+...
+  | impl<E: HasOptions + Serialize> EnumColumn for Json<Vec<E>> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<E>>`
+...
+  | impl<E: HasOptions + Serialize> EnumColumn for Option<Json<Vec<E>>> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx_core::types::json::Json<Vec<E>>>`
+  = note: required for `String` to implement `EnumColumn`
+note: required by a bound in `halogen::form::Select::<M, V>::enum_options`
+ --> src/form/fields/select.rs
+  |
+  | impl<M, V: FormValue> Select<M, V> {
+...
+  |     pub fn enum_options(self) -> Self
+  |     where
+  |         V: EnumColumn,
+  |            ^^^^^^^^^^ required by this bound in `Select::<M, V>::enum_options`

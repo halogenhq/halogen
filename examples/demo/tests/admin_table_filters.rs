@@ -120,3 +120,51 @@ async fn a_date_filter_keeps_the_records_of_a_range_of_days(app: Application) ->
         .assert_can_not_see_table_records([first, last, after]);
     Ok(())
 }
+
+#[laravel::test]
+async fn the_author_filter_constrains_through_the_relation(app: Application) -> laravel::Result<()> {
+    let ann = User::factory().create().await?;
+    let bob = User::factory().create().await?;
+    let cat = User::factory().create().await?;
+    let anns = create!(Post::factory() { user: &ann }).await?;
+    let bobs = create!(Post::factory() { user: &bob }).await?;
+    let cats = create!(Post::factory() { user: &cat }).await?;
+
+    // The filter is named after `Post::user`, and keeps the posts whose author is one of the keys.
+    app.halogen()
+        .query([
+            ("filter[user][]", ann.id.to_string()),
+            ("filter[user][]", bob.id.to_string()),
+        ])
+        .index::<PostResource>()
+        .acting_as(&ann)
+        .await
+        .assert_halogen()
+        .equals(
+            "resource.table.filters.2.relationship",
+            json!({ "name": "user", "titleAttribute": "name" }),
+        )
+        .assert_can_see_table_records([anns.id, bobs.id])
+        .assert_can_not_see_table_records([cats.id]);
+
+    // A key that isn't one of the related model's is ignored, and the foreign key is no filter.
+    app.halogen()
+        .query([
+            ("filter[user][]", "x".to_owned()),
+            ("filter[user][]", cat.id.to_string()),
+        ])
+        .index::<PostResource>()
+        .acting_as(&ann)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([cats.id])
+        .assert_can_not_see_table_records([anns.id, bobs.id]);
+    app.halogen()
+        .filter("user_id", ann.id)
+        .index::<PostResource>()
+        .acting_as(&ann)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([anns.id, bobs.id, cats.id]);
+    Ok(())
+}

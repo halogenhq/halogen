@@ -28,6 +28,11 @@ macro_rules! model {
                 self.0
             }
         }
+
+        /// A query of the model, as the conditions that narrow it.
+        impl halogen::HasQuery for $model {
+            type Query = Vec<&'static str>;
+        }
     };
 }
 

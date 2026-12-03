@@ -1133,13 +1133,13 @@ async fn posts_are_filtered_by_their_author(app: Application) -> laravel::Result
     let by_bob = create!(Post::factory() { user: &bob, title: "By Bob" }).await?;
 
     app.halogen()
-        .filter("user_id", bob.id)
+        .filter("user", bob.id)
         .index::<PostResource>()
         .acting_as(&ann)
         .await
         .assert_halogen()
         .equals("resource.table.filters.2.component", "SelectFilter")
-        .equals("resource.table.filters.2.name", "user_id")
+        .equals("resource.table.filters.2.name", "user")
         .equals("resource.table.filters.2.label", "Author")
         .equals("resource.table.filters.2.relationship.titleAttribute", "name")
         .equals(
@@ -1155,7 +1155,7 @@ async fn posts_are_filtered_by_their_author(app: Application) -> laravel::Result
         .assert_can_not_see_table_records([by_ann.id]);
 
     app.halogen()
-        .filter("user_id", "nobody")
+        .filter("user", "nobody")
         .index::<PostResource>()
         .acting_as(&ann)
         .await
@@ -1223,7 +1223,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
     Post::factory().for_(Post::user, &bob).count(2).create().await?;
 
     app.halogen()
-        .filter("user_id", bob.id)
+        .filter("user", bob.id)
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
         .acting_as(&bob)
         .from("/admin/posts")

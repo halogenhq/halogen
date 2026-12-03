@@ -421,6 +421,61 @@ describe('SelectField', () => {
         expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: `${url}/fields/tags/options` }));
         vi.restoreAllMocks();
     });
+
+    it('shows option groups under their headings and keeps disabled options from being chosen', async () => {
+        const component = {
+            ...base,
+            options: [{ value: 'any', label: 'Anywhere' }],
+            optionGroups: [{ label: 'France', options: [{ value: 'paris', label: 'Paris' }] }],
+            disabledOptions: ['any'],
+        };
+        const { onChange } = controlled(null, (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('combobox'));
+        expect(await screen.findByText('France')).toBeTruthy();
+        expect(screen.getByRole('option', { name: 'Anywhere' }).getAttribute('aria-disabled')).toBe('true');
+        press(screen.getByRole('option', { name: 'Paris' }));
+        expect(onChange).toHaveBeenLastCalledWith('paris');
+    });
+
+    it('offers no more options once a multiple select holds its most', async () => {
+        const component = { ...base, options, multiple: true, maxItems: 1 };
+        controlled(['draft'], (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        fireEvent.click(screen.getByRole('combobox'));
+        const published = await screen.findByRole('option', { name: 'Published' });
+        expect(published.getAttribute('aria-disabled')).toBe('true');
+        expect(screen.getByRole('option', { name: 'Draft' }).getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('writes booleans from a boolean select', async () => {
+        const component = { ...base, boolean: true };
+        const { onChange } = controlled(true, (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        const trigger = screen.getByRole('combobox');
+        expect(trigger.textContent).toContain('Yes');
+        fireEvent.click(trigger);
+        press(await screen.findByRole('option', { name: 'No' }));
+        expect(onChange).toHaveBeenLastCalledWith(false);
+    });
+
+    it('preloads the related records, leaving out the record being edited', async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify(options) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const component = {
+            ...base,
+            name: 'parent_id',
+            relationship: { titleAttribute: 'name', preload: true, ignoreRecord: true },
+        };
+        controlled(null, (props) => <SelectField component={component} optionsUrl={url} recordKey="4" {...props} />);
+        await waitFor(() =>
+            expect(request).toHaveBeenCalledWith(
+                expect.objectContaining({ url: `${url}/fields/parent_id/options`, params: { record: '4' } }),
+            ),
+        );
+        vi.restoreAllMocks();
+    });
 });
 
 describe('SelectField with options from another field', () => {

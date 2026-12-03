@@ -1,8 +1,8 @@
 use laravel::auth::{Access, policy};
-use laravel::model::model;
+use laravel::model::{BelongsTo, model};
 use laravel::time::Timestamp;
 
-use crate::models::User;
+use crate::models::{Post, User};
 
 /// A reader's comment on a post, which the posts table counts.
 #[model]
@@ -12,6 +12,9 @@ pub struct Comment {
     pub body: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub post: BelongsTo<Post>,
 }
 
 halogen::columns!(Comment);

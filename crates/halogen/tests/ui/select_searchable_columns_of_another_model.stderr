@@ -1,0 +1,64 @@
+error[E0277]: `support::Column<Post, String>` isn't a column of `User`
+  --> tests/ui/select_searchable_columns_of_another_model.rs:11:70
+   |
+11 |         .components((Select::relationship(Post::user_id, User::name).searchable_columns([Post::title]),));
+   |                                                                      ^^^^^^^^^^^^^^^^^^ expected a column of `User`
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<User>` is not implemented for `support::Column<Post, String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<User>` is implemented for `support::Column<User, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/select_searchable_columns_of_another_model.rs:6:1
+   |
+ 6 | support::model!(User { id: i64, name: String });
+   | ----------------------------------------------- in this macro invocation
+note: required by a bound in `form::fields::relation::<impl halogen::form::Select<M, V, R>>::searchable_columns`
+  --> src/form/fields/relation.rs
+   |
+   | impl<M, V, R: HasQuery> Select<M, V, R> {
+...
+   |     pub fn searchable_columns<C>(mut self, columns: impl IntoIterator<Item = C>) -> Self
+   |     where
+   |         C: ModelColumn<R>,
+   |            ^^^^^^^^^^^^^^ required by this bound in `form::fields::relation::<impl Select<M, V, R>>::searchable_columns`
+
+error[E0277]: `support::Column<Post, String>` isn't a column of `User`
+  --> tests/ui/select_searchable_columns_of_another_model.rs:11:22
+   |
+11 |         .components((Select::relationship(Post::user_id, User::name).searchable_columns([Post::title]),));
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a column of `User`
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<User>` is not implemented for `support::Column<Post, String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<User>` is implemented for `support::Column<User, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/select_searchable_columns_of_another_model.rs:6:1
+   |
+ 6 | support::model!(User { id: i64, name: String });
+   | ----------------------------------------------- in this macro invocation

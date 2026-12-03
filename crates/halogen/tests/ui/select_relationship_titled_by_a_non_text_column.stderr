@@ -13,12 +13,12 @@ help: the trait `Searchable` is implemented for `Option<String>`
    |
    | impl Searchable for Option<String> {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: required by a bound in `form::fields::relation::<impl halogen::form::Select<M, V>>::relationship`
+note: required by a bound in `form::fields::relation::<impl halogen::form::Select<M, V, R>>::relationship`
   --> src/form/fields/relation.rs
    |
-   | impl<M, V: FormValue> Select<M, V> {
+   | impl<M, V: FormValue, R> Select<M, V, R> {
 ...
-   |     pub fn relationship<R, K, T>(key: K, title: T) -> Self
+   |     pub fn relationship<K, T>(key: K, title: T) -> Self
 ...
    |         T::Value: Searchable,
-   |                   ^^^^^^^^^^ required by this bound in `form::fields::relation::<impl Select<M, V>>::relationship`
+   |                   ^^^^^^^^^^ required by this bound in `form::fields::relation::<impl Select<M, V, R>>::relationship`

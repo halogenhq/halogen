@@ -146,6 +146,24 @@ function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.
     );
 }
 
+function ComboboxGroup({ className, ...props }: ComboboxPrimitive.Group.Props) {
+    return <ComboboxPrimitive.Group data-slot="combobox-group" className={className} {...props} />;
+}
+
+function ComboboxLabel({ className, ...props }: ComboboxPrimitive.GroupLabel.Props) {
+    return (
+        <ComboboxPrimitive.GroupLabel
+            data-slot="combobox-label"
+            className={cn('px-2 py-1.5 text-xs text-muted-foreground', className)}
+            {...props}
+        />
+    );
+}
+
+function ComboboxCollection({ ...props }: ComboboxPrimitive.Collection.Props) {
+    return <ComboboxPrimitive.Collection data-slot="combobox-collection" {...props} />;
+}
+
 function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.Props) {
     return (
         <ComboboxPrimitive.Empty
@@ -229,6 +247,9 @@ export {
     ComboboxContent,
     ComboboxList,
     ComboboxItem,
+    ComboboxGroup,
+    ComboboxLabel,
+    ComboboxCollection,
     ComboboxEmpty,
     ComboboxChips,
     ComboboxChip,

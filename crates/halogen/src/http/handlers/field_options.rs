@@ -9,8 +9,9 @@ use crate::schema::SelectOption;
 /// `[{ "value", "label" }]`.
 ///
 /// - A relationship select's are the records that its search finds, as the user types:
-///   `?search=ann`. The user must be allowed to `view_any` the related model by its resource in the
-///   panel, whose query scope the options keep to.
+///   `?search=ann`, narrowed by its `modify_query`. The user must be allowed to `view_any` the related
+///   model by its resource in the panel, whose query scope the options keep to. On an edit page,
+///   `?record=37` names the record being edited, which a select that ignores it leaves out.
 /// - A select whose options depend on another field's (see
 ///   [`Select::options_from`](crate::form::Select::options_from)) gets them for that field's value:
 ///   `?parent=3`. The user must be allowed to `view_any` or `create` the resource's records.
@@ -43,7 +44,13 @@ pub async fn index<U: PanelUser>(
             return Err(laravel::abort(403));
         };
         let options = resource
-            .relationship_options(&user, &field, related, query("search").as_deref())
+            .relationship_options(
+                &user,
+                &field,
+                related,
+                query("search").as_deref(),
+                query("record").as_deref(),
+            )
             .await?;
         return Ok(Json(options));
     }

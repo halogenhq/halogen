@@ -133,6 +133,10 @@ pub enum Constraint {
     Lte(&'static str, Value),
     /// The column lies between the two values, inclusive.
     Between(&'static str, Value, Value),
+    /// The relation of this name relates a record whose key is one of the values.
+    Related(&'static str, Vec<Value>),
+    /// The relation of this name relates no record.
+    Unrelated(&'static str),
     /// The resource's `#[filter(name)]` method constrains the query, given the filter's value.
     Query(&'static str, FilterValue),
 }

@@ -32,7 +32,7 @@ impl PostResource {
             .columns((TextColumn::new(Post::published_at).date_time(),))
             .filters((
                 TernaryFilter::new(Post::published),
-                SelectFilter::relationship(Post::user_id, User::name),
+                SelectFilter::relationship(Post::user, User::name),
             ))
     }
 }

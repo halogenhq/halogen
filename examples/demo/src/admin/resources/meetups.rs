@@ -1,6 +1,6 @@
 use halogen::form::{
-    Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, TagsInput, TextInput, TimePicker, Toggle,
-    ToggleButtons, field,
+    Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, Select, TagsInput, TextInput, TimePicker,
+    Toggle, ToggleButtons, field,
 };
 use halogen::table::{Table, TextColumn};
 use halogen::{Color, Icon, Status};
@@ -8,11 +8,11 @@ use halogen::{Color, Icon, Status};
 use crate::models::{Meetup, MeetupPolicy};
 
 const KINDS: [(&str, &str); 3] = [("talk", "Talk"), ("workshop", "Workshop"), ("social", "Social")];
-const AUDIENCES: [(&str, &str); 4] = [
-    ("beginners", "Beginners"),
-    ("experts", "Experts"),
-    ("students", "Students"),
-    ("teams", "Teams"),
+const LANGUAGES: [(&str, &str); 4] = [
+    ("en", "English"),
+    ("vi", "Vietnamese"),
+    ("fr", "French"),
+    ("de", "German"),
 ];
 
 #[halogen::resource(model = Meetup, policy = MeetupPolicy, navigation_icon = Icon::Calendar, record_title_attribute = "title")]
@@ -55,8 +55,30 @@ impl MeetupResource {
                 .key_label("Detail")
                 .value_placeholder("Hall A")
                 .column_span_full(),
+            // Masterclasses are by invitation, so the form shows the level but can't choose it.
+            Select::new(Meetup::level)
+                .options([("open", "Open to all")])
+                .option_groups([
+                    (
+                        "Hands-on",
+                        vec![("beginner", "Beginner"), ("intermediate", "Intermediate")],
+                    ),
+                    (
+                        "Deep dives",
+                        vec![("advanced", "Advanced"), ("masterclass", "Masterclass")],
+                    ),
+                ])
+                .disable_option_when(|level| level == "masterclass")
+                .default("open"),
+            Select::new(Meetup::languages)
+                .options(LANGUAGES)
+                .multiple()
+                .min_items(1)
+                .max_items(3)
+                .default(["en"]),
+            Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
             CheckboxList::new(Meetup::audiences)
-                .options(AUDIENCES)
+                .enum_options()
                 .columns(2)
                 .bulk_toggleable()
                 .column_span_full(),

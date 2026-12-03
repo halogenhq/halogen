@@ -9,6 +9,7 @@ mod http;
 mod i18n;
 mod model_column;
 mod notification;
+mod options;
 mod panel;
 pub mod relation_manager;
 mod resource;
@@ -18,22 +19,22 @@ pub mod table;
 pub mod testing;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
-pub use halogen_macros::{Action, Input, relation_manager, resource};
+pub use halogen_macros::{Action, HasLabel, HasOptions, Input, relation_manager, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
 pub use model_column::{
-    Boolean, DateTime, HasRelation, HasUniqueRule, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text,
+    Boolean, DateTime, HasQuery, HasRelation, HasUniqueRule, ImageUrl, ModelColumn, Numeric, Searchable, Ternary, Text,
     TextInputValue, TextList, TextMap, Time,
 };
 pub use notification::Notification;
+pub use options::{EnumColumn, HasLabel, HasOptions};
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
-    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, ModelResource, RecordAbility, RecordPage, Resource,
-    SavedRecord, TableActions, TableQuery, Update, decode_key, edit_attributes, index_attributes, parse_key,
+    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, ModelResource, RecordAbility, RecordOptions, RecordPage,
+    Resource, SavedRecord, TableActions, TableQuery, Update, decode_key, edit_attributes, index_attributes, parse_key,
     version_token,
 };
 pub use resource_url::ResourcePage;
-pub use table::HasLabel;
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.
