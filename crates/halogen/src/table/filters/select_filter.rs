@@ -3,8 +3,8 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::form::FormValue;
-use crate::model_column::ModelColumn;
+use crate::form::{FormValue, relation_name};
+use crate::model_column::{HasRelation, ModelColumn, Searchable};
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
@@ -16,12 +16,13 @@ pub const MAX_RELATIONSHIP_OPTIONS: u64 = 1000;
 pub const EMPTY_OPTION: &str = "__empty";
 
 /// Filters on a column equal to the chosen value. It takes the columns that a form's `Select` can
-/// write, and decodes the query-string value as the column's type, so that `filter[user_id]=3`
-/// compares `user_id` with the number 3.
+/// write, and decodes the query-string value as the column's type, so that `filter[views]=3`
+/// compares `views` with the number 3. A [`relationship`](Self::relationship) filter keeps the
+/// records that a relation relates to the chosen record instead.
 ///
 /// ```ignore
 /// SelectFilter::new(Post::status).options([("draft", "Draft"), ("published", "Published")]).multiple()
-/// SelectFilter::relationship(Post::user_id, User::name).label("Author").searchable()
+/// SelectFilter::relationship(Post::user, User::name).label("Author").searchable()
 /// ```
 pub struct SelectFilter<M> {
     filter: Filter,
@@ -29,6 +30,7 @@ pub struct SelectFilter<M> {
     options: Vec<String>,
     multiple: bool,
     empty_option: bool,
+    relationship: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -39,37 +41,46 @@ impl<M> SelectFilter<M> {
         C::Value: FormValue,
         <C::Value as FormValue>::Input: Serialize,
     {
-        Self {
-            filter: Filter::new(column.name()),
-            decode: decode::<C::Value>,
-            options: Vec::new(),
-            multiple: false,
-            empty_option: false,
-            model: PhantomData,
-        }
+        Self::with_filter(Filter::new(column.name()), decode::<C::Value>)
     }
 
-    /// A select over the records of a related model: `key` is this model's foreign key column, and
-    /// `title` the related model's column that labels each option, as in
-    /// `SelectFilter::relationship(Post::user_id, User::name)`. The filter is named after `key`.
+    /// A select over the records that `relation`, a relation such as `Post::user`, relates, each
+    /// labelled by `title`, the related model's text column, as in
+    /// `SelectFilter::relationship(Post::user, User::name)`. The filter is named after the relation,
+    /// as in `filter[user]=3`, and keeps the records whose relation relates the record of that key.
+    /// Write both as paths: `#[halogen::resource]` reads the relation's name and the related model
+    /// from them.
     ///
     /// The list page offers the first [`MAX_RELATIONSHIP_OPTIONS`] related records, ordered by
-    /// `title`, to the users whom the related model's resource in the panel lets `view_any`. To
-    /// anyone else, and when the panel has no such resource, it offers none. A
-    /// [`searchable`](Self::searchable) one searches them as the user types instead.
-    pub fn relationship<R, K, T>(key: K, title: T) -> Self
+    /// `title`, to the users whom the related model's resource in the panel lets `view_any`, from
+    /// that resource's query scope. To anyone else, and when the panel has no such resource, it
+    /// offers none. A [`searchable`](Self::searchable) one searches them as the user types instead.
+    pub fn relationship<R, Q, T>(_relation: R, title: T) -> Self
     where
-        K: ModelColumn<M>,
-        K::Value: FormValue,
-        <K::Value as FormValue>::Input: Serialize,
-        T: ModelColumn<R>,
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        T: ModelColumn<<M as HasRelation<R>>::Related>,
+        T::Value: Searchable,
     {
-        let name = key.name();
-        let mut select = Self::new(key);
+        let name = relation_name::<R>();
+        let mut select = Self::with_filter(Filter::new(name), |key| Some(Value::String(key.to_owned())));
+        select.relationship = true;
         select
             .filter
             .prop("relationship", json!({ "name": name, "titleAttribute": title.name() }));
         select
+    }
+
+    fn with_filter(filter: Filter, decode: fn(&str) -> Option<Value>) -> Self {
+        Self {
+            filter,
+            decode,
+            options: Vec::new(),
+            multiple: false,
+            empty_option: false,
+            relationship: false,
+            model: PhantomData,
+        }
     }
 
     /// Sets the choices, as `(value, label)` pairs in the order they are shown. Only these values
@@ -204,22 +215,25 @@ impl<M: 'static> TableFilter<M> for SelectFilter<M> {
 
     /// One value keeps the records equal to it, and a list those equal to one of its values. The
     /// values that aren't options, or don't decode as the column's type, are ignored. The empty
-    /// option keeps the records without a value.
+    /// option keeps the records without a value. A relationship filter keeps the records whose
+    /// relation relates the record of one of the keys, or with the empty option, relates none.
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         let column = self.filter.column()?;
         if self.empty_option && value.as_str() == Some(EMPTY_OPTION) {
-            return Some(Constraint::IsNull(column));
+            return Some(match self.relationship {
+                true => Constraint::Unrelated(column),
+                false => Constraint::IsNull(column),
+            });
         }
-        let decode = |value: &str| {
-            let is_option = self.options.is_empty() || self.options.iter().any(|option| option == value);
+        let decode = |value: &String| {
+            let is_option = self.options.is_empty() || self.options.contains(value);
             is_option.then(|| (self.decode)(value)).flatten()
         };
-        match value {
-            FilterValue::One(value) => Some(Constraint::Equals(column, decode(value)?)),
-            FilterValue::Many(values) => {
-                let values: Vec<Value> = values.iter().filter_map(|value| decode(value)).collect();
-                (!values.is_empty()).then_some(Constraint::In(column, values))
-            }
+        let values: Vec<Value> = value.values().iter().filter_map(decode).collect();
+        match (value, self.relationship) {
+            (_, true) => (!values.is_empty()).then_some(Constraint::Related(column, values)),
+            (FilterValue::One(_), false) => Some(Constraint::Equals(column, values.into_iter().next()?)),
+            (FilterValue::Many(_), false) => (!values.is_empty()).then_some(Constraint::In(column, values)),
         }
     }
 }
@@ -229,7 +243,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::model_column::fixtures::Post;
+    use crate::model_column::fixtures::{Post, User};
 
     #[test]
     fn static_options_are_props_and_the_only_values() {
@@ -298,24 +312,41 @@ mod tests {
     }
 
     #[test]
-    fn a_relationship_names_its_key_and_title_attribute() {
-        let filter = SelectFilter::<Post>::relationship(Post::ID, Post::TITLE)
-            .name("author")
-            .label("Author");
+    fn a_relationship_is_named_after_its_relation_and_keeps_the_records_it_relates() {
+        let filter = SelectFilter::relationship(Post::user, User::NAME);
         let schema = serde_json::to_value(filter.to_schema()).unwrap();
-        assert_eq!(schema["name"], json!("author"));
+        assert_eq!(schema["name"], json!("user"));
         assert_eq!(
             schema["relationship"],
-            json!({ "name": "id", "titleAttribute": "title" })
+            json!({ "name": "user", "titleAttribute": "name" })
         );
         assert!(schema.get("options").is_none());
-        assert_eq!(filter.constraint(&"4".into()), Some(Constraint::Equals("id", json!(4))));
-        assert_eq!(filter.constraint(&"x".into()), None);
+        assert_eq!(
+            filter.constraint(&"4".into()),
+            Some(Constraint::Related("user", vec![json!("4")]))
+        );
+        assert_eq!(
+            filter.constraint(&["4", "x"].into()),
+            Some(Constraint::Related("user", vec![json!("4"), json!("x")]))
+        );
+        assert_eq!(filter.constraint(&FilterValue::Many(Vec::new())), None);
+
+        let author = SelectFilter::relationship(Post::user, User::NAME)
+            .name("author")
+            .has_empty_option();
+        assert_eq!(
+            serde_json::to_value(author.to_schema()).unwrap()["name"],
+            json!("author")
+        );
+        assert_eq!(
+            author.constraint(&EMPTY_OPTION.into()),
+            Some(Constraint::Unrelated("user"))
+        );
     }
 
     #[test]
     fn modifiers_are_props() {
-        let filter = SelectFilter::<Post>::relationship(Post::ID, Post::TITLE)
+        let filter = SelectFilter::relationship(Post::user, User::NAME)
             .multiple()
             .searchable()
             .preload()

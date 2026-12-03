@@ -215,7 +215,7 @@ impl PostResource {
             .filters((
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::published_at).name("scheduled"),
-                SelectFilter::relationship(Post::user_id, User::name).label("Author"),
+                SelectFilter::relationship(Post::user, User::name).label("Author"),
                 SelectFilter::new(Post::status).options(STATUSES).multiple(),
                 QueryFilter::new("mine").label("My posts").toggle(),
             ))

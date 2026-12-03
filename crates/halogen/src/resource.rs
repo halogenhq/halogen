@@ -65,8 +65,8 @@ pub trait Resource<U>: Send + Sync {
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
 
-    /// The relationships of the form's selects and of the table's filters: each one's foreign key
-    /// column, with its related model's `TypeId`. A select and a filter on one column share it.
+    /// The relationships of the form's selects and of the table's filters, with their related
+    /// models' `TypeId`s: a select's by its foreign key column, and a filter's by its relation.
     fn relationships(&self) -> Vec<(&'static str, TypeId)>;
 
     /// The options of the relationship select on `field`: at most
@@ -122,7 +122,7 @@ pub trait Resource<U>: Send + Sync {
 
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
-    /// The schema of the list page. A relationship filter whose column is in `related`, with the
+    /// The schema of the list page. A relationship filter whose relation is in `related`, with the
     /// related model's resource, offers the records of that resource that the user may see; any
     /// other offers none.
     fn index_schema<'a>(

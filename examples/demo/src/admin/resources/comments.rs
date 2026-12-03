@@ -39,7 +39,7 @@ impl CommentResource {
                     .sortable(),
             ))
             .filters((
-                SelectFilter::relationship(Comment::post_id, Post::title)
+                SelectFilter::relationship(Comment::post, Post::title)
                     .label("Post")
                     .searchable(),
                 DateFilter::new(Comment::created_at).label("Created"),

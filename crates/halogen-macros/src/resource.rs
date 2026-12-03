@@ -320,10 +320,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         columns,
         relationships,
         many,
+        ..
     } = bound_columns(model, form);
     let BoundColumns {
         columns: table_columns,
-        relationships: table_relationships,
+        filters: relation_filters,
         ..
     } = bound_columns(model, table);
     let ShownColumns {
@@ -382,13 +383,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     });
 
     // Each relationship filter offers the records of the related model's resource that the user may
-    // see, labelled by the title column, and no options to the users who may see none.
-    let filter_relationship_options = table_relationships.iter().map(|Relationship { key, related, title }| {
+    // see, labelled by the title column, and no options to the users who may see none. A filter is
+    // keyed by its relation's name, which no public laravel-rust item gives, so it comes from the
+    // relation's path.
+    let relation_name = |relation: &Ident| LitStr::new(&relation.unraw().to_string(), relation.span());
+    let filter_relationship_options = relation_filters.iter().map(|Relationship { key, related, title }| {
+        let name = relation_name(key);
         quote_spanned!(related.span()=>
             {
-                let key = ::laravel::model::Column::name(&ResourceModel::#key);
+                let key = #name;
                 let mut options = Map::new();
-                if let ::core::option::Option::Some((_, resource)) = related.iter().find(|(column, _)| *column == key) {
+                if let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key) {
                     let records = ::halogen::Resource::<#user>::record_options(
                         *resource,
                         user,
@@ -406,22 +411,51 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         )
     });
 
-    let filter_relationship_options = if table_relationships.is_empty() {
+    let relation_filter_names: Vec<LitStr> = relation_filters
+        .iter()
+        .map(|Relationship { key, .. }| relation_name(key))
+        .collect();
+    let filter_relationship_options = if relation_filters.is_empty() {
         quote!(let _ = related;)
     } else {
         quote!(#(#filter_relationship_options)*)
     };
 
-    // A select and a filter on one column share its relationship, which the panel authorizes once.
-    let mut all_relationships: Vec<&Relationship> = relationships.iter().collect();
-    for relationship in &table_relationships {
-        if !all_relationships.iter().any(|known| known.key == relationship.key) {
-            all_relationships.push(relationship);
-        }
-    }
-    let relationship_types = all_relationships.iter().map(|Relationship { key, related, .. }| {
+    // A select is keyed by its foreign key column, and a filter by its relation.
+    let relationship_types = relationships
+        .iter()
+        .map(|Relationship { key, related, .. }| {
+            quote_spanned!(related.span()=>
+                (::laravel::model::Column::name(&ResourceModel::#key), ::core::any::TypeId::of::<#related>())
+            )
+        })
+        .chain(relation_filters.iter().map(|Relationship { key, related, .. }| {
+            let name = relation_name(key);
+            quote_spanned!(related.span()=> (#name, ::core::any::TypeId::of::<#related>()))
+        }));
+    // A relationship filter keeps the records whose relation relates one of the chosen keys, read as
+    // the related model's key, or with its empty option, relates none.
+    let related_conditions = relation_filters.iter().map(|Relationship { key, related, .. }| {
+        let name = relation_name(key);
         quote_spanned!(related.span()=>
-            (::laravel::model::Column::name(&ResourceModel::#key), ::core::any::TypeId::of::<#related>())
+            if name == #name {
+                let keys: ::std::vec::Vec<<#related as ::laravel::model::Model>::Key> =
+                    keys.iter().filter_map(::halogen::decode_key).collect();
+                return (!keys.is_empty()).then(|| {
+                    ::laravel::model::Relation::exists_where(
+                        ResourceModel::#key,
+                        <#related as ::laravel::model::Model>::META.key.is_in(keys),
+                    )
+                });
+            }
+        )
+    });
+    let unrelated_conditions = relation_filters.iter().map(|Relationship { key, related, .. }| {
+        let name = relation_name(key);
+        quote_spanned!(related.span()=>
+            if name == #name {
+                return ::core::option::Option::Some(!::laravel::model::Relation::exists(ResourceModel::#key));
+            }
         )
     });
     // Each relationship's options are the records of the related model's resource, in its query
@@ -687,6 +721,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     }
                     let table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
                     #relation_checks
+                    let relation_filters: &[&str] = &[#(#relation_filter_names),*];
+                    for filter in table.to_schema().filters {
+                        let relation = filter.props.get("relationship").and_then(|relationship| relationship.get("name"));
+                        if let ::core::option::Option::Some(Value::String(relation)) = relation {
+                            ::core::assert!(
+                                relation_filters.contains(&relation.as_str()),
+                                "{} can't filter through `{relation}`: write its relation as `{}::{relation}` in `table()`",
+                                ::core::stringify!(#resource),
+                                ::core::stringify!(#model_name),
+                            );
+                        }
+                    }
                     let filters: &[&str] = &[#(#filter_names),*];
                     let query_filters = table.query_filters();
                     for name in &query_filters {
@@ -1469,8 +1515,25 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     Constraint::Between(name, low, high) => {
                         column(name).between(literal(name, low)?, literal(name, high)?)
                     }
+                    Constraint::Related(name, keys) => related_condition(name, &keys)?,
+                    Constraint::Unrelated(name) => unrelated_condition(name)?,
                     Constraint::Query(..) => return ::core::option::Option::None,
                 })
+            }
+
+            /// The condition that the relation `name` of a relationship filter relates a record whose
+            /// key is one of `keys`. `None` when no key decodes as the related model's.
+            fn related_condition(name: &str, keys: &[Value]) -> ::core::option::Option<::laravel::db::Condition> {
+                let _ = (name, keys);
+                #(#related_conditions)*
+                ::core::option::Option::None
+            }
+
+            /// The condition that the relation `name` of a relationship filter relates no record.
+            fn unrelated_condition(name: &str) -> ::core::option::Option<::laravel::db::Condition> {
+                let _ = name;
+                #(#unrelated_conditions)*
+                ::core::option::Option::None
             }
 
             /// A filter's value bound as the type of the table's column `name`, so that a date or a

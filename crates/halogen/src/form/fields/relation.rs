@@ -87,8 +87,9 @@ impl FormValue for RelatedKeys {
 
 /// The name of the relation method `R`, such as `tags` for `Post::tags`: the last segment of its
 /// type's name. No public laravel-rust item gives it, and `#[halogen::resource]`, which reads the
-/// relation's path in `form()`, fails the panel's boot when a field's name differs from it.
-fn relation_name<R>() -> &'static str {
+/// relation's path in `form()` and `table()`, fails the panel's boot when a field's name differs
+/// from it.
+pub(crate) fn relation_name<R>() -> &'static str {
     let name = type_name::<R>();
     name.rsplit("::").next().unwrap_or(name)
 }

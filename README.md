@@ -128,7 +128,7 @@ The command reads the `User` struct in `src/models/user.rs` and:
 - writes `UserPolicy` in `src/policies/user.rs`, unless the model has a policy already, and exports it from `src/policies/mod.rs`.
 - writes `UserResource` in `src/admin/resources/users.rs`, exports it from `src/admin/resources/mod.rs`, and adds it to the panel in `src/admin/mod.rs`.
 
-With `--generate`, the resource gets a form field, a table column and a filter for each column that Halogen can show, chosen from its Rust type: `String` gets a `TextInput` and a searchable `TextColumn`, `bool` a `Toggle`, an `IconColumn::new(..).boolean()` and a `TernaryFilter`, a `Timestamp` a `DateTimePicker` and a `TextColumn::new(..).date_time()`, and a `*_id` column named after another model, such as `user_id`, a `Select::relationship` and a `SelectFilter`. The password gets a password input that the create page requires, and the remember token is left out. Without `--generate`, the form and the table start empty. The command never overwrites a resource unless you pass `--force`.
+With `--generate`, the resource gets a form field, a table column and a filter for each column that Halogen can show, chosen from its Rust type: `String` gets a `TextInput` and a searchable `TextColumn`, `bool` a `Toggle`, an `IconColumn::new(..).boolean()` and a `TernaryFilter`, a `Timestamp` a `DateTimePicker` and a `TextColumn::new(..).date_time()`, and a `*_id` column named after another model, such as `user_id`, a `Select::relationship`, and a `SelectFilter::relationship` through the model's `#[belongs_to]` relation on it when it has one. The password gets a password input that the create page requires, and the remember token is left out. Without `--generate`, the form and the table start empty. The command never overwrites a resource unless you pass `--force`.
 
 ### The policy
 
@@ -352,7 +352,7 @@ An `ImageColumn` compiles only once `alt` describes its images or `decorative` s
 |---|---|---|
 | `TernaryFilter` | `bool` or `Option<bool>` on its value, any other `Option` on whether it is set | `placeholder`, `true_label`, `false_label`, `default(true)` |
 | `SelectFilter` | The columns a `Select` can write | `options`, `placeholder`, `multiple`, `searchable`, `has_empty_option`, `empty_option_label`, `default(value)` |
-| `SelectFilter::relationship(Post::user_id, User::name)` | A foreign key column | as `SelectFilter`, and `preload`: a searchable one searches the related records on the server as the user types |
+| `SelectFilter::relationship(Post::user, User::name)` | A relation, named `filter[user]`, and a text column of its related model | as `SelectFilter`, and `preload`: a searchable one searches the related records on the server as the user types |
 | `DateFilter` | `Timestamp`, `civil::Date`, or an `Option` of one | none: it keeps the records from one day, until another, or both, as `filter[created_at]=2026-01-01..2026-01-31` |
 | `QueryFilter::new("mine")` | None: the resource's `#[filter("mine")]` method | `toggle`, `default()` |
 

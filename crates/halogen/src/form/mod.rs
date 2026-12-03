@@ -17,6 +17,7 @@ pub use fields::date_time_picker::{DatePicker, DateTimePicker};
 pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
 pub use fields::radio::Radio;
+pub(crate) use fields::relation::relation_name;
 pub use fields::relation::{OPTIONS_LIMIT, RelatedKeys, invalid_choice, option_of};
 pub use fields::select::{ParentValue, Select};
 pub use fields::tags_input::TagsInput;

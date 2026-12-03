@@ -186,13 +186,31 @@ impl Body {
             let writable = !MANAGED.contains(&name.as_str());
             if let Some(relation) = relations.iter().find(|r| &r.column == name) {
                 let related = &relation.model;
-                let args = format!("({column}, {related}::{})", relation.title);
+                let title = &relation.title;
                 let label = label_for(&related_snake(name));
                 models.insert(related.clone());
                 form_imports.insert("Select");
-                table_imports.insert("SelectFilter");
-                fields.push(format!("Select::relationship{args}.label(\"{label}\"){required}"));
-                filters.push(format!("SelectFilter::relationship{args}.label(\"{label}\")"));
+                fields.push(format!(
+                    "Select::relationship({column}, {related}::{title}).label(\"{label}\"){required}"
+                ));
+                // A filter constrains through the model's `#[belongs_to]` relation on the key.
+                if let Some(belongs_to) = model.fields.iter().find(|candidate| {
+                    candidate.relation.as_ref().is_some_and(|candidate_relation| {
+                        candidate_relation.kind == "belongs_to"
+                            && candidate_relation.related.as_deref() == Some(related.as_str())
+                            && candidate_relation
+                                .foreign_key
+                                .as_deref()
+                                .unwrap_or(&format!("{}_id", candidate.name))
+                                == name.as_str()
+                    })
+                }) {
+                    table_imports.insert("SelectFilter");
+                    filters.push(format!(
+                        "SelectFilter::relationship({model_name}::{}, {related}::{title}).label(\"{label}\")",
+                        belongs_to.name
+                    ));
+                }
                 continue;
             }
             match field.kind {
@@ -351,6 +369,8 @@ mod tests {
             pub secret: PasswordHash,
             pub created_at: Timestamp,
             pub updated_at: Timestamp,
+            #[belongs_to]
+            pub user: BelongsTo<User>,
         }
     ";
 
@@ -402,13 +422,27 @@ impl TagResource {
                 TextColumn::new(Tag::updated_at).date_time().sortable().toggleable(),
             ))
             .filters((
-                SelectFilter::relationship(Tag::user_id, User::name).label("User"),
+                SelectFilter::relationship(Tag::user, User::name).label("User"),
                 TernaryFilter::new(Tag::featured),
             ))
     }
 }
 "#;
         assert_eq!(resource.render(), expected);
+    }
+
+    #[test]
+    fn a_key_without_a_belongs_to_relation_gets_no_filter() {
+        let model = Model::parse("struct Tag { id: i64, user_id: i64 }", "Tag").unwrap();
+        let resource = Resource {
+            model: &model,
+            policy_module: "crate::models",
+            generate: true,
+            relations: &relations(),
+        };
+        let code = resource.render();
+        assert!(code.contains("Select::relationship(Tag::user_id, User::name)"));
+        assert!(!code.contains("SelectFilter"));
     }
 
     #[test]

@@ -56,7 +56,10 @@ pub fn input(item: TokenStream) -> TokenStream {
 /// - The list, View, edit, create and delete endpoints, authorized by the policy's `view_any`,
 ///   `view`, `create`, `update` and `delete` methods. The View page shows the form read-only, under
 ///   `view` when the resource declares `view = true`, and under `update` otherwise.
-/// - Search, sort and filters whitelisted from the table.
+/// - Search, sort and filters whitelisted from the table. A
+///   `SelectFilter::relationship(Post::user, User::name)` constrains through its relation with a
+///   correlated `exists` on the related model's key, so both must be written as paths; `new` panics
+///   on a relationship filter whose relation it can't read.
 /// - Records found by the model's route key, which the schema advertises as `recordRouteKeyName`.
 /// - Pages that receive only the attributes they show, as a struct the macro declares beside the
 ///   resource: each row of the list is a `PostIndexRow` of the route key, the
