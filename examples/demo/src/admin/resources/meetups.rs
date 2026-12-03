@@ -1,10 +1,31 @@
-use halogen::form::{DateTimePicker, Form, Select, TextInput, Toggle};
-use halogen::table::{IconColumn, Table, TextColumn};
-use halogen::{HasOptions, Icon};
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::form::{
+    Callout, CheckboxList, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form, Group, Repeater, RichEditor,
+    RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
+};
+use halogen::table::{FilterValue, IconColumn, QueryFilter, SortDirection, Table, TextColumn};
+use halogen::{Color, HasOptions, Icon, Status};
+use laravel::db::Builder;
+use laravel::time::Timestamp;
+use laravel::validation::Rule;
 
-use crate::models::{Meetup, MeetupKind, MeetupPolicy, Venue};
+use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
+use crate::models::{AgendaItem, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
-/// The magazine's talks, workshops and socials, at a venue or online.
+/// Meetups run on Hanoi time, whatever the organiser's browser says.
+const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
+
+const LANGUAGES: [(&str, &str); 6] = [
+    ("vi", "Vietnamese"),
+    ("en", "English"),
+    ("zh", "Chinese"),
+    ("ja", "Japanese"),
+    ("ko", "Korean"),
+    ("fr", "French"),
+];
+
+/// The magazine's talks, workshops and socials, at a venue or online. Moderators run their
+/// logistics; the agenda is the editors' programme, which `AgendaItemPolicy` guards slot by slot.
 #[halogen::resource(
     model = Meetup,
     policy = MeetupPolicy,
@@ -15,24 +36,222 @@ use crate::models::{Meetup, MeetupKind, MeetupPolicy, Venue};
 )]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
-        form.components((
-            TextInput::new(Meetup::title).required().max_length(255),
-            Select::new(Meetup::kind).enum_options().required(),
-            Select::relationship(Meetup::venue_id, Venue::name)
-                .label("Venue")
-                .preload(),
-            DateTimePicker::new(Meetup::starts_at).required(),
-            Toggle::new(Meetup::online),
-        ))
+        form.columns(2)
+            .components((
+                TextInput::new(Meetup::title)
+                    .required()
+                    .max_length(255)
+                    .column_span_full(),
+                ToggleButtons::new(Meetup::kind)
+                    .options(MeetupKind::options())
+                    .colors([
+                        (MeetupKind::Workshop, Color::Warning),
+                        (MeetupKind::Social, Color::Success),
+                    ])
+                    .icons([
+                        (MeetupKind::Talk, Icon::Presentation),
+                        (MeetupKind::Workshop, Icon::Hammer),
+                        (MeetupKind::Social, Icon::Coffee),
+                    ])
+                    .default(MeetupKind::Talk)
+                    .grouped(),
+                // Masterclasses are by invitation: the form shows the level but can't choose it.
+                Select::new(Meetup::level)
+                    .options([(Level::Open, "Open to all")])
+                    .option_groups([
+                        (
+                            "Hands-on",
+                            vec![(Level::Beginner, "Beginner"), (Level::Intermediate, "Intermediate")],
+                        ),
+                        (
+                            "Deep dives",
+                            vec![(Level::Advanced, "Advanced"), (Level::Masterclass, "Masterclass")],
+                        ),
+                    ])
+                    .disable_option_when(|level| level == "masterclass"),
+                Group::new().columns(2).column_span_full().schema((
+                    DateTimePicker::new(Meetup::starts_at)
+                        .required()
+                        .timezone(TIMEZONE)
+                        .without_seconds()
+                        .prefix_icon(Icon::Clock),
+                    DateTimePicker::new(Meetup::ends_at)
+                        .timezone(TIMEZONE)
+                        .without_seconds()
+                        .after(Meetup::starts_at),
+                    DateTimePicker::new(Meetup::registration_closes_at)
+                        .timezone(TIMEZONE)
+                        .without_seconds()
+                        .before_or_equal(Meetup::starts_at)
+                        .helper_text("Registration closes by the start."),
+                )),
+                Toggle::new(Meetup::online).inline(false).default(false),
+                Select::relationship(Meetup::venue_id, Venue::name)
+                    .label("Venue")
+                    .preload()
+                    .option_label(|venue: &Venue| format!("{} ({})", venue.name, venue.city))
+                    .hidden_when(field(Meetup::online).is_true())
+                    .prohibited_if(Meetup::online, true),
+                Group::new()
+                    .visible_when(field(Meetup::online).is_true())
+                    .column_span_full()
+                    .schema((
+                        Callout::new("Online meetups are recorded")
+                            .description("Attendees agree to the recording when they join the stream.")
+                            .status(Status::Info),
+                        TextInput::new(Meetup::stream_url)
+                            .label("Stream URL")
+                            .url()
+                            .rule(Rule::starts_with(["https://"]))
+                            .validation_attribute("stream address")
+                            .required(),
+                    )),
+                // The RTMP key is written, never sent back to the browser, and masked in write events.
+                TextInput::new(Meetup::stream_key)
+                    .password()
+                    .revealable()
+                    .max_length(255)
+                    .visible_when(field(Meetup::online).is_true().and(field(Meetup::stream_url).filled()))
+                    .column_span_full(),
+                TextInput::new(Meetup::capacity).min_value(1).placeholder("Unlimited"),
+                // Sponsors' seats come out of the room's capacity, which an unlimited meetup lacks.
+                TextInput::new(Meetup::reserved_seats)
+                    .min_value(0)
+                    .lte(Meetup::capacity)
+                    .visible_when(field(Meetup::capacity).filled()),
+                Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
+                TextInput::new(Meetup::price)
+                    .min_value(10_000)
+                    .multiple_of(1_000)
+                    .step(10_000)
+                    .suffix("₫")
+                    .required_when(field(Meetup::paid).is_true())
+                    .disabled_when(field(Meetup::paid).is_true().not())
+                    .prohibited_unless(Meetup::paid, true),
+            ))
+            .components((
+                Fieldset::new("Discovery").without_border().column_span_full().schema((
+                    TagsInput::new(Meetup::topics).suggestions(["rust", "laravel", "react", "postgres", "ai"]),
+                    TagsInput::separated(Meetup::keywords, ",").helper_text("The event page's meta keywords."),
+                )),
+                Select::new(Meetup::languages)
+                    .options(LANGUAGES)
+                    .multiple()
+                    .searchable()
+                    .min_items(1)
+                    .max_items(3)
+                    .default(["vi"]),
+                CheckboxList::new(Meetup::audiences)
+                    .enum_options()
+                    .columns(2)
+                    .bulk_toggleable(),
+                // The website shows the blurb, so its images keep their public URLs.
+                RichEditor::new(Meetup::description)
+                    .toolbar_buttons(&[
+                        &[RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
+                        &[RichEditorTool::BulletList],
+                        &[RichEditorTool::AttachFiles],
+                    ])
+                    .file_attachments_disk("public")
+                    .file_attachments_directory("meetups")
+                    .file_attachments_visibility(FileVisibility::Public)
+                    .column_span_full(),
+                FileUpload::new(Meetup::slides)
+                    .disk("public")
+                    .directory("slides")
+                    .accepted_file_types(["application/pdf"])
+                    .helper_text("The speakers' decks, after the meetup.")
+                    .column_span_full(),
+                // Guest speakers have no account; a keynote speaker leaves an email.
+                Repeater::new(Meetup::speakers)
+                    .schema(|speaker: Form<Speaker>| {
+                        speaker.columns(2).components((
+                            TextInput::new(Speaker::name).required().max_length(100),
+                            TextInput::new(Speaker::topic).required().max_length(255),
+                            TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
+                            TextInput::new(Speaker::github)
+                                .label("GitHub")
+                                .alpha_dash()
+                                .max_length(39)
+                                .prefix("github.com/"),
+                            Toggle::new(Speaker::keynote),
+                            TextInput::new(Speaker::email)
+                                .email()
+                                .required_when(field(Speaker::keynote).is_true()),
+                        ))
+                    })
+                    .item_label(Speaker::name)
+                    .add_action_label("Add speaker")
+                    .max_items(8)
+                    .cloneable()
+                    .collapsible()
+                    .column_span_full(),
+                // The agenda's slots are records of their own, which the meetup's save writes in order.
+                Repeater::has_many(Meetup::agenda_items)
+                    .schema(|slot: Form<AgendaItem>| {
+                        slot.columns(3).components((
+                            TextInput::new(AgendaItem::title).required().max_length(255),
+                            TimePicker::new(AgendaItem::starts_at).required().without_seconds(),
+                            TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
+                        ))
+                    })
+                    .label("Agenda")
+                    .item_label(AgendaItem::title)
+                    .add_action_label("Add slot")
+                    .order_column(AgendaItem::position)
+                    .max_items(12)
+                    .cloneable()
+                    .column_span_full(),
+            ))
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
-        table.columns((
-            TextColumn::new(Meetup::title).sortable().searchable(),
-            TextColumn::new(Meetup::kind).badge().labels(MeetupKind::options()),
-            TextColumn::relationship(Meetup::venue, Venue::name).label("Venue"),
-            TextColumn::new(Meetup::starts_at).date_time().sortable(),
-            IconColumn::new(Meetup::online).boolean(),
-        ))
+        table
+            .columns((
+                TextColumn::new(Meetup::title).sortable().searchable(),
+                TextColumn::new(Meetup::kind)
+                    .badge()
+                    .labels(MeetupKind::options())
+                    .colors([
+                        (MeetupKind::Workshop, Color::Warning),
+                        (MeetupKind::Social, Color::Success),
+                    ])
+                    .color(Color::Info),
+                TextColumn::relationship(Meetup::venue, Venue::name)
+                    .label("Venue")
+                    .icon(Icon::MapPin)
+                    .sortable()
+                    .searchable(),
+                IconColumn::new(Meetup::online)
+                    .label("Where")
+                    .true_icon(Icon::Video)
+                    .false_icon(Icon::MapPin)
+                    .true_color(Color::Info)
+                    .false_color(Color::Gray),
+                TextColumn::new(Meetup::starts_at).date_time().sortable(),
+                TextColumn::new(Meetup::ends_at).label("Ends").time().toggleable(),
+                TextColumn::new(Meetup::capacity).numeric(0).placeholder("Unlimited"),
+                TextColumn::new(Meetup::price).money("VND").placeholder("Free"),
+                TextColumn::new(Meetup::languages).list().limit_list(2),
+                TextColumn::exists(Meetup::agenda_items).label("Agenda"),
+            ))
+            .filters([QueryFilter::new("upcoming").label("Upcoming").toggle().default()])
+            .default_sort(Meetup::starts_at, SortDirection::Asc)
+    }
+
+    /// The "Upcoming" toggle, on by default: organisers plan ahead.
+    #[filter("upcoming")]
+    fn upcoming(query: Builder<Meetup>, _user: &User, _value: &FilterValue) -> Builder<Meetup> {
+        query.filter(Meetup::starts_at.ge(Timestamp::now()))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .add::<AddSpeakers>()
+            .group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<AddSpeakersToSelected>().add::<DeleteBulkAction>()
     }
 }
