@@ -11,7 +11,8 @@
 //
 // playwright-core is not a dependency of the repo: install it in a scratch directory. axe-core is read from
 // `packages/react/node_modules` (`npm ci` there) unless AXE_CORE names `axe.min.js`. The script uses the Chromium in
-// Playwright's cache unless CHROMIUM names an executable. It publishes the seeded user's three drafts.
+// Playwright's cache unless CHROMIUM names an executable. It publishes the seeded user's three drafts, which
+// `action-modals.mjs` needs, so reseed before running that one after it.
 import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
