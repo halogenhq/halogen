@@ -12,7 +12,7 @@
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T38.1 | **Realtime foundation (D28).** See the notes below. | `crates/halogen/src/table/mod.rs`, `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/broadcast.rs` (new), `crates/halogen/src/routes.rs`, `crates/halogen/src/testing/broadcast.rs` (new), `packages/react/src/lib/realtime.ts` (new), `packages/react/src/components/data-table.tsx`, `packages/react/package.json` | todo |
-| T38.2 | A benchmark harness in `examples/demo`: p50/p99 latency and memory for index at 10k and 1M rows (search, sort, filter), store and bulk delete, plus bundle size and payload per visit. Runs in CI as non-blocking; P19's docs publish the numbers. | `examples/demo/benches/**`, `.github/workflows/bench.yml` | todo |
+| T38.2 | A benchmark harness in `examples/demo`: p50/p99 latency and memory for the subscribers index at 10k and 1M rows (search, sort, filter), store and bulk delete, plus bundle size and payload per visit. Runs in CI as non-blocking; P19's docs publish the numbers. | `examples/demo/benches/**`, `.github/workflows/bench.yml` | todo |
 | T38.3 | **Presence and the "someone else saved" banner.** The presence channel `halogen.{panel}.{slug}.{key}` is authorized by `view`, and its member data is `{ id, name, avatarUrl }` from `PanelUser`. When `RecordsChanged` arrives for a dirty form, a banner reads "Bob saved this · Review changes" and opens the T22.4 merge dialog. Record locks are later work. | `crates/halogen/src/broadcast.rs`, `packages/react/src/components/{presence-avatars,record-changed-banner}.tsx` (new), `packages/react/src/components/resource-form.tsx` | todo |
 
 **T38.1 notes**
@@ -29,4 +29,4 @@
 - **Fallback:** without Reverb, `usePoll` with `background: false`.
 - **Test kit (D35):** `halogen::testing::assert_record_broadcast::<PostResource>(key)` over the framework's broadcast fake.
 
-**Acceptance:** a second browser sees a new post without polling, behind the "N updated" pill; a record outside the second user's `query` scope never appears after a live refresh (E2E); a dirty form shows the banner when another user saves the record; the benchmark numbers are committed in a report artifact.
+**Acceptance:** a second browser sees a new post without polling, behind the "N updated" pill; a record outside the second user's `query` scope never appears after a live refresh (E2E); the comments moderation list is live; a dirty post form shows the banner when another user saves the post; the benchmark numbers are committed in a report artifact.

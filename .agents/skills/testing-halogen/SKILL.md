@@ -13,11 +13,20 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
 |---|---|---|
 | Unit | `crates/*/src/**` `#[cfg(test)]` | `cargo test --workspace` |
 | Compile-fail | `crates/halogen/tests/ui/*.rs`, `crates/halogen-macros/tests/ui/*.rs` (`trybuild`) | `cargo test -p halogen -p halogen-macros --test ui`. Bless with `TRYBUILD=overwrite` on the toolchain that `tests.yml` pins and the committed `Cargo.lock`; CI compares the snapshots on that leg only (`HALOGEN_SKIP_COMPILE_FAIL` skips them elsewhere) |
-| Feature | `examples/demo/tests/*.rs` | `DATABASE_URL=postgres://ngoquocdat@127.0.0.1/halogen_demo cargo test -p halogen-demo` |
+| Feature | `examples/demo/tests/`, in the domain area of the feature | `DATABASE_URL=postgres://ngoquocdat@127.0.0.1/halogen_demo cargo test -p halogen-demo` |
 | Frontend | `packages/react` | `npm --prefix packages/react run types:check` (plus Vitest for pure logic such as `lib/expr.ts`) |
 | E2E | demo server plus headless Chromium | see below |
 
 `refresh_database` gives each test its own database (`<name>_1`, `<name>_2`, …), so feature tests are safe to run in parallel and never touch the dev database.
+
+## Tests in the reference demo
+
+The demo is the reference app, The Forge (P43, `AGENTS.md`): its newsroom, events and audience use every feature.
+
+- **Placement:** test a feature on the record where the coverage map in `examples/demo/README.md` places it (until P43 lands, the map in its spec), in the tests of that domain area. The `halogen-components` skill says how to find or add the place; update the map's row in the same commit.
+- **Denials** come from a role (`User::factory().contributor()`) or a rule on the record, never from an email suffix.
+- **Fixtures:** a resource defined in a test only covers misuse that must fail at boot, a hostile configuration, a race or a security opt-out. Anything else belongs in the domain.
+- **Data:** E2E scenarios run on `migrate:fresh --seed` alone. A scenario reads the seed's records and creates what it changes under names unique to the run, so the set passes in any order on one seed. Data a scenario needs goes into the deterministic seed, where the domain explains it, never into a SQL file.
 
 ## Feature-test gotchas
 

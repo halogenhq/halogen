@@ -46,7 +46,7 @@
 - **Proptest:** cases for `Expr` are appended to `fixtures/expr-cases.json`.
 
 **Acceptance**
-- A demo plugin adds a resource, a page, a navigation item and a render hook, and passes `assert_plugin_conforms`.
+- The demo's Redirects plugin, which keeps the old URLs of posts whose slug changed, adds a `Redirect` resource, a page, a navigation item in Administration and a render hook, and passes `assert_plugin_conforms`.
 - Each boot check fails with an error that names the plugin: a schema version mismatch, a duplicate ID, a slug collision and a component with no renderer (one test each).
 - Deleting a renderer, or renaming a schema key without an alias, fails Vitest on the corpus.
 - The corpus renders with no axe violations.

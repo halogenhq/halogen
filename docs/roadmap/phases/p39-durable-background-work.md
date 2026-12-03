@@ -34,6 +34,7 @@
 - **Retry:** retrying from the failed step in the panel waits for upstream ask U9. Until then, retry is documented as the framework's CLI command.
 
 **Acceptance**
-- **Queued bulk action:** on 10k records it returns at once, and the progress toast reaches 100%. One denied record is counted as skipped. Cancel stops the remaining chunks.
-- **Resumed import:** an import whose worker is killed mid-run resumes from the pending batch, not from row 1 (workflow test helper).
+- **Queued bulk action:** `UnsubscribeSelected` on 10k demo subscribers returns at once, and the progress toast reaches 100%. One denied record is counted as skipped. Cancel stops the remaining chunks.
+- **Queued action:** an issue's `Send` runs queued over its subscribers and notifies the sender when it finishes.
+- **Resumed import:** a subscribers import whose worker is killed mid-run resumes from the pending batch, not from row 1 (workflow test helper).
 - **Test kit:** each new path has its assertion helper.

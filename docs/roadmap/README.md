@@ -10,7 +10,7 @@ Two research documents shape the roadmap:
 - The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defines the must-v1 set, the redo phases (R1–R4), the new phases (P22–P38), and the scope additions for P6–P21.
 - The Rust-first research (D23) is in [`docs/research/rust-first-differentiators-2026-12-02.md`](../research/rust-first-differentiators-2026-12-02.md). It amends the parity set with what Halogen's stack does better: the S5 typed-relations spike, stale-write protection and typed write events (P22), typed actions (P8), typed plugins and a schema corpus (P18), and the 1.x phases P39–P42. Decisions D24–D35 record it.
 
-Specs not yet written (P12–P16, P20, P21) must include their additions from section 5 of the parity research.
+Specs not yet written (P12–P16, P20, P21) must include their additions from section 5 of the parity research, and land their demo usage where P43's coverage map places it. P13 and P14 run before P43, which moves their demo usage there.
 
 ## Milestones
 
@@ -19,7 +19,7 @@ Specs not yet written (P12–P16, P20, P21) must include their additions from se
 | **M1** | Typed schema, builders, `#[halogen::resource]`, core fields, table, generator, installer, docs | P0–P5 | done (2026-12-02) |
 | **M2** | Redo: security defaults, schema contract, Filament 6.x vocabulary, controlled form state, typed-relations spike | R1–R4, S5, plus merging P6/P7/P10 | in progress |
 | **M3** | Parity core: resource scoping and View page, fields, layouts, actions, relation managers, table breadth, files, rich text, repeaters, infolists, custom pages, i18n and a11y, navigation | P6–P10, P22–P25, P27–P35 | todo |
-| **M4** | Platform and release: widgets, notifications, auth pages, import/export, hardening, plugin API and schema v1 freeze, docs | P11, P13, P14, P17, P18, P19, P36 | todo |
+| **M4** | Platform and release: widgets, notifications, auth pages, the reference demo app, import/export, hardening, plugin API and schema v1 freeze, docs | P11, P13, P14, P43, P17, P18, P19, P36 | todo |
 | **Launch** | Publish after the gate | P21 | todo |
 | **1.x** | Should-v1 | P12, P15, P16, P20, P26, P37, P38, P39, P40, P41, P42 | todo |
 
@@ -35,7 +35,8 @@ C   P8 typed actions ‖ P24 table columns ‖ P27 field behaviour ‖ P7 T7.3
 D   P9 relation managers ‖ P25 filters and pagination ‖ P28 relationship inputs ‖ P29 layouts
 E   P30 file upload ‖ P33 infolists ‖ P23 navigation and shell ‖ P10 additions
 F   P31 rich text ‖ P32 repeater and builder ‖ P34 custom pages and extensions
-M4  P11 widgets ‖ P13 notifications ‖ P14 auth pages ─▶ P17 import/export ‖ P36 hardening
+M4  P11 widgets ‖ P13 notifications ‖ P14 auth pages ─▶ P43 reference demo app
+    ─▶ P17 import/export ‖ P36 hardening
     ─▶ P18 plugin API, schema freeze ─▶ P19 docs and agent skill
     ══ gate ══ ─▶ P21 launch
 1.x P38 realtime ‖ P42 SPA UX ─▶ P40 search and counts ‖ P26 inline editing ─▶ P39 durable work ‖ P20 eject
@@ -49,11 +50,12 @@ Phases in one row own disjoint files and run together in one workflow call.
 - S5 runs alongside R3 and R4, because it touches only `docs/spike/**`. It must finish before wave C, where P24 is the first relation-typed consumer.
 - P22 is the longest phase on the critical path (11.5 d). If wave B is too large for one run, run T22.1–T22.3 in one call and T22.4–T22.5 in a second, still before wave C.
 - P17's streamed export (T17.1) doesn't need P13 or P30, so it can move up to wave E if lanes are free. The queued path keeps its M4 slot.
+- P43 rewrites `examples/demo/**`, so it runs alone in its row: after P11, P13 and P14, whose demo usage it moves into its domain, and before every phase that lands a feature in the demo.
 - **Contract freeze:** P18 can't start until stale-write protection (T22.4), write events (T22.5), typed actions (P8), S5 with the relation-typed overloads, typed row projection (R2.4) and the reserved schema keys (R2.1) are merged, because they fix wire keys or API shapes.
 
 **Must-v1 set:**
 - R1–R4 and S5;
-- P6, P7, P8, P9, P10, P11, P13, P14, P17, P18, P19;
+- P6, P7, P8, P9, P10, P11, P13, P14, P17, P18, P19, P43;
 - P22, P23, P24, P25, P27, P28, P29, P30, P31, P32, P33, P34, P35, P36.
 
 If the gate slips, these cheap must-v1 differentiators may move to should-v1: boot-time panel validation (T36.4), the agent skill (T19.2), cache tags (R2.3), the strict CSP (T36.3), a11y requirements in builder types (T35.3) and the cookie theme (T23.3). The freeze-critical items listed above can't move.
@@ -95,6 +97,7 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4 | M3 | todo |
 | P13 | Database notifications | M4 | M3 | todo |
 | P14 | Auth pages: password reset, email verification, profile | M4 | M3 | todo |
+| [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4 | M3, P11, P13, P14 | todo |
 | [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | todo |
 | [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | todo |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4 | P34, P35, P36 | todo |

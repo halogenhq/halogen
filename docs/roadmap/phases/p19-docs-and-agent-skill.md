@@ -31,5 +31,6 @@
 
 **Acceptance**
 - Every docs code sample compiles in CI (doctests or `examples/`), and internal links resolve.
+- The examples come from the demo's domain, and each row of the coverage map in `examples/demo/README.md` links its docs page.
 - The skill's doctests pass, and `halogen:install --agents` writes the skill and a `docs-path.sh` that finds the bundled docs.
 - The positioning page cites its sources for every claim about Filament.
