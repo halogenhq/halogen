@@ -15,6 +15,26 @@ use crate::edit_of;
 use crate::support::new_post;
 
 #[laravel::test]
+async fn a_new_post_starts_with_its_writer_as_the_author(app: Application) -> laravel::Result<()> {
+    let contributor = User::factory().contributor().create().await?;
+    let page = app.halogen().create::<PostResource>().acting_as(&contributor).await;
+    let page = page.assert_halogen();
+    assert_eq!(page.form_field("user_id")["default"], json!(contributor.id.to_string()));
+    page.equals("optionLabels", json!({ "user_id": contributor.name }));
+
+    app.halogen()
+        .store_raw::<PostResource>(json!({ "title": "Mine by default" }))
+        .acting_as(&contributor)
+        .await
+        .assert_redirect_contains("/edit");
+    let post = Post::first_where(Post::title.eq("Mine by default"))
+        .await?
+        .expect("created");
+    assert_eq!(post.user_id, contributor.id);
+    Ok(())
+}
+
+#[laravel::test]
 async fn only_editors_see_and_write_whether_a_post_is_featured(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
     let contributor = User::factory().contributor().create().await?;

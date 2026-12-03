@@ -1,11 +1,12 @@
 import { ResourceForm } from '@/components/resource-form';
 import { translator } from '@/lib/i18n';
-import type { LayoutProps, Resource, SharedData } from '@/types';
+import type { LayoutProps, OptionLabels, Resource, SharedData } from '@/types';
 
-type Props = { resource: Resource };
+/** The resource, and the labels of the records that its relationship selects start with for the user. */
+type Props = { resource: Resource; optionLabels: OptionLabels };
 
-export default function Create({ resource }: Props) {
-    return <ResourceForm resource={resource} />;
+export default function Create({ resource, optionLabels }: Props) {
+    return <ResourceForm resource={resource} optionLabels={optionLabels} />;
 }
 
 Create.layout = (props: Props & SharedData): LayoutProps => {

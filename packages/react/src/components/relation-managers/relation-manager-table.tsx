@@ -84,7 +84,7 @@ function ManagerTable({ name, owner, record, readOnly, table }: Props & { table:
                                 state={{}}
                                 view="button"
                                 running={false}
-                                onRun={() => setOpened({})}
+                                onRun={() => setOpened({ optionLabels: table.optionLabels })}
                             />
                         ) : (
                             <LinkAction key={action.name} action={action} slug={resource.slug} url={url} prop={prop} />

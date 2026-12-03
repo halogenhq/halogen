@@ -40,6 +40,7 @@ pub struct Field {
     column_start: Breakpoints<u8>,
     nullable: bool,
     default: Option<Value>,
+    default_for: Option<UserDefault>,
     rules: FieldRules,
     password: bool,
     format: Vec<StateFn>,
@@ -79,6 +80,7 @@ impl Field {
             column_start: Breakpoints::default(),
             nullable,
             default: None,
+            default_for: None,
             rules: FieldRules::default(),
             password: false,
             format: Vec::new(),
@@ -192,6 +194,16 @@ impl Field {
     /// the field out.
     pub fn default_value(&self) -> Option<&Value> {
         self.default.as_ref()
+    }
+
+    /// Whether the create page starts with a value: a `default`, or one per user.
+    pub(crate) fn has_default(&self) -> bool {
+        self.default.is_some() || self.default_for.is_some()
+    }
+
+    /// The value the create page starts with for `user`, when a `default_for` gives one.
+    pub(crate) fn default_for(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        self.default_for.as_ref().map(|default| (default.0)(user)).transpose()
     }
 
     /// Whether the field writes `value`. A password is only written when filled, so it keeps the
@@ -377,6 +389,10 @@ impl Field {
         self.default = Some(value);
     }
 
+    pub(crate) fn set_default_for(&mut self, default: UserDefault) {
+        self.default_for = Some(default);
+    }
+
     pub(crate) fn set_password(&mut self) {
         self.password = true;
     }
@@ -534,6 +550,45 @@ struct StateFn(Arc<dyn Fn(Value) -> Value + Send + Sync>);
 impl fmt::Debug for StateFn {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("StateFn")
+    }
+}
+
+type DefaultFn = dyn Fn(&(dyn Any + Send + Sync)) -> laravel::Result<Value> + Send + Sync;
+
+/// A field's default that depends on the user who opens the create page, from a field's
+/// `default_for`. Like a [`FieldAbility`], it is boxed over any user: a user of another type than
+/// the one it takes is a server error.
+#[derive(Clone)]
+pub(crate) struct UserDefault(Arc<DefaultFn>);
+
+impl UserDefault {
+    /// The default that `default` gives for a user of type `U`, as `value` turns it into the field's
+    /// JSON value, or `None` when it isn't one the field takes.
+    pub(crate) fn new<U: Send + Sync + 'static, O>(
+        name: &'static str,
+        default: impl Fn(&U) -> O + Send + Sync + 'static,
+        value: impl Fn(O) -> Option<Value> + Send + Sync + 'static,
+    ) -> Self {
+        Self(Arc::new(move |user| {
+            let user = user.downcast_ref::<U>().ok_or_else(|| {
+                laravel::abort_with(
+                    500,
+                    format!(
+                        "the `{name}` field's default takes a `{}`, not the panel's user",
+                        type_name::<U>()
+                    ),
+                )
+            })?;
+            value(default(user)).ok_or_else(|| {
+                laravel::abort_with(500, format!("the `{name}` field's default isn't a value of its column"))
+            })
+        }))
+    }
+}
+
+impl fmt::Debug for UserDefault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("UserDefault")
     }
 }
 
@@ -934,6 +989,9 @@ macro_rules! field {
                 }
                 let mut builtin = self.to_builtin();
                 builtin.field.read_only |= access.is_read_only(self.field.name());
+                if let ::core::option::Option::Some(default) = access.default_of(self.field.name()) {
+                    builtin.field.default = ::core::option::Option::Some(default.clone());
+                }
                 ::core::option::Option::Some(builtin.into())
             }
 

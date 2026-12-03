@@ -15,7 +15,7 @@ use laravel::validation::{Rule, Rules};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::resources::{form_schema, hide_fields, option_labels, respond};
+use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::relation_manager::{
@@ -114,11 +114,13 @@ pub(super) async fn manager_props<U: PanelUser>(
 }
 
 /// A manager's table, as its tab receives it: the manager's schema, with the header actions that the
-/// user may run, and a page of its records, with what the user may do to each.
+/// user may run, the labels of the records that its create modal's relationship selects start with,
+/// and a page of its records, with what the user may do to each.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ManagerPage {
     resource: schema::Resource,
+    option_labels: Map<String, Value>,
     records: Value,
     can: BTreeMap<String, crate::Abilities>,
     record_actions: BTreeMap<String, BTreeMap<String, RecordActionState>>,
@@ -139,11 +141,16 @@ async fn manager_page<U: PanelUser>(
             related.push((column, resource));
         }
     }
+    let (form, access) = manager.form_for(user).await?;
     let mut schema = schema::Resource {
-        form: manager.form_for(user).await?.0,
+        form,
         ..manager.index_schema(user, &related).await?
     };
     let read_only = page == RecordPage::View;
+    let option_labels = match read_only {
+        true => Map::new(),
+        false => default_labels(panel, user, manager, &schema, &access).await?,
+    };
     schema.table.header_actions = match read_only {
         true => Vec::new(),
         false => manager.header_actions_for(user).await?,
@@ -160,6 +167,7 @@ async fn manager_page<U: PanelUser>(
     }
     Ok(ManagerPage {
         resource: schema,
+        option_labels,
         records,
         can,
         record_actions: match read_only {

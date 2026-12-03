@@ -47,6 +47,7 @@ pub(crate) use rules::attribute;
 pub use rules::{RuleKind, SchemaError};
 
 use std::any::Any;
+use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
@@ -196,16 +197,22 @@ impl<M: 'static> Form<M> {
         Ok(self.resolve(operation, input, record, &FieldAccess::default())?.1)
     }
 
-    /// What `user` may do with the fields: the policy methods of their `visible_to` and
-    /// `editable_by`, called with `user`.
+    /// What `user` may do with the fields, by the policy methods of their `visible_to` and
+    /// `editable_by` called with `user`, and the values their `default_for` starts `user`'s create
+    /// page with.
     pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
         let user: &(dyn Any + Send + Sync) = user;
         let mut access = FieldAccess::default();
         for field in self.fields() {
             if !field.is_visible_to(user).await? {
                 access.hidden.push(field.name());
-            } else if !field.is_editable_by(user).await? {
+                continue;
+            }
+            if !field.is_editable_by(user).await? {
                 access.read_only.push(field.name());
+            }
+            if let Some(default) = field.default_for(user)? {
+                access.defaults.insert(field.name(), default);
             }
         }
         Ok(access)
@@ -256,11 +263,12 @@ impl<M: 'static> Form<M> {
 /// What one user may do with a form's fields, as [`Form::access`] finds it: the fields that
 /// `visible_to` hides from them, and those that `editable_by` keeps them from changing. The pages
 /// leave the hidden ones out, and show the others read-only. The server neither validates nor
-/// writes either.
+/// writes either. It also holds the values that `default_for` starts their create page with.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FieldAccess {
     hidden: Vec<&'static str>,
     read_only: Vec<&'static str>,
+    defaults: BTreeMap<&'static str, Value>,
 }
 
 impl FieldAccess {
@@ -275,6 +283,19 @@ impl FieldAccess {
     /// Whether the user may not write the field: it is hidden from them, or read-only.
     pub fn is_locked(&self, field: &str) -> bool {
         self.is_hidden(field) || self.is_read_only(field)
+    }
+
+    /// The value that the field's `default_for` starts the user's create page with.
+    pub fn default_of(&self, field: &str) -> Option<&Value> {
+        self.defaults.get(field)
+    }
+
+    /// The values that the fields' `default_for` start the user's create page with, by field.
+    pub fn defaults(&self) -> Map<String, Value> {
+        self.defaults
+            .iter()
+            .map(|(field, value)| ((*field).to_owned(), value.clone()))
+            .collect()
     }
 
     /// Removes the hidden fields' values from `record`, such as the record of an edit page.
@@ -616,6 +637,44 @@ mod tests {
         let (_, written) = form.resolve(Operation::Edit, input, None, &access).unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A" }));
         assert!(form.check(&["body"]).is_err(), "a user may not change the field");
+    }
+
+    #[test]
+    fn a_default_for_the_user_starts_their_create_page_and_fills_a_create() {
+        let views = |editor: &Editor| if editor.admin { 100 } else { 1 };
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).required(),
+            Select::new(Post::VIEWS).default_for(views),
+        ));
+        assert_eq!(
+            form.check(&["views"]),
+            Ok(()),
+            "the user's default gives the column a value"
+        );
+        let access = ready(form.access(&Editor { admin: false })).unwrap();
+        assert_eq!(access.default_of("views"), Some(&json!("1")));
+        let schema = serde_json::to_value(form.to_schema_for(&access)).unwrap();
+        assert_eq!(schema["components"][1]["default"], json!("1"));
+        assert!(
+            serde_json::to_value(form.to_schema()).unwrap()["components"][1]
+                .get("default")
+                .is_none()
+        );
+
+        let (_, written) = form
+            .resolve(Operation::Create, object(json!({ "title": "A" })), None, &access)
+            .unwrap();
+        assert_eq!(Value::Object(written), json!({ "title": "A", "views": "1" }));
+        let input = object(json!({ "title": "A", "views": "5" }));
+        let (_, written) = form.resolve(Operation::Create, input, None, &access).unwrap();
+        assert_eq!(written["views"], json!("5"), "the user's choice wins");
+    }
+
+    #[test]
+    fn a_default_for_another_user_type_or_column_is_a_server_error() {
+        let form = Form::<Post>::new().components((Select::new(Post::VIEWS).default_for(|_: &Editor| "many"),));
+        assert_eq!(ready(form.access(&Editor { admin: true })).unwrap_err().status(), 500);
+        assert_eq!(ready(form.access(&"guest")).unwrap_err().status(), 500);
     }
 
     #[test]
