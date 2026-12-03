@@ -14,6 +14,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::branding::{Branding, Colors};
+use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
@@ -71,6 +72,7 @@ pub struct Panel<U> {
     pub(crate) database_notifications_polling_interval: Option<Duration>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
+    pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
     pub(crate) locale: &'static str,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
@@ -124,6 +126,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
+            content_security_policy: Arc::default(),
             locale: i18n::FALLBACK,
             locale_resolver: None,
             translator: Arc::default(),
@@ -557,9 +560,25 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     }
 
     /// Adds middleware to every route of the panel, its login page included. It runs after
-    /// Halogen's own, inside the session, the locale, Inertia and the CSRF check.
+    /// Halogen's own, inside the session, the locale, Inertia, the CSRF check and the Content Security
+    /// Policy, so it can read the request's nonce with `laravel::view::csp_nonce()`.
     pub fn middleware(mut self, middleware: impl IntoMiddleware) -> Self {
         self.middleware.append(middleware);
+        self
+    }
+
+    /// Adds sources to the panel's strict [`ContentSecurityPolicy`], which every response of the
+    /// panel carries, such as the CDN that serves the users' avatars:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))
+    /// ```
+    pub fn content_security_policy(
+        mut self,
+        configure: impl FnOnce(ContentSecurityPolicy) -> ContentSecurityPolicy,
+    ) -> Self {
+        self.content_security_policy = Arc::new(configure(ContentSecurityPolicy::default()));
         self
     }
 
@@ -671,7 +690,11 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
             store.register(app);
         }
 
-        let panel = self.clone();
+        // The policy's nonce comes first in the host's middleware, which may read it.
+        let mut panel = self.clone();
+        panel.middleware = MiddlewareGroup::new()
+            .with(SendContentSecurityPolicy(Arc::clone(&self.content_security_policy)))
+            .with(self.middleware.clone());
         app.routing().routes(move |route| crate::routes::routes(route, &panel));
     }
 
@@ -747,6 +770,7 @@ impl<U> Clone for Panel<U> {
             database_notifications_polling_interval: self.database_notifications_polling_interval,
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
+            content_security_policy: Arc::clone(&self.content_security_policy),
             locale: self.locale,
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),

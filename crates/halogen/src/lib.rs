@@ -5,6 +5,7 @@
 pub mod action;
 mod branding;
 mod console;
+pub mod csp;
 pub mod custom;
 mod dashboard;
 mod database_notifications;

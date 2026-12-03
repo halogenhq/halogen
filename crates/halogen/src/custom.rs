@@ -411,7 +411,10 @@ pub(crate) fn head(modules: &[&str]) -> Html {
         .unwrap_or_default();
     let mut head = format!(r#"<script type="importmap"{nonce}>{map}</script>"#);
     for module in modules {
-        head.push_str(&format!(r#"<link rel="modulepreload" href="{}">"#, attribute(module)));
+        head.push_str(&format!(
+            r#"<link rel="modulepreload" href="{}"{nonce}>"#,
+            attribute(module)
+        ));
     }
     Html::raw(head)
 }
