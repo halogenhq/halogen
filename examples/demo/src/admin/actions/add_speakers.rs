@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, MeetupPolicy, Speaker, User};
 
-/// The guest speakers that a modal adds, each with a name, a topic and a length, but no email: a
-/// keynote speaker leaves theirs on the meetup's own form.
+/// The guest speakers that a modal adds at the end of a lineup, each with a name, a topic and a
+/// length, but no email: a keynote speaker leaves theirs on the meetup's own form.
 #[derive(Input, Serialize, Deserialize)]
 pub struct AddSpeakersInput {
     pub speakers: Json<Vec<Speaker>>,
@@ -24,8 +24,11 @@ fn speakers() -> Repeater<AddSpeakersInput, Speaker> {
             ))
         })
         .item_label(Speaker::name)
+        .add_action_label("Add speaker")
         .min_items(1)
         .max_items(8)
+        // The speakers are appended, so their order in the modal doesn't matter.
+        .without_reordering()
 }
 
 async fn add(meetup: &mut Meetup, speakers: &[Speaker]) -> laravel::Result<()> {
@@ -44,7 +47,8 @@ impl Action<MeetupResource> for AddSpeakers {
     fn definition(
         definition: ActionDefinition<Meetup, AddSpeakersInput>,
     ) -> ActionDefinition<Meetup, AddSpeakersInput> {
-        definition.icon(Icon::UserPlus).schema((speakers(),))
+        // A long list of speakers needs the room of a panel that slides over the page.
+        definition.icon(Icon::UserPlus).slide_over().schema((speakers(),))
     }
 
     async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
@@ -73,6 +77,7 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
         definition
             .label("Add speakers")
             .icon(Icon::UserPlus)
+            .slide_over()
             .schema((speakers(),))
     }
 
