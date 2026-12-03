@@ -638,6 +638,10 @@ mod tests {
         fn decode(value: Value) -> Option<Status> {
             serde_json::from_value(value).ok()
         }
+
+        fn encode(input: Status) -> Value {
+            serde_json::to_value(input).unwrap()
+        }
     }
 
     const STATUS: Column<Status> = Column("status", PhantomData);

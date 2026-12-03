@@ -1,0 +1,223 @@
+use std::fmt::{self, Debug, Display};
+use std::marker::PhantomData;
+
+use laravel::hash::Password;
+use serde_json::{Map, Value};
+use sqlx::types::Json;
+
+use crate::form::{FormValue, relation_name};
+use crate::{HasRelation, ModelColumn};
+
+/// The input of a create or an update of a record of `M`, as the panel's form sends it, typed by
+/// the model's columns:
+///
+/// ```ignore
+/// FormData::<Post>::new()
+///     .set(Post::title, "Hello")
+///     .set(Post::published, true)
+///     .set_relationship(Post::tags, [rust.id]);
+/// ```
+///
+/// A value that its column's type doesn't take, or a column of another model, fails to compile.
+/// [`TestPanel::store_raw`](super::TestPanel::store_raw) sends any other JSON, for the input that
+/// the form never sends.
+pub struct FormData<M> {
+    values: Map<String, Value>,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> FormData<M> {
+    /// Input without any field, which writes the fields' defaults.
+    pub fn new() -> Self {
+        Self {
+            values: Map::new(),
+            model: PhantomData,
+        }
+    }
+
+    /// Sets the field of `column` to `value`, of the type that its field writes (see [`IntoInput`]):
+    /// text for a `String` column, the plaintext password for a `PasswordHash`, `None` to clear an
+    /// `Option`.
+    pub fn set<C>(mut self, column: C, value: impl IntoInput<<C::Value as FormValue>::Input>) -> Self
+    where
+        C: ModelColumn<M>,
+        C::Value: FormValue,
+    {
+        let value = <C::Value as FormValue>::encode(value.into_input());
+        self.values.insert(column.name().to_owned(), value);
+        self
+    }
+
+    /// Sets the field of `relation`, a `#[belongs_to_many]` relation such as `Post::tags`, to the
+    /// related records whose keys are `keys`: the write links the record to exactly those.
+    pub fn set_relationship<R, Q>(mut self, _relation: R, keys: impl IntoIterator<Item = impl Display>) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+    {
+        let keys = keys.into_iter().map(|key| Value::String(key.to_string())).collect();
+        self.values.insert(relation_name::<R>().to_owned(), Value::Array(keys));
+        self
+    }
+
+    /// Sets the field that no column holds, named `name`, such as a `password_confirmation`, which
+    /// `TextInput::virtual_field` declares.
+    pub fn set_virtual(mut self, name: &str, value: impl Into<String>) -> Self {
+        self.values.insert(name.to_owned(), Value::String(value.into()));
+        self
+    }
+
+    /// Sends the record's version that the edit page opened with, its `record.version`, so that the
+    /// update writes nothing when another save overtook it.
+    pub fn version(mut self, version: Value) -> Self {
+        self.values.insert("version".to_owned(), version);
+        self
+    }
+
+    pub(super) fn into_values(self) -> Map<String, Value> {
+        self.values
+    }
+}
+
+/// A value that [`FormData::set`] takes for a field that writes `T`: a `T`, or text where `T` is
+/// text or a password, and a value of `T` where `T` is an `Option` or a JSON column.
+#[diagnostic::on_unimplemented(
+    message = "a field that writes `{T}` can't take `{Self}`",
+    label = "expected a value of `{T}`",
+    note = "`FormData::set` takes a value of the type that the column's field writes, such as `bool` for a `bool` column; send any other JSON with `store_raw` or `update_raw`"
+)]
+pub trait IntoInput<T> {
+    fn into_input(self) -> T;
+}
+
+impl<T> IntoInput<T> for T {
+    fn into_input(self) -> T {
+        self
+    }
+}
+
+impl<T> IntoInput<Option<T>> for T {
+    fn into_input(self) -> Option<T> {
+        Some(self)
+    }
+}
+
+impl<T> IntoInput<Json<T>> for T {
+    fn into_input(self) -> Json<T> {
+        Json(self)
+    }
+}
+
+impl IntoInput<String> for &str {
+    fn into_input(self) -> String {
+        self.to_owned()
+    }
+}
+
+impl IntoInput<String> for &String {
+    fn into_input(self) -> String {
+        self.clone()
+    }
+}
+
+impl IntoInput<Option<String>> for &str {
+    fn into_input(self) -> Option<String> {
+        Some(self.to_owned())
+    }
+}
+
+impl IntoInput<Option<String>> for &String {
+    fn into_input(self) -> Option<String> {
+        Some(self.clone())
+    }
+}
+
+impl IntoInput<Password> for &str {
+    fn into_input(self) -> Password {
+        Password::from(self)
+    }
+}
+
+impl IntoInput<Password> for String {
+    fn into_input(self) -> Password {
+        Password::from(self)
+    }
+}
+
+impl<M> Default for FormData<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<M> Clone for FormData<M> {
+    fn clone(&self) -> Self {
+        Self {
+            values: self.values.clone(),
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> Debug for FormData<M> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("FormData").field(&self.values).finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use laravel::time::civil;
+    use serde_json::json;
+
+    use super::*;
+    use crate::model_column::fixtures::Post;
+
+    #[test]
+    fn values_are_sent_as_the_form_sends_them() {
+        let input = FormData::<Post>::new()
+            .set(Post::TITLE, "Hello")
+            .set(Post::BODY, None)
+            .set(Post::VIEWS, 3)
+            .set(Post::RATING, 4.5)
+            .set(Post::SECRET, "secret")
+            .set(Post::EXPIRES_ON, civil::date(2026, 12, 31))
+            .set(Post::STARTS_AT, civil::time(18, 30, 0, 0))
+            .set(Post::TAGS, vec!["rust".to_owned()])
+            .set_relationship(Post::tags, [1, 2])
+            .set_virtual("secret_confirmation", "secret")
+            .version(json!(3));
+        assert_eq!(
+            Value::Object(input.into_values()),
+            json!({
+                "title": "Hello",
+                "body": null,
+                "views": 3,
+                "rating": 4.5,
+                "secret": "secret",
+                "expires_on": "2026-12-31",
+                "starts_at": "18:30:00",
+                "tags": ["1", "2"],
+                "secret_confirmation": "secret",
+                "version": 3,
+            })
+        );
+    }
+
+    #[test]
+    fn text_fills_a_nullable_text_column() {
+        let body = String::from("Body");
+        let input = FormData::<Post>::new().set(Post::BODY, &body);
+        assert_eq!(Value::Object(input.into_values()), json!({ "body": "Body" }));
+        let input = FormData::<Post>::new().set(Post::BODY, "Body");
+        assert_eq!(Value::Object(input.into_values()), json!({ "body": "Body" }));
+    }
+
+    #[test]
+    fn a_later_value_replaces_an_earlier_one() {
+        let input = FormData::<Post>::new()
+            .set(Post::TITLE, "First")
+            .set(Post::TITLE, String::from("Second"));
+        assert_eq!(Value::Object(input.into_values()), json!({ "title": "Second" }));
+    }
+}

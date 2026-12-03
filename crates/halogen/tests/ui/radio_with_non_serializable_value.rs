@@ -12,6 +12,10 @@ impl FormValue for Opaque {
     fn decode(_: Value) -> Option<Opaque> {
         None
     }
+
+    fn encode(_: Opaque) -> Value {
+        Value::Null
+    }
 }
 
 support::model!(Post { title: String, secret: Opaque });

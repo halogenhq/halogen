@@ -74,7 +74,11 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
 async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
     app.halogen()
-        .store::<MeetupResource>(json!({ "title": "Defaults", "starts_at": "18:30" }))
+        .store::<MeetupResource>(
+            FormData::new()
+                .set(Meetup::title, "Defaults")
+                .set(Meetup::starts_at, civil::time(18, 30, 0, 0)),
+        )
         .acting_as(&admin)
         .await
         .assert_redirect_contains("/edit");
@@ -84,8 +88,9 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
     assert_eq!((defaults.color, defaults.keywords), (None, None));
     assert_eq!(defaults.starts_at, civil::time(18, 30, 0, 0));
 
+    // A separated tags input sends a list, which its text column doesn't take as a value.
     app.halogen()
-        .store::<MeetupResource>(json!({
+        .store_raw::<MeetupResource>(json!({
             "title": "RustConf",
             "kind": "workshop",
             "color": "#f59e0b",
@@ -128,7 +133,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
         .equals("record.starts_at", "09:00:00");
 
     app.halogen()
-        .update::<MeetupResource>(
+        .update_raw::<MeetupResource>(
             written.id,
             json!({
                 "title": "RustConf",
@@ -157,7 +162,11 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
 async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
     app.halogen()
-        .store::<MeetupResource>(json!({ "title": "Meetup", "starts_at": "18:00" }))
+        .store::<MeetupResource>(
+            FormData::new()
+                .set(Meetup::title, "Meetup")
+                .set(Meetup::starts_at, civil::time(18, 0, 0, 0)),
+        )
         .acting_as(&admin)
         .await
         .assert_redirect_contains("/edit");
@@ -183,7 +192,7 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
         }
         let rejected = app
             .halogen()
-            .update::<MeetupResource>(saved.id, input.clone())
+            .update_raw::<MeetupResource>(saved.id, input.clone())
             .acting_as(&admin)
             .submitted_from(&edit)
             .await;
@@ -201,7 +210,7 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
     assert_eq!(unchanged.starts_at, civil::time(18, 0, 0, 0));
 
     app.halogen()
-        .store::<MeetupResource>(json!({ "title": "No time" }))
+        .store::<MeetupResource>(FormData::new().set(Meetup::title, "No time"))
         .acting_as(&admin)
         .await
         .assert_unprocessable()
@@ -213,12 +222,13 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
 async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
     app.halogen()
-        .store::<MeetupResource>(json!({
-            "title": "In person",
-            "starts_at": "18:00",
-            "online": false,
-            "stream_url": "not a url",
-        }))
+        .store::<MeetupResource>(
+            FormData::new()
+                .set(Meetup::title, "In person")
+                .set(Meetup::starts_at, civil::time(18, 0, 0, 0))
+                .set(Meetup::online, false)
+                .set(Meetup::stream_url, "not a url"),
+        )
         .acting_as(&admin)
         .await
         .assert_redirect_contains("/edit");
@@ -229,18 +239,24 @@ async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Applica
     );
 
     app.halogen()
-        .store::<MeetupResource>(json!({ "title": "Online", "starts_at": "18:00", "online": true }))
+        .store::<MeetupResource>(
+            FormData::new()
+                .set(Meetup::title, "Online")
+                .set(Meetup::starts_at, civil::time(18, 0, 0, 0))
+                .set(Meetup::online, true),
+        )
         .acting_as(&admin)
         .await
         .assert_unprocessable()
         .assert_invalid(&["stream_url"]);
     app.halogen()
-        .store::<MeetupResource>(json!({
-            "title": "Online",
-            "starts_at": "18:00",
-            "online": true,
-            "stream_url": "https://example.com/live",
-        }))
+        .store::<MeetupResource>(
+            FormData::new()
+                .set(Meetup::title, "Online")
+                .set(Meetup::starts_at, civil::time(18, 0, 0, 0))
+                .set(Meetup::online, true)
+                .set(Meetup::stream_url, "https://example.com/live"),
+        )
         .acting_as(&admin)
         .await
         .assert_redirect_contains("/edit");

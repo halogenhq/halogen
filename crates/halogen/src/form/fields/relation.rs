@@ -201,6 +201,10 @@ impl FormValue for RelatedKeys {
             _ => None,
         }
     }
+
+    fn encode(keys: Vec<String>) -> Value {
+        Value::Array(keys.into_iter().map(Value::String).collect())
+    }
 }
 
 /// The name of the relation method `R`, such as `tags` for `Post::tags`: the last segment of its

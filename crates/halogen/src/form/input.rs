@@ -36,6 +36,10 @@ pub trait FormValue: Send + 'static {
 
     /// `None` when the value isn't a valid input for the column.
     fn decode(value: Value) -> Option<Self::Input>;
+
+    /// The JSON that a form sends for `input`, which [`decode`](Self::decode) reads back. Tests send
+    /// it through [`FormData`](crate::testing::FormData).
+    fn encode(input: Self::Input) -> Value;
 }
 
 /// A column type that holds a list: a JSON column such as `Json<Vec<String>>`, or a `Vec`, or an
@@ -58,6 +62,10 @@ impl FormValue for String {
     fn decode(value: Value) -> Option<String> {
         deserialize(value)
     }
+
+    fn encode(input: String) -> Value {
+        Value::String(input)
+    }
 }
 
 impl FormValue for bool {
@@ -66,6 +74,10 @@ impl FormValue for bool {
     fn decode(value: Value) -> Option<bool> {
         deserialize(value)
     }
+
+    fn encode(input: bool) -> Value {
+        Value::Bool(input)
+    }
 }
 
 impl FormValue for Timestamp {
@@ -73,6 +85,10 @@ impl FormValue for Timestamp {
 
     fn decode(value: Value) -> Option<Timestamp> {
         deserialize(value)
+    }
+
+    fn encode(input: Timestamp) -> Value {
+        Value::String(input.to_string())
     }
 }
 
@@ -87,6 +103,10 @@ macro_rules! numbers {
                     Value::String(text) => text.trim().parse().ok(),
                     value => deserialize(value),
                 }
+            }
+
+            fn encode(input: $ty) -> Value {
+                input.into()
             }
         })*
     };
@@ -107,6 +127,10 @@ macro_rules! floats {
                 };
                 number.is_finite().then_some(number)
             }
+
+            fn encode(input: $ty) -> Value {
+                input.into()
+            }
         })*
     };
 }
@@ -121,6 +145,10 @@ impl FormValue for PasswordHash {
     fn decode(value: Value) -> Option<Password> {
         deserialize::<Password>(value).filter(|password| password.as_str().len() <= MAX_PASSWORD_BYTES)
     }
+
+    fn encode(input: Password) -> Value {
+        Value::String(input.as_str().to_owned())
+    }
 }
 
 /// A calendar date, sent as `YYYY-MM-DD`. No time zone applies to it.
@@ -132,6 +160,10 @@ impl FormValue for civil::Date {
             Value::String(text) if is_date(&text) => text.parse().ok(),
             _ => None,
         }
+    }
+
+    fn encode(input: civil::Date) -> Value {
+        Value::String(input.to_string())
     }
 }
 
@@ -158,6 +190,11 @@ impl FormValue for civil::Time {
             _ => None,
         }
     }
+
+    /// Whole seconds, as a time input sends.
+    fn encode(input: civil::Time) -> Value {
+        Value::String(input.strftime("%H:%M:%S").to_string())
+    }
 }
 
 /// Whether `text` is a time of day as `HH:MM` or `HH:MM:SS`, with nothing after it.
@@ -180,6 +217,16 @@ impl FormValue for Json<BTreeMap<String, String>> {
     fn decode(value: Value) -> Option<Self::Input> {
         deserialize(value).map(Json)
     }
+
+    fn encode(input: Self::Input) -> Value {
+        Value::Object(
+            input
+                .0
+                .into_iter()
+                .map(|(key, text)| (key, Value::String(text)))
+                .collect(),
+        )
+    }
 }
 
 /// `null` clears the column.
@@ -196,6 +243,10 @@ impl<T: FormValue> FormValue for Option<T> {
             value => T::decode(value).map(Some),
         }
     }
+
+    fn encode(input: Self::Input) -> Value {
+        input.map_or(Value::Null, T::encode)
+    }
 }
 
 /// A list sent as a JSON array, each item decoded as `T`.
@@ -210,6 +261,10 @@ impl<T: FormValue> FormValue for Vec<T> {
             _ => None,
         }
     }
+
+    fn encode(input: Self::Input) -> Value {
+        Value::Array(input.into_iter().map(T::encode).collect())
+    }
 }
 
 /// A JSON column that holds a list, as laravel-rust stores one.
@@ -220,6 +275,10 @@ impl<T: FormValue> FormValue for Json<Vec<T>> {
 
     fn decode(value: Value) -> Option<Self::Input> {
         Vec::<T>::decode(value).map(Json)
+    }
+
+    fn encode(input: Self::Input) -> Value {
+        Vec::<T>::encode(input.0)
     }
 }
 
@@ -560,6 +619,35 @@ mod tests {
             assert_eq!(civil::Time::decode(invalid.clone()), None, "{invalid}");
         }
         assert_eq!(<Option<civil::Time>>::decode(Value::Null), Some(None));
+    }
+
+    #[test]
+    fn encoded_input_decodes_back() {
+        fn round_trip<T: FormValue>(input: T::Input) -> Option<T::Input> {
+            T::decode(T::encode(input))
+        }
+        let at: Timestamp = "2026-12-02T10:00:00Z".parse().unwrap();
+        assert_eq!(round_trip::<String>("A".to_owned()).as_deref(), Some("A"));
+        assert_eq!(round_trip::<bool>(true), Some(true));
+        assert_eq!(round_trip::<i16>(-3), Some(-3));
+        assert_eq!(round_trip::<f32>(2.5), Some(2.5));
+        assert_eq!(round_trip::<Option<i64>>(None), Some(None));
+        assert_eq!(round_trip::<Option<Timestamp>>(Some(at)), Some(Some(at)));
+        assert_eq!(
+            round_trip::<PasswordHash>(Password::from("secret")),
+            Some(Password::from("secret"))
+        );
+        let date = civil::date(2026, 12, 31);
+        assert_eq!(round_trip::<civil::Date>(date), Some(date));
+        let time = civil::time(18, 30, 0, 0);
+        assert_eq!(round_trip::<Option<civil::Time>>(Some(time)), Some(Some(time)));
+        let tags = Json(vec!["rust".to_owned()]);
+        assert_eq!(round_trip::<Json<Vec<String>>>(tags.clone()), Some(tags));
+        let details = Json(BTreeMap::from([("floor".to_owned(), "2".to_owned())]));
+        assert_eq!(
+            round_trip::<Json<BTreeMap<String, String>>>(details.clone()),
+            Some(details)
+        );
     }
 
     #[test]

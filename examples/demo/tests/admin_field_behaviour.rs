@@ -27,7 +27,9 @@ async fn a_disabled_field_shows_its_value_but_is_never_written(app: Application)
     app.halogen()
         .update::<PostResource>(
             imported.id,
-            json!({ "title": "Imported", "canonical_url": "not a url, and never checked" }),
+            FormData::new()
+                .set(Post::title, "Imported")
+                .set(Post::canonical_url, "not a url, and never checked"),
         )
         .acting_as(&author)
         .await
@@ -42,7 +44,12 @@ async fn a_disabled_field_shows_its_value_but_is_never_written(app: Application)
         .assert_halogen()
         .assert_form_field_hidden("canonical_url");
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": author.id, "title": "Fresh", "canonical_url": "https://evil.test" }))
+        .store::<PostResource>(
+            FormData::new()
+                .set(Post::user_id, author.id)
+                .set(Post::title, "Fresh")
+                .set(Post::canonical_url, "https://evil.test"),
+        )
         .acting_as(&author)
         .await
         .assert_redirect_contains("/edit");
@@ -72,7 +79,9 @@ async fn a_field_hidden_from_a_user_is_left_out_of_their_pages_and_never_validat
         .assert_form_field_exists("featured");
 
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": contributor.id, "title": "Pinned?", "featured": "not a boolean" }))
+        .store_raw::<PostResource>(
+            json!({ "user_id": contributor.id, "title": "Pinned?", "featured": "not a boolean" }),
+        )
         .acting_as(&contributor)
         .await
         .assert_redirect_contains("/edit");
@@ -87,7 +96,10 @@ async fn a_field_hidden_from_a_user_is_left_out_of_their_pages_and_never_validat
         .assert_halogen()
         .missing("record.featured");
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Featured", "featured": false }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new().set(Post::title, "Featured").set(Post::featured, false),
+        )
         .acting_as(&contributor)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
@@ -110,7 +122,12 @@ async fn a_field_a_user_may_not_change_is_read_only_and_never_written(app: Appli
         .equals("record.reviewer_id", contributor.id);
 
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Reviewed", "reviewer_id": null }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new()
+                .set(Post::title, "Reviewed")
+                .set(Post::reviewer_id, None),
+        )
         .acting_as(&contributor)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
@@ -137,7 +154,12 @@ async fn a_field_a_user_may_not_change_is_read_only_and_never_written(app: Appli
         .await
         .assert_ok();
     app.halogen()
-        .update::<PostResource>(owned.id, json!({ "title": "Owned", "reviewer_id": owner.id }))
+        .update::<PostResource>(
+            owned.id,
+            FormData::new()
+                .set(Post::title, "Owned")
+                .set(Post::reviewer_id, owner.id),
+        )
         .acting_as(&owner)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", owned.id));

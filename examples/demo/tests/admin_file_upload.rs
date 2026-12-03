@@ -38,7 +38,12 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
     assert_eq!(waiting_uploads(&local).await?.len(), 1, "the upload waits for a save");
 
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": admin.id, "title": "Covered", "cover": cover }))
+        .store::<PostResource>(
+            FormData::new()
+                .set(Post::user_id, admin.id)
+                .set(Post::title, "Covered")
+                .set(Post::cover, &cover),
+        )
         .acting_as(&admin)
         .with_cookies_from(&uploaded)
         .await
@@ -62,7 +67,12 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
 
     // Keeping the stored path, with another change, keeps the file.
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Still covered", "cover": "covers/old.png" }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new()
+                .set(Post::title, "Still covered")
+                .set(Post::cover, "covers/old.png"),
+        )
         .acting_as(&admin)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
@@ -71,7 +81,10 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
     let uploaded = upload(&app, &admin, Attachment::fake_image("new.png", 32, 32)).await;
     let cover = token(&uploaded);
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Recovered", "cover": cover }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new().set(Post::title, "Recovered").set(Post::cover, &cover),
+        )
         .acting_as(&admin)
         .with_cookies_from(&uploaded)
         .await
@@ -82,7 +95,10 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
     local.assert_missing("covers/old.png").await;
 
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Uncovered", "cover": null }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new().set(Post::title, "Uncovered").set(Post::cover, None),
+        )
         .acting_as(&admin)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
@@ -106,14 +122,14 @@ async fn a_save_takes_no_other_records_path_and_no_forged_token(app: Application
         json!(7),
     ] {
         app.halogen()
-            .update::<PostResource>(post.id, json!({ "title": "Mine", "cover": cover }))
+            .update_raw::<PostResource>(post.id, json!({ "title": "Mine", "cover": cover }))
             .acting_as(&admin)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
             .assert_invalid_messages(&[("cover", "The selected cover is invalid.")]);
         app.halogen()
-            .store::<PostResource>(json!({ "user_id": admin.id, "title": "New", "cover": cover }))
+            .store_raw::<PostResource>(json!({ "user_id": admin.id, "title": "New", "cover": cover }))
             .acting_as(&admin)
             .header("accept", "application/json")
             .await
@@ -135,7 +151,10 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
     let cover = token(&uploaded);
     // Another session, such as another user's, can't submit it.
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Mine", "cover": cover }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new().set(Post::title, "Mine").set(Post::cover, &cover),
+        )
         .acting_as(&admin)
         .header("accept", "application/json")
         .await
@@ -143,7 +162,10 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
 
     app.travel(25.hours());
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Mine", "cover": cover }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new().set(Post::title, "Mine").set(Post::cover, &cover),
+        )
         .acting_as(&admin)
         .with_cookies_from(&uploaded)
         .header("accept", "application/json")
