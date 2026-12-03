@@ -1,6 +1,7 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
+use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
     Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid, Operation, Radio, RichEditor,
     RichEditorTool, Section, Select, TextInput, Textarea, Toggle, field,
@@ -362,6 +363,12 @@ impl PostResource {
             ))
             .filters_layout(FiltersLayout::AboveContent)
             .searchable((Post::id, Post::slug))
+    }
+
+    /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners: what
+    /// the list shows, with each syndicated post's original URL.
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action.columns([ExportColumn::new(Post::canonical_url).label("Original URL")])
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
