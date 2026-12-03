@@ -91,6 +91,16 @@ impl From<&User> for Address {
 }
 
 impl User {
+    /// The staff member that the panel request in progress acts for, whom the panel's `Authenticate`
+    /// names in the request's context: none outside the panel, such as in the seeder or a console
+    /// command.
+    pub async fn acting() -> laravel::Result<Option<User>> {
+        match laravel::context::get_hidden::<i64>(halogen::events::ACTOR) {
+            Some(id) => User::find(id).await,
+            None => Ok(None),
+        }
+    }
+
     pub fn is_admin(&self) -> bool {
         self.role == Role::Admin
     }
