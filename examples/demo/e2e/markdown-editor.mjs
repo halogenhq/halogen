@@ -67,7 +67,8 @@ try {
     check((await notes().inputValue()) === 'Bring **snacks**', 'the shortcut wraps the selection');
 
     // A block button prefixes the line, and the preview renders the Markdown without its scripts.
-    await page.keyboard.press('End');
+    // The caret goes to the end by its offset, as `End` doesn't move it on macOS.
+    await select(16, 16);
     await page.keyboard.type('\nAgenda<img src="data:," onerror="window.pwned=1">');
     await toolbar.getByRole('button', { name: 'Heading', exact: true }).click();
     check((await notes().inputValue()).includes('\n## Agenda<img'), 'heading prefixes the line');
