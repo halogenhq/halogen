@@ -78,4 +78,35 @@ describe('InfolistRenderer', () => {
         expect(screen.getByRole('link', { name: '3' }).getAttribute('href')).toBe('/words');
         expect(screen.queryByText('Loading Activity…')).toBeNull();
     });
+
+    it('shows a repeatable entry’s children for each of its records', () => {
+        const comments: Infolist = {
+            columns: {},
+            components: [
+                {
+                    component: 'RepeatableEntry',
+                    name: 'comments',
+                    label: 'Comments',
+                    columns: {},
+                    placeholder: 'No comments yet',
+                    children: [entry('body', 'Body')],
+                },
+            ] as AnyComponent[],
+        };
+        const record = {
+            comments: [
+                { values: { body: 'First!' }, urls: { body: '/comments/1' } },
+                { values: { body: 'Second' }, urls: {} },
+            ],
+        };
+        render(<InfolistRenderer infolist={comments} record={record} entryUrls={{}} />);
+        expect(screen.getAllByRole('group', { name: 'Body' }).map((group) => group.textContent)).toEqual([
+            'BodyFirst!',
+            'BodySecond',
+        ]);
+        expect(screen.getByRole('link', { name: 'First!' }).getAttribute('href')).toBe('/comments/1');
+        cleanup();
+        render(<InfolistRenderer infolist={comments} record={{ comments: [] }} entryUrls={{}} />);
+        expect(screen.getByText('No comments yet')).toBeTruthy();
+    });
 });

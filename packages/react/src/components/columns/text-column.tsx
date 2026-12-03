@@ -42,7 +42,7 @@ export function TextColumnCell({ column, value, record }: ColumnCellProps<TextCo
     let content: ReactNode = (
         <span className={layout} style={column.wrap ? clamp : undefined}>
             {shown.map((item, index) => (
-                <Item key={index} column={column} item={item} last={column.list || index === shown.length - 1} />
+                <TextItem key={index} format={column} item={item} last={column.list || index === shown.length - 1} />
             ))}
             {more > 0 && <span className="text-muted-foreground">{t('table.list.more', { count: more })}</span>}
         </span>
@@ -62,7 +62,7 @@ export function TextColumnCell({ column, value, record }: ColumnCellProps<TextCo
             <span className="inline-flex flex-col">
                 {content}
                 {!isBlank(description) && (
-                    <span className="text-xs whitespace-normal text-muted-foreground">{text(description)}</span>
+                    <span className="text-xs whitespace-normal text-muted-foreground">{valueText(description)}</span>
                 )}
             </span>
             {column.copyable && (
@@ -70,7 +70,7 @@ export function TextColumnCell({ column, value, record }: ColumnCellProps<TextCo
                     variant="ghost"
                     size="icon-xs"
                     aria-label={t('table.copy', { label: column.label })}
-                    onClick={() => copy(items.map(text).join(', '), t)}
+                    onClick={() => copyText(items.map(valueText).join(', '), t)}
                 >
                     <CopyIcon />
                 </Button>
@@ -79,19 +79,25 @@ export function TextColumnCell({ column, value, record }: ColumnCellProps<TextCo
     );
 }
 
-type ItemProps = { column: TextColumn; item: unknown; last: boolean };
+/** How a text column or a text entry shows each of its values. */
+export type TextFormat = Pick<
+    TextColumn,
+    'badge' | 'color' | 'colors' | 'labels' | 'format' | 'numeric' | 'prefix' | 'suffix' | 'limit'
+>;
+
+type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 
 /** One value: in its badge, or colored text followed by a comma when it isn't the last of a list. */
-function Item({ column, item, last }: ItemProps) {
-    const tone = forValue(column.colors, item)?.color ?? column.color ?? undefined;
+export function TextItem({ format, item, last }: ItemProps) {
+    const tone = forValue(format.colors, item)?.color ?? format.color ?? undefined;
     const content = (
         <>
-            {column.prefix}
-            {formatted(column, item)}
-            {column.suffix}
+            {format.prefix}
+            {formatted(format, item)}
+            {format.suffix}
         </>
     );
-    if (column.badge) return <Badge className={badgeColor(tone ?? 'gray')}>{content}</Badge>;
+    if (format.badge) return <Badge className={badgeColor(tone ?? 'gray')}>{content}</Badge>;
     return (
         <span className={tone && textColor(tone)}>
             {content}
@@ -101,23 +107,24 @@ function Item({ column, item, last }: ItemProps) {
 }
 
 /** The value as its label, number, date or text, which `limit` cuts. */
-function formatted(column: TextColumn, item: unknown): ReactNode {
-    const label = forValue(column.labels, item)?.label;
-    if (label !== undefined) return <Cut text={label} limit={column.limit} />;
-    const number = column.numeric && formatNumber(item, column.numeric);
+function formatted(options: TextFormat, item: unknown): ReactNode {
+    const label = forValue(options.labels, item)?.label;
+    if (label !== undefined) return <Cut text={label} limit={options.limit} />;
+    const number = options.numeric && formatNumber(item, options.numeric);
     if (number) return number;
-    const date = column.format && typeof item === 'string' ? formatDate(column.format, item) : null;
+    const date = options.format && typeof item === 'string' ? formatDate(options.format, item) : null;
     if (date) {
         return (
-            <time dateTime={date.machine} title={column.format === 'dateTime' ? undefined : date.full}>
+            <time dateTime={date.machine} title={options.format === 'dateTime' ? undefined : date.full}>
                 {date.text}
             </time>
         );
     }
-    return <Cut text={text(item)} limit={column.limit} />;
+    return <Cut text={valueText(item)} limit={options.limit} />;
 }
 
-function text(value: unknown) {
+/** A value as text, or as JSON when it is an object. */
+export function valueText(value: unknown) {
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
@@ -127,7 +134,8 @@ function Cut({ text, limit }: { text: string; limit?: number | null }) {
     return <span title={text}>{`${characters.slice(0, limit).join('').trimEnd()}…`}</span>;
 }
 
-async function copy(text: string, t: Translator) {
+/** Copies `text` to the clipboard, and says whether it did. */
+export async function copyText(text: string, t: Translator) {
     try {
         await navigator.clipboard.writeText(text);
         void toast({ status: 'success', title: t('table.copied') });
