@@ -1,8 +1,10 @@
 use halogen::Icon;
 use halogen::form::{CheckboxList, Form, TextInput};
 use halogen::table::{Table, TextColumn};
+use halogen::widgets::Widgets;
 
-use crate::models::{Post, Tag, TagPolicy};
+use crate::admin::widgets::TagsOverview;
+use crate::models::{Post, Tag, TagPolicy, User};
 
 /// The posts a tag is on, as checkboxes of the posts that the post resource gives the user.
 /// Tags are managed from a post's Tags tab, so the sidebar leaves them out.
@@ -23,5 +25,10 @@ impl TagResource {
             TextColumn::new(Tag::name).sortable().searchable(),
             TextColumn::count(Tag::posts).label("Posts").numeric(0),
         ))
+    }
+
+    /// Above the list, how many tags its search finds, and above a tag's page, how many there are.
+    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<TagsOverview>()
     }
 }

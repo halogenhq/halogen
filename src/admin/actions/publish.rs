@@ -1,5 +1,7 @@
 use halogen::form::DateTimePicker;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use halogen::{
+    Action, ActionDefinition, ActionResult, Icon, Input, Notification, NotificationAction, ResourcePage, Status,
+};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -7,7 +9,8 @@ use serde::{Deserialize, Serialize};
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
-/// Publishes a draft, at once or at the time its modal sets.
+/// Publishes a draft, at once or at the time its modal sets, and tells its author in their
+/// notifications.
 #[derive(Action)]
 pub struct Publish;
 
@@ -37,8 +40,24 @@ impl Action<PostResource> for Publish {
     async fn handle(post: &mut Post, _user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
         let published_at = input.published_at.unwrap_or_else(Timestamp::now);
         post.update().published(true).published_at(published_at).await?;
+        let url = ResourcePage::View(&post.id).url::<User>("posts")?;
+        // Stored in the action's transaction, so a publish that rolls back notifies nobody.
+        let author = User::find_or_fail(post.user_id).await?;
+        Notification::new("Published")
+            .body(post.title.clone())
+            .status(Status::Success)
+            .icon(Icon::Send)
+            .actions([NotificationAction::new("View post").url(&url).mark_as_read()])
+            .send_to_database(&author)
+            .await?;
+        // The toast stays until the user closes it or follows its link.
         Ok(ActionResult {
-            notification: Some(Notification::new("Published.").status(Status::Success)),
+            notification: Some(
+                Notification::new("Published.")
+                    .status(Status::Success)
+                    .persistent()
+                    .actions([NotificationAction::new("View post").url(url)]),
+            ),
             ..ActionResult::default()
         })
     }
