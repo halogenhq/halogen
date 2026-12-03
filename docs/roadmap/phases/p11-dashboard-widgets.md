@@ -23,5 +23,5 @@
 - A daily `Trend` returns the same buckets on Postgres, MySQL and SQLite.
 - A cached stat gives two users with different `query` scopes different values.
 - An invalid dashboard filter value is rejected, not passed to the query (feature test).
-- The demo dashboard shows a stats overview, a line chart and a table widget, and axe reports no violations on it.
+- The demo dashboard shows a stats overview, a line chart and a table widget over the demo's posts and comments, and axe reports no violations on it. P43 then moves the demo's widgets to the places its coverage map names.
 - Each `make:halogen-widget` variant generates code that compiles.

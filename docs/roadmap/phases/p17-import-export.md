@@ -40,4 +40,5 @@
 - An export above the row cap is queued, and only its initiator receives the download notification.
 - An import row denied by the policy, or failing validation, appears in the failure CSV, and the other rows are written.
 - An import above `max_rows` is rejected before any row is written.
+- In the demo, as P43's coverage map places them: posts export a streamed CSV and import syndicated posts, which sets `canonical_url`; subscribers import a CSV (upsert by email) and export a queued XLSX.
 - Each generator produces code that compiles.
