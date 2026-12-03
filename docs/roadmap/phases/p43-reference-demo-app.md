@@ -267,7 +267,8 @@ Every row names one place and why it belongs there. T43.8 copies this map into `
 
 | Feature | Place | Why there |
 |---|---|---|
-| `TextEntry::relationship` with `badge`, `limit_list(5)`, `placeholder` | Post: author, tags | |
+| `TextEntry::relationship` with `badge`, `prefix("#")`, `limit_list(5)`, `placeholder` | Post: author, tags by `handle` | |
+| `limit` | Post `seo_title`, `limit(60)` | What search engines show. |
 | `badge`, `labels`, `colors` | Post `stage`; Subscriber `status` | |
 | `url`, `open_url_in_new_tab`, `copyable` | Post `canonical_url` | |
 | `line_clamp` | Post `excerpt` | |
@@ -397,7 +398,7 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 
 These have no honest place in the domain. Each is decided:
 
-- **Sibling rules whose placed sibling shares their code path:** `gt`, `gte` and `lt` (beside `lte`), `after_or_equal` and `before` (beside `after` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `format_state` (beside `dehydrate_state`). Crate unit tests cover their rules and schema; README documents them.
+- **Sibling rules whose placed sibling shares their code path:** `gt`, `gte` and `lt` (beside `lte`), `after_or_equal` and `before` (beside `after` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::color` (beside `colors`), `format_state` (beside `dehydrate_state`). Crate unit tests cover their rules and schema; README documents them.
 - **Rules no field of a magazine needs:** `declined`, `same`, `prohibited`, `prohibits`, `hex_color` (the `ColorPicker` validates its own value) and `uuid`. Crate unit tests and README.
 - **Layout and limit knobs:** `column_start`, a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers). README and crate tests.
 - **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them (below).
