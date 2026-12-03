@@ -1,6 +1,6 @@
 # P13: Database notifications
 
-- **Status:** todo
+- **Status:** done
 - **Effort:** about 8 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P13); `F6/packages/notifications/docs/02-database-notifications.md`; `LR/docs/notifications.md:242-360` (package channels)
 

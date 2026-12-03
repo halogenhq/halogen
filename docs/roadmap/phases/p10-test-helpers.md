@@ -1,7 +1,7 @@
 # P10: Test helpers
 
 - **Milestone:** M3
-- **Status:** in progress
+- **Status:** done
 - **Depends on:** P5; T10.2 depends on R3; T10.3 depends on P8 and P13
 
 `halogen::testing` lets host apps test panels with Filament's assertion vocabulary in Rust form (D10), on top of laravel-rust's `assert_inertia()`.

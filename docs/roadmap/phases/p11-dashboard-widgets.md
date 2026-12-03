@@ -1,6 +1,6 @@
 # P11: Dashboard widgets
 
-- **Status:** todo
+- **Status:** done
 - **Effort:** about 7 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P11); `docs/research/rust-first-differentiators-2026-12-02.md` (typed aggregates, cache)
 

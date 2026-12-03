@@ -1,6 +1,6 @@
 # P14: Auth pages: password reset, email verification, profile
 
-- **Status:** todo
+- **Status:** done
 - **Effort:** about 7.5 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P14); `F6/packages/panels/src/Panel/Concerns/HasAuth.php:110-275`; `LR/docs/{passwords,verification,authentication}.md`
 
