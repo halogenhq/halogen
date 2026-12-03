@@ -230,9 +230,20 @@ impl<U> Clone for MenuItem<U> {
     }
 }
 
-/// The user menu's items that `user` may see.
+/// The user menu's items that `user` may see: the user's [`profile`](Panel::profile) first, then the
+/// panel's items.
 pub(crate) async fn user_menu<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Vec<schema::MenuItem>> {
     let mut items = Vec::new();
+    if let Some(profile) = panel.profile
+        && let Some(page) = panel.pages.iter().find(|page| page.page_type() == profile.page)
+        && page.can_access(user).await?
+    {
+        items.push(schema::MenuItem {
+            label: profile.label.to_owned(),
+            url: format!("{}/{}", panel.path, page.slug()),
+            icon: Some(profile.icon),
+        });
+    }
     for item in &panel.user_menu_items {
         if is_visible(item.visible.as_ref(), user).await? {
             items.push(schema::MenuItem {
@@ -285,7 +296,8 @@ pub(crate) async fn navigation<U: PanelUser>(
         }
     }
     for page in &panel.pages {
-        let Some(navigation) = page.navigation() else {
+        // The profile leads the user menu instead.
+        let Some(navigation) = page.navigation().filter(|_| !panel.is_profile(page.page_type())) else {
             continue;
         };
         if page.can_access(user).await? {

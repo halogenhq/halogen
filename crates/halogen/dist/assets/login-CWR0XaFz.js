@@ -1,0 +1,1 @@
+function e(e,t){return e===`email`?t(`auth.login.fields.email`):e.replace(/_/g,` `).replace(/^\w/,e=>e.toUpperCase())}export{e as t};

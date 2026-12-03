@@ -1,19 +1,18 @@
-import { Form, router, usePage } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { translator, useTranslator, type Translator } from '@/lib/i18n';
+import { translator, useTranslator } from '@/lib/i18n';
+import { loginLabel } from '@/lib/login';
 import type { LayoutProps, SharedData } from '@/types';
 
-/** The label of the login field: Halogen's for `email`, or else the column's name, such as "Username". */
-function loginLabel(login: string, t: Translator) {
-    return login === 'email'
-        ? t('auth.login.fields.email')
-        : login.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
-}
+type Props = {
+    /** Whether the panel lets users reset a forgotten password. */
+    canResetPassword: boolean;
+};
 
-export default function Login() {
+export default function Login({ canResetPassword }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const login = panel.loginField;
@@ -43,7 +42,17 @@ export default function Login() {
                         <FieldError>{errors[login]}</FieldError>
                     </Field>
                     <Field data-invalid={!!errors.password}>
-                        <FieldLabel htmlFor="password">{t('auth.login.fields.password')}</FieldLabel>
+                        <div className="flex items-center justify-between gap-2">
+                            <FieldLabel htmlFor="password">{t('auth.login.fields.password')}</FieldLabel>
+                            {canResetPassword && (
+                                <Link
+                                    href={`${panel.path}/forgot-password`}
+                                    className="text-sm underline-offset-4 hover:underline"
+                                >
+                                    {t('auth.login.forgot_password')}
+                                </Link>
+                            )}
+                        </div>
                         <Input
                             id="password"
                             name="password"
