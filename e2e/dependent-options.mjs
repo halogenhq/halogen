@@ -47,8 +47,6 @@ try {
 
     await page.goto(`${base}/admin/posts/create`);
     await page.getByLabel('Title', { exact: true }).waitFor();
-    await page.getByRole('combobox', { name: 'Author' }).click();
-    await page.getByRole('option', { name: 'Linh Tran', exact: true }).click();
     await page.getByLabel('Title', { exact: true }).fill(`Filed post ${run}`);
     await page.waitForTimeout(400);
     check(loads.length === 0, 'a subcategory without a category loads no options');

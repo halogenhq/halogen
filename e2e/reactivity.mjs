@@ -24,12 +24,14 @@ page.on('request', (request) => {
 const published = () => page.locator('form').getByRole('switch');
 const publishedAt = () => page.getByLabel('Published at', { exact: true });
 
-/** Opens the create page with the author and the title filled in. */
+/** Opens the create page, whose author starts as the writer, and fills in the title. */
 async function startPost(title) {
     await page.goto(`${base}/admin/posts/create`);
     await page.getByLabel('Title', { exact: true }).waitFor();
-    await page.getByRole('combobox', { name: 'Author' }).click();
-    await page.getByRole('option', { name: 'Linh Tran', exact: true }).click();
+    check(
+        (await page.getByRole('combobox', { name: 'Author' }).inputValue()) === 'Linh Tran',
+        'a new post starts with its writer as the author',
+    );
     await page.getByLabel('Title', { exact: true }).fill(title);
 }
 
