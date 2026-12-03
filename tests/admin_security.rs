@@ -66,6 +66,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
         [
             "canonical_url",
             "comments_count",
+            "cover",
             "created_at",
             "id",
             "published",
