@@ -12,7 +12,9 @@ pub struct HandleInertiaRequests<U>(pub Panel<U>);
 
 impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
-        page.view("halogen::app").render()
+        page.view("halogen::app")
+            .with_html("branding", self.0.branding.head())
+            .render()
     }
 
     fn version(&self) -> Option<String> {
@@ -32,6 +34,9 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         let panel = schema::Panel {
             path: self.0.path.into(),
             brand_name: self.0.brand_name.into(),
+            brand_logo: self.0.branding.logo.map(Into::into),
+            dark_mode_brand_logo: self.0.branding.dark_mode_logo.map(Into::into),
+            brand_logo_height: self.0.branding.logo_height.map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
             locale,
             navigation,

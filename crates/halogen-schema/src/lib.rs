@@ -62,6 +62,15 @@ impl<'de> Deserialize<'de> for Version {
 pub struct Panel {
     pub path: String,
     pub brand_name: String,
+    /// The logo shown instead of the brand name, whose text alternative is the brand name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brand_logo: Option<String>,
+    /// The logo shown in dark mode instead of `brandLogo`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dark_mode_brand_logo: Option<String>,
+    /// The logo's height, a CSS length such as `2rem`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brand_logo_height: Option<String>,
     pub login_field: String,
     /// The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
     pub locale: String,
@@ -425,6 +434,7 @@ mod tests {
         let panel = round_trip(Panel {
             path: "/admin".into(),
             brand_name: "Halogen".into(),
+            brand_logo: Some("/logo.svg".into()),
             login_field: "email".into(),
             locale: "pt-BR".into(),
             navigation: vec![NavigationGroup {
@@ -437,8 +447,11 @@ mod tests {
                 }],
                 ..NavigationGroup::default()
             }],
+            ..Panel::default()
         });
         assert_eq!(panel["brandName"], json!("Halogen"));
+        assert_eq!(panel["brandLogo"], json!("/logo.svg"));
+        assert!(panel.get("darkModeBrandLogo").is_none() && panel.get("brandLogoHeight").is_none());
         assert_eq!(panel["loginField"], json!("email"));
         assert_eq!(panel["locale"], json!("pt-BR"));
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));

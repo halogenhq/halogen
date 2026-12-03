@@ -5,7 +5,19 @@ export const VERSION = 1;
 /**
  * The panel shared with every page.
  */
-export type Panel = { path: string, brandName: string, loginField: string,
+export type Panel = { path: string, brandName: string,
+/**
+ * The logo shown instead of the brand name, whose text alternative is the brand name.
+ */
+brandLogo?: string | null,
+/**
+ * The logo shown in dark mode instead of `brandLogo`.
+ */
+darkModeBrandLogo?: string | null,
+/**
+ * The logo's height, a CSS length such as `2rem`.
+ */
+brandLogoHeight?: string | null, loginField: string,
 /**
  * The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
  */

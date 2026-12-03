@@ -30,6 +30,28 @@ async fn guests_are_sent_to_the_admin_login(app: Application) {
 }
 
 #[laravel::test]
+async fn the_panel_shows_its_branding(app: Application) {
+    let login = app.get("/admin/login").await;
+    login
+        .assert_halogen()
+        .equals("panel.brandLogo", "/logo.svg")
+        .equals("panel.darkModeBrandLogo", "/logo-dark.svg")
+        .equals("panel.brandLogoHeight", "2rem");
+    // The colors follow Halogen's stylesheet, so that they override its tokens.
+    let html = login.text();
+    let (stylesheet, favicon, colors) = (
+        html.find("/vendor/halogen/app.css").unwrap(),
+        html.find(r#"<link rel="icon" href="/favicon.ico">"#).unwrap(),
+        html.find("<style>:root{--primary:oklch(0.488 0.243 264.376);").unwrap(),
+    );
+    assert!(stylesheet < favicon && favicon < colors, "{html}");
+    assert!(
+        html.contains(".dark{--primary:oklch(0.707 0.165 254.624);--sidebar-primary:oklch(0.707 0.165 254.624);"),
+        "{html}"
+    );
+}
+
+#[laravel::test]
 async fn the_host_pages_keep_their_own_inertia_stack(app: Application) {
     let home = app.get("/").await;
     home.assert_ok();
