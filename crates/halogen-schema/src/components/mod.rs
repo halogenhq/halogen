@@ -54,6 +54,7 @@ mod column;
 mod date_time_picker;
 mod field;
 mod fieldset;
+mod file_upload;
 mod grid;
 mod group;
 mod hidden;
@@ -85,6 +86,7 @@ pub use column::{ColumnBase, ValueColor, ValueLabel};
 pub use date_time_picker::DateTimePicker;
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase};
 pub use fieldset::Fieldset;
+pub use file_upload::FileUpload;
 pub use grid::Grid;
 pub use group::{Group, Visibility};
 pub use hidden::Hidden;
@@ -139,6 +141,7 @@ pub enum BuiltinComponent {
     Tab(Tab),
     Wizard(Wizard),
     Step(Step),
+    FileUpload(FileUpload),
 }
 
 impl From<BuiltinComponent> for Component {
