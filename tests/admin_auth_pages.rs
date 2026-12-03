@@ -388,6 +388,57 @@ async fn a_wrong_current_password_is_rejected_and_attempts_are_throttled(app: Ap
 }
 
 #[laravel::test]
+async fn the_profiles_password_check_shares_the_password_updates_budget(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let ada = create!(User::factory() { name: "Ada", email: "ada@example.test" }).await?;
+    let version = version(&app).await;
+    let change_email = |current: &str| {
+        let input = FormData::new()
+            .set(Profile::name, "Ada")
+            .set(Profile::email, "new@example.test")
+            .set(Profile::current_password, Some(current.to_owned()));
+        visit(app.halogen().submit::<ProfilePage>(input), "/admin/profile", &version).acting_as(&ada)
+    };
+    let update_password = |current: &str| {
+        app.put("/admin/password").acting_as(&ada).json(json!({
+            "current_password": current,
+            "password": "new-password",
+            "password_confirmation": "new-password",
+        }))
+    };
+
+    // Wrong guesses through either form count against one budget of 5 a minute.
+    for _ in 0..3 {
+        change_email("wrong").await.assert_invalid(&["current_password"]);
+    }
+    for _ in 0..2 {
+        update_password("wrong").await.assert_invalid(&["current_password"]);
+    }
+    assert_throttled(&change_email("password").await);
+    update_password("password").await.assert_status(429);
+    app.assert_database_has("users", json!({ "id": ada.id, "email": "ada@example.test" }))
+        .await;
+    assert!(has_password(&ada, "password").await?);
+    mail.assert_nothing_sent();
+
+    // A save that keeps the email checks no password, and the budget comes back after a minute.
+    app.halogen()
+        .submit::<ProfilePage>(
+            FormData::new()
+                .set(Profile::name, "Ada Lovelace")
+                .set(Profile::email, "ada@example.test"),
+        )
+        .acting_as(&ada)
+        .await
+        .assert_redirect_to("/admin/profile");
+    app.travel(1.minutes());
+    change_email("password").await.assert_redirect_to("/admin/profile");
+    let ada = User::find_or_fail(ada.id).await?;
+    assert_eq!(ada.email, "new@example.test");
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_password_update_keeps_this_session_and_ends_the_others(app: Application) -> laravel::Result<()> {
     create!(User::factory() { email: "ada@example.test" }).await?;
     let this = log_in(&app, "ada@example.test", "password").await;
