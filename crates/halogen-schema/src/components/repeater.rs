@@ -70,11 +70,11 @@ impl Default for Repeater {
     }
 }
 
-fn allowed() -> bool {
+pub(super) fn allowed() -> bool {
     true
 }
 
-fn is_allowed(allowed: &bool) -> bool {
+pub(super) fn is_allowed(allowed: &bool) -> bool {
     *allowed
 }
 

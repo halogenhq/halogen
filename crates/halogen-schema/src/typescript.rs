@@ -122,6 +122,8 @@ fn generate() -> String {
         MarkdownEditor,
         MarkdownEditorTool,
         Repeater,
+        Builder,
+        BuilderBlock,
         Table,
         TableTab,
         FiltersLayout,
