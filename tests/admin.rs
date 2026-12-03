@@ -156,7 +156,7 @@ async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Resul
         );
     }
     page.equals("panel.brandName", "Admin")
-        .has_count("panel.navigation", 4)
+        .has_count("panel.navigation", 3)
         .has_count("panel.navigation.0.items", 1)
         .equals("panel.navigation.0.items.0.label", "Users")
         .equals("panel.navigation.0.items.0.icon", "users")
@@ -537,7 +537,7 @@ async fn updates_are_authorized_by_the_policy(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn only_users_the_access_policy_allows_enter_the_panel(app: Application) -> laravel::Result<()> {
-    let outsider = User::factory().unverified().create().await?;
+    let outsider = create!(User::factory() { email: "olga@outsider.test" }).await?;
 
     app.get("/admin").acting_as(&outsider).await.assert_forbidden();
     app.post("/admin/login")

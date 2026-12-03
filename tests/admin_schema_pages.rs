@@ -1,5 +1,6 @@
 //! Schema pages (T34.1): the profile page, a singular resource that `#[halogen::page]` reads in `mount`
-//! and writes in `submit`, under its policy, with an action in its header.
+//! and writes in `submit`, under its policy, with an action in its header, and which leads the user
+//! menu as the panel's profile (T14.3).
 
 use app::admin::pages::{Profile, ProfilePage, RegenerateApiToken};
 use app::models::User;
@@ -25,26 +26,27 @@ async fn the_page_shows_its_form_with_the_mounted_data(app: Application) -> lara
         .equals("page.hasSubmit", true)
         .equals("page.form.components.0.component", "Section")
         .equals("page.form.components.0.children.0.name", "name")
-        .equals("page.form.components.0.children.1.component", "TextEntry")
+        .equals("page.form.components.0.children.1.name", "email")
+        .equals("page.form.components.0.children.2.name", "current_password")
         .equals("page.headerActions.0.name", "regenerate-api-token")
         .equals("page.headerActions.0.requiresConfirmation", true)
-        .equals("record", json!({ "name": "Ada", "email": "ada@example.test" }));
+        .equals("record", json!({ "name": "Ada", "email": "ada@example.test" }))
+        .equals("isProfile", true);
     Ok(())
 }
 
 #[laravel::test]
-async fn the_page_has_a_sidebar_item(app: Application) -> laravel::Result<()> {
+async fn the_profile_leads_the_user_menu_instead_of_the_sidebar(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.get("/admin")
-        .acting_as(&user)
-        .await
-        .assert_halogen()
-        .equals("panel.navigation.3.label", "Account")
-        .equals("panel.navigation.3.items.0.label", "Profile")
-        .equals("panel.navigation.3.items.0.url", "/admin/profile")
-        .equals("panel.navigation.3.items.0.activePattern", "/admin/profile")
-        .equals("panel.navigation.3.items.0.icon", "user-cog");
+    let dashboard = app.get("/admin").acting_as(&user).await;
+    let page = dashboard.assert_halogen();
+    page.equals("panel.userMenuItems.0.label", "Profile")
+        .equals("panel.userMenuItems.0.url", "/admin/profile")
+        .equals("panel.userMenuItems.0.icon", "circle-user")
+        .equals("panel.userMenuItems.1.label", "Documentation");
+    let sidebar = page.prop("panel.navigation").unwrap().to_string();
+    assert!(!sidebar.contains("/admin/profile"), "{sidebar}");
     Ok(())
 }
 
@@ -56,7 +58,7 @@ async fn a_submit_hands_the_validated_data_to_the_page(app: Application) -> lara
         .submit::<ProfilePage>(
             FormData::new()
                 .set(Profile::name, "Ada Lovelace")
-                .set(Profile::email, "forged@example.test"),
+                .set(Profile::email, "ada@example.test"),
         )
         .acting_as(&user)
         .follow_redirects()
@@ -64,7 +66,6 @@ async fn a_submit_hands_the_validated_data_to_the_page(app: Application) -> lara
         .assert_halogen()
         .component("Halogen/Pages/Show")
         .assert_notified(Status::Success, "Profile saved.");
-    // The email is an entry, which submits nothing: the page receives the mounted one.
     app.assert_database_has(
         "users",
         json!({ "id": user.id, "name": "Ada Lovelace", "email": "ada@example.test" }),
@@ -107,7 +108,7 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
         .acting_as(&user)
         .await
         .assert_halogen()
-        .missing("panel.navigation.3");
+        .equals("panel.userMenuItems.0.label", "Documentation");
     Ok(())
 }
 
@@ -116,7 +117,11 @@ async fn a_precognition_request_validates_without_submitting(app: Application) -
     let user = create!(User::factory() { name: "Ada" }).await?;
     let precognition = |name: &str| {
         app.halogen()
-            .submit::<ProfilePage>(FormData::new().set(Profile::name, name))
+            .submit::<ProfilePage>(
+                FormData::new()
+                    .set(Profile::name, name)
+                    .set(Profile::email, user.email.as_str()),
+            )
             .acting_as(&user)
             .header("accept", "application/json")
             .header("precognition", "true")
