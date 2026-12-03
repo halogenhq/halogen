@@ -1,7 +1,8 @@
 // E2E for the dashboard (P11): its widgets load after the page, from skeletons; the stats overview,
 // the activity chart with its table of values, and the latest posts' table, whose pages keep apart
-// from the page's own query; an invalid filter shows its error while the widgets still load; and axe
-// finds no serious or critical violation (WCAG 2.2 AA) in light and dark mode.
+// from the page's own query; an invalid filter shows its error while the widgets still load; the tag
+// list's widget, which follows the list's search; and axe finds no serious or critical violation
+// (WCAG 2.2 AA) in light and dark mode.
 //
 // Start the demo on a free port >= 8001 over a database after `migrate:fresh --seed`, then run:
 //
@@ -122,6 +123,15 @@ try {
     await filters.getByRole('button', { name: 'Reset' }).click();
     await page.waitForURL(`${base}/admin`);
     check((await status.getAttribute('aria-invalid')) !== 'true', 'Reset clears the filters and their errors');
+
+    // The tags' widget counts what the list's search finds, so a search reloads it with the records.
+    await page.goto(`${base}/admin/tags`);
+    await page.locator('section [role=status]').first().waitFor({ state: 'detached' });
+    check((await page.getByText(/Named like/).count()) === 0, "the tags' widget counts every tag without a search");
+    await page.getByRole('textbox', { name: 'Search' }).fill('Rust');
+    await page.waitForURL(/search=Rust/);
+    await page.getByText('Named like “Rust”').waitFor();
+    check(true, "a search updates the tags' widget");
 
     check(errors.length === 0, `the browser logged no error${errors.length ? `:\n  ${errors.join('\n  ')}` : ''}`);
 } finally {
