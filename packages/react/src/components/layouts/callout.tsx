@@ -51,7 +51,8 @@ export function CalloutView({ component }: { component: Callout }) {
                 {status && <span className="sr-only">{t(statusLabels[status])} </span>}
                 {heading}
             </AlertTitle>
-            {description && <AlertDescription>{description}</AlertDescription>}
+            {/* The muted gray loses 4.5:1 against a tinted background. */}
+            {description && <AlertDescription className="text-foreground/80">{description}</AlertDescription>}
         </Alert>
     );
 }

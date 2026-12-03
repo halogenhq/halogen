@@ -1,139 +1,130 @@
-// E2E for the dashboard (P11): its widgets load after the page, from skeletons; the stats overview,
-// the activity chart with its table of values, and the latest posts' table, whose pages keep apart
-// from the page's own query; an invalid filter shows its error while the widgets still load; the tag
-// list's widget, which follows the list's search; and axe finds no serious or critical violation
-// (WCAG 2.2 AA) in light and dark mode.
+// E2E for the dashboard, the editor-in-chief's morning: the audience figures show with the page and the other widgets
+// load after it, from skeletons; the new subscribers' chart with its table of values, which the From and To filters
+// narrow; the pending comments in the moderation queue's own table, whose pages keep apart from the page's query; the
+// next meetup with its place on the map; the writer fees and the subscribers' chart, which only those allowed see; an
+// invalid filter shows its error; the posts' weekly chart follows the list's "My posts" toggle; and axe finds no
+// serious or critical violation (WCAG 2.2 AA) in light and dark mode.
 //
 // Start the demo on a free port >= 8001 over a database after `migrate:fresh --seed`, then run:
 //
 //   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core BASE_URL=http://127.0.0.1:8001 \
 //     node examples/demo/e2e/dashboard.mjs
 //
-// playwright-core is not a dependency of the repo: install it in a scratch directory. axe-core is
-// read from `packages/react/node_modules` (`npm ci` there) unless AXE_CORE names `axe.min.js`. The
-// script uses the Chromium in Playwright's cache unless CHROMIUM names an executable. It changes no
-// data.
-import { readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+// See `support.mjs` for the browser and axe. It changes no data.
+import { audit, base, check, checkNoErrors, launch, logIn, watch } from './support.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
-const axePath =
-    process.env.AXE_CORE ??
-    createRequire(new URL('../../../packages/react/package.json', import.meta.url)).resolve('axe-core/axe.min.js');
-const base = process.env.BASE_URL ?? 'http://127.0.0.1:8001';
-
-function chromiumPath() {
-    if (process.env.CHROMIUM) return process.env.CHROMIUM;
-    const cache = join(homedir(), 'Library/Caches/ms-playwright');
-    const dir = readdirSync(cache).find((name) => /^chromium-\d+$/.test(name));
-    if (!dir) throw new Error(`No Chromium in ${cache}; set CHROMIUM`);
-    return process.platform === 'darwin'
-        ? join(cache, dir, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')
-        : join(cache, dir, 'chrome-linux64/chrome');
-}
-
-function check(condition, message) {
-    if (!condition) throw new Error(`Failed: ${message}`);
-    console.log(`ok - ${message}`);
-}
-
-const browser = await chromium.launch({ executablePath: chromiumPath() });
+const browser = await launch();
 const errors = [];
 
-async function newPage(colorScheme) {
+async function newPage(colorScheme = 'light') {
     const page = await (await browser.newContext({ colorScheme })).newPage();
-    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-    page.on('pageerror', (error) => errors.push(error.message));
+    watch(page, errors);
     return page;
 }
 
-/** Runs axe against WCAG 2.2 A and AA, and checks that it finds nothing serious or critical. */
-async function audit(page, name) {
-    await page.waitForLoadState('networkidle');
-    if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ path: axePath });
-    const violations = await page.evaluate(async () => {
-        const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
-        const { violations } = await window.axe.run(document, { runOnly: { type: 'tag', values: tags } });
-        return violations
-            .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-            .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`);
-    });
-    check(
-        violations.length === 0,
-        `axe finds no serious violation on ${name}${violations.length ? `:\n  ${violations.join('\n  ')}` : ''}`,
-    );
-}
-
-async function logIn(page) {
-    await page.goto(`${base}/admin/login`);
-    await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByLabel('Password').fill('password');
-    await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL(`${base}/admin`);
+/** The ISO date `days` from today. */
+function day(days) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return date.toISOString().slice(0, 10);
 }
 
 try {
-    const page = await newPage('light');
+    const page = await newPage();
     await logIn(page);
 
-    const activity = page.getByRole('region', { name: 'Activity' });
-    await activity.locator('[data-slot=chart] svg').first().waitFor();
-    check(true, 'the activity chart draws once its data loads');
+    check((await page.getByText('New each day over 30 days').count()) === 1, 'the audience figures show with the page');
+    const subscribers = page.getByRole('region', { name: 'New subscribers' });
+    await subscribers.locator('[data-slot=chart] svg').first().waitFor();
+    check(true, "the new subscribers' chart draws once its data loads");
     await page.locator('section [role=status]').first().waitFor({ state: 'detached' });
     check(true, 'no widget still shows its skeleton');
-    await page.getByText('New posts this week').waitFor();
-    check(true, 'the stats overview shows its figures');
     check(
-        (await activity.locator('[data-slot=chart]').getAttribute('aria-hidden')) === null &&
-            (await activity.locator('[aria-hidden=true] [data-slot=chart]').count()) === 1,
+        (await subscribers.locator('[aria-hidden=true] [data-slot=chart]').count()) === 1,
         'the drawing is hidden from assistive technology',
     );
-    await activity.getByText('Show the data').click();
-    const rows = await activity.getByRole('table').getByRole('row').count();
-    check(rows === 31, `the table of values has a row per day of the last 30, under its header (${rows})`);
+    await subscribers.getByText('Show the data').click();
+    const days = await subscribers.getByRole('table').getByRole('row').count();
+    check(days === 31, `the table of values has a row per day of the last 30, under its header (${days})`);
     check(
-        (await activity.getByRole('columnheader', { name: 'Comments' }).count()) === 1,
+        (await subscribers.getByRole('columnheader', { name: 'Subscribers' }).count()) === 1,
         'the table has a column per dataset',
     );
+    const sections = page.getByRole('region', { name: 'Published posts by section' });
+    await sections.getByText('Show the data').click();
+    check((await sections.getByRole('row', { name: /^Tutorials/ }).count()) === 1, 'the pie counts the posts by section');
 
-    const latest = page.getByRole('region', { name: 'Latest posts' });
-    await latest.getByRole('table').waitFor();
-    check(true, 'the latest posts show in the post table');
-    const next = latest.getByRole('link', { name: /next/i }).or(latest.getByRole('button', { name: /next/i }));
-    if ((await next.count()) > 0 && (await next.first().isEnabled())) {
-        await next.first().click();
-        await page.waitForURL(/latest-posts%5Bcursor%5D|latest-posts\[cursor\]/);
-        check(!new URL(page.url()).searchParams.has('cursor'), "the table's page keeps under its own name");
-    }
+    const pending = page.getByRole('region', { name: 'Pending comments' });
+    const queue = pending.getByRole('table', { name: 'Comments' });
+    await queue.waitFor();
+    check(
+        (await queue.getByRole('cell', { name: 'Pending', exact: true }).count()) === 10,
+        'the pending comments show in the moderation queue’s table',
+    );
+    await pending.getByRole('button', { name: 'Next' }).click();
+    await page.waitForURL((url) => url.search.includes('pending-comments'));
+    const query = new URL(page.url()).searchParams;
+    check(
+        !query.has('page') && query.get('pending-comments[page]') === '2',
+        `the table's page keeps under its own name (${query})`,
+    );
+
+    const meetup = page.getByRole('region', { name: 'Next meetup' });
+    const map = meetup.getByRole('link', { name: /^Open the map at / });
+    check(
+        /#map=\d+\/[\d.]+\/[\d.]+$/.test((await map.getAttribute('href')) ?? ''),
+        'the next meetup links to its place on the map',
+    );
+    check(
+        (await page.getByRole('region', { name: 'Writer fees this month' }).count()) === 1,
+        'an admin sees the writer fees',
+    );
     await audit(page, 'the dashboard');
 
     const dark = await newPage('dark');
     await logIn(dark);
-    await dark.getByRole('region', { name: 'Activity' }).locator('[data-slot=chart] svg').first().waitFor();
+    await dark.getByRole('region', { name: 'New subscribers' }).locator('[data-slot=chart] svg').first().waitFor();
+    await dark.locator('section [role=status]').first().waitFor({ state: 'detached' });
     await audit(dark, 'the dashboard in dark mode');
 
-    await page.goto(`${base}/admin?filters[status]=archived`);
-    await page.getByRole('region', { name: 'Latest posts' }).getByRole('table').waitFor();
+    // An author sees neither what the magazine pays its writers nor its subscribers.
+    const author = await newPage();
+    await logIn(author, 'author@example.com');
+    await author.getByRole('region', { name: 'Next meetup' }).waitFor();
+    await author.locator('section [role=status]').first().waitFor({ state: 'detached' });
+    check(
+        (await author.getByRole('region', { name: 'Writer fees this month' }).count()) === 0 &&
+            (await author.getByRole('region', { name: 'New subscribers' }).count()) === 0,
+        'an author sees no writer fees and no subscribers',
+    );
+
+    // The filters narrow the charts to their days, and an end before the start is an error.
+    await page.goto(`${base}/admin?filters[from]=${day(-6)}&filters[to]=${day(0)}`);
+    const week = page.getByRole('region', { name: 'New subscribers' });
+    await week.getByText('Show the data').click();
+    const weekDays = await week.getByRole('table').getByRole('row').count();
+    check(weekDays === 8, `From and To narrow the chart to their days (${weekDays})`);
+    await page.goto(`${base}/admin?filters[from]=${day(0)}&filters[to]=${day(-6)}`);
     const filters = page.getByRole('form', { name: 'Filters' });
-    const status = filters.getByRole('combobox', { name: 'Status' });
-    check((await status.getAttribute('aria-invalid')) === 'true', 'an invalid filter shows its error');
+    const to = filters.getByRole('textbox', { name: 'To' });
+    await page.getByRole('region', { name: 'New subscribers' }).waitFor();
+    check((await to.getAttribute('aria-invalid')) === 'true', 'an end before the start shows its error');
     await filters.getByRole('button', { name: 'Reset' }).click();
     await page.waitForURL(`${base}/admin`);
-    check((await status.getAttribute('aria-invalid')) !== 'true', 'Reset clears the filters and their errors');
+    check((await to.getAttribute('aria-invalid')) !== 'true', 'Reset clears the filters and their errors');
 
-    // The tags' widget counts what the list's search finds, so a search reloads it with the records.
-    await page.goto(`${base}/admin/tags`);
-    await page.locator('section [role=status]').first().waitFor({ state: 'detached' });
-    check((await page.getByText(/Named like/).count()) === 0, "the tags' widget counts every tag without a search");
-    await page.getByRole('textbox', { name: 'Search' }).fill('Rust');
-    await page.waitForURL(/search=Rust/);
-    await page.getByText('Named like “Rust”').waitFor();
-    check(true, "a search updates the tags' widget");
+    // The posts' weekly chart counts what the list shows, so the "My posts" toggle reloads it with the records.
+    await page.goto(`${base}/admin/posts`);
+    await page.getByRole('region', { name: 'Published per week' }).locator('[data-slot=chart] svg').first().waitFor();
+    const reload = page.waitForRequest(
+        (request) => request.headers()['x-inertia-partial-data']?.includes('widget:posts-per-week') ?? false,
+    );
+    await page.getByRole('switch', { name: 'My posts' }).click();
+    await page.waitForURL(/filter%5Bmine%5D|filter\[mine\]/);
+    await reload;
+    check(true, "the toggle reloads the posts' weekly chart");
 
-    check(errors.length === 0, `the browser logged no error${errors.length ? `:\n  ${errors.join('\n  ')}` : ''}`);
+    checkNoErrors(errors);
 } finally {
     await browser.close();
 }

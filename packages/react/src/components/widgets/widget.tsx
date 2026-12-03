@@ -106,6 +106,15 @@ function Poll({ prop, interval }: { prop: string; interval: number }) {
 function Loading({ widget }: { widget: Widget }) {
     const t = useTranslator();
     const label = t('widgets.loading', { heading: widget.heading ?? '' }).trim();
+    // A chart's own height, its drawing over its disclosure, so that what follows the widget doesn't move as it shows.
+    if (widget.component === 'ChartWidget') {
+        return (
+            <div role="status" aria-label={label} className="flex flex-col gap-3">
+                <Skeleton className="h-64" />
+                <Skeleton className="h-5 w-24" />
+            </div>
+        );
+    }
     return (
         <div role="status" aria-label={label} className="flex flex-col gap-2">
             <Skeleton className="h-6 w-1/3" />

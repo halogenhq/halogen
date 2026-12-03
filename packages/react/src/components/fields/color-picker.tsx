@@ -25,6 +25,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
             <FieldHeading component={component} id={id} />
             <InputGroup aria-disabled={disabled || undefined}>
                 <InputGroupAddon align="inline-start">
+                    {/* 24px, the smallest target WCAG 2.2 allows (2.5.8). */}
                     <input
                         type="color"
                         value={swatch(text)}
@@ -33,7 +34,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                         onBlur={onBlur}
                         aria-label={t('forms.fields.color.pick')}
                         aria-controls={id}
-                        className="size-5 cursor-pointer rounded-sm border-0 bg-transparent p-0 disabled:cursor-not-allowed [&::-moz-color-swatch]:rounded-sm [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-sm [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+                        className="size-6 cursor-pointer rounded-sm border-0 bg-transparent p-0 disabled:cursor-not-allowed [&::-moz-color-swatch]:rounded-sm [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-sm [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
                     />
                 </InputGroupAddon>
                 <InputGroupInput

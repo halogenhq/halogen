@@ -438,7 +438,7 @@ The repository is a Cargo workspace:
 - `crates/halogen-macros`: `#[halogen::resource]`.
 - `crates/halogen`: the panel, the builders, the handlers and middleware, and the embedded bundle in `dist/`, which is committed.
 - `packages/react`: `@halogenhq/react`, the React renderer, which builds into `crates/halogen/dist`.
-- `examples/demo`: a Laravel for Rust application that mounts the panel, used by the integration and end-to-end tests.
+- `examples/demo`: The Forge, the reference app, a software magazine whose newsroom, events and audience use every feature where the domain needs it. The feature and end-to-end tests run against it. Its [README](examples/demo/README.md) has the seeded logins, the layout and the coverage map, which a change that adds, moves or removes a feature updates.
 - `docs/roadmap`: the roadmap, the specification of each phase, and the decisions behind them.
 - `docs/spike`: the records of the spikes that settled a design, such as the typed write path.
 
@@ -450,6 +450,8 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
+
+To try a change in the browser, [serve The Forge](examples/demo/README.md#serving-the-app) after `migrate:fresh --seed`, and log in as `test@example.com`, the admin, or as the staff member of another role. Its end-to-end scenarios run on that seed in any order.
 
 Node is needed only to change `packages/react`. Rebuild the bundle and commit `crates/halogen/dist` with your change, since CI fails when they drift apart:
 
