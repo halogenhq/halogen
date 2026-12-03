@@ -42,8 +42,8 @@
 - **Record search** stays in P12.
 
 **Acceptance**
-- **Drafts:** a reload during data entry restores the draft, but never a password field (E2E).
+- **Drafts:** a reload while writing a demo post restores the draft, and a reload of the Staff form never restores the password (E2E).
 - **Instant Create:** the empty form paints before the response arrives (E2E with a throttled network).
-- **Key bindings:** a conflicting binding fails at boot.
+- **Key bindings:** the demo's `Publish` on posts and `Approve` on comments declare bindings, and a conflicting binding fails at boot.
 - **Palette:** it hides resources the user can't list.
-- **Column manager:** the layout survives a reload, and a removed column doesn't crash it.
+- **Column manager:** on the demo's posts table, the layout survives a reload, and a removed column doesn't crash it.

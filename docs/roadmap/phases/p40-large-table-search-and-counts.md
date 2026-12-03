@@ -28,6 +28,6 @@
 - **The probe semantics are unverified,** so prototype them on Postgres and SQLite first.
 
 **Acceptance**
-- **FullText:** a demo `EXPLAIN` on Postgres shows the index is used.
-- **Engine mode** (with the database engine) never returns a record outside the `query` scope (feature test).
-- **Capped:** the count query on the 1M-row bench table is bounded (P38 bench harness), and the page shows "10,000+".
+- **FullText:** a demo `EXPLAIN` on Postgres shows the index on the posts' title, excerpt and content is used.
+- **Engine mode** (with the database engine) never returns a post outside an author's `query` scope (feature test).
+- **Capped:** the count query on the 1M-row subscribers bench table is bounded (P38 bench harness), and the page shows "10,000+".

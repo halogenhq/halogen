@@ -10,7 +10,7 @@ Two research documents shape the roadmap:
 - The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defines the must-v1 set, the redo phases (R1–R4), the new phases (P22–P38), and the scope additions for P6–P21.
 - The Rust-first research (D23) is in [`docs/research/rust-first-differentiators-2026-12-02.md`](../research/rust-first-differentiators-2026-12-02.md). It amends the parity set with what Halogen's stack does better: the S5 typed-relations spike, stale-write protection and typed write events (P22), typed actions (P8), typed plugins and a schema corpus (P18), and the 1.x phases P39–P42. Decisions D24–D35 record it.
 
-Specs not yet written (P12–P16, P20, P21) must include their additions from section 5 of the parity research.
+Specs not yet written (P12–P16, P20, P21) must include their additions from section 5 of the parity research, and land their demo usage where P43's coverage map places it. P13 and P14 run before P43, which moves their demo usage there.
 
 ## Milestones
 

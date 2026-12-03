@@ -12,4 +12,4 @@
 |---|---|---|---|
 | T37.1 | Opt-in `#[halogen::resource(soft_deletes = Post::deleted_at)]` on `Column<M, Option<Timestamp>>`. Destroy sets the column, and the generated `query` excludes trashed rows unless `TrashedFilter` says with or only. `RestoreAction`, `ForceDeleteAction` and their bulk forms, under `restore`/`force_delete` policies. File upstream ask U6 for model-level soft deletes (none found in `LR`). | `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/table/filters/trashed_filter.rs`, `crates/halogen/src/actions/{restore,force_delete}.rs` | todo |
 
-**Acceptance:** delete, restore and force-delete in the demo respect their policies; trashed rows are absent by default.
+**Acceptance:** on the demo's comments, moderators delete, editors restore and admins force-delete, each under its policy; trashed comments are absent by default.
