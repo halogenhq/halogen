@@ -137,8 +137,16 @@ impl<M, V: FormValue> Select<M, V> {
     }
 
     /// Shows the options for which `disabled` holds, given each option's value as the browser sends
-    /// it, but doesn't let the user choose them, and a write may not choose them either.
+    /// it (`"true"` and `"false"` on a [`boolean`](Self::boolean) select), but doesn't let the user
+    /// choose them, and a write may not choose them either.
+    ///
+    /// # Panics
+    ///
+    /// When the options come from [`options_from`](Self::options_from), which the server only loads
+    /// for a parent's value, so that the panel fails to boot.
+    #[track_caller]
     pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        self.assert_static_options();
         self.disabled = Some(Arc::new(disabled));
         self.allow_options();
         self
@@ -177,6 +185,10 @@ impl<M, V: FormValue> Select<M, V> {
             self.option_groups.is_empty(),
             "the options of the `{name}` select are already set"
         );
+        assert!(
+            self.disabled.is_none(),
+            "the `{name}` select disables options, which `options_from` can't load"
+        );
         assert_ne!(
             parent.name(),
             name,
@@ -214,6 +226,15 @@ impl<M, V: FormValue> Select<M, V> {
     }
 
     #[track_caller]
+    fn assert_static_options(&self) {
+        assert!(
+            self.field.options_from().is_none(),
+            "the `{}` select loads its options with `options_from`, so it can't disable some",
+            self.field.name()
+        );
+    }
+
+    #[track_caller]
     fn assert_no_options(&self) {
         assert!(
             self.options.is_empty() && self.field.options_from().is_none() && !self.boolean,
@@ -246,6 +267,7 @@ impl<M, V: FormValue> Select<M, V> {
             );
             assert!(
                 self.values()
+                    .iter()
                     .chain(choices.iter().map(|option| &option.value))
                     .all(|known| *known != value),
                 "the `{name}` select has two options with the value `{value}`"
@@ -350,34 +372,36 @@ impl<M, V, R> Select<M, V, R> {
         self
     }
 
-    /// The values of the options, in groups or not.
-    fn values(&self) -> impl Iterator<Item = &String> {
-        self.options
-            .iter()
-            .chain(self.option_groups.iter().flat_map(|group| &group.options))
-            .map(|option| &option.value)
+    /// The values of the options, in groups or not, or `true` and `false`, as the browser sends them.
+    fn values(&self) -> Vec<String> {
+        match self.boolean {
+            true => vec!["true".into(), "false".into()],
+            false => self
+                .options
+                .iter()
+                .chain(self.option_groups.iter().flat_map(|group| &group.options))
+                .map(|option| option.value.clone())
+                .collect(),
+        }
     }
 
     /// The values that `disable_option_when` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
-            Some(disabled) => self.values().filter(|value| disabled(value)).cloned().collect(),
+            Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
             None => Vec::new(),
         }
     }
 
     /// Allows only the options that may be chosen: those set, or `true` and `false`, but the
-    /// disabled ones.
+    /// disabled ones. A select whose options are set to none allows no value.
     fn allow_options(&mut self) {
-        let values: Vec<String> = match self.boolean {
-            true => vec!["true".into(), "false".into()],
-            false => self.values().cloned().collect(),
-        };
-        if values.is_empty() {
-            return;
-        }
         let disabled = self.disabled_values();
-        let values = values.into_iter().filter(|value| !disabled.contains(value)).collect();
+        let values = self
+            .values()
+            .into_iter()
+            .filter(|value| !disabled.contains(value))
+            .collect();
         self.field.rules_mut().one_of_options(values, self.multiple);
     }
 
@@ -802,6 +826,32 @@ mod tests {
             .options([("rust", "Rust"), ("go", "Go")]);
         assert_eq!(errors(tags, json!(["rust", "go"])), ["The selected tags is invalid."]);
         assert!(schema(status()).get("disabledOptions").is_none());
+        // A boolean select disables `true` or `false`.
+        let closed = || {
+            Select::new(Post::PUBLISHED)
+                .boolean()
+                .disable_option_when(|value| value == "true")
+        };
+        assert_eq!(schema(closed())["disabledOptions"], json!(["true"]));
+        assert!(errors(closed(), json!(false)).is_empty());
+        assert_eq!(errors(closed(), json!(true)).len(), 1);
+    }
+
+    #[test]
+    fn a_select_without_options_allows_no_value() {
+        let none = || Select::new(STATUS).options(Vec::<(Status, &str)>::new());
+        assert!(errors(none(), Value::Null).is_empty());
+        assert_eq!(errors(none(), json!("draft")).len(), 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `city_id` select disables options, which `options_from` can't load")]
+    fn dependent_options_cant_be_disabled() {
+        let city = Column::<Option<i64>>("city_id", PhantomData);
+        let country = Column::<Option<i64>>("country_id", PhantomData);
+        let _ = Select::new(city)
+            .disable_option_when(|value| value == "1")
+            .options_from(country, |_: i64| async { Ok([(1, "Paris")]) });
     }
 
     #[test]
