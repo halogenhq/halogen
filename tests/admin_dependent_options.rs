@@ -96,22 +96,23 @@ async fn a_create_chooses_among_the_options_of_the_parent_it_writes(app: Applica
     let Categories {
         news, releases, rust, ..
     } = categories().await?;
-    let store = |title: &str, category: Value, subcategory: Value| {
+    let store = |title: &str, category: Option<i64>, subcategory: Option<i64>| {
         app.halogen()
-            .store::<PostResource>(json!({
-                "user_id": author.id,
-                "title": title,
-                "category_id": category,
-                "subcategory_id": subcategory,
-            }))
+            .store::<PostResource>(
+                FormData::new()
+                    .set(Post::user_id, author.id)
+                    .set(Post::title, title)
+                    .set(Post::category_id, category)
+                    .set(Post::subcategory_id, subcategory),
+            )
             .acting_as(&author)
     };
 
-    store("Elsewhere", json!(news.id.to_string()), json!(rust.id.to_string()))
+    store("Elsewhere", Some(news.id), Some(rust.id))
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[("subcategory_id", "The selected subcategory is invalid.")]);
-    store("Orphan", json!(null), json!(releases.id.to_string()))
+    store("Orphan", None, Some(releases.id))
         .await
         .assert_unprocessable()
         .assert_invalid(&["subcategory_id"]);
@@ -119,7 +120,7 @@ async fn a_create_chooses_among_the_options_of_the_parent_it_writes(app: Applica
         .await;
     app.assert_database_missing("posts", json!({ "title": "Orphan" })).await;
 
-    store("Released", json!(news.id.to_string()), json!(releases.id.to_string()))
+    store("Released", Some(news.id), Some(releases.id))
         .await
         .assert_redirect_contains("/edit");
     app.assert_database_has(
@@ -127,7 +128,7 @@ async fn a_create_chooses_among_the_options_of_the_parent_it_writes(app: Applica
         json!({ "title": "Released", "category_id": news.id, "subcategory_id": releases.id }),
     )
     .await;
-    store("Unsorted", json!(news.id.to_string()), json!(null))
+    store("Unsorted", Some(news.id), None)
         .await
         .assert_redirect_contains("/edit");
     app.assert_database_has(
@@ -155,9 +156,11 @@ async fn an_update_checks_the_choice_against_the_parent(app: Application) -> lar
     })
     .await?;
     let update = |category: Option<i64>, subcategory: i64| {
-        let mut input = json!({ "title": "Filed", "subcategory_id": subcategory.to_string() });
+        let mut input = FormData::new()
+            .set(Post::title, "Filed")
+            .set(Post::subcategory_id, subcategory);
         if let Some(category) = category {
-            input["category_id"] = json!(category.to_string());
+            input = input.set(Post::category_id, category);
         }
         app.halogen().update::<PostResource>(post.id, input).acting_as(&author)
     };
@@ -213,7 +216,9 @@ async fn an_update_of_the_parent_alone_checks_the_kept_choice(app: Application) 
         app.halogen()
             .update::<PostResource>(
                 post.id,
-                json!({ "title": "Filed", "category_id": category.to_string() }),
+                FormData::new()
+                    .set(Post::title, "Filed")
+                    .set(Post::category_id, category),
             )
             .acting_as(&author)
     };

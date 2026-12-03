@@ -20,12 +20,11 @@ async fn a_password_confirmation_that_differs_is_rejected_and_never_written(app:
     );
 
     let user = |confirmation: &str| {
-        json!({
-            "name": "Pat",
-            "email": "pat@example.com",
-            "password": "correct horse",
-            "password_confirmation": confirmation,
-        })
+        FormData::new()
+            .set(User::name, "Pat")
+            .set(User::email, "pat@example.com")
+            .set(User::password, "correct horse")
+            .set_virtual("password_confirmation", confirmation)
     };
     app.halogen()
         .store::<UserResource>(user("correct hoarse"))
@@ -59,7 +58,11 @@ async fn a_password_confirmation_that_differs_is_rejected_and_never_written(app:
     app.halogen()
         .update::<UserResource>(
             pat.id,
-            json!({ "name": "Pat", "email": "pat@example.com", "password": "battery staple", "password_confirmation": "nope" }),
+            FormData::new()
+                .set(User::name, "Pat")
+                .set(User::email, "pat@example.com")
+                .set(User::password, "battery staple")
+                .set_virtual("password_confirmation", "nope"),
         )
         .acting_as(&admin)
         .await
@@ -79,7 +82,11 @@ async fn unique_where_checks_only_the_rows_it_keeps_with_its_own_message(app: Ap
         .await?;
     let store = |title: &str| {
         app.halogen()
-            .store::<AnnouncementResource>(json!({ "title": title, "pinned": false }))
+            .store::<AnnouncementResource>(
+                FormData::new()
+                    .set(Announcement::title, title)
+                    .set(Announcement::pinned, false),
+            )
             .acting_as(&admin)
     };
 
@@ -93,7 +100,12 @@ async fn unique_where_checks_only_the_rows_it_keeps_with_its_own_message(app: Ap
         .await?
         .expect("the announcement exists");
     app.halogen()
-        .update::<AnnouncementResource>(closed.id, json!({ "title": "Office closed", "pinned": false }))
+        .update::<AnnouncementResource>(
+            closed.id,
+            FormData::new()
+                .set(Announcement::title, "Office closed")
+                .set(Announcement::pinned, false),
+        )
         .acting_as(&admin)
         .await
         .assert_redirect_to(format!("/admin/announcements/{}/edit", closed.id));
