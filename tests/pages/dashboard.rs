@@ -1,0 +1,381 @@
+//! The dashboard (T11.1–T11.3): the editor-in-chief's morning. Its widgets are authorized before they
+//! compute anything and load after the page, but for the overview, which comes with it; the chart of
+//! new subscribers is cached, the pending comments poll, and the filters are validated before any
+//! widget reads them.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use app::models::{Category, Comment, CommentStatus, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue};
+use halogen::testing::prelude::*;
+use halogen::widgets::{Interval, Stat, Trend};
+use laravel::db::Json;
+use laravel::model::create;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use laravel::time::{Timestamp, ToSpan, civil};
+use serde_json::{Value, json};
+
+use crate::support::staff;
+
+const WIDGETS: [&str; 6] = [
+    "audience-overview",
+    "writer-fees",
+    "new-subscribers",
+    "posts-by-category",
+    "pending-comments",
+    "next-meetup",
+];
+
+/// The panel's asset version, which a partial reload sends.
+async fn version(app: &Application, user: &User) -> String {
+    app.get("/admin")
+        .acting_as(user)
+        .await
+        .assert_inertia()
+        .page()
+        .version
+        .clone()
+}
+
+/// Reloads the dashboard at `/admin?{query}` for the props named in `props` alone, as a widget's
+/// deferred load, a poll or a forged request does.
+async fn reload(app: &Application, user: &User, query: &str, props: &str) -> TestResponse {
+    let version = version(app, user).await;
+    app.get(format!("/admin?{query}"))
+        .header("x-inertia", "true")
+        .header("x-inertia-version", version)
+        .header("x-inertia-partial-component", "Halogen/Dashboard")
+        .header("x-inertia-partial-data", props)
+        .acting_as(user)
+        .await
+}
+
+/// Counts the queries that add up the writers' fees from now on.
+fn fee_queries() -> Arc<AtomicUsize> {
+    let counts = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&counts);
+    laravel::db::listen(move |query| {
+        if query.sql.contains("\"fee\"") {
+            seen.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+    counts
+}
+
+fn widget_names(page: &AssertableHalogenPage) -> Vec<String> {
+    page.prop("dashboard.widgets")
+        .and_then(Value::as_array)
+        .expect("the dashboard lists its widgets")
+        .iter()
+        .map(|widget| widget["name"].as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+/// The sum of a chart's first dataset.
+fn total(page: &AssertableHalogenPage, widget: &str) -> f64 {
+    page.prop(&format!("widget:{widget}.datasets.0.data"))
+        .and_then(Value::as_array)
+        .expect("the chart's data")
+        .iter()
+        .filter_map(Value::as_f64)
+        .sum()
+}
+
+#[laravel::test]
+async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    Subscriber::factory().create().await?;
+
+    let response = app.get("/admin").acting_as(&admin).await;
+    let page = response.assert_ok().assert_halogen();
+    page.component("Halogen/Dashboard")
+        .equals("dashboard.title", "Dashboard")
+        .equals("dashboard.columns", json!({ "md": 2 }))
+        .equals("dashboard.widgets.0.component", "StatsOverviewWidget")
+        .equals("dashboard.widgets.0.eager", true)
+        .equals("dashboard.widgets.0.columnSpan", json!({ "default": "full" }))
+        .equals("dashboard.widgets.2.component", "ChartWidget")
+        .equals("dashboard.widgets.2.heading", "New subscribers")
+        .equals("dashboard.widgets.4.component", "TableWidget")
+        .equals("dashboard.widgets.4.pollingInterval", 30_000)
+        .equals("dashboard.widgets.5.component", "NextMeetup")
+        .equals("dashboard.filters.components.0.children.0.name", "from")
+        .equals("dashboard.filters.components.0.children.1.name", "to")
+        .equals("filterErrors", json!({}))
+        // The overview comes with the page.
+        .equals("widget:audience-overview.stats.0.label", "Subscribers")
+        .equals("widget:audience-overview.stats.0.value", 1);
+    assert_eq!(widget_names(&page), WIDGETS);
+    // Each other widget loads in a group of its own, right after the page.
+    let inertia = response.assert_inertia();
+    let deferred = &inertia.page().metadata.deferred_props;
+    assert!(!deferred.contains_key("audience-overview"));
+    for name in &WIDGETS[1..] {
+        page.missing(&format!("widget:{name}"));
+        assert_eq!(deferred[*name], [format!("widget:{name}")]);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let author = staff(Role::Author).await?;
+    for fee in [1_500_000, 2_000_000] {
+        create!(Post::factory().published() { user: &author, fee: fee }).await?;
+    }
+    let queries = fee_queries();
+
+    // Writers see no pay and no readers.
+    let page = app.get("/admin").acting_as(&author).await.assert_halogen();
+    assert_eq!(
+        widget_names(&page),
+        [
+            "audience-overview",
+            "posts-by-category",
+            "pending-comments",
+            "next-meetup"
+        ]
+    );
+    page.equals("widget:audience-overview.stats.0.label", "Pending comments");
+    // A partial reload that asks for them anyway finds nothing, and runs nothing.
+    reload(&app, &author, "", "widget:writer-fees,widget:new-subscribers")
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .missing("widget:writer-fees")
+        .missing("widget:new-subscribers");
+    assert_eq!(queries.load(Ordering::SeqCst), 0);
+
+    reload(&app, &admin, "", "widget:writer-fees")
+        .await
+        .assert_halogen()
+        .equals("widget:writer-fees.stats.0.label", "Fees (VND)")
+        .equals("widget:writer-fees.stats.0.value", 3_500_000)
+        .equals("widget:writer-fees.stats.1.value", 2_000_000);
+    assert!(queries.load(Ordering::SeqCst) > 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_widget_that_fails_is_rescued_while_the_others_load(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    create!(Post::factory().published() { user: &admin }).await?;
+    // The pending comments' table is gone.
+    laravel::db::default_connection()?.schema().drop("comments").await?;
+
+    let response = reload(&app, &admin, "", "widget:pending-comments,widget:next-meetup").await;
+    response
+        .assert_ok()
+        .assert_halogen()
+        .missing("widget:pending-comments")
+        .equals("widget:next-meetup.title", json!(null));
+    assert_eq!(
+        response.assert_inertia().page().metadata.rescued_props,
+        ["widget:pending-comments"]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_new_subscribers_chart_is_cached_for_each_user(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let moderator = staff(Role::Moderator).await?;
+    Subscriber::factory().count(2).create().await?;
+    let chart = |user| reload(&app, user, "", "widget:new-subscribers");
+
+    let page = chart(&admin).await.assert_halogen();
+    page.equals("widget:new-subscribers.type", "line")
+        .has_count("widget:new-subscribers.labels", 30);
+    assert_eq!(total(&page, "new-subscribers"), 2.0);
+
+    Subscriber::factory().create().await?;
+    // The chart is cached for ten minutes, for each user.
+    assert_eq!(total(&chart(&admin).await.assert_halogen(), "new-subscribers"), 2.0);
+    assert_eq!(total(&chart(&moderator).await.assert_halogen(), "new-subscribers"), 3.0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_filters_are_validated_before_any_widget_reads_them(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let news = create!(Category {
+        name: "News",
+        slug: "news"
+    })
+    .await?;
+    let at = |day: civil::Date| -> laravel::Result<Timestamp> { Ok(day.at(12, 0, 0, 0).in_tz("UTC")?.timestamp()) };
+    let (from, to) = (civil::date(2026, 10, 1), civil::date(2026, 10, 7));
+    for published_at in [at(civil::date(2026, 10, 3))?, at(civil::date(2026, 11, 3))?] {
+        create!(Post::factory().published() { category_id: news.id, published_at: published_at }).await?;
+        create!(Subscriber::factory() { created_at: published_at }).await?;
+    }
+    let props = "widget:new-subscribers,widget:posts-by-category,filters,filterErrors";
+
+    let page = reload(&app, &admin, &format!("filters[from]={from}&filters[to]={to}"), props)
+        .await
+        .assert_halogen();
+    page.equals("filters", json!({ "from": "2026-10-01", "to": "2026-10-07" }))
+        .equals("filterErrors", json!({}))
+        .has_count("widget:new-subscribers.labels", 7)
+        .equals("widget:new-subscribers.labels.0", "2026-10-01")
+        .equals("widget:posts-by-category.labels", json!(["News"]))
+        .equals("widget:posts-by-category.datasets.0.data", json!([1.0]));
+    assert_eq!(total(&page, "new-subscribers"), 1.0);
+
+    // Invalid filters are rejected: the form shows them with their errors, and the widgets read the
+    // defaults, every published post.
+    let page = reload(&app, &admin, "filters[from]=2026-10-07&filters[to]=2026-10-01", props)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    page.has("filterErrors.to")
+        .equals("widget:posts-by-category.datasets.0.data", json!([2.0]));
+    reload(&app, &admin, "filters[from]=someday", "filterErrors")
+        .await
+        .assert_halogen()
+        .has("filterErrors.from");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_pending_comments_page_under_their_own_name(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().published().create().await?;
+    for _ in 0..11 {
+        create!(Comment::factory().status(CommentStatus::Pending) { post: &post }).await?;
+    }
+    create!(Comment::factory().status(CommentStatus::Approved) { post: &post }).await?;
+
+    // The page's own `sort` isn't the widget's.
+    let page = reload(&app, &moderator, "sort=author_name", "widget:pending-comments")
+        .await
+        .assert_halogen();
+    page.equals("widget:pending-comments.query.sort", "created_at")
+        .equals("widget:pending-comments.query.descending", true)
+        .equals("widget:pending-comments.query.filters.tab", "pending")
+        .equals("widget:pending-comments.records.per_page", 10)
+        .equals("widget:pending-comments.records.total", 11)
+        .has_count("widget:pending-comments.records.data", 10)
+        .equals("widget:pending-comments.resource.table.recordActions", json!([]));
+
+    reload(&app, &moderator, "pending-comments[page]=2", "widget:pending-comments")
+        .await
+        .assert_halogen()
+        .has_count("widget:pending-comments.records.data", 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let next = || reload(&app, &viewer, "", "widget:next-meetup");
+
+    next().await.assert_halogen().equals(
+        "widget:next-meetup",
+        json!({ "title": null, "startsAt": null, "venue": null, "location": null }),
+    );
+
+    let place = json!({ "lat": 21.0285, "lng": 105.8542 });
+    let venue = create!(Venue::factory() { name: "The Hanoi Hub", location: Json(place.clone()) }).await?;
+    create!(Meetup::factory() { title: "Rust Hanoi", venue_id: venue.id }).await?;
+    create!(Meetup::factory() { title: "Held last month", starts_at: Timestamp::now() - (30 * 24).hours() }).await?;
+    create!(Meetup::factory() { title: "Later", starts_at: Timestamp::now() + (60 * 24).hours() }).await?;
+    next()
+        .await
+        .assert_halogen()
+        .equals("widget:next-meetup.title", "Rust Hanoi")
+        .equals("widget:next-meetup.venue", "The Hanoi Hub")
+        .equals("widget:next-meetup.location", place);
+    Ok(())
+}
+
+// CI runs this test on PostgreSQL, MySQL and SQLite, which bucket the same rows alike.
+#[laravel::test]
+async fn a_trend_buckets_rows_by_their_calendar_date_on_every_database(_app: Application) -> laravel::Result<()> {
+    for time in [
+        "2026-11-29T08:00:00Z",
+        "2026-11-30T23:59:59Z",
+        "2026-12-01T00:00:00Z",
+        "2026-12-01T12:30:00Z",
+        "2027-01-15T10:00:00Z",
+    ] {
+        let created_at: Timestamp = time.parse()?;
+        create!(Subscriber::factory() { created_at: created_at }).await?;
+    }
+    let trend = async |trend: Trend<Subscriber>| -> laravel::Result<Vec<(String, f64)>> {
+        Ok(trend
+            .await?
+            .into_iter()
+            .map(|value| (value.date, value.aggregate))
+            .collect())
+    };
+    let count = || Trend::count(Subscriber::query(), Subscriber::created_at);
+
+    let daily = count()
+        .per(Interval::Day)
+        .between(civil::date(2026, 11, 30), civil::date(2026, 12, 2));
+    assert_eq!(
+        trend(daily).await?,
+        [
+            ("2026-11-30".into(), 1.0),
+            ("2026-12-01".into(), 2.0),
+            ("2026-12-02".into(), 0.0)
+        ]
+    );
+    let monthly = count()
+        .per(Interval::Month)
+        .between(civil::date(2026, 11, 1), civil::date(2027, 1, 31));
+    assert_eq!(
+        trend(monthly).await?,
+        [
+            ("2026-11".into(), 2.0),
+            ("2026-12".into(), 2.0),
+            ("2027-01".into(), 1.0)
+        ]
+    );
+    let yearly = count()
+        .per(Interval::Year)
+        .between(civil::date(2026, 1, 1), civil::date(2027, 12, 31));
+    assert_eq!(trend(yearly).await?, [("2026".into(), 4.0), ("2027".into(), 1.0)]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_stat_adds_up_a_column_on_every_database(_app: Application) -> laravel::Result<()> {
+    for (fee, reading_time) in [(Some(1_050_000), Some(4)), (Some(200_000), Some(7)), (None, None)] {
+        create!(Post::factory() { fee: fee, reading_time: reading_time }).await?;
+    }
+
+    let value = |stat: Stat| serde_json::to_value(stat).map(|stat| stat["value"].clone());
+    assert_eq!(value(Stat::count::<Post>().await?)?, json!(3));
+    assert_eq!(value(Stat::sum(Post::fee).await?)?, json!(1_250_000));
+    assert_eq!(value(Stat::sum(Post::reading_time).await?)?, json!(11));
+    assert_eq!(value(Stat::avg(Post::reading_time).await?)?, json!(5.5));
+    assert_eq!(value(Stat::min(Post::reading_time).await?)?, json!(4));
+    assert_eq!(value(Stat::max(Post::fee).await?)?, json!(1_050_000));
+    assert_eq!(
+        value(Stat::sum(Post::fee).query(Post::query().filter(Post::id.eq(0))).await?)?,
+        Value::Null
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_overview_counts_the_readers_comments_and_meetups_ahead(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    Subscriber::factory().create().await?;
+    create!(Subscriber::factory() { status: SubscriberStatus::Unsubscribed }).await?;
+    Comment::factory().status(CommentStatus::Pending).create().await?;
+    Comment::factory().status(CommentStatus::Spam).create().await?;
+    Meetup::factory().create().await?;
+    create!(Meetup::factory() { starts_at: Timestamp::now() - (24).hours() }).await?;
+
+    let page = app.get("/admin").acting_as(&editor).await.assert_halogen();
+    page.equals("widget:audience-overview.stats.0.value", 1)
+        .has_count("widget:audience-overview.stats.0.chart", 30)
+        .equals("widget:audience-overview.stats.1.value", 1)
+        .equals("widget:audience-overview.stats.2.value", 1);
+    Ok(())
+}
