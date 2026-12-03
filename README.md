@@ -299,6 +299,7 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 | `DatePicker` | As `DateTimePicker`, which it is: `DatePicker::new(col)` is `DateTimePicker::new(col).without_time()` | As `DateTimePicker` |
 | `Hidden` | Any column a form can write | `default` |
 | `FileUpload` | A file's path, a `String`, or a list of them such as `Json<Vec<String>>`, where it takes several files, or an `Option` of one | `disk("public")`, `directory("covers")`, `visibility(FileVisibility::Private)`, `image`, `accepted_file_types(["application/pdf"])`, `max_size_kb(2048)`; on a list column, `reorderable` |
+| `RichEditor` | HTML in a `String` or `Option<String>`, or TipTap JSON in a `Json<Value>` or `Option<Json<Value>>` | `toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Italic]])`, `disable_toolbar_buttons`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
 
 Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there.
 
@@ -309,6 +310,8 @@ A `TextInput` on a number column, such as `TextInput::new(Post::views).min_value
 A relationship select's `modify_query` narrows both the options and what a write may choose, so `modify_query(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))` keeps each user to their team. `ignore_record` leaves the record being edited out, as a category can't be its own parent. `enum_options()` offers each value of an enum that derives `halogen::HasLabel` and `halogen::HasOptions`, labelled by its `#[label("..")]` or its name in sentence case, and the form writes it from its serde name.
 
 A `FileUpload` uploads each file as the user picks it, to `POST {panel}/uploads`, which validates it with the field's rules and keeps it on the default disk for a day. The form submits the upload's token, bound to the session, in the file's place, and the save copies the file to the field's disk and directory in its transaction, then deletes the upload and any file the record no longer holds once it commits. A save takes only those tokens, `null`, and the paths the record already holds: another record's path, or a forged token, is a `422`. The edit and View pages preview the files, a private disk's through signed URLs that last 30 minutes. Only the disk named `public` is public unless `visibility` says otherwise.
+
+A `RichEditor`'s content is sanitized on the server against the toolbar's tags and attributes before it is stored, whatever the browser sends, so a `<script>`, an `onerror` attribute or a `javascript:` link never reaches the database. Its images upload as a `FileUpload`'s files do: the content holds each image's path in `data-id`, the save rejects an ID that is neither an upload of the field nor an image the record already holds, and deletes the images the content no longer holds.
 
 A `Hidden` field's value comes from the browser like any other input, so a user can change it. Don't use it for what users may not choose, such as the author of a post: check that with `rules`.
 

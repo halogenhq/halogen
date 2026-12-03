@@ -1,1 +1,1 @@
-import{t as e}from"../icon-runtime.js";var t={name:`code`,size:24,node:[[`path`,{d:`m16 18 6-6-6-6`,key:`eg8j8`}],[`path`,{d:`m8 6-6 6 6 6`,key:`ppft3o`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
+import{n as e}from"../rolldown-runtime-BLXQ4ufn.js";import{t}from"../icon-runtime.js";var n=e({__iconData:()=>r,default:()=>i}),r={name:`code`,size:24,node:[[`path`,{d:`m16 18 6-6-6-6`,key:`eg8j8`}],[`path`,{d:`m8 6-6 6 6 6`,key:`ppft3o`}]]};r.node;var i=t(r);export{n,i as t};

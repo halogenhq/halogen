@@ -116,6 +116,8 @@ fn generate() -> String {
         Wizard,
         Step,
         FileUpload,
+        RichEditor,
+        RichEditorTool,
         Table,
         TableTab,
         FiltersLayout,

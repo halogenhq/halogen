@@ -386,6 +386,41 @@ impl FilePath for Option<String> {}
 impl FilePath for Json<Vec<String>> {}
 impl FilePath for Option<Json<Vec<String>>> {}
 
+/// A column type that `RichEditor` can write: HTML in a text column, or TipTap's JSON document in a
+/// `Json<Value>` column, or an `Option` of either.
+#[diagnostic::on_unimplemented(
+    message = "a rich editor can't write a column of type `{Self}`",
+    label = "this column holds neither HTML nor a JSON document",
+    note = "`RichEditor` takes a `String` column, which it writes HTML into, or a `Json<serde_json::Value>` column, which it writes TipTap's JSON document into, or an `Option` of one"
+)]
+pub trait RichContent {
+    /// Whether the column takes `null`, which an empty editor then writes.
+    const NULLABLE: bool;
+
+    /// Whether the column holds TipTap's JSON document rather than HTML.
+    const JSON: bool;
+}
+
+impl RichContent for String {
+    const NULLABLE: bool = false;
+    const JSON: bool = false;
+}
+
+impl RichContent for Option<String> {
+    const NULLABLE: bool = true;
+    const JSON: bool = false;
+}
+
+impl RichContent for Json<serde_json::Value> {
+    const NULLABLE: bool = false;
+    const JSON: bool = true;
+}
+
+impl RichContent for Option<Json<serde_json::Value>> {
+    const NULLABLE: bool = true;
+    const JSON: bool = true;
+}
+
 /// A column type that `TernaryFilter` can split three ways: a `bool` or `Option<bool>` on its value,
 /// or any other nullable column, whose "true" means "not null".
 #[diagnostic::on_unimplemented(
@@ -523,6 +558,7 @@ pub(crate) mod fixtures {
         pub const STARTS_AT: Column<civil::Time> = Column("starts_at", PhantomData);
         pub const ENDS_AT: Column<Option<civil::Time>> = Column("ends_at", PhantomData);
         pub const DETAILS: Column<Json<BTreeMap<String, String>>> = Column("details", PhantomData);
+        pub const CONTENT: Column<Option<Json<serde_json::Value>>> = Column("content", PhantomData);
     }
 }
 

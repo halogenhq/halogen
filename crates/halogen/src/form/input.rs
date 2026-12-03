@@ -229,6 +229,19 @@ impl FormValue for Json<BTreeMap<String, String>> {
     }
 }
 
+/// A JSON column of any JSON, such as a rich editor's TipTap document.
+impl FormValue for Json<Value> {
+    type Input = Json<Value>;
+
+    fn decode(value: Value) -> Option<Self::Input> {
+        Some(Json(value))
+    }
+
+    fn encode(input: Self::Input) -> Value {
+        input.0
+    }
+}
+
 /// `null` clears the column.
 impl<T: FormValue> FormValue for Option<T> {
     type Input = Option<T::Input>;

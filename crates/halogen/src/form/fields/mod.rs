@@ -9,6 +9,7 @@ pub(super) mod hidden;
 pub(super) mod key_value;
 pub(super) mod radio;
 pub(super) mod relation;
+pub(super) mod rich_editor;
 pub(super) mod select;
 pub(super) mod tags_input;
 pub(super) mod text_input;

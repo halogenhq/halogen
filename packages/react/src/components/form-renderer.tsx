@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { cn } from 'cn';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { EntryView } from '@/components/entries/entry';
 import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
@@ -82,6 +82,11 @@ type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files'>> & {
 const formColumns: Breakpoints<number> = { sm: 2 };
 
 const settled: FieldState = { hidden: false, required: false, disabled: false };
+
+// Loaded on first use, since TipTap and ProseMirror bring their weight to its chunk.
+const RichEditorField = lazy(() =>
+    import('@/components/fields/rich-editor').then((module) => ({ default: module.RichEditorField })),
+);
 
 /**
  * Renders the store's form. Each field shows its value in the store and writes it back, and the store evaluates the
@@ -356,6 +361,18 @@ function BuiltinField({
                     trackUpload={store.trackUpload}
                 />
             );
+        case 'RichEditor':
+            return (
+                <Suspense fallback={<EditorPlaceholder />}>
+                    <RichEditorField
+                        component={component}
+                        {...props}
+                        resource={files?.resource}
+                        urls={files?.urls?.[name]}
+                        trackUpload={store.trackUpload}
+                    />
+                </Suspense>
+            );
         default:
             return unreachable(component);
     }
@@ -377,6 +394,7 @@ function showsReadOnly(component: FieldComponent) {
         case 'TagsInput':
         case 'KeyValue':
         case 'FileUpload':
+        case 'RichEditor':
             return true;
         default:
             return false;
@@ -400,6 +418,11 @@ function useAutofocus(name: string | undefined) {
 function onPage<C extends FieldComponent>(component: C, operation: Operation, requiredWhen: boolean): C {
     const required = component.required || (component.requiredOn ?? []).includes(operation) || requiredWhen;
     return required === component.required ? component : { ...component, required };
+}
+
+/** Holds an editor's place while its chunk loads, as tall as the editor starts. */
+function EditorPlaceholder() {
+    return <div aria-hidden="true" className="h-56 animate-pulse rounded-lg border border-input bg-muted/40" />;
 }
 
 /** A component that no built-in renders, such as a plugin's that isn't registered. */

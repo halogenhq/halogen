@@ -1,5 +1,5 @@
-import { HttpResponseError, type FormDataConvertible } from '@inertiajs/core';
-import { http, usePage } from '@inertiajs/react';
+import type { FormDataConvertible } from '@inertiajs/core';
+import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpIcon, FileIcon, UploadIcon, XIcon } from 'lucide-react';
 import { useRef, useState, type DragEvent } from 'react';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
+import { uploadError, uploadFile } from '@/lib/upload';
 import type { FieldProps, FileUpload } from '@/types';
 
 type Props = FieldProps<FileUpload> & {
@@ -71,21 +72,15 @@ export function FileUploadField(props: Props) {
         }
         setPending((files) => [...files, { key, name: file.name, progress: 0, controller }]);
         const end = trackUpload?.();
-        const data = new FormData();
-        data.append('resource', resource ?? '');
-        data.append('field', name);
-        data.append('file', file);
         try {
-            // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-            const response = await http.getClient().request({
-                method: 'post',
-                url: `${panel.path}/uploads`,
-                data,
-                headers: { Accept: 'application/json' },
+            const token = await uploadFile({
+                panelPath: panel.path,
+                resource,
+                field: name,
+                file,
                 signal: controller.signal,
-                onUploadProgress: (event) => update(key, { progress: progressOf(event.loaded, event.total) }),
+                onProgress: (progress) => update(key, { progress }),
             });
-            const { token } = JSON.parse(response.data) as { token: string };
             uploaded.set(token, { name: file.name, preview: isImage(file) ? URL.createObjectURL(file) : undefined });
             dismiss(key);
             write(multiple ? [...latest.current, token] : [token]);
@@ -288,22 +283,6 @@ export function accepted(types: string[], image: boolean) {
     return types.map((type) => (type.includes('/') || type.startsWith('.') ? type : `.${type}`)).join(',');
 }
 
-/** The percentage of a file that has uploaded. */
-function progressOf(loaded: number, total: number | undefined) {
-    return total ? Math.round((loaded / total) * 100) : 0;
-}
-
 function isImage(file: File) {
     return file.type.startsWith('image/');
-}
-
-/** The server's message for an upload that it rejected, such as one that its rules don't take. */
-function uploadError(failure: unknown): string | undefined {
-    if (!(failure instanceof HttpResponseError)) return undefined;
-    try {
-        const body = JSON.parse(failure.response.data) as { message?: string; errors?: Record<string, string[]> };
-        return body.errors?.file?.[0] ?? body.message;
-    } catch {
-        return undefined;
-    }
 }

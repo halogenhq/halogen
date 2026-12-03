@@ -1,0 +1,31 @@
+error[E0277]: a rich editor can't write a column of type `bool`
+ --> tests/ui/rich_editor_on_a_bool_column.rs:8:45
+  |
+8 |     let _ = Form::<Post>::new().components([RichEditor::new(Post::published)]);
+  |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column holds neither HTML nor a JSON document
+  |
+  = help: the trait `RichContent` is not implemented for `bool`
+  = note: `RichEditor` takes a `String` column, which it writes HTML into, or a `Json<serde_json::Value>` column, which it writes TipTap's JSON document into, or an `Option` of one
+help: the following other types implement trait `RichContent`
+ --> src/model_column.rs
+  |
+  | impl RichContent for String {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `String`
+...
+  | impl RichContent for Option<String> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+...
+  | impl RichContent for Json<serde_json::Value> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<serde_json::value::Value>`
+...
+  | impl RichContent for Option<Json<serde_json::Value>> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx_core::types::json::Json<serde_json::value::Value>>`
+note: required by a bound in `halogen::form::RichEditor::<M, V>::new`
+ --> src/form/fields/rich_editor.rs
+  |
+  | impl<M, V> RichEditor<M, V> {
+...
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         V: RichContent,
+  |            ^^^^^^^^^^^ required by this bound in `RichEditor::<M, V>::new`
