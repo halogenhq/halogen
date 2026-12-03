@@ -1,0 +1,27 @@
+error[E0277]: a list modifier can't take a column of type `String`
+ --> tests/ui/file_upload_reorderable_on_a_scalar_column.rs:8:74
+  |
+8 |     let _ = Form::<Post>::new().components([FileUpload::new(Post::cover).reorderable()]);
+  |                                                                          ^^^^^^^^^^^ this column isn't a list
+  |
+  = help: the trait `List` is not implemented for `String`
+  = note: `Select::multiple`, `CheckboxList::new`, `FileUpload::reorderable`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value
+help: the following other types implement trait `List`
+ --> src/form/input.rs
+  |
+  | impl<T: FormValue> List for Vec<T> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<T>`
+  | impl<T: FormValue> List for Json<Vec<T>> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<T>>`
+  | impl<T: List> List for Option<T> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+  = note: required for `Option<String>` to implement `List`
+note: required by a bound in `halogen::form::FileUpload::<M, V>::reorderable`
+ --> src/form/fields/file_upload.rs
+  |
+  | impl<M, V> FileUpload<M, V> {
+...
+  |     pub fn reorderable(mut self) -> Self
+  |     where
+  |         V: List,
+  |            ^^^^ required by this bound in `FileUpload::<M, V>::reorderable`

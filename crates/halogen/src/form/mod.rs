@@ -14,6 +14,8 @@ pub use fields::checkbox::Checkbox;
 pub use fields::checkbox_list::CheckboxList;
 pub use fields::color_picker::ColorPicker;
 pub use fields::date_time_picker::{DatePicker, DateTimePicker};
+pub(crate) use fields::file_upload::{FileRules, FileStorage, file_urls, keep_upload};
+pub use fields::file_upload::{FileUpload, FileVisibility, StoredFiles};
 pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
 pub use fields::radio::Radio;

@@ -372,19 +372,19 @@ impl<T: Numeric> Numeric for Option<T> {
     type Number = T::Number;
 }
 
-/// A column type that `ImageColumn` can show: an image's URL, a JSON array of them, or an `Option`
-/// of either.
+/// A column type that holds a file's path or URL, a JSON array of them, or an `Option` of either:
+/// what `FileUpload` writes and `ImageColumn` shows.
 #[diagnostic::on_unimplemented(
-    message = "an image column can't show a column of type `{Self}`",
-    label = "this column doesn't hold image URLs",
-    note = "`ImageColumn` takes a `String` or `Json<Vec<String>>` column of URLs, or an `Option` of one"
+    message = "a file component can't take a column of type `{Self}`",
+    label = "this column doesn't hold file paths",
+    note = "`FileUpload` and `ImageColumn` take a `String` or `Json<Vec<String>>` column of paths or URLs, or an `Option` of one"
 )]
-pub trait ImageUrl {}
+pub trait FilePath {}
 
-impl ImageUrl for String {}
-impl ImageUrl for Option<String> {}
-impl ImageUrl for Json<Vec<String>> {}
-impl ImageUrl for Option<Json<Vec<String>>> {}
+impl FilePath for String {}
+impl FilePath for Option<String> {}
+impl FilePath for Json<Vec<String>> {}
+impl FilePath for Option<Json<Vec<String>>> {}
 
 /// A column type that `TernaryFilter` can split three ways: a `bool` or `Option<bool>` on its value,
 /// or any other nullable column, whose "true" means "not null".

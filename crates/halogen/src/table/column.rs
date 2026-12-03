@@ -4,6 +4,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::form::FileStorage;
 use crate::model_column::{RelationKey, RelationSource, RelationValue, label_for};
 use crate::resource::BoxAbility;
 use crate::schema::{self, Alignment, Breakpoint};
@@ -31,6 +32,8 @@ pub struct Column {
     sort_columns: Vec<&'static str>,
     /// The model column whose value shows below the column's own.
     description: Option<&'static str>,
+    /// Where the files whose paths the column holds are, which the list shows by their URLs.
+    storage: Option<FileStorage>,
 }
 
 /// Where a column's value comes from.
@@ -82,6 +85,7 @@ impl Column {
             visible_when: None,
             sort_columns: Vec::new(),
             description: None,
+            storage: None,
         }
     }
 
@@ -238,6 +242,14 @@ impl Column {
 
     pub(crate) fn set_description(&mut self, column: &'static str) {
         self.description = Some(column);
+    }
+
+    pub(crate) fn storage(&self) -> Option<&FileStorage> {
+        self.storage.as_ref()
+    }
+
+    pub(crate) fn storage_mut(&mut self) -> &mut FileStorage {
+        self.storage.get_or_insert_default()
     }
 
     pub(crate) fn set_hidden(&mut self) {

@@ -8,20 +8,29 @@ import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore, type FormEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { recordKey, recordUrl } from '@/lib/record';
-import { isBuiltin, isLayout, type AnyComponent, type OptionLabels, type Resource, type ResourceRecord } from '@/types';
+import {
+    isBuiltin,
+    isLayout,
+    type AnyComponent,
+    type FileUrls,
+    type OptionLabels,
+    type Resource,
+    type ResourceRecord,
+} from '@/types';
 
-type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: OptionLabels };
+type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: OptionLabels; fileUrls?: FileUrls };
 
 /** The name of the submit button that creates the record and returns to a blank create form. */
 const ANOTHER = 'another';
 
 /**
- * The create form, or with a `record`, the edit form, which submits the form store's values as JSON. An edit that
+ * The create form, or with a `record`, the edit form, which submits the form store's values as JSON, once its file
+ * fields have uploaded their files. An edit that
  * another save overtook asks which values to keep where both changed a field, in a dialog that renders in a portal
  * outside the form element. A form with a wizard shows its buttons in the wizard, and its submit buttons on the last
  * step only.
  */
-export function ResourceForm({ resource, record, optionLabels }: Props) {
+export function ResourceForm({ resource, record, optionLabels, fileUrls }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
@@ -33,11 +42,11 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
 
     const submit = (
         <>
-            <Button type="submit" disabled={store.processing}>
+            <Button type="submit" disabled={store.processing || store.uploading}>
                 {t(record ? 'resources.form.save' : 'resources.form.create')}
             </Button>
             {!record && resource.table.createAnother && (
-                <Button type="submit" name={ANOTHER} variant="outline" disabled={store.processing}>
+                <Button type="submit" name={ANOTHER} variant="outline" disabled={store.processing || store.uploading}>
                     {t('resources.form.create_another')}
                 </Button>
             )}
@@ -72,6 +81,7 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
                         optionLabels={optionLabels}
                         columns={resource.form.columns}
                         recordKey={record ? recordKey(resource, record) : undefined}
+                        files={{ resource: resource.slug, urls: fileUrls }}
                     />
                 </WizardActions>
                 {!hasWizard(resource.form.components) && (

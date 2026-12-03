@@ -1,12 +1,13 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::TextEntry;
 use halogen::form::{
-    Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
-    Toggle, field,
+    Breakpoints, Checkbox, DateTimePicker, FileUpload, Form, Grid, Hidden, Operation, Radio, Section, Select,
+    TextInput, Textarea, Toggle, field,
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
-    Breakpoint, FilterValue, FiltersLayout, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn,
+    Breakpoint, FilterValue, FiltersLayout, IconColumn, ImageColumn, QueryFilter, SelectFilter, Table, TernaryFilter,
+    TextColumn,
 };
 use halogen::{Color, Icon};
 use laravel::db::Builder;
@@ -159,17 +160,26 @@ impl PostResource {
             .label("Words")
             .hidden_on(Operation::Create),
         ))
-        .components((Grid::new()
-            .columns(Breakpoints {
-                md: Some(2),
-                ..Breakpoints::default()
-            })
-            .schema((
-                Select::relationship(Post::category_id, Category::name).label("Category"),
-                Select::new(Post::subcategory_id)
-                    .label("Subcategory")
-                    .options_from(Post::category_id, subcategories),
-            )),))
+        .components((
+            Grid::new()
+                .columns(Breakpoints {
+                    md: Some(2),
+                    ..Breakpoints::default()
+                })
+                .schema((
+                    Select::relationship(Post::category_id, Category::name).label("Category"),
+                    Select::new(Post::subcategory_id)
+                        .label("Subcategory")
+                        .options_from(Post::category_id, subcategories),
+                )),
+            // The `local` disk is private: the previews use signed URLs that expire.
+            FileUpload::new(Post::cover)
+                .image()
+                .disk("local")
+                .directory("covers")
+                .max_size_kb(2_048)
+                .column_span_full(),
+        ))
     }
 
     /// The policy sees a post as it was before the write, so it can't stop a user from writing
@@ -214,6 +224,7 @@ impl PostResource {
                     .sortable()
                     .searchable(),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),
+                ImageColumn::new(Post::cover).alt("Cover").disk("local").size(32),
             ))
             .filters((
                 TernaryFilter::new(Post::published),

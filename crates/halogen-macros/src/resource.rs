@@ -850,7 +850,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 }
                 let per_page = table.per_page(query.per_page);
                 // The framework serializes the paginator, around the projected records.
-                let (records, (can, record_urls, record_actions, bulk_actions)) = match table.pagination_mode() {
+                let (mut records, (can, record_urls, record_actions, bulk_actions)) = match table.pagination_mode() {
                     ::halogen::table::PaginationMode::Default => {
                         let page = numbered_page(&builder, per_page, query.page).await?;
                         let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
@@ -870,6 +870,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
                     }
                 };
+                let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                ::halogen::table::resolve_image_urls(table, &mut records, route_key, &can).await?;
                 ::core::result::Result::Ok(::halogen::IndexRecords {
                     records,
                     can,
@@ -1173,6 +1175,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::core::option::Option::None => ::laravel::db::default_connection()?,
                 };
                 connection.transaction(async |_| write().await).await
+            }
+
+            /// Settles the files that a save stored: once its transaction commits, when it `saved`,
+            /// deletes the uploads and the files the record no longer holds, or else deletes the
+            /// files it stored.
+            async fn settle(files: ::halogen::form::StoredFiles, saved: bool) -> ::laravel::Result<()> {
+                if saved {
+                    ::laravel::db::after_commit(move || files.commit()).await
+                } else {
+                    files.discard().await;
+                    ::core::result::Result::Ok(())
+                }
             }
 
             /// The record of the edit or View page: the record, projected, with its version and the
@@ -1586,6 +1600,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::std::boxed::Box::pin(self.form.schema_for(user))
                 }
 
+                fn form_fields(&self) -> ::std::vec::Vec<&::halogen::form::Field> {
+                    self.form.fields().collect()
+                }
+
                 fn table_actions_for<'a>(
                     &'a self,
                     user: &'a #user,
@@ -1775,8 +1793,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         #authorize_create
-                        transaction(#store_transactions, async || {
-                            let #links_mut form = validate(
+                        let mut files = ::halogen::form::StoredFiles::default();
+                        let saved = transaction(#store_transactions, async || {
+                            let mut form = validate(
                                 &self.form,
                                 ::halogen::form::Operation::Create,
                                 user,
@@ -1785,6 +1804,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 related,
                             )
                             .await?;
+                            files = form
+                                .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None)
+                                .await?;
                             #take_links
                             #before_create
                             let record = create_record(form, scope).await?;
@@ -1803,7 +1825,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             #after_create
                             saved(user, &record, scope).await
                         })
-                        .await
+                        .await;
+                        settle(files, saved.is_ok()).await?;
+                        saved
                     })
                 }
 
@@ -1820,9 +1844,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let scope = self.current_scope();
                         let mut record = find(user, key, scope).await?;
                         allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                        transaction(#update_transactions, async || {
+                        let mut files = ::halogen::form::StoredFiles::default();
+                        let updated = transaction(#update_transactions, async || {
                             #check_version
-                            let #links_mut form = validate(
+                            let mut form = validate(
                                 &self.form,
                                 ::halogen::form::Operation::Edit,
                                 user,
@@ -1831,6 +1856,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 related,
                             )
                             .await?;
+                            let stored = to_json(&record)?;
+                            files = form
+                                .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored))
+                                .await?;
                             #take_links
                             #before_save
                             // Called as a function, so that a struct that isn't a model stays one error.
@@ -1853,7 +1882,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             #after_save
                             ::core::result::Result::Ok(::halogen::Update::Saved(saved(user, &record, scope).await?))
                         })
-                        .await
+                        .await;
+                        settle(files, updated.is_ok()).await?;
+                        updated
                     })
                 }
 

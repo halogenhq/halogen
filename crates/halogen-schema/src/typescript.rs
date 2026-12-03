@@ -106,6 +106,7 @@ fn generate() -> String {
         Tab,
         Wizard,
         Step,
+        FileUpload,
         Table,
         TableTab,
         FiltersLayout,
