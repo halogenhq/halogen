@@ -1,0 +1,499 @@
+//! The posts table: its columns and their formats, its search, its sorts and its filters.
+
+use app::admin::resources::PostResource;
+use app::models::{Category, Comment, Post, Stage, User};
+use halogen::table::EMPTY_OPTION;
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+
+use crate::support::pending_comment;
+
+/// The posts table's column named `name`, with its props.
+fn column<'a>(page: &'a AssertableHalogenPage, name: &str) -> Option<&'a Value> {
+    page.prop("resource.table.columns")
+        .and_then(Value::as_array)
+        .expect("the table's columns")
+        .iter()
+        .find(|column| column["name"] == name)
+}
+
+/// The posts table's filter named `name`, with its props.
+fn filter<'a>(page: &'a AssertableHalogenPage, name: &str) -> &'a Value {
+    page.prop("resource.table.filters")
+        .and_then(Value::as_array)
+        .expect("the table's filters")
+        .iter()
+        .find(|filter| filter["name"] == name)
+        .unwrap_or_else(|| panic!("the posts table has no `{name}` filter"))
+}
+
+/// The titles of the listed posts, in order.
+fn titles(page: &AssertableHalogenPage) -> Vec<String> {
+    page.prop("records.data")
+        .and_then(Value::as_array)
+        .expect("the listed records")
+        .iter()
+        .map(|record| record["title"].as_str().expect("a title").to_owned())
+        .collect()
+}
+
+async fn index(app: &Application, user: &User) -> AssertableHalogenPage {
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(user)
+        .await
+        .assert_halogen()
+}
+
+#[laravel::test]
+async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    create!(Post::factory() { user: &editor, stage: Stage::InReview, excerpt: "The teaser" }).await?;
+
+    let index = index(&app, &editor).await;
+    index
+        .assert_table_column_exists("stage")
+        .equals("records.data.0.stage", "in_review")
+        .equals("records.data.0.excerpt", "The teaser");
+    let title = column(&index, "title").expect("the title column");
+    assert_eq!(title["description"], "excerpt");
+    let stage = column(&index, "stage").expect("the stage column");
+    assert_eq!(stage["badge"], true);
+    assert_eq!(
+        stage["labels"],
+        json!([
+            { "value": "pitch", "label": "Pitch" },
+            { "value": "draft", "label": "Draft" },
+            { "value": "in_review", "label": "In review" },
+            { "value": "ready", "label": "Ready" },
+        ])
+    );
+    assert_eq!(
+        stage["colors"],
+        json!([
+            { "value": "pitch", "color": "gray" },
+            { "value": "in_review", "color": "warning" },
+            { "value": "ready", "color": "success" },
+        ])
+    );
+    let reading_time = column(&index, "reading_time").expect("the reading time column");
+    assert_eq!(
+        (&reading_time["numeric"], &reading_time["suffix"]),
+        (&json!({ "decimalPlaces": 0 }), &json!(" min"))
+    );
+    assert_eq!(
+        (&reading_time["alignment"], &reading_time["visibleFrom"]),
+        (&json!("end"), &json!("md"))
+    );
+    assert_eq!(
+        (&reading_time["toggleable"], &reading_time["toggledHiddenByDefault"]),
+        (&json!(true), &json!(true))
+    );
+    let published = column(&index, "published").expect("the published column");
+    assert_eq!(
+        (&published["boolean"], &published["alignment"]),
+        (&json!(true), &json!("center"))
+    );
+    assert_eq!(column(&index, "published_at").expect("a column")["format"], "dateTime");
+    assert_eq!(column(&index, "expires_on").expect("a column")["format"], "date");
+    let cover = column(&index, "cover").expect("the cover column");
+    assert_eq!((&cover["alt"], &cover["size"]), (&json!("Cover"), &json!(32)));
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app: Application) -> laravel::Result<()> {
+    let editor = create!(User::factory() { name: "Ann Editor" }).await?;
+    let news = Category::create().name("News").slug("news").await?;
+    let filed = create!(Post::factory() { user: &editor, title: "Filed", category_id: news.id }).await?;
+    pending_comment(&filed).await?;
+    pending_comment(&filed).await?;
+    create!(Post::factory() { user: &editor, title: "Unfiled" }).await?;
+
+    let index = app
+        .halogen()
+        .sort("title")
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    index
+        .equals("records.data.0.user__name", "Ann Editor")
+        .equals("records.data.0.category__name", "News")
+        .equals("records.data.0.comments_count", 2)
+        .equals("records.data.1.comments_count", 0)
+        .equals("records.data.1.category__name", json!(null))
+        .missing("records.data.0.user")
+        .missing("records.data.0.user_id");
+    let author = column(&index, "user__name").expect("the author column");
+    assert_eq!(
+        (&author["label"], &author["sortable"], &author["searchable"]),
+        (&json!("Author"), &json!(true), &json!(true))
+    );
+    let category = column(&index, "category__name").expect("the category column");
+    assert_eq!(category["placeholder"], "Uncategorized");
+    let comments = column(&index, "comments_count").expect("the comment count column");
+    assert_eq!(
+        (&comments["label"], &comments["sortable"], &comments["alignment"]),
+        (&json!("Comments"), &json!(false), &json!("end"))
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let editor = User::factory().create().await?;
+    let paid = create!(Post::factory() { user: &editor, title: "Paid", fee: 1_500_000 }).await?;
+    create!(Post::factory() { user: &editor, title: "Unpaid" }).await?;
+
+    let editors = index(&app, &editor).await;
+    assert!(column(&editors, "fee").is_none(), "the schema has no fee column");
+    editors.has("records.data.0.title").missing("records.data.0.fee");
+
+    let admins = app
+        .halogen()
+        .sort("title")
+        .index::<PostResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen();
+    let fee = column(&admins, "fee").expect("the fee column");
+    assert_eq!(
+        (&fee["numeric"]["currency"], &fee["default"]),
+        (&json!("VND"), &json!(0))
+    );
+    admins
+        .assert_can_see_table_records([paid.id])
+        .equals("records.data.0.fee", 1_500_000)
+        .equals("records.data.1.fee", json!(null));
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_word_of_the_search_matches_one_of_the_searchable_columns(app: Application) -> laravel::Result<()> {
+    let editor = create!(User::factory() { name: "Eve Editor", email: "eve@example.test" }).await?;
+    let rusty = create!(User::factory() { name: "Rusty Quill", email: "rusty@example.test" }).await?;
+    let notes = create!(Post::factory() { user: &editor, title: "Release notes for Rust" }).await?;
+    let by_rusty = create!(Post::factory() { user: &rusty, title: "Release party" }).await?;
+    let tips = create!(Post::factory() { user: &editor, title: "Rust tips" }).await?;
+    let party = create!(Post::factory() { user: &editor, title: "Launch party" }).await?;
+
+    app.halogen()
+        .search("rust   release")
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("resource.table.searchable", true)
+        .assert_count_table_records(2)
+        .assert_can_see_table_records([notes.id, by_rusty.id])
+        .assert_can_not_see_table_records([tips.id, party.id]);
+    app.halogen()
+        .search(r#""party" launch"#)
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([party.id]);
+
+    // A quoted phrase is searched as a whole.
+    let train = create!(Post::factory() { user: &editor, title: "The rust release train" }).await?;
+    app.halogen()
+        .search(r#""rust release""#)
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([train.id])
+        .assert_can_not_see_table_records([notes.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let first = create!(Post::factory() { user: &editor, title: "First post" }).await?;
+    let second = create!(Post::factory() { user: &editor, title: "Second post" }).await?;
+
+    app.halogen()
+        .search(&second.id.to_string())
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([second.id]);
+    app.halogen()
+        .search("first-post")
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([first.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> laravel::Result<()> {
+    let editor = create!(User::factory() { name: "Eve Editor", email: "eve@example.test" }).await?;
+    for (name, title) in [
+        ("Carol Quillfeather", "By Carol"),
+        ("Alice", "By Alice"),
+        ("Bob", "By Bob"),
+    ] {
+        let author = create!(User::factory() { name: name }).await?;
+        create!(Post::factory() { user: &author, title: title }).await?;
+    }
+
+    let page = |sort: &str| app.halogen().sort(sort).index::<PostResource>().acting_as(&editor);
+    assert_eq!(
+        titles(&page("user__name").await.assert_halogen()),
+        ["By Alice", "By Bob", "By Carol"]
+    );
+    assert_eq!(
+        titles(&page("-user__name").await.assert_halogen()),
+        ["By Carol", "By Bob", "By Alice"]
+    );
+    let found = app
+        .halogen()
+        .search("quillfeather")
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    assert_eq!(titles(&found), ["By Carol"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_filters_sit_above_the_list(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+
+    let index = index(&app, &editor).await;
+    index
+        .equals("resource.table.filtersLayout", "aboveContent")
+        .assert_table_filter_exists("published")
+        .assert_table_filter_exists("mine");
+    assert_eq!(
+        filter(&index, "cover"),
+        &json!({
+            "component": "TernaryFilter",
+            "name": "cover",
+            "label": "Cover",
+            "placeholder": "With or without a cover",
+            "trueLabel": "With a cover",
+            "falseLabel": "Without a cover",
+        })
+    );
+    let stage = filter(&index, "stage");
+    assert_eq!(
+        (&stage["multiple"], &stage["placeholder"]),
+        (&json!(true), &json!("Any stage"))
+    );
+    assert_eq!(
+        filter(&index, "mine"),
+        &json!({ "component": "QueryFilter", "name": "mine", "label": "My posts", "toggle": true })
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_cover_filter_keeps_the_posts_with_or_without_one(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let covered = create!(Post::factory() { user: &editor, cover: "covers/a.jpg", cover_licensed: true }).await?;
+    let bare = create!(Post::factory() { user: &editor }).await?;
+
+    for (value, shown, hidden) in [(1, covered.id, bare.id), (0, bare.id, covered.id)] {
+        app.halogen()
+            .filter("cover", value)
+            .index::<PostResource>()
+            .acting_as(&editor)
+            .await
+            .assert_halogen()
+            .assert_can_see_table_records([shown])
+            .assert_can_not_see_table_records([hidden]);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_mine_toggle_keeps_the_users_own_posts(app: Application) -> laravel::Result<()> {
+    let ann = User::factory().create().await?;
+    let bob = User::factory().create().await?;
+    let anns = create!(Post::factory() { user: &ann }).await?;
+    let bobs = create!(Post::factory() { user: &bob }).await?;
+
+    index(&app, &ann).await.assert_can_see_table_records([anns.id, bobs.id]);
+    app.halogen()
+        .filter("mine", 1)
+        .index::<PostResource>()
+        .acting_as(&ann)
+        .await
+        .assert_halogen()
+        .equals("query.filters.mine", "1")
+        .assert_can_see_table_records([anns.id])
+        .assert_can_not_see_table_records([bobs.id]);
+    // Off, the toggle doesn't filter.
+    app.halogen()
+        .filter("mine", 0)
+        .index::<PostResource>()
+        .acting_as(&ann)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([anns.id, bobs.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let pitch = create!(Post::factory() { user: &editor, stage: Stage::Pitch }).await?;
+    let ready = create!(Post::factory() { user: &editor, stage: Stage::Ready }).await?;
+    let review = create!(Post::factory() { user: &editor, stage: Stage::InReview }).await?;
+
+    app.halogen()
+        .query([
+            ("filter[stage][]", "pitch"),
+            ("filter[stage][]", "ready"),
+            ("filter[stage][]", "unknown"),
+        ])
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("query.filters.stage", json!(["pitch", "ready", "unknown"]))
+        .assert_can_see_table_records([pitch.id, ready.id])
+        .assert_can_not_see_table_records([review.id]);
+    app.halogen()
+        .filter("stage", "in_review")
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([review.id])
+        .assert_can_not_see_table_records([pitch.id, ready.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_author_filter_constrains_through_the_relation(app: Application) -> laravel::Result<()> {
+    let ann = User::factory().create().await?;
+    let bob = User::factory().create().await?;
+    let cat = User::factory().create().await?;
+    let anns = create!(Post::factory() { user: &ann }).await?;
+    let bobs = create!(Post::factory() { user: &bob }).await?;
+    let cats = create!(Post::factory() { user: &cat }).await?;
+
+    // The filter is named after `Post::user`, and keeps the posts whose author is one of the keys.
+    let page = app
+        .halogen()
+        .query([
+            ("filter[user][]", ann.id.to_string()),
+            ("filter[user][]", bob.id.to_string()),
+        ])
+        .index::<PostResource>()
+        .acting_as(&ann)
+        .await
+        .assert_halogen();
+    page.assert_can_see_table_records([anns.id, bobs.id])
+        .assert_can_not_see_table_records([cats.id]);
+    let author = filter(&page, "user");
+    assert_eq!(author["component"], "SelectFilter");
+    assert_eq!(author["label"], "Author");
+    assert_eq!(
+        author["relationship"],
+        json!({ "name": "user", "titleAttribute": "name" })
+    );
+
+    // A key that isn't one of the related model's is ignored, and the foreign key is no filter.
+    app.halogen()
+        .query([
+            ("filter[user][]", "x".to_owned()),
+            ("filter[user][]", cat.id.to_string()),
+        ])
+        .index::<PostResource>()
+        .acting_as(&ann)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([cats.id])
+        .assert_can_not_see_table_records([anns.id, bobs.id]);
+    app.halogen()
+        .filter("user_id", ann.id)
+        .index::<PostResource>()
+        .acting_as(&ann)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([anns.id, bobs.id, cats.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let news = Category::create().name("News").slug("news").await?;
+    let opinion = Category::create().name("Opinion").slug("opinion").await?;
+    let filed = create!(Post::factory() { user: &editor, category_id: news.id }).await?;
+    let argued = create!(Post::factory() { user: &editor, category_id: opinion.id }).await?;
+    let loose = create!(Post::factory() { user: &editor }).await?;
+
+    let index = index(&app, &editor).await;
+    let category = filter(&index, "category");
+    assert_eq!(
+        (
+            &category["preload"],
+            &category["emptyOption"],
+            &category["emptyOptionLabel"]
+        ),
+        (&json!(true), &json!(true), &json!("Uncategorized"))
+    );
+    assert_eq!(
+        category["options"],
+        json!({ news.id.to_string(): "News", opinion.id.to_string(): "Opinion" })
+    );
+    app.halogen()
+        .filter("category", news.id)
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([filed.id])
+        .assert_can_not_see_table_records([argued.id, loose.id]);
+    app.halogen()
+        .filter("category", EMPTY_OPTION)
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([loose.id])
+        .assert_can_not_see_table_records([filed.id, argued.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_moderators_author_filter_offers_no_one(app: Application) -> laravel::Result<()> {
+    let moderator = User::factory().moderator().create().await?;
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &editor }).await?;
+    Comment::create()
+        .post_id(post.id)
+        .author_name("Reader")
+        .author_email("reader@example.com")
+        .body("Hi")
+        .await?;
+
+    let index = index(&app, &moderator).await;
+    index.assert_can_see_table_records([post.id]);
+    assert!(
+        filter(&index, "user")
+            .get("options")
+            .is_none_or(|options| options == &json!({})),
+        "moderators have no staff list"
+    );
+    Ok(())
+}
