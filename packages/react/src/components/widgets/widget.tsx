@@ -1,0 +1,142 @@
+import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
+import { cn } from 'cn';
+import { lazy, type ReactNode, Suspense } from 'react';
+import * as grid from '@/components/fields/grid';
+import { HostComponent } from '@/components/host-component';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
+import { TableWidget } from '@/components/widgets/table';
+import { useTranslator } from '@/lib/i18n';
+import type { Breakpoints, Chart, RelationManagerTable, StatsOverview, Widget } from '@/types';
+
+// Loaded on first use, since Recharts brings its weight to its chunk.
+const ChartWidget = lazy(() =>
+    import('@/components/widgets/chart').then((module) => ({ default: module.ChartWidget })),
+);
+
+/** The page prop that holds the data of the widget named `name`. */
+export function widgetProp(name: string) {
+    return `widget:${name}`;
+}
+
+/** The dashboard's grid, two columns from `md` up, unless it sets its own. */
+const defaultColumns: Breakpoints<number> = { md: 2 };
+
+/**
+ * The widgets of a page in a grid of `columns`, each spanning its `columnSpan`. Each widget's data is a prop of the
+ * page that loads right after it, in a group of its own, unless the widget is eager: a skeleton holds its place until
+ * then, and a widget that failed to load says so and offers to load it again, while the others show.
+ */
+export function Widgets({ widgets, columns = defaultColumns }: { widgets: Widget[]; columns?: Breakpoints<number> }) {
+    if (widgets.length === 0) return null;
+    const tracks = grid.gridColumns(columns);
+    return (
+        <grid.GridLayout columns={tracks} className="gap-4">
+            {widgets.map((widget) => {
+                const span = grid.gridItem(tracks, widget, 1);
+                return (
+                    <div key={widget.name} className={cn('min-w-0', span.className)} style={span.style}>
+                        <WidgetCard widget={widget} />
+                    </div>
+                );
+            })}
+        </grid.GridLayout>
+    );
+}
+
+function WidgetCard({ widget }: { widget: Widget }) {
+    const prop = widgetProp(widget.name);
+    // A stats overview is a row of cards of its own, without one around them.
+    const framed = widget.component !== 'StatsOverviewWidget';
+    const body = (
+        <>
+            {widget.pollingInterval != null && <Poll prop={prop} interval={widget.pollingInterval} />}
+            <Deferred data={prop} fallback={<Loading widget={widget} />} rescue={<Failed prop={prop} />}>
+                <Content widget={widget} prop={prop} />
+            </Deferred>
+        </>
+    );
+    if (!framed) {
+        return (
+            <section aria-label={widget.heading ?? undefined} className="flex flex-col gap-3">
+                {widget.heading && (
+                    <div>
+                        <h2 className="font-medium">{widget.heading}</h2>
+                        {widget.description && <p className="text-sm text-muted-foreground">{widget.description}</p>}
+                    </div>
+                )}
+                {body}
+            </section>
+        );
+    }
+    return (
+        <section aria-label={widget.heading ?? undefined} className="h-full">
+            <Card className="h-full">
+                {widget.heading && (
+                    <CardHeader>
+                        <CardTitle>
+                            <h2>{widget.heading}</h2>
+                        </CardTitle>
+                        {widget.description && <CardDescription>{widget.description}</CardDescription>}
+                    </CardHeader>
+                )}
+                <CardContent>{body}</CardContent>
+            </Card>
+        </section>
+    );
+}
+
+/** Reloads the widget's data every `interval` milliseconds, and nothing else of the page. */
+function Poll({ prop, interval }: { prop: string; interval: number }) {
+    usePoll(interval, { only: [prop] });
+    return null;
+}
+
+function Loading({ widget }: { widget: Widget }) {
+    const t = useTranslator();
+    const label = t('widgets.loading', { heading: widget.heading ?? '' }).trim();
+    return (
+        <div role="status" aria-label={label} className="flex flex-col gap-2">
+            <Skeleton className="h-6 w-1/3" />
+            <Skeleton className={widget.component === 'StatsOverviewWidget' ? 'h-20' : 'h-48'} />
+        </div>
+    );
+}
+
+function Failed({ prop }: { prop: string }) {
+    const t = useTranslator();
+    return (
+        <div role="alert" className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
+            {t('widgets.failed')}
+            <Button variant="outline" size="sm" onClick={() => router.reload({ only: [prop] })}>
+                {t('widgets.retry')}
+            </Button>
+        </div>
+    );
+}
+
+function Content({ widget, prop }: { widget: Widget; prop: string }): ReactNode {
+    const data = usePage().props[prop];
+    switch (widget.component) {
+        case 'StatsOverviewWidget':
+            return <StatsOverviewWidget data={data as StatsOverview} />;
+        case 'ChartWidget':
+            return (
+                <Suspense fallback={<Loading widget={widget} />}>
+                    <ChartWidget data={data as Chart} heading={widget.heading} />
+                </Suspense>
+            );
+        case 'TableWidget':
+            return <TableWidget data={data as RelationManagerTable} name={widget.name} prop={prop} />;
+        default:
+            return (
+                <HostComponent
+                    name={widget.component}
+                    props={{ widget, data }}
+                    fallback={<Loading widget={widget} />}
+                />
+            );
+    }
+}

@@ -1,6 +1,7 @@
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { ResourceForm } from '@/components/resource-form';
+import { Widgets } from '@/components/widgets/widget';
 import { translator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
 import type {
@@ -13,6 +14,7 @@ import type {
     Resource,
     ResourceRecord,
     SharedData,
+    Widget,
 } from '@/types';
 
 type Props = {
@@ -28,11 +30,24 @@ type Props = {
     actionStates: Record<string, RecordActionState>;
     /** The tabs of the record's relation managers, under the form. */
     relationManagers: RelationManagerTab[];
+    /** The widgets above and below the form, which read the record's key. */
+    headerWidgets: Widget[];
+    footerWidgets: Widget[];
 };
 
-export default function Edit({ resource, record, optionLabels, fileUrls, entryUrls, relationManagers }: Props) {
+export default function Edit({
+    resource,
+    record,
+    optionLabels,
+    fileUrls,
+    entryUrls,
+    relationManagers,
+    headerWidgets,
+    footerWidgets,
+}: Props) {
     return (
         <div className="flex flex-col gap-8">
+            <Widgets widgets={headerWidgets} />
             <ResourceForm
                 resource={resource}
                 record={record}
@@ -43,6 +58,7 @@ export default function Edit({ resource, record, optionLabels, fileUrls, entryUr
             {relationManagers.length > 0 && (
                 <RelationManagers tabs={relationManagers} resource={resource} record={record} />
             )}
+            <Widgets widgets={footerWidgets} />
         </div>
     );
 }

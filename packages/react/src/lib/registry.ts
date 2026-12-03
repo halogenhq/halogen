@@ -8,6 +8,7 @@ import {
     type LayoutProps,
     type ResourceRecord,
     type SharedData,
+    type Widget,
 } from '@/types';
 
 /**
@@ -38,6 +39,9 @@ export type CustomColumnProps<P = unknown> = {
     record: ResourceRecord;
 };
 
+/** What a host's widget receives: its schema, and its `CustomWidget`'s props as `data`. */
+export type CustomWidgetProps<P = unknown> = { widget: Widget; data: P };
+
 /** What a host's page component receives from its `CustomPage`: the page's title and its `Props`. */
 export type CustomPageProps<P = unknown> = { title: string; props: P };
 
@@ -49,13 +53,14 @@ export type CustomPage<P = unknown> = ComponentType<CustomPageProps<P>> & {
     layout?: (props: CustomPageProps<P> & SharedData) => LayoutProps;
 };
 
-/** A host's field, entry or table cell component, often `lazy(() => import(..))` so that it loads on first use. */
+/** A host's field, entry, table cell or widget component, often `lazy(() => import(..))` so that it loads on first use. */
 // The props are `any` so that a component of any one `Props` registers, which the server's schema types.
 // oxlint-disable-next-line typescript/no-explicit-any
 export type CustomComponent =
     | ComponentType<CustomFieldProps<any>>
     | ComponentType<CustomEntryProps<any>>
-    | ComponentType<CustomColumnProps<any>>;
+    | ComponentType<CustomColumnProps<any>>
+    | ComponentType<CustomWidgetProps<any>>;
 
 /** Loads a host's page component, as in `() => import('./reports')`, so that it loads on its first visit. */
 export type CustomPageLoader = () => Promise<{ default: CustomPage<never> }>;
@@ -64,7 +69,7 @@ const components = new Map<string, CustomComponent>();
 const pages = new Map<string, CustomPageLoader>();
 
 /**
- * Registers the component that renders the server's custom field, column or entry whose `COMPONENT` is `name`.
+ * Registers the component that renders the server's custom field, column, entry or widget whose `COMPONENT` is `name`.
  *
  * @throws when `name` is a built-in's, or is registered already.
  */
