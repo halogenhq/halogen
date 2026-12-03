@@ -67,6 +67,7 @@ fn generate() -> String {
         Flash,
         Conflict,
         Resource,
+        Page,
         Form,
         Infolist,
         EntryStates,

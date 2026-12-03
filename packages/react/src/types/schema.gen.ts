@@ -143,6 +143,20 @@ export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabe
 infolist?: Infolist | null, table: Table, };
 
 /**
+ * A page of the panel besides the resources', such as its settings: a form of fields, entries and
+ * layouts, which it submits when it has a submit handler, and the actions in its header.
+ */
+export type Page = { v: 1, slug: string, title: string, form: Form,
+/**
+ * Whether the page submits its form. A page that doesn't shows its form read-only.
+ */
+hasSubmit?: boolean,
+/**
+ * The actions in the page's header, which run on no record.
+ */
+headerActions?: Array<ActionItem>, };
+
+/**
  * The create and edit form of a resource.
  */
 export type Form = {

@@ -110,6 +110,25 @@ pub struct Resource {
     pub table: Table,
 }
 
+/// A page of the panel besides the resources', such as its settings: a form of fields, entries and
+/// layouts, which it submits when it has a submit handler, and the actions in its header.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Page {
+    #[cfg_attr(test, ts(type = "1"))]
+    pub v: Version,
+    pub slug: String,
+    pub title: String,
+    pub form: Form,
+    /// Whether the page submits its form. A page that doesn't shows its form read-only.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub has_submit: bool,
+    /// The actions in the page's header, which run on no record.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub header_actions: Vec<ActionItem>,
+}
+
 /// The create and edit form of a resource.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]

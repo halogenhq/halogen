@@ -13,12 +13,13 @@ use serde_json::{Map, Value};
 use crate::branding::{Branding, Colors};
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
+use crate::page::{AnyPage, Page, Registered};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, ActionItem};
 
 const ASSETS: Embedded = laravel::embed!("dist");
 
-/// The panel's own paths, which a resource's routes would collide with.
+/// The panel's own paths, which a resource's or a page's routes would collide with.
 const RESERVED_SLUGS: [&str; 3] = ["login", "logout", "uploads"];
 
 /// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
@@ -31,6 +32,7 @@ pub struct Panel<U> {
     pub(crate) database_transactions: bool,
     pub(crate) access: BoxAbility<U>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
+    pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
     pub(crate) user_menu_items: Vec<MenuItem<U>>,
@@ -68,6 +70,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             database_transactions: false,
             access: BoxAbility::new(access),
             resources: Vec::new(),
+            pages: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
             user_menu_items: Vec::new(),
@@ -210,14 +213,14 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// label, or the label of a form field or entry, a column, a filter or an action. Assistive
     /// technology names a control by its label, so a control without one can't be told apart. And
     /// when a relationship select of an action's modal has none of the same column and title in the
-    /// form, whose records it chooses among. And when its slug is another resource's, or one of the
-    /// panel's own paths (`login`, `logout`, `uploads`), whose routes would shadow it.
+    /// form, whose records it chooses among. And when its slug is another resource's or a page's, or
+    /// one of the panel's own paths (`login`, `logout`, `uploads`), whose routes would shadow it.
     pub fn resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
         let schema = resource.schema();
         let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
         let slug = resource.slug();
         assert!(
-            !RESERVED_SLUGS.contains(&slug) && self.resources.iter().all(|other| other.slug() != slug),
+            self.is_free(slug),
             "{name}'s slug `{slug}` is taken: give it another with `#[halogen::resource(slug = \"..\")]`"
         );
         let unlabeled = unlabeled(&schema);
@@ -237,6 +240,48 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         }
         self.resources.push(Arc::new(resource));
         self
+    }
+
+    /// Adds the schema page `P`, which `#[halogen::page]` declares, at its slug under the panel, with
+    /// an item in the sidebar unless it opts out.
+    ///
+    /// # Panics
+    ///
+    /// When its title or the label of a field or entry of its form, or of a header action or its
+    /// modal's fields, is empty, when its form can't be submitted (see [`Page`]), and when its slug is a resource's or another page's, or one of the
+    /// panel's own paths (`login`, `logout`, `uploads`).
+    pub fn page<P: Page<User = U>>(mut self) -> Self {
+        let page = Registered::<P>::new();
+        let name = std::any::type_name::<P>().rsplit("::").next().unwrap_or_default();
+        assert!(
+            self.is_free(P::SLUG),
+            "{name}'s slug `{}` is taken: give it another with `#[halogen::page(slug = \"..\")]`",
+            P::SLUG,
+        );
+        let schema = page.schema();
+        let mut unlabeled = Vec::new();
+        if is_blank(&schema.title) {
+            unlabeled.push("its title".to_owned());
+        }
+        for component in &schema.form.components {
+            unlabeled_fields(&component.component, &component.props, "the form", &mut unlabeled);
+        }
+        unlabeled_actions(&schema.header_actions, &mut unlabeled);
+        if !unlabeled.is_empty() {
+            panic!(
+                "{name} has an empty label on {}: give each a label, as in `.label(\"Title\")`",
+                unlabeled.join(", "),
+            );
+        }
+        self.pages.push(Arc::new(page));
+        self
+    }
+
+    /// Whether no resource, page or route of the panel's own takes `slug`.
+    fn is_free(&self, slug: &str) -> bool {
+        !RESERVED_SLUGS.contains(&slug)
+            && self.resources.iter().all(|other| other.slug() != slug)
+            && self.pages.iter().all(|other| other.slug() != slug)
     }
 
     /// Orders the sidebar's groups, and gives them their icons and whether they collapse. A group that
@@ -337,6 +382,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 
     pub(crate) fn url(&self, path: &str) -> String {
         laravel::url::to(&format!("{}{path}", self.path))
+    }
+
+    /// The registered page `P`, which only its own routes reach.
+    pub(crate) fn find_page<P: Page<User = U>>(&self) -> laravel::Result<&Registered<P>> {
+        self.pages
+            .iter()
+            .find(|page| page.page_type() == TypeId::of::<P>())
+            .and_then(|page| page.as_any().downcast_ref())
+            .ok_or_else(|| laravel::abort(404))
     }
 
     pub(crate) fn find(&self, slug: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
@@ -440,6 +494,7 @@ impl<U> Clone for Panel<U> {
             database_transactions: self.database_transactions,
             access: self.access.clone(),
             resources: self.resources.clone(),
+            pages: self.pages.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
             user_menu_items: self.user_menu_items.clone(),
@@ -471,8 +526,15 @@ fn unlabeled(schema: &schema::Resource) -> Vec<String> {
     for filter in table.filters.iter().filter(|filter| is_blank(&filter.label)) {
         unlabeled.push(format!("the filter `{}`", filter.name));
     }
-    let items = [&table.record_actions, &table.toolbar_actions, &table.header_actions];
-    let actions = items.into_iter().flatten().flat_map(|item| match item {
+    for items in [&table.record_actions, &table.toolbar_actions, &table.header_actions] {
+        unlabeled_actions(items, &mut unlabeled);
+    }
+    unlabeled
+}
+
+/// Adds the actions of `items` with an empty label to `unlabeled`, and the fields of their modals.
+fn unlabeled_actions(items: &[ActionItem], unlabeled: &mut Vec<String>) {
+    let actions = items.iter().flat_map(|item| match item {
         ActionItem::Action(action) => std::slice::from_ref(&**action),
         ActionItem::Group(group) => &group.group[..],
     });
@@ -483,14 +545,13 @@ fn unlabeled(schema: &schema::Resource) -> Vec<String> {
                 &component.component,
                 &component.props,
                 &format!("{owner}'s modal"),
-                &mut unlabeled,
+                unlabeled,
             );
         }
         if is_blank(&action.label) {
             unlabeled.push(owner);
         }
     }
-    unlabeled
 }
 
 /// Adds a form component to `unlabeled` when it is a field or entry with an empty label, and its
