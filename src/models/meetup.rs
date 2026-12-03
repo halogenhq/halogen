@@ -18,6 +18,21 @@ pub enum Audience {
     Teams,
 }
 
+/// A speaker at a meetup: an item of the meetup form's repeater.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
+pub struct Speaker {
+    pub name: String,
+    /// What the speaker talks about.
+    pub topic: String,
+    /// How long the talk takes, in minutes.
+    pub minutes: i32,
+    /// How to reach the speaker, which only a keynote speaker must give.
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
+    pub keynote: bool,
+}
+
 /// A community meetup, whose form shows the choice, tag, key-value, color and time inputs, laid
 /// out in groups and a fieldset.
 #[model]
@@ -58,6 +73,9 @@ pub struct Meetup {
     pub description: Option<String>,
     /// The organisers' notes in Markdown, stored as written, which the meetup form's Markdown editor writes.
     pub notes: Option<String>,
+    /// Who speaks, in the order they take the stage: the meetup form's repeater.
+    #[default]
+    pub speakers: Json<Vec<Speaker>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
