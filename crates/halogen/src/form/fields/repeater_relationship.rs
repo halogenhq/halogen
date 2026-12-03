@@ -244,10 +244,8 @@ impl Child {
     pub fn take<T: FormValue>(&mut self, column: &str) -> Option<T::Input> {
         let input = T::decode(self.values.remove(column)?);
         if input.is_none() {
-            self.errors.add(
-                format!("{}.{column}", self.path),
-                format!("The {column} field is invalid."),
-            );
+            let field = format!("{}.{column}", self.path);
+            self.errors.add(field, format!("The {column} field is invalid."));
         }
         input
     }
