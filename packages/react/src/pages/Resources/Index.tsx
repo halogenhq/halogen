@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
 import { DataTable } from '@/components/data-table';
-import { Widgets } from '@/components/widgets/widget';
+import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
 import { translator } from '@/lib/i18n';
 import type {
@@ -45,6 +45,8 @@ export default function Index({
     headerWidgets,
     footerWidgets,
 }: Props) {
+    // The widgets read the table's query, so each visit that changes it reloads their data with the records.
+    const widgetProps = [...headerWidgets, ...footerWidgets].map((widget) => widgetProp(widget.name));
     return (
         <div className="flex flex-col gap-6">
             <Widgets widgets={headerWidgets} />
@@ -58,6 +60,7 @@ export default function Index({
                 query={query}
                 tabCounts={tabCounts}
                 canCreate={canCreate}
+                queryProps={widgetProps}
             />
             <Widgets widgets={footerWidgets} />
         </div>

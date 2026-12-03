@@ -1,1 +1,1 @@
-import"./assets/app-DBTQaFyY.js";
+import"./assets/app-D7VycLN6.js";
