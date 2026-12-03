@@ -20,18 +20,18 @@ async fn a_searchable_relationship_filter_searches_the_related_records(app: Appl
         .acting_as(&user)
         .await
         .assert_halogen()
-        .equals("resource.table.filters.0.name", "post_id")
+        .equals("resource.table.filters.0.name", "post")
         .equals("resource.table.filters.0.searchable", true)
         .equals(
             "resource.table.filters.0.relationship",
-            json!({ "name": "post_id", "titleAttribute": "title" }),
+            json!({ "name": "post", "titleAttribute": "title" }),
         )
         .missing("resource.table.filters.0.options");
 
     let found = app
         .halogen()
         .search("Rust")
-        .filter_options::<CommentResource>("post_id")
+        .filter_options::<CommentResource>("post")
         .acting_as(&user)
         .await
         .assert_ok()
@@ -40,7 +40,7 @@ async fn a_searchable_relationship_filter_searches_the_related_records(app: Appl
 
     let first = app
         .halogen()
-        .filter_options::<CommentResource>("post_id")
+        .filter_options::<CommentResource>("post")
         .acting_as(&user)
         .await
         .json();
@@ -56,14 +56,14 @@ async fn a_searchable_relationship_filter_searches_the_related_records(app: Appl
     let chosen = app
         .halogen()
         .query([("values[]", go.id.to_string()), ("values[]", "0".to_owned())])
-        .filter_options::<CommentResource>("post_id")
+        .filter_options::<CommentResource>("post")
         .acting_as(&user)
         .await
         .json();
     assert_eq!(chosen, json!([{ "value": go.id.to_string(), "label": "Go news" }]));
 
     app.halogen()
-        .filter("post_id", go.id)
+        .filter("post", go.id)
         .index::<CommentResource>()
         .acting_as(&user)
         .await
@@ -90,7 +90,7 @@ async fn a_filter_without_options_or_another_users_scope_isnt_searched(app: Appl
     // An author's options keep to the posts the author may see.
     let found = app
         .halogen()
-        .filter_options::<CommentResource>("post_id")
+        .filter_options::<CommentResource>("post")
         .acting_as(&author)
         .await
         .json();

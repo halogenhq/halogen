@@ -1,5 +1,5 @@
 use app::admin::resources::{MeetupResource, PostResource, TagResource};
-use app::models::{Meetup, Post, Tag, User};
+use app::models::{Audience, Meetup, Post, Tag, User};
 use halogen::testing::prelude::*;
 use laravel::db;
 use laravel::model::create;
@@ -261,7 +261,7 @@ async fn a_checkbox_list_writes_several_of_its_options(app: Application) -> lara
     let saved = Meetup::first_where(Meetup::title.eq("Rust night"))
         .await?
         .expect("created");
-    assert_eq!(saved.audiences.0, ["beginners", "teams"]);
+    assert_eq!(saved.audiences.0, [Audience::Beginners, Audience::Teams]);
     for invalid in [json!(["beginners", "managers"]), json!("beginners")] {
         store(invalid)
             .await

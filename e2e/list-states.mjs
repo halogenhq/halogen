@@ -110,13 +110,13 @@ try {
     await option.waitFor();
     const post = await option.innerText();
     await option.click();
-    await page.waitForURL(/filter%5Bpost_id%5D=\d+|filter\[post_id\]=\d+/);
+    await page.waitForURL(/filter%5Bpost%5D=\d+|filter\[post\]=\d+/);
     await page.getByText(`Post: ${post}`).first().waitFor();
     check((await rows().count()) === 1, `the post filter keeps the comment on "${post}"`);
     const chip = page.getByRole('button', { name: `Remove Post: ${post}` });
     check((await chip.count()) === 1, 'the active filter shows a chip that removes it');
     await chip.click();
-    await page.waitForURL((url) => !url.search.includes('post_id'));
+    await page.waitForURL((url) => !/filter%5Bpost%5D|filter\[post\]/.test(url.search));
     await rows().nth(2).waitFor();
     check(true, 'removing the chip shows every comment again');
 

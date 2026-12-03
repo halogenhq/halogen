@@ -18,7 +18,11 @@ impl CategoryResource {
                 .max_length(255)
                 .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
                 .unique(),
-            Select::relationship(Category::parent_id, Category::name).label("Parent"),
+            // A category can't be its own parent, so its edit page doesn't offer it.
+            Select::relationship(Category::parent_id, Category::name)
+                .label("Parent")
+                .ignore_record()
+                .preload(),
         ))
     }
 
