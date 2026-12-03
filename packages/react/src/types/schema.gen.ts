@@ -161,7 +161,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry;
 
 /**
  * The props every built-in field has.
@@ -1134,9 +1134,301 @@ columnStart?: Breakpoints<number>, };
 
 /**
  * Read-only text under a label, which writes nothing. The record carries its value under its
- * `name`: an attribute of the record, or a state that the server computes from it.
+ * `name`: an attribute of the record, a state that the server computes from it, or a column of a
+ * related record. It shows as text, or as a badge, a number in the viewer's locale and a timestamp
+ * as a date, as a [`TextColumn`](super::TextColumn) does. A list shows its items, separated by
+ * commas or one per line.
  */
 export type TextEntry = {
+/**
+ * How many characters show before the text is cut, with the whole text on hover.
+ */
+limit?: number | null,
+/**
+ * How many lines the text shows before it is cut.
+ */
+lineClamp?: number | null,
+/**
+ * Whether a button copies the value to the clipboard.
+ */
+copyable?: boolean,
+/**
+ * Whether the value shows as a badge.
+ */
+badge?: boolean,
+/**
+ * The color of the values that `colors` doesn't name. A badge without one is gray.
+ */
+color?: Color | null, colors?: Array<ValueColor>,
+/**
+ * The text shown for each value, in place of the value.
+ */
+labels?: Array<ValueLabel>,
+/**
+ * Shows a timestamp or a date in the viewer's locale and time zone.
+ */
+format?: DateFormat | null,
+/**
+ * Shows a number in the viewer's locale, or an amount of money in a currency.
+ */
+numeric?: NumberFormat | null,
+/**
+ * Text before the value, such as a currency sign.
+ */
+prefix?: string | null,
+/**
+ * Text after the value, such as a unit.
+ */
+suffix?: string | null,
+/**
+ * An icon before the value.
+ */
+icon?: Icon | null,
+/**
+ * Whether a list shows one item per line, rather than separated by commas.
+ */
+list?: boolean,
+/**
+ * Whether a list's items show as bullet points, one per line.
+ */
+bulleted?: boolean,
+/**
+ * How many items of a list show, followed by how many more there are.
+ */
+limitList?: number | null,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * An entry that shows its value as an icon, as an [`IconColumn`](super::IconColumn) does: a check
+ * or a cross for a `bool`, or the icon that `icons` names for the value.
+ */
+export type IconEntry = {
+/**
+ * Whether `true` shows `trueIcon` in `trueColor` and `false` shows `falseIcon` in `falseColor`.
+ */
+boolean?: boolean,
+/**
+ * The icon of `true`. It defaults to a check.
+ */
+trueIcon?: Icon | null,
+/**
+ * The icon of `false`. It defaults to a cross.
+ */
+falseIcon?: Icon | null,
+/**
+ * The color of `true`. It defaults to success.
+ */
+trueColor?: Color | null,
+/**
+ * The color of `false`. It defaults to danger.
+ */
+falseColor?: Color | null, icons?: Array<ValueIcon>, colors?: Array<ValueColor>,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * An entry that shows a JSON object of text as a table, one row per key.
+ */
+export type KeyValueEntry = {
+/**
+ * The heading of the keys' column. The renderer's default is the catalog's.
+ */
+keyLabel?: string | null,
+/**
+ * The heading of the values' column. The renderer's default is the catalog's.
+ */
+valueLabel?: string | null,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * An entry that shows the image at its value's URL, or the images of a list of URLs, as an
+ * [`ImageColumn`](super::ImageColumn) does. Each image has `alt` as its text alternative, or is
+ * `decorative` and has none.
+ */
+export type ImageEntry = {
+/**
+ * The text alternative of each image.
+ */
+alt?: string | null,
+/**
+ * Whether the images are decorative, with an empty `alt`, so assistive technology skips them.
+ */
+decorative?: boolean,
+/**
+ * Whether the images are cropped to circles.
+ */
+circular?: boolean,
+/**
+ * The height of each image, in CSS pixels. It defaults to 128.
+ */
+size?: number | null,
+/**
+ * The URL of the image shown for a missing value.
+ */
+defaultUrl?: string | null,
+/**
+ * Whether the images of a list overlap.
+ */
+stacked?: boolean,
+/**
+ * How many images of a list show, followed by how many more there are.
+ */
+limit?: number | null,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * An entry that repeats its `children`, entries and layouts of them, once for each record that a
+ * relation relates. The record carries, under its `name`, the [`EntryStates`](super::EntryStates)
+ * of the children for each related record, in order.
+ */
+export type RepeatableEntry = {
+/**
+ * The columns that each item lays its children out in.
+ */
+columns: Breakpoints<number>,
+/**
+ * The columns that the items are laid out in. Without any, they stack.
+ */
+grid?: Breakpoints<number>, children: Array<Component>,
 /**
  * The key of the entry's value in the record.
  */

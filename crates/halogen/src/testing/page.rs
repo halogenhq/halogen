@@ -618,7 +618,11 @@ fn shown_fields<'a>(components: &'a Value, operation: Operation, fields: &mut Ve
     let mut shown = Vec::new();
     shown_components(components, operation, &mut shown);
     fields.extend(shown.into_iter().filter(|component| {
-        component["name"].is_string() && component.get("children").is_none() && component["component"] != "TextEntry"
+        component["name"].is_string()
+            && component.get("children").is_none()
+            && !component["component"]
+                .as_str()
+                .is_some_and(|name| name.ends_with("Entry"))
     }));
 }
 

@@ -7,8 +7,8 @@ use syn::{Ident, ImplItem, ItemImpl, LitStr, Type};
 
 use crate::args::Args;
 use crate::columns::{
-    BoundColumns, ManyRelationship, RelatedColumn, RelationColumn, RelationValue, Relationship, ShownColumns,
-    bound_columns, shown_columns,
+    BoundColumns, EntryRelation, ManyRelationship, RelatedColumn, RelationColumn, RelationValue, Relationship,
+    ShownColumns, bound_columns, entry_relations, shown_columns,
 };
 use crate::relation_manager::Manager;
 
@@ -84,6 +84,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let form = required("form", "Form")?;
     let table = required("table", "Table")?;
     // Without an infolist, the View page shows the form read-only.
+    let mut infolist_relations = Vec::new();
     let infolist = match function("infolist") {
         Some(infolist) if manager.is_some() => {
             return Err(syn::Error::new_spanned(
@@ -103,10 +104,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
         Some(infolist) => {
             let name = &infolist.sig.ident;
-            quote!(::core::option::Option::Some(Self::#name(::halogen::entries::Infolist::new())))
+            infolist_relations = entry_relations(model, infolist);
+            let relations = infolist_relations.iter().map(entry_relation);
+            quote!(::core::option::Option::Some(Self::#name(
+                ::halogen::entries::Infolist::with_relations([#(#relations),*])
+            )))
         }
         None => quote!(::core::option::Option::None),
     };
+    let load_entry_relations = load_entry_relations(&infolist_relations);
     for name in query_filter_names(table) {
         if !filter_methods.iter().any(|method| method.name.value() == name.value()) {
             return Err(syn::Error::new_spanned(
@@ -1240,10 +1246,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let record: Map<::std::string::String, Value> = keys
                             .filter_map(|key| ::core::option::Option::Some((key.into(), attributes.get(key)?.clone())))
                             .collect();
-                        (Value::Object(record), infolist.entry_states(model, &attributes))
+                        (Value::Object(record), infolist.entry_states(model, &attributes).await?)
                     }
                     _ => {
-                        let entries = resource.form.entry_states(operation, model, &attributes);
+                        let entries = resource.form.entry_states(operation, model, &attributes)?;
                         let mut record = edit_record(resource, model)?;
                         #add_version
                         #link_record
@@ -1448,6 +1454,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             #relation_fns
+
+            #load_entry_relations
 
             #search_fns
 
@@ -1810,8 +1818,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ) -> ::halogen::BoxFuture<'a, ::halogen::FormRecord> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
-                        let model = find(user, key, scope).await?;
+                        let mut model = find(user, key, scope).await?;
                         allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
+                        if let ::core::option::Option::Some(infolist) = &self.infolist {
+                            load_entry_relations(&mut model, infolist, ::core::option::Option::None).await?;
+                        }
                         form_record(self, user, &model, ::halogen::form::Operation::View).await
                     })
                 }
@@ -1824,14 +1835,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ) -> ::halogen::BoxFuture<'a, ::halogen::schema::EntryStates> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
-                        let model = find(user, key, scope).await?;
+                        let mut model = find(user, key, scope).await?;
                         allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
-                        let (::core::option::Option::Some(infolist), Value::Object(attributes)) =
-                            (&self.infolist, to_json(&model)?)
-                        else {
+                        let ::core::option::Option::Some(infolist) = &self.infolist else {
                             return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                         };
-                        ::core::result::Result::Ok(infolist.lazy_entry_states(section, &model, &attributes))
+                        load_entry_relations(&mut model, infolist, ::core::option::Option::Some(section)).await?;
+                        let Value::Object(attributes) = to_json(&model)? else {
+                            return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
+                        };
+                        infolist.lazy_entry_states(section, &model, &attributes).await
                     })
                 }
 
@@ -2582,6 +2595,62 @@ fn links(resource: &Ident, many: &[ManyRelationship]) -> Links {
         // save changed.
         link_theirs: quote!(add_links(self, &record, &mut theirs).await?;),
         names,
+    }
+}
+
+/// The `EntryRelation` that an infolist's relationship entry shows: a column of its related records,
+/// read from their JSON as a relation column's is, or the records themselves.
+fn entry_relation(entry: &EntryRelation) -> TokenStream {
+    let span = entry.relation.span();
+    let relation = &entry.relation;
+    let key = LitStr::new(&entry.key(), span);
+    match &entry.column {
+        Some(RelatedColumn { model, column }) => quote_spanned!(span=>
+            ::halogen::entries::EntryRelation::column(
+                ResourceModel::#relation,
+                #model::#column,
+                #key,
+                |model: &ResourceModel| ::halogen::json::to_value(model.#relation.try_loaded()).unwrap_or(Value::Null),
+            )
+        ),
+        None => quote_spanned!(span=>
+            ::halogen::entries::EntryRelation::records(
+                ResourceModel::#relation,
+                #key,
+                |model: &ResourceModel| model.#relation.try_loaded().unwrap_or_default(),
+            )
+        ),
+    }
+}
+
+/// `load_entry_relations`, which loads the relations that the infolist's relationship entries show
+/// into the record of the View page, one query each, when the page shows them.
+fn load_entry_relations(entries: &[EntryRelation]) -> TokenStream {
+    let mut relations: Vec<&Ident> = Vec::new();
+    for entry in entries {
+        if !relations.contains(&&entry.relation) {
+            relations.push(&entry.relation);
+        }
+    }
+    let loads = relations.iter().map(|relation| {
+        quote_spanned!(relation.span()=>
+            if infolist.shows_relation(ResourceModel::#relation, section) {
+                ::laravel::model::ModelList::load(::core::slice::from_mut(model), ResourceModel::#relation).await?;
+            }
+        )
+    });
+    quote! {
+        /// Loads into the record the relations that the infolist's relationship entries show with the
+        /// record, or with the lazy section whose key is `section`.
+        async fn load_entry_relations(
+            model: &mut ResourceModel,
+            infolist: &::halogen::entries::Infolist<ResourceModel>,
+            section: ::core::option::Option<&str>,
+        ) -> ::laravel::Result<()> {
+            let _ = (&model, infolist, section);
+            #(#loads)*
+            ::core::result::Result::Ok(())
+        }
     }
 }
 

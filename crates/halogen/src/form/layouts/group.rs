@@ -1,8 +1,8 @@
 use super::{
-    LayoutChild, at_least_one, children_entries, children_fields, children_schema, hide_children, hide_within,
-    infolist_entries, infolist_schema,
+    LayoutChild, at_least_one, bind_children, children_entries, children_fields, children_schema, hide_children,
+    hide_within, infolist_entries, infolist_schema,
 };
-use crate::entries::{Entry, InfolistComponent, InfolistEntry};
+use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::{Condition, Field, FieldAccess, FormComponent, IntoComponents, Operation};
 use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 
@@ -196,6 +196,10 @@ impl<M: 'static> InfolistComponent<M> for Group<dyn InfolistComponent<M>> {
 
     fn hide_with(&mut self, layout: &Visibility) {
         self.add_visibility(layout);
+    }
+
+    fn bind_relations(&mut self, relations: &[EntryRelation<M>]) {
+        bind_children(&mut self.components, relations);
     }
 
     fn entries(&self) -> Vec<InfolistEntry<'_, M>> {

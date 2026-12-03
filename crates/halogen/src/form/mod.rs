@@ -147,12 +147,16 @@ impl<M: 'static> Form<M> {
 
     /// What the entries shown on `operation`'s page show of `record`: their values, which the page
     /// receives in the record, and their URLs. `attributes` is the record as its model serializes it.
+    ///
+    /// # Errors
+    ///
+    /// When an entry's state fails.
     pub fn entry_states(
         &self,
         operation: Operation,
         record: &M,
         attributes: &Map<String, Value>,
-    ) -> schema::EntryStates {
+    ) -> laravel::Result<schema::EntryStates> {
         let entries = self.components.iter().flat_map(|component| component.entries());
         entry_states(entries, operation, record, attributes)
     }

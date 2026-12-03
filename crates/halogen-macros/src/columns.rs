@@ -122,6 +122,69 @@ pub fn shown_columns(model: &Path, table: &syn::ImplItemFn) -> ShownColumns {
     shown.shown
 }
 
+/// A relation that `infolist()` shows through a relationship entry: `user` in
+/// `TextEntry::relationship(Post::user, User::name)`, or `comments` in
+/// `RepeatableEntry::relationship(Post::comments)`.
+pub struct EntryRelation {
+    pub relation: Ident,
+    /// The related model's column that a text entry shows, or none for the records that a
+    /// repeatable entry repeats its entries for.
+    pub column: Option<RelatedColumn>,
+}
+
+impl EntryRelation {
+    /// The name of the entry's value, as a relation column's: `user__name`, or `comments`.
+    pub fn key(&self) -> String {
+        let relation = self.relation.unraw();
+        match &self.column {
+            Some(related) => format!("{relation}__{}", related.column.unraw()),
+            None => relation.to_string(),
+        }
+    }
+}
+
+/// The relationship entries of `infolist()`, in order and without repeats. An entry of a repeatable
+/// entry's items, whose relation is the related model's, isn't one.
+pub fn entry_relations(model: &Path, infolist: &syn::ImplItemFn) -> Vec<EntryRelation> {
+    let mut entries = EntryRelations {
+        finder: Finder::new(model),
+        found: Vec::new(),
+    };
+    entries.visit_block(&infolist.block);
+    entries.found
+}
+
+struct EntryRelations<'a> {
+    finder: Finder<'a>,
+    found: Vec<EntryRelation>,
+}
+
+impl<'ast> Visit<'ast> for EntryRelations<'_> {
+    fn visit_expr_call(&mut self, call: &'ast ExprCall) {
+        let is_relationship = matches!(
+            &*call.func,
+            Expr::Path(function) if matches!(
+                function.path.segments.iter().collect::<Vec<_>>()[..],
+                [.., component, constructor]
+                    if component.ident.to_string().ends_with("Entry") && constructor.ident == "relationship"
+            )
+        );
+        if is_relationship && let Some(relation) = self.finder.column(call.args.first()) {
+            let column = related_column(call.args.iter().nth(1)).map(|(model, column)| RelatedColumn { model, column });
+            let entry = EntryRelation {
+                relation: relation.clone(),
+                column,
+            };
+            if !self.found.iter().any(|known| known.key() == entry.key()) {
+                self.found.push(entry);
+            }
+        }
+        visit::visit_expr_call(self, call);
+    }
+
+    fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
+}
+
 struct Finder<'a> {
     model: &'a Ident,
     found: BoundColumns,
