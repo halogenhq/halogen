@@ -12,6 +12,8 @@ This guide picks up where the [README](../README.md) leaves off. You have a Lara
 - [Labels and URLs](#labels-and-urls)
 - [Troubleshooting](#troubleshooting)
 
+For a whole application built this way, read [The Forge](../examples/demo/README.md) in `examples/demo`, the reference app: a magazine with roles, posts, comments, events and a newsletter. Its coverage map points to where each builder and option is used, and why there.
+
 ## The posts table and model
 
 Create a migration:
