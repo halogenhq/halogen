@@ -1,5 +1,5 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
-use halogen::entries::TextEntry;
+use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{
     Breakpoints, Checkbox, DateTimePicker, Form, Grid, Hidden, Operation, Radio, Section, Select, TextInput, Textarea,
     Toggle, field,
@@ -170,6 +170,34 @@ impl PostResource {
                     .label("Subcategory")
                     .options_from(Post::category_id, subcategories),
             )),))
+    }
+
+    /// The View page shows the post rather than its form. Its activity, counted from the body, loads
+    /// once its section shows.
+    fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
+        infolist.components((
+            TextEntry::new(Post::title).column_span_full(),
+            TextEntry::new(Post::status),
+            TextEntry::new(Post::canonical_url)
+                .label("Canonical URL")
+                .placeholder("Written here")
+                .url(|post: &Post| post.canonical_url.clone())
+                .open_url_in_new_tab(),
+            TextEntry::new(Post::body).placeholder("No body yet").column_span_full(),
+            Section::new("Publishing").schema((
+                TextEntry::new(Post::published_at).placeholder("Not published"),
+                TextEntry::new(Post::expires_on).placeholder("Never"),
+            )),
+            Section::new("Activity").lazy().collapsible().schema((
+                TextEntry::new(Post::created_at).label("Created"),
+                TextEntry::new(Post::updated_at).label("Updated"),
+                TextEntry::state("word_count", |post: &Post| {
+                    post.body.as_deref().unwrap_or_default().split_whitespace().count()
+                })
+                .label("Words")
+                .tooltip("Counted from the body"),
+            )),
+        ))
     }
 
     /// The policy sees a post as it was before the write, so it can't stop a user from writing
