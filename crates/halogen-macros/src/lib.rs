@@ -4,6 +4,7 @@ mod action;
 mod args;
 mod blocks;
 mod columns;
+mod database_notification;
 mod input;
 mod options;
 mod page;
@@ -304,6 +305,38 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn relation_manager(args: TokenStream, item: TokenStream) -> TokenStream {
     relation_manager::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes a `#[model]` the table of the users' database notifications, which `halogen:install
+/// --notifications` writes with its migration:
+///
+/// ```ignore
+/// #[model(table = "notifications")]
+/// #[halogen::database_notification(user = User)]
+/// pub struct DatabaseNotification {
+///     pub id: Ulid,
+///     pub user_id: i64,
+///     pub data: Json<halogen::schema::Notification>,
+///     pub read_at: Option<Timestamp>,
+///     pub created_at: Timestamp,
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).database_notifications::<DatabaseNotification>()
+/// ```
+///
+/// The macro implements `halogen::DatabaseNotificationStore<User>` for the model, with typed queries
+/// that each filter by the user's key, so that one of another user's notifications is a `404`. It
+/// also implements `Receives<halogen::Database>` for `User`, whose key is where the channel stores
+/// a notification, so `Notification::new("Export ready").send_to_database(&user)` compiles.
+///
+/// Arguments:
+///
+/// - `user`: the panel's user model, `crate::models::User` by default.
+#[proc_macro_attribute]
+pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStream {
+    database_notification::expand(args.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

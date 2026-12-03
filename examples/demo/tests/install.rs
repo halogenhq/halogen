@@ -127,6 +127,25 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
         .assert_successful()
         .assert_error_output_contains("Halogen is already installed.");
     assert_eq!(skeleton.read("src/app.rs"), installed);
+
+    // The notifications' model and migration are the demo's own, which compile and migrate.
+    app.command("halogen:install --notifications")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Created src/models/database_notification.rs.");
+    assert_eq!(
+        skeleton.read("src/models/database_notification.rs"),
+        include_str!("../src/models/database_notification.rs")
+    );
+    let migration = fs::read_dir(skeleton.0.join("database/migrations"))
+        .unwrap()
+        .map(|file| file.unwrap().path())
+        .find(|path| path.to_string_lossy().ends_with("_create_notifications_table.rs"))
+        .expect("the notifications migration");
+    assert_eq!(
+        fs::read_to_string(migration).unwrap(),
+        include_str!("../database/migrations/0001_01_01_000028_create_notifications_table.rs")
+    );
 }
 
 /// Whether the installed policy lets `user` into the panel of an application whose `APP_ENV` is `env`.

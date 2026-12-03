@@ -4,6 +4,7 @@ pub mod action;
 mod branding;
 mod console;
 pub mod custom;
+mod database_notifications;
 pub mod entries;
 pub mod events;
 pub mod form;
@@ -24,7 +25,10 @@ pub mod testing;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
 pub use branding::{Colors, ThemeColor};
-pub use halogen_macros::{Action, Blocks, HasLabel, HasOptions, Input, page, relation_manager, resource};
+pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
+pub use halogen_macros::{
+    Action, Blocks, HasLabel, HasOptions, Input, database_notification, page, relation_manager, resource,
+};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
 pub use model_column::{
@@ -32,7 +36,7 @@ pub use model_column::{
     Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem};
-pub use notification::Notification;
+pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasLabel, HasOptions};
 pub use page::Page;
 pub use panel::{HalogenServiceProvider, Panel, any_user};

@@ -64,6 +64,8 @@ fn generate() -> String {
         PanelUser,
         Notification,
         Status,
+        NotificationDuration,
+        DatabaseNotification,
         Flash,
         Conflict,
         Resource,

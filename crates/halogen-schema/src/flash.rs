@@ -43,6 +43,10 @@ mod tests {
                 title: "Saved.".into(),
                 body: None,
                 status: Status::Success,
+                icon: None,
+                icon_color: None,
+                duration: None,
+                actions: Vec::new(),
             }),
             conflict: None,
         });

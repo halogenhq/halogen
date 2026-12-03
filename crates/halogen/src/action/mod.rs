@@ -78,7 +78,7 @@ mod input;
 mod modal;
 mod page;
 mod relationships;
-mod trigger;
+pub(crate) mod trigger;
 mod url;
 
 use std::any::TypeId;
@@ -101,8 +101,8 @@ pub use self::page::{PageAction, PageActions};
 pub use self::relationships::Relationships;
 pub(crate) use self::relationships::unrelated_selects;
 pub use self::url::UrlAction;
-pub(crate) use self::url::is_allowed_url;
 use self::url::{UrlFn, safe_url};
+pub(crate) use self::url::{is_allowed_url, kebab_case};
 use crate::form::{Form, Operation};
 use crate::http::PanelUser;
 pub use crate::relation_manager::{AssociateAction, AttachAction, CreateAction, DetachAction, DissociateAction};
