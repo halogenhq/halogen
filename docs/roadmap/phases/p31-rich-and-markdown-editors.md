@@ -1,6 +1,6 @@
 # P31: RichEditor and MarkdownEditor
 
-- **Status:** review
+- **Status:** done
 - **Effort:** 4 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 

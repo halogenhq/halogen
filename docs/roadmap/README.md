@@ -87,10 +87,10 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P28](phases/p28-relationship-and-choice-inputs.md) | Relationship and choice inputs | M3 | R4, P22 | done |
 | [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3 | R4, P27 | done |
 | [P30](phases/p30-file-upload.md) | FileUpload | M3 | R4, P22 | done |
-| [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3 | R4 | review |
-| [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3 | R4, P22, S5 | review |
+| [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3 | R4 | done |
+| [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3 | R4, P22, S5 | done |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3 | P22, R4 | done |
-| [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3 | R2, R4 | review |
+| [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3 | R2, R4 | done |
 | [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3 | R2 | done |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4 | M3 | todo |
 | P13 | Database notifications | M4 | M3 | todo |

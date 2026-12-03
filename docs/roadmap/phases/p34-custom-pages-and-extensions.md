@@ -1,6 +1,6 @@
 # P34: Custom pages and host React extensions
 
-- **Status:** review
+- **Status:** done
 - **Effort:** 7 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
