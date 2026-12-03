@@ -10,9 +10,24 @@ use self::installed_policy::AdminPolicy;
 #[path = "fixtures/installed/src/policies/admin.rs"]
 mod installed_policy;
 
-/// `crate::models`, which the installed policy imports `User` from.
+// The widgets that `make:halogen-widget` writes, compiled against the demo's models and resources.
+#[path = "fixtures/widgets/recent_posts.rs"]
+mod recent_posts;
+#[path = "fixtures/widgets/sales_chart.rs"]
+mod sales_chart;
+#[path = "fixtures/widgets/sales_overview.rs"]
+mod sales_overview;
+
+/// `crate::models`, which the installed policy and the generated widgets import `User` from.
 mod models {
     pub use app::models::User;
+}
+
+/// `crate::admin::resources`, which the generated table widget imports its resource from.
+mod admin {
+    pub mod resources {
+        pub use app::admin::resources::PostResource;
+    }
 }
 
 /// The files of a new application that the installer reads or edits, with `HalogenServiceProvider`
@@ -170,4 +185,50 @@ async fn the_installed_policy_lets_verified_users_in_only_locally() -> laravel::
         assert!(!lets_in(env, &verified).await, "{env}");
     }
     Ok(())
+}
+
+#[laravel::test]
+async fn make_halogen_widget_writes_each_kind_of_widget() {
+    let base = std::env::temp_dir().join(format!("halogen-make-widget-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("APP_BASE_PATH", base.to_string_lossy())
+        .with_providers(|providers| {
+            providers.add(halogen::HalogenServiceProvider);
+        })
+        .create();
+    let generated = |file: &str| fs::read_to_string(base.join("src/admin/widgets").join(file)).unwrap();
+
+    app.command("make:halogen-widget SalesOverview")
+        .await
+        .assert_successful();
+    app.command("make:halogen-widget SalesChart --chart")
+        .await
+        .assert_successful();
+    app.command("make:halogen-widget RecentPosts --table --resource PostResource")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("widgets.add::<crate::admin::widgets::RecentPosts>()");
+    app.command("make:halogen-widget Broken --table").await.assert_failed();
+
+    assert_eq!(
+        generated("sales_overview.rs"),
+        include_str!("fixtures/widgets/sales_overview.rs")
+    );
+    assert_eq!(
+        generated("sales_chart.rs"),
+        include_str!("fixtures/widgets/sales_chart.rs")
+    );
+    assert_eq!(
+        generated("recent_posts.rs"),
+        include_str!("fixtures/widgets/recent_posts.rs")
+    );
+    let _ = fs::remove_dir_all(&base);
+    // A resource's page lists them as its widgets.
+    let widgets = halogen::widgets::Widgets::<User>::new()
+        .add::<sales_overview::SalesOverview>()
+        .add::<sales_chart::SalesChart>()
+        .add::<recent_posts::RecentPosts>();
+    assert_eq!(widgets.into_vec().len(), 3);
 }

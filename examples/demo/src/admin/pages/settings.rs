@@ -1,8 +1,17 @@
-use halogen::form::{Form, TextInput, Toggle};
-use halogen::{ActionResult, Icon, Input};
+use halogen::action::{PageAction, PageActions};
+use halogen::form::{Form, Repeater, Section, Select, TextInput, Textarea, Toggle};
+use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input, Notification, Status};
+use laravel::auth::Access;
+use laravel::cache;
+use laravel::db::Json;
+use laravel::mail::{self, Message};
+use laravel::model::create;
+use laravel::time::ToSpan;
+use laravel::url;
+use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Setting, User};
+use crate::models::{Role, Setting, User};
 use crate::policies::AdminPolicy;
 
 /// What the Settings page edits of the publication's settings.
@@ -12,10 +21,11 @@ pub struct Settings {
     pub tagline: Option<String>,
     pub contact_email: String,
     pub comments_enabled_by_default: bool,
+    pub structured_data: Option<String>,
 }
 
 /// The publication's settings: a singular resource, which the page reads in `mount` and writes in
-/// `submit`.
+/// `submit`, with the tools that keep the website and its mail working in its header.
 #[halogen::page(
     policy = AdminPolicy::view_settings,
     navigation_icon = Icon::Settings,
@@ -24,10 +34,21 @@ pub struct Settings {
 impl SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
         form.components((
-            TextInput::new(Settings::site_name).required().max_length(100),
-            TextInput::new(Settings::tagline).max_length(255),
-            TextInput::new(Settings::contact_email).email().required(),
-            Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
+            Section::new("Publication").schema((
+                TextInput::new(Settings::site_name).required().max_length(100),
+                TextInput::new(Settings::tagline).max_length(255),
+                TextInput::new(Settings::contact_email)
+                    .email()
+                    .required()
+                    .helper_text("Where readers write to, and the sender of the magazine's mail."),
+                Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
+            )),
+            Section::new("Search engines")
+                .description("The publisher's JSON-LD, which the website embeds in every page.")
+                .schema((Textarea::new(Settings::structured_data)
+                    .label("Structured data")
+                    .json()
+                    .rows(6),)),
         ))
     }
 
@@ -38,7 +59,12 @@ impl SettingsPage {
             tagline: setting.tagline,
             contact_email: setting.contact_email,
             comments_enabled_by_default: setting.comments_enabled_by_default,
+            structured_data: setting.structured_data,
         })
+    }
+
+    fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
+        actions.add::<PurgeCache>().add::<SendTestEmail>().add::<InviteStaff>()
     }
 
     async fn submit(user: &User, settings: Settings) -> laravel::Result<ActionResult> {
@@ -52,7 +78,187 @@ impl SettingsPage {
             .tagline(settings.tagline)
             .contact_email(settings.contact_email)
             .comments_enabled_by_default(settings.comments_enabled_by_default)
+            .structured_data(settings.structured_data)
             .await?;
         Ok(ActionResult::default())
+    }
+}
+
+/// The generation of the website's page cache: the website keys each cached page by it, so a new
+/// generation makes every page render afresh.
+pub const PAGE_CACHE_GENERATION: &str = "website:pages:generation";
+
+/// Starts a new generation of the website's page cache, so that readers get fresh pages, such as
+/// after a correction.
+#[derive(Action)]
+pub struct PurgeCache;
+
+impl PageAction<SettingsPage> for PurgeCache {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+            .label("Purge the website's cache")
+            .icon(Icon::RefreshCw)
+            .requires_confirmation()
+            .modal_description("Every page renders afresh on its next visit, which slows the website for a while.")
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(editors(user))
+    }
+
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        cache::increment_or_add(PAGE_CACHE_GENERATION, 1, 365.days()).await?;
+        Ok(ActionResult {
+            notification: Some(Notification::new("The website's cache was purged.").status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+
+/// Where [`SendTestEmail`] sends its email.
+#[derive(Input, Serialize, Deserialize)]
+pub struct SendTestEmailInput {
+    pub to: String,
+}
+
+/// Sends an email from the publication's contact address, to check its mail settings.
+#[derive(Action)]
+pub struct SendTestEmail;
+
+impl PageAction<SettingsPage> for SendTestEmail {
+    type Input = SendTestEmailInput;
+
+    fn definition(definition: ActionDefinition<(), SendTestEmailInput>) -> ActionDefinition<(), SendTestEmailInput> {
+        definition
+            .label("Send a test email")
+            .icon(Icon::MailCheck)
+            .modal_submit_action_label("Send")
+            .schema((TextInput::new(SendTestEmailInput::to).label("To").email().required(),))
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(editors(user))
+    }
+
+    async fn handle(_user: &User, input: SendTestEmailInput) -> laravel::Result<ActionResult> {
+        let setting = Setting::current().await?;
+        let message = Message::new()
+            .from(setting.contact_email.as_str())
+            .subject(format!("A test email from {}", setting.site_name))
+            .text("The publication's mail settings work.");
+        mail::to(&input.to).send(message).await?;
+        Ok(ActionResult {
+            notification: Some(Notification::new(format!("Test email sent to {}.", input.to)).status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+
+fn editors(user: &User) -> Access {
+    match AdminPolicy::update_settings(user) {
+        true => Access::allow(),
+        false => Access::deny("Only editors change the settings."),
+    }
+}
+
+/// A new staff member that [`InviteStaff`] invites.
+#[derive(Clone, Debug, PartialEq, Input, Serialize, Deserialize)]
+pub struct Invitee {
+    pub name: String,
+    pub email: String,
+    pub role: Role,
+}
+
+/// The new staff members that [`InviteStaff`] invites.
+#[derive(Input, Serialize, Deserialize)]
+pub struct InviteStaffInput {
+    pub staff: Json<Vec<Invitee>>,
+}
+
+/// Opens accounts for new staff and mails each one an invitation, whose link leads to the panel's
+/// password reset, where they set their password. Their email stays unverified until they do.
+#[derive(Action)]
+pub struct InviteStaff;
+
+impl PageAction<SettingsPage> for InviteStaff {
+    type Input = InviteStaffInput;
+
+    fn definition(definition: ActionDefinition<(), InviteStaffInput>) -> ActionDefinition<(), InviteStaffInput> {
+        definition
+            .label("Invite staff")
+            .icon(Icon::UserPlus)
+            .slide_over()
+            .modal_submit_action_label("Send invitations")
+            .schema((Repeater::new(InviteStaffInput::staff)
+                .schema(|invitee: Form<Invitee>| {
+                    invitee.columns(2).components((
+                        TextInput::new(Invitee::name).required().max_length(255),
+                        TextInput::new(Invitee::email).email().required().max_length(255),
+                        Select::new(Invitee::role)
+                            .enum_options()
+                            .required()
+                            .default(Role::Author),
+                    ))
+                })
+                .item_label(Invitee::name)
+                .add_action_label("Add a colleague")
+                .min_items(1)
+                .max_items(10),))
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(AdminPolicy::invite_staff(user))
+    }
+
+    async fn handle(_user: &User, input: InviteStaffInput) -> laravel::Result<ActionResult> {
+        let invitees = input.staff.0;
+        let mut errors = InvalidInput::new();
+        for (index, invitee) in invitees.iter().enumerate() {
+            let email = invitee.email.trim().to_lowercase();
+            let repeated = invitees[..index]
+                .iter()
+                .any(|earlier| earlier.email.trim().eq_ignore_ascii_case(&email));
+            if repeated || User::query().filter(User::email.eq(email.as_str())).exists().await? {
+                errors.add(format!("staff.{index}.email"), "This colleague already has an account.");
+            }
+        }
+        if !errors.is_empty() {
+            return Err(errors.into());
+        }
+
+        let link = url::to("/admin/forgot-password");
+        for invitee in &invitees {
+            // Nobody knows this password: the invitee sets their own through the reset link.
+            let staff = create!(User {
+                name: invitee.name.as_str(),
+                email: invitee.email.trim().to_lowercase(),
+                password: laravel::str::random(40),
+                role: invitee.role,
+            })
+            .await?;
+            let message = Message::new()
+                .subject("You're invited to The Forge's panel")
+                .text(format!(
+                    "Hi {},\n\nYou join The Forge as {}. Set your password at {link} with this address, then log in.",
+                    staff.name,
+                    staff.role.label().to_lowercase(),
+                ));
+            mail::to(&staff).queue(message).await?;
+        }
+        Ok(ActionResult {
+            notification: Some(
+                Notification::new(format!("{} invited.", invitation_count(invitees.len()))).status(Status::Success),
+            ),
+            ..ActionResult::default()
+        })
+    }
+}
+
+fn invitation_count(count: usize) -> String {
+    match count {
+        1 => "1 colleague".to_owned(),
+        count => format!("{count} colleagues"),
     }
 }

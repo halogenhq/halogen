@@ -1,0 +1,323 @@
+//! The subscribers: a long list that pages by cursor and opens on the confirmed readers, the double
+//! opt-in that a new reader gets, the View page that support reads, and the list's charts.
+
+use app::admin::actions::UnsubscribeSelected;
+use app::admin::resources::SubscriberResource;
+use app::models::{Role, Subscriber, SubscriberStatus, User};
+use halogen::testing::prelude::*;
+use laravel::db::Json;
+use laravel::mail::{self, Message};
+use laravel::model::create;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+use serde_json::{Value, json};
+
+use crate::support::staff;
+
+async fn reader(email: &str, status: SubscriberStatus) -> laravel::Result<Subscriber> {
+    create!(Subscriber::factory() { email: email, status: status }).await
+}
+
+/// The keys of the list's rows, in order.
+fn keys(page: &AssertableHalogenPage) -> Vec<i64> {
+    page.prop("records.data")
+        .and_then(Value::as_array)
+        .expect("the list's rows")
+        .iter()
+        .map(|row| row["id"].as_i64().expect("a key"))
+        .collect()
+}
+
+#[laravel::test]
+async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let subscribers = || app.halogen().index::<SubscriberResource>();
+
+    subscribers()
+        .acting_as(&moderator)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .assert_table_column_exists("email")
+        .assert_table_column_exists("name")
+        .assert_table_column_exists("status")
+        .assert_table_filter_exists("status")
+        .assert_table_filter_exists("confirmed_at")
+        .assert_table_filter_exists("created_at")
+        .equals("resource.table.filtersLayout", "dropdown")
+        .equals("resource.table.paginationPageOptions", json!([25, 50, 100]))
+        .equals("resource.table.defaultPaginationPageOption", 50)
+        .equals("resource.table.selectCurrentPageOnly", true)
+        .equals("resource.table.toolbarActions.0.name", "unsubscribe-selected")
+        .equals("resource.table.toolbarActions.0.requiresConfirmation", true);
+    for role in [Role::Author, Role::Contributor, Role::Viewer] {
+        subscribers().acting_as(&staff(role).await?).await.assert_forbidden();
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let subscribed = reader("ann@example.com", SubscriberStatus::Subscribed).await?;
+    let unconfirmed = create!(Subscriber::factory() {
+        email: "bao@example.com",
+        status: SubscriberStatus::Pending,
+        confirmed_at: None::<Timestamp>,
+    })
+    .await?;
+    let gone = reader("chi@example.com", SubscriberStatus::Unsubscribed).await?;
+
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals("query.filters.status", "subscribed")
+        .equals("query.filters.confirmed_at", "1")
+        .assert_can_see_table_records([subscribed.id])
+        .assert_can_not_see_table_records([unconfirmed.id, gone.id]);
+
+    // A list that sets its filters drops the defaults.
+    app.halogen()
+        .filter("status", "pending")
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([unconfirmed.id])
+        .assert_count_table_records(1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_pages_by_cursor_without_counting(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    Subscriber::factory().count(26).create().await?;
+    let list = |cursor: Option<&str>| {
+        let list = app.halogen().query([("per_page", "25")]);
+        match cursor {
+            Some(cursor) => list.query([("cursor", cursor)]),
+            None => list,
+        }
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+    };
+
+    let first = list(None).await.assert_halogen();
+    first.has_count("records.data", 25).missing("records.total");
+    let next = first
+        .prop("records.next_cursor")
+        .and_then(Value::as_str)
+        .expect("a second page")
+        .to_owned();
+    list(Some(&next)).await.assert_halogen().has_count("records.data", 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_name_sorts_by_last_then_first_name_and_is_searched(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let named = async |first: &str, last: &str| -> laravel::Result<Subscriber> {
+        create!(Subscriber::factory() { first_name: first, last_name: last }).await
+    };
+    let binh = named("Binh", "Tran").await?;
+    let an = named("An", "Tran").await?;
+    let chi = named("Chi", "Le").await?;
+
+    let page = app
+        .halogen()
+        .sort("name")
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen();
+    page.equals("records.data.0.name", "Chi Le");
+    assert_eq!(keys(&page), [chi.id, an.id, binh.id]);
+
+    app.halogen()
+        .search("binh")
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([binh.id])
+        .assert_count_table_records(1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let mail = mail::fake();
+    let store = |email: &str, first_name: &str| {
+        app.halogen()
+            .store::<SubscriberResource>(
+                FormData::new()
+                    .set(Subscriber::email, email)
+                    .set(Subscriber::first_name, first_name),
+            )
+            .acting_as(&moderator)
+    };
+
+    store("Mai.Pham@Example.com", "Mai")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(halogen::Status::Success, "Created.");
+    app.assert_database_has(
+        "subscribers",
+        json!({ "email": "mai.pham@example.com", "status": "pending", "source": "panel", "locale": "en" }),
+    )
+    .await;
+    mail.assert_queued_where::<Message>(|queued| {
+        queued.has_to("mai.pham@example.com") && queued.subject() == "Confirm your subscription to The Forge"
+    });
+
+    // The same address in other cases is the same reader.
+    store("MAI.PHAM@example.com", "Mai")
+        .submitted_from(&app.halogen().create_url::<SubscriberResource>())
+        .await
+        .assert_redirect_back_with_errors(&["email"]);
+    assert_eq!(Subscriber::query().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_confirmed_reader_gets_no_confirmation(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let mail = mail::fake();
+
+    app.halogen()
+        .store::<SubscriberResource>(
+            FormData::new()
+                .set(Subscriber::email, "linh@example.com")
+                .set(Subscriber::first_name, "Linh")
+                .set(Subscriber::status, SubscriberStatus::Subscribed)
+                .set(Subscriber::interests, Json(vec!["weekly".to_owned()])),
+        )
+        .acting_as(&moderator)
+        .await
+        .assert_redirect_contains("/edit");
+    mail.assert_nothing_sent();
+    Ok(())
+}
+
+#[laravel::test]
+async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let subscriber = create!(Subscriber::factory() {
+        email: "an@example.com",
+        interests: Json(vec!["weekly".to_owned(), "events".to_owned()]),
+    })
+    .await?;
+
+    app.halogen()
+        .show::<SubscriberResource>(subscriber.id)
+        .acting_as(&moderator)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("resource.infolist.components.0.name", "email")
+        .equals("resource.infolist.components.0.icon", "mail")
+        .equals("resource.infolist.components.0.inlineLabel", true)
+        .equals("resource.infolist.components.1.badge", true)
+        .equals("resource.infolist.components.2.bulleted", true)
+        .equals("record.email", "an@example.com")
+        .equals("record.status", "subscribed")
+        .equals("record.editions", json!(["The Weekly Forge", "Meetups and events"]));
+
+    app.halogen()
+        .show::<SubscriberResource>(subscriber.id)
+        .acting_as(&staff(Role::Viewer).await?)
+        .await
+        .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
+async fn unsubscribe_selected_stops_the_newsletter_of_the_readers_chosen(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let ann = reader("ann@example.com", SubscriberStatus::Subscribed).await?;
+    let bao = reader("bao@example.com", SubscriberStatus::Bounced).await?;
+    let chi = reader("chi@example.com", SubscriberStatus::Subscribed).await?;
+
+    app.halogen()
+        .call_bulk_action::<SubscriberResource, UnsubscribeSelected>([ann.id, bao.id], ())
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let status = async |subscriber: &Subscriber| -> laravel::Result<SubscriberStatus> {
+        Ok(Subscriber::find_or_fail(subscriber.id).await?.status)
+    };
+    assert_eq!(status(&ann).await?, SubscriberStatus::Unsubscribed);
+    assert_eq!(status(&bao).await?, SubscriberStatus::Unsubscribed);
+    assert_eq!(status(&chi).await?, SubscriberStatus::Subscribed);
+
+    // Writers have no list of readers to select from.
+    app.halogen()
+        .call_bulk_action::<SubscriberResource, UnsubscribeSelected>([chi.id], ())
+        .acting_as(&staff(Role::Author).await?)
+        .await
+        .assert_redirect();
+    assert_eq!(status(&chi).await?, SubscriberStatus::Subscribed);
+    Ok(())
+}
+
+/// The panel's asset version, which a partial reload sends.
+async fn version(app: &Application, user: &User) -> String {
+    app.get("/admin")
+        .acting_as(user)
+        .await
+        .assert_inertia()
+        .page()
+        .version
+        .clone()
+}
+
+/// Reloads the subscribers' list for the props named in `props` alone, as a widget's deferred load.
+async fn reload(app: &Application, user: &User, props: &str) -> TestResponse {
+    let version = version(app, user).await;
+    app.get(app.halogen::<User>().index_url::<SubscriberResource>())
+        .header("x-inertia", "true")
+        .header("x-inertia-version", version)
+        .header("x-inertia-partial-component", "Halogen/Resources/Index")
+        .header("x-inertia-partial-data", props)
+        .acting_as(user)
+        .await
+}
+
+#[laravel::test]
+async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    reader("ann@example.com", SubscriberStatus::Subscribed).await?;
+    reader("bao@example.com", SubscriberStatus::Subscribed).await?;
+    reader("chi@example.com", SubscriberStatus::Bounced).await?;
+
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals("headerWidgets.0.name", "audience-growth")
+        .equals("headerWidgets.0.component", "ChartWidget")
+        .equals("headerWidgets.1.name", "subscribers-by-status")
+        .missing("widget:subscribers-by-status");
+
+    let page = reload(&app, &moderator, "widget:audience-growth,widget:subscribers-by-status")
+        .await
+        .assert_halogen();
+    page.equals("widget:audience-growth.type", "area")
+        .has_count("widget:audience-growth.labels", 12)
+        .equals("widget:subscribers-by-status.type", "pie")
+        .equals(
+            "widget:subscribers-by-status.labels",
+            json!(["Pending", "Subscribed", "Unsubscribed", "Bounced"]),
+        )
+        .equals(
+            "widget:subscribers-by-status.datasets.0.data",
+            json!([0.0, 2.0, 0.0, 1.0]),
+        );
+    Ok(())
+}

@@ -5,8 +5,8 @@ use laravel::time::today;
 use crate::admin::dashboard::DashboardFilters;
 use crate::models::{Post, User};
 
-/// What the magazine owes its freelance writers for the posts published this month, which only
-/// admins see.
+/// What the magazine owes its writers for the posts published this month, which only admins see:
+/// the dashboard computes it for no one else.
 pub struct WriterFees;
 
 impl Widget for WriterFees {
@@ -18,10 +18,21 @@ impl Widget for WriterFees {
 
     async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
         let month = today().first_of_month().at(0, 0, 0, 0).in_tz("UTC")?.timestamp();
-        Ok(StatsOverviewWidget::new([Stat::sum(Post::fee)
-            .query(Post::query().filter(Post::published_at.ge(month)))
-            .label("Fees (VND)")
-            .await?
-            .color(Color::Warning)]))
+        let published = || {
+            Post::query()
+                .filter(Post::published.eq(true))
+                .filter(Post::published_at.ge(month))
+        };
+        Ok(StatsOverviewWidget::new([
+            Stat::sum(Post::fee)
+                .query(published())
+                .label("Fees (VND)")
+                .await?
+                .color(Color::Warning),
+            Stat::max(Post::fee)
+                .query(published())
+                .label("Highest fee (VND)")
+                .await?,
+        ]))
     }
 }
