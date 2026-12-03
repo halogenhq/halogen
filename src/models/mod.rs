@@ -11,7 +11,7 @@ pub use announcement::{Announcement, AnnouncementPolicy};
 pub use audit_entry::AuditEntry;
 pub use category::{Category, CategoryPolicy};
 pub use comment::{Comment, CommentPolicy};
-pub use meetup::{Meetup, MeetupPolicy};
+pub use meetup::{Audience, Meetup, MeetupPolicy};
 pub use post::{Post, PostFactory, PostPolicy};
 pub use tag::{Tag, TagPolicy};
 pub use user::{User, UserFactory, UserPolicy};

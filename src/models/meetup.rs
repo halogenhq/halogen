@@ -4,8 +4,19 @@ use laravel::auth::policy;
 use laravel::db::Json;
 use laravel::model::model;
 use laravel::time::{Timestamp, civil};
+use serde::{Deserialize, Serialize};
 
 use crate::models::User;
+
+/// Whom a meetup is for, which its form's checkboxes offer.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions)]
+#[serde(rename_all = "snake_case")]
+pub enum Audience {
+    Beginners,
+    Experts,
+    Students,
+    Teams,
+}
 
 /// A community meetup, whose form shows the choice, tag, key-value, color and time inputs, laid
 /// out in groups and a fieldset.
@@ -27,13 +38,21 @@ pub struct Meetup {
     pub details: Json<BTreeMap<String, String>>,
     /// Whom the meetup is for: some of the meetup form's checkboxes.
     #[default]
-    pub audiences: Json<Vec<String>>,
+    pub audiences: Json<Vec<Audience>>,
     pub starts_at: civil::Time,
     pub ends_at: Option<civil::Time>,
     #[default]
     pub online: bool,
     /// Where an online meetup streams, which only an online meetup's form shows and requires.
     pub stream_url: Option<String>,
+    /// How hard the meetup is: one of the meetup form's grouped options, `open` for anyone.
+    #[default]
+    pub level: String,
+    /// The languages the meetup is held in, one to three.
+    #[default]
+    pub languages: Json<Vec<String>>,
+    #[default]
+    pub paid: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
