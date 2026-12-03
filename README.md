@@ -359,7 +359,7 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `UnsubscribeSelected` (`BulkAction`, `requires_confirmation`) | Subscribers | |
 | `PageAction` without input | `PurgeCache` on Settings | Readers get fresh pages. |
 | `PageAction` with an input | `SendTestEmail` on Settings | Check the publication's mail settings. |
-| `PageAction` with a `Repeater` input, denied by role | `InviteStaff` on Settings, admins only | P14 then mails each invitee a password link. |
+| `PageAction` with a `Repeater` input, denied by role | `InviteStaff` on Settings, admins only | Each invitee's account opens with an unknown password, which they set through the panel's password reset. |
 | `ActionResult`, `Notification`, `Status` | Every action's toast, and the profile's "Profile saved." | |
 
 ### Relation managers
@@ -394,7 +394,7 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `ChartWidget` line, `Trend::count(..).per(Interval::Day).last(30)`, `.cache(..)` | Dashboard: new subscribers per day | The count is expensive and changes slowly. |
 | Doughnut chart | Dashboard: published posts by section | |
 | `TableWidget` (`pending-comments[page]`), `.poll(..)` | Dashboard: pending comments, in the moderation queue's table | New comments arrive while the moderators work. |
-| Dashboard filters (typed `Input`), `after_or_equal` | Dashboard: From and To, which the new subscribers' chart counts | |
+| Dashboard filters (typed `Input`), `after_or_equal` | Dashboard: From and To, which the new subscribers' chart counts | A Category filter waits on relationship selects in dashboard filters (roadmap Backlog). |
 | `CustomWidget` | Dashboard: the next meetup, with its venue's map | Reuses the map component. |
 | `header_widgets` with a bar chart | Posts index: posts published per week | |
 | `header_widgets` with area and pie charts | Subscribers index: audience growth; subscribers by status | |
@@ -402,7 +402,7 @@ Every row names one place and why it belongs there. This is the living copy of t
 | Database notification, notification action URL, `mark_as_read` | Reviewer chosen on a post, `ChangeAuthor`'s new author, and `Publish` of another writer's post, which tells its author: "Open the post" | An editor publishes a contributor's posts. |
 | `persistent` notification with an action | `Publish`'s toast, with "View post" | The editor opens what they published, or closes the toast. |
 | Bell, list, mark read, unread count | The shell, for every staff member | |
-| `Panel::password_reset()` | Staff log in | `InviteStaff` sends the reset page's link as the invitation. |
+| `Panel::password_reset()` | Staff log in | `InviteStaff`'s invitation links to the forgot-password page; a reset link of its own waits on `Passwords` outside a request (roadmap Backlog, U20). |
 | `Panel::email_verification()` | Staff log in | The seeded invitee is unverified. |
 | `Panel::profile::<ProfilePage>()` with an extended form and a password change | Staff: `bio`, `locale` | A new email needs the current password. The `avatar` waits on file uploads on schema pages (roadmap Backlog). |
 
@@ -461,4 +461,4 @@ These have no honest place in the domain. Each is decided:
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
 - **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and README.
 
-One feature has its place but isn't built there yet: `Notification::send`, the flash outside an action, which belongs in the subscribers' `after_create`, to flash "Confirmation email sent" beside the mail it queues.
+Three features have their place but aren't built there yet, and the roadmap's Backlog holds each: a save's toast from a write hook (the subscribers' `after_create`, "Confirmation email sent"), a relationship select among the dashboard's filters (Category), and a reset link that a page action sends (`InviteStaff`).
