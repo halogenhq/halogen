@@ -10,6 +10,7 @@ mod rules;
 pub use expr::{Condition, FieldRef, field};
 pub use field::Field;
 pub(crate) use field::{OPERATIONS, derived, field};
+pub use fields::builder::{Block, BlockList, Blocks, Builder};
 pub use fields::checkbox::Checkbox;
 pub use fields::checkbox_list::CheckboxList;
 pub use fields::color_picker::ColorPicker;

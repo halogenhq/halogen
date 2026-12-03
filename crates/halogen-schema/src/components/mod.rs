@@ -46,6 +46,7 @@ macro_rules! builtin_column {
 
 mod alignment;
 mod breakpoints;
+mod builder;
 mod callout;
 mod checkbox;
 mod checkbox_list;
@@ -86,6 +87,7 @@ mod wizard;
 
 pub use alignment::Alignment;
 pub use breakpoints::{Breakpoint, Breakpoints};
+pub use builder::{Builder, BuilderBlock};
 pub use callout::Callout;
 pub use checkbox::Checkbox;
 pub use checkbox_list::CheckboxList;
@@ -167,6 +169,7 @@ pub enum BuiltinComponent {
     RichEditor(RichEditor),
     MarkdownEditor(MarkdownEditor),
     Repeater(Repeater),
+    Builder(Builder),
 }
 
 impl From<BuiltinComponent> for Component {

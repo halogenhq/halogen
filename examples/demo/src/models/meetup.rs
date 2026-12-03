@@ -33,6 +33,30 @@ pub struct Speaker {
     pub keynote: bool,
 }
 
+/// A heading that opens a part of a meetup's agenda: a block of the meetup form's builder.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
+pub struct HeadingBlock {
+    pub content: String,
+}
+
+/// A talk on a meetup's agenda: a block of the meetup form's builder.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
+pub struct TalkBlock {
+    pub title: String,
+    /// How long the talk takes, in minutes.
+    pub minutes: i32,
+    #[serde(default)]
+    pub speaker: Option<String>,
+}
+
+/// What happens at a meetup, in order: the blocks of the meetup form's builder.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Blocks)]
+#[serde(tag = "type", content = "data", rename_all = "snake_case")]
+pub enum AgendaBlock {
+    Heading(HeadingBlock),
+    Talk(TalkBlock),
+}
+
 /// A community meetup, whose form shows the choice, tag, key-value, color and time inputs, laid
 /// out in groups and a fieldset.
 #[model]
@@ -76,6 +100,9 @@ pub struct Meetup {
     /// Who speaks, in the order they take the stage: the meetup form's repeater.
     #[default]
     pub speakers: Json<Vec<Speaker>>,
+    /// What happens, in order: the meetup form's builder.
+    #[default]
+    pub agenda: Json<Vec<AgendaBlock>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

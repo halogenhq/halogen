@@ -385,6 +385,15 @@ export function initialValue(component: FieldComponent, value: unknown): FormDat
             const fields = shownFields(component.children);
             return json.map((item) => (isObject(item) ? { ...item, ...initialValues(fields, item) } : item));
         }
+        case 'Builder': {
+            if (!Array.isArray(json)) return [];
+            return json.map((item) => {
+                const block = isObject(item) && component.blocks.find(({ name }) => name === item.type);
+                if (!block) return item;
+                const data = isObject(item.data) ? item.data : {};
+                return { ...item, data: { ...data, ...initialValues(shownFields(block.children), data) } };
+            });
+        }
         case 'Hidden':
             return json;
         default:

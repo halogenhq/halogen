@@ -64,7 +64,7 @@ fn unit_variants<'a>(input: &'a DeriveInput, derive: &str) -> syn::Result<Vec<&'
 }
 
 /// The variant's `#[label("..")]`, or its name in sentence case, as `In review` for `InReview`.
-fn label(variant: &Variant) -> syn::Result<LitStr> {
+pub(crate) fn label(variant: &Variant) -> syn::Result<LitStr> {
     for attribute in &variant.attrs {
         if attribute.path().is_ident("label") {
             return attribute.parse_args();

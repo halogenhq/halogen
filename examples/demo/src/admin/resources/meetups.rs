@@ -1,11 +1,11 @@
 use halogen::form::{
-    Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, MarkdownEditor, Repeater, RichEditor, Select,
-    TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
+    Builder, Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, MarkdownEditor, Repeater, RichEditor,
+    Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{Table, TextColumn};
 use halogen::{Color, Icon, Status};
 
-use crate::models::{AgendaItem, Meetup, MeetupPolicy, Speaker};
+use crate::models::{AgendaBlock, AgendaItem, HeadingBlock, Meetup, MeetupPolicy, Speaker, TalkBlock};
 
 const KINDS: [(&str, &str); 3] = [("talk", "Talk"), ("workshop", "Workshop"), ("social", "Social")];
 const LANGUAGES: [(&str, &str); 4] = [
@@ -126,6 +126,25 @@ impl MeetupResource {
                 .column_span_full(),
             MarkdownEditor::new(Meetup::notes).max_length(10_000).column_span_full(),
         ))
+        .components((Builder::new(Meetup::agenda)
+            .block(AgendaBlock::heading, |heading| {
+                heading.components((TextInput::new(HeadingBlock::content).required().max_length(100),))
+            })
+            .block(AgendaBlock::talk, |talk| {
+                talk.columns(2).components((
+                    TextInput::new(TalkBlock::title).required(),
+                    TextInput::new(TalkBlock::minutes)
+                        .required()
+                        .min_value(5)
+                        .max_value(120),
+                    TextInput::new(TalkBlock::speaker).column_span_full(),
+                ))
+            })
+            .add_action_label("Add to agenda")
+            .max_items(20)
+            .cloneable()
+            .collapsible()
+            .column_span_full(),))
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {

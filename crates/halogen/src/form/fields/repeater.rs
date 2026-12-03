@@ -120,33 +120,7 @@ impl<M, I: 'static> Repeater<M, I> {
     #[track_caller]
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
         let form = build(Form::new().columns(1));
-        let name = self.field.name();
-        for item in form.fields() {
-            let unsupported = if item.is_unique() {
-                Some("`unique`")
-            } else if item.upload().is_some() {
-                Some("a file upload")
-            } else if item.relationship().is_some() {
-                Some("a relationship")
-            } else if item.options_from().is_some() {
-                Some("`options_from`")
-            } else if item.has_policy() {
-                Some("`visible_to` or `editable_by`")
-            } else if item.items().is_some_and(|items| items.has_many.is_some()) {
-                Some("a has-many repeater")
-            } else {
-                None
-            };
-            if let Some(unsupported) = unsupported {
-                panic!(
-                    "the `{}` field of the `{name}` repeater's items can't be {unsupported}: only a form's own fields can",
-                    item.name()
-                );
-            }
-        }
-        if let Err(error) = form.check(&[]) {
-            panic!("the items of the `{name}` repeater: {error}");
-        }
+        check_item_form(&form, &format!("`{}` repeater's items", self.field.name()));
         self.form = Arc::new(form);
         self.with_items()
     }
@@ -272,6 +246,39 @@ impl<M, I: 'static> Repeater<M, I> {
 
 field!(Repeater<I>);
 
+/// Panics, naming the field, when a field of `form`, the form that the `items` of a list fill, such
+/// as "`members` repeater's items", is one that only a form's own fields can be, or when its
+/// conditions read one another in a cycle, so that the panel fails to boot.
+#[track_caller]
+pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
+    for item in form.fields() {
+        let unsupported = if item.is_unique() {
+            Some("`unique`")
+        } else if item.upload().is_some() {
+            Some("a file upload")
+        } else if item.relationship().is_some() {
+            Some("a relationship")
+        } else if item.options_from().is_some() {
+            Some("`options_from`")
+        } else if item.has_policy() {
+            Some("`visible_to` or `editable_by`")
+        } else if item.items().is_some_and(|items| items.has_many.is_some()) {
+            Some("a has-many repeater")
+        } else {
+            None
+        };
+        if let Some(unsupported) = unsupported {
+            panic!(
+                "the `{}` field of the {items} can't be {unsupported}: only a form's own fields can",
+                item.name()
+            );
+        }
+    }
+    if let Err(error) = form.check(&[]) {
+        panic!("the {items}: {error}");
+    }
+}
+
 /// A column type that holds a list of items that a form fills, which a [`Repeater`] writes: a
 /// `Json<Vec<T>>` of a struct `T` that derives [`halogen::Input`](crate::Input), or an `Option` of
 /// one.
@@ -300,9 +307,9 @@ impl<T: Input + FormValue<Input = T>> ItemList for Option<Json<Vec<T>>> {
     const NULLABLE: bool = true;
 }
 
-/// What the field of a list of items holds of them: the form that each item fills, and how many
-/// items it processes. The write path resolves and validates each item with its form, and the edit
-/// page formats it.
+/// What the field of a list of items, such as a repeater's or a builder's, holds of them: the form
+/// that each item fills, and how many items it processes. The write path resolves and validates each
+/// item with its form, and the edit page formats it.
 #[derive(Clone)]
 pub(crate) struct Items {
     form: Arc<dyn ItemForm>,
@@ -311,6 +318,14 @@ pub(crate) struct Items {
 }
 
 impl Items {
+    pub(super) fn new(form: Arc<dyn ItemForm>, max_items_for_processing: Option<usize>) -> Self {
+        Self {
+            form,
+            max_items_for_processing,
+            has_many: None,
+        }
+    }
+
     /// A has-many repeater's relation, whose related records the items are.
     pub(crate) fn has_many(&self) -> Option<&HasMany> {
         self.has_many.as_ref()
@@ -344,11 +359,13 @@ impl Items {
         };
         for (index, item) in items.iter_mut().enumerate() {
             let path = format!("{}.{index}", field.name());
-            match item.take() {
-                Value::Object(values) => {
-                    *item = Value::Object(self.form.validate(operation, values, &path, errors).await?)
-                }
-                _ => {
+            let values = match item.take() {
+                Value::Object(values) => self.form.validate(operation, values, &path, errors).await?,
+                _ => None,
+            };
+            match values {
+                Some(values) => *item = Value::Object(values),
+                None => {
                     let attribute = field.field_rules().attribute(&field.label());
                     errors.add(path, format!("Item {} of the {attribute} field is invalid.", index + 1));
                 }
@@ -383,16 +400,17 @@ impl fmt::Debug for Items {
 }
 
 /// The form that each item fills, whatever the type of its items.
-trait ItemForm: Send + Sync {
+pub(super) trait ItemForm: Send + Sync {
     /// Resolves `item`, the item at `path`, as the form resolves a page's input, validates what it
     /// writes with its fields' rules, and returns it. Its errors are added to `errors` under `path`.
+    /// `None` when the item isn't one that the form fills, such as a block of no known type.
     fn validate<'a>(
         &'a self,
         operation: Operation,
         item: Map<String, Value>,
         path: &'a str,
         errors: &'a mut InvalidInput,
-    ) -> BoxFuture<'a, Map<String, Value>>;
+    ) -> BoxFuture<'a, Option<Map<String, Value>>>;
 
     /// `item` as the edit and View pages show it.
     fn format(&self, item: Value) -> laravel::Result<Value>;
@@ -405,7 +423,7 @@ impl<I: 'static> ItemForm for Form<I> {
         item: Map<String, Value>,
         path: &'a str,
         errors: &'a mut InvalidInput,
-    ) -> BoxFuture<'a, Map<String, Value>> {
+    ) -> BoxFuture<'a, Option<Map<String, Value>>> {
         Box::pin(async move {
             let mut item_errors = InvalidInput::new();
             let item = match self.resolve(operation, item, None, &FieldAccess::default()) {
@@ -429,7 +447,7 @@ impl<I: 'static> ItemForm for Form<I> {
                     errors.add(format!("{path}.{key}"), message);
                 }
             }
-            Ok(item)
+            Ok(Some(item))
         })
     }
 

@@ -40,6 +40,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     RichEditor: true,
     MarkdownEditor: true,
     Repeater: true,
+    Builder: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {

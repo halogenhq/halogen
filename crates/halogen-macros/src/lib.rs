@@ -2,6 +2,7 @@
 
 mod action;
 mod args;
+mod blocks;
 mod columns;
 mod input;
 mod options;
@@ -55,6 +56,23 @@ pub fn action(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(Input)]
 pub fn input(item: TokenStream) -> TokenStream {
     input::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes an enum the blocks of a builder: `#[derive(halogen::Blocks, Serialize, Deserialize)]` with
+/// `#[serde(tag = "type", content = "data")]`, whose variants each hold a struct that derives
+/// `halogen::Input`, as `Heading(HeadingBlock)`.
+///
+/// Each variant gets a typed block, an associated constant of its name in snake case, which a
+/// builder's `block` takes: `Builder::new(Page::content).block(ContentBlock::heading, |block| ..)`
+/// for the variant `Heading`. Its type is the variant's tag, as the enum's `rename_all` and the
+/// variant's `rename` name it, and its label the variant's `#[label("..")]`, or else its name in
+/// sentence case. The derive implements `halogen::form::FormValue`, which decodes a block through its
+/// struct's, so that a resource writes a `Json<Vec<_>>` column of the enum through a `Builder`.
+#[proc_macro_derive(Blocks, attributes(label))]
+pub fn blocks(item: TokenStream) -> TokenStream {
+    blocks::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

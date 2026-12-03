@@ -23,7 +23,7 @@ pub mod testing;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
 pub use branding::{Colors, ThemeColor};
-pub use halogen_macros::{Action, HasLabel, HasOptions, Input, page, relation_manager, resource};
+pub use halogen_macros::{Action, Blocks, HasLabel, HasOptions, Input, page, relation_manager, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
 pub use model_column::{

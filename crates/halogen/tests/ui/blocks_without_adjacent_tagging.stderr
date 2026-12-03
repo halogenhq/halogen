@@ -1,0 +1,5 @@
+error: `halogen::Blocks` needs `#[serde(tag = "type", content = "data")]`, as a builder reads and writes `{ "type": .., "data": .. }` blocks
+  --> tests/ui/blocks_without_adjacent_tagging.rs:10:10
+   |
+10 | pub enum ContentBlock {
+   |          ^^^^^^^^^^^^
