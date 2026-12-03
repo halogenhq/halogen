@@ -1,25 +1,18 @@
-import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { useTranslator, type Translator } from '@/lib/i18n';
 import type { TextEntry } from '@/types';
 
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 /**
- * Read-only text under its label: the entry's value in the record, with an instant in the viewer's locale and time
- * zone, or its `placeholder` when it has none, as on the create page. It has no input and no value in the form store.
+ * The entry's value as text, with an instant in the viewer's locale and time zone, or its `placeholder` when it has
+ * none, as on the create page.
  */
-export function TextEntryView({ component, value }: { component: TextEntry; value: unknown }) {
-    const { name, label, helperText, placeholder } = component;
+export function TextEntryContent({ component, value }: { component: TextEntry; value: unknown }) {
     const text = display(value, useTranslator());
-
     return (
-        <Field role="group" aria-labelledby={`${name}-label`}>
-            <FieldTitle id={`${name}-label`}>{label}</FieldTitle>
-            <p className="text-sm break-words whitespace-pre-line text-muted-foreground">
-                {text ?? placeholder ?? '—'}
-            </p>
-            {helperText && <FieldDescription>{helperText}</FieldDescription>}
-        </Field>
+        <p className="text-sm break-words whitespace-pre-line text-muted-foreground">
+            {text ?? component.placeholder ?? '—'}
+        </p>
     );
 }
 

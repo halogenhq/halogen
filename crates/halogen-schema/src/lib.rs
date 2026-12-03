@@ -84,6 +84,10 @@ pub struct Resource {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_title_attribute: Option<String>,
     pub form: Form,
+    /// What the View page shows of a record, when the resource has an infolist, rather than its
+    /// form read-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub infolist: Option<Infolist>,
     pub table: Table,
 }
 
@@ -96,6 +100,41 @@ pub struct Form {
     /// its `columnSpan`.
     pub columns: Breakpoints<u8>,
     pub components: Vec<Component>,
+}
+
+/// What the View page shows of a record: entries, and layouts that hold them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Infolist {
+    /// The columns that the infolist lays its components out in. Each spans all of them unless it
+    /// sets its `columnSpan`.
+    pub columns: Breakpoints<u8>,
+    pub components: Vec<Component>,
+}
+
+impl Infolist {
+    /// The keys of its lazy sections, nested ones included, each once.
+    pub fn lazy_sections(&self) -> Vec<&str> {
+        fn collect<'a>(component: &'a str, props: &'a Map<String, Value>, keys: &mut Vec<&'a str>) {
+            if let ("Section", Some(Value::String(key))) = (component, props.get("lazy"))
+                && !keys.contains(&key.as_str())
+            {
+                keys.push(key);
+            }
+            let children = props.get("children").and_then(Value::as_array).into_iter().flatten();
+            for child in children.filter_map(Value::as_object) {
+                if let Some(Value::String(component)) = child.get("component") {
+                    collect(component, child, keys);
+                }
+            }
+        }
+        let mut keys = Vec::new();
+        for component in &self.components {
+            collect(&component.component, &component.props, &mut keys);
+        }
+        keys
+    }
 }
 
 /// A form component, such as a field or a layout.
@@ -281,7 +320,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::components::field;
+    use crate::components::{entry, field};
 
     pub(crate) fn round_trip<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(value: T) -> Value {
         let json = serde_json::to_value(&value).unwrap();
@@ -318,6 +357,10 @@ mod tests {
                     })),
                 }],
             },
+            infolist: Some(Infolist {
+                columns: 2.into(),
+                components: vec![TextEntry { entry: entry("email") }.into()],
+            }),
             table: Table {
                 columns: vec![Column {
                     component: "TextColumn".into(),
@@ -379,6 +422,7 @@ mod tests {
         assert_eq!(json["form"]["columns"], json!({ "sm": 2 }));
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
+        assert_eq!(json["infolist"]["components"][0]["component"], json!("TextEntry"));
         assert_eq!(json["table"]["columns"][0]["format"], json!("since"));
         assert_eq!(json["table"]["recordActions"][0]["requiresConfirmation"], json!(true));
         assert_eq!(json["table"]["recordActions"][0]["color"], json!("success"));
@@ -514,5 +558,25 @@ mod tests {
             json!({ "op": "eq", "field": "status", "value": "archived" })
         );
         assert!(featured.get("hiddenWhen").is_none() && featured.get("requiredWhen").is_none());
+    }
+
+    #[test]
+    fn an_infolist_lists_its_lazy_sections_once_each() {
+        let infolist: Infolist = serde_json::from_value(json!({
+            "columns": { "default": 2 },
+            "components": [
+                { "component": "Section", "heading": "Activity", "lazy": "activity", "children": [
+                    { "component": "Section", "heading": "Totals", "lazy": "totals", "children": [] },
+                ] },
+                { "component": "Section", "heading": "Details", "children": [] },
+                { "component": "Tabs", "children": [
+                    { "component": "Tab", "key": "more", "label": "More", "children": [
+                        { "component": "Section", "heading": "Activity", "lazy": "activity", "children": [] },
+                    ] },
+                ] },
+            ],
+        }))
+        .unwrap();
+        assert_eq!(infolist.lazy_sections(), ["activity", "totals"]);
     }
 }

@@ -72,6 +72,8 @@
     "relation_managers.associated": "Associated.",
     "relation_managers.dissociated": "Dissociated.",
 
+    "infolists.loading": "Loading :label…",
+
     "forms.unsettled": "This field's conditions never settle.",
     "forms.unknown_component": "Unknown component",
     "forms.layouts.errors.one": ":count error",

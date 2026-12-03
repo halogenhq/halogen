@@ -1,0 +1,218 @@
+import { WhenVisible } from '@inertiajs/react';
+import { cn } from 'cn';
+import type { ReactNode } from 'react';
+import { EntryView } from '@/components/entries/entry';
+import { UnknownComponent } from '@/components/form-renderer';
+import * as grid from '@/components/fields/grid';
+import { SectionLayout } from '@/components/fields/section';
+import { FieldsetLayout } from '@/components/layouts/fieldset';
+import { TabsLayout } from '@/components/layouts/tabs';
+import { Skeleton } from '@/components/ui/skeleton';
+import { shownComponents } from '@/lib/form-store';
+import { useTranslator } from '@/lib/i18n';
+import { useIsWriting } from '@/lib/writes';
+import {
+    isBuiltin,
+    isEntry,
+    isLayout,
+    type AnyComponent,
+    type BuiltinComponent,
+    type ColumnSpan,
+    type EntryStates,
+    type Infolist,
+    type LayoutComponent,
+    type ResourceRecord,
+    type Tab,
+} from '@/types';
+
+type Props = {
+    infolist: Infolist;
+    /** The record, with the states of the entries outside lazy sections. */
+    record: ResourceRecord;
+    /** The URLs that the record's entries link to, by name. */
+    entryUrls: Record<string, string>;
+    /** The states of the entries of each lazy section that has loaded, by the section's key. */
+    lazyEntries?: Record<string, EntryStates>;
+};
+
+/** What every component of the infolist renders with: the entries' values and URLs, and the infolist's columns. */
+type Context = {
+    values: Record<string, unknown>;
+    urls: Record<string, string>;
+    lazyEntries: Record<string, EntryStates>;
+    columns: grid.Responsive<number>;
+};
+
+/**
+ * Renders a resource's infolist on the View page: its entries, each with its value in the record, inside the same
+ * sections, grids, groups, fieldsets and tabs as a form's. A lazy section shows placeholders until its entries' states
+ * load, which it asks for as the prop `lazyEntries.<key>` once it scrolls into view (`<WhenVisible>`, D33).
+ */
+export function InfolistRenderer({ infolist, record, entryUrls, lazyEntries = {} }: Props) {
+    const columns = grid.gridColumns(infolist.columns);
+    const context = { values: record, urls: entryUrls, lazyEntries, columns };
+    return (
+        <grid.GridLayout columns={columns}>
+            <Items components={infolist.components} columns={columns} fallback="full" context={context} />
+        </grid.GridLayout>
+    );
+}
+
+/**
+ * The components of a grid of `columns` columns at each breakpoint. Each spans its `columnSpan`, or else `fallback`,
+ * from its `columnStart`. An infolist holds no fields, so a field shows nothing.
+ */
+function Items({
+    components,
+    columns,
+    fallback,
+    context,
+}: {
+    components: AnyComponent[];
+    columns: grid.Responsive<number>;
+    fallback: ColumnSpan;
+    context: Context;
+}) {
+    return shownComponents(components, 'view').map((component, index) => {
+        if (!isBuiltin(component)) {
+            return (
+                <div key={index} className="col-span-full">
+                    <UnknownComponent name={component.component} />
+                </div>
+            );
+        }
+        const span = grid.gridItem(columns, placement(component), fallback);
+        if (isLayout(component)) {
+            return (
+                <div key={`layout-${index}`} className={cn('min-w-0', span.className)} style={span.style}>
+                    <Layout component={component} context={context} />
+                </div>
+            );
+        }
+        if (isEntry(component)) {
+            return (
+                <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
+                    <EntryView
+                        component={component}
+                        value={context.values[component.name]}
+                        url={context.urls[component.name]}
+                    />
+                </div>
+            );
+        }
+        return null;
+    });
+}
+
+/**
+ * A section's and a tab's components are laid out in the infolist's columns, and those of a grid, a group or a
+ * fieldset in its own, taking one column each by default.
+ */
+function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
+    const infolistColumns = (children: AnyComponent[], context: Context) => (
+        <grid.GridLayout columns={context.columns}>
+            <Items components={children} columns={context.columns} fallback="full" context={context} />
+        </grid.GridLayout>
+    );
+    const ownColumns = (children: AnyComponent[], columns: grid.Responsive<number>) => (
+        <grid.GridLayout columns={columns}>
+            <Items components={children} columns={columns} fallback={1} context={context} />
+        </grid.GridLayout>
+    );
+    switch (component.component) {
+        case 'Section':
+            return (
+                <SectionLayout component={component} invalid={false}>
+                    {component.lazy ? (
+                        <LazySection section={component.lazy} heading={component.heading} context={context}>
+                            {(loaded) => infolistColumns(component.children, loaded)}
+                        </LazySection>
+                    ) : (
+                        infolistColumns(component.children, context)
+                    )}
+                </SectionLayout>
+            );
+        case 'Grid':
+        case 'Group':
+            return ownColumns(component.children, grid.gridColumns(component.columns ?? {}));
+        case 'Fieldset':
+            return (
+                <FieldsetLayout component={component}>
+                    {ownColumns(component.children, grid.gridColumns(component.columns))}
+                </FieldsetLayout>
+            );
+        case 'Tabs':
+            return (
+                <TabsLayout
+                    component={component}
+                    tabs={component.children
+                        .filter((child): child is BuiltinComponent & Tab => child.component === 'Tab')
+                        .map((tab) => ({ tab, errors: 0 }))}
+                    renderTab={(tab) => infolistColumns(tab.children, context)}
+                />
+            );
+        // An infolist has no wizard, so one shows its steps' components as they are.
+        case 'Wizard':
+        case 'Tab':
+        case 'Step':
+            return infolistColumns(component.children, context);
+        default:
+            return unreachable(component);
+    }
+}
+
+/**
+ * The components of the lazy section `section` once their states have loaded, and placeholders until then, which ask
+ * for them when they scroll into view. A write in flight holds the request back (see `lib/writes`).
+ */
+function LazySection({
+    section,
+    heading,
+    context,
+    children,
+}: {
+    section: string;
+    heading: string;
+    context: Context;
+    children: (context: Context) => ReactNode;
+}) {
+    const writing = useIsWriting();
+    const states = context.lazyEntries[section];
+    if (states) {
+        return children({
+            ...context,
+            values: { ...context.values, ...states.values },
+            urls: { ...context.urls, ...states.urls },
+        });
+    }
+    const fallback = <EntriesSkeleton label={heading} />;
+    return writing ? (
+        fallback
+    ) : (
+        <WhenVisible data={`lazyEntries.${section}`} fallback={fallback}>
+            {fallback}
+        </WhenVisible>
+    );
+}
+
+/** Placeholders in the place of a lazy section's entries, until they load. */
+function EntriesSkeleton({ label }: { label: string }) {
+    const t = useTranslator();
+    return (
+        <div className="flex flex-col gap-3" aria-busy>
+            <span className="sr-only">{t('infolists.loading', { label })}</span>
+            {[0, 1, 2].map((row) => (
+                <Skeleton key={row} aria-hidden className="h-5 w-full" />
+            ))}
+        </div>
+    );
+}
+
+/** Where a built-in sits in its parent's grid. A tab and a step have no place of their own. */
+function placement(component: BuiltinComponent) {
+    return component.component === 'Tab' || component.component === 'Step' ? {} : component;
+}
+
+function unreachable(component: never): never {
+    throw new Error(`Unhandled built-in component ${JSON.stringify(component)}`);
+}

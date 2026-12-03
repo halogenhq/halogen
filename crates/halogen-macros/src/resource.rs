@@ -83,6 +83,30 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     };
     let form = required("form", "Form")?;
     let table = required("table", "Table")?;
+    // Without an infolist, the View page shows the form read-only.
+    let infolist = match function("infolist") {
+        Some(infolist) if manager.is_some() => {
+            return Err(syn::Error::new_spanned(
+                &infolist.sig.ident,
+                "a relation manager shows its records in its table and modals, so it has no infolist: declare \
+                 `infolist` in the related model's resource",
+            ));
+        }
+        Some(infolist) if infolist.sig.asyncness.is_some() => {
+            return Err(syn::Error::new_spanned(
+                infolist.sig.asyncness,
+                format!(
+                    "`infolist` lays out the entries rather than reading them, so it isn't `async`: \
+                     `fn infolist(infolist: Infolist<{model_name}>) -> Infolist<{model_name}>`"
+                ),
+            ));
+        }
+        Some(infolist) => {
+            let name = &infolist.sig.ident;
+            quote!(::core::option::Option::Some(Self::#name(::halogen::entries::Infolist::new())))
+        }
+        None => quote!(::core::option::Option::None),
+    };
     for name in query_filter_names(table) {
         if !filter_methods.iter().any(|method| method.name.value() == name.value()) {
             return Err(syn::Error::new_spanned(
@@ -533,6 +557,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         Some(manager) => crate::relation_manager::mode(&args, &context, manager)?,
     };
 
+    let construct_fields = quote!(#construct_fields infolist,);
     let projection = if *without_projection {
         Projection::whole(&construct_fields)
     } else {
@@ -610,6 +635,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
         pub struct #resource {
             form: ::halogen::form::Form<#model>,
+            infolist: ::core::option::Option<::halogen::entries::Infolist<#model>>,
             table: ::halogen::table::Table<#model>,
             labels: ::halogen::Labels,
             #action_fields
@@ -733,6 +759,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         }
                     }
                     #boot_checks
+                    let infolist = #infolist;
                     let labels = #labels;
                     #action_lists
                     #construct
@@ -754,6 +781,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     record_route_key_name: <ResourceModel as ::laravel::model::Model>::META.route_key.into(),
                     record_title_attribute: #record_title_attribute,
                     form: resource.form.to_schema(),
+                    infolist: resource.infolist.as_ref().map(::halogen::entries::Infolist::to_schema),
                     table: ::halogen::schema::Table {
                         #table_actions_schema
                         ..resource.table.to_schema()
@@ -1189,25 +1217,43 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 }
             }
 
-            /// The record of the edit or View page: the record, projected, with its version and the
-            /// values of the entries that `operation`'s page shows, and the page's header actions
-            /// with what each is on the record for `user`.
+            /// The record of the edit or View page, and the page's header actions with what each
+            /// is on the record for `user`. The record is projected, with its version and the
+            /// states of the form's entries that `operation`'s page shows, or on the View page of a
+            /// resource with an infolist, only its route key, its title and the states of the
+            /// infolist's entries outside lazy sections.
             async fn form_record(
                 resource: &#resource,
                 user: &#user,
                 model: &ResourceModel,
                 operation: ::halogen::form::Operation,
             ) -> ::laravel::Result<::halogen::FormRecord> {
-                let entries = match to_json(model)? {
-                    Value::Object(attributes) => resource.form.entry_states(operation, model, &attributes),
+                let attributes = match to_json(model)? {
+                    Value::Object(attributes) => attributes,
                     _ => Map::new(),
                 };
-                let mut record = edit_record(resource, model)?;
-                #add_version
-                #link_record
+                let (mut record, entries) = match (operation, &resource.infolist) {
+                    (::halogen::form::Operation::View, ::core::option::Option::Some(infolist)) => {
+                        let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
+                        let keys = ::core::iter::once(<ResourceModel as ::laravel::model::Model>::META.route_key)
+                            .chain(title.as_deref());
+                        let record: Map<::std::string::String, Value> = keys
+                            .filter_map(|key| ::core::option::Option::Some((key.into(), attributes.get(key)?.clone())))
+                            .collect();
+                        (Value::Object(record), infolist.entry_states(model, &attributes))
+                    }
+                    _ => {
+                        let entries = resource.form.entry_states(operation, model, &attributes);
+                        let mut record = edit_record(resource, model)?;
+                        #add_version
+                        #link_record
+                        (record, entries)
+                    }
+                };
                 if let Value::Object(record) = &mut record {
-                    record.extend(entries);
+                    record.extend(entries.values);
                 }
+                let entry_urls = entries.urls;
                 #form_record_actions
             }
 
@@ -1770,6 +1816,25 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
+                fn lazy_entries<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    key: &'a str,
+                    section: &'a str,
+                ) -> ::halogen::BoxFuture<'a, ::halogen::schema::EntryStates> {
+                    ::std::boxed::Box::pin(async move {
+                        let scope = self.current_scope();
+                        let model = find(user, key, scope).await?;
+                        allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
+                        let (::core::option::Option::Some(infolist), Value::Object(attributes)) =
+                            (&self.infolist, to_json(&model)?)
+                        else {
+                            return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
+                        };
+                        ::core::result::Result::Ok(infolist.lazy_entry_states(section, &model, &attributes))
+                    })
+                }
+
                 fn edit_record<'a>(
                     &'a self,
                     user: &'a #user,
@@ -2225,6 +2290,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             };
             ::core::result::Result::Ok(::halogen::FormRecord {
                 record,
+                entry_urls,
                 header_actions: actions.to_schema_for(user).await?,
                 action_states: actions.states(user, model).await?,
             })

@@ -1,7 +1,7 @@
 use laravel::str::Str;
 
-use super::{children_entries, children_fields, children_schema, hide_children};
-use crate::entries::Entry;
+use super::{children_entries, children_fields, children_schema, hide_children, infolist_entries, infolist_schema};
+use crate::entries::{Entry, InfolistComponent, InfolistEntry};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents};
 use crate::schema::{self, Breakpoints, ColumnSpan, Icon, Visibility};
 
@@ -16,8 +16,8 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Icon, Visibility};
 /// ```
 ///
 /// It holds its tabs' components as boxed `C`s: [`dyn FormComponent<M>`](FormComponent) in a
-/// `Form<M>`, which Rust infers from the form, so that another kind of schema can reuse it with its
-/// own trait.
+/// `Form<M>`, and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust
+/// infers from where the tabs are.
 pub struct Tabs<C: ?Sized> {
     vertical: bool,
     column_span: Breakpoints<ColumnSpan>,
@@ -107,16 +107,19 @@ impl<M: 'static> Tab<dyn FormComponent<M>> {
     /// The tab as one user may see it, by their `access`. `None` when it hides every component of
     /// the tab, so that no empty tab is shown.
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
-        let children = children_schema(&self.components, access)?;
-        Some(
-            schema::Tab {
-                key: self.label.slug(),
-                label: self.label.clone(),
-                icon: self.icon,
-                children,
-            }
-            .into(),
-        )
+        children_schema(&self.components, access).map(|children| self.with_children(children))
+    }
+}
+
+impl<C: ?Sized> Tab<C> {
+    fn with_children(&self, children: Vec<schema::Component>) -> schema::Component {
+        schema::Tab {
+            key: self.label.slug(),
+            label: self.label.clone(),
+            icon: self.icon,
+            children,
+        }
+        .into()
     }
 }
 
@@ -162,6 +165,29 @@ impl<M: 'static> FormComponent<M> for Tabs<dyn FormComponent<M>> {
         self.tabs
             .iter()
             .flat_map(|tab| children_entries(&tab.components))
+            .collect()
+    }
+}
+
+impl<M: 'static> InfolistComponent<M> for Tabs<dyn InfolistComponent<M>> {
+    fn to_schema(&self) -> schema::Component {
+        let tabs = self.tabs.iter();
+        self.with_children(
+            tabs.map(|tab| tab.with_children(infolist_schema(&tab.components)))
+                .collect(),
+        )
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        for tab in &mut self.tabs {
+            hide_children(&mut tab.components, layout);
+        }
+    }
+
+    fn entries(&self) -> Vec<InfolistEntry<'_, M>> {
+        self.tabs
+            .iter()
+            .flat_map(|tab| infolist_entries(&tab.components))
             .collect()
     }
 }

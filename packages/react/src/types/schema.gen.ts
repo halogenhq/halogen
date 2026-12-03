@@ -99,7 +99,12 @@ version: number | string, };
 /**
  * A model managed by a panel.
  */
-export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabel: string, navigationLabel: string, recordRouteKeyName: string, recordTitleAttribute?: string | null, form: Form, table: Table, };
+export type Resource = { v: 1, slug: string, modelLabel: string, pluralModelLabel: string, navigationLabel: string, recordRouteKeyName: string, recordTitleAttribute?: string | null, form: Form,
+/**
+ * What the View page shows of a record, when the resource has an infolist, rather than its
+ * form read-only.
+ */
+infolist?: Infolist | null, table: Table, };
 
 /**
  * The create and edit form of a resource.
@@ -110,6 +115,22 @@ export type Form = {
  * its `columnSpan`.
  */
 columns: Breakpoints<number>, components: Array<Component>, };
+
+/**
+ * What the View page shows of a record: entries, and layouts that hold them.
+ */
+export type Infolist = {
+/**
+ * The columns that the infolist lays its components out in. Each spans all of them unless it
+ * sets its `columnSpan`.
+ */
+columns: Breakpoints<number>, components: Array<Component>, };
+
+/**
+ * What a record's entries show: their values, and the URLs that those with one link to, by entry
+ * name. A lazy section of an infolist loads its entries' states as one prop.
+ */
+export type EntryStates = { values: { [key in string]: JsonValue }, urls: { [key in string]: string }, };
 
 /**
  * A form component, such as a field or a layout.
@@ -1058,6 +1079,48 @@ disabledWhen?: Expr | null,
 deriveFrom?: DeriveFrom | null, };
 
 /**
+ * The props every built-in entry has. An entry shows a value of the record and writes nothing: the
+ * record carries the value under its `name`, and [`EntryStates`] its URL.
+ */
+export type EntryBase = {
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
  * Read-only text under a label, which writes nothing. The record carries its value under its
  * `name`: an attribute of the record, or a state that the server computes from it.
  */
@@ -1065,11 +1128,31 @@ export type TextEntry = {
 /**
  * The key of the entry's value in the record.
  */
-name: string, label: string, hiddenOn?: Array<Operation>,
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
 /**
  * Text shown when the entry has no value, as on the create page.
  */
 placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
@@ -1099,7 +1182,12 @@ columnSpan?: Breakpoints<ColumnSpan>,
 /**
  * The column of its parent's grid that the section starts at.
  */
-columnStart?: Breakpoints<number>, children: Array<Component>, };
+columnStart?: Breakpoints<number>,
+/**
+ * The key of an infolist's lazy section, whose entries' states the View page loads as the prop
+ * `lazyEntries.<key>` once the section becomes visible.
+ */
+lazy?: string | null, children: Array<Component>, };
 
 /**
  * Lays out components in as many columns as `columns` sets for the width of the screen, and in one

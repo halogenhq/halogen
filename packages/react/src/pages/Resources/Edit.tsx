@@ -21,6 +21,8 @@ type Props = {
     optionLabels: OptionLabels;
     /** The URLs of the files that the record's file fields hold, by field and then by path. */
     fileUrls: FileUrls;
+    /** The URLs that the record's entries link to, by name. */
+    entryUrls: Record<string, string>;
     /** The header's actions, the built-in Delete, and what each is on the record. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;
@@ -28,10 +30,16 @@ type Props = {
     relationManagers: RelationManagerTab[];
 };
 
-export default function Edit({ resource, record, optionLabels, fileUrls, relationManagers }: Props) {
+export default function Edit({ resource, record, optionLabels, fileUrls, entryUrls, relationManagers }: Props) {
     return (
         <div className="flex flex-col gap-8">
-            <ResourceForm resource={resource} record={record} optionLabels={optionLabels} fileUrls={fileUrls} />
+            <ResourceForm
+                resource={resource}
+                record={record}
+                optionLabels={optionLabels}
+                fileUrls={fileUrls}
+                entryUrls={entryUrls}
+            />
             {relationManagers.length > 0 && (
                 <RelationManagers tabs={relationManagers} resource={resource} record={record} />
             )}

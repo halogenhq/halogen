@@ -52,6 +52,7 @@ mod checkbox_list;
 mod color_picker;
 mod column;
 mod date_time_picker;
+mod entry;
 mod field;
 mod fieldset;
 mod file_upload;
@@ -84,6 +85,7 @@ pub use checkbox_list::CheckboxList;
 pub use color_picker::ColorPicker;
 pub use column::{ColumnBase, ValueColor, ValueLabel};
 pub use date_time_picker::DateTimePicker;
+pub use entry::{EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase};
 pub use fieldset::Fieldset;
 pub use file_upload::FileUpload;
@@ -108,6 +110,8 @@ pub use toggle::Toggle;
 pub use toggle_buttons::ToggleButtons;
 pub use wizard::{Step, Wizard};
 
+#[cfg(test)]
+pub(crate) use entry::entry;
 #[cfg(test)]
 pub(crate) use field::field;
 
