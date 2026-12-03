@@ -26,13 +26,15 @@ impl Widget for WriterFees {
         Ok(StatsOverviewWidget::new([
             Stat::sum(Post::fee)
                 .query(published())
-                .label("Fees (VND)")
+                .label("Fees")
                 .await?
+                .money("VND")
                 .color(Color::Warning),
             Stat::max(Post::fee)
                 .query(published())
-                .label("Highest fee (VND)")
-                .await?,
+                .label("Highest fee")
+                .await?
+                .money("VND"),
         ]))
     }
 }

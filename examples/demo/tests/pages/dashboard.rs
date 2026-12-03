@@ -151,10 +151,25 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
     reload(&app, &admin, "", "widget:writer-fees")
         .await
         .assert_halogen()
-        .equals("widget:writer-fees.stats.0.label", "Fees (VND)")
+        .equals("widget:writer-fees.stats.0.label", "Fees")
         .equals("widget:writer-fees.stats.0.value", 3_500_000)
+        .equals("widget:writer-fees.stats.0.numeric.currency", "VND")
         .equals("widget:writer-fees.stats.1.value", 2_000_000);
     assert!(queries.load(Ordering::SeqCst) > 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_writers_fees_are_nothing_before_a_post_is_published(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    create!(Post::factory() { fee: 900_000 }).await?;
+
+    reload(&app, &admin, "", "widget:writer-fees")
+        .await
+        .assert_halogen()
+        .equals("widget:writer-fees.stats.0.value", 0)
+        .equals("widget:writer-fees.stats.0.numeric.currency", "VND")
+        .equals("widget:writer-fees.stats.1.value", Value::Null);
     Ok(())
 }
 
@@ -363,7 +378,13 @@ async fn a_stat_adds_up_a_column_on_every_database(_app: Application) -> laravel
     assert_eq!(value(Stat::max(Post::fee).await?)?, json!(1_050_000));
     assert_eq!(
         value(Stat::sum(Post::fee).query(Post::query().filter(Post::id.eq(0))).await?)?,
-        Value::Null
+        json!(0),
+        "no rows add up to 0"
+    );
+    assert_eq!(
+        value(Stat::max(Post::fee).query(Post::query().filter(Post::id.eq(0))).await?)?,
+        Value::Null,
+        "no rows have no largest value"
     );
     Ok(())
 }

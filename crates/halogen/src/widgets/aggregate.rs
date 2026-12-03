@@ -168,7 +168,7 @@ impl Stat {
         }
     }
 
-    /// The sum of `column` over the model's records.
+    /// The sum of `column` over the model's records, `0` when there are none, as Laravel's `sum`.
     pub fn sum<M: Aggregates, C>(column: C) -> StatAggregate<M>
     where
         C: ModelColumn<M>,
@@ -239,8 +239,16 @@ impl<M: Aggregates> IntoFuture for StatAggregate<M> {
 
     fn into_future(self) -> Self::IntoFuture {
         let query = self.query.unwrap_or_else(M::query);
+        let function = self.aggregate.function;
         let value = M::aggregate(query, self.aggregate);
-        Box::pin(async move { Ok(Stat::new(self.label, value.await?)) })
+        Box::pin(async move {
+            // SQL's SUM of no rows is NULL, where Laravel's `sum` is 0.
+            let value = match value.await? {
+                Value::Null if function == Function::Sum => Value::from(0),
+                value => value,
+            };
+            Ok(Stat::new(self.label, value))
+        })
     }
 }
 

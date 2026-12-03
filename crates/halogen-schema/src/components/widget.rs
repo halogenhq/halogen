@@ -4,7 +4,7 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, is_false};
+use super::{Breakpoints, ColumnSpan, NumberFormat, is_false};
 use crate::{Color, Form, Icon, Version};
 
 /// The panel's dashboard: its widgets, and the form of the filters that they read, which the
@@ -66,6 +66,9 @@ pub struct Stat {
     /// A number, which the renderer formats in the page's locale, or text shown as it is.
     #[cfg_attr(test, ts(type = "number | string | null"))]
     pub value: Value,
+    /// How the renderer formats a number, such as an amount of money in a currency.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub numeric: Option<NumberFormat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -179,10 +182,14 @@ mod tests {
     }
 
     #[test]
-    fn a_stat_carries_its_description_and_sparkline() {
+    fn a_stat_carries_its_format_description_and_sparkline() {
         let stat = Stat {
             label: "Revenue".into(),
             value: json!(1250.5),
+            numeric: Some(NumberFormat {
+                currency: Some("EUR".into()),
+                ..NumberFormat::default()
+            }),
             description: Some("Paid orders".into()),
             description_icon: Some(Icon::TrendingUp),
             color: Some(Color::Success),
@@ -194,6 +201,7 @@ mod tests {
                 "stats": [{
                     "label": "Revenue",
                     "value": 1250.5,
+                    "numeric": { "currency": "EUR" },
                     "description": "Paid orders",
                     "descriptionIcon": "trending-up",
                     "color": "success",

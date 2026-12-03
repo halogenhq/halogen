@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../../crates/halogen/resources/lang/en.json';
+import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { Widgets } from '@/components/widgets/widget';
 
 // The widget's data never comes, so `<Deferred>` shows its fallback without a page.
@@ -45,5 +46,24 @@ describe('Widgets', () => {
         fire('finish', 'patch');
         expect(poll.start).toHaveBeenCalledTimes(2);
         expect(options.onBefore?.({} as never)).toBe(true);
+    });
+});
+
+describe('StatsOverviewWidget', () => {
+    it('shows an amount of money in its currency, and a missing figure as a dash', () => {
+        render(
+            <StatsOverviewWidget
+                data={{
+                    stats: [
+                        { label: 'Fees', value: 0, numeric: { currency: 'VND' } },
+                        { label: 'Highest fee', value: null, numeric: { currency: 'VND' } },
+                    ],
+                }}
+            />,
+        );
+        expect(screen.getByText('Fees').nextSibling?.textContent).toBe(
+            new Intl.NumberFormat(undefined, { style: 'currency', currency: 'VND' }).format(0),
+        );
+        expect(screen.getByText('Highest fee').nextSibling?.textContent).toBe('—');
     });
 });

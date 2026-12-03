@@ -75,10 +75,9 @@ try {
         /#map=\d+\/[\d.]+\/[\d.]+$/.test((await map.getAttribute('href')) ?? ''),
         'the next meetup links to its place on the map',
     );
-    check(
-        (await page.getByRole('region', { name: 'Writer fees this month' }).count()) === 1,
-        'an admin sees the writer fees',
-    );
+    const fees = page.getByRole('region', { name: 'Writer fees this month' });
+    check((await fees.count()) === 1, 'an admin sees the writer fees');
+    check(/₫/.test(await fees.locator('dd').first().innerText()), 'the writer fees show in dong, even when none');
     await audit(page, 'the dashboard');
 
     const dark = await newPage('dark');
