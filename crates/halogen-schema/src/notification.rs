@@ -1,16 +1,34 @@
+use serde::de::{self, Deserializer};
+use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[cfg(test)]
 use ts_rs::TS;
 
+use crate::{Action, Color, Icon};
+
 /// A message shown to the user as a toast, such as "Saved.".
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
 pub struct Notification {
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
     pub status: Status,
+    /// The icon beside the title, instead of the status's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// The icon's color, which defaults to the status's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_color: Option<Color>,
+    /// How long the toast shows, which defaults to the renderer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<NotificationDuration>,
+    /// The links under the body, such as "View" for the record that the notification is about.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<Action>,
 }
 
 /// How a [`Notification`] is shown: its color and icon.
@@ -22,6 +40,41 @@ pub enum Status {
     Warning,
     Danger,
     Info,
+}
+
+/// How long a toast shows: a number of milliseconds, or `"persistent"` until the user dismisses it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(TS), ts(type = "number | \"persistent\""))]
+pub enum NotificationDuration {
+    Milliseconds(u64),
+    Persistent,
+}
+
+impl Serialize for NotificationDuration {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Milliseconds(milliseconds) => serializer.serialize_u64(*milliseconds),
+            Self::Persistent => serializer.serialize_str("persistent"),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for NotificationDuration {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let duration = Value::deserialize(deserializer)?;
+        match &duration {
+            Value::String(persistent) if persistent == "persistent" => return Ok(Self::Persistent),
+            Value::Number(milliseconds) => {
+                if let Some(milliseconds) = milliseconds.as_u64() {
+                    return Ok(Self::Milliseconds(milliseconds));
+                }
+            }
+            _ => {}
+        }
+        Err(de::Error::custom(format_args!(
+            "invalid duration {duration}, expected milliseconds or \"persistent\""
+        )))
+    }
 }
 
 #[cfg(test)]
@@ -40,6 +93,51 @@ mod tests {
             (Status::Info, "info"),
         ] {
             assert_eq!(round_trip(status), json!(name));
+        }
+    }
+
+    #[test]
+    fn a_notification_carries_its_icon_duration_and_actions() {
+        let notification = round_trip(Notification {
+            title: "Export ready".into(),
+            body: None,
+            status: Status::Success,
+            icon: Some(Icon::Download),
+            icon_color: Some(Color::Primary),
+            duration: Some(NotificationDuration::Persistent),
+            actions: vec![Action {
+                name: "download".into(),
+                label: "Download".into(),
+                url: Some("/exports/1".into()),
+                should_mark_as_read: true,
+                ..Action::default()
+            }],
+        });
+        assert_eq!(
+            notification,
+            json!({
+                "title": "Export ready",
+                "status": "success",
+                "icon": "download",
+                "iconColor": "primary",
+                "duration": "persistent",
+                "actions": [{
+                    "name": "download",
+                    "label": "Download",
+                    "requiresConfirmation": false,
+                    "url": "/exports/1",
+                    "shouldMarkAsRead": true,
+                }],
+            })
+        );
+    }
+
+    #[test]
+    fn a_duration_is_milliseconds_or_persistent() {
+        assert_eq!(round_trip(NotificationDuration::Milliseconds(6000)), json!(6000));
+        assert_eq!(round_trip(NotificationDuration::Persistent), json!("persistent"));
+        for invalid in [json!("forever"), json!(-1), json!(1.5), json!(null)] {
+            assert!(serde_json::from_value::<NotificationDuration>(invalid).is_err());
         }
     }
 }

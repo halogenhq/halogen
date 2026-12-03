@@ -310,6 +310,10 @@ impl AssertableHalogenPage {
             title: title.into(),
             body: None,
             status,
+            icon: None,
+            icon_color: None,
+            duration: None,
+            actions: Vec::new(),
         };
         self.page.flash("toast", toast);
         self

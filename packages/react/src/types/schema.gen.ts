@@ -111,12 +111,33 @@ id: number | string, name: string, email: string | null, avatarUrl: string | nul
 /**
  * A message shown to the user as a toast, such as "Saved.".
  */
-export type Notification = { title: string, body?: string | null, status: Status, };
+export type Notification = { title: string, body?: string | null, status: Status,
+/**
+ * The icon beside the title, instead of the status's.
+ */
+icon?: Icon | null,
+/**
+ * The icon's color, which defaults to the status's.
+ */
+iconColor?: Color | null,
+/**
+ * How long the toast shows, which defaults to the renderer's.
+ */
+duration?: NotificationDuration | null,
+/**
+ * The links under the body, such as "View" for the record that the notification is about.
+ */
+actions?: Array<Action>, };
 
 /**
  * How a [`Notification`] is shown: its color and icon.
  */
 export type Status = "success" | "warning" | "danger" | "info";
+
+/**
+ * How long a toast shows: a number of milliseconds, or `"persistent"` until the user dismisses it.
+ */
+export type NotificationDuration = number | "persistent";
 
 /**
  * The flash data a page receives after a redirect, by key.
@@ -3343,6 +3364,14 @@ url?: string | null,
  * Whether the action's URL opens in a new tab.
  */
 shouldOpenUrlInNewTab?: boolean,
+/**
+ * Whether a notification's action marks the notification as read before it opens its URL.
+ */
+shouldMarkAsRead?: boolean,
+/**
+ * Whether a notification's action marks the notification as unread.
+ */
+shouldMarkAsUnread?: boolean,
 /**
  * The modal's heading, which defaults to the action's label.
  */

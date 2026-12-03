@@ -32,7 +32,7 @@ pub use model_column::{
     Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem};
-pub use notification::Notification;
+pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasLabel, HasOptions};
 pub use page::Page;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
