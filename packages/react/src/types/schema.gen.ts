@@ -38,7 +38,12 @@ unsavedChangesAlerts?: boolean,
  * Whether an item has a badge, which the page then asks for as the optional prop
  * `navigationBadges`.
  */
-hasNavigationBadges?: boolean, };
+hasNavigationBadges?: boolean,
+/**
+ * The URLs of the host's ES modules that register its components and pages, which the
+ * renderer loads before the first page of the panel's layout.
+ */
+assetModules?: Array<string>, };
 
 /**
  * A group of the panel's sidebar. The items without a group form one group without a label.
@@ -2637,6 +2642,153 @@ disabledWhen?: Expr | null,
  * Fills the field from another field's value as the user types it, until the user edits this one.
  */
 deriveFrom?: DeriveFrom | null, };
+
+/**
+ * A form field that a component of the host's asset module renders, by the name it registers,
+ * with the field's props and the host's own, typed by the field's `Props`.
+ */
+export type CustomField = { component: string, custom: "field", props: JsonValue,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string, label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>, hiddenOn?: Array<Operation>,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean, placeholder?: string | null, helperText?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null, hintIcon?: Icon | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null, };
+
+/**
+ * An entry that a component of the host's asset module renders, as [`CustomField`] is a field.
+ */
+export type CustomEntry = { component: string, custom: "entry", props: JsonValue,
+/**
+ * The key of the entry's value in the record.
+ */
+name: string, label: string,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the value rather than above it.
+ */
+inlineLabel?: boolean, hiddenOn?: Array<Operation>,
+/**
+ * Text shown when the entry has no value, as on the create page.
+ */
+placeholder?: string | null, helperText?: string | null,
+/**
+ * Text shown on hover or focus of the value.
+ */
+tooltip?: string | null,
+/**
+ * How the value aligns. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * Whether the entry's URL, when the record gives it one, opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Breakpoints<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Breakpoints<number>, };
+
+/**
+ * A table column whose cells a component of the host's asset module renders, as [`CustomField`]
+ * is a field.
+ */
+export type CustomColumn = { component: string, custom: "column", props: JsonValue,
+/**
+ * The column the cell shows, which is also the record's key.
+ */
+name: string, label: string, sortable: boolean, searchable: boolean, toggleable: boolean,
+/**
+ * Whether a toggleable column starts hidden, until the user shows it.
+ */
+toggledHiddenByDefault?: boolean,
+/**
+ * How the header and the cells align their content. It defaults to the start.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's CSS width, as in `"1%"` or `"12rem"`.
+ */
+width?: string | null,
+/**
+ * The breakpoint from which the column shows. Below it, the column is hidden.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * Text shown on hover or focus of the header.
+ */
+headerTooltip?: string | null, };
 
 /**
  * The list page of a resource.

@@ -86,6 +86,10 @@ pub struct Panel {
     /// `navigationBadges`.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub has_navigation_badges: bool,
+    /// The URLs of the host's ES modules that register its components and pages, which the
+    /// renderer loads before the first page of the panel's layout.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub asset_modules: Vec<String>,
 }
 
 /// A model managed by a panel.
