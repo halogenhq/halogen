@@ -1,3 +1,4 @@
+use halogen::custom::CustomField;
 use halogen::form::{
     Callout, CheckboxList, ColorPicker, Fieldset, Form, Group, KeyValue, MarkdownEditor, Repeater, RichEditor, Select,
     TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
@@ -5,6 +6,7 @@ use halogen::form::{
 use halogen::table::{Table, TextColumn};
 use halogen::{Color, Icon, Status};
 
+use crate::admin::components::{MapPicker, MapPickerProps};
 use crate::models::{Meetup, MeetupPolicy, Speaker};
 
 const KINDS: [(&str, &str); 3] = [("talk", "Talk"), ("workshop", "Workshop"), ("social", "Social")];
@@ -111,6 +113,16 @@ impl MeetupResource {
                 .column_span_full(),
             MarkdownEditor::new(Meetup::notes).max_length(10_000).column_span_full(),
         ))
+        // A field whose control is the host's own React, with props typed by `MapPickerProps`.
+        .components((MapPicker::new(
+            Meetup::location,
+            MapPickerProps {
+                center: [21.0285, 105.8542],
+                zoom: 13,
+            },
+        )
+        .helper_text("Where the meetup takes place.")
+        .column_span_full(),))
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
