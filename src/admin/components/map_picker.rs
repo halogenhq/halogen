@@ -16,8 +16,8 @@ pub struct MapPickerProps {
     pub zoom: u8,
 }
 
-/// A location as `{ "lat": .., "lng": .. }`, picked with the `MapPicker` control of the demo's asset
-/// module (`public/build/halogen-extensions.js`).
+/// A venue's place on the map, as `{ "lat": .., "lng": .. }`, picked with the `MapPicker` control of the
+/// demo's asset module (`public/build/halogen-extensions.js`).
 pub struct MapPicker;
 
 impl CustomField for MapPicker {

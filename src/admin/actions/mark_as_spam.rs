@@ -1,0 +1,56 @@
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Notification, Status};
+use laravel::auth::Access;
+
+use crate::admin::resources::CommentResource;
+use crate::models::{Comment, CommentPolicy, CommentStatus, User};
+
+/// Hides a comment from the website as spam.
+#[derive(Action)]
+pub struct MarkAsSpam;
+
+impl Action<CommentResource> for MarkAsSpam {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
+        definition
+            .label("Mark as spam")
+            .icon(Icon::ShieldX)
+            .color(Color::Danger)
+            .visible(|comment| comment.status != CommentStatus::Spam)
+    }
+
+    async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
+        Ok(CommentPolicy::moderate(user, comment))
+    }
+
+    async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        comment.update().status(CommentStatus::Spam).await?;
+        Ok(ActionResult {
+            notification: Some(Notification::new("Comment marked as spam.").status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+
+/// Hides the selected comments from the website as spam.
+#[derive(Action)]
+pub struct MarkSelectedAsSpam;
+
+impl BulkAction<CommentResource> for MarkSelectedAsSpam {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
+        definition
+            .label("Mark as spam")
+            .icon(Icon::ShieldX)
+            .visible(|comment| comment.status != CommentStatus::Spam)
+    }
+
+    async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
+        Ok(CommentPolicy::moderate(user, comment))
+    }
+
+    async fn handle(comment: &mut Comment, _user: &User, _input: &()) -> laravel::Result<()> {
+        comment.update().status(CommentStatus::Spam).await
+    }
+}

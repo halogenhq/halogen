@@ -1,17 +1,14 @@
-use halogen::action::{PageAction, PageActions};
 use halogen::form::{Form, Section, TextInput};
 use halogen::json::{Map, Value};
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
-use laravel::auth::Access;
+use halogen::{ActionResult, Input, Notification, Status};
 use laravel::time::Timestamp;
 use laravel::validation::{DatabaseRules, Rule, Rules};
 use serde::{Deserialize, Serialize};
 
-use crate::admin::actions::ProposeMeetup;
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
-/// What the profile page edits of the logged-in user.
+/// What the profile page edits of the logged-in staff member.
 #[derive(Input, Serialize, Deserialize)]
 pub struct Profile {
     pub name: String,
@@ -21,10 +18,9 @@ pub struct Profile {
     pub current_password: Option<String>,
 }
 
-/// The logged-in user's own profile, which leads the user menu: a singular resource, which a schema
-/// page reads in `mount` and writes in `submit`, with no Node in the host. `make:halogen-page
-/// EditProfile --profile` writes the same page.
-#[halogen::page(policy = AdminPolicy::edit_profile)]
+/// A staff member's own profile, which leads the user menu: a schema page that reads it in `mount`
+/// and writes it in `submit`, below which the panel offers to change the password.
+#[halogen::page(policy = AdminPolicy::view_panel)]
 impl ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((Section::new("Account").schema((
@@ -43,10 +39,6 @@ impl ProfilePage {
             email: user.email.clone(),
             current_password: None,
         })
-    }
-
-    fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
-        actions.add::<RegenerateApiToken>().add::<ProposeMeetup>()
     }
 
     /// Saves the name and the email. A new email needs the current password, mustn't be another
@@ -71,37 +63,6 @@ impl ProfilePage {
         update.await?;
         Ok(ActionResult {
             notification: Some(Notification::new("Profile saved.").status(Status::Success)),
-            ..ActionResult::default()
-        })
-    }
-}
-
-/// Replaces the user's API token, after they confirm. Authors hold none.
-#[derive(Action)]
-pub struct RegenerateApiToken;
-
-impl PageAction<ProfilePage> for RegenerateApiToken {
-    type Input = ();
-
-    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition
-            .label("Regenerate API token")
-            .icon(Icon::KeyRound)
-            .requires_confirmation()
-            .modal_description("Apps that use the current token stop working.")
-    }
-
-    async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(match user.is_author() {
-            true => Access::deny("Authors can't hold API tokens."),
-            false => Access::allow(),
-        })
-    }
-
-    async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        user.clone().update().api_token(Some(laravel::str::random(40))).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("API token regenerated.").status(Status::Success)),
             ..ActionResult::default()
         })
     }
