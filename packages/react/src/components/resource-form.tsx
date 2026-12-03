@@ -116,8 +116,8 @@ export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUr
     );
 }
 
-/** Whether a wizard is among `components`, inside layouts or not. */
-function hasWizard(components: AnyComponent[]): boolean {
+/** Whether a wizard is among `components`, inside layouts or not, which then shows the form's buttons. */
+export function hasWizard(components: AnyComponent[]): boolean {
     return components.some(
         (component) =>
             isBuiltin(component) &&

@@ -430,8 +430,11 @@ app.halogen()
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 | `filter_options::<PostResource>(filter)` | `GET /admin/posts/filters/{filter}/options` |
 | `relation_manager::<UserResource, PostsRelationManager>(key)` | A `TestRelationManager` of `/admin/users/{key}/relations/posts`: `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable` and `options` |
+| `page::<SettingsPage>()` | `GET /admin/settings`, a schema page (`#[halogen::page]`) |
+| `submit::<SettingsPage>(input)` | `PATCH /admin/settings` with `input`, a `FormData` of the page's data, as JSON |
+| `call_page_action::<SettingsPage, SendTestEmail>(input)` | `POST /admin/settings/actions/send-test-email` with `input` as JSON |
 
-`search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url` and `edit_url` return the URLs of the pages, for `from` and `submitted_from`.
+`search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the URLs of the pages, for `from` and `submitted_from`.
 
 `assert_halogen()` returns an `AssertableHalogenPage`, whose assertions are listed in [Asserting on pages](#asserting-on-pages).
 

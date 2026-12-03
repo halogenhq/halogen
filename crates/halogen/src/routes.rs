@@ -37,6 +37,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             .with(panel.auth_middleware.clone()),
         RedirectIfAuthenticated(panel.clone()),
     );
+    let pages = panel.pages.clone();
 
     route
         .prefix(panel.path)
@@ -54,6 +55,10 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route.post("/logout", auth::logout::<U>);
                 route.get("/", dashboard::show);
                 route.post("/uploads", uploads::store::<U>);
+                // A page's fixed path beats the resources' `/{resource}`, whose slugs the panel keeps apart.
+                for page in &pages {
+                    page.routes(route);
+                }
                 route.get("/{resource}", resources::index::<U>);
                 route.get("/{resource}/create", resources::create::<U>);
                 route

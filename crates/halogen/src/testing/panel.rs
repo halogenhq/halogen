@@ -7,15 +7,16 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::FormData;
-use crate::action::{Action, ActionName, BulkAction};
+use crate::action::{Action, ActionName, BulkAction, PageAction};
 use crate::relation_manager::{
     LINKED, ManagerHeaderAction, ManagerRecordAction, ManagesRelation, OwnedBy, RELATION, prop_name,
 };
 use crate::resource::key_segment;
-use crate::{ModelResource, Resource};
+use crate::{ModelResource, Page, Resource};
 
 /// Requests to a panel's resources, named after the resource's actions, such as
-/// `app.halogen().edit::<PostResource>(post.id)`. Each returns the framework's `TestRequest`, to
+/// `app.halogen().edit::<PostResource>(post.id)`, and to its schema pages, such as
+/// `app.halogen().page::<SettingsPage>()`. Each returns the framework's `TestRequest`, to
 /// authenticate and send as any other: `.acting_as(&user).await`.
 ///
 /// `U` is the panel's user model, which the resource determines.
@@ -223,6 +224,35 @@ impl<'a, U> TestPanel<'a, U> {
             query: String::new(),
             types: PhantomData,
         }
+    }
+
+    /// The URL of the schema page `P`, such as `/admin/settings`.
+    pub fn page_url<P: Page<User = U>>(&self) -> String {
+        format!("{}/{}", self.path, P::SLUG)
+    }
+
+    /// Visits the schema page `P`.
+    #[track_caller]
+    pub fn page<P: Page<User = U>>(&self) -> TestRequest {
+        self.app.get(self.page_url::<P>())
+    }
+
+    /// Submits the form of the schema page `P` with `input`, as JSON.
+    #[track_caller]
+    pub fn submit<P: Page<User = U>>(&self, input: FormData<P::Data>) -> TestRequest {
+        self.app.patch(self.page_url::<P>()).json(input.into_values())
+    }
+
+    /// Runs the action `A` in the header of the schema page `P`, with the `input` its modal collects:
+    /// `call_page_action::<ProfilePage, RegenerateApiToken>(())`.
+    #[track_caller]
+    pub fn call_page_action<P, A>(&self, input: A::Input) -> TestRequest
+    where
+        P: Page<User = U>,
+        A: PageAction<P>,
+    {
+        let url = format!("{}/actions/{}", self.page_url::<P>(), A::NAME);
+        self.app.post(url).json(input_map(A::NAME, input))
     }
 
     #[track_caller]

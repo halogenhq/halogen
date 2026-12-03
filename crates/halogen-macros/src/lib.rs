@@ -5,6 +5,7 @@ mod args;
 mod columns;
 mod input;
 mod options;
+mod page;
 mod relation_manager;
 mod resource;
 
@@ -160,6 +161,66 @@ pub fn input(item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
     resource::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Turns an `impl` block with a `components` function into a schema page of the panel: a page
+/// besides the resources', such as its settings or the user's profile, which needs no Node.
+///
+/// ```ignore
+/// #[derive(halogen::Input, Serialize, Deserialize)]
+/// pub struct Profile {
+///     pub name: String,
+///     pub email: String,
+/// }
+///
+/// #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::UserCog)]
+/// impl ProfilePage {
+///     fn components(form: Form<Profile>) -> Form<Profile> {
+///         form.components((TextInput::new(Profile::name).required(), TextEntry::new(Profile::email)))
+///     }
+///
+///     async fn mount(user: &User) -> laravel::Result<Profile> {
+///         Ok(Profile { name: user.name.clone(), email: user.email.clone() })
+///     }
+///
+///     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
+///         user.clone().update().name(profile.name).await?;
+///         Ok(ActionResult::default())
+///     }
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).page::<ProfilePage>()
+/// ```
+///
+/// The macro declares `pub struct ProfilePage;` and implements `halogen::Page` for it. The page is at
+/// `{panel}/{slug}`, renders as `Halogen/Pages/Show` in the panel's layout, and has a sidebar item for
+/// the users whom the policy method, which takes no record, allows; anyone else gets a `403`.
+///
+/// - `components` lays out the page's form, typed by its data: fields, entries and layouts bound to
+///   the typed keys of a struct that derives `halogen::Input`, or none for `Form<()>`.
+/// - `mount(user)`, optional and possibly `async`, gives the data the form starts from. Without it,
+///   the form starts from its fields' defaults.
+/// - `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules
+///   validated, after the values of the fields that the user may not change are taken from `mount`.
+///   It returns a `laravel::Result<ActionResult>`: the toast, "Saved." unless set, and the page it
+///   leads to, the page itself unless set. Without it, the page shows its form read-only.
+/// - `header_actions(actions: PageActions<Self>) -> PageActions<Self>`, optional, lists the actions
+///   in the page's header, as `actions.add::<RegenerateApiToken>()`, where `RegenerateApiToken`
+///   implements `halogen::action::PageAction<ProfilePage>`.
+///
+/// Arguments:
+///
+/// - `policy` (required): a policy method without a record, such as `SettingsPolicy::view`.
+/// - `user`: the panel's user model, `crate::models::User` by default.
+/// - `slug` and `title`, derived from the type's name without `Page` (`profile`, "Profile") unless
+///   given, and `navigation_label`, the title unless given.
+/// - `navigation_icon`, an `Icon`, `navigation_group`, `navigation_sort`, and `navigation = false`,
+///   which leaves the page out of the sidebar.
+#[proc_macro_attribute]
+pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
+    page::expand(args.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

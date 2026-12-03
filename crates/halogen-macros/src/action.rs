@@ -17,7 +17,7 @@ pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
 
 /// A type's name in kebab case, as Laravel's `Str::kebab` writes it: a dash before each capital
 /// but the first, so `PublishSelected` is `publish-selected`.
-fn kebab(name: &str) -> String {
+pub(crate) fn kebab(name: &str) -> String {
     let name = name.strip_prefix("r#").unwrap_or(name);
     let mut kebab = String::with_capacity(name.len() + 4);
     for (index, c) in name.chars().enumerate() {

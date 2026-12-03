@@ -1,0 +1,45 @@
+use laravel::prelude::*;
+use serde_json::{Map, Value};
+
+use crate::page::Page;
+use crate::schema::Status;
+use crate::{ActionResult, Notification, Panel};
+
+/// Runs an action in a schema page's header, `POST {panel}/{slug}/actions/{action}`, with the
+/// modal's input as the JSON body, under the page's policy and the action's `authorize`, then shows
+/// the action's toast and goes where it leads, or back.
+///
+/// An error of the action's own `handle`, such as `laravel::abort_with(409, "..")`, shows its message
+/// as a danger toast on the page. An unknown action stays a `404`, a denied one a `403`, invalid input
+/// a `422` with the fields' errors, and a run over the action's rate limit a `429`.
+pub async fn store<P: Page>(
+    panel: Inject<Panel<P::User>>,
+    Authenticated(user): Authenticated<P::User>,
+    Params(action): Params<String>,
+    Json(input): Json<Map<String, Value>>,
+) -> laravel::Result<Redirect> {
+    let page = panel.find_page::<P>()?;
+    P::authorize(&user).await?.authorize()?;
+    match page.actions().run(&user, &action, input).await {
+        Ok(ActionResult { notification, redirect }) => {
+            if let Some(notification) = notification {
+                notification.send()?;
+            }
+            Ok(redirect.map_or_else(Redirect::back, Redirect::to))
+        }
+        Err(error)
+            if error.status().is_client_error()
+                && ![
+                    StatusCode::FORBIDDEN,
+                    StatusCode::NOT_FOUND,
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    StatusCode::TOO_MANY_REQUESTS,
+                ]
+                .contains(&error.status()) =>
+        {
+            Notification::new(error.to_string()).status(Status::Danger).send()?;
+            Ok(Redirect::back())
+        }
+        Err(error) => Err(error),
+    }
+}

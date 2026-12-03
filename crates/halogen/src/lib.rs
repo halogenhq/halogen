@@ -12,6 +12,7 @@ mod model_column;
 mod navigation;
 mod notification;
 mod options;
+mod page;
 mod panel;
 pub mod relation_manager;
 mod resource;
@@ -22,7 +23,7 @@ pub mod testing;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
 pub use branding::{Colors, ThemeColor};
-pub use halogen_macros::{Action, HasLabel, HasOptions, Input, relation_manager, resource};
+pub use halogen_macros::{Action, HasLabel, HasOptions, Input, page, relation_manager, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
 pub use model_column::{
@@ -32,6 +33,7 @@ pub use model_column::{
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem};
 pub use notification::Notification;
 pub use options::{EnumColumn, HasLabel, HasOptions};
+pub use page::Page;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, ModelResource, RecordAbility, RecordOptions, RecordPage,

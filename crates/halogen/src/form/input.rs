@@ -484,6 +484,12 @@ impl FormInput {
         input
     }
 
+    /// The validated values, as their fields write them, for an input that isn't a model, such as a
+    /// page's data.
+    pub(crate) fn into_values(self) -> Map<String, Value> {
+        self.values
+    }
+
     /// Fails with the field errors, if any value didn't decode.
     pub fn finish(self) -> laravel::Result<()> {
         if self.errors.is_empty() {

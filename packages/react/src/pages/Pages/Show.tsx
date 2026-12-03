@@ -1,0 +1,88 @@
+import { usePage } from '@inertiajs/react';
+import { useActionRunner } from '@/components/actions/action-runner';
+import { ActionTrigger } from '@/components/actions/action-trigger';
+import { FormRenderer } from '@/components/form-renderer';
+import { WizardActions } from '@/components/layouts/wizard';
+import { hasWizard } from '@/components/resource-form';
+import { Button } from '@/components/ui/button';
+import { FieldGroup } from '@/components/ui/field';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { useFormStore, type FormEndpoint } from '@/lib/form-store';
+import { useTranslator } from '@/lib/i18n';
+import type { Action, LayoutProps, Operation, Page, ResourceRecord, SharedData } from '@/types';
+
+type Props = {
+    page: Page;
+    /** The data that the page's `mount` gives its form, with only the form's fields and its entries' states. */
+    record: ResourceRecord | null;
+    /** The URLs that the entries link to, by name. */
+    entryUrls: Record<string, string>;
+};
+
+/**
+ * A schema page (`#[halogen::page]`): its form, which edits the mounted data, or starts from its fields' defaults,
+ * and submits to the page's own URL, and the actions in its header. A page without a submit handler shows its form
+ * read-only.
+ */
+export default function Show({ page, record, entryUrls }: Props) {
+    const { panel } = usePage().props;
+    const t = useTranslator();
+    const url = `${panel.path}/${page.slug}`;
+    const operation: Operation = !page.hasSubmit ? 'view' : record ? 'edit' : 'create';
+    const endpoint: FormEndpoint | undefined = page.hasSubmit ? { method: 'patch', url } : undefined;
+    const store = useFormStore(page.form.components, operation, record ?? undefined, endpoint);
+    useUnsavedChanges(!!endpoint && store.isDirty);
+    if (page.form.components.length === 0) return null;
+
+    const submit = endpoint && (
+        <Button type="submit" disabled={store.processing}>
+            {t('resources.form.save')}
+        </Button>
+    );
+
+    return (
+        <form
+            onSubmit={(event) => {
+                event.preventDefault();
+                if (endpoint) store.submit(endpoint.method, endpoint.url, { preserveScroll: true });
+            }}
+            className="max-w-2xl rounded-lg border bg-card p-6"
+        >
+            <FieldGroup>
+                <WizardActions value={{ submit, cancel: null }}>
+                    <FormRenderer store={store} resourceUrl={url} entryUrls={entryUrls} columns={page.form.columns} />
+                </WizardActions>
+                {submit && !hasWizard(page.form.components) && <div className="flex gap-2">{submit}</div>}
+            </FieldGroup>
+        </form>
+    );
+}
+
+/** The actions in the page's header, which run at the page's URL on no record, with the modal they open. */
+function HeaderActions({ page }: { page: Page }) {
+    const { panel } = usePage().props;
+    const url = `${panel.path}/${page.slug}`;
+    const runner = useActionRunner(page.slug, url);
+    const actions = (page.headerActions ?? []).filter((item): item is Action => !('group' in item));
+    const endpoint = (action: Action) => `${url}/actions/${encodeURIComponent(action.name)}`;
+    return (
+        <div className="flex items-center gap-3">
+            {actions.map((action) => (
+                <ActionTrigger
+                    key={action.name}
+                    action={action}
+                    state={{}}
+                    view="button"
+                    running={runner.running === endpoint(action)}
+                    onRun={(trigger) => runner.run(action, endpoint(action), trigger)}
+                />
+            ))}
+            {runner.modal}
+        </div>
+    );
+}
+
+Show.layout = (props: Props & SharedData): LayoutProps => ({
+    title: props.page.title,
+    actions: props.page.headerActions?.length ? <HeaderActions page={props.page} /> : undefined,
+});
