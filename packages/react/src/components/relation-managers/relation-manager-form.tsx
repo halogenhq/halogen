@@ -1,6 +1,5 @@
 import { LoaderCircleIcon } from 'lucide-react';
 import { useState } from 'react';
-import { failed } from '@/components/actions/action-runner';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormRenderer } from '@/components/form-renderer';
 import { Button } from '@/components/ui/button';
@@ -10,6 +9,7 @@ import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore, type FormEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { recordTitle, recordUrl } from '@/lib/record';
+import { failed } from '@/lib/writes';
 import type { OptionLabels, Resource, ResourceRecord } from '@/types';
 
 type Props = {

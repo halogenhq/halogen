@@ -5,6 +5,7 @@ import { derive } from '@/lib/derive';
 import { resolveFields, type FieldState } from '@/lib/expr';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { failed } from '@/lib/writes';
 import {
     isBuiltin,
     isContent,
@@ -158,6 +159,12 @@ export function useFormStore(
                         setResubmit(last.current);
                     }
                     return;
+                }
+                // A save that failed, such as one that the expired session refused, keeps the user's values, still
+                // unsaved, rather than Inertia's taking them as the form's new defaults.
+                if (failed(page)) {
+                    form.setDefaults(base.current);
+                    return options?.onSuccess?.(page);
                 }
                 // A save that lands back on this form keeps its state, so the form starts over from the record as
                 // saved. Its passwords, which no record carries, start empty again instead of being resent.

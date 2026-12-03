@@ -9,6 +9,7 @@ import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore, type FormEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { recordKey, recordUrl } from '@/lib/record';
+import { failed } from '@/lib/writes';
 import {
     isBuiltin,
     isLayout,
@@ -75,7 +76,10 @@ export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUr
                     store.submit(endpoint.method, endpoint.url, { invalidateCacheTags });
                 } else if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === ANOTHER) {
                     // The server returns to this page, whose form then starts over blank unless the save failed.
-                    store.submit('post', `${base}?_another=1`, { invalidateCacheTags, preserveState: 'errors' });
+                    store.submit('post', `${base}?_another=1`, {
+                        invalidateCacheTags,
+                        preserveState: (page) => Object.keys(page.props.errors ?? {}).length > 0 || failed(page),
+                    });
                 } else {
                     store.submit(endpoint.method, endpoint.url, { invalidateCacheTags });
                 }

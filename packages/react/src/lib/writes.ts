@@ -1,3 +1,4 @@
+import type { Page } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { useSyncExternalStore } from 'react';
 
@@ -28,4 +29,12 @@ function subscribe(listener: () => void): () => void {
 /** Whether a visit that writes is in flight, re-rendering when that changes. */
 export function useIsWriting(): boolean {
     return useSyncExternalStore(subscribe, isWriting);
+}
+
+/**
+ * Whether a write that landed back on the page failed, which a danger toast tells: an action halted, the session
+ * expired, the record is gone or the server failed. The page keeps what the user entered.
+ */
+export function failed(page: Page): boolean {
+    return page.flash?.toast?.status === 'danger';
 }
