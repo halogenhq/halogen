@@ -84,8 +84,8 @@ async fn badges_load_after_the_page_and_count_what_the_user_may_see(app: Applica
         let dashboard = app.get("/admin").acting_as(user).await;
         let page = dashboard.assert_halogen();
         page.missing("navigationBadges")
-            .deferred("navigation", &["navigationBadges"])
-            .load_deferred_props()
+            .equals("panel.hasNavigationBadges", true)
+            .reload_only(&["navigationBadges"])
             .await
             .equals(
                 "navigationBadges",
@@ -98,7 +98,7 @@ async fn badges_load_after_the_page_and_count_what_the_user_may_see(app: Applica
     let dashboard = app.get("/admin").acting_as(&bob).await;
     dashboard
         .assert_halogen()
-        .load_deferred_props()
+        .reload_only(&["navigationBadges"])
         .await
         .equals("navigationBadges", json!({}));
     Ok(())
