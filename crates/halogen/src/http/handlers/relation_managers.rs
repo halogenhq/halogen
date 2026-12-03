@@ -384,10 +384,10 @@ pub mod field_options {
         let Some(related) = panel.related(&user, &*manager, &field).await? else {
             return Err(laravel::abort(403));
         };
-        let search = query_value(&request, "search");
+        let (search, record) = (query_value(&request, "search"), query_value(&request, "record"));
         Ok(Json(
             manager
-                .relationship_options(&user, &field, related, search.as_deref())
+                .relationship_options(&user, &field, related, search.as_deref(), record.as_deref())
                 .await?,
         ))
     }

@@ -3,36 +3,47 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::time::{Timestamp, civil};
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Rule};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::BoxFuture;
-use crate::form::{Field, Form, FormValue, List, Operation, field};
-use crate::model_column::ModelColumn;
-use crate::schema::{self, SelectOption};
+use crate::form::{Field, Form, FormValue, List, Operation, RuleKind, field};
+use crate::model_column::{Boolean, ModelColumn};
+use crate::options::{EnumColumn, enum_options};
+use crate::schema::{self, OptionGroup, SelectOption};
 use crate::table::option_text;
 
 /// A choice among options, bound to a column of type `V` that a form can write (see [`FormValue`])
-/// and that serializes. On a list column, such as `Json<Vec<String>>`, it chooses several.
+/// and that serializes. On a list column, such as `Json<Vec<String>>`, it chooses several. A
+/// [`relationship`](Self::relationship) select chooses a record of the related model `R` instead.
 ///
 /// ```ignore
 /// Select::new(Post::status).options([("draft", "Draft"), ("published", "Published")]).required()
 /// Select::new(Post::tags).options([("rust", "Rust"), ("php", "PHP")]).multiple().searchable()
+/// Select::new(Post::status).enum_options()
 /// Select::new(Post::city_id).options_from(Post::country_id, |country: i64| async move {
 ///     let cities = City::query().filter(City::country_id.eq(country)).get().await?;
 ///     Ok(cities.into_iter().map(|city| (city.id, city.name)))
 /// })
 /// ```
-pub struct Select<M, V> {
+pub struct Select<M, V, R = ()> {
     pub(super) field: Field,
-    pub(super) relationship: Option<&'static str>,
     options: Vec<SelectOption>,
+    option_groups: Vec<OptionGroup>,
+    disabled: Option<Arc<DisabledFn>>,
+    boolean: bool,
     searchable: bool,
     multiple: bool,
+    min_items: Option<u32>,
+    max_items: Option<u32>,
+    pub(super) preload: bool,
     model: PhantomData<fn() -> (M, V)>,
+    related: PhantomData<fn() -> R>,
 }
+
+type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 impl<M, V: FormValue> Select<M, V> {
     pub fn new<C>(column: C) -> Self
@@ -40,24 +51,7 @@ impl<M, V: FormValue> Select<M, V> {
         C: ModelColumn<M, Value = V>,
         V: Serialize + DeserializeOwned,
     {
-        Self::for_column(column.name(), None)
-    }
-
-    /// A select that writes the column `name`, and chooses a record of a related model when
-    /// `relationship` names the column that labels it.
-    pub(super) fn for_column(name: &'static str, relationship: Option<&'static str>) -> Self {
-        let mut field = Field::new(name, V::NULLABLE);
-        if V::LIST {
-            field.set_default(Value::Array(Vec::new()));
-        }
-        Self {
-            field,
-            relationship,
-            options: Vec::new(),
-            searchable: false,
-            multiple: V::LIST,
-            model: PhantomData,
-        }
+        Self::for_column(column.name())
     }
 
     /// Sets the options as `(value, label)` pairs, shown in this order, and allows only their values.
@@ -66,46 +60,95 @@ impl<M, V: FormValue> Select<M, V> {
     ///
     /// # Panics
     ///
-    /// When the options are already set, when the select is a relationship's, or when a value isn't
-    /// one the column takes or repeats another, so that the panel fails to boot.
+    /// When the options are already set, or when a value isn't one the column takes or repeats
+    /// another, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
-        let name = self.field.name();
+        self.assert_no_options();
+        self.options = self.choices(options);
+        self.allow_options();
+        self
+    }
+
+    /// Sets the options of a column whose type implements [`HasOptions`](crate::HasOptions), such as
+    /// an enum, or whose list holds such a type: each of its values, labelled by its
+    /// [`HasLabel`](crate::HasLabel), in their order. A form writes the value from its serde name.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_options(self) -> Self
+    where
+        V: EnumColumn,
+    {
+        self.options(enum_options::<V>())
+    }
+
+    /// Sets the options under headings, as `(heading, options)` pairs, each group's options as
+    /// [`options`](Self::options) takes them, shown after any options without a group. A value is
+    /// one option across the groups.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set, or when a value isn't one the column takes or repeats
+    /// another, so that the panel fails to boot.
+    #[track_caller]
+    pub fn option_groups<G, I, O, L>(mut self, groups: impl IntoIterator<Item = (G, I)>) -> Self
+    where
+        G: Into<String>,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
         assert!(
-            self.relationship.is_none(),
-            "the `{name}` select gets its options from its relationship"
+            self.option_groups.is_empty() && self.field.options_from().is_none() && !self.boolean,
+            "the options of the `{}` select are already set",
+            self.field.name()
         );
-        assert!(
-            self.options.is_empty() && self.field.options_from().is_none(),
-            "the options of the `{name}` select are already set"
-        );
-        for (value, label) in options {
-            let value = serde_json::to_value(value)
-                .ok()
-                .and_then(as_text)
-                .unwrap_or_else(|| panic!("an option of the `{name}` select must serialize to a string or a number"));
-            // The browser sends the option's value as text, so that is what the column must decode.
-            let input = Value::String(value.clone());
-            let input = if self.multiple {
-                Value::Array(vec![input])
-            } else {
-                input
-            };
-            assert!(
-                V::decode(input).is_some(),
-                "the option `{value}` of the `{name}` select isn't a value of its column"
-            );
-            assert!(
-                self.options.iter().all(|option| option.value != value),
-                "the `{name}` select has two options with the value `{value}`"
-            );
-            self.options.push(SelectOption {
-                value,
+        for (label, options) in groups {
+            let options = self.choices(options);
+            self.option_groups.push(OptionGroup {
                 label: label.into(),
+                options,
             });
         }
-        let values = self.options.iter().map(|option| option.value.clone()).collect();
-        self.field.rules_mut().one_of_options(values, self.multiple);
+        self.allow_options();
+        self
+    }
+
+    /// Chooses between `true` and `false` on a `bool` column, which the renderer labels with the
+    /// panel's messages `values.true` and `values.false`, "Yes" and "No" in English, and sends as
+    /// booleans. For other labels, write
+    /// `options([(true, "Open"), (false, "Closed")])`.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set, so that the panel fails to boot.
+    #[track_caller]
+    pub fn boolean(mut self) -> Self
+    where
+        V: Boolean,
+    {
+        self.assert_no_options();
+        self.boolean = true;
+        self.allow_options();
+        self
+    }
+
+    /// Shows the options for which `disabled` holds, given each option's value as the browser sends
+    /// it (`"true"` and `"false"` on a [`boolean`](Self::boolean) select), but doesn't let the user
+    /// choose them, and a write may not choose them either.
+    ///
+    /// # Panics
+    ///
+    /// When the options come from [`options_from`](Self::options_from), which the server only loads
+    /// for a parent's value, so that the panel fails to boot.
+    #[track_caller]
+    pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        self.assert_static_options();
+        self.disabled = Some(Arc::new(disabled));
+        self.allow_options();
         self
     }
 
@@ -123,8 +166,8 @@ impl<M, V: FormValue> Select<M, V> {
     ///
     /// # Panics
     ///
-    /// When the options are already set, when the select is a relationship's, or when `parent` is
-    /// the select's own column, so that the panel fails to boot.
+    /// When the options are already set, or when `parent` is the select's own column, so that the
+    /// panel fails to boot.
     #[track_caller]
     pub fn options_from<C, F, Fut, I, O, L>(mut self, parent: C, options: F) -> Self
     where
@@ -137,13 +180,14 @@ impl<M, V: FormValue> Select<M, V> {
         L: Into<String>,
     {
         let name = self.field.name();
+        self.assert_no_options();
         assert!(
-            self.relationship.is_none(),
-            "the `{name}` select gets its options from its relationship"
+            self.option_groups.is_empty(),
+            "the options of the `{name}` select are already set"
         );
         assert!(
-            self.options.is_empty() && self.field.options_from().is_none(),
-            "the options of the `{name}` select are already set"
+            self.disabled.is_none(),
+            "the `{name}` select disables options, which `options_from` can't load"
         );
         assert_ne!(
             parent.name(),
@@ -181,6 +225,85 @@ impl<M, V: FormValue> Select<M, V> {
         self
     }
 
+    #[track_caller]
+    fn assert_static_options(&self) {
+        assert!(
+            self.field.options_from().is_none(),
+            "the `{}` select loads its options with `options_from`, so it can't disable some",
+            self.field.name()
+        );
+    }
+
+    #[track_caller]
+    fn assert_no_options(&self) {
+        assert!(
+            self.options.is_empty() && self.field.options_from().is_none() && !self.boolean,
+            "the options of the `{}` select are already set",
+            self.field.name()
+        );
+    }
+
+    /// The options of `(value, label)` pairs, each value checked against the column and the options
+    /// that the select already has.
+    #[track_caller]
+    fn choices<O: Serialize, L: Into<String>>(&self, options: impl IntoIterator<Item = (O, L)>) -> Vec<SelectOption> {
+        let name = self.field.name();
+        let mut choices: Vec<SelectOption> = Vec::new();
+        for (value, label) in options {
+            let value = serde_json::to_value(value)
+                .ok()
+                .and_then(as_text)
+                .unwrap_or_else(|| panic!("an option of the `{name}` select must serialize to a string or a number"));
+            // The browser sends the option's value as text, so that is what the column must decode.
+            let input = Value::String(value.clone());
+            let input = if self.multiple {
+                Value::Array(vec![input])
+            } else {
+                input
+            };
+            assert!(
+                V::decode(input).is_some(),
+                "the option `{value}` of the `{name}` select isn't a value of its column"
+            );
+            assert!(
+                self.values()
+                    .iter()
+                    .chain(choices.iter().map(|option| &option.value))
+                    .all(|known| *known != value),
+                "the `{name}` select has two options with the value `{value}`"
+            );
+            choices.push(SelectOption {
+                value,
+                label: label.into(),
+            });
+        }
+        choices
+    }
+}
+
+impl<M, V: FormValue, R> Select<M, V, R> {
+    /// A select that writes the column `name`.
+    pub(super) fn for_column(name: &'static str) -> Self {
+        let mut field = Field::new(name, V::NULLABLE);
+        if V::LIST {
+            field.set_default(Value::Array(Vec::new()));
+        }
+        Self {
+            field,
+            options: Vec::new(),
+            option_groups: Vec::new(),
+            disabled: None,
+            boolean: false,
+            searchable: false,
+            multiple: V::LIST,
+            min_items: None,
+            max_items: None,
+            preload: false,
+            model: PhantomData,
+            related: PhantomData,
+        }
+    }
+
     /// Sets the option the create page starts with, which a create also writes when the input leaves
     /// the field out, such as `"draft"`; on a list column, the options, such as `["rust"]`. A
     /// required column needs one, unless the field is required on create.
@@ -197,6 +320,7 @@ impl<M, V: FormValue> Select<M, V> {
                 .map(|item| as_text(item).map(Value::String))
                 .collect::<Option<_>>()
                 .map(Value::Array),
+            Ok(Value::Bool(value)) if self.boolean => Some(Value::Bool(value)),
             Ok(value) if !self.multiple => as_text(value).map(Value::String),
             _ => None,
         }
@@ -214,31 +338,97 @@ impl<M, V: FormValue> Select<M, V> {
     {
         self
     }
+
+    /// Requires at least `count` options of a multiple select, with the `min_items` rule.
+    pub fn min_items(mut self, count: u32) -> Self
+    where
+        V: List,
+    {
+        self.min_items = Some(count);
+        self.field
+            .rules_mut()
+            .add(RuleKind::MinItems, Rule::min_items(count as usize));
+        self
+    }
+
+    /// Allows at most `count` options of a multiple select, with the `max_items` rule. The renderer
+    /// stops offering more once `count` are chosen.
+    pub fn max_items(mut self, count: u32) -> Self
+    where
+        V: List,
+    {
+        self.max_items = Some(count);
+        self.field
+            .rules_mut()
+            .add(RuleKind::MaxItems, Rule::max_items(count as usize));
+        self
+    }
 }
 
-impl<M, V> Select<M, V> {
+impl<M, V, R> Select<M, V, R> {
     /// Lets the user filter the options by typing.
     pub fn searchable(mut self) -> Self {
         self.searchable = true;
         self
     }
 
+    /// The values of the options, in groups or not, or `true` and `false`, as the browser sends them.
+    fn values(&self) -> Vec<String> {
+        match self.boolean {
+            true => vec!["true".into(), "false".into()],
+            false => self
+                .options
+                .iter()
+                .chain(self.option_groups.iter().flat_map(|group| &group.options))
+                .map(|option| option.value.clone())
+                .collect(),
+        }
+    }
+
+    /// The values that `disable_option_when` disables.
+    fn disabled_values(&self) -> Vec<String> {
+        match &self.disabled {
+            Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// Allows only the options that may be chosen: those set, or `true` and `false`, but the
+    /// disabled ones. A select whose options are set to none allows no value.
+    fn allow_options(&mut self) {
+        let disabled = self.disabled_values();
+        let values = self
+            .values()
+            .into_iter()
+            .filter(|value| !disabled.contains(value))
+            .collect();
+        self.field.rules_mut().one_of_options(values, self.multiple);
+    }
+
     fn to_builtin(&self) -> schema::Select {
+        let relationship = self.field.relationship();
         schema::Select {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
             options: self.options.clone(),
+            option_groups: self.option_groups.clone(),
+            disabled_options: self.disabled_values(),
+            boolean: self.boolean,
             searchable: self.searchable,
             multiple: self.multiple,
-            relationship: self.relationship.map(|title| schema::Relationship {
-                title_attribute: title.into(),
+            min_items: self.min_items,
+            max_items: self.max_items,
+            relationship: relationship.map(|options| schema::Relationship {
+                title_attribute: options.title().into(),
+                preload: self.preload,
+                ignore_record: options.is_ignoring_record(),
             }),
             options_from: self.field.options_from().map(|options| options.parent.into()),
         }
     }
 }
 
-field!(Select<V>);
+field!(Select<V, R>);
 
 /// A column type that a select's options can depend on (see [`Select::options_from`]), and the
 /// type of the value that the options are loaded for: a nullable column's is the type inside the
@@ -415,8 +605,17 @@ mod tests {
     use super::*;
     use crate::form::{Form, FormComponent, Operation};
     use crate::model_column::fixtures::Post;
+    use crate::options::fixtures::Status as Stage;
 
-    struct Column<T>(&'static str, PhantomData<T>);
+    struct Column<T>(&'static str, PhantomData<fn() -> T>);
+
+    impl<T> Clone for Column<T> {
+        fn clone(&self) -> Self {
+            *self
+        }
+    }
+
+    impl<T> Copy for Column<T> {}
 
     impl<T> ModelColumn<Post> for Column<T> {
         type Value = T;
@@ -538,12 +737,6 @@ mod tests {
         let _ = tags().default("rust");
     }
 
-    #[test]
-    #[should_panic(expected = "the `id` select gets its options from its relationship")]
-    fn a_relationship_has_no_static_options() {
-        let _ = Select::<Post, _>::relationship(Post::ID, Post::TITLE).options([(1, "One")]);
-    }
-
     fn ready<F: Future>(future: F) -> F::Output {
         let mut future = pin!(future);
         match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
@@ -591,6 +784,118 @@ mod tests {
         );
         assert_eq!(errors(tags(), json!("rust")).len(), 1);
         assert_eq!(errors(tags().required(), json!([])), ["The tags field is required."]);
+    }
+
+    #[test]
+    fn option_groups_show_under_headings_and_are_options_too() {
+        let city = || {
+            Select::new(PRIORITY).options([(0, "Anywhere")]).option_groups([
+                ("France", vec![(1, "Paris"), (2, "Lyon")]),
+                ("Germany", vec![(3, "Berlin")]),
+            ])
+        };
+        let schema = schema(city());
+        assert_eq!(schema["options"], json!([{ "value": "0", "label": "Anywhere" }]));
+        assert_eq!(
+            schema["optionGroups"],
+            json!([
+                { "label": "France", "options": [{ "value": "1", "label": "Paris" }, { "value": "2", "label": "Lyon" }] },
+                { "label": "Germany", "options": [{ "value": "3", "label": "Berlin" }] },
+            ])
+        );
+        assert!(errors(city(), json!("0")).is_empty());
+        assert!(errors(city(), json!(3)).is_empty());
+        assert_eq!(errors(city(), json!(4)).len(), 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `priority` select has two options with the value `1`")]
+    fn a_grouped_option_is_one_option() {
+        let _ = Select::new(PRIORITY).option_groups([("A", vec![(1, "One")]), ("B", vec![(1, "Uno")])]);
+    }
+
+    #[test]
+    fn disabled_options_show_but_cant_be_chosen() {
+        let select = || status().disable_option_when(|value| value == "draft");
+        assert_eq!(schema(select())["disabledOptions"], json!(["draft"]));
+        assert!(errors(select(), json!("published")).is_empty());
+        assert_eq!(errors(select(), json!("draft")), ["The selected status is invalid."]);
+        // Disabling before the options are set disables among them too.
+        let tags = Select::new(Post::TAGS)
+            .disable_option_when(|value| value == "go")
+            .options([("rust", "Rust"), ("go", "Go")]);
+        assert_eq!(errors(tags, json!(["rust", "go"])), ["The selected tags is invalid."]);
+        assert!(schema(status()).get("disabledOptions").is_none());
+        // A boolean select disables `true` or `false`.
+        let closed = || {
+            Select::new(Post::PUBLISHED)
+                .boolean()
+                .disable_option_when(|value| value == "true")
+        };
+        assert_eq!(schema(closed())["disabledOptions"], json!(["true"]));
+        assert!(errors(closed(), json!(false)).is_empty());
+        assert_eq!(errors(closed(), json!(true)).len(), 1);
+    }
+
+    #[test]
+    fn a_select_without_options_allows_no_value() {
+        let none = || Select::new(STATUS).options(Vec::<(Status, &str)>::new());
+        assert!(errors(none(), Value::Null).is_empty());
+        assert_eq!(errors(none(), json!("draft")).len(), 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `city_id` select disables options, which `options_from` can't load")]
+    fn dependent_options_cant_be_disabled() {
+        let city = Column::<Option<i64>>("city_id", PhantomData);
+        let country = Column::<Option<i64>>("country_id", PhantomData);
+        let _ = Select::new(city)
+            .disable_option_when(|value| value == "1")
+            .options_from(country, |_: i64| async { Ok([(1, "Paris")]) });
+    }
+
+    #[test]
+    fn a_multiple_select_limits_its_items() {
+        let select = || tags().min_items(1).max_items(2);
+        let schema = schema(select());
+        assert_eq!((&schema["minItems"], &schema["maxItems"]), (&json!(1), &json!(2)));
+        assert!(errors(select(), json!(["rust", "go"])).is_empty());
+        assert_eq!(errors(select(), json!([])).len(), 1);
+        assert_eq!(errors(select(), json!(["rust", "go", "php"])).len(), 1);
+    }
+
+    #[test]
+    fn a_boolean_select_chooses_true_or_false() {
+        let open = || Select::new(Post::PUBLISHED).boolean();
+        let schema = schema(open().default(true));
+        assert_eq!((&schema["boolean"], &schema["default"]), (&json!(true), &json!(true)));
+        assert!(schema.get("options").is_none());
+        assert!(errors(open(), json!(true)).is_empty());
+        assert!(errors(open(), json!(false)).is_empty());
+        assert_eq!(errors(open(), json!("maybe")).len(), 1);
+    }
+
+    #[test]
+    fn enum_options_are_the_types_values_with_their_labels() {
+        let stage = Column::<Stage>("stage", PhantomData);
+        let options = json!([
+            { "value": "draft", "label": "Draft" },
+            { "value": "in_review", "label": "In review" },
+            { "value": "published", "label": "Published" },
+        ]);
+        assert_eq!(schema(Select::new(stage).enum_options())["options"], options);
+        assert!(errors(Select::new(stage).enum_options(), json!("in_review")).is_empty());
+        assert_eq!(errors(Select::new(stage).enum_options(), json!("archived")).len(), 1);
+
+        let stages = Column::<Json<Vec<Stage>>>("stages", PhantomData);
+        assert_eq!(schema(Select::new(stages).enum_options())["options"], options);
+        let list = crate::form::CheckboxList::new(stages).enum_options();
+        let list = serde_json::to_value(FormComponent::<Post>::to_schema(&list)).unwrap();
+        assert_eq!(list["options"], options);
+        let maybe = Column::<Option<Stage>>("stage", PhantomData);
+        let radio = crate::form::Radio::new(maybe).enum_options();
+        let radio = serde_json::to_value(FormComponent::<Post>::to_schema(&radio)).unwrap();
+        assert_eq!(radio["options"], options);
     }
 
     const COUNTRY: Column<Option<i64>> = Column("country_id", PhantomData);
@@ -729,13 +1034,6 @@ mod tests {
         assert!(check(json!({ "title": "cd", "cities": [] })));
         assert!(!check(json!({ "title": "ab", "cities": ["a", "c"] })));
         assert!(!check(json!({ "title": "cd", "cities": ["a"] })));
-    }
-
-    #[test]
-    #[should_panic(expected = "the `id` select gets its options from its relationship")]
-    fn a_relationship_has_no_dependent_options() {
-        let _ = Select::<Post, _>::relationship(Post::ID, Post::TITLE)
-            .options_from(Post::VIEWS, |_| async { Ok([(1, "One")]) });
     }
 
     #[test]

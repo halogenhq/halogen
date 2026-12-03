@@ -25,7 +25,7 @@ use crate::table::{Column, TableColumn, column};
 ///   [`avg`](TextColumn::avg), which the table can neither sort nor search.
 ///
 /// ```ignore
-/// TextColumn::new(Post::status).badge().labels(Status::labels()).colors([(Status::Published, Color::Success)])
+/// TextColumn::new(Post::status).badge().labels(Status::options()).colors([(Status::Published, Color::Success)])
 /// TextColumn::new(Post::price).money("EUR").sortable()
 /// TextColumn::new(Post::created_at).date_time().sortable()
 /// TextColumn::computed("full_name", |user: &User| format!("{} {}", user.first_name, user.last_name))
@@ -70,41 +70,6 @@ pub enum Aggregated {}
 
 /// What a computed column computes from the record, as JSON.
 type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
-
-/// A type whose values each have a label, such as an enum whose variants a column shows as words:
-///
-/// ```ignore
-/// impl HasLabel for Status {
-///     const VALUES: &'static [Self] = &[Status::Draft, Status::Published];
-///
-///     fn label(&self) -> String {
-///         match self {
-///             Status::Draft => "Draft".into(),
-///             Status::Published => "Published".into(),
-///         }
-///     }
-/// }
-///
-/// TextColumn::new(Post::status).labels(Status::labels())
-/// ```
-pub trait HasLabel: Sized + 'static {
-    /// Every value of the type, such as each variant of an enum.
-    const VALUES: &'static [Self];
-
-    /// The text that shows for the value.
-    fn label(&self) -> String;
-
-    /// Each value with its label, as [`TextColumn::labels`] takes them.
-    fn labels() -> Vec<(Self, String)>
-    where
-        Self: Clone,
-    {
-        Self::VALUES
-            .iter()
-            .map(|value| (value.clone(), value.label()))
-            .collect()
-    }
-}
 
 impl<M, V> TextColumn<M, V> {
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
@@ -301,7 +266,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     /// Shows each value as a label, as in `[("draft", "Draft"), ("review", "In review")]`, or
-    /// `Status::labels()` for a type that implements [`HasLabel`]. A value without one shows as it
+    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A value without one shows as it
     /// is. A later label for the same value replaces the earlier one.
     ///
     /// # Panics
@@ -511,7 +476,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::HasOptions;
     use crate::model_column::fixtures::{Comment, Post, User};
+    use crate::options::fixtures::Status;
     use crate::schema::Breakpoint;
     use crate::table::{RelationKey, Table};
 
@@ -598,21 +565,6 @@ mod tests {
         let _ = TextColumn::new(Post::RATING).money("euro");
     }
 
-    #[derive(Debug, Clone, Copy, Serialize)]
-    #[serde(rename_all = "lowercase")]
-    enum Status {
-        Draft,
-        Published,
-    }
-
-    impl HasLabel for Status {
-        const VALUES: &'static [Self] = &[Status::Draft, Status::Published];
-
-        fn label(&self) -> String {
-            format!("{self:?}")
-        }
-    }
-
     #[test]
     fn labels_are_keyed_by_the_columns_values() {
         let title = schema(
@@ -634,12 +586,16 @@ mod tests {
             }
         }
         let status = TextColumn::<Article, _>::new("status")
-            .labels(Status::labels())
+            .labels(Status::options())
             .default(Status::Draft);
         let status = serde_json::to_value(status.to_schema()).unwrap();
         assert_eq!(
             status["labels"],
-            json!([{ "value": "draft", "label": "Draft" }, { "value": "published", "label": "Published" }])
+            json!([
+                { "value": "draft", "label": "Draft" },
+                { "value": "in_review", "label": "In review" },
+                { "value": "published", "label": "Published" },
+            ])
         );
         assert_eq!(status["default"], json!("draft"));
     }

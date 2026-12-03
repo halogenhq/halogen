@@ -59,10 +59,15 @@ type Props = {
     optionLabels?: OptionLabels;
     /** The form's `columns`, two from the `sm` breakpoint up unless set. */
     columns?: Breakpoints<number>;
+    /** The route key of the record being edited, which a relationship select that ignores it leaves out. */
+    recordKey?: string;
 };
 
 /** What every component of the form renders with, inside layouts or not: its columns at each breakpoint. */
-type Context = Required<Omit<Props, 'columns'>> & { columns: grid.Responsive<number> };
+type Context = Required<Omit<Props, 'columns' | 'recordKey'>> & {
+    columns: grid.Responsive<number>;
+    recordKey?: string;
+};
 
 const formColumns: Breakpoints<number> = { sm: 2 };
 
@@ -76,8 +81,8 @@ const settled: FieldState = { hidden: false, required: false, disabled: false };
  * the record's value under their name, and submit nothing. The first field with `autofocus` takes the focus when the
  * page opens, and a submit that fails validation focuses the first invalid field.
  */
-export function FormRenderer({ store, resourceUrl, optionLabels = {}, columns = formColumns }: Props) {
-    const context = { store, resourceUrl, optionLabels, columns: grid.gridColumns(columns) };
+export function FormRenderer({ store, resourceUrl, optionLabels = {}, columns = formColumns, recordKey }: Props) {
+    const context = { store, resourceUrl, optionLabels, columns: grid.gridColumns(columns), recordKey };
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, store.processing, store.errors);
     useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
@@ -253,7 +258,7 @@ function BuiltinField({
     state: FieldState;
     context: Context;
 }) {
-    const { store, resourceUrl, optionLabels } = context;
+    const { store, resourceUrl, optionLabels, recordKey } = context;
     const { name, helperText, hint, hintIcon } = component;
     const error = store.errors[name];
     // A text input shows a read-only value as it is, and any other control, which has no read-only state, disabled.
@@ -288,6 +293,7 @@ function BuiltinField({
                     optionsUrl={resourceUrl}
                     optionLabel={optionLabels[name]}
                     parentValue={component.optionsFrom ? store.values[component.optionsFrom] : undefined}
+                    recordKey={recordKey}
                 />
             );
         case 'Toggle':

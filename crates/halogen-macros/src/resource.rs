@@ -320,10 +320,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         columns,
         relationships,
         many,
+        ..
     } = bound_columns(model, form);
     let BoundColumns {
         columns: table_columns,
-        relationships: table_relationships,
+        filters: relation_filters,
         ..
     } = bound_columns(model, table);
     let ShownColumns {
@@ -370,31 +371,25 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         )
     });
 
-    // A relationship select may only choose a record of the related model's resource's scope, which
-    // its title column labels.
-    let scoped_relationships = relationships.iter().map(|Relationship { key, related, title }| {
-        quote_spanned!(related.span()=>
-            (
-                ::laravel::model::Column::name(&ResourceModel::#key),
-                ::laravel::model::Column::name(&#related::#title),
-            )
-        )
-    });
-
     // Each relationship filter offers the records of the related model's resource that the user may
-    // see, labelled by the title column, and no options to the users who may see none.
-    let filter_relationship_options = table_relationships.iter().map(|Relationship { key, related, title }| {
+    // see, labelled by the title column, and no options to the users who may see none. A filter is
+    // keyed by its relation's name, which no public laravel-rust item gives, so it comes from the
+    // relation's path.
+    let relation_name = |relation: &Ident| LitStr::new(&relation.unraw().to_string(), relation.span());
+    let filter_relationship_options = relation_filters.iter().map(|Relationship { key, related, title }| {
+        let name = relation_name(key);
         quote_spanned!(related.span()=>
             {
-                let key = ::laravel::model::Column::name(&ResourceModel::#key);
+                let key = #name;
                 let mut options = Map::new();
-                if let ::core::option::Option::Some((_, resource)) = related.iter().find(|(column, _)| *column == key) {
+                if let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key) {
                     let records = ::halogen::Resource::<#user>::record_options(
                         *resource,
                         user,
-                        ::laravel::model::Column::name(&#related::#title),
-                        ::core::option::Option::None,
-                        ::halogen::table::MAX_RELATIONSHIP_OPTIONS,
+                        &::halogen::RecordOptions::new(
+                            ::laravel::model::Column::name(&#related::#title),
+                            ::halogen::table::MAX_RELATIONSHIP_OPTIONS,
+                        ),
                     )
                     .await?;
                     for option in records {
@@ -406,63 +401,58 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         )
     });
 
-    let filter_relationship_options = if table_relationships.is_empty() {
+    let relation_filter_names: Vec<LitStr> = relation_filters
+        .iter()
+        .map(|Relationship { key, .. }| relation_name(key))
+        .collect();
+    let filter_relationship_options = if relation_filters.is_empty() {
         quote!(let _ = related;)
     } else {
         quote!(#(#filter_relationship_options)*)
     };
 
-    // A select and a filter on one column share its relationship, which the panel authorizes once.
-    let mut all_relationships: Vec<&Relationship> = relationships.iter().collect();
-    for relationship in &table_relationships {
-        if !all_relationships.iter().any(|known| known.key == relationship.key) {
-            all_relationships.push(relationship);
-        }
-    }
-    let relationship_types = all_relationships.iter().map(|Relationship { key, related, .. }| {
+    // A select is keyed by its foreign key column, and a filter by its relation.
+    let relationship_types = relationships
+        .iter()
+        .map(|Relationship { key, related, .. }| {
+            quote_spanned!(related.span()=>
+                (::laravel::model::Column::name(&ResourceModel::#key), ::core::any::TypeId::of::<#related>())
+            )
+        })
+        .chain(relation_filters.iter().map(|Relationship { key, related, .. }| {
+            let name = relation_name(key);
+            quote_spanned!(related.span()=> (#name, ::core::any::TypeId::of::<#related>()))
+        }));
+    // A relationship filter keeps the records whose relation relates one of the chosen keys, read as
+    // the related model's key, or with its empty option, relates none.
+    let related_conditions = relation_filters.iter().map(|Relationship { key, related, .. }| {
+        let name = relation_name(key);
         quote_spanned!(related.span()=>
-            (::laravel::model::Column::name(&ResourceModel::#key), ::core::any::TypeId::of::<#related>())
-        )
-    });
-    // Each relationship's options are the records of the related model's resource, in its query
-    // scope, labelled by the title column. The titles are text columns, which `Select::relationship`
-    // checks.
-    let field_relationship_options = relationships.iter().map(|Relationship { key, related, title }| {
-        quote_spanned!(related.span()=>
-            if field == ::laravel::model::Column::name(&ResourceModel::#key) {
-                return ::halogen::Resource::<#user>::record_options(
-                    related,
-                    user,
-                    ::laravel::model::Column::name(&#related::#title),
-                    search,
-                    ::halogen::form::OPTIONS_LIMIT,
-                )
-                .await;
+            if name == #name {
+                let keys: ::std::vec::Vec<<#related as ::laravel::model::Model>::Key> =
+                    keys.iter().filter_map(::halogen::decode_key).collect();
+                return (!keys.is_empty()).then(|| {
+                    ::laravel::model::Relation::exists_where(
+                        ResourceModel::#key,
+                        <#related as ::laravel::model::Model>::META.key.is_in(keys),
+                    )
+                });
             }
         )
     });
-    let relationship_option = relationships.iter().map(|Relationship { key, related, title }| {
+    let unrelated_conditions = relation_filters.iter().map(|Relationship { key, related, .. }| {
+        let name = relation_name(key);
         quote_spanned!(related.span()=>
-            if field == ::laravel::model::Column::name(&ResourceModel::#key) {
-                return ::halogen::Resource::<#user>::record_option(
-                    related,
-                    user,
-                    ::laravel::model::Column::name(&#related::#title),
-                    value,
-                )
-                .await;
+            if name == #name {
+                return ::core::option::Option::Some(!::laravel::model::Relation::exists(ResourceModel::#key));
             }
         )
     });
-
     let Links {
         names: link_names,
         fns: link_fns,
         link_stored,
         check_exists,
-        options: link_options,
-        option: link_option,
-        scoped: link_scoped,
         types: link_types,
         take: take_links,
         sync_create,
@@ -470,7 +460,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         add_changes,
         link_record,
         link_theirs,
-    } = links(resource, user, &many);
+    } = links(resource, &many);
     // A save takes the keys of the `#[belongs_to_many]` fields from its input before it writes.
     let links_mut = (!many.is_empty()).then(|| quote!(mut));
     // A Precognition request decodes the values as the write takes them, and stops before it.
@@ -687,6 +677,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     }
                     let table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
                     #relation_checks
+                    let relation_filters: &[&str] = &[#(#relation_filter_names),*];
+                    for filter in table.to_schema().filters {
+                        let relation = filter.props.get("relationship").and_then(|relationship| relationship.get("name"));
+                        if let ::core::option::Option::Some(Value::String(relation)) = relation {
+                            ::core::assert!(
+                                relation_filters.contains(&relation.as_str()),
+                                "{} can't filter through `{relation}`: write its relation as `{}::{relation}` in `table()`",
+                                ::core::stringify!(#resource),
+                                ::core::stringify!(#model_name),
+                            );
+                        }
+                    }
                     let filters: &[&str] = &[#(#filter_names),*];
                     let query_filters = table.query_filters();
                     for name in &query_filters {
@@ -1251,15 +1253,32 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 scoped(user, scope).find(key).await
             }
 
-            /// The records as the options of a relationship, labelled by their `title` column.
-            fn options(
-                records: ::std::vec::Vec<ResourceModel>,
-                title: &str,
+            /// The records of the user's scope that a relationship offers: as its `modify_query` narrows
+            /// them, without the record being edited when it ignores it.
+            fn offered(
+                user: &#user,
+                scope: Scope<'_>,
+                options: &::halogen::RecordOptions,
+            ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
+                let mut builder = scoped(user, scope);
+                if let ::core::option::Option::Some(key) =
+                    options.except().and_then(|key| ::halogen::parse_key::<RouteKey>(key).ok())
+                {
+                    let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                    builder = builder.filter(column(route_key).ne(key));
+                }
+                options.modify_query(builder, user)
+            }
+
+            /// The records as the options of a relationship, labelled as `options` labels them.
+            fn record_options(
+                records: &[ResourceModel],
+                options: &::halogen::RecordOptions,
             ) -> ::laravel::Result<::std::vec::Vec<::halogen::schema::SelectOption>> {
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
                 records
                     .iter()
-                    .map(|record| ::core::result::Result::Ok(::halogen::form::option_of(&to_json(record)?, key, title)))
+                    .map(|record| ::core::result::Result::Ok(options.option(record, &to_json(record)?, key)))
                     .collect()
             }
 
@@ -1416,6 +1435,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::core::option::Option::None => ::core::option::Option::None,
                 };
                 #link_stored
+                // A relationship that ignores the record being edited may not choose it.
+                let except = match record {
+                    ::core::option::Option::Some(record) => ::core::option::Option::Some(route_key(&to_json(record)?)?),
+                    ::core::option::Option::None => ::core::option::Option::None,
+                };
                 let input = ::halogen::form::FormInput::validate(
                     form,
                     operation,
@@ -1429,13 +1453,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 .await?;
                 #check_exists
                 input
-                    .check_relationships(
-                        form,
-                        user,
-                        &[#(#scoped_relationships,)* #(#link_scoped,)*],
-                        related,
-                        stored.as_ref(),
-                    )
+                    .check_relationships(form, user, related, stored.as_ref(), except.as_deref())
                     .await?;
                 input.stop_precognition(|#decoded| {
                     #(let _ = take(form, ResourceModel::#columns);)*
@@ -1469,8 +1487,25 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     Constraint::Between(name, low, high) => {
                         column(name).between(literal(name, low)?, literal(name, high)?)
                     }
+                    Constraint::Related(name, keys) => related_condition(name, &keys)?,
+                    Constraint::Unrelated(name) => unrelated_condition(name)?,
                     Constraint::Query(..) => return ::core::option::Option::None,
                 })
+            }
+
+            /// The condition that the relation `name` of a relationship filter relates a record whose
+            /// key is one of `keys`. `None` when no key decodes as the related model's.
+            fn related_condition(name: &str, keys: &[Value]) -> ::core::option::Option<::laravel::db::Condition> {
+                let _ = (name, keys);
+                #(#related_conditions)*
+                ::core::option::Option::None
+            }
+
+            /// The condition that the relation `name` of a relationship filter relates no record.
+            fn unrelated_condition(name: &str) -> ::core::option::Option<::laravel::db::Condition> {
+                let _ = name;
+                #(#unrelated_conditions)*
+                ::core::option::Option::None
             }
 
             /// A filter's value bound as the type of the table's column `name`, so that a date or a
@@ -1572,12 +1607,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     field: &'a str,
                     related: &'a dyn ::halogen::Resource<#user>,
                     search: ::core::option::Option<&'a str>,
+                    record: ::core::option::Option<&'a str>,
                 ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
                     ::std::boxed::Box::pin(async move {
-                        let _ = (user, field, related, search);
-                        #(#field_relationship_options)*
-                        #(#link_options)*
-                        ::core::result::Result::Ok(::std::vec::Vec::new())
+                        self.form.relationship_options(user, field, related, search, record).await
                     })
                 }
 
@@ -1589,10 +1622,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     value: &'a Value,
                 ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::schema::SelectOption>> {
                     ::std::boxed::Box::pin(async move {
-                        let _ = (user, field, related, value);
-                        #(#relationship_option)*
-                        #(#link_option)*
-                        ::core::result::Result::Ok(::core::option::Option::None)
+                        self.form.relationship_option(user, field, related, value).await
                     })
                 }
 
@@ -1607,25 +1637,28 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 fn record_options<'a>(
                     &'a self,
                     user: &'a #user,
-                    title: &'static str,
-                    search: ::core::option::Option<&'a str>,
-                    limit: u64,
+                    options: &'a ::halogen::RecordOptions,
                 ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
                     ::std::boxed::Box::pin(async move {
-                        let records = scoped(user, self.current_scope())
-                            .when_some(search, |query, term| query.filter(column(title).contains(term)))
-                            .order_by(column(title).order(::laravel::db::Direction::Asc))
-                            .limit(limit)
+                        let mut builder = offered(user, self.current_scope(), options)?;
+                        if let ::core::option::Option::Some(term) = options.search() {
+                            builder = builder.filter(::laravel::db::any(
+                                options.search_columns().iter().map(|name| column(name).contains(term)),
+                            ));
+                        }
+                        let records: ::std::vec::Vec<ResourceModel> = builder
+                            .order_by(column(options.title()).order(::laravel::db::Direction::Asc))
+                            .limit(options.limit())
                             .get()
                             .await?;
-                        options(records, title)
+                        record_options(&records, options)
                     })
                 }
 
                 fn record_option<'a>(
                     &'a self,
                     user: &'a #user,
-                    title: &'static str,
+                    options: &'a ::halogen::RecordOptions,
                     key: &'a Value,
                 ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::schema::SelectOption>> {
                     ::std::boxed::Box::pin(async move {
@@ -1634,8 +1667,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         else {
                             return ::core::result::Result::Ok(::core::option::Option::None);
                         };
-                        let record = find_by_key(user, key, self.current_scope()).await?;
-                        ::core::result::Result::Ok(options(record.into_iter().collect(), title)?.pop())
+                        let column = <ResourceModel as ::laravel::model::Model>::META.key;
+                        let record = first(offered(user, self.current_scope(), options)?.filter(column.eq(key))).await?;
+                        let records: ::std::vec::Vec<ResourceModel> = record.into_iter().collect();
+                        ::core::result::Result::Ok(record_options(&records, options)?.pop())
                     })
                 }
 
@@ -2280,11 +2315,7 @@ struct Links {
     /// The statements of `validate` that check that each key a field adds exists, when the panel has
     /// no resource of its related model, whose scope `check_relationships` checks.
     check_exists: TokenStream,
-    /// The branches of `relationship_options` and `relationship_option`.
-    options: Vec<TokenStream>,
-    option: Vec<TokenStream>,
-    /// `check_relationships`' `(field, title)` pairs, and `relationships`' `(field, TypeId)` pairs.
-    scoped: Vec<TokenStream>,
+    /// `relationships`' `(field, TypeId)` pairs.
     types: Vec<TokenStream>,
     /// The statements of a save that take the fields' keys from the input, then sync them on a create
     /// or an update, and add what the sync changed to the event's `changes`.
@@ -2298,7 +2329,7 @@ struct Links {
     link_theirs: TokenStream,
 }
 
-fn links(resource: &Ident, user: &syn::Path, many: &[ManyRelationship]) -> Links {
+fn links(resource: &Ident, many: &[ManyRelationship]) -> Links {
     let names: Vec<LitStr> = many
         .iter()
         .map(|many| LitStr::new(&many.relation.unraw().to_string(), many.relation.span()))
@@ -2313,9 +2344,6 @@ fn links(resource: &Ident, user: &syn::Path, many: &[ManyRelationship]) -> Links
             fns: TokenStream::new(),
             link_stored: TokenStream::new(),
             check_exists: TokenStream::new(),
-            options: Vec::new(),
-            option: Vec::new(),
-            scoped: Vec::new(),
             types: Vec::new(),
             take: TokenStream::new(),
             sync_create: TokenStream::new(),
@@ -2436,36 +2464,6 @@ fn links(resource: &Ident, user: &syn::Path, many: &[ManyRelationship]) -> Links
             }
         )
     });
-    let options = each(&|name, ManyRelationship { related, title, .. }| {
-        quote_spanned!(related.span()=>
-            if field == #name {
-                return ::halogen::Resource::<#user>::record_options(
-                    related,
-                    user,
-                    ::laravel::model::Column::name(&#related::#title),
-                    search,
-                    ::halogen::form::OPTIONS_LIMIT,
-                )
-                .await;
-            }
-        )
-    });
-    let option = each(&|name, ManyRelationship { related, title, .. }| {
-        quote_spanned!(related.span()=>
-            if field == #name {
-                return ::halogen::Resource::<#user>::record_option(
-                    related,
-                    user,
-                    ::laravel::model::Column::name(&#related::#title),
-                    value,
-                )
-                .await;
-            }
-        )
-    });
-    let scoped = each(
-        &|name, ManyRelationship { related, title, .. }| quote_spanned!(related.span()=> (#name, ::laravel::model::Column::name(&#related::#title))),
-    );
     let types = each(
         &|name, ManyRelationship { related, .. }| quote_spanned!(related.span()=> (#name, ::core::any::TypeId::of::<#related>())),
     );
@@ -2477,9 +2475,6 @@ fn links(resource: &Ident, user: &syn::Path, many: &[ManyRelationship]) -> Links
             }
         },
         check_exists: quote!(#(#check_exists)*),
-        options,
-        option,
-        scoped,
         types,
         take: quote!(let links = take_links(&mut form);),
         sync_create: quote!(let link_changes = sync_links(&record, links, true).await?;),

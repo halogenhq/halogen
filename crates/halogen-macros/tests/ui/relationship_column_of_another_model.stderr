@@ -14,7 +14,7 @@ help: the trait `ModelColumn<support::User>` is implemented for `laravel::model:
   |
   | halogen::columns!(User, Post, Category);
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: required by a bound in `halogen::table::TextColumn::<M, V, Related>::relationship`
+note: required by a bound in `halogen::table::TextColumn::<M, V, halogen::table::Related>::relationship`
  --> $WORKSPACE/crates/halogen/src/table/columns/text_column.rs
   |
   | impl<M, V> TextColumn<M, V, Related> {

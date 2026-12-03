@@ -313,33 +313,38 @@ impl FormInput {
         Ok(input)
     }
 
-    /// Checks that each relationship field that the input writes chooses records that the related
-    /// model's resource gives `user`, in its query scope. `relationships` names each field with its
-    /// related model's title column, and `related` the resources of the related models, by field. A
-    /// field without a resource in `related`, a null value, and on an update, the value that
-    /// `record` already holds, aren't checked. A `#[belongs_to_many]` field's value is a list, whose
-    /// keys that `record` doesn't link yet are checked, and only for a user whom the resource allows
-    /// to `view_any`.
+    /// Checks that each relationship field that the input writes chooses records that the field
+    /// offers `user`: those of the related model's resource's query scope, as the field's
+    /// `modify_query` narrows them, without the record being edited, whose route key is `except`, when
+    /// the field ignores it. `related` holds the resources of the related models, by field. A field
+    /// without a resource in `related`, a null value, and on an update, the value that `record`
+    /// already holds, aren't checked. A `#[belongs_to_many]` field's value is a list, whose keys that
+    /// `record` doesn't link yet are checked, and only for a user whom the resource allows to
+    /// `view_any`.
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field.
-    pub async fn check_relationships<M: 'static, U: 'static>(
+    pub async fn check_relationships<M: 'static, U: Sync + 'static>(
         &self,
         form: &Form<M>,
         user: &U,
-        relationships: &[(&'static str, &'static str)],
         related: &[(&str, &dyn Resource<U>)],
         record: Option<&Map<String, Value>>,
+        except: Option<&str>,
     ) -> laravel::Result<()> {
         let mut errors = InvalidInput::new();
-        for &(field, title) in relationships {
-            let (Some((_, resource)), Some(value)) = (
-                related.iter().find(|(column, _)| *column == field),
-                self.values.get(field).filter(|value| !value.is_null()),
+        for field in form.fields() {
+            let name = field.name();
+            let (Some(options), Some((_, resource)), Some(value)) = (
+                field.relationship(),
+                related.iter().find(|(column, _)| *column == name),
+                self.values.get(name).filter(|value| !value.is_null()),
             ) else {
                 continue;
             };
-            let stored = record.and_then(|record| record.get(field));
+            let mut options = options.clone();
+            options.set_except(except);
+            let stored = record.and_then(|record| record.get(name));
             let allowed = match value {
                 Value::Array(_) => match attached(value, stored) {
                     Some(keys) if keys.is_empty() => true,
@@ -347,7 +352,7 @@ impl FormInput {
                         let mut found = true;
                         for key in keys {
                             found &= resource
-                                .record_option(user, title, &Value::String(key))
+                                .record_option(user, &options, &Value::String(key))
                                 .await?
                                 .is_some();
                         }
@@ -358,11 +363,11 @@ impl FormInput {
                 value => {
                     let current = stored.and_then(option_text);
                     current.is_some_and(|current| option_text(value) == Some(current))
-                        || resource.record_option(user, title, value).await?.is_some()
+                        || resource.record_option(user, &options, value).await?.is_some()
                 }
             };
             if !allowed {
-                add_invalid_choice(&mut errors, form, field);
+                add_invalid_choice(&mut errors, form, name);
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }

@@ -1,0 +1,26 @@
+error[E0277]: `laravel::model::Column<Post, std::string::String>` isn't a column of `support::User`
+ --> tests/ui/relationship_filter_titled_by_another_model.rs:8:82
+  |
+8 |     let _ = Table::<Post>::new().filters((SelectFilter::relationship(Post::user, Post::title),));
+  |                                           --------------------------             ^^^^^^^^^^^ expected a column of `support::User`
+  |                                           |
+  |                                           required by a bound introduced by this call
+  |
+  = help: the trait `ModelColumn<support::User>` is not implemented for `laravel::model::Column<Post, std::string::String>`
+  = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+  = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<support::User>` is implemented for `laravel::model::Column<support::User, T>`
+ --> tests/ui/support/mod.rs
+  |
+  | halogen::columns!(User, Post, Category);
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `SelectFilter::<M>::relationship`
+ --> $WORKSPACE/crates/halogen/src/table/filters/select_filter.rs
+  |
+  | impl<M> SelectFilter<M> {
+...
+  |     pub fn relationship<R, Q, T>(_relation: R, title: T) -> Self
+...
+  |         T: ModelColumn<<M as HasRelation<R>>::Related>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `SelectFilter::<M>::relationship`
+  = note: this error originates in the macro `halogen::columns` (in Nightly builds, run with -Z macro-backtrace for more info)

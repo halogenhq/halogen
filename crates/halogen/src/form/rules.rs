@@ -38,6 +38,10 @@ pub enum RuleKind {
     MultipleOf,
     /// `one_of`, and the options of a select or a radio.
     OneOf,
+    /// A multiple select's `min_items`.
+    MinItems,
+    /// A multiple select's `max_items`.
+    MaxItems,
     NotOneOf,
     Alpha,
     AlphaNum,
@@ -82,6 +86,8 @@ pub(crate) struct FieldRules {
     min_length: Option<usize>,
     patterns: Vec<String>,
     input_mode: Option<InputMode>,
+    /// Where `rules` holds the options' rule, which new options replace.
+    options: Option<usize>,
 }
 
 /// The patterns that the browser checks a value against for the text rules that have one. Each
@@ -237,9 +243,16 @@ impl FieldRules {
     }
 
     /// Allows only the options' `values`, or with `list`, only lists of them, for a `Select` or a
-    /// `Radio`.
+    /// `Radio`, in place of the options that an earlier call allowed.
     pub(crate) fn one_of_options(&mut self, values: Vec<String>, list: bool) {
-        self.add(RuleKind::OneOf, Rule::custom(OneOfOptions { values, list }));
+        let rule = (Some(RuleKind::OneOf), Rule::custom(OneOfOptions { values, list }));
+        match self.options {
+            Some(index) => self.rules[index] = rule,
+            None => {
+                self.options = Some(self.rules.len());
+                self.rules.push(rule);
+            }
+        }
     }
 
     /// `required` when `required` is set, then the declared rules, each with the message that

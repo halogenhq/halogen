@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::select::as_text;
 use crate::form::{Field, FormValue, field};
 use crate::model_column::{Boolean, ModelColumn};
+use crate::options::{EnumColumn, enum_options};
 use crate::schema::{self, SelectOption};
 
 /// A choice of one option among radio buttons, bound to a column of type `V` that a form can write
@@ -98,6 +99,20 @@ impl<M, V: FormValue> Radio<M, V> {
         let values = self.values();
         self.field.rules_mut().one_of_options(values, false);
         self
+    }
+
+    /// Sets the options of a column whose type implements [`HasOptions`](crate::HasOptions), such as
+    /// an enum: each of its values, labelled by its [`HasLabel`](crate::HasLabel), in their order.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set, so that the panel fails to boot.
+    #[track_caller]
+    pub fn enum_options(self) -> Self
+    where
+        V: EnumColumn,
+    {
+        self.options(enum_options::<V>())
     }
 
     /// Chooses between `true` and `false` on a `bool` column, labelled with the panel's messages

@@ -11,9 +11,9 @@ use super::expr::{FieldState, any_of, fields_read};
 use super::fields::select::OptionsFrom;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
-use crate::BoxFuture;
 use crate::model_column::label_for;
 use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, Visibility};
+use crate::{BoxFuture, RecordOptions};
 
 /// The pages a field can be on.
 const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
@@ -50,6 +50,7 @@ pub struct Field {
     visible_to: Option<FieldAbility>,
     editable_by: Option<FieldAbility>,
     options_from: Option<OptionsFrom>,
+    relationship: Option<RecordOptions>,
     is_virtual: bool,
     unique_where: Option<UniqueWhere>,
 }
@@ -86,6 +87,7 @@ impl Field {
             visible_to: None,
             editable_by: None,
             options_from: None,
+            relationship: None,
             is_virtual: false,
             unique_where: None,
         }
@@ -435,6 +437,19 @@ impl Field {
 
     pub(crate) fn set_options_from(&mut self, options: OptionsFrom) {
         self.options_from = Some(options);
+    }
+
+    /// The records of a related model that a relationship field offers.
+    pub fn relationship(&self) -> Option<&RecordOptions> {
+        self.relationship.as_ref()
+    }
+
+    pub(crate) fn relationship_mut(&mut self) -> Option<&mut RecordOptions> {
+        self.relationship.as_mut()
+    }
+
+    pub(crate) fn set_relationship(&mut self, options: RecordOptions) {
+        self.relationship = Some(options);
     }
 }
 

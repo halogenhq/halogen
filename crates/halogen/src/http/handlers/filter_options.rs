@@ -4,10 +4,10 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use laravel::prelude::*;
 use serde_json::Value;
 
-use crate::Panel;
 use crate::form::OPTIONS_LIMIT;
 use crate::http::PanelUser;
 use crate::schema::SelectOption;
+use crate::{Panel, RecordOptions};
 
 /// The options of a relationship filter: `GET {panel}/{resource}/filters/{filter}/options` answers
 /// `[{ "value", "label" }]`.
@@ -57,23 +57,21 @@ pub async fn index<U: PanelUser>(
             _ => {}
         }
     }
+    let mut options = RecordOptions::new(title, OPTIONS_LIMIT);
     if values.is_empty() {
-        let options = related
-            .record_options(&user, title, search.as_deref(), OPTIONS_LIMIT)
-            .await?;
-        return Ok(Json(options));
+        options.set_search(search.as_deref());
+        return Ok(Json(related.record_options(&user, &options).await?));
     }
-    let mut options = Vec::with_capacity(values.len());
+    let mut labels = Vec::with_capacity(values.len());
     for value in values {
-        if let Some(option) = related.record_option(&user, title, &Value::String(value)).await? {
-            options.push(option);
+        if let Some(option) = related.record_option(&user, &options, &Value::String(value)).await? {
+            labels.push(option);
         }
     }
-    Ok(Json(options))
+    Ok(Json(labels))
 }
 
-/// `title` as the `&'static str` that [`Resource::record_options`](crate::Resource::record_options)
-/// takes, as the typed column that the filter was built from names it. The titles come from the
+/// `title` as the `&'static str` that [`RecordOptions::new`] takes, as the typed column that the filter was built from names it. The titles come from the
 /// panel's own schemas, never from the request, so the few distinct ones are kept for good.
 fn interned(title: &str) -> &'static str {
     static TITLES: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();

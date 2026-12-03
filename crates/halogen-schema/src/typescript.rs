@@ -82,6 +82,7 @@ fn generate() -> String {
         Textarea,
         Select,
         SelectOption,
+        OptionGroup,
         Relationship,
         Toggle,
         DateTimePicker,

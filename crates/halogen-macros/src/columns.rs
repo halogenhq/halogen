@@ -16,6 +16,9 @@ pub struct BoundColumns {
     pub relationships: Vec<Relationship>,
     /// The `#[belongs_to_many]` relationships, one per relation, whose fields write no column.
     pub many: Vec<ManyRelationship>,
+    /// The relationship filters, as in `SelectFilter::relationship(Post::user, User::name)`, one
+    /// per relation, each keyed by its relation rather than by a column.
+    pub filters: Vec<Relationship>,
 }
 
 /// A `belongs_to_many(Post::tags, Tag::name)` call.
@@ -24,13 +27,12 @@ pub struct ManyRelationship {
     pub relation: Ident,
     /// The related model: `Tag`.
     pub related: Path,
-    /// The related model's column that labels its records: `name`.
-    pub title: Ident,
 }
 
-/// A `relationship(Post::user_id, User::name)` call.
+/// A `relationship(Post::user_id, User::name)` call, or a filter's
+/// `relationship(Post::user, User::name)`.
 pub struct Relationship {
-    /// The foreign key column: `user_id`.
+    /// The foreign key column, `user_id`, or a filter's relation, `user`.
     pub key: Ident,
     /// The related model: `User`.
     pub related: Path,
@@ -133,6 +135,7 @@ impl<'a> Finder<'a> {
                 columns: Vec::new(),
                 relationships: Vec::new(),
                 many: Vec::new(),
+                filters: Vec::new(),
             },
         }
     }
@@ -153,15 +156,7 @@ impl<'a> Finder<'a> {
     fn relation_column(&self, call: &ExprCall) -> Option<RelationColumn> {
         let constructor = relation_constructor(call)?;
         let relation = self.column(call.args.first())?.clone();
-        let related = || {
-            let Some(Expr::Path(column)) = call.args.iter().nth(1) else {
-                return None;
-            };
-            let mut model = column.path.clone();
-            let column = model.segments.pop()?.into_value().ident;
-            model.segments.pop_punct();
-            (!model.segments.is_empty()).then_some(RelatedColumn { model, column })
-        };
+        let related = || related_column(call.args.iter().nth(1)).map(|(model, column)| RelatedColumn { model, column });
         let value = match constructor.as_str() {
             "relationship" => RelationValue::Column(related()?),
             "count" => RelationValue::Count,
@@ -191,6 +186,29 @@ fn relation_constructor(call: &ExprCall) -> Option<String> {
     }
 }
 
+/// Whether `call` builds a relationship filter, as in `SelectFilter::relationship(Post::user, User::name)`.
+fn is_filter_relationship(call: &ExprCall) -> bool {
+    let Expr::Path(function) = &*call.func else {
+        return false;
+    };
+    matches!(
+        function.path.segments.iter().collect::<Vec<_>>()[..],
+        [.., component, constructor]
+            if component.ident.to_string().ends_with("Filter") && constructor.ident == "relationship"
+    )
+}
+
+/// The related model and its column that `argument` names, as `User` and `name` in `User::name`.
+fn related_column(argument: Option<&Expr>) -> Option<(Path, Ident)> {
+    let Some(Expr::Path(column)) = argument else {
+        return None;
+    };
+    let mut related = column.path.clone();
+    let title = related.segments.pop()?.into_value().ident;
+    related.segments.pop_punct();
+    (!related.segments.is_empty()).then_some((related, title))
+}
+
 /// Whether `call` builds an entry, such as `TextEntry::new(Post::created_at)`.
 fn is_entry(call: &ExprCall) -> bool {
     let Expr::Path(function) = &*call.func else {
@@ -216,20 +234,25 @@ impl<'ast> Visit<'ast> for Finder<'_> {
             Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "belongs_to_many")
         );
         if is_many {
-            if let (Some(relation), Some(Expr::Path(title))) = (self.column(call.args.first()), call.args.iter().nth(1))
-                && title.path.segments.len() > 1
+            if let (Some(relation), Some((related, _))) =
+                (self.column(call.args.first()), related_column(call.args.iter().nth(1)))
                 && !self.found.many.iter().any(|many| many.relation == *relation)
             {
-                let mut related = title.path.clone();
-                let title = related
-                    .segments
-                    .pop()
-                    .expect("the path has segments")
-                    .into_value()
-                    .ident;
-                related.segments.pop_punct();
                 self.found.many.push(ManyRelationship {
                     relation: relation.clone(),
+                    related,
+                });
+            }
+            return;
+        }
+        // A relationship filter's first argument is a relation too, which it constrains through.
+        if is_filter_relationship(call) {
+            if let (Some(relation), Some((related, title))) =
+                (self.column(call.args.first()), related_column(call.args.iter().nth(1)))
+                && !self.found.filters.iter().any(|filter| filter.key == *relation)
+            {
+                self.found.filters.push(Relationship {
+                    key: relation.clone(),
                     related,
                     title,
                 });
@@ -245,22 +268,13 @@ impl<'ast> Visit<'ast> for Finder<'_> {
                 Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "relationship")
             );
             if is_relationship
-                && let Some(Expr::Path(title)) = call.args.iter().nth(1)
-                && title.path.segments.len() > 1
+                && let Some((related, title)) = related_column(call.args.iter().nth(1))
                 && !self
                     .found
                     .relationships
                     .iter()
                     .any(|relationship| relationship.key == *column)
             {
-                let mut related = title.path.clone();
-                let title = related
-                    .segments
-                    .pop()
-                    .expect("the path has segments")
-                    .into_value()
-                    .ident;
-                related.segments.pop_punct();
                 self.found.relationships.push(Relationship {
                     key: column.clone(),
                     related,

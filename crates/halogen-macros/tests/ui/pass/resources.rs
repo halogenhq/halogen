@@ -103,7 +103,7 @@ impl WholePostResource {
     fn table(table: Table<Post>) -> Table<Post> {
         table
             .columns((TextColumn::new(Post::title),))
-            .filters((SelectFilter::relationship(Post::user_id, User::name),))
+            .filters((SelectFilter::relationship(Post::user, User::name),))
     }
 }
 
@@ -289,9 +289,10 @@ fn main() {
         [("user_id", std::any::TypeId::of::<User>())]
     );
     assert!(Resource::<User>::relationships(&categories).is_empty());
+    // A relationship filter is keyed by its relation.
     assert_eq!(
         Resource::<User>::relationships(&WholePostResource::new()),
-        [("user_id", std::any::TypeId::of::<User>())]
+        [("user", std::any::TypeId::of::<User>())]
     );
 
     assert_eq!(Resource::<User>::slug(&ScopedResource::new()), "posts");

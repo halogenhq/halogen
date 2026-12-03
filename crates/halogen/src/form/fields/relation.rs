@@ -5,26 +5,34 @@ use serde_json::Value;
 
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, as_text};
-use crate::form::{Form, FormValue};
-use crate::model_column::{HasRelation, ModelColumn, Searchable};
+use crate::form::{Field, Form, FormValue};
+use crate::model_column::{HasQuery, HasRelation, ModelColumn, Searchable};
 use crate::schema::SelectOption;
+use crate::{RecordOptions, Resource};
 
 /// How many records a relationship select's search returns at most.
 pub const OPTIONS_LIMIT: u64 = 50;
 
-impl<M, V: FormValue> Select<M, V> {
-    /// A select over the records of a related model: `key` is this model's foreign key column, and
-    /// `title` the related model's text column that labels each option and that the search looks
+impl<M, V: FormValue, R> Select<M, V, R> {
+    /// A select over the records of a related model, `R`: `key` is this model's foreign key column,
+    /// and `title` the related model's text column that labels each option and that the search looks
     /// in. Write `title` as `User::name`: `#[halogen::resource]` reads the related model from it,
     /// checks that the chosen record exists, and serves the options, which the user may see when the
     /// related model's resource allows them to `view_any`, from that resource's `query` scope.
-    pub fn relationship<R, K, T>(key: K, title: T) -> Self
+    ///
+    /// The page loads the first options when the select opens, or with
+    /// [`preload`](Self::preload) when it shows, and searches them as the user types.
+    pub fn relationship<K, T>(key: K, title: T) -> Self
     where
         K: ModelColumn<M, Value = V>,
         T: ModelColumn<R>,
         T::Value: Searchable,
     {
-        Self::for_column(key.name(), Some(title.name()))
+        let mut select = Self::for_column(key.name());
+        select
+            .field
+            .set_relationship(RecordOptions::new(title.name(), OPTIONS_LIMIT));
+        select
     }
 }
 
@@ -38,15 +46,80 @@ impl<M> Select<M, RelatedKeys> {
     /// the chosen records after it writes it, with the relation's `sync`, inside the write's
     /// transaction: a sync that fails rolls the write back. The edit page starts with the records
     /// the record links. Each record that the save adds must exist and, when the panel has the
-    /// related model's resource, be in its `query` scope, for a user whom it allows to `view_any`.
-    pub fn belongs_to_many<R, Q, T>(_relation: R, title: T) -> Self
+    /// related model's resource, be one that the select offers, for a user whom it allows to
+    /// `view_any`.
+    pub fn belongs_to_many<Rel, Q, T>(
+        _relation: Rel,
+        title: T,
+    ) -> Select<M, RelatedKeys, <M as HasRelation<Rel>>::Related>
     where
-        R: Fn(&M) -> Q + 'static,
-        M: HasRelation<R>,
-        T: ModelColumn<<M as HasRelation<R>>::Related>,
+        Rel: Fn(&M) -> Q + 'static,
+        M: HasRelation<Rel>,
+        T: ModelColumn<<M as HasRelation<Rel>>::Related>,
         T::Value: Searchable,
     {
-        Self::for_column(relation_name::<R>(), Some(title.name()))
+        let mut select = Select::for_column(relation_name::<Rel>());
+        select
+            .field
+            .set_relationship(RecordOptions::new(title.name(), OPTIONS_LIMIT));
+        select
+    }
+}
+
+impl<M, V, R: HasQuery> Select<M, V, R> {
+    /// Narrows the records that the select offers, and that a write may choose, with `modify`, which
+    /// takes the query of the related model's records, in its resource's `query` scope, and the
+    /// panel's user, as in
+    /// `modify_query(|query, user: &User| query.filter(User::team_id.eq(user.team_id)))`. The
+    /// options keep their order by title after any order that `modify` gives.
+    pub fn modify_query<U, F>(mut self, modify: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(R::Query, &U) -> R::Query + Send + Sync + 'static,
+    {
+        self.options_mut().set_modify_query(modify);
+        self
+    }
+
+    /// Searches the related model's `columns` as the user types, in place of the title column, as in
+    /// `searchable_columns([User::name, User::email])`. Call it again to add columns of another type.
+    pub fn searchable_columns<C>(mut self, columns: impl IntoIterator<Item = C>) -> Self
+    where
+        C: ModelColumn<R>,
+        C::Value: Searchable,
+    {
+        self.options_mut()
+            .set_search_columns(columns.into_iter().map(|column| column.name()));
+        self
+    }
+
+    /// Labels each option with `label` of its record, as in
+    /// `option_label(|user: &User| format!("{} ({})", user.name, user.email))`, in place of its title.
+    pub fn option_label<L: Into<String>>(mut self, label: impl Fn(&R) -> L + Send + Sync + 'static) -> Self {
+        self.options_mut()
+            .set_option_label(move |record: &R| label(record).into());
+        self
+    }
+
+    /// Loads the first options as the select shows, rather than when it first opens.
+    pub fn preload(mut self) -> Self {
+        self.preload = true;
+        self
+    }
+
+    fn options_mut(&mut self) -> &mut RecordOptions {
+        self.field
+            .relationship_mut()
+            .expect("a select of a related model's records has its relationship")
+    }
+}
+
+impl<M: HasQuery, V> Select<M, V, M> {
+    /// Leaves the record being edited out of the options of a relationship to the form's own model,
+    /// such as a category's parent, and keeps a write from choosing it.
+    pub fn ignore_record(mut self) -> Self {
+        self.options_mut().set_ignore_record();
+        self
     }
 }
 
@@ -62,7 +135,52 @@ impl<M> CheckboxList<M, RelatedKeys> {
         T: ModelColumn<<M as HasRelation<R>>::Related>,
         T::Value: Searchable,
     {
-        Self::for_relation(relation_name::<R>(), title.name())
+        Self::for_relation(relation_name::<R>(), RecordOptions::new(title.name(), OPTIONS_LIMIT))
+    }
+}
+
+impl<M: 'static> Form<M> {
+    /// The options of the relationship field `field` for `search`: the records of `related`, its
+    /// related model's resource, that the field offers, without the record whose route key is
+    /// `record` when the field ignores the record being edited. None when `field` isn't a
+    /// relationship field.
+    pub async fn relationship_options<U: Sync>(
+        &self,
+        user: &U,
+        field: &str,
+        related: &dyn Resource<U>,
+        search: Option<&str>,
+        record: Option<&str>,
+    ) -> laravel::Result<Vec<SelectOption>> {
+        let Some(options) = self.relationship(field) else {
+            return Ok(Vec::new());
+        };
+        let mut options = options.clone();
+        options.set_search(search);
+        options.set_except(record);
+        related.record_options(user, &options).await
+    }
+
+    /// The option of the record of `related` whose key is `value`, among those that the relationship
+    /// field `field` offers. None when there is none, or `field` isn't a relationship field.
+    pub async fn relationship_option<U: Sync>(
+        &self,
+        user: &U,
+        field: &str,
+        related: &dyn Resource<U>,
+        value: &Value,
+    ) -> laravel::Result<Option<SelectOption>> {
+        match self.relationship(field) {
+            Some(options) => related.record_option(user, options, value).await,
+            None => Ok(None),
+        }
+    }
+
+    /// The records that the relationship field `field` offers.
+    pub(crate) fn relationship(&self, field: &str) -> Option<&RecordOptions> {
+        self.fields()
+            .find(|candidate| candidate.name() == field)
+            .and_then(Field::relationship)
     }
 }
 
@@ -87,8 +205,9 @@ impl FormValue for RelatedKeys {
 
 /// The name of the relation method `R`, such as `tags` for `Post::tags`: the last segment of its
 /// type's name. No public laravel-rust item gives it, and `#[halogen::resource]`, which reads the
-/// relation's path in `form()`, fails the panel's boot when a field's name differs from it.
-fn relation_name<R>() -> &'static str {
+/// relation's path in `form()` and `table()`, fails the panel's boot when a field's name differs
+/// from it.
+pub(crate) fn relation_name<R>() -> &'static str {
     let name = type_name::<R>();
     name.rsplit("::").next().unwrap_or(name)
 }
@@ -154,7 +273,64 @@ mod tests {
 
     use super::*;
     use crate::form::FormComponent;
-    use crate::model_column::fixtures::{Post, Tag};
+    use crate::model_column::fixtures::{Post, Tag, User};
+
+    fn schema<V: 'static, R: 'static>(select: &Select<Post, V, R>) -> Value {
+        serde_json::to_value(FormComponent::<Post>::to_schema(select)).unwrap()
+    }
+
+    #[test]
+    fn a_relationship_reads_its_options_as_its_modifiers_say() {
+        let select = Select::relationship(Post::ID, User::NAME)
+            .searchable_columns([User::NAME, User::EMAIL])
+            .modify_query(|mut query, user: &String| {
+                query.push(format!("team of {user}"));
+                query
+            })
+            .option_label(|_: &User| "Ann (ann@example.com)")
+            .preload();
+        assert_eq!(
+            schema(&select)["relationship"],
+            json!({ "titleAttribute": "name", "preload": true })
+        );
+        let options = select.field.relationship().unwrap();
+        assert_eq!(options.title(), "name");
+        assert_eq!(options.search_columns(), ["name", "email"]);
+        assert_eq!(
+            options.modify_query(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
+            ["team of ann"]
+        );
+        assert_eq!(
+            options.modify_query(Vec::<String>::new(), &1).unwrap_err().status(),
+            500
+        );
+        let ann = json!({ "id": 7, "name": "Ann" });
+        assert_eq!(options.option(&User, &ann, "id").label, "Ann (ann@example.com)");
+
+        let plain = Select::relationship(Post::ID, User::NAME);
+        let plain = plain.field.relationship().unwrap();
+        assert_eq!(plain.search_columns(), ["name"]);
+        assert_eq!(plain.modify_query(vec!["kept".to_owned()], &1).unwrap(), ["kept"]);
+        assert_eq!(plain.option(&User, &ann, "id").label, "Ann");
+    }
+
+    #[test]
+    fn a_relationship_to_its_own_model_can_ignore_the_record_being_edited() {
+        let parent = Select::relationship(Post::ID, Post::TITLE).ignore_record();
+        assert_eq!(schema(&parent)["relationship"]["ignoreRecord"], json!(true));
+        let mut options = parent.field.relationship().unwrap().clone();
+        assert_eq!(options.except(), None);
+        options.set_except(Some("4"));
+        assert_eq!(options.except(), Some("4"));
+
+        let mut other = Select::relationship(Post::ID, Post::TITLE)
+            .field
+            .relationship()
+            .unwrap()
+            .clone();
+        other.set_except(Some("4"));
+        assert_eq!(other.except(), None);
+    }
 
     #[test]
     fn an_option_is_the_records_key_and_title() {

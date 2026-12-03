@@ -475,9 +475,22 @@ export type Select = {
  */
 nullable?: boolean,
 /**
- * The options, in the order they are shown.
+ * The options, in the order they are shown, before those of the groups.
  */
 options?: Array<SelectOption>,
+/**
+ * The options shown under a heading, in the order they are shown.
+ */
+optionGroups?: Array<OptionGroup>,
+/**
+ * The values of the options that are shown but can't be chosen.
+ */
+disabledOptions?: Array<string>,
+/**
+ * Whether the options are `true` and `false`, which the renderer labels with the catalog's
+ * `values.true` and `values.false` and sends as booleans.
+ */
+boolean?: boolean,
 /**
  * Whether the user can filter the options by typing.
  */
@@ -485,7 +498,15 @@ searchable?: boolean,
 /**
  * Whether the user chooses several options, which the field writes as a list.
  */
-multiple?: boolean, relationship?: Relationship | null,
+multiple?: boolean,
+/**
+ * The fewest options that a multiple select takes.
+ */
+minItems?: number | null,
+/**
+ * The most options that a multiple select takes.
+ */
+maxItems?: number | null, relationship?: Relationship | null,
 /**
  * The field whose value the options depend on, which the renderer loads them for from the
  * field-options endpoint.
@@ -568,13 +589,27 @@ deriveFrom?: DeriveFrom | null, };
 export type SelectOption = { value: string, label: string, };
 
 /**
+ * Options of a [`Select`] shown under a heading.
+ */
+export type OptionGroup = { label: string, options: Array<SelectOption>, };
+
+/**
  * The related model that a [`Select`] chooses a record of.
  */
 export type Relationship = {
 /**
  * The related model's column that labels each option.
  */
-titleAttribute: string, };
+titleAttribute: string,
+/**
+ * Whether the renderer loads the first options as the field mounts, rather than when it opens.
+ */
+preload?: boolean,
+/**
+ * Whether the options leave out the record being edited, whose route key the renderer sends
+ * as `record`.
+ */
+ignoreRecord?: boolean, };
 
 /**
  * An on/off switch.

@@ -7,7 +7,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore, type FormEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
-import { recordUrl } from '@/lib/record';
+import { recordKey, recordUrl } from '@/lib/record';
 import { isBuiltin, isLayout, type AnyComponent, type OptionLabels, type Resource, type ResourceRecord } from '@/types';
 
 type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: OptionLabels };
@@ -71,6 +71,7 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
                         resourceUrl={base}
                         optionLabels={optionLabels}
                         columns={resource.form.columns}
+                        recordKey={record ? recordKey(resource, record) : undefined}
                     />
                 </WizardActions>
                 {!hasWizard(resource.form.components) && (

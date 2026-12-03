@@ -80,10 +80,13 @@ impl PostResource {
                 .required()
                 .hidden_on(Operation::Edit),
             // Authors reach only their own user, so they can choose only themselves, but keep a
-            // reviewer that an editor chose.
+            // reviewer that an editor chose. Only verified users review, found by name or email.
             Select::relationship(Post::reviewer_id, User::name)
                 .label("Reviewer")
-                .editable_by(PostPolicy::assign_reviewer),
+                .editable_by(PostPolicy::assign_reviewer)
+                .modify_query(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                .searchable_columns([User::name, User::email])
+                .option_label(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email)),
             TextInput::new(Post::title).required().max_length(255),
             Grid::new()
                 .columns(Breakpoints {
@@ -215,7 +218,7 @@ impl PostResource {
             .filters((
                 TernaryFilter::new(Post::published),
                 TernaryFilter::new(Post::published_at).name("scheduled"),
-                SelectFilter::relationship(Post::user_id, User::name).label("Author"),
+                SelectFilter::relationship(Post::user, User::name).label("Author"),
                 SelectFilter::new(Post::status).options(STATUSES).multiple(),
                 QueryFilter::new("mine").label("My posts").toggle(),
             ))

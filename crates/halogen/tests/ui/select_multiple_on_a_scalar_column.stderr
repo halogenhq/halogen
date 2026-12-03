@@ -15,15 +15,15 @@ help: the following other types implement trait `List`
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<T>>`
   | impl<T: List> List for Option<T> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
-note: required by a bound in `halogen::form::Select::<M, V>::multiple`
+note: required by a bound in `halogen::form::Select::<M, V, R>::multiple`
  --> src/form/fields/select.rs
   |
-  | impl<M, V: FormValue> Select<M, V> {
+  | impl<M, V: FormValue, R> Select<M, V, R> {
 ...
   |     pub fn multiple(self) -> Self
   |     where
   |         V: List,
-  |            ^^^^ required by this bound in `Select::<M, V>::multiple`
+  |            ^^^^ required by this bound in `Select::<M, V, R>::multiple`
 
 error[E0277]: a list modifier can't take a column of type `String`
   --> tests/ui/select_multiple_on_a_scalar_column.rs:10:65
@@ -43,15 +43,15 @@ help: the following other types implement trait `List`
    | impl<T: List> List for Option<T> {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
    = note: required for `Option<String>` to implement `List`
-note: required by a bound in `halogen::form::Select::<M, V>::multiple`
+note: required by a bound in `halogen::form::Select::<M, V, R>::multiple`
   --> src/form/fields/select.rs
    |
-   | impl<M, V: FormValue> Select<M, V> {
+   | impl<M, V: FormValue, R> Select<M, V, R> {
 ...
    |     pub fn multiple(self) -> Self
    |     where
    |         V: List,
-   |            ^^^^ required by this bound in `Select::<M, V>::multiple`
+   |            ^^^^ required by this bound in `Select::<M, V, R>::multiple`
 
 error[E0277]: a list modifier can't take a column of type `i64`
   --> tests/ui/select_multiple_on_a_scalar_column.rs:11:53
@@ -70,12 +70,12 @@ help: the following other types implement trait `List`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<T>>`
    | impl<T: List> List for Option<T> {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
-note: required by a bound in `halogen::form::Select::<M, V>::multiple`
+note: required by a bound in `halogen::form::Select::<M, V, R>::multiple`
   --> src/form/fields/select.rs
    |
-   | impl<M, V: FormValue> Select<M, V> {
+   | impl<M, V: FormValue, R> Select<M, V, R> {
 ...
    |     pub fn multiple(self) -> Self
    |     where
    |         V: List,
-   |            ^^^^ required by this bound in `Select::<M, V>::multiple`
+   |            ^^^^ required by this bound in `Select::<M, V, R>::multiple`
