@@ -1,6 +1,15 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
-import type { Icon, NavigationBadge, Panel, PanelUser, RecordActionState, Resource, SelectOption } from './schema.gen';
+import type {
+    DatabaseNotification,
+    Icon,
+    NavigationBadge,
+    Panel,
+    PanelUser,
+    RecordActionState,
+    Resource,
+    SelectOption,
+} from './schema.gen';
 
 export * from './components';
 export * from './schema.gen';
@@ -138,6 +147,10 @@ export type SharedData = {
     auth: { user: PanelUser | null };
     /** The badges of the sidebar's items, by URL, once they load after the page: only a panel with badges has them. */
     navigationBadges?: Record<string, NavigationBadge>;
+    /** How many of the user's notifications are unread, which every page of a panel that keeps them carries. */
+    unreadDatabaseNotificationsCount?: number;
+    /** The user's notifications, newest first, once the drawer asks for them: the pages it has scrolled through. */
+    databaseNotifications?: { data: DatabaseNotification[] };
 };
 
 export type BreadcrumbItem = { title: string; href?: string };

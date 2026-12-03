@@ -42,7 +42,7 @@ describe('NotificationActions', () => {
         expect(link.getAttribute('target')).toBe('_blank');
         expect(link.getAttribute('rel')).toBe('noopener noreferrer');
         fireEvent.click(screen.getByRole('button', { name: 'Later' }));
-        expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ name: 'later' }));
+        expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ name: 'later' }), expect.anything());
     });
 
     it('renders nothing without an action to show', () => {

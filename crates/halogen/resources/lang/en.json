@@ -12,6 +12,20 @@
     "layout.user_menu.theme.system": "System",
     "layout.user_menu.logout": "Log out",
 
+    "notifications.heading": "Notifications",
+    "notifications.open.other": "Notifications, :count unread",
+    "notifications.unread.one": "You have :count unread notification.",
+    "notifications.unread.other": "You have :count unread notifications.",
+    "notifications.unread_label": "Unread:",
+    "notifications.mark_all_as_read": "Mark all as read",
+    "notifications.mark_as_read": "Mark as read",
+    "notifications.mark_as_unread": "Mark as unread",
+    "notifications.remove": "Remove",
+    "notifications.loading": "Loading notifications…",
+    "notifications.empty.heading": "No notifications",
+    "notifications.empty.description": "Please check again later.",
+    "notifications.failed": "The notifications couldn't be updated. Try again.",
+
     "pages.dashboard.title": "Dashboard",
 
     "auth.login.title": "Log in to your account",
