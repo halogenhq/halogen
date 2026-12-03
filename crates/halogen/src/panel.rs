@@ -10,6 +10,7 @@ use laravel::http::Request;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::branding::{Branding, Colors};
 use crate::i18n::{self, Translator};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, ActionItem};
@@ -20,6 +21,7 @@ const ASSETS: Embedded = laravel::embed!("dist");
 pub struct Panel<U> {
     pub(crate) path: &'static str,
     pub(crate) brand_name: &'static str,
+    pub(crate) branding: Branding,
     pub(crate) login: bool,
     pub(crate) encrypt_history: bool,
     pub(crate) database_transactions: bool,
@@ -44,6 +46,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         Self {
             path: "/admin",
             brand_name: "Admin",
+            branding: Branding::default(),
             login: true,
             encrypt_history: true,
             database_transactions: false,
@@ -63,6 +66,45 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// Names the panel in the sidebar and the page titles. It defaults to "Admin".
     pub fn brand_name(mut self, brand_name: &'static str) -> Self {
         self.brand_name = brand_name;
+        self
+    }
+
+    /// Shows the logo at `url`, such as `/images/logo.svg`, instead of the brand name in the sidebar and
+    /// on the login page. The brand name stays its text alternative and the page titles' suffix.
+    pub fn brand_logo(mut self, url: &'static str) -> Self {
+        self.branding.logo = Some(url);
+        self
+    }
+
+    /// Shows the logo at `url` in dark mode instead of the [`brand_logo`](Self::brand_logo).
+    pub fn dark_mode_brand_logo(mut self, url: &'static str) -> Self {
+        self.branding.dark_mode_logo = Some(url);
+        self
+    }
+
+    /// The logo's height, a CSS length such as `2rem`. It defaults to `1.5rem`.
+    pub fn brand_logo_height(mut self, height: &'static str) -> Self {
+        self.branding.logo_height = Some(height);
+        self
+    }
+
+    /// The icon that browsers show in the panel's tabs, at `url`, such as `/favicon.svg`.
+    pub fn favicon(mut self, url: &'static str) -> Self {
+        self.branding.favicon = Some(url);
+        self
+    }
+
+    /// Replaces some of the theme's colors, such as the primary color, in light and dark mode.
+    pub fn colors(mut self, colors: Colors) -> Self {
+        self.branding.colors = colors;
+        self
+    }
+
+    /// Adds the stylesheet at `url`, such as `/css/admin.css`, after Halogen's own, so that it can
+    /// override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or
+    /// `--sidebar`. The [`colors`](Self::colors) apply after it.
+    pub fn theme_stylesheet(mut self, url: &'static str) -> Self {
+        self.branding.theme_stylesheet = Some(url);
         self
     }
 
@@ -284,6 +326,7 @@ impl<U> Clone for Panel<U> {
         Self {
             path: self.path,
             brand_name: self.brand_name,
+            branding: self.branding.clone(),
             login: self.login,
             encrypt_history: self.encrypt_history,
             database_transactions: self.database_transactions,

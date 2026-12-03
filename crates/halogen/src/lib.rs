@@ -1,6 +1,7 @@
 //! Halogen: a type-safe admin panel framework for Laravel for Rust.
 
 pub mod action;
+mod branding;
 mod console;
 pub mod entries;
 pub mod events;
@@ -19,6 +20,7 @@ pub mod table;
 pub mod testing;
 
 pub use action::{Action, ActionDefinition, ActionResult, BulkAction, Input};
+pub use branding::{Colors, ThemeColor};
 pub use halogen_macros::{Action, HasLabel, HasOptions, Input, relation_manager, resource};
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};

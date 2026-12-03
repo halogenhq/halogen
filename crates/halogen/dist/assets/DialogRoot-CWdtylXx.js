@@ -1,0 +1,1 @@
+import{Ut as e}from"./useRender--cb_Ldkw.js";import{l as t}from"./live-region-DzMlpACR.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

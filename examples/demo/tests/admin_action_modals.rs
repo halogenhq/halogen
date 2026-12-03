@@ -1,7 +1,7 @@
 //! Action modals, groups and URL actions (P8): the "Change author" modal with its relationship
 //! select, the posts' row menu and the "Open original" URL action.
 
-use app::admin::actions::{ChangeAuthor, ChangeAuthorInput};
+use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish};
 use app::admin::resources::{PostResource, UserResource};
 use app::models::{Category, CategoryPolicy, Post, User};
 use halogen::events::{ActionRan, FieldChange};
@@ -58,12 +58,14 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
         .await
         .assert_halogen()
         .equals(&format!("recordActions.{}.publish", mine.id), json!({}))
-        .equals(&format!("recordActions.{}.change-author", mine.id), json!({}))
+        .assert_record_action_visible::<ChangeAuthor>(mine.id)
         .equals(
             &format!("recordActions.{}.open-original.url", mine.id),
             "https://example.com/hello",
         )
-        .equals(&format!("recordActions.{}", theirs.id), json!({}));
+        .assert_record_action_hidden::<Publish>(theirs.id)
+        .assert_record_action_hidden::<ChangeAuthor>(theirs.id)
+        .missing(&format!("recordActions.{}.open-original", theirs.id));
     Ok(())
 }
 

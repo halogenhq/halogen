@@ -20,6 +20,15 @@ async fn the_post_form_shows_published_at_only_while_published(app: Application)
         json!({ "op": "isTrue", "field": "published" })
     );
     assert!(create.form_field("published").get("visibleWhen").is_none());
+    create.assert_form_field_hidden("published_at");
+
+    let published = create!(Post::factory().published() { user: &author }).await?;
+    app.halogen()
+        .edit::<PostResource>(published.id)
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .assert_form_field_visible("published_at");
     Ok(())
 }
 
@@ -134,6 +143,19 @@ async fn a_create_disables_a_field_by_the_default_of_a_field_it_leaves_out(app: 
         .await?
         .expect("the announcement was created");
     assert_eq!(ops.team.as_deref(), Some("Ops"));
+
+    app.halogen()
+        .create::<AnnouncementResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .assert_form_field_disabled("team");
+    app.halogen()
+        .edit::<AnnouncementResource>(ops.id)
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .assert_form_field_enabled("team");
     Ok(())
 }
 

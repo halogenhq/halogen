@@ -1,6 +1,7 @@
 import { Head, usePage } from '@inertiajs/react';
 import { HexagonIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { BrandLogo } from '@/components/brand-logo';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { LayoutProps } from '@/types';
 
@@ -11,12 +12,16 @@ export default function AuthLayout({ title, description, children }: LayoutProps
     return (
         <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6">
             <Head title={`${title} · ${panel.brandName}`} />
-            <div className="flex items-center gap-2 font-semibold">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                    <HexagonIcon className="size-4" />
+            {panel.brandLogo ? (
+                <BrandLogo panel={panel} />
+            ) : (
+                <div className="flex items-center gap-2 font-semibold">
+                    <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                        <HexagonIcon className="size-4" />
+                    </div>
+                    {panel.brandName}
                 </div>
-                {panel.brandName}
-            </div>
+            )}
             <Card className="w-full max-w-sm">
                 <CardHeader className="text-center">
                     <CardTitle className="text-xl">

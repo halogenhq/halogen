@@ -1,5 +1,6 @@
 use app::admin::resources::{PostResource, UserResource};
 use app::models::{Post, User};
+use halogen::action::DeleteAction;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -74,12 +75,12 @@ async fn the_edit_page_offers_delete_where_the_policy_allows(app: Application) -
         .await
         .assert_halogen()
         .equals("headerActions.0.name", "delete")
-        .equals("actionStates", json!({ "delete": {} }));
+        .assert_record_action_visible::<DeleteAction>(draft.id);
     app.halogen()
         .edit::<PostResource>(published.id)
         .acting_as(&user)
         .await
         .assert_halogen()
-        .equals("actionStates", json!({}));
+        .assert_record_action_hidden::<DeleteAction>(published.id);
     Ok(())
 }
