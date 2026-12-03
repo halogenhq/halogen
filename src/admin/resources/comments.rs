@@ -6,7 +6,7 @@ use halogen::table::{DateFilter, SelectFilter, Table, TextColumn};
 
 use crate::models::{Comment, CommentPolicy, Post};
 
-#[halogen::resource(model = Comment, policy = CommentPolicy, navigation_icon = Icon::MessageSquare, record_title_attribute = "body")]
+#[halogen::resource(model = Comment, policy = CommentPolicy, navigation_icon = Icon::MessageSquare, navigation_group = "Content", navigation_sort = 3, record_title_attribute = "body")]
 impl CommentResource {
     /// A comment is written in two steps: the post, which the server checks before the body opens,
     /// then the body.

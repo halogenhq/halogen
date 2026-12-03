@@ -9,7 +9,7 @@ use halogen::table::{
     Breakpoint, FilterValue, FiltersLayout, IconColumn, ImageColumn, QueryFilter, SelectFilter, Table, TernaryFilter,
     TextColumn,
 };
-use halogen::{Color, Icon};
+use halogen::{Badge, Color, Icon};
 use laravel::db::Builder;
 use laravel::validation::{Rule, Rules};
 
@@ -23,8 +23,25 @@ pub const MAX_DRAFTS: u64 = 20;
 
 pub const STATUSES: [(&str, &str); 3] = [("draft", "Draft"), ("review", "In review"), ("published", "Published")];
 
-#[halogen::resource(model = Post, policy = PostPolicy, view = true, navigation_icon = Icon::Newspaper, record_title_attribute = "title")]
+#[halogen::resource(
+    model = Post,
+    policy = PostPolicy,
+    view = true,
+    navigation_icon = Icon::Newspaper,
+    navigation_group = "Content",
+    navigation_sort = 1,
+    record_title_attribute = "title"
+)]
 impl PostResource {
+    /// The drafts that the user may see, which the sidebar counts after the page loads.
+    async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+        let drafts = Self::query(Post::query(), user)
+            .filter(Post::published.eq(false))
+            .count()
+            .await?;
+        Ok((drafts > 0).then(|| Badge::new(drafts).color(Color::Warning)))
+    }
+
     /// Authors reach only their own posts: anyone else's is a 404 to them.
     fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
         query.when(user.is_author(), |query| query.filter(Post::user_id.eq(user.id)))
