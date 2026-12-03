@@ -634,7 +634,8 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
         .await
         .assert_halogen()
         .resource("posts")
-        .assert_notified(Status::Success, "Created.");
+        .assert_notified(Status::Success, "Created.")
+        .assert_has_no_form_errors();
 
     let post = Post::first_where(Post::title.eq("Hello World"))
         .await?
