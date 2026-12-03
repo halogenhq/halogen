@@ -50,6 +50,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
    - `panel-shell.mjs` covers the dark first paint from the `appearance` cookie with JavaScript off and no inline script, the user menu's theme choice, the prompt before leaving a dirty form, and the toast of a save whose CSRF token expired, which keeps the form, after `migrate:fresh --seed`. It saves nothing.
    - `markdown-editor.mjs` covers the meetup form's Markdown editor: the toolbar and its shortcut, undo, a heading, a preview that renders the Markdown without its event handlers, and the Markdown saved as written, after `migrate:fresh --seed`. It creates a meetup.
    - `rich-editor.mjs` covers the meetup form's rich editor: toolbar formatting and its arrow keys, a link, an image that uploads before the save and shows again through its signed URL, after `migrate:fresh --seed`. It creates a meetup.
+   - `custom-components.mjs` covers the host registry: the Reports page of the demo's asset module, which renders inside the persistent layout with no document swap and the sidebar left mounted, and the meetup form's map picker, which gets its typed props and round-trips its value, after `migrate:fresh --seed`. It creates a meetup.
 
    Run one with `PLAYWRIGHT_CORE=<scratch>/node_modules/playwright-core BASE_URL=http://127.0.0.1:<port> node examples/demo/e2e/<name>.mjs`.
 6. Stop only the server you started.

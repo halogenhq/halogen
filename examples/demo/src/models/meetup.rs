@@ -5,6 +5,7 @@ use laravel::db::Json;
 use laravel::model::model;
 use laravel::time::{Timestamp, civil};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::models::User;
 
@@ -76,6 +77,9 @@ pub struct Meetup {
     /// Who speaks, in the order they take the stage: the meetup form's repeater.
     #[default]
     pub speakers: Json<Vec<Speaker>>,
+    /// Where the meetup takes place, as `{ "lat": .., "lng": .. }`: the meetup form's map picker, a
+    /// component of the demo's asset module.
+    pub location: Option<Json<Value>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

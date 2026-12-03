@@ -62,7 +62,7 @@ try {
         [...document.querySelectorAll('script')].map((script) => [script.type, script.src !== '']),
     );
     check(
-        scripts.every(([type, src]) => (type === 'module' && src) || type === 'application/json'),
+        scripts.every(([type, src]) => (type === 'module' && src) || ['application/json', 'importmap'].includes(type)),
         `the page has no inline script: ${JSON.stringify(scripts)}`,
     );
     await still.close();
