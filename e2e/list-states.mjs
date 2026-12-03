@@ -110,6 +110,8 @@ try {
     await page.getByRole('tab', { name: /^Pending/ }).click();
     await page.waitForURL(/tab=pending/);
     await page.getByRole('combobox', { name: 'Post' }).click();
+    // The search box is in the popup, which focuses it once it opens: keys typed before then are lost.
+    await page.locator('input[aria-label="Post"]:focus').waitFor();
     await page.keyboard.type('Rust 1.92 in');
     const option = page.getByRole('option', { name: 'Rust 1.92 in practice', exact: true });
     await option.waitFor();
