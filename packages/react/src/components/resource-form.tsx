@@ -10,7 +10,13 @@ import { useTranslator } from '@/lib/i18n';
 import { recordKey, recordUrl } from '@/lib/record';
 import { isBuiltin, isLayout, type AnyComponent, type OptionLabels, type Resource, type ResourceRecord } from '@/types';
 
-type Props = { resource: Resource; record?: ResourceRecord; optionLabels?: OptionLabels };
+type Props = {
+    resource: Resource;
+    record?: ResourceRecord;
+    optionLabels?: OptionLabels;
+    /** The URLs that the record's entries link to, by name. */
+    entryUrls?: Record<string, string>;
+};
 
 /** The name of the submit button that creates the record and returns to a blank create form. */
 const ANOTHER = 'another';
@@ -21,7 +27,7 @@ const ANOTHER = 'another';
  * outside the form element. A form with a wizard shows its buttons in the wizard, and its submit buttons on the last
  * step only.
  */
-export function ResourceForm({ resource, record, optionLabels }: Props) {
+export function ResourceForm({ resource, record, optionLabels, entryUrls }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
@@ -70,6 +76,7 @@ export function ResourceForm({ resource, record, optionLabels }: Props) {
                         store={store}
                         resourceUrl={base}
                         optionLabels={optionLabels}
+                        entryUrls={entryUrls}
                         columns={resource.form.columns}
                         recordKey={record ? recordKey(resource, record) : undefined}
                     />

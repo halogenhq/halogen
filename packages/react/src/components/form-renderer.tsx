@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { cn } from 'cn';
 import { useEffect, useRef } from 'react';
-import * as textEntry from '@/components/entries/text-entry';
+import { EntryView } from '@/components/entries/entry';
 import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
 import * as colorPicker from '@/components/fields/color-picker';
@@ -57,6 +57,8 @@ type Props = {
     resourceUrl: string;
     /** The labels of the records that the record's relationship fields have chosen, by field. */
     optionLabels?: OptionLabels;
+    /** The URLs that the record's entries link to, by name. */
+    entryUrls?: Record<string, string>;
     /** The form's `columns`, two from the `sm` breakpoint up unless set. */
     columns?: Breakpoints<number>;
     /** The route key of the record being edited, which a relationship select that ignores it leaves out. */
@@ -81,8 +83,15 @@ const settled: FieldState = { hidden: false, required: false, disabled: false };
  * the record's value under their name, and submit nothing. The first field with `autofocus` takes the focus when the
  * page opens, and a submit that fails validation focuses the first invalid field.
  */
-export function FormRenderer({ store, resourceUrl, optionLabels = {}, columns = formColumns, recordKey }: Props) {
-    const context = { store, resourceUrl, optionLabels, columns: grid.gridColumns(columns), recordKey };
+export function FormRenderer({
+    store,
+    resourceUrl,
+    optionLabels = {},
+    entryUrls = {},
+    columns = formColumns,
+    recordKey,
+}: Props) {
+    const context = { store, resourceUrl, optionLabels, entryUrls, columns: grid.gridColumns(columns), recordKey };
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, store.processing, store.errors);
     useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
@@ -146,7 +155,11 @@ function Items({
         if (isEntry(component)) {
             return (
                 <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
-                    <textEntry.TextEntryView component={component} value={context.store.record?.[component.name]} />
+                    <EntryView
+                        component={component}
+                        value={context.store.record?.[component.name]}
+                        url={context.entryUrls[component.name]}
+                    />
                 </div>
             );
         }
@@ -361,7 +374,8 @@ function onPage<C extends FieldComponent>(component: C, operation: Operation, re
     return required === component.required ? component : { ...component, required };
 }
 
-function UnknownComponent({ name }: { name: string }) {
+/** A component that no built-in renders, such as a plugin's that isn't registered. */
+export function UnknownComponent({ name }: { name: string }) {
     const t = useTranslator();
     return (
         <div role="alert" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">

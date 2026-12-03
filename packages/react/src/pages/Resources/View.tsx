@@ -1,25 +1,11 @@
-import { usePage } from '@inertiajs/react';
 import { HeaderActions } from '@/components/actions/header-actions';
-import { FormRenderer } from '@/components/form-renderer';
+import { RecordView, type RecordViewProps } from '@/components/record-view';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
-import { useFormStore } from '@/lib/form-store';
 import { translator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
-import type {
-    ActionItem,
-    LayoutProps,
-    OptionLabels,
-    RecordActionState,
-    RelationManagerTab,
-    Resource,
-    ResourceRecord,
-    SharedData,
-} from '@/types';
+import type { ActionItem, LayoutProps, RecordActionState, RelationManagerTab, SharedData } from '@/types';
 
-type Props = {
-    resource: Resource;
-    record: ResourceRecord;
-    optionLabels: OptionLabels;
+type Props = RecordViewProps & {
     /** The header's actions, the built-in Edit, and what each is on the record. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;
@@ -27,18 +13,20 @@ type Props = {
     relationManagers: RelationManagerTab[];
 };
 
-/** The record's form, read-only: every field shows its value, disabled, and nothing submits. */
-export default function View({ resource, record, optionLabels, relationManagers }: Props) {
-    const { panel } = usePage().props;
-    const store = useFormStore(resource.form.components, 'view', record);
+/**
+ * The record's infolist, or its form read-only, above its relation managers. A lazy section of the infolist loads its
+ * entries into `lazyEntries` once it shows.
+ */
+export default function View({ resource, record, optionLabels, entryUrls, lazyEntries, relationManagers }: Props) {
     return (
         <div className="flex flex-col gap-8">
             <div className="max-w-2xl rounded-lg border bg-card p-6">
-                <FormRenderer
-                    store={store}
-                    resourceUrl={`${panel.path}/${resource.slug}`}
+                <RecordView
+                    resource={resource}
+                    record={record}
                     optionLabels={optionLabels}
-                    columns={resource.form.columns}
+                    entryUrls={entryUrls}
+                    lazyEntries={lazyEntries}
                 />
             </div>
             {relationManagers.length > 0 && (

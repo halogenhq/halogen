@@ -3,15 +3,10 @@ import { http, router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { pathOf } from '@/components/actions/action-trigger';
-import { FormRenderer } from '@/components/form-renderer';
+import { RecordView, type RecordViewProps } from '@/components/record-view';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { recordTitle } from '@/lib/record';
-import type { OptionLabels, Resource, ResourceRecord } from '@/types';
-
-/** What the modal shows of the View page: the props that its partial reload asks for. */
-type ViewProps = { resource: Resource; record: ResourceRecord; optionLabels: OptionLabels };
 
 export type ViewModalProps = {
     /** The record's View page. */
@@ -25,14 +20,15 @@ export type ViewModalProps = {
 };
 
 /**
- * The record's View page in a modal, for a `ViewAction` that opens in one: the page's resource, record and option
- * labels come as a partial reload of the page, which the server authorizes as a visit, and show read-only. When they
- * don't come, the user goes to the page instead.
+ * The record's View page in a modal, for a `ViewAction` that opens in one: the page's resource, record, option labels
+ * and entries come as a partial reload of the page, which the server authorizes as a visit, and show its infolist, or
+ * its form read-only. When they don't come, the user goes to the page instead.
  */
 export function ViewModal({ url, open, onOpenChange, finalFocus, onClosed }: ViewModalProps) {
     const t = useTranslator();
     const { version } = usePage();
-    const [view, setView] = useState<ViewProps | null>(null);
+    // The props that the partial reload asks for, with the states of every lazy section's entries at once.
+    const [view, setView] = useState<RecordViewProps | null>(null);
     const path = pathOf(url);
 
     useEffect(() => {
@@ -47,11 +43,11 @@ export function ViewModal({ url, open, onOpenChange, finalFocus, onClosed }: Vie
                     'X-Inertia': 'true',
                     ...(version ? { 'X-Inertia-Version': version } : {}),
                     'X-Inertia-Partial-Component': 'Halogen/Resources/View',
-                    'X-Inertia-Partial-Data': 'resource,record,optionLabels',
+                    'X-Inertia-Partial-Data': 'resource,record,optionLabels,entryUrls,lazyEntries',
                 },
                 signal: controller.signal,
             })
-            .then((response) => setView((JSON.parse(response.data) as Page<ViewProps>).props))
+            .then((response) => setView((JSON.parse(response.data) as Page<RecordViewProps>).props))
             .catch(() => {
                 if (!controller.signal.aborted) router.visit(path);
             });
@@ -62,7 +58,7 @@ export function ViewModal({ url, open, onOpenChange, finalFocus, onClosed }: Vie
         <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={(next) => !next && onClosed()}>
             <DialogContent className="sm:max-w-2xl!" finalFocus={finalFocus}>
                 {view ? (
-                    <RecordView {...view} />
+                    <ModalView {...view} />
                 ) : (
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
@@ -76,22 +72,17 @@ export function ViewModal({ url, open, onOpenChange, finalFocus, onClosed }: Vie
     );
 }
 
-function RecordView({ resource, record, optionLabels }: ViewProps) {
+function ModalView(props: RecordViewProps) {
     const t = useTranslator();
-    const { panel } = usePage().props;
-    const store = useFormStore(resource.form.components, 'view', record);
     return (
         <>
             <DialogHeader className="pr-8">
-                <DialogTitle>{t('resources.pages.view.title', { title: recordTitle(resource, record) })}</DialogTitle>
+                <DialogTitle>
+                    {t('resources.pages.view.title', { title: recordTitle(props.resource, props.record) })}
+                </DialogTitle>
             </DialogHeader>
             <div className="max-h-[60vh] overflow-y-auto">
-                <FormRenderer
-                    store={store}
-                    resourceUrl={`${panel.path}/${resource.slug}`}
-                    optionLabels={optionLabels}
-                    columns={resource.form.columns}
-                />
+                <RecordView {...props} />
             </div>
         </>
     );
