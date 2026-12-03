@@ -501,3 +501,4 @@ Wave 1 is T43.1. Wave 2 is T43.2–T43.6, one lane each. Wave 3 is T43.7 ‖ T43
 - Every E2E scenario passes on a fresh `migrate:fresh --seed` with no SQL file, and the whole set passes in one run on one seed.
 - axe reports no serious or critical violation on the pages the accessibility scenario visits, in light and dark mode.
 - The first load stays under T4.5's 150 KB gzip budget, measured on the demo with its asset module.
+- Each thing the magazine needs that Halogen can't do yet is recorded with its place in the demo, as AGENTS.md says: as a task of the phase that owns it, or under Backlog in `docs/roadmap/README.md`. None is faked or worked around in the demo.
