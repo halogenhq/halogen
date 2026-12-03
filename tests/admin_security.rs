@@ -66,6 +66,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
         [
             "canonical_url",
             "comments_count",
+            "cover",
             "created_at",
             "id",
             "published",
@@ -111,7 +112,10 @@ async fn a_secret_behind_a_password_input_never_reaches_the_edit_page(app: Appli
         app.halogen()
             .update::<UserResource>(
                 tess.id,
-                json!({ "name": tess.name, "email": tess.email, "recovery_code": recovery_code }),
+                FormData::new()
+                    .set(User::name, &tess.name)
+                    .set(User::email, &tess.email)
+                    .set(User::recovery_code, recovery_code),
             )
             .acting_as(&admin)
     };

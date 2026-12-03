@@ -15,7 +15,11 @@ const VIETNAMESE: &str = "vi-VN,vi;q=0.9,en;q=0.8";
 async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": author.id, "title": "Xin chào" }))
+        .store::<PostResource>(
+            FormData::new()
+                .set(Post::user_id, author.id)
+                .set(Post::title, "Xin chào"),
+        )
         .acting_as(&author)
         .header("accept-language", VIETNAMESE)
         .follow_redirects()
@@ -25,7 +29,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
 
     let post = create!(Post::factory() { user: &author }).await?;
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Đã sửa" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Đã sửa"))
         .acting_as(&author)
         .header("accept-language", VIETNAMESE)
         .follow_redirects()
@@ -34,7 +38,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
         .assert_notified(Status::Success, "Đã lưu.");
 
     app.halogen()
-        .store::<PostResource>(json!({ "user_id": author.id, "title": "Hello" }))
+        .store::<PostResource>(FormData::new().set(Post::user_id, author.id).set(Post::title, "Hello"))
         .acting_as(&author)
         .follow_redirects()
         .await

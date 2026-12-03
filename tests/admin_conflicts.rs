@@ -26,7 +26,10 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
 
     // Another session saves first, from the same version.
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Theirs", "version": opened }))
+        .update::<PostResource>(
+            post.id,
+            FormData::new().set(Post::title, "Theirs").version(opened.clone()),
+        )
         .acting_as(&ann)
         .from(&edit)
         .await
@@ -37,7 +40,13 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
     // The first session's save goes back to its edit page, never as a 409 or a 423.
     let stale = || {
         app.halogen()
-            .update::<PostResource>(post.id, json!({ "title": "Mine", "body": "Mine", "version": opened }))
+            .update::<PostResource>(
+                post.id,
+                FormData::new()
+                    .set(Post::title, "Mine")
+                    .set(Post::body, "Mine")
+                    .version(opened.clone()),
+            )
             .acting_as(&ann)
     };
     stale().submitted_from(&edit).await.assert_redirect_to(&edit);
@@ -61,7 +70,10 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
     app.halogen()
         .update::<PostResource>(
             post.id,
-            json!({ "title": "Theirs", "body": "Mine", "version": current }),
+            FormData::new()
+                .set(Post::title, "Theirs")
+                .set(Post::body, "Mine")
+                .version(current.clone()),
         )
         .acting_as(&ann)
         .from(&edit)
@@ -86,7 +98,10 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
     app.halogen()
         .update::<UserResource>(
             tess.id,
-            json!({ "name": "Tessa", "email": tess.email, "version": opened }),
+            FormData::new()
+                .set(User::name, "Tessa")
+                .set(User::email, &tess.email)
+                .version(opened.clone()),
         )
         .acting_as(&admin)
         .await
@@ -96,7 +111,10 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
         .halogen()
         .update::<UserResource>(
             tess.id,
-            json!({ "name": "Tess Two", "email": tess.email, "version": opened }),
+            FormData::new()
+                .set(User::name, "Tess Two")
+                .set(User::email, &tess.email)
+                .version(opened.clone()),
         )
         .acting_as(&admin)
         .from(&edit)
@@ -124,7 +142,7 @@ async fn a_save_without_a_version_is_not_checked(app: Application) -> laravel::R
     let ann = User::factory().create().await?;
     let post = create!(Post::factory() { user: &ann, title: "Mine" }).await?;
     app.halogen()
-        .update::<PostResource>(post.id, json!({ "title": "Edited" }))
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Edited"))
         .acting_as(&ann)
         .await
         .assert_redirect_to(app.halogen().edit_url::<PostResource>(post.id));
@@ -146,7 +164,10 @@ async fn a_version_column_counts_the_saves(app: Application) -> laravel::Result<
 
     let save = |title: &'static str| {
         app.halogen()
-            .update::<AnnouncementResource>(announcement.id, json!({ "title": title, "version": opened }))
+            .update::<AnnouncementResource>(
+                announcement.id,
+                FormData::new().set(Announcement::title, title).version(opened.clone()),
+            )
             .acting_as(&admin)
             .from(&edit)
             .follow_redirects()
@@ -180,7 +201,10 @@ async fn a_conflict_holds_the_records_that_another_save_linked(app: Application)
     app.halogen()
         .update::<PostResource>(
             post.id,
-            json!({ "title": "Theirs", "tags": [react.id], "version": opened }),
+            FormData::new()
+                .set(Post::title, "Theirs")
+                .set_relationship(Post::tags, [react.id])
+                .version(opened.clone()),
         )
         .acting_as(&ann)
         .from(&edit)
@@ -193,7 +217,11 @@ async fn a_conflict_holds_the_records_that_another_save_linked(app: Application)
     app.halogen()
         .update::<PostResource>(
             post.id,
-            json!({ "title": "Mine", "body": "Mine", "tags": [rust.id], "version": opened }),
+            FormData::new()
+                .set(Post::title, "Mine")
+                .set(Post::body, "Mine")
+                .set_relationship(Post::tags, [rust.id])
+                .version(opened.clone()),
         )
         .acting_as(&ann)
         .from(&edit)
@@ -205,7 +233,11 @@ async fn a_conflict_holds_the_records_that_another_save_linked(app: Application)
     app.halogen()
         .update::<PostResource>(
             post.id,
-            json!({ "title": "Theirs", "body": "Mine", "tags": [react.id.to_string()], "version": current }),
+            FormData::new()
+                .set(Post::title, "Theirs")
+                .set(Post::body, "Mine")
+                .set_relationship(Post::tags, [react.id])
+                .version(current),
         )
         .acting_as(&ann)
         .from(&edit)

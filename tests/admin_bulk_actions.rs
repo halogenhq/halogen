@@ -190,12 +190,12 @@ async fn the_rows_offer_edit_and_delete_where_the_policy_allows(app: Application
             &format!("recordActions.{}.edit", draft.id),
             json!({ "url": edit(&draft) }),
         )
-        .equals(&format!("recordActions.{}.delete", draft.id), json!({}))
+        .assert_record_action_visible::<DeleteAction>(draft.id)
         .equals(
             &format!("recordActions.{}.edit", published.id),
             json!({ "url": edit(&published) }),
         )
-        .missing(&format!("recordActions.{}.delete", published.id));
+        .assert_record_action_hidden::<DeleteAction>(published.id);
 
     // A resource without its own record actions shows Edit and Delete in each row's menu.
     app.halogen()

@@ -10,7 +10,7 @@ async fn a_create_lands_on_the_new_records_edit_page(app: Application) -> larave
     let author = User::factory().create().await?;
     let store = |title| {
         app.halogen()
-            .store::<PostResource>(json!({ "user_id": author.id, "title": title }))
+            .store::<PostResource>(FormData::new().set(Post::user_id, author.id).set(Post::title, title))
             .acting_as(&author)
     };
 
@@ -36,7 +36,12 @@ async fn a_create_the_user_may_not_edit_lands_on_the_list(app: Application) -> l
     let admin = User::factory().create().await?;
 
     app.halogen()
-        .store::<UserResource>(json!({ "name": "Locked", "email": "new@locked.test", "password": "secret123" }))
+        .store::<UserResource>(
+            FormData::new()
+                .set(User::name, "Locked")
+                .set(User::email, "new@locked.test")
+                .set(User::password, "secret123"),
+        )
         .acting_as(&admin)
         .follow_redirects()
         .await
@@ -55,7 +60,7 @@ async fn a_save_stays_on_the_edit_page(app: Application) -> laravel::Result<()> 
     let post = create!(Post::factory() { user: &author, title: "Draft" }).await?;
     let update = |title| {
         app.halogen()
-            .update::<PostResource>(post.id, json!({ "title": title }))
+            .update::<PostResource>(post.id, FormData::new().set(Post::title, title))
             .acting_as(&author)
     };
 
@@ -78,7 +83,12 @@ async fn a_save_goes_to_the_records_new_route_key(app: Application) -> laravel::
     Category::create().name("Guides").slug("guides").await?;
 
     app.halogen()
-        .update::<CategoryResource>("guides", json!({ "name": "Handbooks", "slug": "handbooks" }))
+        .update::<CategoryResource>(
+            "guides",
+            FormData::new()
+                .set(Category::name, "Handbooks")
+                .set(Category::slug, "handbooks"),
+        )
         .acting_as(&admin)
         .await
         .assert_redirect_to(app.halogen().edit_url::<CategoryResource>("handbooks"));
@@ -91,7 +101,12 @@ async fn a_save_the_user_may_no_longer_edit_lands_on_the_list(app: Application) 
     let user = User::factory().create().await?;
 
     app.halogen()
-        .update::<UserResource>(user.id, json!({ "name": user.name, "email": "now@locked.test" }))
+        .update::<UserResource>(
+            user.id,
+            FormData::new()
+                .set(User::name, &user.name)
+                .set(User::email, "now@locked.test"),
+        )
         .acting_as(&admin)
         .follow_redirects()
         .await
