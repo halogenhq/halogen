@@ -1,6 +1,8 @@
+use std::any::TypeId;
+
 use serde_json::{Map, Value};
 
-use super::{Entry, entry_states};
+use super::{Entry, EntryRelation, entry_states, resolve_states};
 use crate::form::{IntoComponents, LayoutChild, list, tuples};
 use crate::schema::{self, Breakpoints, Operation, Visibility};
 
@@ -16,6 +18,14 @@ pub trait InfolistComponent<M>: Send + Sync + 'static {
     /// Hides the component wherever `layout`, the visibility of a layout that holds it, hides that
     /// layout.
     fn hide_with(&mut self, layout: &Visibility);
+
+    /// Gives the component's relationship entries the names and values of their relations.
+    ///
+    /// # Panics
+    ///
+    /// When `relations` miss a relationship entry's relation, which `#[halogen::resource]` reads from
+    /// its path in `infolist()`, so that the panel fails to boot.
+    fn bind_relations(&mut self, relations: &[EntryRelation<M>]);
 
     /// The entries the component shows: the entry itself, or a layout's entries.
     fn entries(&self) -> Vec<InfolistEntry<'_, M>>;
@@ -36,6 +46,10 @@ impl<M: 'static> InfolistComponent<M> for Box<dyn InfolistComponent<M>> {
 
     fn hide_with(&mut self, layout: &Visibility) {
         (**self).hide_with(layout);
+    }
+
+    fn bind_relations(&mut self, relations: &[EntryRelation<M>]) {
+        (**self).bind_relations(relations);
     }
 
     fn entries(&self) -> Vec<InfolistEntry<'_, M>> {
@@ -61,8 +75,13 @@ impl<M: 'static> LayoutChild for dyn InfolistComponent<M> {
 ///
 /// The page receives the states of its entries with the record, except a lazy section's, which it
 /// loads once the section shows (see [`Section::lazy`](crate::form::Section::lazy)).
+///
+/// A relationship entry, as in `TextEntry::relationship(Post::user, User::name)`, shows a relation
+/// that the page loads with the record. Its relation's name comes from its path in the `infolist()`
+/// of a `#[halogen::resource]`, which builds the infolist with [`with_relations`](Self::with_relations).
 pub struct Infolist<M> {
     columns: Breakpoints<u8>,
+    relations: Vec<EntryRelation<M>>,
     components: Vec<Box<dyn InfolistComponent<M>>>,
 }
 
@@ -70,14 +89,31 @@ impl<M: 'static> Infolist<M> {
     pub fn new() -> Self {
         Self {
             columns: 2.into(),
+            relations: Vec::new(),
             components: Vec::new(),
+        }
+    }
+
+    /// An infolist whose relationship entries show `relations`.
+    pub fn with_relations(relations: impl IntoIterator<Item = EntryRelation<M>>) -> Self {
+        Self {
+            relations: relations.into_iter().collect(),
+            ..Self::new()
         }
     }
 
     /// Adds components after the ones the infolist already has. Pass a tuple to mix component
     /// types, or an array or `Vec` of one type.
+    ///
+    /// # Panics
+    ///
+    /// When a relationship entry's relation has no name, because the infolist isn't a
+    /// `#[halogen::resource]`'s, or its `infolist()` doesn't write the relation as a path.
     pub fn components<K>(mut self, components: impl IntoComponents<dyn InfolistComponent<M>, K>) -> Self {
-        self.components.extend(components.into_components());
+        for mut component in components.into_components() {
+            component.bind_relations(&self.relations);
+            self.components.push(component);
+        }
         self
     }
 
@@ -96,24 +132,61 @@ impl<M: 'static> Infolist<M> {
     }
 
     /// What the View page receives with `record`: the states of the entries it shows outside lazy
-    /// sections. `attributes` is the record as its model serializes it.
-    pub fn entry_states(&self, record: &M, attributes: &Map<String, Value>) -> schema::EntryStates {
-        self.states_of(None, record, attributes)
+    /// sections. `attributes` is the record as its model serializes it, and `record` holds the
+    /// relations that the relationship entries show.
+    ///
+    /// # Errors
+    ///
+    /// When a repeatable entry holds more items than it processes, which is a `413`, or a disk
+    /// can't give an image's URL.
+    pub async fn entry_states(
+        &self,
+        record: &M,
+        attributes: &Map<String, Value>,
+    ) -> laravel::Result<schema::EntryStates> {
+        self.states_of(None, record, attributes).await
     }
 
     /// The states of the entries of the lazy section whose key is `section`, which the View page
     /// loads once the section shows.
-    pub fn lazy_entry_states(&self, section: &str, record: &M, attributes: &Map<String, Value>) -> schema::EntryStates {
-        self.states_of(Some(section), record, attributes)
+    ///
+    /// # Errors
+    ///
+    /// As [`entry_states`](Self::entry_states).
+    pub async fn lazy_entry_states(
+        &self,
+        section: &str,
+        record: &M,
+        attributes: &Map<String, Value>,
+    ) -> laravel::Result<schema::EntryStates> {
+        self.states_of(Some(section), record, attributes).await
     }
 
-    fn states_of(&self, lazy: Option<&str>, record: &M, attributes: &Map<String, Value>) -> schema::EntryStates {
+    /// Whether an entry shows `relation`, a relation method of the model, among those that the View
+    /// page receives with the record, or with `section` when it is the key of a lazy section. The page
+    /// loads the relation for them.
+    pub fn shows_relation<R: 'static>(&self, _relation: R, section: Option<&str>) -> bool {
+        let relation = Some(TypeId::of::<R>());
+        self.components
+            .iter()
+            .flat_map(|component| component.entries())
+            .any(|shown| shown.lazy == section && shown.entry.relation() == relation)
+    }
+
+    async fn states_of(
+        &self,
+        lazy: Option<&str>,
+        record: &M,
+        attributes: &Map<String, Value>,
+    ) -> laravel::Result<schema::EntryStates> {
         let entries = self.components.iter().flat_map(|component| component.entries());
         let entries: Vec<_> = entries
             .filter(|shown| shown.lazy == lazy)
             .map(|shown| shown.entry)
             .collect();
-        entry_states(entries, Operation::View, record, attributes)
+        let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes)?;
+        resolve_states(entries, &mut states).await?;
+        Ok(states)
     }
 }
 
@@ -155,6 +228,7 @@ mod tests {
 
     use super::*;
     use crate::entries::TextEntry;
+    use crate::entries::tests::ready;
     use crate::form::{Fieldset, Grid, Group, Section, Tab, Tabs};
     use crate::model_column::fixtures::Post;
 
@@ -187,7 +261,7 @@ mod tests {
 
     #[test]
     fn the_page_receives_the_states_it_shows_outside_lazy_sections() {
-        let states = infolist().entry_states(&Post, &attributes());
+        let states = ready(infolist().entry_states(&Post, &attributes())).unwrap();
         assert_eq!(
             Value::Object(states.values),
             json!({ "title": "Hello", "views": 7, "tabbed": "yes" }),
@@ -199,19 +273,15 @@ mod tests {
     #[test]
     fn a_lazy_section_loads_its_own_entries_but_not_a_nested_lazy_sections() {
         let infolist = infolist();
-        let activity = infolist.lazy_entry_states("activity", &Post, &attributes());
+        let activity = ready(infolist.lazy_entry_states("activity", &Post, &attributes())).unwrap();
         assert_eq!(
             Value::Object(activity.values),
             json!({ "created_at": "2026-12-02T10:00:00Z", "words": 3 })
         );
-        let deeper = infolist.lazy_entry_states("deeper", &Post, &attributes());
+        let deeper = ready(infolist.lazy_entry_states("deeper", &Post, &attributes())).unwrap();
         assert_eq!(Value::Object(deeper.values), json!({ "deep": true }));
-        assert!(
-            infolist
-                .lazy_entry_states("missing", &Post, &attributes())
-                .values
-                .is_empty()
-        );
+        let missing = ready(infolist.lazy_entry_states("missing", &Post, &attributes())).unwrap();
+        assert!(missing.values.is_empty());
     }
 
     #[test]

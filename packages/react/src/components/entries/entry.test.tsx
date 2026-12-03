@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EntryView } from '@/components/entries/entry';
-import type { EntryComponent } from '@/types';
+import type { EntryComponent, TextEntry } from '@/types';
 
 afterEach(cleanup);
 
@@ -55,9 +55,81 @@ describe('EntryView', () => {
         render(<EntryView component={{ ...entry, hiddenLabel: true, alignment: 'end' }} value={42} />);
         const group = screen.getByRole('group', { name: 'Views' });
         expect(screen.getByText('Views').className).toContain('sr-only');
-        expect(group.querySelector('p')?.parentElement?.className).toContain('text-end');
+        expect(group.querySelector('.text-end')?.querySelector('p')?.textContent).toBe('42');
         cleanup();
         render(<EntryView component={{ ...entry, inlineLabel: true }} value={42} />);
         expect(screen.getByRole('group', { name: 'Views' }).dataset.orientation).toBe('horizontal');
+    });
+
+    it('formats its value as a text column does', () => {
+        const status: TextEntry = {
+            ...entry,
+            badge: true,
+            labels: [{ value: 'review', label: 'In review' }],
+            colors: [{ value: 'review', color: 'warning' }],
+        };
+        render(<EntryView component={{ component: 'TextEntry', ...status }} value="review" />);
+        expect(screen.getByText('In review').className).toContain('amber');
+        cleanup();
+        const numeric = { ...entry, numeric: { decimalPlaces: 2 }, suffix: ' min' };
+        expect(shown(1234.5, numeric)).toBe(`${(1234.5).toLocaleString(undefined, { minimumFractionDigits: 2 })} min`);
+        cleanup();
+        const day = new Date('2026-03-04T00:00:00Z').toLocaleString(undefined, {
+            dateStyle: 'medium',
+            timeZone: 'UTC',
+        });
+        expect(shown('2026-03-04', { ...entry, format: 'date' })).toBe(day);
+    });
+
+    it('shows a list as a line, one item per line, or bullet points, up to its limit', () => {
+        expect(shown(['rust', 'react', 'inertia'], { ...entry, limitList: 2 })).toBe('rust, react and 1 more');
+        cleanup();
+        render(<EntryView component={{ ...entry, bulleted: true }} value={['rust', 'react']} />);
+        expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['rust', 'react']);
+        cleanup();
+        expect(shown([], { ...entry, placeholder: 'No tags' })).toBe('No tags');
+    });
+
+    it('copies its value with a button beside its link', () => {
+        render(<EntryView component={{ ...entry, copyable: true }} value={42} url="/views" />);
+        const button = screen.getByRole('button', { name: 'Copy Views' });
+        expect(screen.getByRole('link', { name: '42' }).contains(button)).toBe(false);
+    });
+
+    it('shows a boolean as an icon', () => {
+        render(
+            <EntryView
+                component={{ component: 'IconEntry', name: 'published', label: 'Published', boolean: true }}
+                value
+            />,
+        );
+        expect(screen.getByRole('img', { name: 'Yes' })).toBeTruthy();
+    });
+
+    it('shows a map as a table of keys and values', () => {
+        render(
+            <EntryView
+                component={{ component: 'KeyValueEntry', name: 'meta', label: 'Meta', keyLabel: 'Setting' }}
+                value={{ theme: 'dark', size: null }}
+            />,
+        );
+        expect(screen.getByRole('columnheader', { name: 'Setting' })).toBeTruthy();
+        expect(screen.getByRole('columnheader', { name: 'Value' })).toBeTruthy();
+        expect(screen.getAllByRole('row').map((row) => row.textContent)).toEqual([
+            'SettingValue',
+            'themedark',
+            'size—',
+        ]);
+    });
+
+    it('shows an image, described by its alt, or its placeholder', () => {
+        const cover = { component: 'ImageEntry', name: 'cover', label: 'Cover', alt: 'The cover' } as const;
+        render(<EntryView component={cover} value="https://example.com/cover.png" />);
+        const image = screen.getByRole('img', { name: 'The cover' });
+        expect(image.getAttribute('src')).toBe('https://example.com/cover.png');
+        expect((image as HTMLImageElement).style.height).toBe('128px');
+        cleanup();
+        render(<EntryView component={{ ...cover, placeholder: 'No cover' }} value={null} />);
+        expect(screen.getByText('No cover')).toBeTruthy();
     });
 });

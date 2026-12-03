@@ -96,6 +96,16 @@ function Items({
                         component={component}
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
+                        renderSchema={(children, columns, states) => (
+                            <grid.GridLayout columns={columns}>
+                                <Items
+                                    components={children}
+                                    columns={columns}
+                                    fallback={1}
+                                    context={{ ...context, values: states.values, urls: states.urls }}
+                                />
+                            </grid.GridLayout>
+                        )}
                     />
                 </div>
             );

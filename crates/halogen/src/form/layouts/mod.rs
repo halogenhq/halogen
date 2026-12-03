@@ -9,7 +9,7 @@ pub(super) mod section;
 pub(super) mod tabs;
 pub(super) mod wizard;
 
-use crate::entries::{Entry, InfolistComponent, InfolistEntry};
+use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::expr::{all_of, any_of};
 use crate::form::{Field, FieldAccess, FormComponent};
 use crate::schema::{self, Breakpoints, Expr, Operation, Visibility};
@@ -86,6 +86,13 @@ impl<M: 'static> LayoutChild for dyn FormComponent<M> {
 /// The schemas of an infolist layout's components.
 fn infolist_schema<M: 'static>(components: &[Box<dyn InfolistComponent<M>>]) -> Vec<schema::Component> {
     components.iter().map(|component| component.to_schema()).collect()
+}
+
+/// Gives the relationship entries of an infolist layout's components their relations.
+fn bind_children<M: 'static>(components: &mut [Box<dyn InfolistComponent<M>>], relations: &[EntryRelation<M>]) {
+    for component in components {
+        component.bind_relations(relations);
+    }
 }
 
 /// The entries of an infolist layout's components.

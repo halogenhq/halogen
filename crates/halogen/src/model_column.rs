@@ -443,6 +443,7 @@ pub(crate) mod fixtures {
 
     pub struct User;
 
+    #[derive(serde::Serialize)]
     pub struct Comment;
 
     pub struct Tag;

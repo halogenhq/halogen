@@ -12,11 +12,30 @@ import type { IconColumn } from '@/types';
  * (a cross) in `falseColor` (danger). Any other shows the icon that `icons[value]` names, in `colors[value]`.
  */
 export function IconColumnCell({ column, value }: ColumnCellProps<IconColumn>) {
+    return <IconValue format={column} value={value} />;
+}
+
+/** How an icon column or an icon entry shows its value. */
+export type IconFormat = Pick<
+    IconColumn,
+    'boolean' | 'trueIcon' | 'falseIcon' | 'trueColor' | 'falseColor' | 'icons' | 'colors'
+>;
+
+/** The value's icon, or `placeholder` (a dash by default) when it has none. */
+export function IconValue({
+    format,
+    value,
+    placeholder,
+}: {
+    format: IconFormat;
+    value: unknown;
+    placeholder?: string | null;
+}) {
     const t = useTranslator();
-    if (column.boolean) {
-        if (typeof value !== 'boolean') return <Placeholder />;
-        const tone = value ? (column.trueColor ?? 'success') : (column.falseColor ?? 'danger');
-        const name = value ? column.trueIcon : column.falseIcon;
+    if (format.boolean) {
+        if (typeof value !== 'boolean') return <Placeholder text={placeholder} />;
+        const tone = value ? (format.trueColor ?? 'success') : (format.falseColor ?? 'danger');
+        const name = value ? format.trueIcon : format.falseIcon;
         const className = cn('size-5', textColor(tone));
         const label = t(value ? 'values.true' : 'values.false');
         if (name) return <Icon name={name} className={className} role="img" aria-label={label} />;
@@ -24,9 +43,9 @@ export function IconColumnCell({ column, value }: ColumnCellProps<IconColumn>) {
         return <Default className={className} role="img" aria-label={label} />;
     }
 
-    const name = forValue(column.icons, value)?.icon;
-    if (isBlank(value) || !name) return <Placeholder />;
-    const tone = forValue(column.colors, value)?.color;
+    const name = forValue(format.icons, value)?.icon;
+    if (isBlank(value) || !name) return <Placeholder text={placeholder} />;
+    const tone = forValue(format.colors, value)?.color;
     return (
         <Icon
             name={name}

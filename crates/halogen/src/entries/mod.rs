@@ -2,19 +2,32 @@
 //! [`Infolist`] lays them out on its View page, and a form shows them beside its fields, where they
 //! are never validated, dehydrated or written.
 
+use std::any::TypeId;
+
 use serde_json::{Map, Value};
 
+use crate::BoxFuture;
 use crate::action::is_allowed_url;
 use crate::form::{OPERATIONS, hide_within};
 use crate::model_column::label_for;
 pub use crate::schema::Alignment;
 use crate::schema::{self, Breakpoints, ColumnSpan, Operation, Visibility};
 
+mod icon_entry;
+mod image_entry;
 mod infolist;
+mod key_value_entry;
+mod relation;
+mod repeatable_entry;
 mod text_entry;
 
+pub use icon_entry::IconEntry;
+pub use image_entry::ImageEntry;
 pub use infolist::{Infolist, InfolistComponent, InfolistEntry};
-pub use text_entry::TextEntry;
+pub use key_value_entry::KeyValueEntry;
+pub use relation::EntryRelation;
+pub use repeatable_entry::{MAX_ITEMS_FOR_PROCESSING, RepeatableEntry};
+pub use text_entry::{EntryList, TextEntry};
 
 /// A component that shows a value of the record of the model `M`. The page receives the value in
 /// the record, under the entry's name.
@@ -27,12 +40,26 @@ pub trait Entry<M>: Send + Sync {
     fn is_hidden_on(&self, operation: Operation) -> bool;
 
     /// The value the entry shows of `record`, whose `attributes` are the record as its model
-    /// serializes it.
-    fn state(&self, record: &M, attributes: &Map<String, Value>) -> Value;
+    /// serializes it. A repeatable entry fails with a `413` when it holds more items than it
+    /// processes.
+    fn state(&self, record: &M, attributes: &Map<String, Value>) -> laravel::Result<Value>;
+
+    /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
+    /// as the URLs of an image entry's files in place of their paths.
+    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
+        let _ = state;
+        Box::pin(async { Ok(()) })
+    }
 
     /// The URL that the entry links to on `record`: none unless it is relative, or its scheme is
     /// `http`, `https`, `mailto` or `tel`.
     fn url(&self, record: &M) -> Option<String>;
+
+    /// The relation that the entry shows, which the View page loads with the record: a relationship
+    /// entry's relation method, by its type.
+    fn relation(&self) -> Option<TypeId> {
+        None
+    }
 }
 
 /// What `entries` show of `record` on `operation`'s page, which receives nothing of those it hides.
@@ -42,16 +69,29 @@ pub(crate) fn entry_states<'a, M: 'a>(
     operation: Operation,
     record: &M,
     attributes: &Map<String, Value>,
-) -> schema::EntryStates {
+) -> laravel::Result<schema::EntryStates> {
     let mut states = schema::EntryStates::default();
     for entry in entries.into_iter().filter(|entry| !entry.is_hidden_on(operation)) {
         let name = entry.name().to_owned();
         if let Some(url) = entry.url(record) {
             states.urls.insert(name.clone(), url);
         }
-        states.values.insert(name, entry.state(record, attributes));
+        states.values.insert(name, entry.state(record, attributes)?);
     }
-    states
+    Ok(states)
+}
+
+/// Resolves the `states` that [`entry_states`] gave `entries`, by [`Entry::resolve`].
+pub(crate) async fn resolve_states<'a, M: 'a>(
+    entries: impl IntoIterator<Item = &'a dyn Entry<M>>,
+    states: &mut schema::EntryStates,
+) -> laravel::Result<()> {
+    for entry in entries {
+        if let Some(state) = states.values.get_mut(entry.name()) {
+            entry.resolve(state).await?;
+        }
+    }
+    Ok(())
 }
 
 /// A closure that gives a record's URL, or none.
@@ -110,6 +150,20 @@ impl<M> EntryBase<M> {
         }
     }
 
+    /// Names the entry `name`: a relationship entry, once the infolist knows its relation.
+    pub(crate) fn set_name(&mut self, name: &'static str) {
+        self.name = name;
+    }
+
+    /// Shows what `state` computes from the record.
+    pub(crate) fn set_state(&mut self, state: State<M>) {
+        self.state = Some(state);
+    }
+
+    pub(crate) fn name(&self) -> &'static str {
+        self.name
+    }
+
     pub(crate) fn set_label(&mut self, label: String) {
         self.label = Some(label);
     }
@@ -163,7 +217,7 @@ impl<M> EntryBase<M> {
     }
 
     /// Whether `operation`'s page leaves the entry out, through `hidden_on` or `visible_on`.
-    fn is_hidden_on(&self, operation: Operation) -> bool {
+    pub(crate) fn is_hidden_on(&self, operation: Operation) -> bool {
         self.hidden_on.contains(&operation) || (!self.visible_on.is_empty() && !self.visible_on.contains(&operation))
     }
 
@@ -171,6 +225,22 @@ impl<M> EntryBase<M> {
     /// the layout itself while its conditions hide it.
     pub(crate) fn hide_with(&mut self, layout: &Visibility) {
         hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
+    }
+
+    /// The value the entry shows of `record`: what its state computes, or else the attribute of its
+    /// name.
+    pub(crate) fn value(&self, record: &M, attributes: &Map<String, Value>) -> Value {
+        match &self.state {
+            Some(state) => state(record),
+            None => attributes.get(self.name).cloned().unwrap_or(Value::Null),
+        }
+    }
+
+    pub(crate) fn url(&self, record: &M) -> Option<String> {
+        self.url
+            .as_ref()
+            .and_then(|url| url(record))
+            .filter(|url| is_allowed_url(url))
     }
 
     pub(crate) fn to_schema(&self) -> schema::EntryBase {
@@ -194,43 +264,46 @@ impl<M> EntryBase<M> {
     }
 }
 
-impl<M: 'static> Entry<M> for EntryBase<M> {
-    fn name(&self) -> &'static str {
-        self.name
-    }
-
-    fn is_hidden_on(&self, operation: Operation) -> bool {
-        EntryBase::is_hidden_on(self, operation)
-    }
-
-    fn state(&self, record: &M, attributes: &Map<String, Value>) -> Value {
-        match &self.state {
-            Some(state) => state(record),
-            None => attributes.get(self.name).cloned().unwrap_or(Value::Null),
-        }
-    }
-
-    fn url(&self, record: &M) -> Option<String> {
-        self.url
-            .as_ref()
-            .and_then(|url| url(record))
-            .filter(|url| is_allowed_url(url))
-    }
-}
-
 fn push_once(operations: &mut Vec<Operation>, operation: Operation) {
     if !operations.contains(&operation) {
         operations.push(operation);
     }
 }
 
-/// Gives an entry type the modifiers every entry has, and makes it an [`Entry`], a
-/// [`FormComponent`](crate::form::FormComponent) and an [`InfolistComponent`]. The type must be
-/// `$ty<M>`, with an `entry: EntryBase<M>` member and a `to_builtin` method that returns its typed
-/// schema, such as `schema::TextEntry`.
+/// What an entry type does beyond its [`EntryBase`]: [`entry_component!`] makes the type an
+/// [`Entry`] and an [`InfolistComponent`] through it. `state`, `resolve` and `bind` default to the
+/// base's behavior.
+pub(crate) trait EntryKind<M> {
+    fn base(&self) -> &EntryBase<M>;
+
+    fn base_mut(&mut self) -> &mut EntryBase<M>;
+
+    fn to_builtin(&self) -> schema::Component;
+
+    fn state(&self, record: &M, attributes: &Map<String, Value>) -> laravel::Result<Value> {
+        Ok(self.base().value(record, attributes))
+    }
+
+    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
+        let _ = state;
+        Box::pin(async { Ok(()) })
+    }
+
+    /// Takes what `relations` give the entry: a relationship entry's name and value.
+    fn bind(&mut self, relations: &[EntryRelation<M>]) {
+        let _ = relations;
+    }
+
+    fn relation(&self) -> Option<TypeId> {
+        None
+    }
+}
+
+/// Gives an entry type the modifiers every entry has. It takes the type's parameters other than the
+/// model `M`, and the type, which holds an `entry: EntryBase<M>` member.
 macro_rules! entry {
-    ($ty:ident) => {
-        impl<M> $ty<M> {
+    ([$($param:ident),*] $ty:ty) => {
+        impl<M, $($param),*> $ty {
             /// Sets the label. It defaults to the name, as in "Created at".
             pub fn label(mut self, label: impl Into<String>) -> Self {
                 self.entry.set_label(label.into());
@@ -325,54 +398,54 @@ macro_rules! entry {
                 self
             }
         }
+    };
+}
 
-        impl<M: 'static> $crate::entries::Entry<M> for $ty<M> {
+/// Makes an entry type, which implements [`EntryKind`], an [`Entry`] and an [`InfolistComponent`].
+/// It takes the type's parameters other than the model `M`, and the type.
+macro_rules! entry_component {
+    ([$($param:ident),*] $ty:ty) => {
+        impl<M: 'static, $($param: 'static),*> $crate::entries::Entry<M> for $ty {
             fn name(&self) -> &'static str {
-                self.entry.name()
+                $crate::entries::EntryKind::base(self).name()
             }
 
             fn is_hidden_on(&self, operation: $crate::schema::Operation) -> bool {
-                self.entry.is_hidden_on(operation)
+                $crate::entries::EntryKind::base(self).is_hidden_on(operation)
             }
 
             fn state(
                 &self,
                 record: &M,
                 attributes: &::serde_json::Map<::std::string::String, ::serde_json::Value>,
-            ) -> ::serde_json::Value {
-                self.entry.state(record, attributes)
+            ) -> ::laravel::Result<::serde_json::Value> {
+                $crate::entries::EntryKind::state(self, record, attributes)
+            }
+
+            fn resolve<'a>(&'a self, state: &'a mut ::serde_json::Value) -> $crate::BoxFuture<'a, ()> {
+                $crate::entries::EntryKind::resolve(self, state)
             }
 
             fn url(&self, record: &M) -> ::core::option::Option<::std::string::String> {
-                self.entry.url(record)
+                $crate::entries::EntryKind::base(self).url(record)
+            }
+
+            fn relation(&self) -> ::core::option::Option<::std::any::TypeId> {
+                $crate::entries::EntryKind::relation(self)
             }
         }
 
-        impl<M: 'static> $crate::form::FormComponent<M> for $ty<M> {
+        impl<M: 'static, $($param: 'static),*> $crate::entries::InfolistComponent<M> for $ty {
             fn to_schema(&self) -> $crate::schema::Component {
-                self.to_builtin().into()
-            }
-
-            fn fields(&self) -> ::std::vec::Vec<&$crate::form::Field> {
-                ::std::vec::Vec::new()
+                $crate::entries::EntryKind::to_builtin(self)
             }
 
             fn hide_with(&mut self, layout: &$crate::schema::Visibility) {
-                self.entry.hide_with(layout);
+                $crate::entries::EntryKind::base_mut(self).hide_with(layout);
             }
 
-            fn entries(&self) -> ::std::vec::Vec<&dyn $crate::entries::Entry<M>> {
-                ::std::vec![self]
-            }
-        }
-
-        impl<M: 'static> $crate::entries::InfolistComponent<M> for $ty<M> {
-            fn to_schema(&self) -> $crate::schema::Component {
-                self.to_builtin().into()
-            }
-
-            fn hide_with(&mut self, layout: &$crate::schema::Visibility) {
-                self.entry.hide_with(layout);
+            fn bind_relations(&mut self, relations: &[$crate::entries::EntryRelation<M>]) {
+                $crate::entries::EntryKind::bind(self, relations);
             }
 
             fn entries(&self) -> ::std::vec::Vec<$crate::entries::InfolistEntry<'_, M>> {
@@ -385,4 +458,43 @@ macro_rules! entry {
     };
 }
 
-pub(crate) use entry;
+/// Makes an entry type, which [`entry_component!`] makes an [`Entry`], a
+/// [`FormComponent`](crate::form::FormComponent) too, which a form shows beside its fields.
+macro_rules! form_entry {
+    ([$($param:ident),*] $ty:ty) => {
+        impl<M: 'static, $($param: 'static),*> $crate::form::FormComponent<M> for $ty {
+            fn to_schema(&self) -> $crate::schema::Component {
+                $crate::entries::EntryKind::to_builtin(self)
+            }
+
+            fn fields(&self) -> ::std::vec::Vec<&$crate::form::Field> {
+                ::std::vec::Vec::new()
+            }
+
+            fn hide_with(&mut self, layout: &$crate::schema::Visibility) {
+                $crate::entries::EntryKind::base_mut(self).hide_with(layout);
+            }
+
+            fn entries(&self) -> ::std::vec::Vec<&dyn $crate::entries::Entry<M>> {
+                ::std::vec![self]
+            }
+        }
+    };
+}
+
+pub(crate) use {entry, entry_component, form_entry};
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    /// The output of `future`, which must be ready at once, as an entry's state is when it reads no
+    /// disk.
+    pub(crate) fn ready<T>(future: impl Future<Output = T>) -> T {
+        match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(output) => output,
+            Poll::Pending => panic!("the future waits"),
+        }
+    }
+}

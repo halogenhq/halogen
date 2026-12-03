@@ -374,7 +374,13 @@ mod tests {
             },
             infolist: Some(Infolist {
                 columns: 2.into(),
-                components: vec![TextEntry { entry: entry("email") }.into()],
+                components: vec![
+                    TextEntry {
+                        entry: entry("email"),
+                        ..TextEntry::default()
+                    }
+                    .into(),
+                ],
             }),
             table: Table {
                 columns: vec![Column {

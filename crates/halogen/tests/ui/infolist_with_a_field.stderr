@@ -1,4 +1,4 @@
-error[E0277]: `(halogen::entries::TextEntry<Post>, halogen::form::TextInput<Post, String>)` isn't a list of components for this form or infolist
+error[E0277]: `(halogen::entries::TextEntry<Post, i64>, halogen::form::TextInput<Post, String>)` isn't a list of components for this form or infolist
  --> tests/ui/infolist_with_a_field.rs:9:48
   |
 9 |     let _ = Infolist::<Post>::new().components((TextEntry::new(Post::id), TextInput::new(Post::title)));
@@ -6,7 +6,7 @@ error[E0277]: `(halogen::entries::TextEntry<Post>, halogen::form::TextInput<Post
   |                                     |
   |                                     required by a bound introduced by this call
   |
-  = help: the trait `IntoComponents<(dyn InfolistComponent<Post> + 'static), _>` is not implemented for `(halogen::entries::TextEntry<Post>, halogen::form::TextInput<Post, String>)`
+  = help: the trait `IntoComponents<(dyn InfolistComponent<Post> + 'static), _>` is not implemented for `(halogen::entries::TextEntry<Post, i64>, halogen::form::TextInput<Post, String>)`
   = note: write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`
   = help: the following other types implement trait `IntoComponents<C, K>`:
             `(A,)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A)>`

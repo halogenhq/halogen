@@ -1,5 +1,5 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
-use halogen::entries::{Infolist, TextEntry};
+use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::form::{
     Breakpoints, Checkbox, DateTimePicker, FileUpload, Form, Grid, Hidden, Operation, Radio, Section, Select,
     TextInput, Textarea, Toggle, field,
@@ -16,7 +16,7 @@ use laravel::validation::{Rule, Rules};
 use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
 use crate::admin::relation_managers::TagsRelationManager;
 use crate::jobs::NotePostSaved;
-use crate::models::{Category, Post, PostPolicy, Tag, User};
+use crate::models::{Category, Comment, Post, PostPolicy, Tag, User};
 
 /// The most drafts one user may hold. A create past it halts with a toast.
 pub const MAX_DRAFTS: u64 = 20;
@@ -199,30 +199,61 @@ impl PostResource {
         ))
     }
 
-    /// The View page shows the post rather than its form. Its activity, counted from the body, loads
-    /// once its section shows.
+    /// The View page shows the post rather than its form: its author and tags through their
+    /// relations, its status as a badge and its dates in the reader's time zone. Its activity, counted
+    /// from the body, and its comments load once their section shows.
     fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
         infolist.components((
             TextEntry::new(Post::title).column_span_full(),
-            TextEntry::new(Post::status),
+            TextEntry::relationship(Post::user, User::name).label("Author"),
+            TextEntry::new(Post::status)
+                .badge()
+                .labels(STATUSES)
+                .colors([("review", Color::Warning), ("published", Color::Success)]),
+            TextEntry::relationship(Post::tags, Tag::name)
+                .label("Tags")
+                .badge()
+                .placeholder("No tags"),
+            IconEntry::new(Post::published).boolean(),
             TextEntry::new(Post::canonical_url)
                 .label("Canonical URL")
                 .placeholder("Written here")
                 .url(|post: &Post| post.canonical_url.clone())
-                .open_url_in_new_tab(),
+                .open_url_in_new_tab()
+                .copyable(),
             TextEntry::new(Post::body).placeholder("No body yet").column_span_full(),
+            // The `local` disk is private: the cover shows by a signed URL that expires.
+            ImageEntry::new(Post::cover)
+                .alt("Cover")
+                .disk("local")
+                .placeholder("No cover")
+                .column_span_full(),
             Section::new("Publishing").schema((
-                TextEntry::new(Post::published_at).placeholder("Not published"),
-                TextEntry::new(Post::expires_on).placeholder("Never"),
+                TextEntry::new(Post::published_at)
+                    .date_time()
+                    .placeholder("Not published"),
+                TextEntry::new(Post::expires_on).date().placeholder("Never"),
+                TextEntry::new(Post::reading_time)
+                    .numeric(0)
+                    .suffix(" min")
+                    .placeholder("Not timed"),
             )),
             Section::new("Activity").lazy().collapsible().schema((
-                TextEntry::new(Post::created_at).label("Created"),
-                TextEntry::new(Post::updated_at).label("Updated"),
+                TextEntry::new(Post::created_at).label("Created").since(),
+                TextEntry::new(Post::updated_at).label("Updated").date_time(),
                 TextEntry::state("word_count", |post: &Post| {
                     post.body.as_deref().unwrap_or_default().split_whitespace().count()
                 })
                 .label("Words")
                 .tooltip("Counted from the body"),
+                RepeatableEntry::relationship(Post::comments)
+                    .label("Comments")
+                    .placeholder("No comments yet")
+                    .schema((
+                        TextEntry::new(Comment::body).hidden_label().column_span_full(),
+                        TextEntry::new(Comment::created_at).label("Written").since(),
+                    ))
+                    .column_span_full(),
             )),
         ))
     }
