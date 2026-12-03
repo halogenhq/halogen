@@ -91,12 +91,18 @@ impl Upload {
         &self.rules
     }
 
-    /// Where a save stores the upload that waits at `temporary`: in the field's directory, under the
-    /// random name it was uploaded as.
+    /// Where a save stores the upload that waits at `temporary`: in the field's directory, under a
+    /// random name of its own with the upload's extension. Each save that takes the upload stores its
+    /// own copy, so that two saves that take one token, side by side, never share a file, which
+    /// replacing one record's file or rolling back the other save would delete.
     fn destination(&self, temporary: &str) -> String {
         let name = temporary.rsplit('/').next().unwrap_or(temporary);
+        let name = match name.rsplit_once('.') {
+            Some((_, extension)) if !extension.is_empty() => format!("{}.{extension}", laravel::str::random(40)),
+            _ => laravel::str::random(40),
+        };
         match self.directory.as_str() {
-            "" => name.to_owned(),
+            "" => name,
             directory => format!("{directory}/{name}"),
         }
     }
@@ -348,7 +354,7 @@ pub(crate) async fn store_files<M: 'static>(
     let session = laravel::session::csrf_token()?;
     let uploads = storage::default_disk()?;
     let mut errors = InvalidInput::new();
-    let mut pending = Vec::new();
+    let mut pending: Vec<(FileStorage, String, String)> = Vec::new();
     let mut replaced = Vec::new();
     for field in form.fields() {
         let (Some(upload), Some(value)) = (field.upload(), values.get_mut(field.name())) else {
@@ -388,10 +394,14 @@ pub(crate) async fn store_files<M: 'static>(
                 add_invalid_choice(&mut errors, form, field.name());
                 break;
             }
-            let destination = upload.destination(&token.path);
-            if !pending.iter().any(|(_, temporary, _)| *temporary == token.path) {
-                pending.push((upload.storage.clone(), token.path, destination.clone()));
-            }
+            let destination = match pending.iter().find(|(_, temporary, _)| *temporary == token.path) {
+                Some((_, _, destination)) => destination.clone(),
+                None => {
+                    let destination = upload.destination(&token.path);
+                    pending.push((upload.storage.clone(), token.path, destination.clone()));
+                    destination
+                }
+            };
             *item = destination;
         }
         replaced.extend(
@@ -507,11 +517,15 @@ mod tests {
     }
 
     #[test]
-    fn a_save_stores_an_upload_in_the_directory_under_its_name() {
+    fn each_save_stores_an_upload_in_the_directory_under_a_name_of_its_own() {
         let mut upload = Upload::default();
-        assert_eq!(upload.destination("halogen-tmp/abc.png"), "abc.png");
+        let stored = upload.destination("halogen-tmp/abc.png");
+        assert!(stored.ends_with(".png") && !stored.contains('/'), "{stored}");
         upload.directory = "covers/2026".into();
-        assert_eq!(upload.destination("halogen-tmp/abc.png"), "covers/2026/abc.png");
+        let [first, second] = [(); 2].map(|()| upload.destination("halogen-tmp/abc.png"));
+        assert!(first.starts_with("covers/2026/") && first.ends_with(".png"), "{first}");
+        assert_ne!(first, second, "two saves of one upload store two files");
+        assert!(!upload.destination("halogen-tmp/abc").contains('.'));
     }
 
     #[test]

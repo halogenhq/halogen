@@ -5,6 +5,7 @@ use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage::{self, FakeDisk};
 use laravel::stream::TryStreamExt;
+use laravel::task;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -176,6 +177,60 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
         waiting_uploads(&local).await?.len(),
         1,
         "a failed save keeps the upload"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let admin = User::factory().create().await?;
+    // The save titled "Taken" finds the address taken once it wrote, after it copied the upload, and
+    // rolls back.
+    create!(Post::factory() { user: &admin, title: "Taken" }).await?;
+    let uploaded = upload(&app, &admin, Attachment::fake_image("cover.png", 16, 16)).await;
+    let cover = token(&uploaded);
+    let save = |title: &str| {
+        app.halogen()
+            .store::<PostResource>(
+                FormData::new()
+                    .set(Post::user_id, admin.id)
+                    .set(Post::title, title)
+                    .set(Post::cover, &cover),
+            )
+            .acting_as(&admin)
+            .with_cookies_from(&uploaded)
+            .into_future()
+    };
+    save("Taken").await.assert_redirect();
+    assert_eq!(Post::query().filter(Post::title.eq("Taken")).count().await?, 1);
+    assert!(
+        local.files("covers").try_collect::<Vec<_>>().await?.is_empty(),
+        "the rolled back save deleted its copy"
+    );
+    assert_eq!(waiting_uploads(&local).await?.len(), 1, "and left the upload");
+
+    // A save that starts once another took the upload finds it gone, a `422`.
+    let saves = task::join!(save("First"), save("Second"), save("Taken"));
+    for response in [&saves.0, &saves.1, &saves.2] {
+        let status = response.status();
+        assert!(status.is_redirection() || status.as_u16() == 422, "{status}");
+    }
+    assert_eq!(Post::query().filter(Post::title.eq("Taken")).count().await?, 1);
+
+    let mut covers = Vec::new();
+    for post in Post::query().filter(Post::cover.is_not_null()).get().await? {
+        let path = post.cover.expect("a cover");
+        local.assert_exists(&path).await;
+        covers.push(path);
+    }
+    assert!(!covers.is_empty(), "a save took the upload");
+    let mut stored: Vec<String> = local.files("covers").try_collect().await?;
+    covers.sort();
+    stored.sort();
+    assert_eq!(
+        stored, covers,
+        "each post holds a file of its own, and the rolled back save left none"
     );
     Ok(())
 }
