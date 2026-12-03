@@ -4,7 +4,7 @@
 
 use app::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use app::admin::resources::StaffResource;
-use app::models::{Post, Role, Stage, Tag, User};
+use app::models::{Category, Post, Role, Stage, Tag, User};
 use halogen::Status;
 use halogen::action::{AssociateAction, DeleteAction, DissociateAction};
 use halogen::events::{RecordCreated, RecordUpdated};
@@ -165,6 +165,43 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
         .assert_redirect_contains("/edit?relation=posts");
     assert!(Post::find(created.id).await?.is_none());
     assert!(Tag::find(react.id).await?.is_some(), "the tag stays");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_contributor_files_no_post_in_a_category_they_cant_list(app: Application) -> laravel::Result<()> {
+    // Contributors list no categories, so a category that their Posts manager's select would never
+    // offer them is refused, as one outside its scope is.
+    let contributor = staff(Role::Contributor).await?;
+    let news = Category::create().name("News").slug("news").await?;
+    let posts = app
+        .halogen::<User>()
+        .relation_manager::<StaffResource, PostsRelationManager>(contributor.id);
+    let from = format!("/admin/staff/{}/edit?relation=posts", contributor.id);
+
+    posts
+        .options("category_id", "")
+        .acting_as(&contributor)
+        .await
+        .assert_forbidden();
+    posts
+        .store(
+            FormData::new()
+                .set(Post::title, "Filed")
+                .set(Post::category_id, news.id),
+        )
+        .acting_as(&contributor)
+        .submitted_from(&from)
+        .await
+        .assert_redirect_back_with_errors(&["category_id"]);
+    posts
+        .store(FormData::new().set(Post::title, "Unfiled"))
+        .acting_as(&contributor)
+        .submitted_from(&from)
+        .await
+        .assert_redirect_contains("/edit?relation=posts");
+    assert!(Post::first_where(Post::title.eq("Filed")).await?.is_none());
+    assert!(Post::first_where(Post::title.eq("Unfiled")).await?.is_some());
     Ok(())
 }
 

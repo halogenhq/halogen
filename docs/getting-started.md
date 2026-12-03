@@ -169,7 +169,7 @@ impl PostResource {
 
 A few things happen here:
 
-- `Select::relationship(Post::user_id, User::name)` lists users by name, searches them as you type, and checks that the chosen user exists. Its options come from the panel's `UserResource`, so only users whose `UserPolicy::view_any` allows it see them. A create or save may only choose a user that `UserResource` reaches, within its `query` scope when it has one: any other is a field error.
+- `Select::relationship(Post::user_id, User::name)` lists users by name, searches them as you type, and checks that the chosen user exists. Its options come from the panel's `UserResource`, so only users whose `UserPolicy::view_any` allows it see them. A create or save may only choose a user that `UserResource` reaches, within its `query` scope when it has one, and only when its `view_any` allows the user: any other is a field error.
 - `hidden_on(Operation::Edit)` hides the author on the edit page. A hidden field is neither validated nor written there, so an edit can't change a post's author.
 - `Select::new(Post::status).options(STATUSES)` allows only those values, on the server as well as in the browser. `options` panics at boot if a value doesn't fit the column's type, so a typo fails fast.
 - `Textarea::new(Post::body)` writes `NULL` when it's left empty, because `body` is an `Option<String>`.
