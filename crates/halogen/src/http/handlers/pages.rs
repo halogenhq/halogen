@@ -91,6 +91,8 @@ pub async fn update<P: Page>(
                 .send()?;
             Ok(Redirect::to(redirect.unwrap_or(url)).into_response())
         }
+        // A check of the current password that ran out of guesses has flashed when to try again.
+        Err(error) if error.status() == StatusCode::TOO_MANY_REQUESTS => Err(error),
         Err(error) => respond(&panel, Err::<(), _>(error), String::new(), |()| Redirect::back()),
     }
 }

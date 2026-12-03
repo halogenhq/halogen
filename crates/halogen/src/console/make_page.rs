@@ -187,7 +187,6 @@ fn profile_page(page: &str) -> String {
         r#"use halogen::form::{{Form, TextInput}};
 use halogen::json::{{Map, Value}};
 use halogen::{{ActionResult, Input}};
-use laravel::auth::Authenticatable;
 use laravel::time::Timestamp;
 use laravel::validation::{{DatabaseRules, InvalidInput, Rule, Rules}};
 use serde::{{Deserialize, Serialize}};
@@ -231,16 +230,8 @@ impl {page} {{
     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {{
         let is_new_email = profile.email != user.email;
         if is_new_email {{
-            let current = profile.current_password.unwrap_or_default();
-            let is_current = match user.auth_password() {{
-                Some(hash) => laravel::hash::check(&current, hash).await,
-                None => false,
-            }};
-            if !is_current {{
-                return Err(InvalidInput::new()
-                    .with("current_password", "The password is incorrect.")
-                    .into());
-            }}
+            // Counts against the budget of guesses that the panel's password update shares.
+            halogen::check_current_password(user, &profile.current_password.unwrap_or_default()).await?;
             let input = Map::from_iter([("email".to_owned(), Value::from(profile.email.as_str()))]);
             Rules::new()
                 .field("email", [Rule::unique(User::email).ignore(user.id)])
@@ -429,6 +420,7 @@ mod tests {
         );
         assert!(page.contains("impl EditProfilePage {"));
         assert!(page.contains("TextInput::new(Profile::current_password)"));
+        assert!(page.contains("halogen::check_current_password(user, "));
         assert!(page.contains("Rule::unique(User::email).ignore(user.id)"));
         assert!(page.contains(".email_verified_at(None::<Timestamp>)"));
         let admin = project.read("src/admin/mod.rs");

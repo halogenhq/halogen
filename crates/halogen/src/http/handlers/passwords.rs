@@ -1,16 +1,18 @@
-//! The user's own password, which the profile's "Update password" form changes.
+//! The user's own password, which the profile's "Update password" form changes, and which a host's
+//! profile checks before a new email address through [`check_current_password`].
 
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
+use laravel::validation::InvalidInput;
 
 use crate::http::{PanelUser, throttle};
 use crate::{Notification, Panel, Status};
 
-/// Attempts by one user, as in Filament's `EditProfile`. A wrong current password counts, so that
-/// the form can't be used to guess it.
-const UPDATE_LIMIT: Limit = Limit::per_minute(5);
+/// Checks of one user's current password, as in Filament's `EditProfile`, which the password's update
+/// and the profile's save share. A wrong guess counts, so that neither form can be used to guess it.
+const CURRENT_PASSWORD_LIMIT: Limit = Limit::per_minute(5);
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -29,8 +31,7 @@ pub async fn update<U: PanelUser>(
     Authenticated(user): Authenticated<U>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
-    let id = serde_json::to_value(user.auth_id())?;
-    throttle(&panel, &format!("halogen.password:{}|{id}", panel.path), UPDATE_LIMIT).await?;
+    throttle_current_password(&panel, &user).await?;
     request.load_input().await?;
     let form: UpdatePassword = request.validate().await?;
     auth.update_password(&form.password).await?;
@@ -38,4 +39,41 @@ pub async fn update<U: PanelUser>(
         .status(Status::Success)
         .send()?;
     Ok(Redirect::back())
+}
+
+/// Checks `password` against the user's current one, as a profile's `submit` does before it saves a
+/// new email address. A wrong password is invalid input on `current_password`.
+///
+/// Every check counts against the user's budget of 5 a minute, which the panel's password update
+/// shares, so that a session can't guess the password through either form. One over the budget is a
+/// `429` with a toast that tells when to try again.
+///
+/// # Errors
+///
+/// [`InvalidInput`] on `current_password` for a wrong password, a `429` over the budget, and an error
+/// when the panel of `U` isn't registered.
+pub async fn check_current_password<U: PanelUser>(user: &U, password: &str) -> laravel::Result<()> {
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    throttle_current_password(&panel, user).await?;
+    let is_current = match user.auth_password() {
+        Some(hash) => laravel::hash::check(password, hash).await,
+        None => false,
+    };
+    if is_current {
+        return Ok(());
+    }
+    // laravel-rust's own wording of its `current_password` rule, until its messages translate (U7).
+    let mut errors = InvalidInput::new();
+    errors.add("current_password", "The password is incorrect.");
+    Err(errors.into())
+}
+
+async fn throttle_current_password<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<()> {
+    let id = serde_json::to_value(user.auth_id())?;
+    throttle(
+        panel,
+        &format!("halogen.password:{}|{id}", panel.path),
+        CURRENT_PASSWORD_LIMIT,
+    )
+    .await
 }

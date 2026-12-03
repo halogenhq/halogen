@@ -34,6 +34,7 @@ pub use halogen_macros::{
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status};
+pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
     Boolean, DateTime, FilePath, HasQuery, HasRelation, HasUniqueRule, ModelColumn, Numeric, RichContent, Searchable,
     Ternary, Text, TextInputValue, TextList, TextMap, Time,
