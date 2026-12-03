@@ -5,7 +5,7 @@ use halogen::form::{
 use halogen::table::{Table, TextColumn};
 use halogen::{Color, Icon, Status};
 
-use crate::models::{Meetup, MeetupPolicy, Speaker};
+use crate::models::{AgendaItem, Meetup, MeetupPolicy, Speaker};
 
 const KINDS: [(&str, &str); 3] = [("talk", "Talk"), ("workshop", "Workshop"), ("social", "Social")];
 const LANGUAGES: [(&str, &str); 4] = [
@@ -101,6 +101,21 @@ impl MeetupResource {
                 .max_items(8)
                 .cloneable()
                 .collapsible()
+                .column_span_full(),
+            // The agenda's slots are records of their own, which the meetup's save writes in order.
+            Repeater::has_many(Meetup::agenda_items)
+                .schema(|slot: Form<AgendaItem>| {
+                    slot.columns(2).components((
+                        TextInput::new(AgendaItem::title).required().max_length(100),
+                        TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
+                    ))
+                })
+                .label("Agenda")
+                .item_label(AgendaItem::title)
+                .add_action_label("Add slot")
+                .order_column(AgendaItem::position)
+                .max_items(12)
+                .cloneable()
                 .column_span_full(),
         ))
         // The `local` disk is private: the editor shows the images through signed URLs that expire.
