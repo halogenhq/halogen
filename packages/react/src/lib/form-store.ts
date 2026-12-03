@@ -213,12 +213,8 @@ export function useFormStore(
         // The callback form keeps a name such as `a.b` a key, where Inertia's `setData(name, value)` reads a path.
         setValue: (name, value) => {
             following.current.delete(name);
-            const derived = fields.flatMap((field) =>
-                field.deriveFrom?.field === name && following.current.has(field.name)
-                    ? [[field.name, initialValue(field, derive(field.deriveFrom.using, value))]]
-                    : [],
-            );
-            setData((current: FormStoreValues) => ({ ...current, ...Object.fromEntries(derived), [name]: value }));
+            const derived = derivedValues(fields, following.current, name, value);
+            setData((current: FormStoreValues) => ({ ...current, ...derived, [name]: value }));
         },
         submit,
         conflicts,
@@ -324,6 +320,22 @@ export function followers(fields: FormField[], values: FormStoreValues): Set<str
                     ),
             )
             .map(({ name }) => name),
+    );
+}
+
+/** The values that the fields among `following` derive from the field `name`, whose value becomes `value`. */
+export function derivedValues(
+    fields: FormField[],
+    following: Set<string>,
+    name: string,
+    value: FormDataConvertible,
+): FormStoreValues {
+    return Object.fromEntries(
+        fields.flatMap((field) =>
+            field.deriveFrom?.field === name && following.has(field.name)
+                ? [[field.name, initialValue(field, derive(field.deriveFrom.using, value))]]
+                : [],
+        ),
     );
 }
 

@@ -7,7 +7,16 @@ import { FieldHeading } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { FieldDescription, FieldError, FieldSet } from '@/components/ui/field';
-import { descriptionId, errorId, initialValues, resolveForm, shownFields, type FormStore } from '@/lib/form-store';
+import {
+    derivedValues,
+    descriptionId,
+    errorId,
+    followers,
+    initialValues,
+    resolveForm,
+    shownFields,
+    type FormStore,
+} from '@/lib/form-store';
 import { useTranslator, type Translator } from '@/lib/i18n';
 import type { AnyComponent, FieldProps, Repeater } from '@/types';
 
@@ -246,9 +255,11 @@ export function ItemButton({
 }
 
 /**
- * The store of the item at `path`, such as `members.0`, whose `children` fill it: its values, what its fields'
- * conditions make of them, and the errors under its path. Its fields `write` the item back into the list. A disabled
- * list disables them all.
+ * The store of the item at `path`, such as `members.0`, whose `children` fill it: its values, which its entries show
+ * as its record, what its fields' conditions make of them, and the errors under its path. Its fields `write` the item
+ * back into the list, with the values of the fields that derive theirs from the one written and still follow it, as
+ * those whose value is the one they would derive. A disabled list disables them all. A wizard among the children
+ * validates its steps' fields under their paths, such as `members.0.name`.
  */
 export function itemStore(
     store: FormStore,
@@ -267,16 +278,25 @@ export function itemStore(
             key.startsWith(prefix) ? [[key.slice(prefix.length), message]] : [],
         ),
     );
+    const validate = store.validate;
     return {
         ...store,
         components: children,
-        record: undefined,
+        record: item,
         fields,
         values: item,
         states: disabled ? new Map([...states].map(([name, state]) => [name, { ...state, disabled: true }])) : states,
         submitted: values,
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
-        setValue: (name, value) => write({ ...item, [name]: value }),
+        setValue: (name, value) =>
+            write({ ...item, ...derivedValues(fields, followers(fields, item), name, value), [name]: value }),
+        validate:
+            validate &&
+            ((only, onValid) =>
+                validate(
+                    only.map((name) => prefix + name),
+                    onValid,
+                )),
     };
 }
 

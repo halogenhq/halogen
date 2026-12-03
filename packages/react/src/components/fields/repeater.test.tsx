@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { itemStore } from '@/components/fields/repeater';
 import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore, type FormStore } from '@/lib/form-store';
+import type { Translator } from '@/lib/i18n';
 import type { AnyComponent, ResourceRecord } from '@/types';
 
 afterEach(cleanup);
@@ -110,6 +112,55 @@ describe('RepeaterField', () => {
     it('names an item by its position while its label field is empty', () => {
         renderForm({ members: [{ ...grace, name: '' }] });
         expect(screen.getByRole('group', { name: 'Item 1' })).toBeDefined();
+    });
+
+    it("shows an entry's value from its item", () => {
+        renderForm(
+            { members: [{ ...ada, joined: '2026' }] },
+            {},
+            {
+                ...repeater,
+                children: [...repeater.children, { component: 'TextEntry', name: 'joined', label: 'Joined' }],
+            },
+        );
+        expect(screen.getByRole('group', { name: 'Joined' }).textContent).toContain('2026');
+    });
+
+    it("derives an item's value from another of its fields, until the user edits it", () => {
+        const store = renderForm(
+            undefined,
+            {},
+            {
+                ...repeater,
+                children: [
+                    { component: 'TextInput', name: 'name', label: 'Name', required: true },
+                    {
+                        component: 'TextInput',
+                        name: 'handle',
+                        label: 'Handle',
+                        required: true,
+                        deriveFrom: { field: 'name', using: 'slug' },
+                    },
+                ],
+            },
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Add to Members' }));
+        const name = document.getElementById('members.0.name') as HTMLInputElement;
+        fireEvent.change(name, { target: { value: 'Ada Lovelace' } });
+        expect(store.current.values.members).toEqual([{ name: 'Ada Lovelace', handle: 'ada-lovelace' }]);
+        fireEvent.change(document.getElementById('members.0.handle')!, { target: { value: 'ada' } });
+        fireEvent.change(name, { target: { value: 'Ada King' } });
+        expect(store.current.values.members).toEqual([{ name: 'Ada King', handle: 'ada' }]);
+    });
+
+    it("validates an item's fields under their paths", () => {
+        const validate = vi.fn();
+        const parent = { operation: 'create', errors: {}, validate } as unknown as FormStore;
+        const t = ((key: string) => key) as Translator;
+        const item = itemStore(parent, repeater.children as AnyComponent[], 'members.1', ada, false, t, () => {});
+        const onValid = () => {};
+        item.validate?.(['name', 'email'], onValid);
+        expect(validate).toHaveBeenCalledWith(['members.1.name', 'members.1.email'], onValid);
     });
 
     it('locks its items on the View page', () => {
