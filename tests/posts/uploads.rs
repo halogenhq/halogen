@@ -530,3 +530,28 @@ async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> 
     assert_eq!(waiting_uploads(&local).await?.len(), 3);
     Ok(())
 }
+
+#[laravel::test]
+async fn a_cover_that_no_save_took_leaves_the_disk_after_a_day(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let author = staff(Role::Author).await?;
+    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64))
+        .await
+        .assert_ok();
+
+    // Uploading leaves the waiting covers alone: only the schedule's prune deletes them.
+    app.command("halogen:prune").await.assert_successful();
+    assert_eq!(
+        waiting_uploads(&local).await?.len(),
+        1,
+        "a cover waits a day for its save"
+    );
+
+    app.travel(25.hours());
+    app.command("halogen:prune")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Deleted 1 stale files.");
+    assert!(waiting_uploads(&local).await?.is_empty());
+    Ok(())
+}
