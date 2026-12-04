@@ -108,7 +108,11 @@ pub async fn grow(rows: u64, engine: &str) -> laravel::Result<()> {
     // The planner's statistics, as a database that grew over time has them, so that a run doesn't measure the plans
     // it picks for tables it hasn't sampled yet.
     match engine {
-        "mysql" | "mariadb" => db::query!("ANALYZE TABLE subscribers, posts, comments").statement().await?,
+        "mysql" | "mariadb" => {
+            db::query!("ANALYZE TABLE subscribers, posts, comments")
+                .statement()
+                .await?
+        }
         _ => db::query!("ANALYZE").statement().await?,
     };
     Ok(())
