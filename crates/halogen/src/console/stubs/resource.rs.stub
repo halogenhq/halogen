@@ -9,4 +9,4 @@ impl {{ resource }} {
     fn table(table: Table<{{ model }}>) -> Table<{{ model }}> {
         {{ table }}
     }
-}
+{{ managers }}}

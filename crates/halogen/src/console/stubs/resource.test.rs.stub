@@ -1,0 +1,17 @@
+//! `{{ resource }}` lists, creates, edits and deletes {{ words }}, and keeps what a user sees of its
+//! form and table in `tests/snapshots/{{ slug }}.user.json`.
+
+{{ uses }}
+
+#[laravel::test]
+async fn {{ records }}_pass_the_smoke_test(app: Application) -> laravel::Result<()> {
+    let user = {{ user }}::factory().create().await?;
+    // The users whom the policy denies, such as `[&viewer]`, once it denies anyone.
+    assert_resource_smoke::<{{ resource }}>(&app, &user, [], async || {{ model }}::factory().create().await).await
+}
+
+#[laravel::test]
+async fn {{ records }}_keep_their_schema(_app: Application) -> laravel::Result<()> {
+    let user = {{ user }}::factory().create().await?;
+    assert_schema_snapshot::<{{ resource }}>(&user, "user").await
+}
