@@ -6,7 +6,10 @@ use laravel::time::{Dates, ToSpan, today};
 
 use super::at;
 use super::staff::member;
-use crate::models::{Category, Comment, CommentStatus, Post, Role, Stage, Tag, User, Visibility};
+use crate::admin::plugins::redirects::RedirectsConfig;
+use crate::models::{
+    Category, Comment, CommentStatus, Post, Redirect, RedirectStatus, Role, Stage, Tag, User, Visibility,
+};
 
 /// The sections, parents first: name, parent and accent.
 const CATEGORIES: [(&str, Option<&str>, &str); 7] = [
@@ -165,7 +168,8 @@ const SPAM: [&str; 2] = [
 ];
 
 /// The newsroom: the sections, their editors' beats, the tags, 60 posts across the writers (30 of
-/// them published, some with licensed covers) and 150 comments in the moderation queue.
+/// them published, some with licensed covers), 150 comments in the moderation queue and the old
+/// links that the Redirects plugin keeps.
 #[seeder]
 pub async fn newsroom() -> laravel::Result<()> {
     super::staff().await?;
@@ -222,6 +226,25 @@ pub async fn newsroom() -> laravel::Result<()> {
     }
 
     Comment::insert((0..150).map(|index| comment(index, &published))).await?;
+
+    // Three published posts were retitled once they ran, and the website's feed moved.
+    let config = laravel::config();
+    let post_path = &config.section::<RedirectsConfig>().post_path;
+    for post in published.iter().take(3) {
+        let to = format!("{post_path}{}", post.slug);
+        create!(Redirect {
+            post_id: post.id,
+            from_path: format!("{to}-first-look"),
+            to_path: to,
+        })
+        .await?;
+    }
+    create!(Redirect {
+        from_path: "/rss",
+        to_path: "/feed",
+        status: RedirectStatus::PermanentRedirect,
+    })
+    .await?;
 
     Ok(())
 }

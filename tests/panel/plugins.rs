@@ -1,0 +1,113 @@
+//! The panel's plugins: the Redirects plugin conforms to the plugin contract, and adds its render
+//! hook, its asset module and its Search Console link to the shell of the staff it shows to. Misuse
+//! that names the plugin fails at boot: the plugin added twice, and a slug of the panel's that the
+//! plugin takes, whose fixture is a resource of this test.
+
+use app::admin::panel;
+use app::admin::plugins::Redirects;
+use app::models::{Category, CategoryPolicy, Role, User};
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use crate::boot_check::boot_report;
+use crate::support::staff;
+
+#[test]
+fn the_redirects_plugin_conforms() {
+    assert_plugin_conforms(Redirects);
+}
+
+#[test]
+fn the_plugin_added_twice_fails_the_boot_naming_it() {
+    let report = boot_report(&panel().plugin(Redirects));
+    assert!(
+        report.contains("- the `redirects` plugin (Redirects) is added twice: add it once"),
+        "{report}"
+    );
+}
+
+/// Files categories under `redirects`, the Redirects plugin's slug.
+#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "redirects")]
+impl CategoryRedirectResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((
+            TextInput::new(Category::name).required(),
+            TextInput::new(Category::slug).required(),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((TextColumn::new(Category::name),))
+    }
+}
+
+#[test]
+fn a_slug_that_the_plugin_takes_fails_the_boot_naming_it() {
+    assert_eq!(
+        boot_report(&panel().resource(CategoryRedirectResource::new())),
+        "the panel at `/admin` can't boot:
+- CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `redirects`, so only the \
+         first would be reachable: give each its own"
+    );
+}
+
+#[laravel::test]
+async fn the_staff_read_the_redirects_notice_and_guests_get_none(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+
+    let dashboard = app.get("/admin").acting_as(&author).await;
+    let shell = dashboard.assert_halogen();
+    shell.equals(
+        "panel.renderHooks",
+        json!([{
+            "hook": "sidebarNavEnd",
+            "component": "RedirectsNotice",
+            "props": { "postPath": "/posts/" },
+        }]),
+    );
+    let modules = shell
+        .prop("panel.assetModules")
+        .expect("the panel loads its asset modules");
+    assert_eq!(modules, &json!(["/build/halogen-extensions.js", "/build/redirects.js"]));
+
+    // The sidebar's hooks are the staff's: the login page renders only the document's and the form's.
+    app.get("/admin/login")
+        .await
+        .assert_halogen()
+        .missing("panel.renderHooks");
+    Ok(())
+}
+
+/// The sidebar's item labelled `label` that `role` sees, if any.
+async fn sidebar_item(app: &Application, role: Role, label: &str) -> laravel::Result<Option<Value>> {
+    let user = staff(role).await?;
+    let dashboard = app.get("/admin").acting_as(&user).await;
+    let groups = dashboard
+        .assert_halogen()
+        .prop("panel.navigation")
+        .cloned()
+        .expect("the panel shares its navigation");
+    Ok(groups
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|group| group["items"].as_array().cloned().unwrap_or_default())
+        .find(|item| item["label"] == label))
+}
+
+#[laravel::test]
+async fn the_editors_find_lost_links_in_search_console(app: Application) -> laravel::Result<()> {
+    let console = sidebar_item(&app, Role::Editor, "Search Console")
+        .await?
+        .expect("editors find Search Console");
+    assert_eq!(console["url"], "https://search.google.com/search-console");
+    assert_eq!(console["icon"], "search-check");
+    assert!(
+        sidebar_item(&app, Role::Viewer, "Search Console").await?.is_none(),
+        "viewers keep no links"
+    );
+    Ok(())
+}
