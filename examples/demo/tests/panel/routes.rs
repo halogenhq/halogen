@@ -99,10 +99,43 @@ async fn the_versioned_entry_loads_hashed_chunks(app: Application) {
     let start = body.find("assets/app-").expect("app.js imports the hashed shell chunk");
     let chunk = &body[start..start + body[start..].find(".js").expect("a .js chunk") + 3];
 
+    // A chunk's name holds its content hash, so it is immutable at its plain URL, in the encoding that the
+    // browser prefers.
     app.get(format!("/vendor/halogen/{chunk}"))
+        .header("accept-encoding", "gzip, deflate, br")
         .await
         .assert_ok()
-        .assert_header_contains("content-type", "javascript");
+        .assert_header_contains("content-type", "javascript")
+        .assert_header_contains("cache-control", "immutable")
+        .assert_header("content-encoding", "br")
+        .assert_header_contains("vary", "accept-encoding");
+}
+
+#[laravel::test]
+async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
+    let login = app.get("/admin/login").header("accept-encoding", "gzip").await;
+    login.assert_ok().assert_header("content-encoding", "gzip");
+
+    let html = app.get("/admin/login").await.text();
+    let start = html.find("/vendor/halogen/app.css?id=").expect("a versioned app.css");
+    let stylesheet = &html[start..start + html[start..].find('"').expect("a closing quote")];
+    app.get(stylesheet)
+        .header("accept-encoding", "br")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "css")
+        .assert_header_contains("cache-control", "immutable")
+        .assert_header("content-encoding", "br");
+    // The stylesheet keeps its name, so only its hash makes it immutable.
+    app.get("/vendor/halogen/app.css")
+        .await
+        .assert_ok()
+        .assert_header("cache-control", "no-cache")
+        .assert_header_missing("content-encoding");
+    app.get("/vendor/halogen/assets/missing.js").await.assert_not_found();
+    app.get("/vendor/halogen/assets/..%2F..%2FCargo.toml")
+        .await
+        .assert_not_found();
 }
 
 #[laravel::test]

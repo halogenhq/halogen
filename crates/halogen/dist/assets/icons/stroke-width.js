@@ -1,1 +1,0 @@
-import{t as e}from"../icon-runtime.js";var t={name:`stroke-width`,size:24,node:[[`path`,{d:`M3.25 3h17.5`,key:`r8pwzv`}],[`rect`,{x:`3`,y:`7`,width:`18`,height:`4`,rx:`1`,key:`1hberx`}],[`rect`,{x:`3`,y:`15`,width:`18`,height:`6`,rx:`1`,key:`1epx01`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

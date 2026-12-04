@@ -64,14 +64,13 @@ function sonnerWithoutInjectedCss(): Plugin {
     };
 }
 
-// Lucide's `DynamicIcon` loads each icon as its own chunk through a map of every icon. Icon chunks are named after
-// the icon and preload nothing, which keeps the map small: `embed!` serves unversioned files with `no-cache` and an
-// ETag, so a hash in the name would buy no caching, and an icon needs only chunks the sidebar has already loaded.
+// Lucide's `DynamicIcon` loads each icon as its own chunk through a map of every icon, and an icon that the renderer
+// imports by name is a chunk of its own too, since the map imports it as well. Each icon chunk is named by its content
+// hash, which the panel serves `immutable`, so a browser fetches an icon once per release and never revalidates it.
 const iconModule = /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/;
 
-// The runtime that every icon chunk imports, with the React it needs. Its own unhashed chunk keeps the icon chunks
-// byte-identical across builds; importing it from the hashed shell chunk would rewrite all of them whenever app code
-// changes.
+// The runtime that every icon chunk imports, with the React it needs, in a chunk that changes only with Lucide, React
+// or Rolldown, so the icon chunks keep their hashes, and the browser its cached copies, when the panel's code changes.
 const lucideRuntime = /[\\/]lucide-react[\\/]dist[\\/]esm[\\/](createLucideIcon|Icon|context|shared[\\/])/;
 
 /** Whether a chunk is one icon, or the facade of an icon that another chunk also imports statically. */
@@ -89,6 +88,8 @@ export default defineConfig({
         outDir: '../../crates/halogen/dist',
         emptyOutDir: true,
         cssCodeSplit: false,
+        // An icon chunk needs only the icon runtime, which the sidebar has loaded, so the map of every icon lists no
+        // chunks to preload with it.
         modulePreload: { resolveDependencies: (file, deps) => (file.startsWith('assets/icons/') ? [] : deps) },
         rolldownOptions: {
             // Vite drops the exports of an application's entries, which the runtime entries exist for.
@@ -100,11 +101,7 @@ export default defineConfig({
             output: {
                 entryFileNames: (chunk) => (chunk.name === 'app' ? 'app.js' : '[name].js'),
                 chunkFileNames: (chunk) =>
-                    isIcon(chunk)
-                        ? 'assets/icons/[name].js'
-                        : chunk.name === 'icon-runtime'
-                          ? 'assets/icon-runtime.js'
-                          : 'assets/[name]-[hash].js',
+                    isIcon(chunk) ? 'assets/icons/[name]-[hash].js' : 'assets/[name]-[hash].js',
                 assetFileNames: (asset) =>
                     asset.names?.[0]?.endsWith('.css') ? 'app.css' : 'assets/[name]-[hash][extname]',
                 codeSplitting: {

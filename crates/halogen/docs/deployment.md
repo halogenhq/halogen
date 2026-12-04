@@ -4,6 +4,7 @@
 - [Before you deploy](#before-you-deploy)
 - [Building](#building)
 - [No asset step, nothing to cache](#no-asset-step-nothing-to-cache)
+- [Caching and compression](#caching-and-compression)
 - [The environment](#the-environment)
 - [Queue workers](#queue-workers)
 - [Uploads and files](#uploads-and-files)
@@ -26,7 +27,7 @@ A panel deploys with the application it is part of. Laravel for Rust's [deployme
 cargo build --release
 ```
 
-The release build includes the panel. The React bundle that renders it, its fonts and its icons are embedded in the `halogen` crate, which serves them from the binary under `/vendor/halogen/`, with a content hash in each URL for cache busting. The panel's views are embedded too, so the server needs nothing of Halogen's beside the binary.
+The release build includes the panel. The React bundle that renders it, its fonts and its icons are embedded in the `halogen` crate, which serves them from the binary under `/vendor/halogen/`. The panel's views are embedded too, so the server needs nothing of Halogen's beside the binary.
 
 When your application has [custom components or pages](plugins.md#asset-modules), their asset module is yours to build and serve from `public/`, like the rest of your frontend. A panel without them needs no Node, in development or in production.
 
@@ -34,12 +35,22 @@ When your application has [custom components or pages](plugins.md#asset-modules)
 
 A panel has no `vendor:publish`, no asset build and no cache command to run on deploy:
 
-- **Assets** come from the crate that your application compiles against, so the bundle always matches the server's schema, and `cargo update -p halogen` upgrades both at once. Don't copy the bundle into `public/vendor/halogen/`: Laravel for Rust serves a file there in place of the embedded one, which would pin an old bundle.
+- **Assets** come from the crate that your application compiles against, so the bundle always matches the server's schema, and `cargo update -p halogen` upgrades both at once. The panel serves the embedded bundle even when `public/vendor/halogen/` holds a copy, so a copy can't pin an old one.
 - **Resources, pages and widgets** are registered in Rust and compiled into the binary, so there is nothing to discover or index at run time. Each resource builds its form and table once, when the panel boots.
-- **Icons** are part of the bundle, loaded as the pages use them.
+- **Icons** are part of the bundle. Each loads the first time a page shows it, and the browser keeps it until a release changes it.
 - **Translations** are compiled in, from the JSON that `Panel::translations` takes.
 
 To deploy a new version, replace the binary and restart the server and the queue workers.
+
+## Caching and compression
+
+The panel sets the caching and the compression of what it serves, so a proxy or a CDN in front of it needs no rules of its own for the panel:
+
+- **The bundle's chunks and fonts** have a hash of their content in their names, so the browser keeps them for a year as `immutable` and never asks for them again: a reload of a page that the browser has seen makes no request for them. A new version of the bundle has new names, which the next page loads.
+- **The entry script, the stylesheet and the shared modules that the import map gives asset modules** keep their names. The pages link them with their content hash in the query string (`app.js?id=…`), which makes them `immutable` too, and a deploy that changes them reloads the pages that are open.
+- **Responses are compressed** with Brotli or gzip, as the browser accepts: the bundle, the pages and their Inertia visits. A body under 32 bytes, an image and an event stream go out as they are, and so does a CSV export, which the panel streams as it reads the rows.
+
+The panel compresses each response as it sends it, with [tower-http](https://docs.rs/tower-http)'s `CompressionLayer`, which the [middleware guide](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#tower-layers) describes. If your application adds the same layer to its global middleware for its own routes, the panel's responses arrive compressed once: the layer never compresses a response twice.
 
 ## The environment
 

@@ -24,7 +24,8 @@ fn register(&self, app: &mut Registrar) {
     let panel = self.with_plugins(Some(app.config()));                       // plugins, with their config sections
     app.discover(env!("CARGO_CRATE_NAME"));                                  // #[command] functions
     app.views().namespace("halogen", laravel::embed!("resources/views"));    // view "halogen::app"
-    app.routing().assets("halogen", ASSETS);                                 // embed!("dist") at /vendor/halogen/*
+    app.routing().assets("halogen", ASSETS);                                 // embed!("dist"), for vendor_asset's ?id=
+    app.routing().routes(crate::routes::assets);                             // the bundle at /vendor/halogen/*
     app.instance(panel.clone());                                             // handlers take Inject<Panel<U>>
     app.instance(PanelFiles::of(&panel));                                    // the disks that `halogen:prune` cleans
     // … the database notifications' store; then, unless the panel fails its boot check, each plugin's
@@ -44,6 +45,7 @@ Under `web()`, the panel's routes would inherit the host's Inertia middleware, w
 
 ```rust
 MiddlewareGroup::new()
+    .with(compression())                    // tower-http's CompressionLayer through `layer`, without CSV
     .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE])) // the browser writes these in plain text
     .with(StartSession)                     // before Inertia, which reads the session
     .with(SetLocale(panel.clone()))         // after the session, which holds the user; before anything that shows text
@@ -80,7 +82,8 @@ Call `.without_ssr()` on every `inertia::render`: SSR belongs to the host. Flash
 ## Assets, views and the head
 
 - `embed!` reads files at compile time and skips dotfiles. With `APP_DEBUG` on, it reads them from disk while the directory exists, so `vite build --watch` needs no Rust rebuild. A missing directory is a compile error, which is one reason `dist/` is committed.
-- `vendor_asset(namespace, path)` appends `?id=<hash>`, so the URL may be cached indefinitely. A host file at `public/vendor/halogen/*` takes the place of the embedded one.
+- `vendor_asset(namespace, path)` appends `?id=<hash>`, and the framework's asset route sends a file `immutable` only at that hash. The bundle's chunks import each other by hashed names without it, so the panel serves `/vendor/halogen/*` through a route of its own (`routes::assets`, `http/handlers/assets.rs`), which beats the framework's asset route: every file of `assets/` is `immutable`, the others only at their `?id=`, and all of it is compressed. It keeps the namespace registered for `vendor_asset`, and reads `dist` from disk as `embed!` does. A host file at `public/vendor/halogen/*` doesn't replace the embedded one.
+- Wrap a tower layer as middleware with `laravel::http::layer`, as `compression()` (`http/middleware/mod.rs`) does with tower-http's `CompressionLayer`. Its predicate excludes `text/csv`, so a streamed export goes out as it comes.
 - The head is `Head::new().exact_title(brand).title_template("%s · Brand").robots([Robots::NoIndex, Robots::NoFollow])`, set with `RouteGroup::with_head`.
 
 ## Requests, validation and auth

@@ -31,6 +31,10 @@ ts-rs = { version = "12.0.1", features = ["serde-json-impl"] }
 rust_xlsxwriter = "0.105.0"
 # Logs the security events, as laravel-rust's logging reads `tracing`'s macros.
 tracing = "0.1.44"
+# Compresses the panel's responses and its bundle through `laravel::http::layer`, on laravel-rust's version.
+tower-http = { version = "0.7", default-features = false, features = ["compression-br", "compression-gzip"] }
+# Types the bundle's files by their extensions, as laravel-rust's asset route does.
+mime_guess = "2"
 
 [dev-dependencies]
 trybuild = "1"
