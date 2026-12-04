@@ -138,7 +138,7 @@ A fixture corpus per schema version is generated from the real builders, frozen 
 
 ### D32: Plugins are typed and checked at boot
 
-`halogen::Plugin<U>` has `const ID`, `type Config: laravel::config::Section`, `const SCHEMA` and `register(&self, panel, &config)`. Boot fails, naming the plugin, on a schema version mismatch, a duplicate ID, a slug collision or a component with no renderer. `halogen::testing::assert_plugin_conforms::<P>()` checks a plugin in CI. A plugin that fails fast at boot, with a named error, makes D2's open component model safe to depend on across versions.
+`halogen::Plugin<U>` has `const ID`, `type Config`, `const SCHEMA` and `register(&self, panel, &config)`. `Config` is a struct that derives `laravel::config::Section`; laravel-rust 0.1.x has no `Section` trait to bound it by (U21), so the bound is `Default + Send + Sync + 'static`. Boot fails, naming the plugin, on a schema version mismatch, a duplicate ID, a slug collision, an unset config section or a component with no renderer. `halogen::testing::assert_plugin_conforms(plugin)` checks a plugin in CI. A plugin that fails fast at boot, with a named error, makes D2's open component model safe to depend on across versions.
 
 ## Security
 

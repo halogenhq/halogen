@@ -1,6 +1,6 @@
 # P18: Plugin API and schema v1 freeze
 
-- **Status:** todo
+- **Status:** review
 - **Effort:** about 7 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P18); `docs/research/rust-first-differentiators-2026-12-02.md` (typed plugins, corpus, frozen contract)
 
@@ -12,9 +12,9 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T18.1 | **Typed plugin API (D32).** See the notes below. | `crates/halogen/src/plugin.rs` (new), `crates/halogen/src/render_hook.rs` (new), `crates/halogen/src/panel.rs`, `crates/halogen/src/testing/plugin.rs` (new), `packages/react/src/components/render-hook.tsx` (new) | todo |
-| T18.2 | **Schema corpus and the N-1 gate (D31).** See the notes below. | `crates/halogen-schema/fixtures/components/**`, `crates/halogen-schema/src/corpus.rs` (new, test-only), `packages/react/src/corpus.test.tsx` (new) | todo |
-| T18.3 | **Schema v1 freeze and deprecation policy.**<br>- Schema version 1 is declared and frozen. The frozen contract includes the T22.5 write events and the reserved `live`, `queued`, `keyBindings`, `version` and `conflict` keys (R2.1).<br>- The renderer accepts schema N-1, as T18.2 proves.<br>- Renames go through `#[deprecated(since, note)]` aliases for one minor, and each minor gets an `UPGRADE.md` section. | `crates/halogen-schema/src/lib.rs`, `UPGRADE.md` (new), `docs/version-support-policy.md` | todo |
+| T18.1 | **Typed plugin API (D32).** See the notes below. | `crates/halogen/src/plugin.rs` (new), `crates/halogen/src/render_hook.rs` (new), `crates/halogen/src/panel.rs`, `crates/halogen/src/testing/plugin.rs` (new), `packages/react/src/components/render-hook.tsx` (new) | done |
+| T18.2 | **Schema corpus and the N-1 gate (D31).** See the notes below. | `crates/halogen-schema/fixtures/components/**`, `crates/halogen-schema/src/corpus.rs` (new, test-only), `packages/react/src/corpus.test.tsx` (new) | done |
+| T18.3 | **Schema v1 freeze and deprecation policy.**<br>- Schema version 1 is declared and frozen. The frozen contract includes the T22.5 write events and the reserved `live`, `queued`, `keyBindings`, `version` and `conflict` keys (R2.1).<br>- The renderer accepts schema N-1, as T18.2 proves.<br>- Renames go through `#[deprecated(since, note)]` aliases for one minor, and each minor gets an `UPGRADE.md` section. | `crates/halogen-schema/src/lib.rs`, `UPGRADE.md` (new), `docs/version-support-policy.md` | done |
 
 **T18.1 notes**
 - **The trait:**
@@ -39,10 +39,12 @@
   The errors join T36.4's single boot report.
 - **Conformance:** `halogen::testing::assert_plugin_conforms::<P>()` boots the plugin in a test panel and checks its schema against the corpus rules.
 - **As built:**
-  - `laravel::config::Section` is a struct and a derive in laravel-rust 0.1.x, not a trait, so `type Config: Default + Send + Sync + 'static`: a struct that derives `Section`, which derives `Default`. The panel registers its plugins in its provider's `register`, once the configuration is final, and reads each section from it; a section that isn't set fails the boot. `assert_panel_boots` and `assert_plugin_conforms` register plugins with their default sections.
+  - `laravel::config::Section` is a struct and a derive in laravel-rust 0.1.x, not a trait (U21), so `type Config: Default + Send + Sync + 'static`: a struct that derives `Section`, which derives `Default`. D32 records the bound as built. The panel registers its plugins in its provider's `register`, once the configuration is final, and reads each section from it; a section that isn't set fails the boot. `assert_panel_boots` and `assert_plugin_conforms` register plugins with their default sections.
   - `assert_plugin_conforms(plugin)` takes the plugin's value, so that the user type is inferred from its one `Plugin<U>` impl and a plugin may carry state.
   - A render hook renders a component of an asset module, typed by `HookComponent` (`COMPONENT` and `Props: Serialize + TS`), as `CustomField` types a field: the SPA renders no server HTML. The hooks travel in the shared `panel.renderHooks`; guests get only `HeadEnd`, `BodyEnd` and the login form's.
   - `Panel::asset_module` takes `impl Into<AssetModule>`: a URL alone, or `AssetModule::new(url).components([..]).pages([..])`, whose manifest the boot checks for a plugin's components.
+  - The renderer check covers every component that a plugin renders: the custom fields, columns and entries of its resources and pages, the custom widgets of its dashboard and of its resources' header and footer, its custom pages and its render hooks. The host's own modules keep an empty manifest, so the host's custom components are unchecked (Backlog).
+  - The demo's Redirects plugin frees or replaces only the renamed post's own redirects: a new or renamed post whose link is another post's old link, or an editor's redirect, is refused, and an editor's redirect of the old link stays. Its paths hold a 255-character slug after the deploy's prefix, and an editor's old link is kept as Check a link reads one, by its path.
 
 **T18.2 notes**
 - **Fixtures:** a Rust test generates `crates/halogen-schema/fixtures/components/v{VERSION}/*.json` from the real builders, covering every built-in component, layout and action in each of its states. It extends the pattern of `crates/halogen-schema/fixtures/expr-cases.json`.
