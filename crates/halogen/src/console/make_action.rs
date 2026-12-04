@@ -251,8 +251,7 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
     {
         if krate.find(&format!("{factory}Factory")).is_none() {
             notes.push(Note::Warn(format!(
-                "{test} creates a {} with `{factory}::factory()`: give {factory} a factory before you run it.",
-                factory.snake().replace('_', " ")
+                "{test} creates its {factory} records with `{factory}::factory()`: give {factory} a factory before you run it."
             )));
         }
     }
@@ -486,7 +485,7 @@ mod tests {
         );
         assert!(
             notes.contains(&Note::Warn(
-                "tests/publish_action.rs creates a post with `Post::factory()`: give Post a factory before you run it."
+                "tests/publish_action.rs creates its Post records with `Post::factory()`: give Post a factory before you run it."
                     .into()
             ))
         );
