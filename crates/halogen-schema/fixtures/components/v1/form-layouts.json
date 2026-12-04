@@ -1,0 +1,524 @@
+{
+    "description": "A form's Section, Grid, Group, Fieldset, Callout, Tabs and Tab, Wizard and Step, and an entry in a form.",
+    "cases": [
+        {
+            "name": "a section with a description, and one collapsed",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "Toggle",
+                                "default": false,
+                                "name": "published",
+                                "label": "Published",
+                                "required": false
+                            }
+                        ],
+                        "heading": "Publishing",
+                        "description": "When readers see the post."
+                    },
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "nullable": true,
+                                "name": "keywords",
+                                "label": "Keywords",
+                                "required": false
+                            }
+                        ],
+                        "heading": "Search",
+                        "collapsible": true,
+                        "collapsed": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "heading",
+                    "name": "Publishing"
+                },
+                {
+                    "text": "When readers see the post."
+                },
+                {
+                    "role": "switch",
+                    "name": "Published"
+                },
+                {
+                    "role": "button",
+                    "name": "Search"
+                }
+            ]
+        },
+        {
+            "name": "a grid and a group in their own columns",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Grid",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "title",
+                                "label": "Title"
+                            },
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "slug",
+                                "label": "Slug"
+                            },
+                            {
+                                "component": "TextInput",
+                                "nullable": true,
+                                "name": "keywords",
+                                "label": "Keywords",
+                                "required": false
+                            }
+                        ],
+                        "columns": {
+                            "sm": 3
+                        },
+                        "columnSpan": {
+                            "default": "full"
+                        }
+                    },
+                    {
+                        "component": "Group",
+                        "children": [
+                            {
+                                "component": "DateTimePicker",
+                                "visibleWhen": {
+                                    "op": "isTrue",
+                                    "field": "published"
+                                },
+                                "name": "published_at",
+                                "label": "Published at",
+                                "required": false
+                            },
+                            {
+                                "component": "DateTimePicker",
+                                "withoutTime": true,
+                                "name": "embargo_on",
+                                "label": "Embargo on",
+                                "required": false,
+                                "visibleWhen": {
+                                    "op": "isTrue",
+                                    "field": "published"
+                                }
+                            }
+                        ],
+                        "columns": {
+                            "sm": 2
+                        },
+                        "visibleWhen": {
+                            "op": "isTrue",
+                            "field": "published"
+                        }
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                }
+            ]
+        },
+        {
+            "name": "a fieldset, and one without its border",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Fieldset",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "type": "email",
+                                "name": "email",
+                                "label": "Email",
+                                "required": false
+                            },
+                            {
+                                "component": "TextInput",
+                                "inputMode": "tel",
+                                "name": "phone",
+                                "label": "Phone",
+                                "required": false,
+                                "nullable": true
+                            }
+                        ],
+                        "label": "Contact",
+                        "columns": {
+                            "sm": 2
+                        }
+                    },
+                    {
+                        "component": "Fieldset",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "name",
+                                "label": "Name"
+                            }
+                        ],
+                        "label": "Profile",
+                        "columns": {
+                            "sm": 2
+                        },
+                        "contained": false
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "Contact"
+                },
+                {
+                    "role": "group",
+                    "name": "Profile"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Email"
+                }
+            ]
+        },
+        {
+            "name": "callouts of each status, with a color and an icon of their own",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Callout",
+                        "status": "warning",
+                        "heading": "Embargoed",
+                        "description": "Don't share it before Monday."
+                    },
+                    {
+                        "component": "Callout",
+                        "status": "success",
+                        "heading": "Published"
+                    },
+                    {
+                        "component": "Callout",
+                        "status": "danger",
+                        "heading": "Rejected"
+                    },
+                    {
+                        "component": "Callout",
+                        "status": "info",
+                        "heading": "Syndicated",
+                        "description": "Edit it at the source."
+                    },
+                    {
+                        "component": "Callout",
+                        "visibleWhen": {
+                            "op": "isTrue",
+                            "field": "sponsored"
+                        },
+                        "heading": "Sponsored",
+                        "icon": "megaphone",
+                        "color": "primary"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "text": "Embargoed"
+                },
+                {
+                    "text": "Don't share it before Monday."
+                },
+                {
+                    "text": "Published"
+                },
+                {
+                    "text": "Rejected"
+                },
+                {
+                    "text": "Syndicated"
+                }
+            ]
+        },
+        {
+            "name": "tabs with icons, and vertical tabs",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Tabs",
+                        "children": [
+                            {
+                                "component": "Tab",
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "title",
+                                        "label": "Title"
+                                    }
+                                ],
+                                "key": "content",
+                                "label": "Content",
+                                "icon": "file-text"
+                            },
+                            {
+                                "component": "Tab",
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "nullable": true,
+                                        "name": "keywords",
+                                        "label": "Keywords",
+                                        "required": false
+                                    }
+                                ],
+                                "key": "search",
+                                "label": "Search"
+                            }
+                        ]
+                    },
+                    {
+                        "component": "Tabs",
+                        "children": [
+                            {
+                                "component": "Tab",
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "inputMode": "decimal",
+                                        "name": "fee",
+                                        "label": "Fee",
+                                        "required": false,
+                                        "type": "number",
+                                        "nullable": true
+                                    }
+                                ],
+                                "key": "money",
+                                "label": "Money"
+                            }
+                        ],
+                        "vertical": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "tab",
+                    "name": "Content"
+                },
+                {
+                    "role": "tab",
+                    "name": "Search"
+                },
+                {
+                    "role": "tab",
+                    "name": "Money"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                }
+            ]
+        },
+        {
+            "name": "tabs that mark the fields of a failed save",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Tabs",
+                        "children": [
+                            {
+                                "component": "Tab",
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "title",
+                                        "label": "Title"
+                                    }
+                                ],
+                                "key": "content",
+                                "label": "Content"
+                            },
+                            {
+                                "component": "Tab",
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "nullable": true,
+                                        "name": "keywords",
+                                        "label": "Keywords",
+                                        "required": false
+                                    }
+                                ],
+                                "key": "search",
+                                "label": "Search"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "title": "Rust in production",
+                "keywords": "rust"
+            },
+            "expect": [
+                {
+                    "role": "tab",
+                    "name": "Content"
+                },
+                {
+                    "text": "The keywords may not be greater than 5 items."
+                }
+            ],
+            "props": {
+                "errors": {
+                    "keywords": "The keywords may not be greater than 5 items."
+                }
+            }
+        },
+        {
+            "name": "a wizard's steps with their descriptions and icons",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Wizard",
+                        "children": [
+                            {
+                                "component": "Step",
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": true,
+                                        "name": "title",
+                                        "label": "Title"
+                                    }
+                                ],
+                                "key": "draft",
+                                "label": "Draft",
+                                "description": "What the post says.",
+                                "icon": "pencil"
+                            },
+                            {
+                                "component": "Step",
+                                "children": [
+                                    {
+                                        "component": "Toggle",
+                                        "default": false,
+                                        "name": "published",
+                                        "label": "Published",
+                                        "required": false
+                                    }
+                                ],
+                                "key": "publish",
+                                "label": "Publish"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "text": "Draft"
+                },
+                {
+                    "text": "What the post says."
+                },
+                {
+                    "text": "Publish"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.wizard.next"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "entries in a form, on the edit page",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "format": "dateTime",
+                        "name": "created_at",
+                        "label": "Created"
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": false,
+                        "name": "title",
+                        "label": "Title"
+                    }
+                ]
+            },
+            "record": {
+                "created_at": "2026-10-30T12:00:00Z",
+                "title": "Rust in production"
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "text": "Created"
+                }
+            ]
+        }
+    ]
+}

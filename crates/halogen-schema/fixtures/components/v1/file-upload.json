@@ -1,0 +1,46 @@
+{
+    "description": "FileUpload.",
+    "cases": [
+        {
+            "name": "an image, and files that can be reordered",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "FileUpload",
+                        "maxSize": 2048,
+                        "name": "cover",
+                        "label": "Cover",
+                        "required": false,
+                        "image": true
+                    },
+                    {
+                        "component": "FileUpload",
+                        "acceptedFileTypes": [
+                            "image/png",
+                            "image/jpeg"
+                        ],
+                        "name": "gallery",
+                        "label": "Gallery",
+                        "required": false,
+                        "default": [],
+                        "multiple": true,
+                        "reorderable": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "text": "Cover"
+                },
+                {
+                    "text": "Gallery"
+                }
+            ]
+        }
+    ]
+}

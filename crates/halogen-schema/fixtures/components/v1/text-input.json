@@ -1,0 +1,466 @@
+{
+    "description": "TextInput in each of its types and states.",
+    "cases": [
+        {
+            "name": "a required input with its helper text, hint and placeholder",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "maxLength": 120,
+                        "name": "title",
+                        "label": "Title",
+                        "required": true,
+                        "placeholder": "A headline",
+                        "helperText": "Shown in lists and feeds.",
+                        "hint": "Keep it short",
+                        "hintIcon": "info",
+                        "autofocus": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "text": "Shown in lists and feeds."
+                },
+                {
+                    "text": "Keep it short"
+                }
+            ]
+        },
+        {
+            "name": "an email, a phone number and a URL",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "type": "email",
+                        "name": "email",
+                        "label": "Email",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "inputMode": "tel",
+                        "name": "phone",
+                        "label": "Phone",
+                        "required": false,
+                        "nullable": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "inputMode": "url",
+                        "name": "website",
+                        "label": "Website",
+                        "required": false,
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Email"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Phone"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Website"
+                }
+            ]
+        },
+        {
+            "name": "a password that can be revealed, and its confirmation",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "revealable": true,
+                        "name": "password",
+                        "label": "Password",
+                        "required": false,
+                        "requiredOn": [
+                            "create"
+                        ],
+                        "type": "password"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.password.show"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "a number with bounds, a step, a prefix and a suffix",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "suffix": "USD",
+                        "name": "fee",
+                        "label": "Fee",
+                        "required": false,
+                        "type": "number",
+                        "nullable": true,
+                        "inputMode": "decimal",
+                        "minValue": 0.0,
+                        "maxValue": 10000.0,
+                        "step": 0.5,
+                        "prefix": "$"
+                    },
+                    {
+                        "component": "TextInput",
+                        "suffix": "min",
+                        "name": "reading_time",
+                        "label": "Reading time",
+                        "required": false,
+                        "type": "number",
+                        "nullable": true,
+                        "inputMode": "numeric",
+                        "minValue": 1
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "spinbutton",
+                    "name": "Fee"
+                },
+                {
+                    "role": "spinbutton",
+                    "name": "Reading time"
+                },
+                {
+                    "text": "$"
+                },
+                {
+                    "text": "USD"
+                }
+            ]
+        },
+        {
+            "name": "icons before and after the input",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "suffixIcon": "globe",
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": false,
+                        "prefixIcon": "link"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                }
+            ]
+        },
+        {
+            "name": "read-only, disabled and with a hidden label, on the edit page",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "readOnly": true,
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "disabledOn": [
+                            "edit"
+                        ],
+                        "name": "title",
+                        "label": "Title",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "excerpt",
+                        "label": "Excerpt",
+                        "required": false,
+                        "hiddenLabel": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false,
+                        "hiddenOn": [
+                            "edit"
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "slug": "rust-in-production",
+                "title": "Rust in production",
+                "excerpt": "A year of Rust."
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Excerpt"
+                }
+            ]
+        },
+        {
+            "name": "conditions on the form's values",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Toggle",
+                        "default": false,
+                        "name": "published",
+                        "label": "Published",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "requiredWhen": {
+                            "op": "eq",
+                            "field": "status",
+                            "value": "published"
+                        },
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": false,
+                        "visibleWhen": {
+                            "op": "isTrue",
+                            "field": "published"
+                        }
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false,
+                        "hiddenWhen": {
+                            "op": "isIn",
+                            "field": "status",
+                            "values": [
+                                "draft",
+                                "archived"
+                            ]
+                        }
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "excerpt",
+                        "label": "Excerpt",
+                        "required": false,
+                        "disabledWhen": {
+                            "op": "not",
+                            "expr": {
+                                "op": "filled",
+                                "field": "title"
+                            }
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "published": true,
+                "status": "published",
+                "slug": "hello",
+                "title": ""
+            },
+            "expect": [
+                {
+                    "role": "switch",
+                    "name": "Published"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Keywords"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Excerpt"
+                }
+            ]
+        },
+        {
+            "name": "column spans and starts in a responsive grid",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "md": 2,
+                    "xl": 3
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "columnSpan": {
+                            "default": "full"
+                        },
+                        "name": "title",
+                        "label": "Title",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "columnStart": {
+                            "xl": 2
+                        },
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": false,
+                        "columnSpan": {
+                            "sm": 2
+                        }
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                }
+            ]
+        },
+        {
+            "name": "on the View page, read-only",
+            "operation": "view",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "required": false,
+                        "name": "title",
+                        "label": "Title"
+                    }
+                ]
+            },
+            "record": {
+                "title": "Rust in production"
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                }
+            ]
+        },
+        {
+            "name": "a failed save's errors, on the edit page",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "helperText": "Shown in lists and feeds.",
+                        "name": "title",
+                        "label": "Title",
+                        "required": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": false,
+                        "name": "slug",
+                        "label": "Slug"
+                    }
+                ]
+            },
+            "record": {
+                "title": "",
+                "slug": "rust"
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                },
+                {
+                    "text": "The title field is required."
+                },
+                {
+                    "text": "The slug has already been taken."
+                }
+            ],
+            "props": {
+                "errors": {
+                    "title": "The title field is required.",
+                    "slug": "The slug has already been taken."
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,68 @@
+{
+    "description": "IconEntry.",
+    "cases": [
+        {
+            "name": "a yes or no icon, and icons and colors by value",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "IconEntry",
+                        "boolean": true,
+                        "name": "published",
+                        "label": "Published"
+                    },
+                    {
+                        "component": "IconEntry",
+                        "falseColor": "gray",
+                        "name": "featured",
+                        "label": "Featured",
+                        "boolean": true,
+                        "trueIcon": "star",
+                        "falseIcon": "star-off",
+                        "trueColor": "warning"
+                    },
+                    {
+                        "component": "IconEntry",
+                        "colors": [
+                            {
+                                "value": "published",
+                                "color": "success"
+                            }
+                        ],
+                        "name": "status",
+                        "label": "Status",
+                        "icons": [
+                            {
+                                "value": "draft",
+                                "icon": "pencil"
+                            },
+                            {
+                                "value": "published",
+                                "icon": "check"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "published": true,
+                "featured": false,
+                "status": "published"
+            },
+            "expect": [
+                {
+                    "text": "Published"
+                },
+                {
+                    "text": "Featured"
+                },
+                {
+                    "text": "Status"
+                }
+            ]
+        }
+    ]
+}

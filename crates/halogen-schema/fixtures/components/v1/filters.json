@@ -1,0 +1,240 @@
+{
+    "description": "TernaryFilter, SelectFilter, DateFilter and QueryFilter.",
+    "cases": [
+        {
+            "name": "ternary, select, date and query filters above the table",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [
+                        {
+                            "component": "TernaryFilter",
+                            "name": "published",
+                            "label": "Published",
+                            "placeholder": "Any",
+                            "trueLabel": "Published",
+                            "falseLabel": "Drafts"
+                        },
+                        {
+                            "component": "SelectFilter",
+                            "name": "status",
+                            "label": "Status",
+                            "options": {
+                                "draft": "Draft",
+                                "published": "Published"
+                            },
+                            "multiple": true,
+                            "default": "draft"
+                        },
+                        {
+                            "component": "DateFilter",
+                            "name": "published_at",
+                            "label": "Published at"
+                        },
+                        {
+                            "component": "QueryFilter",
+                            "name": "long_reads",
+                            "label": "Long reads",
+                            "toggle": true
+                        }
+                    ],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "aboveContent"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Published"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Status"
+                },
+                {
+                    "role": "group",
+                    "name": "Published at"
+                },
+                {
+                    "role": "switch",
+                    "name": "Long reads"
+                }
+            ]
+        },
+        {
+            "name": "a relationship filter with an empty option, in a dropdown",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [
+                        {
+                            "component": "SelectFilter",
+                            "name": "author",
+                            "label": "Author",
+                            "relationship": {
+                                "name": "author",
+                                "titleAttribute": "name"
+                            },
+                            "searchable": true,
+                            "preload": true,
+                            "emptyOption": true,
+                            "emptyOptionLabel": "Nobody"
+                        },
+                        {
+                            "component": "TernaryFilter",
+                            "name": "featured",
+                            "label": "Featured",
+                            "default": "1"
+                        }
+                    ],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.filters.label"
+                    }
+                }
+            ]
+        }
+    ]
+}

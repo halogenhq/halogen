@@ -1,0 +1,45 @@
+{
+    "description": "Textarea.",
+    "cases": [
+        {
+            "name": "a textarea with its rows, one that grows, and a default",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Textarea",
+                        "rows": 3,
+                        "name": "excerpt",
+                        "label": "Excerpt",
+                        "required": false,
+                        "nullable": true,
+                        "maxLength": 300
+                    },
+                    {
+                        "component": "Textarea",
+                        "autosize": true,
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false,
+                        "default": "rust, ops",
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Excerpt"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Keywords"
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,41 @@
+{
+    "description": "KeyValueEntry.",
+    "cases": [
+        {
+            "name": "pairs with their labels",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "KeyValueEntry",
+                        "valueLabel": "Link",
+                        "name": "sources",
+                        "label": "Sources",
+                        "keyLabel": "Outlet"
+                    }
+                ]
+            },
+            "record": {
+                "sources": {
+                    "Rust blog": "https://blog.rust-lang.org"
+                }
+            },
+            "expect": [
+                {
+                    "text": "Outlet"
+                },
+                {
+                    "text": "Link"
+                },
+                {
+                    "text": "Rust blog"
+                },
+                {
+                    "text": "https://blog.rust-lang.org"
+                }
+            ]
+        }
+    ]
+}

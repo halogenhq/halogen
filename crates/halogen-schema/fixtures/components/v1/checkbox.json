@@ -1,0 +1,53 @@
+{
+    "description": "Checkbox.",
+    "cases": [
+        {
+            "name": "a checked checkbox, and one that must be accepted",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Checkbox",
+                        "default": true,
+                        "name": "published",
+                        "label": "Published",
+                        "required": false
+                    },
+                    {
+                        "component": "Checkbox",
+                        "accepted": true,
+                        "name": "sponsored",
+                        "label": "I disclose the sponsor",
+                        "required": false,
+                        "default": false
+                    },
+                    {
+                        "component": "Checkbox",
+                        "default": false,
+                        "name": "featured",
+                        "label": "Leave it off the front page",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "checkbox",
+                    "name": "Published"
+                },
+                {
+                    "role": "checkbox",
+                    "name": "I disclose the sponsor"
+                },
+                {
+                    "role": "checkbox",
+                    "name": "Leave it off the front page"
+                }
+            ]
+        }
+    ]
+}

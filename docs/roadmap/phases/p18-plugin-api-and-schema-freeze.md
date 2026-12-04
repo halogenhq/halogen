@@ -44,6 +44,12 @@
 - **Vitest** renders each fixture through `FormRenderer`, `DataTable` and the entries, in the T36.2 job. A render fails on any `UnknownComponent`, any console error or any axe violation.
 - **Frozen corpus:** once v1 ships, `v1/` is frozen, and every later renderer must still render it.
 - **Proptest:** cases for `Expr` are appended to `fixtures/expr-cases.json`.
+- **As built:**
+  - `crates/halogen/tests/corpus.rs` builds over the stand-in models of `tests/ui/support`, since `halogen` builds without a database driver. Each case carries the page's props beside the schema (records, entry URLs, option labels, a failed save's errors) and what the page must show, as Testing Library queries. A name in the panel's own words is its message key, which hosts translate by that key, so the frozen corpus holds no renderer wording.
+  - `fixtures/components/v1.sha256` freezes v1. A feature added within v1 adds its cases in a new file, with its checksum. The generator compares JSON values, so a change of key order isn't a change.
+  - `halogen-schema`'s `corpus.rs` also checks that the current corpus deserializes into the schema types and covers every `BuiltinComponent`, `BuiltinColumn` and `BuiltinActionName`. The 64 proptest cases come from a seeded runner, and the TypeScript evaluator agrees with all of them.
+  - The corpus found a list cell with an empty list rendering an empty row link (axe `link-name`): a cell now shows an empty list as missing.
+  - Widgets, which the Dashboard page renders, and host components, which an asset module registers, are outside the corpus.
 
 **Acceptance**
 - The demo's Redirects plugin, which keeps the old URLs of posts whose slug changed, adds a `Redirect` resource, a page, a navigation item in Administration and a render hook, and passes `assert_plugin_conforms`.

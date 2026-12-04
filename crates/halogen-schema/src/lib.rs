@@ -16,6 +16,8 @@ use ts_rs::TS;
 mod action;
 mod color;
 mod components;
+#[cfg(test)]
+mod corpus;
 mod expr;
 mod flash;
 mod icon;

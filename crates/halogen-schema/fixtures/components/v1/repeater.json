@@ -1,0 +1,126 @@
+{
+    "description": "Repeater.",
+    "cases": [
+        {
+            "name": "items with their own form, labelled by a field, that can be cloned and collapsed",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Repeater",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": true,
+                                "name": "name",
+                                "label": "Name"
+                            },
+                            {
+                                "component": "Select",
+                                "options": [
+                                    {
+                                        "value": "photo",
+                                        "label": "Photography"
+                                    },
+                                    {
+                                        "value": "edit",
+                                        "label": "Editing"
+                                    }
+                                ],
+                                "name": "role",
+                                "label": "Role",
+                                "required": false
+                            }
+                        ],
+                        "name": "credits",
+                        "label": "Credits",
+                        "required": false,
+                        "default": [],
+                        "columns": {
+                            "sm": 2
+                        },
+                        "minItems": 1,
+                        "maxItems": 5,
+                        "itemLabel": "name",
+                        "addActionLabel": "Add a credit",
+                        "cloneable": true,
+                        "collapsible": true
+                    }
+                ]
+            },
+            "record": {
+                "credits": [
+                    {
+                        "name": "Ada Lovelace",
+                        "role": "edit"
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Name"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Role"
+                },
+                {
+                    "role": "button",
+                    "name": "Add a credit"
+                }
+            ]
+        },
+        {
+            "name": "items that can't be added, deleted or reordered, collapsed",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Repeater",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "name",
+                                "label": "Name"
+                            }
+                        ],
+                        "name": "credits",
+                        "label": "Credits",
+                        "required": false,
+                        "default": [],
+                        "columns": {
+                            "sm": 1
+                        },
+                        "itemLabel": "name",
+                        "addable": false,
+                        "deletable": false,
+                        "reorderable": false,
+                        "collapsible": true,
+                        "collapsed": true
+                    }
+                ]
+            },
+            "record": {
+                "credits": [
+                    {
+                        "name": "Ada Lovelace",
+                        "role": "edit"
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "text": "Ada Lovelace"
+                }
+            ]
+        }
+    ]
+}

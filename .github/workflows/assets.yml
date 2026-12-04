@@ -29,6 +29,7 @@ jobs:
         working-directory: packages/react
       - run: npm run types:check
         working-directory: packages/react
+      # Vitest renders the schema corpus of every supported version (D31), which the rust job checks is frozen.
       - run: npm test
         working-directory: packages/react
       - run: npm run build

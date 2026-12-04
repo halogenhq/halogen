@@ -1,0 +1,97 @@
+{
+    "description": "MarkdownEditor.",
+    "cases": [
+        {
+            "name": "the full toolbar",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "MarkdownEditor",
+                        "toolbarButtons": [
+                            [
+                                "bold",
+                                "italic",
+                                "strike",
+                                "link"
+                            ],
+                            [
+                                "heading"
+                            ],
+                            [
+                                "blockquote",
+                                "codeBlock",
+                                "bulletList",
+                                "orderedList"
+                            ],
+                            [
+                                "table"
+                            ],
+                            [
+                                "undo",
+                                "redo"
+                            ]
+                        ],
+                        "name": "body",
+                        "label": "Body",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {
+                "body": "Great **post**."
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Body"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.bold"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "a toolbar of its own and a default",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "MarkdownEditor",
+                        "toolbarButtons": [
+                            [
+                                "bold"
+                            ]
+                        ],
+                        "name": "body",
+                        "label": "Body",
+                        "required": false,
+                        "default": "Thanks!"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Body"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.bold"
+                    }
+                }
+            ]
+        }
+    ]
+}

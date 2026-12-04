@@ -1,0 +1,94 @@
+{
+    "description": "ImageColumn.",
+    "cases": [
+        {
+            "name": "an image with its text alternative, and stacked decorative images",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "ImageColumn",
+                            "name": "cover",
+                            "label": "Cover",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alt": "Cover",
+                            "circular": true,
+                            "size": 40
+                        },
+                        {
+                            "component": "ImageColumn",
+                            "name": "gallery",
+                            "label": "Gallery",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "decorative": true,
+                            "stacked": true,
+                            "limit": 2
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "cover": "/storage/covers/rust.jpg",
+                    "gallery": [
+                        "/storage/a.jpg",
+                        "/storage/b.jpg",
+                        "/storage/c.jpg"
+                    ]
+                }
+            ],
+            "expect": [
+                {
+                    "role": "columnheader",
+                    "name": "Cover"
+                },
+                {
+                    "role": "img",
+                    "name": "Cover"
+                },
+                {
+                    "role": "columnheader",
+                    "name": "Gallery"
+                }
+            ]
+        }
+    ]
+}

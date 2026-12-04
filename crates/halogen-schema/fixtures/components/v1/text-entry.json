@@ -1,0 +1,283 @@
+{
+    "description": "TextEntry.",
+    "cases": [
+        {
+            "name": "text, a badge with colors and labels, a link and a copy button",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "copyable": true,
+                        "name": "title",
+                        "label": "Title",
+                        "shouldOpenUrlInNewTab": true
+                    },
+                    {
+                        "component": "TextEntry",
+                        "labels": [
+                            {
+                                "value": "published",
+                                "label": "Live"
+                            }
+                        ],
+                        "name": "status",
+                        "label": "Status",
+                        "badge": true,
+                        "colors": [
+                            {
+                                "value": "draft",
+                                "color": "gray"
+                            },
+                            {
+                                "value": "published",
+                                "color": "success"
+                            }
+                        ]
+                    },
+                    {
+                        "component": "TextEntry",
+                        "lineClamp": 2,
+                        "name": "excerpt",
+                        "label": "Excerpt",
+                        "helperText": "The first lines.",
+                        "tooltip": "As feeds show it",
+                        "limit": 80
+                    },
+                    {
+                        "component": "TextEntry",
+                        "placeholder": "None",
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "inlineLabel": true
+                    },
+                    {
+                        "component": "TextEntry",
+                        "icon": "link",
+                        "name": "slug",
+                        "label": "Slug",
+                        "hiddenLabel": true,
+                        "color": "primary"
+                    }
+                ]
+            },
+            "record": {
+                "title": "Rust in production",
+                "status": "published",
+                "excerpt": "What a year of Rust services taught us.",
+                "keywords": null,
+                "slug": "rust-in-production"
+            },
+            "expect": [
+                {
+                    "role": "link",
+                    "name": "Rust in production"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.copy",
+                        "replace": {
+                            "label": "Title"
+                        }
+                    }
+                },
+                {
+                    "text": "Live"
+                },
+                {
+                    "text": "The first lines."
+                },
+                {
+                    "text": "None"
+                },
+                {
+                    "text": "rust-in-production"
+                }
+            ],
+            "props": {
+                "entryUrls": {
+                    "title": "/blog/rust-in-production"
+                }
+            }
+        },
+        {
+            "name": "dates, numbers and money, with a prefix, a suffix and an alignment",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "format": "dateTime",
+                        "name": "published_at",
+                        "label": "Published at"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "format": "date",
+                        "name": "embargo_on",
+                        "label": "Embargo on"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "format": "since",
+                        "name": "created_at",
+                        "label": "Created at"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "format": "time",
+                        "name": "updated_at",
+                        "label": "Updated at"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "suffix": " min",
+                        "name": "reading_time",
+                        "label": "Reading time",
+                        "alignment": "end",
+                        "numeric": {
+                            "decimalPlaces": 0
+                        }
+                    },
+                    {
+                        "component": "TextEntry",
+                        "numeric": {
+                            "currency": "USD"
+                        },
+                        "name": "fee",
+                        "label": "Fee"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "prefix": "#",
+                        "name": "id",
+                        "label": "Id"
+                    }
+                ]
+            },
+            "record": {
+                "published_at": "2026-11-02T09:30:00Z",
+                "embargo_on": "2026-11-01",
+                "created_at": "2026-10-30T12:00:00Z",
+                "updated_at": "2026-11-03T16:45:00Z",
+                "reading_time": 7,
+                "fee": 1250.5,
+                "id": 1
+            },
+            "expect": [
+                {
+                    "text": "Published at"
+                },
+                {
+                    "text": "Embargo on"
+                },
+                {
+                    "text": "$1,250.50"
+                },
+                {
+                    "text": "#1"
+                }
+            ]
+        },
+        {
+            "name": "a list, a bulleted list and a list cut short",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "list": true,
+                        "name": "tags",
+                        "label": "Tags"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "bulleted": true,
+                        "name": "channels",
+                        "label": "Channels"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "limitList": 1,
+                        "name": "gallery",
+                        "label": "Gallery",
+                        "list": true
+                    }
+                ]
+            },
+            "record": {
+                "tags": [
+                    "rust",
+                    "ops"
+                ],
+                "channels": [
+                    "web",
+                    "newsletter"
+                ],
+                "gallery": [
+                    "/storage/a.jpg",
+                    "/storage/b.jpg"
+                ]
+            },
+            "expect": [
+                {
+                    "text": "rust"
+                },
+                {
+                    "text": "ops"
+                },
+                {
+                    "text": "web"
+                },
+                {
+                    "text": "newsletter"
+                }
+            ]
+        },
+        {
+            "name": "a related record's attribute and a computed state",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "label": "Author",
+                        "name": "author__name"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "numeric": {
+                            "decimalPlaces": 0
+                        },
+                        "name": "words",
+                        "label": "Words"
+                    }
+                ]
+            },
+            "record": {
+                "author__name": "Ada Lovelace",
+                "words": 1200
+            },
+            "expect": [
+                {
+                    "text": "Author"
+                },
+                {
+                    "text": "Ada Lovelace"
+                },
+                {
+                    "text": "Words"
+                }
+            ]
+        }
+    ]
+}
