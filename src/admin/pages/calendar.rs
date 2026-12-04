@@ -1,14 +1,15 @@
 use std::future::Future;
 
 use halogen::custom::CustomPage;
-use halogen::{Badge, HasLabel, Icon};
+use halogen::{Badge, HasLabel, Icon, ResourcePage};
 use laravel::auth::{Ability, Access};
+use laravel::time::tz::TimeZone;
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
 use serde::Serialize;
 
 use crate::admin::navigation::Desk;
-use crate::admin::resources::PostResource;
-use crate::models::{Meetup, Post, User};
+use crate::admin::resources::{MeetupResource, PostResource};
+use crate::models::{Meetup, MeetupPolicy, Post, PostPolicy, User};
 use crate::policies::AdminPolicy;
 
 /// What the `Calendar` page component receives as `props`, which `cargo test` exports to
@@ -23,6 +24,25 @@ use crate::policies::AdminPolicy;
 pub struct CalendarProps {
     /// The month shown, as `2026-12`.
     pub month: String,
+    /// The month's grid: whole weeks from Monday to Sunday, so the first and last start and end in
+    /// the months around it.
+    pub weeks: Vec<Vec<CalendarDay>>,
+}
+
+/// A day of the grid, with what happens on it in UTC, the calendar's zone.
+#[derive(Serialize, halogen::TS)]
+#[ts(
+    crate = "halogen::ts_rs",
+    export,
+    export_to = "../resources/js/halogen/calendar.gen.ts"
+)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarDay {
+    /// The day, as `2026-12-04`.
+    pub date: String,
+    /// Whether the day is in the month shown. The others have no events.
+    pub in_month: bool,
+    /// The posts published and the meetups held on the day, by time.
     pub events: Vec<CalendarEvent>,
 }
 
@@ -35,15 +55,29 @@ pub struct CalendarProps {
 )]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarEvent {
-    /// `post` or `meetup`.
-    pub kind: String,
+    pub kind: CalendarEventKind,
     pub title: String,
     /// When it happens, in RFC 3339.
     pub at: String,
+    /// The record's page that the user may open, or none.
+    pub url: Option<String>,
 }
 
-/// The month's published posts and meetups, which no schema page renders, on a page that the
-/// `Calendar` component of the demo's asset module renders inside the panel's layout.
+/// What a calendar event is.
+#[derive(Serialize, halogen::TS)]
+#[ts(
+    crate = "halogen::ts_rs",
+    export,
+    export_to = "../resources/js/halogen/calendar.gen.ts"
+)]
+#[serde(rename_all = "camelCase")]
+pub enum CalendarEventKind {
+    Post,
+    Meetup,
+}
+
+/// The month's published posts and meetups as a month grid, which no schema page renders, on a page
+/// that the `Calendar` component of the demo's asset module renders inside the panel's layout.
 pub struct CalendarPage;
 
 impl CustomPage for CalendarPage {
@@ -82,32 +116,87 @@ impl CustomPage for CalendarPage {
         let posts = PostResource::query(Post::query(), user)
             .filter(Post::published.eq(true))
             .filter(Post::published_at.ge(from) & Post::published_at.lt(to))
-            .order_by(Post::published_at.asc())
             .get()
             .await?;
         let meetups = Meetup::query()
             .filter(Meetup::starts_at.ge(from) & Meetup::starts_at.lt(to))
-            .order_by(Meetup::starts_at.asc())
             .get()
             .await?;
-        let posts = posts.into_iter().filter_map(|post| {
-            let at = post.published_at?;
-            Some(CalendarEvent {
-                kind: "post".to_owned(),
-                title: post.title,
-                at: at.to_string(),
-            })
-        });
-        let meetups = meetups.into_iter().map(|meetup| CalendarEvent {
-            kind: "meetup".to_owned(),
-            title: meetup.title,
-            at: meetup.starts_at.to_string(),
-        });
+
+        let mut events = Vec::new();
+        for post in posts {
+            let Some(at) = post.published_at else {
+                continue;
+            };
+            let url = post_url(user, &post)?;
+            events.push((at, event(CalendarEventKind::Post, post.title, at, url)));
+        }
+        for meetup in meetups {
+            let url = match MeetupPolicy::update(user, &meetup).allowed() {
+                true => Some(MeetupResource::url(ResourcePage::Edit(&meetup.id))?),
+                false => None,
+            };
+            events.push((
+                meetup.starts_at,
+                event(CalendarEventKind::Meetup, meetup.title, meetup.starts_at, url),
+            ));
+        }
+        events.sort_by_key(|(at, _)| *at);
+
         Ok(CalendarProps {
             month: first.format("%Y-%m"),
-            events: posts.chain(meetups).collect(),
+            weeks: weeks(first, events),
         })
     }
+}
+
+/// A post's View page, or for a contributor, who opens none, the edit page of their own post.
+fn post_url(user: &User, post: &Post) -> laravel::Result<Option<String>> {
+    if PostPolicy::view(user, post) {
+        return PostResource::url(ResourcePage::View(&post.id)).map(Some);
+    }
+    match PostPolicy::update(user, post).allowed() {
+        true => PostResource::url(ResourcePage::Edit(&post.id)).map(Some),
+        false => Ok(None),
+    }
+}
+
+fn event(kind: CalendarEventKind, title: String, at: Timestamp, url: Option<String>) -> CalendarEvent {
+    CalendarEvent {
+        kind,
+        title,
+        at: at.to_string(),
+        url,
+    }
+}
+
+/// The weeks from the Monday on or before the month's `first` day to the Sunday on or after its last,
+/// with each of `events`, in time order, on its day.
+fn weeks(first: civil::Date, events: Vec<(Timestamp, CalendarEvent)>) -> Vec<Vec<CalendarDay>> {
+    let last = first.last_of_month();
+    let monday = first.minus(i64::from(first.weekday().to_monday_zero_offset()).days());
+    let sunday = last.plus(i64::from(6 - last.weekday().to_monday_zero_offset()).days());
+    let mut events = events.into_iter().peekable();
+    let mut days = monday
+        .series(1.day())
+        .take_while(|day| *day <= sunday)
+        .map(|day| {
+            let mut on_day = Vec::new();
+            while let Some((_, event)) = events.next_if(|(at, _)| at.to_zoned_datetime(TimeZone::UTC).date() == day) {
+                on_day.push(event);
+            }
+            CalendarDay {
+                date: day.to_string(),
+                in_month: day.year() == first.year() && day.month() == first.month(),
+                events: on_day,
+            }
+        })
+        .peekable();
+    let mut weeks = Vec::new();
+    while days.peek().is_some() {
+        weeks.push(days.by_ref().take(7).collect());
+    }
+    weeks
 }
 
 fn start(day: civil::Date) -> laravel::Result<Timestamp> {

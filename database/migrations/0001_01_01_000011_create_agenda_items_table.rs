@@ -11,6 +11,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.integer("position").default(0);
             table.boolean("confirmed").default(false);
             table.timestamps();
+
+            // A meetup's programme, in its order.
+            table.index(["meetup_id", "position"]);
         })
         .await
 }

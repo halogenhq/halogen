@@ -15,6 +15,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("locale").length(5).default("en");
             table.string("api_token").nullable();
             table.timestamps();
+
+            // The Staff list's sort and its Verified filter.
+            table.index(["name"]);
+            table.index(["email_verified_at"]);
         })
         .await?;
 

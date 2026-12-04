@@ -45,10 +45,13 @@ pub fn panel() -> Panel<User> {
         .password_reset()
         .email_verification()
         .database_transactions()
+        // The magazine's four desks. Every desk folds away: each role works at one or two of them.
         // Most staff work at the first desks, so Administration starts collapsed.
         .navigation_groups([
-            NavigationGroup::new(Desk::Newsroom).icon(Icon::Newspaper),
-            NavigationGroup::new(Desk::Events).icon(Icon::CalendarDays),
+            NavigationGroup::new(Desk::Newsroom).icon(Icon::Newspaper).collapsible(),
+            NavigationGroup::new(Desk::Events)
+                .icon(Icon::CalendarDays)
+                .collapsible(),
             NavigationGroup::new(Desk::Audience).icon(Icon::Mail).collapsible(),
             NavigationGroup::new(Desk::Administration)
                 .icon(Icon::Settings)

@@ -31,6 +31,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.json("speakers").default("[]");
             table.timestamps();
 
+            // A venue's meetups, and the list's sorts and Upcoming filter.
+            table.index(["venue_id"]);
+            table.index(["title"]);
             table.index(["starts_at"]);
         })
         .await
