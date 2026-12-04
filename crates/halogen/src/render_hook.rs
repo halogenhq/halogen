@@ -1,12 +1,17 @@
 //! Render hooks: the places of the panel's layout where a component of an asset module renders, such
 //! as a notice at the end of the sidebar's navigation or a link below the login form.
 
+#[cfg(feature = "custom-components")]
 use laravel::auth::Authenticatable;
+#[cfg(feature = "custom-components")]
 use serde::Serialize;
+#[cfg(feature = "custom-components")]
 use ts_rs::TS;
 
+#[cfg(feature = "custom-components")]
+use crate::Panel;
+use crate::schema;
 pub use crate::schema::RenderHook;
-use crate::{Panel, schema};
 
 /// A component of an asset module that renders in a [`RenderHook`], by the name that the module
 /// registers it under with `registerHalogenComponent`. The component receives `Props` as `props`:
@@ -27,6 +32,7 @@ use crate::{Panel, schema};
 ///
 /// panel.render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, RedirectsNoticeProps { status: 301 })
 /// ```
+#[cfg(feature = "custom-components")]
 pub trait HookComponent: 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
@@ -35,6 +41,7 @@ pub trait HookComponent: 'static {
     type Props: Serialize + TS;
 }
 
+#[cfg(feature = "custom-components")]
 impl<U: Authenticatable + Serialize> Panel<U> {
     /// Renders the component `C` with `props` in `hook`, after the components that the hook already
     /// renders. Every page of the layout renders it, for every user that the hook shows to: the hooks
@@ -84,6 +91,7 @@ pub(crate) fn visible(hooks: &[schema::RenderHookComponent], is_member: bool) ->
 }
 
 /// The hook's name on the wire, such as `sidebarNavEnd`.
+#[cfg(feature = "custom-components")]
 fn hook_name(hook: RenderHook) -> String {
     serde_json::to_value(hook)
         .ok()
@@ -124,6 +132,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "custom-components")]
     fn a_hook_is_named_as_on_the_wire() {
         assert_eq!(hook_name(RenderHook::SidebarNavEnd), "sidebarNavEnd");
     }

@@ -115,26 +115,45 @@ use serde::{Deserialize, Serialize};
 
 /// Where a post is in the editorial workflow, before it's published.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasColor,
+    halogen::HasIcon,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Stage {
+    #[color(Gray)]
+    #[icon(Lightbulb)]
     Pitch,
+    #[color(Gray)]
+    #[icon(PencilLine)]
     Draft,
+    #[color(Warning)]
+    #[icon(ScanEye)]
     InReview,
     #[label("Ready to publish")]
+    #[color(Success)]
+    #[icon(CircleCheck)]
     Ready,
 }
 # fn main() {}
 ```
 
-`Stage::options()` gives the same pairs, for `ToggleButtons::options`, a column's `labels` or a filter's `options`. On a `bool` column, `boolean()` offers "Yes" and "No". `option_groups` puts options under headings, `disable_option_when` shows some without letting a user, or a write, choose them, and on a list column `multiple()` chooses several, bounded by `min_items` and `max_items`. A write that sends a multiple select, a checkbox list or a tags input more than 500 values is a `422` on the field before any value is read; `max_items_for_processing` changes that cap and `without_max_items_for_processing()` lifts it. A meetup's form chooses its kind, level and languages:
+`Stage::options()` gives the same pairs, for `ToggleButtons::options`, a column's `labels` or a filter's `options`. `#[derive(halogen::HasColor)]`, `HasIcon` and `HasDescription` give each variant a `halogen::Color`, a `halogen::Icon` and a description, from its `#[color(..)]`, `#[icon(..)]` and `#[description("..")]`: every variant names its color and its icon, and a variant without a description has none. `Stage::colors()`, `Stage::icons()` and `Visibility::descriptions()` give them in the variants' order, for the `colors`, `icons` and `descriptions` of choices, badges and icons, so a post's stage looks the same on its form's buttons, in the list and on its View page. A builder takes the list rather than reading the enum's traits itself, since Rust has no specialization to tell an enum that derives them from one that doesn't. On a `bool` column, `boolean()` offers "Yes" and "No". `option_groups` puts options under headings, `disable_option_when` shows some without letting a user, or a write, choose them, and on a list column `multiple()` chooses several, bounded by `min_items` and `max_items`. A write that sends a multiple select, a checkbox list or a tags input more than 500 values is a `422` on the field before any value is read; `max_items_for_processing` changes that cap and `without_max_items_for_processing()` lifts it. A meetup's form chooses its kind, level and languages:
 
 ```rust
 # use app::*;
 use halogen::form::{CheckboxList, Form, Select, ToggleButtons};
 use halogen::table::{Table, TextColumn};
-use halogen::{Color, HasOptions, Icon};
+use halogen::{HasColor, HasIcon, HasOptions};
 
 use crate::models::{Level, Meetup, MeetupKind, MeetupPolicy};
 
@@ -146,12 +165,8 @@ impl MeetupResource {
         form.components((
             ToggleButtons::new(Meetup::kind)
                 .options(MeetupKind::options())
-                .icons([
-                    (MeetupKind::Talk, Icon::Presentation),
-                    (MeetupKind::Workshop, Icon::Hammer),
-                    (MeetupKind::Social, Icon::Coffee),
-                ])
-                .colors([(MeetupKind::Workshop, Color::Warning), (MeetupKind::Social, Color::Success)])
+                .icons(MeetupKind::icons())
+                .colors(MeetupKind::colors())
                 .default(MeetupKind::Talk)
                 .grouped(),
             // Masterclasses are by invitation: the form shows the level but can't choose it.

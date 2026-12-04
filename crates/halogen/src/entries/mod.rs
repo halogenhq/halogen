@@ -6,9 +6,9 @@ use std::any::TypeId;
 
 use serde_json::{Map, Value};
 
-use crate::BoxFuture;
 use crate::form::{OPERATIONS, hide_within};
 use crate::model_column::label_for;
+use crate::resource::BoxFuture;
 pub use crate::schema::Alignment;
 use crate::schema::{self, Breakpoints, ColumnSpan, Operation, Visibility};
 use crate::url::is_safe_url;
@@ -422,7 +422,7 @@ macro_rules! entry_component {
                 $crate::entries::EntryKind::state(self, record, attributes)
             }
 
-            fn resolve<'a>(&'a self, state: &'a mut ::serde_json::Value) -> $crate::BoxFuture<'a, ()> {
+            fn resolve<'a>(&'a self, state: &'a mut ::serde_json::Value) -> $crate::macro_support::BoxFuture<'a, ()> {
                 $crate::entries::EntryKind::resolve(self, state)
             }
 

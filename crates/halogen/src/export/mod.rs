@@ -15,6 +15,7 @@
 mod column;
 pub(crate) mod csv;
 mod queued;
+#[cfg(feature = "xlsx")]
 mod xlsx;
 
 use std::time::{Duration, Instant};
@@ -28,7 +29,7 @@ pub use column::{ExportColumn, Sheet};
 pub use queued::QueuedExport;
 pub(crate) use queued::{DIRECTORY, file_path, owner, work_directory};
 
-use crate::TableQuery;
+use crate::resource::TableQuery;
 use crate::table::Table;
 
 /// The most rows an export streams, unless [`ExportAction::max_rows`] sets another.
@@ -50,7 +51,9 @@ pub enum ExportFormat {
     Csv,
     /// An Excel workbook, whose cells hold text and numbers, never formulas, and whose rows go on over
     /// more sheets beyond what one holds. A workbook is a zip archive, which can't be sent as it is
-    /// written, so an XLSX export is always queued.
+    /// written, so an XLSX export is always queued. It needs the `xlsx` feature, which is on by
+    /// default.
+    #[cfg(feature = "xlsx")]
     Xlsx,
 }
 
@@ -59,6 +62,7 @@ impl ExportFormat {
     pub fn extension(self) -> &'static str {
         match self {
             Self::Csv => "csv",
+            #[cfg(feature = "xlsx")]
             Self::Xlsx => "xlsx",
         }
     }
@@ -67,7 +71,17 @@ impl ExportFormat {
     pub fn content_type(self) -> &'static str {
         match self {
             Self::Csv => "text/csv; charset=utf-8",
+            #[cfg(feature = "xlsx")]
             Self::Xlsx => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }
+    }
+
+    /// Whether the file can be sent as it is written, which a workbook can't.
+    fn is_streamed(self) -> bool {
+        match self {
+            Self::Csv => true,
+            #[cfg(feature = "xlsx")]
+            Self::Xlsx => false,
         }
     }
 }
@@ -170,7 +184,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
 
     /// Whether every export is queued: the action is [`queued`](Self::queued), or writes XLSX.
     pub fn is_queued(&self) -> bool {
-        self.is_queued || self.format == ExportFormat::Xlsx
+        self.is_queued || !self.format.is_streamed()
     }
 
     /// The columns that the export writes from `table`, the table that the user sees.
@@ -345,6 +359,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "xlsx")]
     fn a_queued_or_xlsx_export_is_queued_whatever_its_size() {
         let table = Table::<Post>::new();
         let queued = ExportAction::<Post>::new().queued();

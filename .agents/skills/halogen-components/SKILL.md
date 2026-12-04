@@ -29,6 +29,8 @@ A component is one feature across five layers: the Rust builder, the schema it e
 - **Validation:** a field contributes `laravel::validation::Rule`s for its column, and client hints (`required`, `maxLength`) in the schema. The server is the source of truth; the hints are UX only.
 - **Writing:** a field's input decodes through `FormValue` (`crates/halogen/src/form/input.rs`), which maps the column's type to the JSON it reads and encodes it back for `halogen::testing::FormData`. A column type without an impl fails to compile at the field.
 - **Labels can't be empty.** The panel's boot check rejects an empty label, naming the resource and the control (D37).
+- **Enum metadata comes from derives.** A builder that maps an enum's values, such as `colors`, `icons` or `descriptions`, takes a list of pairs; the host's enum gives it through `Stage::colors()`, `Stage::icons()` and `Visibility::descriptions()`, which `#[derive(HasColor, HasIcon, HasDescription)]` (`crates/halogen-macros/src/options.rs`, traits in `crates/halogen/src/options.rs`) provide. Rust has no specialization, so a builder never reads the traits itself.
+- **A heavy dependency goes behind a default-on cargo feature** of `crates/halogen/Cargo.toml`, as `xlsx`, `custom-components` and `generators` are, and CI's `--no-default-features` clippy keeps the crate building without it.
 - **No string-typed escape hatch** for what the type system can express, and no framework internals (`writing-laravel-rust-packages`).
 
 ## The schema
@@ -58,7 +60,9 @@ Shared `mod.rs` and panel files take appended lines only, so that parallel lanes
 
 ## Resources
 
-- A resource is an `impl` block under `#[halogen::resource(model = …, policy = …, record_title_attribute = …)]`, with `form`, `table` and optional functions such as `query`, `rules`, `infolist`, `record_actions` and `relation_managers` (`examples/demo/src/admin/resources/*.rs`). The macro, in `crates/halogen-macros/src/resource.rs`, generates the `halogen::Resource<U>` impl and the typed write path: one call of the model's setter per form column, so the model's hooks and events run.
+- A resource is an `impl` block under `#[halogen::resource(model = …, policy = …, record_title_attribute = …)]`, with `form`, `table` and optional functions such as `query`, `rules`, `infolist`, `record_actions` and `relation_managers` (`examples/demo/src/admin/resources/*.rs`). The panel adds it by type, `.resource::<PostResource>()`. The macro, in `crates/halogen-macros/src/resource.rs`, generates the `halogen::Resource<U>` impl and the typed write path: one call of the model's setter per form column, so the model's hooks and events run.
+- Generated code names what it needs from `::halogen::macro_support`, the documented module that exists for the macros alone. A type or function that only generated code calls goes there, never in the crate root or a builder module, so the API that hosts name stays small.
+- The macro also generates `doctor`, which reads the model's table with laravel-rust's `schema()` inspection for `halogen:doctor` (`crates/halogen/src/console/doctor.rs`). A feature that needs an index, a unique constraint or a column's nullability to work at scale gets its check there, so that the doctor flags a table that lacks it.
 - Every read and write checks the policy's `view_any`, `view`, `create`, `update` or `delete`, called as a `laravel::auth::Ability`, within the resource's `query` scope.
 - Sort, search and filter names come from the builders' whitelist, never from the request as is.
 - Records reach the browser projected to the route key, the title attribute and the table's columns or the form's fields, without password values (D11). `without_projection` opts out.

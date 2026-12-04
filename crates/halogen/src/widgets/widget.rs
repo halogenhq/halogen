@@ -11,6 +11,7 @@ use laravel::str::Str;
 use laravel::time::Span;
 use serde::Serialize;
 use serde_json::Value;
+#[cfg(feature = "custom-components")]
 use ts_rs::TS;
 
 use super::table::{self, TableDefaults};
@@ -18,9 +19,9 @@ use crate::action::Input;
 use crate::http::PanelUser;
 use crate::model_column::HasQuery;
 use crate::relation_manager::{ModelQuery, scoped_query};
-use crate::resource::{BoxAbility, BoxFuture};
+use crate::resource::{BoxAbility, BoxFuture, TableQuery};
 use crate::schema::{self, Breakpoints, ColumnSpan};
-use crate::{Panel, Resource, TableQuery};
+use crate::{Panel, Resource};
 
 /// A widget of the dashboard or of a resource's page: a stats overview, a chart, a table of a
 /// resource's records, or a component of the host's asset module, which its [`Content`](Self::Content)
@@ -130,15 +131,18 @@ pub(crate) mod sealed {
 ///     // ..
 /// }
 /// ```
+#[cfg(feature = "custom-components")]
 pub trait CustomWidget: Serialize + TS + Send + 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
 }
 
+#[cfg(feature = "custom-components")]
 impl<P: CustomWidget> sealed::Sealed for P {
     const CUSTOM: bool = true;
 }
 
+#[cfg(feature = "custom-components")]
 impl<P: CustomWidget> WidgetContent for P {
     const COMPONENT: &'static str = P::COMPONENT;
 

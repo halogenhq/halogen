@@ -327,12 +327,15 @@ mod tests {
         use laravel::str::{Ulid, Uuid};
 
         let uuid = "67e55044-10b1-426f-9247-bb680e5fe0c8";
-        assert_eq!(crate::decode_key::<Uuid>(&json!(uuid)), uuid.parse().ok());
+        assert_eq!(crate::resource::decode_key::<Uuid>(&json!(uuid)), uuid.parse().ok());
         let ulid = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
-        assert_eq!(crate::decode_key::<Ulid>(&json!(ulid)), ulid.parse().ok());
-        assert_eq!(crate::decode_key::<u64>(&json!("18446744073709551615")), Some(u64::MAX));
-        assert_eq!(crate::decode_key::<u64>(&json!(42)), Some(42));
-        assert_eq!(crate::decode_key::<Uuid>(&json!("4")), None);
+        assert_eq!(crate::resource::decode_key::<Ulid>(&json!(ulid)), ulid.parse().ok());
+        assert_eq!(
+            crate::resource::decode_key::<u64>(&json!("18446744073709551615")),
+            Some(u64::MAX)
+        );
+        assert_eq!(crate::resource::decode_key::<u64>(&json!(42)), Some(42));
+        assert_eq!(crate::resource::decode_key::<Uuid>(&json!("4")), None);
     }
 
     #[test]

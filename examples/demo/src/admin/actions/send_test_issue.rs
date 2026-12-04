@@ -1,4 +1,4 @@
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 use laravel::mail::{self, Message};
 
@@ -30,10 +30,7 @@ impl Action<IssueResource> for SendTestIssue {
             .subject(format!("[Test] {}", issue.subject))
             .text(text(issue));
         mail::to(user).send(message).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new(format!("Test sent to {}.", user.email)).status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(format!("Test sent to {}.", user.email)))
     }
 }
 

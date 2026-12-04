@@ -2,8 +2,8 @@
 
 mod expr;
 pub(crate) mod field;
-mod fields;
-mod input;
+pub(crate) mod fields;
+pub(crate) mod input;
 mod layouts;
 mod rules;
 
@@ -24,8 +24,9 @@ pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
 pub use fields::markdown_editor::MarkdownEditor;
 pub use fields::radio::Radio;
+pub use fields::relation::OPTIONS_LIMIT;
+pub(crate) use fields::relation::option_of;
 pub(crate) use fields::relation::relation_name;
-pub use fields::relation::{OPTIONS_LIMIT, RelatedKeys, invalid_choice, option_of};
 pub(crate) use fields::repeater::format_items;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater};
 pub use fields::repeater_relationship::{Child, ChildPolicy, ChildWrite, ChildWrites, Children, HasMany, Position};
@@ -37,7 +38,8 @@ pub use fields::textarea::Textarea;
 pub use fields::time_picker::TimePicker;
 pub use fields::toggle::Toggle;
 pub use fields::toggle_buttons::ToggleButtons;
-pub use input::{FormInput, FormValue, List, to_wire};
+pub(crate) use input::{FormInput, to_wire};
+pub use input::{FormValue, List};
 pub use layouts::callout::Callout;
 pub use layouts::fieldset::Fieldset;
 pub use layouts::grid::Grid;

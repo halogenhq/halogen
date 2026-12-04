@@ -1,26 +1,26 @@
 //! The list page of a resource, built from columns and filters bound to typed model columns.
 
 mod column;
-mod columns;
+pub(crate) mod columns;
 mod filter;
-mod filters;
+pub(crate) mod filters;
 mod pagination;
-mod search;
+pub(crate) mod search;
 mod tab;
 
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};
 pub use columns::icon_column::IconColumn;
-pub use columns::image_column::{Described, ImageColumn, Undescribed, resolve_image_urls};
+pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
 pub(crate) use filter::filter;
 pub use filter::{Constraint, Filter, FilterValue, MAX_FILTER_VALUES};
 pub use filters::date_filter::DateFilter;
 pub use filters::query_filter::QueryFilter;
-pub use filters::select_filter::{EMPTY_OPTION, SelectFilter, option_text};
+pub(crate) use filters::select_filter::option_text;
+pub use filters::select_filter::{EMPTY_OPTION, SelectFilter};
 pub use filters::ternary_filter::TernaryFilter;
 pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
-pub use search::{contains_pattern, quote_identifier};
 pub use tab::Tab;
 
 pub use crate::model_column::{RelationKey, RelationValue};
@@ -45,9 +45,10 @@ use std::time::Duration;
 use serde_json::{Map, Value};
 
 use crate::form::{OPTIONS_LIMIT, tuples};
+use crate::resource::TableQuery;
 use crate::schema::Icon;
 use crate::url::is_safe_url;
-use crate::{ModelColumn, TableQuery, schema};
+use crate::{ModelColumn, schema};
 use pagination::Pagination;
 
 /// A column of a `Table<M>`.

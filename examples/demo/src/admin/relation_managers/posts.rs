@@ -1,6 +1,6 @@
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{IconColumn, Table, TextColumn};
-use halogen::{HasOptions, Icon};
+use halogen::{HasColor, HasOptions, Icon};
 
 use crate::models::{Category, Post, Stage, Tag, User};
 
@@ -21,7 +21,10 @@ impl PostsRelationManager {
         table
             .columns((
                 TextColumn::new(Post::title).sortable().searchable(),
-                TextColumn::new(Post::stage).badge().labels(Stage::options()),
+                TextColumn::new(Post::stage)
+                    .badge()
+                    .labels(Stage::options())
+                    .colors(Stage::colors()),
                 IconColumn::new(Post::published).boolean(),
             ))
             .simple_paginate()

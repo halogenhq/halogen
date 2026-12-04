@@ -28,7 +28,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         }
     };
     let one = quote! {
-        #mine.filter(#ident::id.eq(::halogen::parse_key::<<#ident as ::laravel::model::Model>::Key>(id)?))
+        #mine.filter(#ident::id.eq(::halogen::macro_support::parse_key::<<#ident as ::laravel::model::Model>::Key>(id)?))
     };
 
     Ok(quote! {
@@ -97,6 +97,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             async fn clear(user: &#user) -> ::laravel::Result<()> {
                 #mine.delete().await?;
                 ::core::result::Result::Ok(())
+            }
+
+            async fn has_table() -> ::laravel::Result<bool> {
+                let meta = <#ident as ::laravel::model::Model>::META;
+                let connection = match meta.connection {
+                    ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
+                    ::core::option::Option::None => ::laravel::db::default_connection()?,
+                };
+                connection.schema().has_table(meta.table).await
             }
         }
 

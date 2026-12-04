@@ -3,7 +3,7 @@
 //! An action is a type that implements [`Action`] for a resource, and derives its wire name:
 //!
 //! ```ignore
-//! use halogen::{Action, ActionDefinition, ActionResult, Input, Notification, Status};
+//! use halogen::{Action, ActionDefinition, ActionResult, Input};
 //! use laravel::auth::Access;
 //! use serde::{Deserialize, Serialize};
 //!
@@ -32,10 +32,7 @@
 //!
 //!     async fn handle(post: &mut Post, _user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
 //!         post.update().published(true).published_at(input.published_at.unwrap_or_else(Timestamp::now)).await?;
-//!         Ok(ActionResult {
-//!             notification: Some(Notification::new("Published.").status(Status::Success)),
-//!             ..ActionResult::default()
-//!         })
+//!         Ok(ActionResult::success("Published."))
 //!     }
 //! }
 //! ```
@@ -71,10 +68,10 @@
 //! A URL action has no endpoint, so it needs no type.
 
 mod builtin;
-mod bulk;
+pub(crate) mod bulk;
 mod definition;
 mod group;
-mod input;
+pub(crate) mod input;
 mod modal;
 mod page;
 mod relationships;
@@ -93,11 +90,14 @@ use serde_json::{Map, Value};
 
 use self::builtin::assert_not_builtin;
 pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, ViewAction};
-pub use self::bulk::{BULK_CHUNK, BulkAction, BulkActionGroup, BulkActions, BulkOutcome, BulkRecordAction, BulkRun};
+pub(crate) use self::bulk::BulkOutcome;
+pub use self::bulk::{BulkAction, BulkActionGroup, BulkActions, BulkRecordAction};
 pub use self::definition::ActionDefinition;
 use self::definition::RecordFn;
 pub use self::group::ActionGroup;
-pub use self::input::{Input, InputField, Normalize, decode_input};
+#[cfg(test)]
+pub(crate) use self::input::decode_input;
+pub use self::input::{Input, InputField};
 pub use self::page::{PageAction, PageActions};
 pub use self::relationships::Relationships;
 pub(crate) use self::relationships::unrelated_selects;
@@ -165,15 +165,56 @@ pub trait Action<R: ModelResource>: ActionName + Send + Sync + 'static {
     ) -> impl Future<Output = laravel::Result<ActionResult>> + Send;
 }
 
-/// What a run of an action leads to: the toast it shows, and the page it goes to, such as
-/// `PostResource::url(ResourcePage::Edit(&post.id))?`. Without a redirect, the user stays on the page
-/// the action ran from.
-#[derive(Debug, Clone, Default, PartialEq)]
+/// What a run of an action leads to: the toast it shows, and the page it goes to. Without a
+/// [`redirect`](Self::redirect), the user stays on the page the action ran from.
+///
+/// ```ignore
+/// Ok(ActionResult::success("Comment approved."))
+/// Ok(ActionResult::success(Notification::new("Published.").body(post.title.clone()).persistent())
+///     .redirect(PostResource::url(ResourcePage::View(&post.id))?))
+/// Ok(ActionResult::danger("The newsletter service refused the issue."))
+/// ```
+#[derive(Debug, Clone, PartialEq)]
 pub struct ActionResult {
-    /// The toast that the run shows, if any.
-    pub notification: Option<Notification>,
-    /// The page that the run goes to, if any.
-    pub redirect: Option<String>,
+    pub(crate) notification: Option<Notification>,
+    pub(crate) redirect: Option<String>,
+}
+
+impl ActionResult {
+    /// Shows `notification` as a success toast: a title, as in `success("Published.")`, or a
+    /// [`Notification`] with a body, actions or a duration, whose status this sets.
+    pub fn success(notification: impl Into<Notification>) -> Self {
+        Self::notify(notification.into().status(schema::Status::Success))
+    }
+
+    /// Shows `notification` as a danger toast, as [`success`](Self::success) shows a success one,
+    /// for a run that did nothing the user asked for, such as a refused delivery.
+    pub fn danger(notification: impl Into<Notification>) -> Self {
+        Self::notify(notification.into().status(schema::Status::Danger))
+    }
+
+    /// Shows no toast of its own. A page's `submit` then shows the panel's "Saved.".
+    pub fn none() -> Self {
+        Self {
+            notification: None,
+            redirect: None,
+        }
+    }
+
+    /// Goes to `url` after the run, such as `PostResource::url(ResourcePage::Edit(&post.id))?`.
+    pub fn redirect(mut self, url: impl Into<String>) -> Self {
+        self.redirect = Some(url.into());
+        self
+    }
+
+    /// Shows `notification` with the status it has, such as an `Info` toast that tells what the run
+    /// found.
+    pub fn notify(notification: Notification) -> Self {
+        Self {
+            notification: Some(notification),
+            redirect: None,
+        }
+    }
 }
 
 /// The record actions of the resource `R`, in the order the rows show them: actions, and groups of
@@ -520,7 +561,7 @@ async fn throttle<U: PanelUser>(limit: Option<Limit>, user: &U, scope: &str) -> 
     let Some(limit) = limit else {
         return Ok(());
     };
-    let (path, actor) = crate::events::origin(user)?;
+    let (path, actor) = crate::macro_support::origin(user)?;
     let panel = laravel::resolve::<Panel<U>>().await?;
     crate::http::throttle(&panel, &format!("halogen.action:{path}|{scope}|{actor}"), limit).await
 }
@@ -644,6 +685,31 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_result_shows_its_toast_with_the_status_its_constructor_names() {
+        let success = ActionResult::success("Published.");
+        assert_eq!(
+            success.notification,
+            Some(Notification::new("Published.").status(schema::Status::Success))
+        );
+        assert_eq!(success.redirect, None);
+
+        let persistent = Notification::new("Refused.").body("The service is down.").persistent();
+        let danger = ActionResult::danger(persistent.clone()).redirect("/admin/issues");
+        assert_eq!(danger.notification, Some(persistent.status(schema::Status::Danger)));
+        assert_eq!(danger.redirect.as_deref(), Some("/admin/issues"));
+
+        let info = Notification::new("No redirect.");
+        assert_eq!(ActionResult::notify(info.clone()).notification, Some(info));
+        assert_eq!(
+            ActionResult::none(),
+            ActionResult {
+                notification: None,
+                redirect: None
+            }
+        );
+    }
+
     #[derive(Clone)]
     struct Note {
         title: String,
@@ -719,7 +785,7 @@ mod tests {
 
         async fn handle(note: &mut Note, _user: &(), input: PublishInput) -> laravel::Result<ActionResult> {
             note.title = input.note;
-            Ok(ActionResult::default())
+            Ok(ActionResult::none())
         }
     }
 
@@ -741,7 +807,7 @@ mod tests {
         }
 
         async fn handle(_note: &mut Note, _user: &(), _input: ()) -> laravel::Result<ActionResult> {
-            Ok(ActionResult::default())
+            Ok(ActionResult::none())
         }
     }
 
@@ -925,7 +991,7 @@ mod tests {
         }
 
         async fn handle(_note: &mut Note, _user: &(), _input: ()) -> laravel::Result<ActionResult> {
-            Ok(ActionResult::default())
+            Ok(ActionResult::none())
         }
     }
 

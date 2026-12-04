@@ -56,15 +56,11 @@ impl Action<PostResource> for Publish {
         }
         // The toast stays until the user closes it or follows its link.
         let url = PostResource::url(ResourcePage::View(&post.id))?;
-        Ok(ActionResult {
-            notification: Some(
-                Notification::new("Published.")
-                    .body(post.title.clone())
-                    .status(Status::Success)
-                    .persistent()
-                    .actions([NotificationAction::new("View post").url(url)]),
-            ),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(
+            Notification::new("Published.")
+                .body(post.title.clone())
+                .persistent()
+                .actions([NotificationAction::new("View post").url(url)]),
+        ))
     }
 }

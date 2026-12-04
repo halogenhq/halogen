@@ -39,6 +39,7 @@ const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/redirects/dist");
 
 /// Keeps the old links of renamed posts, with the `Redirect` resource, the Check a link page and a
 /// link to Search Console, where editors find the links that readers no longer reach.
+#[derive(Default)]
 pub struct Redirects;
 
 impl Plugin<User> for Redirects {
@@ -49,7 +50,7 @@ impl Plugin<User> for Redirects {
     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
         let property = config.search_console_property.clone();
         panel
-            .resource(RedirectResource::new())
+            .resource::<RedirectResource>()
             .page::<CheckLinkPage>()
             .navigation_item(
                 NavigationItem::new("Search Console")

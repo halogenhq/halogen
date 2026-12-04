@@ -15,8 +15,10 @@ use serde::Serialize;
 
 use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors};
-use crate::console::PanelFiles;
+use crate::console::doctor::is_any_user;
+use crate::console::{PanelDoctor, PanelFiles};
 use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
+#[cfg(feature = "custom-components")]
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
@@ -53,6 +55,8 @@ pub struct Panel<U> {
     pub(crate) encrypt_history: bool,
     pub(crate) database_transactions: bool,
     pub(crate) access: BoxAbility<U>,
+    /// Whether `access` is [`any_user`], which `halogen:doctor` flags outside local development.
+    pub(crate) admits_any_user: bool,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
@@ -95,6 +99,8 @@ pub struct Panel<U> {
     /// Whether the disks of the panel's files may be public, as
     /// [`allow_public_files_disk`](Self::allow_public_files_disk) lets them.
     pub(crate) allows_public_files_disk: bool,
+    /// Whether the panel answers `GET {path}/ready` with the outcome of `halogen:doctor`.
+    pub(crate) has_readiness_route: bool,
 }
 
 /// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
@@ -131,6 +137,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             encrypt_history: true,
             database_transactions: false,
             access: BoxAbility::new(access),
+            admits_any_user: is_any_user::<U, F>(),
             resources: Vec::new(),
             pages: Vec::new(),
             dashboard: None,
@@ -160,6 +167,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             max_pending_upload_bytes: None,
             files_disk: None,
             allows_public_files_disk: false,
+            has_readiness_route: false,
         }
     }
 
@@ -317,7 +325,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Adds a resource.
+    /// Adds the resource `R`, which `#[halogen::resource]` declares, as the panel adds its pages,
+    /// dashboard and plugins: `.resource::<PostResource>()`.
     ///
     /// The panel fails to boot, with a report of every problem, when one of the resource's labels is
     /// empty: its navigation label, or the label of a form field or entry, a column, a filter or an
@@ -325,8 +334,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// told apart. And when a relationship select of an action's modal has none of the same column
     /// and title in the form, whose records it chooses among; when its slug is another resource's or
     /// a page's, or one of the panel's own paths, such as `login` or `verify-email`, whose routes
-    /// would shadow it; and when its `new` found a problem, such as a form field it can't save.
-    pub fn resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
+    /// would shadow it; and when building it found a problem, such as a form field it can't save.
+    pub fn resource<R: Resource<U> + Default + 'static>(mut self) -> Self {
+        let resource = R::default();
         self.checks.resource(short_name::<R>(), &resource);
         self.resources.push(Arc::new(resource));
         self
@@ -373,6 +383,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// The panel fails to boot when its title or component is empty, when its component is in
     /// Halogen's own `Halogen/` namespace, and when its slug is a resource's or another page's, or
     /// one of the panel's own paths, such as `login` or `verify-email`.
+    #[cfg(feature = "custom-components")]
     pub fn custom_page<P: CustomPage<User = U>>(mut self) -> Self {
         self.checks.custom_page::<P>();
         self.pages.push(Arc::new(RegisteredPage::<P>::new()));
@@ -429,16 +440,16 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Adds the plugin `plugin`, which registers its resources, pages, navigation items, render
-    /// hooks and asset modules as the panel registers itself, with its section of the application's
-    /// configuration.
+    /// Adds the plugin `P`, as in `.plugin::<Redirects>()`, which registers its resources, pages,
+    /// navigation items, render hooks and asset modules as the panel registers itself, with its
+    /// section of the application's configuration.
     ///
     /// The panel fails to boot, naming the plugin, when another plugin has its ID, when it was built
     /// for another [`schema::VERSION`], when its section isn't set, when a slug of its resources or
     /// pages is another's, when one of its asset modules doesn't list a component that it renders,
     /// and with any problem of what it adds.
-    pub fn plugin(mut self, plugin: impl Plugin<U>) -> Self {
-        self.plugins.push(Arc::new(crate::plugin::Registered(plugin)));
+    pub fn plugin<P: Plugin<U> + Default>(mut self) -> Self {
+        self.plugins.push(Arc::new(crate::plugin::Registered(P::default())));
         self
     }
 
@@ -617,6 +628,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Answers `GET {path}/ready` with the checks of `halogen:doctor`: `204 No Content` when they
+    /// find no problem, and `503 Service Unavailable` when they find one, which only the command
+    /// tells. A deploy's readiness probe reads it. Each request inspects every resource's table and
+    /// counts its rows, so a probe asks seldom, and the route allows 6 requests a minute.
+    pub fn readiness_route(mut self) -> Self {
+        self.has_readiness_route = true;
+        self
+    }
+
     /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
         i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
@@ -746,6 +766,7 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         app.routing().routes(crate::routes::assets);
         app.instance(panel.clone());
         app.instance(PanelFiles::of(&panel));
+        app.instance(PanelDoctor::of(&panel));
         if let Some(store) = &panel.database_notifications {
             store.register(app);
         }
@@ -806,6 +827,7 @@ impl<U> Clone for Panel<U> {
             encrypt_history: self.encrypt_history,
             database_transactions: self.database_transactions,
             access: self.access.clone(),
+            admits_any_user: self.admits_any_user,
             resources: self.resources.clone(),
             pages: self.pages.clone(),
             dashboard: self.dashboard.clone(),
@@ -835,6 +857,7 @@ impl<U> Clone for Panel<U> {
             max_pending_upload_bytes: self.max_pending_upload_bytes,
             files_disk: self.files_disk.clone(),
             allows_public_files_disk: self.allows_public_files_disk,
+            has_readiness_route: self.has_readiness_route,
         }
     }
 }

@@ -145,10 +145,10 @@ pub(crate) fn make(base: &Path, name: &str, target: &Target, input: bool, flags:
     }
     let mut halogen = vec!["Action", "ActionDefinition"];
     match target {
-        Target::Record(_) => halogen.extend(["ActionResult", "Notification", "Status"]),
+        Target::Record(_) => halogen.push("ActionResult"),
         Target::Bulk(_) => halogen.push("BulkAction"),
         Target::Page(_) => {
-            halogen.extend(["ActionResult", "Notification", "Status"]);
+            halogen.push("ActionResult");
             add(&mut uses, "halogen::action", "PageAction");
         }
     }
@@ -453,7 +453,7 @@ mod tests {
         let action = project.read("src/admin/actions/publish.rs");
         assert!(
             action.starts_with(
-                "use halogen::{Action, ActionDefinition, ActionResult, Notification, Status};\nuse \
+                "use halogen::{Action, ActionDefinition, ActionResult};\nuse \
                  laravel::auth::{Ability, Access};\n\nuse crate::admin::resources::PostResource;\nuse \
                  crate::models::{Post, User};\nuse crate::policies::PostPolicy;\n"
             ),

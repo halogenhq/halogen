@@ -115,7 +115,9 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-`#[halogen::resource]` declares `pub struct CategoryResource` and implements `halogen::Resource<User>` for it, and the panel registers it with `.resource(CategoryResource::new())`. `new` builds the form and the table once, when the panel boots, and the boot fails with a list of every problem it finds, such as a field whose column isn't written as `Category::name`. The macro reads the `impl`'s functions by name, `form`, `table`, `query`, `rules`, the hooks and the lists of actions, relation managers and widgets that the sections below describe: a function whose name is a typo of one of theirs, such as `fn rule`, is a compile error that names the function it means, and any other function is the resource's own.
+`#[halogen::resource]` declares `pub struct CategoryResource` and implements `halogen::Resource<User>` for it, and the panel registers it with `.resource::<CategoryResource>()`. The panel builds the form and the table once, as it adds the resource, and the boot fails with a list of every problem it finds, such as a field whose column isn't written as `Category::name`. The macro reads the `impl`'s functions by name, `form`, `table`, `query`, `rules`, the hooks and the lists of actions, relation managers and widgets that the sections below describe: a function whose name is a typo of one of theirs, such as `fn rule`, is a compile error that names the function it means, and any other function is the resource's own.
+
+A resource is the macro's to implement, never yours: the code it writes names the items of `halogen::macro_support`, which exist for Halogen's macros alone and which your code never names. Your code names the traits that you implement yourself, such as [`Action`](actions.md) and `HasLabel`, and the builders.
 
 Each page receives only what it shows. The macro declares a struct beside the resource for each page's records, which holds the record's route key, its `record_title_attribute`, and the table's columns or the form's fields, without password values. A column that the resource doesn't declare can't reach a page, and neither can a model field marked `#[serde(skip)]`. `without_projection` sends whole records instead, as the model serializes them (see [Security](security.md#model-attribute-exposure)).
 
@@ -452,11 +454,11 @@ impl TagsRelationManager {
         ))
     }
 
-    fn header_actions(actions: HeaderActions) -> HeaderActions {
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         actions.add::<CreateAction>().add::<AttachAction>()
     }
 
-    fn record_actions(actions: RecordActions) -> RecordActions {
+    fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self> {
         actions.add::<EditAction>().add::<DetachAction>()
     }
 }
@@ -480,7 +482,7 @@ impl PostResource {
 
 `managers.add` compiles only for a manager of the resource's own model. The manager's records are the post's tags that the panel's tags resource gives the user, under that resource's `query` scope and policy, so the panel needs a resource of the related model, and the related policy's `view_any` authorizes the tab. The owner's own authorization decides the rest: on the edit page, which its `update` authorizes, a manager writes, and a tag created there is attached to the post; on the View page, a manager only shows its records. Each tab's table loads when the tab first shows, unless `managers.add_with::<MeetupsRelationManager>(RelationManager::eager)` sends it with the page, as a venue's meetups are.
 
-The header offers New, and each row Edit and Delete, unless the manager lists its own. `header_actions` takes `CreateAction`, `AttachAction` and `AssociateAction`, and `record_actions` takes `EditAction`, `DeleteAction`, `DetachAction` and `DissociateAction`:
+The header offers New, and each row Edit and Delete, unless the manager lists its own. `header_actions` takes `CreateAction`, `AttachAction` and `AssociateAction`, and `record_actions` takes `EditAction`, `DeleteAction`, `DetachAction` and `DissociateAction`, each list typed by its manager, as a resource's `Actions<Self>` is:
 
 - Attaching and detaching compile only for a `#[belongs_to_many]` relation.
 - Associating and dissociating write the related records' foreign key, which the macro's `foreign_key = Post::reviewer_id` names, as The Forge's editors assign and release the posts a colleague reviews. Dissociating needs the key nullable.

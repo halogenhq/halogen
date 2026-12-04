@@ -72,12 +72,12 @@ pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             struct Field<T>(::core::marker::PhantomData<T>);
 
             trait Written {
-                fn normalizer(&self) -> ::halogen::action::Normalize;
+                fn normalizer(&self) -> ::halogen::macro_support::Normalize;
                 fn from_query(&self) -> fn(Value) -> Value;
             }
 
             impl<T: ::halogen::form::FormValue<Input = T> + ::halogen::json::Serialize> Written for Field<T> {
-                fn normalizer(&self) -> ::halogen::action::Normalize {
+                fn normalizer(&self) -> ::halogen::macro_support::Normalize {
                     |value: Value| ::halogen::json::to_value(<T as ::halogen::form::FormValue>::decode(value)?).ok()
                 }
 
@@ -87,12 +87,12 @@ pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
 
             trait Deserialized {
-                fn normalizer(&self) -> ::halogen::action::Normalize;
+                fn normalizer(&self) -> ::halogen::macro_support::Normalize;
                 fn from_query(&self) -> fn(Value) -> Value;
             }
 
             impl<T> Deserialized for &Field<T> {
-                fn normalizer(&self) -> ::halogen::action::Normalize {
+                fn normalizer(&self) -> ::halogen::macro_support::Normalize {
                     ::core::option::Option::Some
                 }
 
@@ -103,7 +103,7 @@ pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
 
             impl ::halogen::action::Input for #ident {
                 fn decode(values: ::halogen::json::Map<::std::string::String, Value>) -> ::laravel::Result<Self> {
-                    ::halogen::action::decode_input(values, &[#(#normalizers),*])
+                    ::halogen::macro_support::decode_input(values, &[#(#normalizers),*])
                 }
 
                 fn from_query(

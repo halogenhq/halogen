@@ -10,7 +10,7 @@
 
 ## Introduction
 
-Halogen renders its built-in fields, columns, entries, widgets and pages with the React bundle inside the crate, so an application needs no Node for them. When the panel needs a component that Halogen doesn't have, such as a map, the application writes it in React, in an ES module of its own that the panel loads. A Rust struct types the component's props and ts-rs exports it to TypeScript, so the server and the component read the same type. A plugin packages resources, pages, navigation items, render hooks and asset modules under an ID, for one application or for many.
+Halogen renders its built-in fields, columns, entries, widgets and pages with the React bundle inside the crate, so an application needs no Node for them. When the panel needs a component that Halogen doesn't have, such as a map, the application writes it in React, in an ES module of its own that the panel loads. A Rust struct types the component's props and ts-rs exports it to TypeScript, so the server and the component read the same type. A plugin packages resources, pages, navigation items, render hooks and asset modules under an ID, for one application or for many. Custom components and `halogen::TS` come with the crate's `custom-components` feature, which is on by default (see [Cargo features](installation.md#cargo-features)).
 
 ## Asset modules
 
@@ -190,7 +190,7 @@ The component's type implements `HookComponent`, with its `COMPONENT` and the ty
 
 ## Writing a plugin
 
-A plugin implements `Plugin<User>`: its `ID`, unique among the panel's plugins, the `SCHEMA` version it was built for, its `Config` section, and `register`, which adds what the plugin brings with the panel's own builder methods. The Forge's Redirects plugin keeps the old links of renamed posts: a post's slug follows its headline, so a better headline would otherwise break every link to the post.
+A plugin is a type that implements `Default` and `Plugin<User>`: its `ID`, unique among the panel's plugins, the `SCHEMA` version it was built for, its `Config` section, and `register`, which adds what the plugin brings with the panel's own builder methods. The panel builds the plugin with `Default`, and its settings come from its section, which the deploy sets. The Forge's Redirects plugin keeps the old links of renamed posts: a post's slug follows its headline, so a better headline would otherwise break every link to the post.
 
 ```rust
 # use app::*;
@@ -226,6 +226,7 @@ impl HookComponent for RedirectsNotice {
     type Props = RedirectsNoticeProps;
 }
 
+#[derive(Default)]
 pub struct Redirects;
 
 impl Plugin<User> for Redirects {
@@ -235,7 +236,7 @@ impl Plugin<User> for Redirects {
 
     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
         panel
-            .resource(RedirectResource::new())
+            .resource::<RedirectResource>()
             .page::<CheckLinkPage>()
             .navigation_item(
                 NavigationItem::new("Search Console")
@@ -260,7 +261,7 @@ const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/redirects/dist");
 # fn main() {}
 ```
 
-The host adds it with `Panel::new(..).plugin(Redirects)`. The panel registers its plugins as it registers itself, once the application's configuration is final, so each plugin receives its section. A section derives `laravel::config::Section`, and its fields read the environment, as `REDIRECTS_POST_PATH`. A plugin in the application's crate has its section discovered with the application's; a plugin crate discovers its own from its service provider's `config`, with `config.discover(env!("CARGO_CRATE_NAME"), env)`.
+The host adds it with `Panel::new(..).plugin::<Redirects>()`. The panel registers its plugins as it registers itself, once the application's configuration is final, so each plugin receives its section. A section derives `laravel::config::Section`, and its fields read the environment, as `REDIRECTS_POST_PATH`. A plugin in the application's crate has its section discovered with the application's; a plugin crate discovers its own from its service provider's `config`, with `config.discover(env!("CARGO_CRATE_NAME"), env)`.
 
 A plugin ships its module inside its code. `AssetModule::embedded("redirects", BUNDLE, "redirects.js")` takes the directory that `laravel::embed!` embeds, which the panel serves at `/vendor/redirects/` as a package's assets, so the host copies nothing into `public`. The module imports its chunks by relative paths, and the import map loads the module and each chunk at the embedded file's content hash, which joins the panel's Inertia version. `.components([..]).pages([..])` lists what the module registers, which the boot checks against what the plugin renders. A plugin may also listen to the panel's [write events](resources.md#transactions-and-write-events), which carry every resource's writes: the Redirects plugin keeps a renamed post's old link inside the save's transaction.
 
@@ -276,4 +277,4 @@ The panel's boot fails, naming the plugin, when:
 - it renders a component, in a render hook, a custom field, column, entry or widget, or a custom page, that none of its asset modules lists;
 - anything it adds has a problem of its own, as a resource of the application would.
 
-`halogen::testing::assert_plugin_conforms(Redirects)` runs these checks in a test (see [Testing](testing.md#the-boot-check)). The schema's version, and what it promises a plugin across releases, is in [Version support](version-support.md#the-schema).
+`halogen::testing::assert_plugin_conforms::<User, Redirects>()` runs these checks in a test (see [Testing](testing.md#the-boot-check)). The schema's version, and what it promises a plugin across releases, is in [Version support](version-support.md#the-schema).

@@ -8,15 +8,16 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::relation_managers::manager_props;
+use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls};
 use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
-use crate::resource::key_segment;
+use crate::resource::{FormRecord, IndexRecords, RecordPage, SavedRecord, TableQuery, Update, key_segment};
 use crate::schema::{self, Operation, Status};
 use crate::table::{FilterValue, TAB};
 use crate::widgets::{Location, resource_props};
-use crate::{FormRecord, IndexRecords, Notification, Panel, RecordPage, Resource, SavedRecord, TableQuery, Update};
+use crate::{Notification, Panel, Resource};
 
 /// The list: the resource's schema, a page of its records with what the user may do to each, its
 /// widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
@@ -486,7 +487,8 @@ fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) ->
 /// message; a missing record, or a server error, which is reported, with Halogen's message or the
 /// panel's wording of the status from [`error_notification`](Panel::error_notification). A panel
 /// [`without_error_notifications`](Panel::without_error_notifications) renders the error page
-/// instead. Invalid input stays a `422` with the fields' errors.
+/// instead. Invalid input stays a `422` with the fields' errors. With `APP_DEBUG`, a server error's
+/// toast tells its message and where it originated.
 pub(super) fn respond<U: PanelUser, T>(
     panel: &Panel<U>,
     result: laravel::Result<T>,
@@ -505,7 +507,12 @@ pub(super) fn respond<U: PanelUser, T>(
     let notifications = &panel.error_notifications;
     let toast = match status {
         StatusCode::NOT_FOUND => notifications.toast(status, || panel.trans("resources.missing", &[])),
-        status if status.is_server_error() => notifications.toast(status, || panel.trans("resources.failed", &[])),
+        status if status.is_server_error() => notifications
+            .toast(status, || panel.trans("resources.failed", &[]))
+            .map(|toast| match debug_detail(&error, laravel::config().app.debug) {
+                Some(detail) => toast.body(detail),
+                None => toast,
+            }),
         _ => notifications.message(error.to_string()),
     };
     let Some(toast) = toast else {

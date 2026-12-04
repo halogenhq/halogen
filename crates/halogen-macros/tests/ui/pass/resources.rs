@@ -222,7 +222,7 @@ impl Action<ActedResource> for ChangeAuthor {
 
     async fn handle(post: &mut Post, _user: &User, input: ChangeAuthorInput) -> laravel::Result<ActionResult> {
         post.update().user_id(input.user_id).await?;
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 
@@ -241,7 +241,7 @@ impl Action<ActedResource> for Archive {
     }
 
     async fn handle(_post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 

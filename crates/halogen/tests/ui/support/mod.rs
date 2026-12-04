@@ -30,12 +30,12 @@ macro_rules! model {
         }
 
         /// A query of the model, as the conditions that narrow it.
-        impl halogen::HasQuery for $model {
+        impl halogen::macro_support::HasQuery for $model {
             type Query = Vec<&'static str>;
         }
 
         /// The models under test are keyed by an `i64`.
-        impl halogen::HasKey for $model {
+        impl halogen::macro_support::HasKey for $model {
             type Key = i64;
         }
     };

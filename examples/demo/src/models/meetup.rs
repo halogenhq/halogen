@@ -7,14 +7,31 @@ use serde_json::Value;
 
 use crate::models::{AgendaItem, User, Venue};
 
-/// What happens at a meetup.
+/// What happens at a meetup, with the color and icon of its button in the form.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasColor,
+    halogen::HasIcon,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum MeetupKind {
+    #[color(Primary)]
+    #[icon(Presentation)]
     Talk,
+    #[color(Warning)]
+    #[icon(Hammer)]
     Workshop,
+    #[color(Success)]
+    #[icon(Coffee)]
     Social,
 }
 

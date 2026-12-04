@@ -7,8 +7,9 @@ use serde_json::{Map, Value};
 
 use crate::export::owner;
 use crate::http::{PanelUser, throttle};
+use crate::resource::TableQuery;
 use crate::schema::Status;
-use crate::{Notification, Panel, TableQuery};
+use crate::{Notification, Panel};
 
 /// Exports one user starts a minute, across the panel's resources.
 const START_LIMIT: Limit = Limit::per_minute(10);
@@ -101,10 +102,11 @@ pub mod streams {
     use laravel::prelude::*;
 
     use super::{PendingStream, stream_key};
+    use crate::Panel;
     use crate::events::{ExportDownloaded, dispatch_security};
     use crate::export::owner;
     use crate::http::PanelUser;
-    use crate::{Panel, TableQuery};
+    use crate::resource::TableQuery;
 
     /// Streams the CSV file of an export that [`store`](super::store) started: `GET
     /// {panel}/{resource}/exports/streams/{token}`, behind `ValidateSignature`. The link works once,
@@ -166,6 +168,7 @@ pub mod files {
         let resource = panel.find(&slug)?;
         let format = match file.split_once('.') {
             Some((id, "csv")) if is_id(id) => ExportFormat::Csv,
+            #[cfg(feature = "xlsx")]
             Some((id, "xlsx")) if is_id(id) => ExportFormat::Xlsx,
             _ => return Err(laravel::abort(404)),
         };

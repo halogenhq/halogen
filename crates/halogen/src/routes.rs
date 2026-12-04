@@ -66,6 +66,13 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             );
     }
 
+    // A probe has no session, and only learns whether the checks pass.
+    if panel.has_readiness_route {
+        route
+            .get(&format!("{}/ready", panel.path), crate::console::doctor::ready)
+            .middleware(Throttle::per_minute(6).bucket("halogen.ready"));
+    }
+
     route
         .prefix(&panel.path)
         .middleware(web)

@@ -62,6 +62,7 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | The create and edit pages' `beforeCreate()`, `afterCreate()`, `beforeSave()`, `afterSave()` | The resource's `before_create(user)`, `after_create(record, user)`, `before_save(record, user)`, `after_save(record, user)` |
 | `Select::make('user_id')->relationship('user', 'name')` | `Select::relationship(Post::user_id, User::name)` |
 | `Select::make('stage')->options(Stage::class)` | `Select::new(Post::stage).enum_options()`, on an enum that derives `halogen::HasLabel` and `halogen::HasOptions` |
+| An enum that implements `HasColor`, `HasIcon` and `HasDescription` | `#[derive(halogen::HasColor, halogen::HasIcon, halogen::HasDescription)]` with `#[color(Success)]`, `#[icon(CircleCheck)]` and `#[description("..")]` on each variant, passed on as `.colors(Stage::colors())`, `.icons(Stage::icons())` and `.descriptions(Visibility::descriptions())` |
 | `->visible(fn (Get $get): bool => $get('published'))` | `.visible_when(field(Post::published).is_true())` |
 | `TextColumn::make('user.name')` | `TextColumn::relationship(Post::user, User::name)` |
 | `SelectFilter::make('user')->relationship('user', 'name')` | `SelectFilter::relationship(Post::user, User::name)` |
@@ -69,8 +70,8 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `->recordActions([...])` | `fn record_actions(actions: Actions<Self>) -> Actions<Self>`, with `actions.add::<Publish>()` |
 | `->toolbarActions([...])` | `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` |
 | `Action::make('publish')->schema([...])->action(fn (Post $record) => ...)` | `#[derive(Action)] struct Publish;` and `impl Action<PostResource> for Publish`, with `definition`, `authorize` and `handle` |
-| `Notification::make()->title('Published.')->success()->send()` | `ActionResult { notification: Some(Notification::new("Published.").status(Status::Success)), .. }` |
-| `$panel->path('admin')->resources([...])` | `Panel::new(AdminPolicy::view_panel).path("/admin").resource(PostResource::new())` |
+| `Notification::make()->title('Published.')->success()->send()` | `ActionResult::success("Published.")`, or `danger(..)`, `notify(notification)` and `none()`, each with `.redirect(url)` |
+| `$panel->path('admin')->resources([...])`, `->plugin(...)` | `Panel::new(AdminPolicy::view_panel).path("/admin").resource::<PostResource>()`, `.plugin::<Redirects>()` |
 | `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate`; the other generators are `make:halogen-relation-manager`, `make:halogen-exporter`, `make:halogen-importer`, `make:halogen-page`, `make:halogen-widget`, `make:halogen-component`, `make:halogen-action` and `make:halogen-plugin`, which all take `--model`, `--path`, `-G` and `-F` |
 | A `ClassGenerator` of yours that changes what a `make:filament-*` command writes | `laravel halogen:stubs`, which copies the generators' templates to `stubs/halogen/` for you to edit |
 | `livewire(ListPosts::class)->assertCanSeeTableRecords($posts)` | `app.halogen().index::<PostResource>().acting_as(&user).await.assert_halogen().assert_can_see_table_records([post.id])` |
@@ -97,7 +98,7 @@ A resource is an `impl` block with `form` and `table` in `src/admin/resources/`,
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::form::{DateTimePicker, Form, Operation, Section, Select, TextInput, Toggle, field};
 use halogen::table::{FilterValue, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn};
-use halogen::{HasOptions, Icon, Panel};
+use halogen::{HasColor, HasOptions, Icon, Panel};
 use laravel::db::Builder;
 
 use crate::admin::navigation::Desk;
@@ -132,7 +133,10 @@ impl PostResource {
         table
             .columns((
                 TextColumn::new(Post::title).sortable().searchable(),
-                TextColumn::new(Post::stage).badge().labels(Stage::options()),
+                TextColumn::new(Post::stage)
+                    .badge()
+                    .labels(Stage::options())
+                    .colors(Stage::colors()),
                 TextColumn::relationship(Post::user, User::name).label("Author"),
                 IconColumn::new(Post::published).boolean(),
                 TextColumn::new(Post::published_at).date_time().sortable(),
@@ -166,8 +170,8 @@ impl PostResource {
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
-        .resource(StaffResource::new())
-        .resource(PostResource::new())
+        .resource::<StaffResource>()
+        .resource::<PostResource>()
 }
 ```
 
@@ -184,7 +188,7 @@ An action is a type with its input, the modal that collects it, who may run it a
 # mod admin { pub mod resources { pub use app::admin::resources::*; } }
 # fn main() {}
 use halogen::form::DateTimePicker;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -219,10 +223,7 @@ impl Action<PostResource> for Publish {
     async fn handle(post: &mut Post, _user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
         let published_at = input.published_at.unwrap_or_else(Timestamp::now);
         post.update().published(true).published_at(published_at).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Published.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Published."))
     }
 }
 ```
@@ -281,4 +282,5 @@ async fn an_author_writes_and_publishes_a_post(app: Application) -> laravel::Res
 ## 6. Before you finish
 
 - Run `cargo clippy --all-targets -- -D warnings` and `cargo test`, which runs the `panel_boots` test.
+- After a migration, run `laravel halogen:doctor`: it reports a column, an index or a nullability that the database and the resources disagree on.
 - Read each compile error to the end: Halogen's errors name the column type, the policy method or the builder that fits.

@@ -96,10 +96,7 @@ impl PageAction<CheckLinkPage> for CheckLink {
             None => Notification::new(format!("{path} has no redirect: the website serves it as it is."))
                 .status(Status::Info),
         };
-        Ok(ActionResult {
-            notification: Some(notification),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::notify(notification))
     }
 }
 

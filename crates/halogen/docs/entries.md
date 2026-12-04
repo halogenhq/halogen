@@ -23,7 +23,7 @@ A resource's [View page](resources.md#the-view-page) shows its form read-only, o
 use halogen::entries::{IconEntry, ImageEntry, Infolist, TextEntry};
 use halogen::form::{Form, Section, TextInput};
 use halogen::table::{Table, TextColumn};
-use halogen::{Color, HasOptions, Icon};
+use halogen::{HasColor, HasIcon, HasOptions};
 
 use crate::models::{Post, PostPolicy, Stage, Tag, User, Visibility};
 
@@ -37,11 +37,10 @@ impl PostResource {
         infolist.components((
             TextEntry::new(Post::title).column_span_full(),
             TextEntry::relationship(Post::user, User::name).label("Author"),
-            TextEntry::new(Post::stage).badge().labels(Stage::options()).colors([
-                (Stage::Pitch, Color::Gray),
-                (Stage::InReview, Color::Warning),
-                (Stage::Ready, Color::Success),
-            ]),
+            TextEntry::new(Post::stage)
+                .badge()
+                .labels(Stage::options())
+                .colors(Stage::colors()),
             TextEntry::relationship(Post::tags, Tag::handle)
                 .label("Tags")
                 .badge()
@@ -50,16 +49,8 @@ impl PostResource {
                 .placeholder("No tags"),
             IconEntry::new(Post::published).boolean(),
             IconEntry::new(Post::visibility)
-                .icons([
-                    (Visibility::Public, Icon::Globe),
-                    (Visibility::Members, Icon::Users),
-                    (Visibility::Private, Icon::Lock),
-                ])
-                .colors([
-                    (Visibility::Public, Color::Success),
-                    (Visibility::Members, Color::Info),
-                    (Visibility::Private, Color::Gray),
-                ]),
+                .icons(Visibility::icons())
+                .colors(Visibility::colors()),
             TextEntry::new(Post::excerpt)
                 .line_clamp(3)
                 .placeholder("No excerpt yet")

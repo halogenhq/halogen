@@ -22,7 +22,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             .with_html("class", Html::raw(class))
             .with_html("branding", self.0.branding.head(&self.0.path, is_dark()))
             .with_html("appearance", Html::raw(appearance()))
-            .with_html("asset_modules", crate::custom::head(&self.versioned_modules()))
+            .with_html("asset_modules", crate::plugin::head(&self.versioned_modules()))
             .render()
     }
 

@@ -10,6 +10,7 @@ pub struct {{ plugin }}Config {}
 
 /// What the {{ title }} plugin adds to a panel: resources, pages, navigation items, render hooks and
 /// asset modules, with the panel's own builder methods.
+#[derive(Default)]
 pub struct {{ plugin }};
 
 impl Plugin<{{ user }}> for {{ plugin }} {

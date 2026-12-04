@@ -15,12 +15,10 @@ use std::marker::PhantomData;
 use laravel::auth::{Access, Authenticated};
 use laravel::inertia::{self, props};
 use laravel::routing::Router;
-use laravel::view::Html;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use ts_rs::TS;
 
-use crate::branding::attribute;
 use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
 use crate::form::{Field, FormValue, field};
 use crate::http::PanelUser;
@@ -28,7 +26,6 @@ use crate::model_column::ModelColumn;
 use crate::navigation::Badge;
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation};
-use crate::plugin::Versioned;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Custom, Icon, Width};
 use crate::table::{Column, TableColumn, column};
@@ -398,50 +395,6 @@ pub async fn show<P: CustomPage>(Authenticated(user): Authenticated<P::User>) ->
         props! { title => P::TITLE, maxContentWidth => P::MAX_CONTENT_WIDTH, props => props },
     )
     .without_ssr())
-}
-
-/// The bare specifiers that a host's asset module imports, and the panel's own module of each in
-/// `dist`, which an import map resolves them to, so that the host's components share the panel's
-/// module instances: one React, one Inertia router and one registry.
-const SHARED_MODULES: [(&str, &str); 6] = [
-    ("react", "runtime/react.js"),
-    ("react/jsx-runtime", "runtime/react-jsx-runtime.js"),
-    ("react-dom", "runtime/react-dom.js"),
-    ("@inertiajs/react", "runtime/inertia-react.js"),
-    ("@halogenhq/react", "runtime/halogen.js"),
-    ("@halogenhq/react/registry", "runtime/halogen-registry.js"),
-];
-
-/// What the first page's `<head>` adds before Halogen's script for a panel with asset `modules`:
-/// the import map, which must precede every module script, of the [`SHARED_MODULES`] and of the
-/// files that the modules import, each at its content hash, and a `modulepreload` of each module,
-/// which the renderer imports before the first page of the panel's layout, at its versioned URL.
-/// Nothing without modules.
-pub(crate) fn head(modules: &[Versioned]) -> Html {
-    if modules.is_empty() {
-        return Html::raw("");
-    }
-    let shared = SHARED_MODULES
-        .into_iter()
-        .map(|(specifier, path)| (specifier.to_owned(), laravel::url::vendor_asset("halogen", path)));
-    let imported = modules.iter().flat_map(|module| module.imports.iter().cloned());
-    let imports: serde_json::Map<String, Value> = shared
-        .chain(imported)
-        .map(|(specifier, url)| (specifier, url.into()))
-        .collect();
-    // `<` would end the script early, and JSON reads `<` as `<`.
-    let map = json!({ "imports": imports }).to_string().replace('<', "\\u003c");
-    let nonce = laravel::view::csp_nonce()
-        .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
-        .unwrap_or_default();
-    let mut head = format!(r#"<script type="importmap"{nonce}>{map}</script>"#);
-    for module in modules {
-        head.push_str(&format!(
-            r#"<link rel="modulepreload" href="{}"{nonce}>"#,
-            attribute(&module.url)
-        ));
-    }
-    Html::raw(head)
 }
 
 /// `component`, which names a registered component.

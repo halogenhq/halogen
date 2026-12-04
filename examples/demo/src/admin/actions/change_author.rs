@@ -1,5 +1,5 @@
 use halogen::form::Select;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status, Width};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Width};
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
@@ -49,9 +49,6 @@ impl Action<PostResource> for ChangeAuthor {
                 .send_to_database(&author)
                 .await?;
         }
-        Ok(ActionResult {
-            notification: Some(Notification::new("Author changed.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Author changed."))
     }
 }

@@ -10,7 +10,7 @@ pub(super) mod hidden;
 pub(super) mod key_value;
 pub(super) mod markdown_editor;
 pub(super) mod radio;
-pub(super) mod relation;
+pub(crate) mod relation;
 pub(super) mod repeater;
 pub(super) mod repeater_relationship;
 pub(super) mod rich_editor;

@@ -25,6 +25,38 @@ pub fn has_label(item: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Colors each variant of a unit-only enum: `#[derive(halogen::HasColor)]` implements
+/// `halogen::HasColor` with the variant's `#[color(Success)]`, a `halogen::Color` variant, which
+/// every variant has. With `HasOptions`, `Stage::colors()` lists them for a badge's, an icon's or a
+/// toggle button's `colors(..)`.
+#[proc_macro_derive(HasColor, attributes(color))]
+pub fn has_color(item: TokenStream) -> TokenStream {
+    options::expand_color(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Gives each variant of a unit-only enum an icon: `#[derive(halogen::HasIcon)]` implements
+/// `halogen::HasIcon` with the variant's `#[icon(CircleCheck)]`, a `halogen::Icon` variant, which
+/// every variant has. With `HasOptions`, `Stage::icons()` lists them for an icon column's, an icon
+/// entry's or a toggle button's `icons(..)`.
+#[proc_macro_derive(HasIcon, attributes(icon))]
+pub fn has_icon(item: TokenStream) -> TokenStream {
+    options::expand_icon(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Describes the variants of a unit-only enum: `#[derive(halogen::HasDescription)]` implements
+/// `halogen::HasDescription` with the variant's `#[description("..")]`, if it has one. With
+/// `HasOptions`, `Visibility::descriptions()` lists them for a radio's `descriptions(..)`.
+#[proc_macro_derive(HasDescription, attributes(description))]
+pub fn has_description(item: TokenStream) -> TokenStream {
+    options::expand_description(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 /// Makes each variant of a unit-only enum an option: `#[derive(halogen::HasOptions)]` implements
 /// `halogen::HasOptions` with the variants in their order, which a select, a radio or a checkbox list
 /// on a column of the enum offers with `enum_options()`. The enum also derives `HasLabel`, `Clone`,
@@ -94,7 +126,7 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 ///     }
 /// }
 ///
-/// Panel::new(AdminPolicy::view_panel).resource(PostResource::new())
+/// Panel::new(AdminPolicy::view_panel).resource::<PostResource>()
 /// ```
 ///
 /// The macro declares `pub struct PostResource` and implements `halogen::Resource<User>` for it:
@@ -228,7 +260,7 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 ///
 ///     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
 ///         user.clone().update().name(profile.name).await?;
-///         Ok(ActionResult::default())
+///         Ok(ActionResult::none())
 ///     }
 /// }
 ///
@@ -308,9 +340,9 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// The owner is authorized as its page is, by its resource: `update` on the edit page, and `view` on
 /// the View page, whose managers are read-only.
 ///
-/// Optional functions list the table's actions: `fn header_actions(actions: HeaderActions) ->
-/// HeaderActions`, with `CreateAction` by default, and `AttachAction` and `AssociateAction`; and
-/// `fn record_actions(actions: RecordActions) -> RecordActions`, with `EditAction` and
+/// Optional functions list the table's actions: `fn header_actions(actions: HeaderActions<Self>) ->
+/// HeaderActions<Self>`, with `CreateAction` by default, and `AttachAction` and `AssociateAction`; and
+/// `fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self>`, with `EditAction` and
 /// `DeleteAction` by default, and `DetachAction` and `DissociateAction`. Attaching and detaching
 /// compile only for a `#[belongs_to_many]` relation; associating and dissociating write the related
 /// records' foreign key, which `foreign_key` names, and dissociating needs it nullable.

@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use crate::{Panel, Plugin, any_user, schema};
 
-/// Asserts that `plugin` conforms to the panel's contract: it was built for this Halogen's
+/// Asserts that the plugin `P` conforms to the panel's contract: it was built for this Halogen's
 /// [`schema::VERSION`], it boots in a panel of its own with its default config section, with every
 /// component that it renders listed by one of its asset modules, and the schema of each of its
 /// resources and render hooks reads back as the schema types that the renderer is generated from.
@@ -12,7 +12,7 @@ use crate::{Panel, Plugin, any_user, schema};
 /// ```ignore
 /// #[test]
 /// fn the_redirects_plugin_conforms() {
-///     halogen::testing::assert_plugin_conforms(Redirects);
+///     halogen::testing::assert_plugin_conforms::<User, Redirects>();
 /// }
 /// ```
 ///
@@ -21,10 +21,10 @@ use crate::{Panel, Plugin, any_user, schema};
 /// With what doesn't conform: the boot's report of every problem, or the schema that doesn't read
 /// back.
 #[track_caller]
-pub fn assert_plugin_conforms<U, P>(plugin: P)
+pub fn assert_plugin_conforms<U, P>()
 where
     U: Authenticatable + Serialize,
-    P: Plugin<U>,
+    P: Plugin<U> + Default,
 {
     assert!(
         P::SCHEMA == schema::VERSION,
@@ -33,7 +33,7 @@ where
         P::SCHEMA,
         schema::VERSION,
     );
-    let panel = Panel::<U>::new(any_user).plugin(plugin).with_plugins(None);
+    let panel = Panel::<U>::new(any_user).plugin::<P>().with_plugins(None);
     if let Err(error) = panel.check() {
         panic!("{error}");
     }

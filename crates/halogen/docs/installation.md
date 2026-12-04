@@ -42,7 +42,24 @@ pub fn configure() -> ApplicationBuilder {
 # fn main() {}
 ```
 
-Once the panel is registered it provides the same commands, so the provider is optional from then on, and keeping both is harmless.
+Once the panel is registered it provides the same commands, with `halogen:prune` and [`halogen:doctor`](deployment.md#checking-a-release), which read the panel, so the provider is optional from then on, and keeping both is harmless.
+
+### Cargo features
+
+Three features are on by default, each for a part of Halogen that pulls in dependencies of its own:
+
+| Feature | What it adds |
+|---|---|
+| `xlsx` | `ExportFormat::Xlsx`, the Excel workbooks of [exports](resources.md#exports-and-imports) |
+| `custom-components` | The [fields, columns, entries, pages, widgets and render hooks](plugins.md) that your own React renders, and `halogen::TS`, which types their props |
+| `generators` | `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands |
+
+An application that needs none of them builds fewer crates without them, and turns back on those it uses:
+
+```toml
+[dependencies]
+halogen = { git = "https://github.com/halogenhq/halogen", default-features = false, features = ["xlsx"] }
+```
 
 ## Installing the panel
 
@@ -278,7 +295,7 @@ use crate::models::User;
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).resource(StaffResource::new())
+    Panel::new(AdminPolicy::view_panel).resource::<StaffResource>()
 }
 # fn main() {}
 ```
@@ -343,7 +360,7 @@ laravel make:halogen-plugin Redirects
 laravel make:halogen-plugin LinkChecker --crate
 ```
 
-The first writes the `Redirects` plugin in `src/admin/plugins/redirects.rs`, with its config section, exports it from `src/admin/plugins/mod.rs`, and adds it to the panel with `.plugin(plugins::Redirects)`. The second writes a library crate in `packages/link-checker`, whose service provider discovers its config section and whose plugin serves a panel of any user type; it prints the commands that add the crate to your application, register its provider and add the plugin to the panel. Both write `tests/<name>_plugin.rs`, which runs [`assert_plugin_conforms`](plugins.md#what-the-boot-checks) on the plugin.
+The first writes the `Redirects` plugin in `src/admin/plugins/redirects.rs`, with its config section, exports it from `src/admin/plugins/mod.rs`, and adds it to the panel with `.plugin::<plugins::Redirects>()`. The second writes a library crate in `packages/link-checker`, whose service provider discovers its config section and whose plugin serves a panel of any user type; it prints the commands that add the crate to your application, register its provider and add the plugin to the panel. Both write `tests/<name>_plugin.rs`, which runs [`assert_plugin_conforms`](plugins.md#what-the-boot-checks) on the plugin.
 
 ### Customizing what they write
 

@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, BulkOutcome};
+use crate::console::doctor::Inspection;
 use crate::export::{Export, QueuedExport};
 use crate::form::{Field, FieldAccess};
 use crate::import::{Importer, QueuedImport};
@@ -90,6 +91,11 @@ pub trait Resource<U>: Send + Sync {
     /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
     /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
     fn problems(&self) -> &[String];
+
+    /// What `halogen:doctor` checks of the resource: its model's table as the database has it, with
+    /// how the resource pages, projects and authorizes. None for a relation manager's records, which
+    /// their own resource covers.
+    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>>;
 
     /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
     /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
@@ -317,7 +323,7 @@ pub trait Resource<U>: Send + Sync {
     ) -> BoxFuture<'a, ActionResult>;
 
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
-    /// modal's `input`, loading them [`BULK_CHUNK`](crate::action::BULK_CHUNK) at a time. Each record
+    /// modal's `input`, loading them [`BULK_CHUNK`](crate::macro_support::BULK_CHUNK) at a time. Each record
     /// gets its own transaction, in which it is read again, locked, and checked again against the
     /// action, as [`run_action`](Self::run_action) does, and its own
     /// [`BulkActionRan`](crate::events::BulkActionRan), so that a record whose run fails leaves the

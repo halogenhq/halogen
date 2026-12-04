@@ -1,5 +1,5 @@
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, Ident, LitStr, Variant};
 
 /// `#[derive(HasLabel)]`: each variant's label is its `#[label("..")]`, or its name in sentence case.
@@ -37,6 +37,117 @@ pub fn expand_options(item: TokenStream) -> syn::Result<TokenStream> {
     Ok(quote! {
         impl #impl_generics ::halogen::HasOptions for #name #type_generics #where_clause {
             const VALUES: &'static [Self] = &[#(Self::#idents),*];
+        }
+    })
+}
+
+/// `#[derive(HasColor)]`: each variant's `#[color(..)]`, a `halogen::Color` variant.
+pub fn expand_color(item: TokenStream) -> syn::Result<TokenStream> {
+    expand_each(item, &COLOR)
+}
+
+/// `#[derive(HasIcon)]`: each variant's `#[icon(..)]`, a `halogen::Icon` variant.
+pub fn expand_icon(item: TokenStream) -> syn::Result<TokenStream> {
+    expand_each(item, &ICON)
+}
+
+/// A derive that gives each variant of a unit-only enum a variant of one of Halogen's enums.
+struct Each {
+    /// The derive, and the trait it implements: `HasColor`.
+    derive: &'static str,
+    /// The trait's method, and the attribute that names each variant's value: `color`.
+    method: &'static str,
+    /// Halogen's enum of the values: `Color`.
+    value: &'static str,
+    /// A value, for the error of a variant without one.
+    example: &'static str,
+}
+
+const COLOR: Each = Each {
+    derive: "HasColor",
+    method: "color",
+    value: "Color",
+    example: "Success",
+};
+
+const ICON: Each = Each {
+    derive: "HasIcon",
+    method: "icon",
+    value: "Icon",
+    example: "CircleCheck",
+};
+
+/// Implements `each.derive`, whose method gives each variant the value that its attribute names, such
+/// as `#[color(Success)]` for `::halogen::Color::Success`. Every variant has one.
+fn expand_each(item: TokenStream, each: &Each) -> syn::Result<TokenStream> {
+    let input: DeriveInput = syn::parse2(item)?;
+    let variants = unit_variants(&input, each.derive)?;
+    let name = &input.ident;
+    let (impl_generics, type_generics, where_clause) = input.generics.split_for_impl();
+    let derive = format_ident!("{}", each.derive);
+    let method = format_ident!("{}", each.method);
+    let value = format_ident!("{}", each.value);
+    let arms = variants
+        .iter()
+        .map(|variant| {
+            let ident = &variant.ident;
+            let attribute = variant
+                .attrs
+                .iter()
+                .find(|attribute| attribute.path().is_ident(each.method))
+                .ok_or_else(|| {
+                    syn::Error::new_spanned(
+                        ident,
+                        format!(
+                            "`{}` needs a `#[{method}(..)]` on each variant, such as `#[{method}({})]`",
+                            each.derive, each.example
+                        ),
+                    )
+                })?;
+            let named: Ident = attribute.parse_args()?;
+            Ok(quote!(Self::#ident => ::halogen::#value::#named,))
+        })
+        .collect::<syn::Result<Vec<_>>>()?;
+    Ok(quote! {
+        impl #impl_generics ::halogen::#derive for #name #type_generics #where_clause {
+            fn #method(&self) -> ::halogen::#value {
+                match self {
+                    #(#arms)*
+                }
+            }
+        }
+    })
+}
+
+/// `#[derive(HasDescription)]`: each variant's `#[description("..")]`, or none.
+pub fn expand_description(item: TokenStream) -> syn::Result<TokenStream> {
+    let input: DeriveInput = syn::parse2(item)?;
+    let variants = unit_variants(&input, "HasDescription")?;
+    let name = &input.ident;
+    let (impl_generics, type_generics, where_clause) = input.generics.split_for_impl();
+    let arms = variants
+        .iter()
+        .map(|variant| {
+            let ident = &variant.ident;
+            let description = variant
+                .attrs
+                .iter()
+                .find(|attribute| attribute.path().is_ident("description"))
+                .map(|attribute| attribute.parse_args::<LitStr>())
+                .transpose()?;
+            Ok(match description {
+                Some(text) => quote!(Self::#ident => ::core::option::Option::Some(::std::string::String::from(#text)),),
+                None => quote!(Self::#ident => ::core::option::Option::None,),
+            })
+        })
+        .collect::<syn::Result<Vec<_>>>()?;
+    Ok(quote! {
+        impl #impl_generics ::halogen::HasDescription for #name #type_generics #where_clause {
+            fn description(&self) -> ::core::option::Option<::std::string::String> {
+                match self {
+                    #(#arms)*
+                }
+            }
         }
     })
 }
@@ -100,5 +211,51 @@ mod tests {
         assert_eq!(label("Draft"), "Draft");
         assert_eq!(label("InReview"), "In review");
         assert_eq!(label("NotYetPublished"), "Not yet published");
+    }
+
+    #[test]
+    fn each_variant_names_its_color_and_may_have_a_description() {
+        let colors = expand_color(quote!(
+            enum Stage {
+                #[color(Gray)]
+                Draft,
+                #[color(Success)]
+                Ready,
+            }
+        ))
+        .unwrap()
+        .to_string();
+        assert!(
+            colors.contains("Self :: Ready => :: halogen :: Color :: Success"),
+            "{colors}"
+        );
+
+        let missing = expand_icon(quote!(
+            enum Stage {
+                #[icon(Pencil)]
+                Draft,
+                Ready,
+            }
+        ))
+        .unwrap_err();
+        assert_eq!(
+            missing.to_string(),
+            "`HasIcon` needs a `#[icon(..)]` on each variant, such as `#[icon(CircleCheck)]`"
+        );
+
+        let descriptions = expand_description(quote!(
+            enum Visibility {
+                #[description("Anyone on the website.")]
+                Public,
+                Private,
+            }
+        ))
+        .unwrap()
+        .to_string();
+        assert!(descriptions.contains("\"Anyone on the website.\""), "{descriptions}");
+        assert!(
+            descriptions.contains("Self :: Private => :: core :: option :: Option :: None"),
+            "{descriptions}"
+        );
     }
 }

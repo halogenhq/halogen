@@ -4,7 +4,7 @@ use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
     Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid, Operation, Radio, RichEditor,
-    RichEditorTool, Rule, Rules, Section, Select, TextInput, Textarea, Toggle, field,
+    RichEditorTool, Rule, Rules, Section, Select, TextInput, Textarea, Toggle, ToggleButtons, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
@@ -13,7 +13,10 @@ use halogen::table::{
     TernaryFilter, TextColumn,
 };
 use halogen::widgets::Widgets;
-use halogen::{Color, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status, Width};
+use halogen::{
+    Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status,
+    Width,
+};
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
 use laravel::time::civil;
@@ -101,7 +104,12 @@ impl PostResource {
                 .hidden_on(Operation::Edit),
             TextInput::new(Post::title).required().max_length(255).autofocus(),
             Grid::new().columns(two_from_md()).schema((
-                Select::new(Post::stage).enum_options().default(Stage::Draft),
+                ToggleButtons::new(Post::stage)
+                    .options(Stage::options())
+                    .colors(Stage::colors())
+                    .icons(Stage::icons())
+                    .default(Stage::Draft)
+                    .grouped(),
                 Select::belongs_to_many(Post::tags, Tag::name),
             )),
             // An editor files a contributor's post: they see its category but list none to choose.
@@ -180,11 +188,7 @@ impl PostResource {
                     DatePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
                     Radio::new(Post::visibility)
                         .enum_options()
-                        .descriptions([
-                            (Visibility::Public, "Anyone on the website."),
-                            (Visibility::Members, "Readers who are signed in."),
-                            (Visibility::Private, "Only the staff."),
-                        ])
+                        .descriptions(Visibility::descriptions())
                         .default(Visibility::Public)
                         .inline(),
                     Radio::new(Post::comments_enabled)
@@ -228,7 +232,7 @@ impl PostResource {
             TextEntry::new(Post::stage)
                 .badge()
                 .labels(Stage::options())
-                .colors(stage_colors()),
+                .colors(Stage::colors()),
             TextEntry::relationship(Post::tags, Tag::handle)
                 .label("Tags")
                 .badge()
@@ -237,16 +241,8 @@ impl PostResource {
                 .placeholder("No tags"),
             IconEntry::new(Post::published).boolean(),
             IconEntry::new(Post::visibility)
-                .icons([
-                    (Visibility::Public, Icon::Globe),
-                    (Visibility::Members, Icon::Users),
-                    (Visibility::Private, Icon::Lock),
-                ])
-                .colors([
-                    (Visibility::Public, Color::Success),
-                    (Visibility::Members, Color::Info),
-                    (Visibility::Private, Color::Gray),
-                ]),
+                .icons(Visibility::icons())
+                .colors(Visibility::colors()),
             TextEntry::new(Post::excerpt)
                 .line_clamp(3)
                 .placeholder("No excerpt yet")
@@ -313,7 +309,7 @@ impl PostResource {
                 TextColumn::new(Post::stage)
                     .badge()
                     .labels(Stage::options())
-                    .colors(stage_colors())
+                    .colors(Stage::colors())
                     .toggleable(),
                 TextColumn::relationship(Post::user, User::name)
                     .label("Author")
@@ -419,14 +415,6 @@ fn two_from_md() -> Breakpoints<u8> {
         md: Some(2),
         ..Breakpoints::default()
     }
-}
-
-fn stage_colors() -> [(Stage, Color); 3] {
-    [
-        (Stage::Pitch, Color::Gray),
-        (Stage::InReview, Color::Warning),
-        (Stage::Ready, Color::Success),
-    ]
 }
 
 /// The words of the post's content, without its markup.
