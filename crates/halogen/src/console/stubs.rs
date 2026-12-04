@@ -9,7 +9,7 @@ use super::project::{Note, Project, report};
 pub(super) const DIRECTORY: &str = "stubs/halogen";
 
 /// Halogen's own templates, by name. A `{{ key }}` is a value that the generator fills in.
-const STUBS: [(&str, &str); 20] = [
+const STUBS: [(&str, &str); 24] = [
     ("action.bulk.rs.stub", include_str!("stubs/action.bulk.rs.stub")),
     (
         "action.bulk.test.rs.stub",
@@ -39,6 +39,10 @@ const STUBS: [(&str, &str); 20] = [
     ("page.react.rs.stub", include_str!("stubs/page.react.rs.stub")),
     ("page.react.tsx.stub", include_str!("stubs/page.react.tsx.stub")),
     ("page.rs.stub", include_str!("stubs/page.rs.stub")),
+    ("plugin.crate.rs.stub", include_str!("stubs/plugin.crate.rs.stub")),
+    ("plugin.crate.toml.stub", include_str!("stubs/plugin.crate.toml.stub")),
+    ("plugin.rs.stub", include_str!("stubs/plugin.rs.stub")),
+    ("plugin.test.rs.stub", include_str!("stubs/plugin.test.rs.stub")),
     ("policy.rs.stub", include_str!("stubs/policy.rs.stub")),
     (
         "relation-manager.rs.stub",
@@ -136,7 +140,7 @@ mod tests {
         assert_eq!(
             notes,
             [Note::Done(
-                "Copied 20 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+                "Copied 24 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
             )]
         );
         let copy = format!("{DIRECTORY}/page.rs.stub");

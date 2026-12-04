@@ -137,6 +137,43 @@ pub fn add_resource(source: &str, resource: &str) -> Option<String> {
     Some(out.join("\n") + "\n")
 }
 
+/// Adds `call` to the panel: after its last `.resource(..)`, `.page::<..>()`, `.custom_page::<..>()`,
+/// `.profile::<..>()` or `.plugin(..)`, or else after `Panel::new(..)`. The source as it is when the
+/// panel has the call already, and none when there is no panel to add it to.
+pub fn add_to_panel(source: &str, call: &str) -> Option<String> {
+    if source.contains(call) {
+        return Some(source.to_owned());
+    }
+    let lines: Vec<&str> = source.lines().collect();
+    let indent = |line: &str| line[..line.len() - line.trim_start().len()].to_owned();
+    let is_registration = |line: &&str| {
+        let line = line.trim_start();
+        [".resource(", ".page::<", ".custom_page::<", ".profile::<", ".plugin("]
+            .iter()
+            .any(|start| line.starts_with(start))
+            && line.trim_end().trim_end_matches(';').ends_with(')')
+    };
+    let (at, indent) = lines
+        .iter()
+        .rposition(is_registration)
+        .map(|i| (i, indent(lines[i])))
+        .or_else(|| {
+            lines
+                .iter()
+                .rposition(|line| line.contains("Panel::new(") && line.trim_end().ends_with(')'))
+                .map(|i| (i, indent(lines[i]) + "    "))
+        })?;
+    let anchor = lines[at].trim_end();
+    let (anchor, semicolon) = match anchor.strip_suffix(';') {
+        Some(anchor) => (anchor, ";"),
+        None => (anchor, ""),
+    };
+    let mut out: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
+    out[at] = anchor.to_owned();
+    out.insert(at + 1, format!("{indent}{call}{semicolon}"));
+    Some(out.join("\n") + "\n")
+}
+
 /// Declares `pub mod name;` unless the file declares it already.
 pub fn add_public_module(source: &str, name: &str) -> String {
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();

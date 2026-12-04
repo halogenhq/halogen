@@ -8,6 +8,7 @@ mod make_component;
 mod make_exporter;
 mod make_importer;
 mod make_page;
+mod make_plugin;
 mod make_relation_manager;
 mod make_resource;
 mod make_widget;

@@ -1,0 +1,8 @@
+//! The {{ title }} plugin conforms to the panel's plugin contract, which the panel's boot checks.
+
+{{ uses }}
+
+#[test]
+fn {{ snake }}_conforms() {
+    assert_plugin_conforms::<{{ user }}, _>({{ plugin }});
+}
