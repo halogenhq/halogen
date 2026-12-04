@@ -773,6 +773,39 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
 }
 
 #[laravel::test]
+async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let [rust, laravel, react] = tags().await?;
+    let post = create!(Post::factory() { user: &editor, title: "Tagged" }).await?;
+    let update = |tags: Value| {
+        app.halogen()
+            .update_raw::<PostResource>(post.id, json!({ "title": post.title, "tags": tags }))
+            .acting_as(&editor)
+    };
+
+    // 100k keys, a 1.9 MB body, answer at once, before a key is parsed or a tag is looked up.
+    let keys: Vec<String> = (0..100_000).map(|key| key.to_string()).collect();
+    let started = std::time::Instant::now();
+    update(json!(keys))
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("tags", "The tags field has more than 500 items.")]);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(1),
+        "{:?}",
+        started.elapsed()
+    );
+
+    // Up to the cap, repeated keys count as one, and every new tag is checked in one query.
+    let mut repeated = vec![rust.id; 400];
+    repeated.extend([laravel.id, react.id]);
+    update(json!(repeated)).await.assert_redirect_contains("/edit");
+    assert_eq!(tag_names(&post).await?, ["Laravel", "React", "Rust"]);
+    app.assert_database_count("post_tag", 3).await;
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_contributor_who_lists_no_tags_keeps_the_ones_an_editor_chose(app: Application) -> laravel::Result<()> {
     let contributor = User::factory().contributor().create().await?;
     let [rust, laravel, _] = tags().await?;

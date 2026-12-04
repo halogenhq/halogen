@@ -206,6 +206,7 @@ Every row names one place and why it belongs there, and links the page of [Halog
 | `preload`, `option_label` | Meetup `venue_id` | Few venues, named with their city. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
 | `searchable` on a relationship | Comment `post_id` | Thousands of posts. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
 | `Select::belongs_to_many` | Post `tags` | Synced in the save's transaction. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| A list input's default `max_items_for_processing` (500), with its keys de-duplicated and checked in one query | Post `tags` | A crafted save of 100k tag keys is a `422` before any is read, so it can't hold a worker. | [Security](../../crates/halogen/docs/security.md#processing-caps) |
 | `CheckboxList::enum_options`, `columns`, `bulk_toggleable` | Meetup `audiences` | | [Fields](../../crates/halogen/docs/fields.md#choices) |
 | `CheckboxList::options` | Subscriber `interests` | The newsletter's editions. | [Fields](../../crates/halogen/docs/fields.md#choices) |
 | `CheckboxList::belongs_to_many` | Staff `categories` ("Beats") | An editor's few sections. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
