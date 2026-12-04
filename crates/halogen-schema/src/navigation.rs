@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Color, Icon, Live};
+use crate::{Action, Color, Icon, Live};
 
 /// A group of the panel's sidebar. The items without a group form one group without a label.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -108,18 +108,81 @@ impl SidebarCollapsible {
     }
 }
 
-/// A link of the user menu, such as to the user's profile.
+/// The user menu of the logged-in user: where it shows, and its items in groups, which its theme
+/// choice and logout follow.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct UserMenu {
+    /// Where the menu shows, at the sidebar's foot unless set.
+    #[serde(default, skip_serializing_if = "UserMenuPosition::is_sidebar")]
+    pub position: UserMenuPosition,
+    /// The items that the user may see, in groups that dividers part.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Vec<MenuItem>>,
+}
+
+/// Where the user menu shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum UserMenuPosition {
+    /// At the foot of the sidebar.
+    #[default]
+    Sidebar,
+    /// At the end of the bar above the page.
+    Topbar,
+}
+
+impl UserMenuPosition {
+    fn is_sidebar(&self) -> bool {
+        *self == Self::Sidebar
+    }
+}
+
+/// An item of the user menu: a link, such as to the user's profile, or an action that runs for the
+/// user, such as clearing their drafts, which posts to `{panel}/user-menu/actions/{name}`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MenuItem {
-    /// The link's text.
+    /// The item's text.
     pub label: String,
-    /// Where the link leads.
-    pub url: String,
-    /// The icon before the link's text.
+    /// Where the link leads, for a link.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// Whether the link opens in a new tab.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub should_open_url_in_new_tab: bool,
+    /// The action that the item runs, for an action, with its modal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<Action>,
+    /// The icon before the item's text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
+    /// The item's color, such as `danger` for one that deletes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+}
+
+/// The theme of the panel's pages, which the user menu's theme choice picks among.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    /// Light.
+    Light,
+    /// Dark.
+    Dark,
+    /// The system's color scheme.
+    #[default]
+    System,
+}
+
+impl ThemeMode {
+    pub(crate) fn is_system(&self) -> bool {
+        *self == Self::System
+    }
 }
 
 #[cfg(test)]

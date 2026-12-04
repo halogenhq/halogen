@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Fragment } from 'react';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
+import { NavUser } from '@/components/nav-user';
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -49,8 +50,9 @@ export function AppSidebarHeader({ title, breadcrumbs }: { title: string; breadc
                     </BreadcrumbList>
                 </Breadcrumb>
             )}
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
                 <DatabaseNotificationsTrigger />
+                <NavUser placement="topbar" />
             </div>
         </header>
     );

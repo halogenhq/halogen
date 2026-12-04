@@ -47,9 +47,17 @@ navigation: Array<NavigationGroup>,
  */
 sidebar: Sidebar,
 /**
- * The links of the user menu that the current user may see.
+ * The user menu of a logged-in member, or none when the panel has none.
  */
-userMenuItems?: Array<MenuItem>,
+userMenu?: UserMenu | null,
+/**
+ * The theme of a user who hasn't chosen one, the system's unless set.
+ */
+defaultThemeMode?: ThemeMode,
+/**
+ * Whether the user menu leaves out the theme choice, so that every page has the default theme.
+ */
+withoutThemeSwitcher?: boolean,
 /**
  * Whether leaving a form with unsaved changes asks first.
  */
@@ -219,21 +227,58 @@ isCollapsed?: boolean, };
 export type SidebarCollapsible = "icon" | "offcanvas" | "none";
 
 /**
- * A link of the user menu, such as to the user's profile.
+ * The user menu of the logged-in user: where it shows, and its items in groups, which its theme
+ * choice and logout follow.
+ */
+export type UserMenu = {
+/**
+ * Where the menu shows, at the sidebar's foot unless set.
+ */
+position?: UserMenuPosition,
+/**
+ * The items that the user may see, in groups that dividers part.
+ */
+groups?: Array<Array<MenuItem>>, };
+
+/**
+ * Where the user menu shows.
+ */
+export type UserMenuPosition = "sidebar" | "topbar";
+
+/**
+ * An item of the user menu: a link, such as to the user's profile, or an action that runs for the
+ * user, such as clearing their drafts, which posts to `{panel}/user-menu/actions/{name}`.
  */
 export type MenuItem = {
 /**
- * The link's text.
+ * The item's text.
  */
 label: string,
 /**
- * Where the link leads.
+ * Where the link leads, for a link.
  */
-url: string,
+url?: string | null,
 /**
- * The icon before the link's text.
+ * Whether the link opens in a new tab.
  */
-icon?: Icon | null, };
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * The action that the item runs, for an action, with its modal.
+ */
+action?: Action | null,
+/**
+ * The icon before the item's text.
+ */
+icon?: Icon | null,
+/**
+ * The item's color, such as `danger` for one that deletes.
+ */
+color?: Color | null, };
+
+/**
+ * The theme of the panel's pages, which the user menu's theme choice picks among.
+ */
+export type ThemeMode = "light" | "dark" | "system";
 
 /**
  * A place in the panel's layout where a component of an asset module renders, as Filament's

@@ -1,7 +1,11 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
+import { Fragment, useRef } from 'react';
+import { useActionRunner } from '@/components/actions/action-runner';
+import { textColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,90 +21,156 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/c
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useInitials } from '@/hooks/use-initials';
 import { useTranslator } from '@/lib/i18n';
+import type { MenuItem, PanelUser } from '@/types';
 
-export function NavUser() {
+/**
+ * The user menu, where the panel's `userMenu` places it: at the sidebar's foot or at the end of the bar above the
+ * page. Its groups of links and actions come first, then the theme choice, unless the panel leaves it out, then the
+ * logout. An action runs for the user at `{panel}/user-menu/actions/{name}`, after its modal when it has one.
+ */
+export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
     const { panel, auth } = usePage().props;
     const { isMobile } = useSidebar();
     const { appearance, updateAppearance } = useAppearance();
-    const initials = useInitials();
     const t = useTranslator();
-    if (!auth.user) return null;
-    const { name, email, avatarUrl } = auth.user;
-    const items = panel.userMenuItems ?? [];
+    const trigger = useRef<HTMLButtonElement>(null);
+    const runner = useActionRunner('user-menu', `${panel.path}/user-menu`);
+    const menu = panel.userMenu;
+    if (!auth.user || !menu || (menu.position ?? 'sidebar') !== placement) return null;
+    const groups = menu.groups ?? [];
+
+    const item = (item: MenuItem) => {
+        const destructive = item.color === 'danger';
+        const props = {
+            variant: destructive ? ('destructive' as const) : undefined,
+            className: item.color && !destructive ? textColor(item.color) : undefined,
+        };
+        const content = (
+            <>
+                {item.icon && <Icon name={item.icon} />}
+                {item.label}
+            </>
+        );
+        if (item.action) {
+            const action = item.action;
+            const url = `${panel.path}/user-menu/actions/${encodeURIComponent(action.name)}`;
+            return (
+                <DropdownMenuItem
+                    key={action.name}
+                    {...props}
+                    // The modal outlives the menu, so the focus returns to the menu's trigger.
+                    onClick={() => runner.run(action, url, trigger.current, { onSuccess: () => router.flushAll() })}
+                >
+                    {content}
+                </DropdownMenuItem>
+            );
+        }
+        const url = item.url ?? '';
+        const inPanel = url === panel.path || url.startsWith(`${panel.path}/`);
+        const render = item.shouldOpenUrlInNewTab ? (
+            <a href={url} target="_blank" rel="noopener noreferrer" />
+        ) : inPanel ? (
+            <Link href={url} />
+        ) : (
+            <a href={url} />
+        );
+        return (
+            <DropdownMenuItem key={url} {...props} render={render}>
+                {content}
+            </DropdownMenuItem>
+        );
+    };
 
     return (
-        <SidebarMenu>
-            <SidebarMenuItem>
-                <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}
-                    >
-                        <Avatar className="size-8 rounded-lg">
-                            {avatarUrl && <AvatarImage src={avatarUrl} alt="" className="rounded-lg" />}
-                            <AvatarFallback className="rounded-lg text-foreground">{initials(name)}</AvatarFallback>
-                        </Avatar>
-                        <div className="grid flex-1 text-left text-sm leading-tight">
-                            <span className="truncate font-medium">{name}</span>
-                            {email && <span className="truncate text-xs text-muted-foreground">{email}</span>}
-                        </div>
-                        <ChevronsUpDownIcon className="ml-auto size-4" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="min-w-56" side={isMobile ? 'bottom' : 'right'} align="end">
-                        {items.length > 0 && (
-                            <>
-                                <DropdownMenuGroup>
-                                    {items.map((item) => (
-                                        <DropdownMenuItem
-                                            key={item.url}
-                                            render={
-                                                item.url === panel.path || item.url.startsWith(`${panel.path}/`) ? (
-                                                    <Link href={item.url} />
-                                                ) : (
-                                                    <a href={item.url} />
-                                                )
-                                            }
-                                        >
-                                            {item.icon && <Icon name={item.icon} />}
-                                            {item.label}
-                                        </DropdownMenuItem>
-                                    ))}
-                                </DropdownMenuGroup>
-                                <DropdownMenuSeparator />
-                            </>
-                        )}
-                        <DropdownMenuGroup>
-                            <DropdownMenuLabel>{t('layout.user_menu.appearance')}</DropdownMenuLabel>
-                            <DropdownMenuRadioGroup
-                                value={appearance}
-                                onValueChange={(value) => updateAppearance(value as Appearance)}
+        <>
+            <DropdownMenu>
+                {placement === 'sidebar' ? (
+                    <SidebarMenu>
+                        <SidebarMenuItem>
+                            <DropdownMenuTrigger
+                                ref={trigger}
+                                render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent" />}
                             >
-                                <DropdownMenuRadioItem value="light">
-                                    <SunIcon />
-                                    {t('layout.user_menu.theme.light')}
-                                </DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="dark">
-                                    <MoonIcon />
-                                    {t('layout.user_menu.theme.dark')}
-                                </DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="system">
-                                    <MonitorIcon />
-                                    {t('layout.user_menu.theme.system')}
-                                </DropdownMenuRadioItem>
-                            </DropdownMenuRadioGroup>
-                        </DropdownMenuGroup>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            onClick={() =>
-                                // The prefetch cache holds the previous user's pages, which the next user must not see.
-                                router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })
-                            }
-                        >
-                            <LogOutIcon />
-                            {t('layout.user_menu.logout')}
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </SidebarMenuItem>
-        </SidebarMenu>
+                                <UserAvatar user={auth.user} />
+                                <div className="grid flex-1 text-left text-sm leading-tight">
+                                    <span className="truncate font-medium">{auth.user.name}</span>
+                                    {auth.user.email && (
+                                        <span className="truncate text-xs text-muted-foreground">
+                                            {auth.user.email}
+                                        </span>
+                                    )}
+                                </div>
+                                <ChevronsUpDownIcon className="ml-auto size-4" />
+                            </DropdownMenuTrigger>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                ) : (
+                    <DropdownMenuTrigger
+                        ref={trigger}
+                        render={<Button variant="ghost" size="icon" aria-label={auth.user.name} />}
+                    >
+                        <UserAvatar user={auth.user} />
+                    </DropdownMenuTrigger>
+                )}
+                <DropdownMenuContent
+                    className="min-w-56"
+                    side={placement === 'topbar' || isMobile ? 'bottom' : 'right'}
+                    align="end"
+                >
+                    {groups.map((group, index) => (
+                        <Fragment key={index}>
+                            <DropdownMenuGroup>{group.map(item)}</DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                        </Fragment>
+                    ))}
+                    {!panel.withoutThemeSwitcher && (
+                        <>
+                            <DropdownMenuGroup>
+                                <DropdownMenuLabel>{t('layout.user_menu.appearance')}</DropdownMenuLabel>
+                                <DropdownMenuRadioGroup
+                                    value={appearance}
+                                    onValueChange={(value) => updateAppearance(value as Appearance)}
+                                >
+                                    <DropdownMenuRadioItem value="light">
+                                        <SunIcon />
+                                        {t('layout.user_menu.theme.light')}
+                                    </DropdownMenuRadioItem>
+                                    <DropdownMenuRadioItem value="dark">
+                                        <MoonIcon />
+                                        {t('layout.user_menu.theme.dark')}
+                                    </DropdownMenuRadioItem>
+                                    <DropdownMenuRadioItem value="system">
+                                        <MonitorIcon />
+                                        {t('layout.user_menu.theme.system')}
+                                    </DropdownMenuRadioItem>
+                                </DropdownMenuRadioGroup>
+                            </DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                        </>
+                    )}
+                    <DropdownMenuItem
+                        onClick={() =>
+                            // The prefetch cache holds the previous user's pages, which the next user must not see.
+                            router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })
+                        }
+                    >
+                        <LogOutIcon />
+                        {t('layout.user_menu.logout')}
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {runner.modal}
+        </>
+    );
+}
+
+/** The user's avatar, or else their initials. */
+function UserAvatar({ user }: { user: PanelUser }) {
+    const initials = useInitials();
+    return (
+        <Avatar className="size-8 rounded-lg">
+            {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" className="rounded-lg" />}
+            <AvatarFallback className="rounded-lg text-foreground">{initials(user.name)}</AvatarFallback>
+        </Avatar>
     );
 }

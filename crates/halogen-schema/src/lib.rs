@@ -51,7 +51,10 @@ pub use components::*;
 pub use expr::Expr;
 pub use flash::{Conflict, Flash};
 pub use icon::Icon;
-pub use navigation::{MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible};
+pub use navigation::{
+    MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible, ThemeMode, UserMenu,
+    UserMenuPosition,
+};
 pub use notification::{DatabaseNotification, Notification, NotificationDuration, Status};
 pub use render_hook::{RenderHook, RenderHookComponent};
 
@@ -110,9 +113,15 @@ pub struct Panel {
     /// How the sidebar collapses, and whether it is collapsed.
     #[serde(default)]
     pub sidebar: Sidebar,
-    /// The links of the user menu that the current user may see.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub user_menu_items: Vec<MenuItem>,
+    /// The user menu of a logged-in member, or none when the panel has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_menu: Option<UserMenu>,
+    /// The theme of a user who hasn't chosen one, the system's unless set.
+    #[serde(default, skip_serializing_if = "ThemeMode::is_system")]
+    pub default_theme_mode: ThemeMode,
+    /// Whether the user menu leaves out the theme choice, so that every page has the default theme.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_theme_switcher: bool,
     /// Whether leaving a form with unsaved changes asks first.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub unsaved_changes_alerts: bool,
@@ -707,25 +716,37 @@ mod tests {
         assert_eq!(panel["loginField"], json!("email"));
         assert_eq!(panel["locale"], json!("pt-BR"));
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
-        assert!(panel.get("userMenuItems").is_none() && panel.get("unsavedChangesAlerts").is_none());
+        assert!(panel.get("userMenu").is_none() && panel.get("unsavedChangesAlerts").is_none());
+        assert!(panel.get("defaultThemeMode").is_none() && panel.get("withoutThemeSwitcher").is_none());
         assert!(panel.get("hasNavigationBadges").is_none());
     }
 
     #[test]
     fn the_panel_shares_its_user_menu_and_its_unsaved_changes_alerts() {
         let panel = round_trip(Panel {
-            user_menu_items: vec![MenuItem {
-                label: "Profile".into(),
-                url: "/profile".into(),
-                icon: Some(Icon::User),
-            }],
+            user_menu: Some(UserMenu {
+                position: UserMenuPosition::Topbar,
+                groups: vec![vec![MenuItem {
+                    label: "Profile".into(),
+                    url: Some("/profile".into()),
+                    icon: Some(Icon::User),
+                    ..MenuItem::default()
+                }]],
+            }),
+            default_theme_mode: ThemeMode::Dark,
+            without_theme_switcher: true,
             unsaved_changes_alerts: true,
             ..Panel::default()
         });
         assert_eq!(
-            panel["userMenuItems"],
-            json!([{ "label": "Profile", "url": "/profile", "icon": "user" }])
+            panel["userMenu"],
+            json!({
+                "position": "topbar",
+                "groups": [[{ "label": "Profile", "url": "/profile", "icon": "user" }]],
+            })
         );
+        assert_eq!(panel["defaultThemeMode"], json!("dark"));
+        assert_eq!(panel["withoutThemeSwitcher"], json!(true));
         assert_eq!(panel["unsavedChangesAlerts"], json!(true));
     }
 

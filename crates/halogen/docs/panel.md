@@ -27,6 +27,7 @@ use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem,
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
+use crate::admin::actions::ClearMyDrafts;
 use crate::admin::navigation::Desk;
 use crate::admin::resources::PostResource;
 use crate::admin::{dashboard, pages, plugins, profile, resources};
@@ -40,7 +41,11 @@ pub fn panel() -> Panel<User> {
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
+        .brand_logo_collapsed("/logo-mark.svg")
         .favicon("/favicon.ico")
+        .touch_icon("/apple-touch-icon.png")
+        .manifest()
+        .theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))
         .colors(
             Colors::new()
                 .primary(ThemeColor::new("oklch(0.488 0.243 264.376)").dark("oklch(0.707 0.165 254.624)"))
@@ -74,8 +79,10 @@ pub fn panel() -> Panel<User> {
         )
         .user_menu_items([MenuItem::new("Style guide")
             .url("https://theforge.example/style-guide")
+            .open_url_in_new_tab()
             .icon(Icon::BookOpen)
             .visible(AdminPolicy::view_style_guide)])
+        .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
         .user_avatar(User::avatar_url)
         .unsaved_changes_alerts()
@@ -115,13 +122,15 @@ It also adds the Vietnamese messages from `resources/lang/halogen/vi.json` with 
 
 `colors` replaces the primary color and the color of the text on it, in light and dark mode; a string is the same color in both. `theme_stylesheet("/css/admin.css")` adds a stylesheet after Halogen's, which can override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or `--sidebar`. A color refuses `;`, `{`, `}`, `<` and `>`, which would break out of its declaration.
 
-The user menu switches between the light, dark and system themes. The choice is kept in an `appearance` cookie, which the panel reads to render each page in its theme from the start, with no script in `<head>`.
+The user menu switches between the light, dark and system themes. The choice is kept in an `appearance` cookie, which the panel reads to render each page in its theme from the start, with no script in `<head>`. The system theme follows the browser's client hint, or else, in a browser that sends none, the color scheme that the bundle found on an earlier page, so that only a first visit may paint light before it turns dark. `default_theme_mode(ThemeMode::Dark)` sets the theme of a user who hasn't chosen one, the system's unless set; `without_theme_switcher()` leaves the choice out of the user menu, so that every page has the default theme; `without_dark_mode()` and `force_dark_mode()` show every page light or dark, without the choice.
+
+`touch_icon("/apple-touch-icon.png")` gives phones the panel's icon for their home screens, `theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))` colors the browser's chrome around the page in the theme it shows, and `manifest()` serves a web app manifest at `{panel}/manifest.webmanifest` from the brand name, the touch icon and the theme color, so that the panel installs as an app of its own.
 
 ## Navigation
 
 The sidebar lists the dashboard, then each resource and page in the panel's order, in the groups that their `navigation_group` names. The groups are a type of your own, usually an enum that derives `halogen::HasLabel`, as The Forge's desks, `Desk::Newsroom` to `Desk::Administration`, so that a misspelt group doesn't compile. `navigation_groups` orders the groups and gives them an icon, `collapsible()` lets users fold one and `collapsed()` starts it folded; the browser keeps which groups each user folded. A group with an icon shows it beside its heading instead of its items' icons. A resource's or page's `navigation_sort` places it in its group, lowest first, and `navigation = false` leaves it out, its pages staying.
 
-`navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort`, `open_url_in_new_tab()` and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `url_using(|user| ..)` gives its URL per user, or from a typed target such as `PostResource::url(ResourcePage::Create)`, as The Forge's "New post", and `badge(|user| async ..)` its badge. `user_menu_items` adds links to the user menu, above its theme choice and logout, each with its own `visible`. `user_name` names the logged-in user in the user menu, instead of the model's `name`, and `user_avatar` shows an image's URL instead of their initials. A resource's [navigation badge](resources.md#labels-urls-and-navigation), a page's `navigation_badge`, as the Calendar's count of the week's meetups, and an item's `badge` load after the page; `Badge::tooltip` says what one counts.
+`navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort`, `open_url_in_new_tab()` and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `url_using(|user| ..)` gives its URL per user, or from a typed target such as `PostResource::url(ResourcePage::Create)`, as The Forge's "New post", and `badge(|user| async ..)` its badge. `user_menu_items` adds a group of items to the user menu, above its theme choice and logout, each call a group of its own: a link, with an `icon`, a `color`, `open_url_in_new_tab()` and its own `visible`, or `MenuItem::action::<ClearMyDrafts>()`, a typed `UserMenuAction` that runs for the user at `{panel}/user-menu/actions/{name}`, after its confirmation or modal when it has one, as The Forge's writers clear their drafts (see [Actions](actions.md#page-actions)). `user_menu_position(UserMenuPosition::Topbar)` moves the menu from the sidebar's foot to the bar above the page, and `without_user_menu()` leaves it out. The profile's item takes its page's navigation label, and the theme choice and logout take their words from the [translations](#languages). `user_name` names the logged-in user in the user menu, instead of the model's `name`, and `user_avatar` shows an image's URL instead of their initials. A resource's [navigation badge](resources.md#labels-urls-and-navigation), a page's `navigation_badge`, as the Calendar's count of the week's meetups, and an item's `badge` load after the page; `Badge::tooltip` says what one counts.
 
 The sidebar is a navigation landmark whose links mark the current page. Its toggle in the header, or `Ctrl`/`⌘`+`B`, collapses it to a strip of icons, where each group with an icon becomes one menu of its items, a badge becomes a dot and `brand_logo_collapsed` replaces the logo; it stays collapsed on the user's next visits. `sidebar(Sidebar::new().fully_collapsible())` collapses it out of the page instead, and `without_collapsing()` keeps it open; `width(..)` and `collapsed_width(..)` set its widths. On a narrow screen, it opens over the page with a close button.
 
@@ -413,8 +422,8 @@ A notification stored inside a write's transaction is stored only when the write
 | `Panel::new(AdminPolicy::view_panel)` | Lets in the users that the policy method allows. |
 | `path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `favicon` | [Branding](#branding-and-theme). |
-| `colors`, `theme_stylesheet` | The [theme](#branding-and-theme). |
-| `navigation_groups`, `navigation_item`, `sidebar`, `brand_logo_collapsed`, `user_menu_items`, `user_name`, `user_avatar` | [Navigation](#navigation). |
+| `colors`, `theme_stylesheet`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode`, `theme_color`, `touch_icon`, `manifest` | The [theme](#branding-and-theme). |
+| `navigation_groups`, `navigation_item`, `sidebar`, `brand_logo_collapsed`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |
 | `without_login`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
 | `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption` | [Requests and writes](#requests-and-writes). |

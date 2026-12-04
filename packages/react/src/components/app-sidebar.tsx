@@ -59,7 +59,7 @@ export function AppSidebar() {
             </SidebarContent>
             <SidebarFooter>
                 <RenderHook hook="userMenuBefore" />
-                <NavUser />
+                <NavUser placement="sidebar" />
                 <RenderHook hook="userMenuAfter" />
             </SidebarFooter>
             {collapsible !== 'none' && <SidebarRail />}

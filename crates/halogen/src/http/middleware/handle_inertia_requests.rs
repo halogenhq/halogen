@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
-use crate::http::middleware::is_dark;
+use crate::http::middleware::{appearance, is_dark};
 use crate::{Panel, i18n, navigation, render_hook, schema};
 
 pub struct HandleInertiaRequests<U>(pub Panel<U>);
@@ -18,7 +18,8 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         page.view("halogen::app")
             .with_html("class", Html::raw(class))
-            .with_html("branding", self.0.branding.head())
+            .with_html("branding", self.0.branding.head(self.0.path, is_dark()))
+            .with_html("appearance", Html::raw(appearance()))
             .with_html("asset_modules", crate::custom::head(&self.0.asset_modules))
             .render()
     }
@@ -35,12 +36,12 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             Some(user) if self.may_use_panel(user).await? => Some(user.clone()),
             _ => None,
         };
-        let (navigation, user_menu_items) = match &member {
+        let (navigation, user_menu) = match &member {
             Some(user) => (
                 navigation::navigation(&self.0, user).await?,
                 navigation::user_menu(&self.0, user).await?,
             ),
-            None => (Vec::new(), Vec::new()),
+            None => (Vec::new(), None),
         };
         let locale = i18n::locale();
         // The browser keeps the catalog until the locale or a message changes.
@@ -65,7 +66,9 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
                 .shell
                 .sidebar
                 .to_schema(request.cookie(navigation::SIDEBAR_COOKIE).as_deref() == Some("false")),
-            user_menu_items,
+            user_menu,
+            default_theme_mode: self.0.branding.theme.default_mode,
+            without_theme_switcher: !self.0.branding.theme.has_switcher,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
             asset_modules: self.0.asset_modules.iter().map(|&url| url.into()).collect(),

@@ -56,7 +56,8 @@ pub struct Panel<U> {
     pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U>>>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
-    pub(crate) user_menu_items: Vec<MenuItem<U>>,
+    /// The user menu's items, in the groups that `user_menu_items` adds.
+    pub(crate) user_menu_groups: Vec<Vec<MenuItem<U>>>,
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
@@ -117,7 +118,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             plugins: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
-            user_menu_items: Vec::new(),
+            user_menu_groups: Vec::new(),
             user_name: None,
             user_avatar: None,
             unsaved_changes_alerts: false,
@@ -425,21 +426,6 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Adds links to the user menu, such as to the user's profile, above its appearance choice. The
-    /// panel fails to boot when an item has no [`url`](MenuItem::url).
-    pub fn user_menu_items(mut self, items: impl IntoIterator<Item = MenuItem<U>>) -> Self {
-        for item in items {
-            if !item.has_url() {
-                self.checks.problem(
-                    "a user menu item has no URL: give it one, as in `MenuItem::new(\"Profile\").url(\"/profile\")`"
-                        .to_owned(),
-                );
-            }
-            self.user_menu_items.push(item);
-        }
-        self
-    }
-
     /// The name that the user menu shows for a user. It defaults to their `name` attribute, or else
     /// their login.
     pub fn user_name<F>(mut self, name: F) -> Self
@@ -697,7 +683,7 @@ impl<U> Clone for Panel<U> {
             plugins: self.plugins.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
-            user_menu_items: self.user_menu_items.clone(),
+            user_menu_groups: self.user_menu_groups.clone(),
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),
             unsaved_changes_alerts: self.unsaved_changes_alerts,

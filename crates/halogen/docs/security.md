@@ -100,7 +100,7 @@ Each record that the edit and View pages show carries a version: the integer col
 
 ## CSRF and throttling
 
-Every write of the panel passes Laravel for Rust's `PreventRequestForgery`. An expired token gets a toast that asks to try again, and keeps the form's values. The panel's cookies are encrypted, except `appearance`, which holds the theme that the browser sets.
+Every write of the panel passes Laravel for Rust's `PreventRequestForgery`. An expired token gets a toast that asks to try again, and keeps the form's values. The panel's cookies are encrypted, except those that the browser writes: `appearance`, which holds the theme, `prefers_color_scheme`, the system's color scheme, and `sidebar_state`, whether the sidebar is collapsed.
 
 | What | Limit |
 |---|---|

@@ -9,22 +9,22 @@ use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options, filter_options,
-    imports, passwords, relation_managers, resources, uploads,
+    imports, manifest, passwords, relation_managers, resources, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
-    RequireVerifiedEmail, SetLocale,
+    RequireVerifiedEmail, SCHEME_COOKIE, SetLocale,
 };
 use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::navigation::SIDEBAR_COOKIE;
 
 pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
-    // The browser writes the appearance and sidebar cookies, which the server reads as they are.
+    // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
     let web = MiddlewareGroup::new()
-        .with(EncryptCookies::except([COOKIE, SIDEBAR_COOKIE]))
+        .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE]))
         .with(StartSession)
         .with(SetLocale(panel.clone()))
-        .with(HandleAppearance)
+        .with(HandleAppearance(panel.branding.theme))
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
         .with(PageExpired(panel.clone()))
         .with(panel.middleware.clone());
@@ -50,6 +50,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         .middleware(web)
         .with_head(head)
         .group(move |route| {
+            // The browser fetches the manifest without the user's cookies.
+            route.get("/manifest.webmanifest", manifest::show::<U>);
             route.middleware(guest).group(|route| {
                 if login {
                     route.get("/login", auth::show_login::<U>);
@@ -71,6 +73,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             route.middleware(authenticate.with(verified)).group(|route| {
                 route.get("/", dashboard::show::<U>);
                 route.post("/uploads", uploads::store::<U>);
+                route.post("/user-menu/actions/{action}", user_menu_actions::store::<U>);
                 if has_profile {
                     route.put("/password", passwords::update::<U>);
                 }
