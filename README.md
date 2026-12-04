@@ -15,7 +15,7 @@ use halogen::Panel;
 use crate::models::{Post, PostPolicy, User};
 use crate::policies::AdminPolicy;
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((

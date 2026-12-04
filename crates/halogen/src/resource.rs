@@ -96,6 +96,12 @@ pub trait Resource<U>: Send + Sync {
     /// and a filter's by its relation.
     fn relationships(&self) -> Vec<(&'static str, TypeId)>;
 
+    /// The relations of the infolist's relationship entries, by name, with their related models'
+    /// `TypeId`s, through whose resources the View page loads them.
+    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
+        Vec::new()
+    }
+
     /// The options of the relationship select on `field`: at most
     /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of the records of `related`, the related
     /// model's resource, that the select's [`RecordOptions`] find for `search`, without the record
@@ -230,12 +236,27 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
-    /// The record of the View page, which shows the infolist, or else the form read-only.
-    fn view_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
+    /// The record of the View page, which shows the infolist, or else the form read-only. `related`
+    /// holds the resources of the [`entry_relations`](Self::entry_relations)' related models, by
+    /// relation: an entry shows only the related records of that resource's `query` scope, and none
+    /// to a user whom its policy doesn't allow to `view_any`. A relation without a resource there
+    /// loads all of its records.
+    fn view_record<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, FormRecord>;
     /// The states of the entries of the infolist's lazy section whose key is `section`, of the record
     /// whose key is `key`, which the View page loads once the section shows. The record is found and
-    /// authorized as for [`view_record`](Self::view_record).
-    fn lazy_entries<'a>(&'a self, user: &'a U, key: &'a str, section: &'a str) -> BoxFuture<'a, schema::EntryStates>;
+    /// authorized, and its relations loaded through `related`, as for [`view_record`](Self::view_record).
+    fn lazy_entries<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        section: &'a str,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, schema::EntryStates>;
     /// The record of the edit page.
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
     /// Creates a record from `input`. `related` holds the resources of the relationships' related

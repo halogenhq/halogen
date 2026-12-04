@@ -64,6 +64,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let filter_signature =
         format!("(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>");
     let filter_methods = filter_methods(&mut block.items, &filter_signature)?;
+    check_hook_names(&block.items, &filter_methods)?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -112,7 +113,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
         None => quote!(::core::option::Option::None),
     };
-    let load_entry_relations = load_entry_relations(&infolist_relations);
+    let load_entry_relations = load_entry_relations(user, &infolist_relations);
     // The list's export and import (P17), which a relation manager's table doesn't offer.
     let list_action = |name: &str, action: &str| match function(name) {
         Some(function) if manager.is_some() => Err(syn::Error::new_spanned(
@@ -148,15 +149,23 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let filter_calls = filter_methods.iter().map(|FilterMethod { name, method }| {
         quote_spanned!(method.span()=> #name => #resource::#method(builder, user, value),)
     });
-    let rules = match function("rules") {
+    // `rules` returns `halogen::form::Rules`, typed by its model's columns, which the panel checks
+    // at boot against the form's fields.
+    let (rules, rule_columns) = match function("rules") {
         Some(rules) => {
             let name = &rules.sig.ident;
-            quote!(#resource::#name(user, record))
+            (
+                quote!(::laravel::validation::Rules::from(#resource::#name(user, record))),
+                ruled_columns(model, rules),
+            )
         }
-        None => quote!({
-            let _ = (user, record);
-            ::laravel::validation::Rules::new()
-        }),
+        None => (
+            quote!({
+                let _ = (user, record);
+                ::laravel::validation::Rules::new()
+            }),
+            Vec::new(),
+        ),
     };
     // The resource's `query` narrows its model's queries to the user's scope. A relation manager's
     // records are its related resource's, whose `query` narrows them.
@@ -400,6 +409,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         many,
         ..
     } = bound_columns(model, form);
+    let relationship_keys: Vec<&Ident> = relationships.iter().map(|relationship| &relationship.key).collect();
     let BoundColumns {
         columns: table_columns,
         filters: relation_filters,
@@ -420,9 +430,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         search_keys: relation_search_keys,
     } = relations(resource, &relation_columns);
     let mut search_columns = table_columns.clone();
-    for column in searched_columns(model, table) {
+    for column in named_columns(model, table, "searchable") {
         if !search_columns.contains(&column) {
             search_columns.push(column);
+        }
+    }
+    // A sort orders by the columns that only `sortable_by` and `default_sort` may name, whose NULL
+    // order and collation `is_nullable` and `is_text` tell too, as a cursor's boot check does.
+    let mut sort_columns = table_columns.clone();
+    for column in ["sortable_by", "default_sort"]
+        .into_iter()
+        .flat_map(|method| named_columns(model, table, method))
+    {
+        if !sort_columns.contains(&column) {
+            sort_columns.push(column);
         }
     }
     let search_fns = search(&relation_searches, &relation_search_keys, &search_columns);
@@ -610,7 +631,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             ::core::option::Option::None
         }),
     };
-    let record_title_attribute = option(&args.record_title_attribute);
+    let record_title_attribute = match &args.record_title_attribute {
+        Some(title) => {
+            let name = column_name(title);
+            quote_spanned!(title.span()=> ::core::option::Option::Some(::std::string::String::from(#name)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
 
     // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
     // struct that isn't a `#[model]` fails the first check. The model is then named `ResourceModel`
@@ -1169,6 +1196,34 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             ));
                         }
                     }
+                    let ruled: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#rule_columns)),*];
+                    for column in ruled {
+                        if !form.fields().any(|field| field.name() == *column) {
+                            problems.push(::std::format!(
+                                "{}'s `rules` checks `{column}`, which the form has no field for, so the rule never \
+                                 sees a value that the form writes: add the field, or remove the rule",
+                                ::core::stringify!(#resource),
+                            ));
+                        }
+                    }
+                    // A relationship select writes the related record's key, so its column is a
+                    // `#[belongs_to]` relation's foreign key.
+                    let foreign_keys: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#relationship_keys)),*];
+                    for column in foreign_keys {
+                        let is_foreign_key = <ResourceModel as ::laravel::model::Model>::META
+                            .columns
+                            .iter()
+                            .any(|field| field.name == *column && !field.relations.is_empty());
+                        if !is_foreign_key {
+                            problems.push(::std::format!(
+                                "{}'s relationship select of `{column}` writes a related record's key in a column \
+                                 that no `#[belongs_to]` relation of {} holds its key in: choose the relation's \
+                                 foreign key, as in `Select::relationship(Post::user_id, User::name)`",
+                                ::core::stringify!(#resource),
+                                ::core::stringify!(#model_name),
+                            ));
+                        }
+                    }
                     #check_version_field
                     #child_checks
                     if let ::core::result::Result::Err(error) = form.check(&required()) {
@@ -1214,10 +1269,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let counts: &[&str] = &[#(#counts),*];
                         for sortable in table.sortable_columns() {
                             for column in table.sort_columns(sortable).unwrap_or_default() {
-                                if is_nullable(column) {
+                                if is_nullable(column) && column == sortable {
                                     problems.push(::std::format!(
                                         "{} can't sort by `{column}`: a cursor-paginated table can't sort by a column \
                                          that holds NULL. Remove `sortable()` or `cursor_paginate()`",
+                                        ::core::stringify!(#resource),
+                                    ));
+                                } else if is_nullable(column) {
+                                    problems.push(::std::format!(
+                                        "{} can't sort `{sortable}` by `{column}`: a cursor-paginated table can't sort \
+                                         by a column that holds NULL. Sort it by columns that hold none, or remove \
+                                         `cursor_paginate()`",
                                         ::core::stringify!(#resource),
                                     ));
                                 }
@@ -2169,8 +2231,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn is_nullable(column: &str) -> bool {
                 let _ = column;
                 #(
-                    if column == ::laravel::model::Column::name(&ResourceModel::#table_columns) {
-                        return (&Nullable(ResourceModel::#table_columns)).is_nullable();
+                    if column == ::laravel::model::Column::name(&ResourceModel::#sort_columns) {
+                        return (&Nullable(ResourceModel::#sort_columns)).is_nullable();
                     }
                 )*
                 #nullable_relations
@@ -2210,8 +2272,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn is_text(column: &str) -> bool {
                 let _ = column;
                 #(
-                    if column == ::laravel::model::Column::name(&ResourceModel::#table_columns) {
-                        return (&Texts(ResourceModel::#table_columns)).is_text();
+                    if column == ::laravel::model::Column::name(&ResourceModel::#sort_columns) {
+                        return (&Texts(ResourceModel::#sort_columns)).is_text();
                     }
                 )*
                 #text_relations
@@ -2518,6 +2580,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::std::vec![#(#relationship_types,)* #(#link_types,)* #(#child_types,)*]
                 }
 
+                fn entry_relations(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
+                    entry_relations()
+                }
+
                 fn relationship_options<'a>(
                     &'a self,
                     user: &'a #user,
@@ -2707,13 +2773,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     key: &'a str,
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                 ) -> ::halogen::BoxFuture<'a, ::halogen::FormRecord> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         let mut model = find(user, key, scope).await?;
                         allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
                         if let ::core::option::Option::Some(infolist) = &self.infolist {
-                            load_entry_relations(&mut model, infolist, ::core::option::Option::None).await?;
+                            load_entry_relations(&mut model, infolist, ::core::option::Option::None, user, related).await?;
                         }
                         form_record(self, user, &model, ::halogen::form::Operation::View, true).await
                     })
@@ -2724,6 +2791,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     user: &'a #user,
                     key: &'a str,
                     section: &'a str,
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                 ) -> ::halogen::BoxFuture<'a, ::halogen::schema::EntryStates> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
@@ -2732,7 +2800,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let ::core::option::Option::Some(infolist) = &self.infolist else {
                             return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                         };
-                        load_entry_relations(&mut model, infolist, ::core::option::Option::Some(section)).await?;
+                        load_entry_relations(&mut model, infolist, ::core::option::Option::Some(section), user, related)
+                            .await?;
                         let Value::Object(attributes) = to_json(&model)? else {
                             return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                         };
@@ -3434,32 +3503,70 @@ fn entry_relation(entry: &EntryRelation) -> TokenStream {
 }
 
 /// `load_entry_relations`, which loads the relations that the infolist's relationship entries show
-/// into the record of the View page, one query each, when the page shows them.
-fn load_entry_relations(entries: &[EntryRelation]) -> TokenStream {
+/// into the record of the View page, one query each, when the page shows them, and `entry_relations`,
+/// which names them with their related models. A relation whose related model has a resource in the
+/// panel loads through it, as a relationship column or select does: only the records of its `query`
+/// scope, and none for a user whom its policy doesn't allow to `view_any`.
+fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
     let mut relations: Vec<&Ident> = Vec::new();
     for entry in entries {
         if !relations.contains(&&entry.relation) {
             relations.push(&entry.relation);
         }
     }
+    let name = |relation: &Ident| LitStr::new(&relation.unraw().to_string(), relation.span());
     let loads = relations.iter().map(|relation| {
+        let name = name(relation);
         quote_spanned!(relation.span()=>
             if infolist.shows_relation(ResourceModel::#relation, section) {
-                ::laravel::model::ModelList::load(::core::slice::from_mut(model), ResourceModel::#relation).await?;
+                let models = ::core::slice::from_mut(&mut *model);
+                match related.iter().find(|(relation, _)| *relation == #name) {
+                    ::core::option::Option::Some((_, resource)) => {
+                        if resource.can_view_any(user).await? {
+                            let scoped = ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
+                                resource.scope(user, ::halogen::relation_manager::ModelQuery::new(query)).downcast()
+                            });
+                            ::laravel::model::ModelList::load(models, scoped).await?;
+                        }
+                    }
+                    ::core::option::Option::None => {
+                        ::laravel::model::ModelList::load(models, ResourceModel::#relation).await?;
+                    }
+                }
             }
         )
     });
+    let types = relations.iter().map(|relation| {
+        let name = name(relation);
+        quote_spanned!(relation.span()=> (#name, related_model(ResourceModel::#relation)))
+    });
+    let related_model = (!relations.is_empty()).then(|| {
+        quote! {
+            fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
+                ::core::any::TypeId::of::<R::Related>()
+            }
+        }
+    });
     quote! {
         /// Loads into the record the relations that the infolist's relationship entries show with the
-        /// record, or with the lazy section whose key is `section`.
+        /// record, or with the lazy section whose key is `section`, through their related models'
+        /// resources in `related`.
         async fn load_entry_relations(
             model: &mut ResourceModel,
             infolist: &::halogen::entries::Infolist<ResourceModel>,
             section: ::core::option::Option<&str>,
+            user: &#user,
+            related: &[(&str, &dyn ::halogen::Resource<#user>)],
         ) -> ::laravel::Result<()> {
-            let _ = (&model, infolist, section);
+            let _ = (&model, infolist, section, user, related);
             #(#loads)*
             ::core::result::Result::Ok(())
+        }
+
+        /// The relations of the infolist's relationship entries, with their related models.
+        fn entry_relations() -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
+            #related_model
+            ::std::vec![#(#types),*]
         }
     }
 }
@@ -3831,11 +3938,15 @@ fn search(relation_searches: &[TokenStream], relation_keys: &[LitStr], columns: 
     }
 }
 
-/// The model's columns that `Table::searchable(..)` adds to the search in `table()`, as `id` and
-/// `slug` in `.searchable((Post::id, Post::slug))`. A column's own `searchable()` takes no argument.
-fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
+/// The model's columns that `table()` names in the first argument of its calls of `method`: as `id`
+/// and `slug` in `.searchable((Post::id, Post::slug))`, which adds them to the search,
+/// `last_name` in `.sortable_by([Subscriber::last_name])`, or `published_at` in
+/// `.default_sort(Post::published_at, SortDirection::Desc)`. A column's own `searchable()` takes no
+/// argument.
+fn named_columns(model: &syn::Path, table: &syn::ImplItemFn, method: &str) -> Vec<Ident> {
     struct Calls<'a> {
         model: &'a Ident,
+        method: &'a str,
         columns: Vec<Ident>,
     }
 
@@ -3843,8 +3954,10 @@ fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
 
     impl<'ast> Visit<'ast> for Calls<'_> {
         fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
-            if call.method == "searchable" && call.args.len() == 1 {
-                Columns(self).visit_expr(&call.args[0]);
+            if call.method == self.method
+                && let Some(first) = call.args.first()
+            {
+                Columns(self).visit_expr(first);
             }
             visit::visit_expr_method_call(self, call);
         }
@@ -3865,9 +3978,42 @@ fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
 
     let mut calls = Calls {
         model: &model.segments.last().expect("a path has a segment").ident,
+        method,
         columns: Vec::new(),
     };
     calls.visit_block(&table.block);
+    calls.columns
+}
+
+/// The model's columns that `rules()` puts rules on, as `user_id` in
+/// `Rules::new().field(Post::user_id, [..])`.
+fn ruled_columns(model: &syn::Path, rules: &syn::ImplItemFn) -> Vec<Ident> {
+    struct Calls<'a> {
+        model: &'a Ident,
+        columns: Vec<Ident>,
+    }
+
+    impl<'ast> Visit<'ast> for Calls<'_> {
+        fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+            if call.method == "field"
+                && let Some(Expr::Path(path)) = call.args.first()
+                && let [.., model, column] = &path.path.segments.iter().collect::<Vec<_>>()[..]
+                && model.ident == *self.model
+                && !self.columns.contains(&column.ident)
+            {
+                self.columns.push(column.ident.clone());
+            }
+            visit::visit_expr_method_call(self, call);
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    let mut calls = Calls {
+        model: &model.segments.last().expect("a path has a segment").ident,
+        columns: Vec::new(),
+    };
+    calls.visit_block(&rules.block);
     calls.columns
 }
 
@@ -3962,6 +4108,81 @@ fn filter_ident(name: &LitStr) -> String {
         .chars()
         .map(|character| if character.is_alphanumeric() { character } else { '_' })
         .collect()
+}
+
+/// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
+/// by name.
+const HOOKS: [&str; 18] = [
+    "form",
+    "table",
+    "infolist",
+    "query",
+    "rules",
+    "export",
+    "import",
+    "record_actions",
+    "toolbar_actions",
+    "header_actions",
+    "relation_managers",
+    "header_widgets",
+    "footer_widgets",
+    "navigation_badge",
+    "before_create",
+    "after_create",
+    "before_save",
+    "after_save",
+];
+
+/// Rejects a function whose name is a typo of a hook's, such as `fn rule`, which the macro would
+/// otherwise leave uncalled: a misspelt `query` or `rules` silently drops a scope or a rule. The
+/// filter methods, which `#[filter]` names, are left alone.
+fn check_hook_names(items: &[ImplItem], filters: &[FilterMethod]) -> syn::Result<()> {
+    for item in items {
+        let ImplItem::Fn(function) = item else {
+            continue;
+        };
+        let ident = &function.sig.ident;
+        let name = ident.unraw().to_string();
+        if HOOKS.contains(&name.as_str()) || filters.iter().any(|filter| filter.method == *ident) {
+            continue;
+        }
+        let closest = HOOKS
+            .iter()
+            .map(|hook| (edit_distance(&name, hook), hook))
+            .filter(|(distance, hook)| *distance <= if hook.len() <= 5 { 1 } else { 2 })
+            .min_by_key(|(distance, _)| *distance);
+        if let Some((_, hook)) = closest {
+            return Err(syn::Error::new_spanned(
+                ident,
+                format!("`{name}` isn't a function that the resource reads: did you mean `{hook}`?"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The optimal string alignment distance between `a` and `b`: the insertions, deletions,
+/// substitutions and swaps of adjacent characters that turn one into the other.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut rows = vec![vec![0; b.len() + 1]; a.len() + 1];
+    for (i, row) in rows.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    rows[0] = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut distance = (rows[i - 1][j] + 1)
+                .min(rows[i][j - 1] + 1)
+                .min(rows[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                distance = distance.min(rows[i - 2][j - 2] + 1);
+            }
+            rows[i][j] = distance;
+        }
+    }
+    rows[a.len()][b.len()]
 }
 
 /// A has-many repeater of `form()`, as in
@@ -4526,14 +4747,8 @@ impl Projection {
         let mut index = Vec::new();
         let mut edit = Vec::new();
         if let Some(title) = &args.record_title_attribute {
-            let ident = attribute(title).ok_or_else(|| {
-                syn::Error::new_spanned(
-                    title,
-                    "`record_title_attribute` names an attribute of the model, such as `\"title\"`",
-                )
-            })?;
-            RowField::push(&mut index, ident.clone(), quote!(#title));
-            RowField::push(&mut edit, ident, quote!(#title));
+            RowField::push(&mut index, title.clone(), column_name(title));
+            RowField::push(&mut edit, title.clone(), column_name(title));
         }
         for column in shown_columns {
             RowField::push(&mut index, column.clone(), column_name(column));
@@ -4743,23 +4958,56 @@ fn row(name: &Ident, doc: &str, fields: &[RowField], states: bool) -> (TokenStre
 }
 
 fn column_name(column: &Ident) -> TokenStream {
-    quote!(::laravel::model::Column::name(&ResourceModel::#column))
+    quote_spanned!(column.span()=> ::laravel::model::Column::name(&ResourceModel::#column))
 }
 
-/// The field that holds the attribute `name`, such as `created_at`, or `r#type` for a keyword. None
-/// when no field can have that name.
-fn attribute(name: &LitStr) -> Option<Ident> {
-    let value = name.value();
-    let mut ident = syn::parse_str::<Ident>(&value)
-        .or_else(|_| syn::parse_str::<Ident>(&format!("r#{value}")))
-        .ok()?;
-    ident.set_span(name.span());
-    Some(ident)
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-fn option(value: &Option<LitStr>) -> TokenStream {
-    match value {
-        Some(value) => quote!(::core::option::Option::Some(::std::string::String::from(#value))),
-        None => quote!(::core::option::Option::None),
+    #[test]
+    fn edits_count_each_insertion_deletion_substitution_and_swap() {
+        assert_eq!(edit_distance("rules", "rules"), 0);
+        assert_eq!(edit_distance("rule", "rules"), 1);
+        assert_eq!(edit_distance("qeury", "query"), 1);
+        assert_eq!(edit_distance("befor_saves", "before_save"), 2);
+        assert_eq!(edit_distance("label", "table"), 2);
+        assert_eq!(edit_distance("mine", "form"), 4);
+    }
+
+    #[test]
+    fn a_typo_of_a_hook_suggests_it_and_a_helper_expands() {
+        let resource = |extra: TokenStream| {
+            quote!(
+                impl PostResource {
+                    fn form(form: Form<Post>) -> Form<Post> {
+                        form
+                    }
+
+                    fn table(table: Table<Post>) -> Table<Post> {
+                        table
+                    }
+
+                    #extra
+                }
+            )
+        };
+        let typo = resource(quote!(
+            fn after_saev(post: &Post, user: &User) -> laravel::Result<()> {
+                Ok(())
+            }
+        ));
+        let error = expand(quote!(model = Post, policy = PostPolicy), typo).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "`after_saev` isn't a function that the resource reads: did you mean `after_save`?"
+        );
+
+        let helper = resource(quote!(
+            fn word_count(post: &Post) -> usize {
+                0
+            }
+        ));
+        assert!(expand(quote!(model = Post, policy = PostPolicy), helper).is_ok());
     }
 }

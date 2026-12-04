@@ -20,7 +20,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         page.view("halogen::app")
             .with_html("class", Html::raw(class))
-            .with_html("branding", self.0.branding.head(self.0.path, is_dark()))
+            .with_html("branding", self.0.branding.head(&self.0.path, is_dark()))
             .with_html("appearance", Html::raw(appearance()))
             .with_html("asset_modules", crate::custom::head(&self.versioned_modules()))
             .render()
@@ -61,12 +61,12 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             .as_ref()
             .is_some_and(|user| navigation::has_badges(&self.0, user));
         let panel = schema::Panel {
-            path: self.0.path.into(),
-            brand_name: self.0.brand_name.into(),
-            brand_logo: self.0.branding.logo.map(Into::into),
-            dark_mode_brand_logo: self.0.branding.dark_mode_logo.map(Into::into),
-            brand_logo_height: self.0.branding.logo_height.map(Into::into),
-            brand_logo_collapsed: self.0.branding.logo_collapsed.map(Into::into),
+            path: self.0.path.to_string(),
+            brand_name: self.0.brand().into(),
+            brand_logo: self.0.branding.logo.as_deref().map(Into::into),
+            dark_mode_brand_logo: self.0.branding.dark_mode_logo.as_deref().map(Into::into),
+            brand_logo_height: self.0.branding.logo_height.as_deref().map(Into::into),
+            brand_logo_collapsed: self.0.branding.logo_collapsed.as_deref().map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
             locale,
             navigation,

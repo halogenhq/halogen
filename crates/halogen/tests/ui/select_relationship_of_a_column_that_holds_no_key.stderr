@@ -1,0 +1,20 @@
+error[E0271]: type mismatch resolving `<User as HasKey>::Key == String`
+  --> tests/ui/select_relationship_of_a_column_that_holds_no_key.rs:10:45
+   |
+10 |     let _ = Form::<Post>::new().components((Select::relationship(Post::title, User::name),));
+   |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<User as HasKey>::Key == String`
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+note: expected this to be `String`
+  --> tests/ui/support/mod.rs
+   |
+   |             type Key = i64;
+   |                        ^^^
+   |
+  ::: tests/ui/select_relationship_of_a_column_that_holds_no_key.rs:6:1
+   |
+ 6 | support::model!(User { id: i64, name: String });
+   | ----------------------------------------------- in this macro invocation

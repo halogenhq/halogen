@@ -10,6 +10,7 @@
 //! private, and the files of its asset modules, which must be in the public directory.
 //! [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the other checks in a test.
 
+use std::borrow::Cow;
 use std::fmt;
 
 use laravel::auth::Authenticatable;
@@ -295,7 +296,7 @@ impl BootChecks {
 /// Every problem that keeps a panel from booting, which its boot reports at once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BootError {
-    path: &'static str,
+    path: Cow<'static, str>,
     problems: Vec<String>,
 }
 
@@ -355,13 +356,13 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                 }
             }
         }
-        if let Err(problem) = self.translator.panel_locale(self.locale) {
+        if let Err(problem) = self.translator.panel_locale(&self.locale) {
             problems.push(problem);
         }
         match problems.is_empty() {
             true => Ok(()),
             false => Err(BootError {
-                path: self.path,
+                path: self.path.clone(),
                 problems,
             }),
         }
@@ -648,7 +649,7 @@ mod tests {
     #[test]
     fn the_report_lists_every_problem_under_the_panels_path() {
         let error = BootError {
-            path: "/admin",
+            path: "/admin".into(),
             problems: vec!["one".into(), "two".into()],
         };
         assert_eq!(error.to_string(), "the panel at `/admin` can't boot:\n- one\n- two");

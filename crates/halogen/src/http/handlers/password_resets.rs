@@ -70,7 +70,7 @@ where
     let input: Map<String, Value> = request.parse()?;
     let login = validated_login::<U>(&input).await?;
     dispatch_security(PasswordResetRequested {
-        panel: panel.path.to_owned(),
+        panel: panel.path.to_string(),
         login: login.to_owned(),
         ip: request.ip().to_string(),
     })
@@ -148,7 +148,7 @@ pub async fn reset_password<U: PanelUser>(
     };
     passwords.reset(login, &form.token, &form.password).await?;
     dispatch_security(PasswordReset {
-        panel: panel.path.to_owned(),
+        panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
         ip: request.ip().to_string(),
     })

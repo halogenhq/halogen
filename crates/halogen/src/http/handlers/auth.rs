@@ -62,7 +62,7 @@ pub async fn login<U: PanelUser>(
         (format!("halogen.login:{}|{ip}", login.to_lowercase()), LOGIN_LIMIT),
         (format!("halogen.login.ip:{ip}"), panel.login_rate_limit),
     ];
-    let path = panel.path.to_owned();
+    let path = panel.path.to_string();
     let user = cache::lock(&format!("halogen.login.turn:{ip}"), LOGIN_TURN_SECONDS.seconds())?
         .block(LOGIN_TURN_SECONDS.seconds())
         .get(async || {
@@ -111,7 +111,7 @@ pub async fn logout<U: PanelUser>(
 ) -> laravel::Result<Redirect> {
     auth.logout().await?;
     dispatch_security(LoggedOut {
-        panel: panel.path.to_owned(),
+        panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
     })
     .await;

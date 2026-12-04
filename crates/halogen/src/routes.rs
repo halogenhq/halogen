@@ -30,8 +30,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         .with(PageExpired(panel.clone()))
         .with(panel.middleware.clone());
     let head = Head::new()
-        .exact_title(panel.brand_name)
-        .title_template(format!("%s · {}", panel.brand_name))
+        .exact_title(panel.brand())
+        .title_template(format!("%s · {}", panel.brand()))
         .robots([Robots::NoIndex, Robots::NoFollow]);
     let (login, authenticate, guest) = (
         panel.login,
@@ -58,7 +58,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     }
 
     route
-        .prefix(panel.path)
+        .prefix(&panel.path)
         .middleware(web)
         .with_head(head)
         .group(move |route| {

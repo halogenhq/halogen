@@ -10,7 +10,7 @@ use crate::models::{Tag, TagPolicy};
     policy = TagPolicy,
     navigation = false,
     navigation_icon = Icon::Tags,
-    record_title_attribute = "name"
+    record_title_attribute = Tag::name
 )]
 impl TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {

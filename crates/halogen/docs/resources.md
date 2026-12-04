@@ -75,7 +75,7 @@ use crate::models::{Category, CategoryPolicy};
     navigation_icon = Icon::Folder,
     navigation_group = Desk::Newsroom,
     navigation_sort = 3,
-    record_title_attribute = "name"
+    record_title_attribute = Category::name
 )]
 impl CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
@@ -115,7 +115,7 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-`#[halogen::resource]` declares `pub struct CategoryResource` and implements `halogen::Resource<User>` for it, and the panel registers it with `.resource(CategoryResource::new())`. `new` builds the form and the table once, when the panel boots, and the boot fails with a list of every problem it finds, such as a field whose column isn't written as `Category::name`.
+`#[halogen::resource]` declares `pub struct CategoryResource` and implements `halogen::Resource<User>` for it, and the panel registers it with `.resource(CategoryResource::new())`. `new` builds the form and the table once, when the panel boots, and the boot fails with a list of every problem it finds, such as a field whose column isn't written as `Category::name`. The macro reads the `impl`'s functions by name, `form`, `table`, `query`, `rules`, the hooks and the lists of actions, relation managers and widgets that the sections below describe: a function whose name is a typo of one of theirs, such as `fn rule`, is a compile error that names the function it means, and any other function is the resource's own.
 
 Each page receives only what it shows. The macro declares a struct beside the resource for each page's records, which holds the record's route key, its `record_title_attribute`, and the table's columns or the form's fields, without password values. A column that the resource doesn't declare can't reach a page, and neither can a model field marked `#[serde(skip)]`. `without_projection` sends whole records instead, as the model serializes them (see [Security](security.md#model-attribute-exposure)).
 
@@ -131,7 +131,7 @@ The macro's arguments:
 | `navigation_group` | None. The sidebar group the resource is in, a value of the panel's type of groups, such as `Desk::Newsroom`, which `halogen::HasLabel` names (see [Navigation](panel.md#navigation)). |
 | `navigation_sort` | None. The resource's place in its group, lowest first; the items without one follow, in the panel's order. |
 | `navigation` | `true`. `navigation = false` leaves the resource out of the sidebar, and its pages stay reachable. |
-| `record_title_attribute` | None. The column that names a record in titles, messages and searches, such as `name`. |
+| `record_title_attribute` | None. The model's column that names a record in titles, messages and searches, such as `Post::title`. |
 | `view` | `false`. `view = true` authorizes the View page with the policy's `view` method rather than `update`. |
 | `version` | `updated_at`. An integer column that versions the records, as `version = Post::lock_version` (see [Stale saves](#stale-saves)). |
 | `database_transactions` | The panel's [`database_transactions()`](#transactions-and-write-events). `true` or `false` overrides it for this resource. |
@@ -193,7 +193,7 @@ use crate::models::{User, UserPolicy};
     navigation_label = "Staff",
     navigation_icon = Icon::Users,
     navigation_group = Desk::Administration,
-    record_title_attribute = "name"
+    record_title_attribute = User::name
 )]
 impl StaffResource {
     fn form(form: Form<User>) -> Form<User> {
@@ -217,7 +217,7 @@ use halogen::{Badge, Color};
 
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
-#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = "author_name")]
+#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = Comment::author_name)]
 impl CommentResource {
     async fn navigation_badge(_user: &User) -> laravel::Result<Option<Badge>> {
         let pending = Comment::query()
@@ -252,7 +252,7 @@ use laravel::db::Builder;
 
 use crate::models::{Post, PostPolicy, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them.
     pub fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
@@ -278,21 +278,20 @@ impl PostResource {
 # fn main() {}
 ```
 
-The scope bounds the relationships to the resource's model too. A relationship select or filter of another resource offers only the records in this scope, and a write that chooses any other is a field error. A relation manager's records keep to the scope of its related model's resource, and a widget counts within it through [`Context::scope`](panel.md#widgets). Code of your own, such as a custom page, reuses a `pub` scope as `PostResource::query(Post::query(), user)`.
+The scope bounds the relationships to the resource's model too. A relationship select or filter of another resource offers only the records in this scope, a write that chooses any other is a field error, and a relationship entry of another resource's View page shows only them. A relation manager's records keep to the scope of its related model's resource, and a widget counts within it through [`Context::scope`](panel.md#widgets). Code of your own, such as a custom page, reuses a `pub` scope as `PostResource::query(Post::query(), user)`.
 
 ## Rules that need the user
 
-The policy sees a record as it was before the write, so it can't stop a writer from naming someone else as the author of a new post. A `rules` function adds the checks that need the acting user or the record:
+The policy sees a record as it was before the write, so it can't stop a writer from naming someone else as the author of a new post. A `rules` function adds the checks that need the acting user or the record, each on a typed column with values of the column's type:
 
 ```rust
 # use app::*;
-use halogen::form::{Form, Operation, Select, TextInput};
+use halogen::form::{Form, Operation, Rule, Rules, Select, TextInput};
 use halogen::table::{Table, TextColumn};
-use laravel::validation::{Rule, Rules};
 
 use crate::models::{Post, PostPolicy, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -306,8 +305,8 @@ impl PostResource {
     }
 
     /// A new post's author is the staff member who creates it.
-    fn rules(user: &User, _record: Option<&Post>) -> Rules {
-        Rules::new().field("user_id", [Rule::one_of([user.id.to_string()])])
+    fn rules(user: &User, _record: Option<&Post>) -> Rules<Post> {
+        Rules::new().field(Post::user_id, [Rule::one_of([user.id])])
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
@@ -317,7 +316,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-`record` is the record being edited, or `None` on the create page. The rules run together with the fields' own, and their errors show under the fields they name.
+`record` is the record being edited, or `None` on the create page. The rules run together with the fields' own, and their errors show under the fields they name. A misspelt column, or a value of another type than the column's, doesn't compile, and the panel fails to boot on a rule for a column that the form has no field for. `Rule::one_of` and `not_one_of` take the column's values; any other `laravel::validation::Rule` converts into a `Rule` with `Rule::from`.
 
 ## Hooks
 
@@ -330,7 +329,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     /// A writer holds at most 20 drafts.
     async fn before_create(user: &User) -> laravel::Result<()> {
@@ -436,7 +435,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy, Tag};
 
-#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = "name", icon = Icon::Tags)]
+#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name, icon = Icon::Tags)]
 impl TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -461,7 +460,7 @@ impl TagsRelationManager {
     }
 }
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required().max_length(255),))
@@ -501,7 +500,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, Post, PostPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((

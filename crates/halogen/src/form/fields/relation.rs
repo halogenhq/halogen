@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, as_text};
 use crate::form::{Field, Form, FormValue, List};
-use crate::model_column::{HasQuery, HasRelation, ModelColumn, Searchable};
+use crate::model_column::{HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
 use crate::schema::SelectOption;
 use crate::{RecordOptions, Resource};
 
@@ -16,11 +16,14 @@ pub const OPTIONS_LIMIT: u64 = 50;
 
 impl<M, V: FormValue, R> Select<M, V, R> {
     /// A select over the records of a related model, `R`: `key` is this model's foreign key column,
-    /// and `title` the related model's text column that labels each option and that the search looks
-    /// in. Write `title` as `User::name`: `#[halogen::resource]` reads the related model from it,
-    /// checks that the chosen record exists, and serves the options, which the user may see when the
-    /// related model's resource allows them to `view_any`, from that resource's `query` scope. A
-    /// write may only choose one of those options, or keep the value the record holds.
+    /// which holds a key of `R`, and `title` the related model's text column that labels each option
+    /// and that the search looks in, as in `Select::relationship(Post::user_id, User::name)`. A column
+    /// of another type than `R`'s key doesn't compile. Write `title` as `User::name`:
+    /// `#[halogen::resource]` reads the related model from it, fails the panel's boot when no
+    /// `#[belongs_to]` relation of the form's model holds its key in `key`, checks that the chosen
+    /// record exists, and serves the options, which the user may see when the related model's
+    /// resource allows them to `view_any`, from that resource's `query` scope. A write may only
+    /// choose one of those options, or keep the value the record holds.
     ///
     /// The page loads the first options when the select opens, or with
     /// [`preload`](Self::preload) when it shows, and searches them as the user types.
@@ -29,6 +32,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         K: ModelColumn<M, Value = V>,
         T: ModelColumn<R>,
         T::Value: Searchable,
+        R: HasKey,
+        V: KeyOf<R::Key>,
     {
         let mut select = Self::for_column(key.name());
         select

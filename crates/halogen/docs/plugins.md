@@ -86,7 +86,7 @@ impl CustomColumn for LocationColumn {
     type Props = LocationProps;
 }
 
-#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = Venue::name)]
 impl VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.components((TextInput::new(Venue::name).required(),))

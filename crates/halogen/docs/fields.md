@@ -33,7 +33,7 @@ The same fields build an [action's modal](actions.md#modals-and-input), a [schem
 | `TextInput::virtual_field("password_confirmation")` | None: the form validates it and never writes it | as `TextInput` on a `String` |
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, the text rules |
 | `Select` | Any column a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `disable_option_when`, `options_from`, `default`, `default_for`, `searchable`; on a list, `multiple`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean` |
-| `Select::relationship(Post::user_id, User::name)` | A foreign key | `searchable`, `preload`, `modify_query`, `searchable_columns`, `option_label`, `ignore_record` |
+| `Select::relationship(Post::user_id, User::name)` | A foreign key, of the related model's key type | `searchable`, `preload`, `modify_query`, `searchable_columns`, `option_label`, `ignore_record` |
 | `Select::belongs_to_many(Post::tags, Tag::name)` | None: a `#[belongs_to_many]` relation | as `Select::relationship`, and `min_items`, `max_items`, `max_items_for_processing` |
 | `CheckboxList` | A list | `options`, `enum_options`, `default`, `columns`, `bulk_toggleable`, `max_items_for_processing` |
 | `CheckboxList::belongs_to_many(User::categories, Category::name)` | None: a `#[belongs_to_many]` relation | `columns`, `bulk_toggleable`, `max_items_for_processing` |
@@ -75,7 +75,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Venue, VenuePolicy};
 
-#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = Venue::name)]
 impl VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.columns(2).components((
@@ -138,7 +138,7 @@ use crate::models::{Level, Meetup, MeetupKind, MeetupPolicy};
 
 const LANGUAGES: [(&str, &str); 3] = [("vi", "Vietnamese"), ("en", "English"), ("ja", "Japanese")];
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
@@ -185,7 +185,7 @@ impl MeetupResource {
 
 ## Relationships
 
-`Select::relationship(Post::user_id, User::name)` chooses a related record for a foreign key, labelled by the related model's text column. Its options come from the panel's resource of the related model, which the panel fails to boot without: only the records of that resource's `query` scope, and only for a user whom its `view_any` allows. A write that chooses any other record is a field error. `Select::belongs_to_many(Post::tags, Tag::name)` and `CheckboxList::belongs_to_many(User::categories, Category::name)` choose several records of a `#[belongs_to_many]` relation, which the save syncs in its transaction; the checkbox list shows the first 50 records by title. Their writes take the 500-value cap of the other list inputs, drop repeated keys, and check the new keys with one query.
+`Select::relationship(Post::user_id, User::name)` chooses a related record for a foreign key, labelled by the related model's text column. The column holds the related model's key, or an `Option` of it, so a column of another type, such as `Post::title`, doesn't compile, and in a resource's form the panel fails to boot when no `#[belongs_to]` relation of the model holds its key in the column. An action's input, which has no relations, chooses a record for any column of the key's type. Its options come from the panel's resource of the related model, which the panel fails to boot without: only the records of that resource's `query` scope, and only for a user whom its `view_any` allows. A write that chooses any other record is a field error. `Select::belongs_to_many(Post::tags, Tag::name)` and `CheckboxList::belongs_to_many(User::categories, Category::name)` choose several records of a `#[belongs_to_many]` relation, which the save syncs in its transaction; the checkbox list shows the first 50 records by title. Their writes take the 500-value cap of the other list inputs, drop repeated keys, and check the new keys with one query.
 
 ```rust
 # use app::*;
@@ -194,7 +194,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, Post, PostPolicy, Tag, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -242,7 +242,7 @@ use crate::models::{Meetup, MeetupPolicy};
 /// Meetups run on Hanoi time, whatever the organiser's browser says.
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((Group::new().columns(2).schema((
@@ -287,7 +287,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -334,7 +334,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{AgendaItem, Meetup, MeetupPolicy, Speaker};
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
@@ -390,7 +390,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, SponsorBlock, StoryBlock};
 
-#[halogen::resource(model = Issue, policy = IssuePolicy, record_title_attribute = "subject")]
+#[halogen::resource(model = Issue, policy = IssuePolicy, record_title_attribute = Issue::subject)]
 impl IssueResource {
     fn form(form: Form<Issue>) -> Form<Issue> {
         form.components((
@@ -447,7 +447,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, CategoryPolicy, User, UserPolicy};
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, record_title_attribute = Category::name)]
 impl CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -469,7 +469,7 @@ impl CategoryResource {
     }
 }
 
-#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = "name")]
+#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = User::name)]
 impl StaffResource {
     fn form(form: Form<User>) -> Form<User> {
         form.components((
@@ -517,7 +517,7 @@ use laravel::validation::Rule;
 
 use crate::models::{Meetup, MeetupPolicy, Venue};
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.columns(2).components((
@@ -582,7 +582,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Subscriber, SubscriberPolicy, Tag, TagPolicy};
 
-#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name)]
 impl TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -601,7 +601,7 @@ impl TagResource {
     }
 }
 
-#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = "email")]
+#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = Subscriber::email)]
 impl SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {
         form.components((
@@ -661,7 +661,7 @@ fn two_from_md() -> Breakpoints<u8> {
     }
 }
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((

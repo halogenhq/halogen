@@ -163,7 +163,9 @@ pub async fn show<U: PanelUser>(
     request: Request,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let record = resource.view_record(&user, &key).await?;
+    let record = resource
+        .view_record(&user, &key, &panel.entry_resources(&**resource))
+        .await?;
     record_page(&panel, &user, resource, &key, &request, record, Operation::View).await
 }
 
@@ -208,9 +210,17 @@ async fn record_page<U: PanelUser>(
         Some(infolist) => {
             for section in infolist.lazy_sections() {
                 let prop = format!("lazyEntries.{section}");
-                let (resource, user, key, section) =
-                    (Arc::clone(resource), user.clone(), key.to_owned(), section.to_owned());
-                let entries = inertia::optional(async move || resource.lazy_entries(&user, &key, &section).await);
+                let (panel, resource, user, key, section) = (
+                    panel.clone(),
+                    Arc::clone(resource),
+                    user.clone(),
+                    key.to_owned(),
+                    section.to_owned(),
+                );
+                let entries = inertia::optional(async move || {
+                    let related = panel.entry_resources(&*resource);
+                    resource.lazy_entries(&user, &key, &section, &related).await
+                });
                 props = props.with(prop, entries);
             }
         }

@@ -9,7 +9,7 @@ use crate::models::{AgendaItem, AgendaItemPolicy};
     model = AgendaItem,
     policy = AgendaItemPolicy,
     navigation = false,
-    record_title_attribute = "title"
+    record_title_attribute = AgendaItem::title
 )]
 impl AgendaItemResource {
     fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {

@@ -10,7 +10,7 @@ pub async fn show<U: PanelUser>(panel: Inject<Panel<U>>) -> laravel::Result<Resp
     if !panel.branding.has_manifest {
         return Err(laravel::abort(404));
     }
-    let manifest = panel.branding.manifest(panel.brand_name, panel.path);
+    let manifest = panel.branding.manifest(panel.brand(), &panel.path);
     let mut response = Json(manifest).into_response();
     response.headers_mut().insert(
         laravel::http::header::CONTENT_TYPE,

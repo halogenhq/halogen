@@ -16,7 +16,7 @@ use crate::models::{Comment, CommentPolicy, CommentStatus, Post, User};
     navigation_icon = Icon::MessageSquare,
     navigation_group = Desk::Newsroom,
     navigation_sort = 2,
-    record_title_attribute = "author_name"
+    record_title_attribute = Comment::author_name
 )]
 impl CommentResource {
     /// The comments waiting for a moderator.

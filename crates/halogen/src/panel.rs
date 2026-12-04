@@ -1,4 +1,5 @@
 use std::any::TypeId;
+use std::borrow::Cow;
 use std::fmt::Display;
 use std::sync::Arc;
 use std::time::Duration;
@@ -42,8 +43,9 @@ const DATABASE_NOTIFICATIONS_POLLING_INTERVAL: Duration = Duration::from_secs(30
 
 /// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
 pub struct Panel<U> {
-    pub(crate) path: &'static str,
-    pub(crate) brand_name: &'static str,
+    pub(crate) path: Cow<'static, str>,
+    /// The panel's name, or until it registers without one, none: it then takes the application's.
+    pub(crate) brand_name: Option<Cow<'static, str>>,
     pub(crate) branding: Branding,
     pub(crate) login: bool,
     /// The guest routes of the password reset, which [`password_reset`](Self::password_reset) adds.
@@ -75,7 +77,7 @@ pub struct Panel<U> {
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
-    pub(crate) locale: &'static str,
+    pub(crate) locale: Cow<'static, str>,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
     /// What the builder found wrong with what it added, which the panel's boot reports.
@@ -116,8 +118,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         M: 'static,
     {
         Self {
-            path: "/admin",
-            brand_name: "Admin",
+            path: Cow::Borrowed("/admin"),
+            brand_name: None,
             branding: Branding::default(),
             login: true,
             password_reset: None,
@@ -145,7 +147,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             content_security_policy: Arc::default(),
-            locale: i18n::FALLBACK,
+            locale: Cow::Borrowed(i18n::FALLBACK),
             locale_resolver: None,
             translator: Arc::default(),
             checks: BootChecks::default(),
@@ -157,39 +159,40 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     }
 
     /// The URL path the panel serves under, `/admin` unless set.
-    pub fn path(mut self, path: &'static str) -> Self {
-        self.path = path;
+    pub fn path(mut self, path: impl Into<Cow<'static, str>>) -> Self {
+        self.path = path.into();
         self
     }
 
-    /// Names the panel in the sidebar and the page titles. It defaults to "Admin".
-    pub fn brand_name(mut self, brand_name: &'static str) -> Self {
-        self.brand_name = brand_name;
+    /// Names the panel in the sidebar and the page titles. It defaults to the application's name,
+    /// `APP_NAME`, as the panel reads it from the configuration when it registers.
+    pub fn brand_name(mut self, brand_name: impl Into<Cow<'static, str>>) -> Self {
+        self.brand_name = Some(brand_name.into());
         self
     }
 
     /// Shows the logo at `url`, such as `/images/logo.svg`, instead of the brand name in the sidebar and
     /// on the login page. The brand name stays its text alternative and the page titles' suffix.
-    pub fn brand_logo(mut self, url: &'static str) -> Self {
-        self.branding.logo = Some(url);
+    pub fn brand_logo(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.branding.logo = Some(url.into());
         self
     }
 
     /// Shows the logo at `url` in dark mode instead of the [`brand_logo`](Self::brand_logo).
-    pub fn dark_mode_brand_logo(mut self, url: &'static str) -> Self {
-        self.branding.dark_mode_logo = Some(url);
+    pub fn dark_mode_brand_logo(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.branding.dark_mode_logo = Some(url.into());
         self
     }
 
     /// The logo's height, a CSS length such as `2rem`. It defaults to `1.5rem`.
-    pub fn brand_logo_height(mut self, height: &'static str) -> Self {
-        self.branding.logo_height = Some(height);
+    pub fn brand_logo_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
+        self.branding.logo_height = Some(height.into());
         self
     }
 
     /// The icon that browsers show in the panel's tabs, at `url`, such as `/favicon.svg`.
-    pub fn favicon(mut self, url: &'static str) -> Self {
-        self.branding.favicon = Some(url);
+    pub fn favicon(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.branding.favicon = Some(url.into());
         self
     }
 
@@ -202,8 +205,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// Adds the stylesheet at `url`, such as `/css/admin.css`, after Halogen's own, so that it can
     /// override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or
     /// `--sidebar`. The [`colors`](Self::colors) apply after it.
-    pub fn theme_stylesheet(mut self, url: &'static str) -> Self {
-        self.branding.theme_stylesheet = Some(url);
+    pub fn theme_stylesheet(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.branding.theme_stylesheet = Some(url.into());
         self
     }
 
@@ -273,8 +276,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// locale of the messages that Halogen ships; another needs its messages from
     /// [`translations`](Self::translations), or the panel fails to boot. `<html lang dir>` follows the
     /// locale, and the catalog's `layout.direction` message sets the direction, `ltr` or `rtl`.
-    pub fn locale(mut self, locale: &'static str) -> Self {
-        self.locale = locale;
+    pub fn locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
+        self.locale = locale.into();
         self
     }
 
@@ -613,7 +616,12 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                 return Ok(locale);
             }
         }
-        Ok(self.translator.negotiate(self.locale).unwrap_or(i18n::FALLBACK))
+        Ok(self.translator.negotiate(&self.locale).unwrap_or(i18n::FALLBACK))
+    }
+
+    /// The panel's name, which its registration gives it.
+    pub(crate) fn brand(&self) -> &str {
+        self.brand_name.as_deref().unwrap_or_default()
     }
 
     pub(crate) fn url(&self, path: &str) -> String {
@@ -669,6 +677,19 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .collect()
     }
 
+    /// The resources of the related models of `resource`'s entry relations that the panel has, by
+    /// relation, whose query scopes and policies bound the related records that the View page shows.
+    pub(crate) fn entry_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
+        resource
+            .entry_relations()
+            .into_iter()
+            .filter_map(|(relation, model)| {
+                let related = self.resources.iter().find(|r| r.model() == model)?;
+                Some((relation, &**related))
+            })
+            .collect()
+    }
+
     /// The resource of the related model of `resource`'s relationship on `field`, when the panel
     /// has one whose policy allows `user` to `view_any`. None otherwise, and when `field` isn't a
     /// relationship of `resource`.
@@ -692,7 +713,10 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     /// Registers the panel with its plugins, which the final configuration configures.
     fn register(&self, app: &mut Registrar) {
-        let panel = self.with_plugins(Some(app.config()));
+        let mut panel = self.with_plugins(Some(app.config()));
+        panel
+            .brand_name
+            .get_or_insert_with(|| app.config().app.name.clone().into());
         app.discover(env!("CARGO_CRATE_NAME"));
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.routing().assets("halogen", ASSETS);
@@ -717,7 +741,7 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         routed.middleware = MiddlewareGroup::new()
             .with(SendContentSecurityPolicy(
                 Arc::clone(&panel.content_security_policy),
-                panel.path,
+                panel.path.clone(),
             ))
             .with(panel.middleware.clone());
         app.routing().routes(move |route| crate::routes::routes(route, &routed));
@@ -748,8 +772,8 @@ impl ServiceProvider for HalogenServiceProvider {
 impl<U> Clone for Panel<U> {
     fn clone(&self) -> Self {
         Self {
-            path: self.path,
-            brand_name: self.brand_name,
+            path: self.path.clone(),
+            brand_name: self.brand_name.clone(),
             branding: self.branding.clone(),
             login: self.login,
             password_reset: self.password_reset,
@@ -777,7 +801,7 @@ impl<U> Clone for Panel<U> {
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             content_security_policy: Arc::clone(&self.content_security_policy),
-            locale: self.locale,
+            locale: self.locale.clone(),
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),
             checks: self.checks.clone(),

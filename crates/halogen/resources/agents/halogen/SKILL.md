@@ -52,7 +52,7 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `TextInput::make('title')` | `TextInput::new(Post::title)` |
 | `->maxLength(255)`, `->hiddenOn(Operation::Edit)` | `.max_length(255)`, `.hidden_on(Operation::Edit)` |
 | `->components([...])`, `->schema([...])` | `.components((...))`, `.schema((...))`, with a tuple |
-| `protected static ?string $model = Post::class;`, `$recordTitleAttribute`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`, `$slug`, `$modelLabel` | `#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title", navigation_icon = Icon::Newspaper, navigation_group = Desk::Newsroom, navigation_sort = 1, slug = "articles", model_label = "article")]` on `impl PostResource` |
+| `protected static ?string $model = Post::class;`, `$recordTitleAttribute`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`, `$slug`, `$modelLabel` | `#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title, navigation_icon = Icon::Newspaper, navigation_group = Desk::Newsroom, navigation_sort = 1, slug = "articles", model_label = "article")]` on `impl PostResource` |
 | `Heroicon::OutlinedNewspaper` | `Icon::Newspaper`, a [lucide](https://lucide.dev/icons) icon |
 | `public static function form(Schema $schema): Schema` | `fn form(form: Form<Post>) -> Form<Post>` |
 | `public static function table(Table $table): Table` | `fn table(table: Table<Post>) -> Table<Post>` |
@@ -109,7 +109,7 @@ use crate::policies::AdminPolicy;
     policy = PostPolicy,
     navigation_icon = Icon::Newspaper,
     navigation_group = Desk::Newsroom,
-    record_title_attribute = "title"
+    record_title_attribute = Post::title
 )]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {

@@ -38,7 +38,7 @@ impl<U: PanelUser> Middleware for Authenticate<U> {
         };
         let denied = |method: &Method, path: &str| -> laravel::Result<AuthorizationDenied> {
             Ok(AuthorizationDenied {
-                panel: self.0.path.to_owned(),
+                panel: self.0.path.to_string(),
                 actor: serde_json::to_value(user.auth_id())?,
                 method: method.to_string(),
                 path: path.to_owned(),
@@ -50,7 +50,7 @@ impl<U: PanelUser> Middleware for Authenticate<U> {
             return Err(error);
         }
         laravel::context::add_hidden(ACTOR, user.auth_id());
-        laravel::context::add_hidden(PANEL, self.0.path);
+        laravel::context::add_hidden(PANEL, self.0.path.clone());
         let response = next.run(request).await;
         let denied_otherwise = laravel::context::get_hidden::<bool>(DENIED).unwrap_or_default();
         if response.status() == StatusCode::FORBIDDEN || denied_otherwise {

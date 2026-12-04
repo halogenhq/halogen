@@ -27,7 +27,7 @@ use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
     view = true,
     navigation_icon = Icon::Users,
     navigation_group = Desk::Administration,
-    record_title_attribute = "name"
+    record_title_attribute = User::name
 )]
 impl StaffResource {
     fn query(query: Builder<User>, user: &User) -> Builder<User> {

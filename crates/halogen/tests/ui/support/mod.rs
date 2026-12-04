@@ -33,6 +33,11 @@ macro_rules! model {
         impl halogen::HasQuery for $model {
             type Query = Vec<&'static str>;
         }
+
+        /// The models under test are keyed by an `i64`.
+        impl halogen::HasKey for $model {
+            type Key = i64;
+        }
     };
 }
 

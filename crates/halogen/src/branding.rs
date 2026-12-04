@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::fmt::Write;
 
 use laravel::view::Html;
@@ -10,16 +11,16 @@ use crate::schema::ThemeMode;
 /// How a panel looks besides its name: its logos, icons, theme, colors and stylesheet.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Branding {
-    pub(crate) logo: Option<&'static str>,
-    pub(crate) dark_mode_logo: Option<&'static str>,
-    pub(crate) logo_height: Option<&'static str>,
-    pub(crate) logo_collapsed: Option<&'static str>,
-    pub(crate) favicon: Option<&'static str>,
-    pub(crate) touch_icon: Option<&'static str>,
+    pub(crate) logo: Option<Cow<'static, str>>,
+    pub(crate) dark_mode_logo: Option<Cow<'static, str>>,
+    pub(crate) logo_height: Option<Cow<'static, str>>,
+    pub(crate) logo_collapsed: Option<Cow<'static, str>>,
+    pub(crate) favicon: Option<Cow<'static, str>>,
+    pub(crate) touch_icon: Option<Cow<'static, str>>,
     pub(crate) has_manifest: bool,
     pub(crate) theme: Theme,
     pub(crate) colors: Colors,
-    pub(crate) theme_stylesheet: Option<&'static str>,
+    pub(crate) theme_stylesheet: Option<Cow<'static, str>>,
 }
 
 /// The panel's theme: the mode of a user who hasn't chosen one, whether the user menu lets them
@@ -44,15 +45,15 @@ impl Default for Theme {
 impl<U: PanelUser> Panel<U> {
     /// Shows the logo at `url`, such as a square mark, in the sidebar collapsed to its icons, where the
     /// [`brand_logo`](Self::brand_logo) has no room.
-    pub fn brand_logo_collapsed(mut self, url: &'static str) -> Self {
-        self.branding.logo_collapsed = Some(url);
+    pub fn brand_logo_collapsed(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.branding.logo_collapsed = Some(url.into());
         self
     }
 
     /// The icon that a phone shows for the panel on its home screen, at `url`, such as
     /// `/apple-touch-icon.png`, a 180 px square PNG.
-    pub fn touch_icon(mut self, url: &'static str) -> Self {
-        self.branding.touch_icon = Some(url);
+    pub fn touch_icon(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.branding.touch_icon = Some(url.into());
         self
     }
 
@@ -108,10 +109,10 @@ impl Branding {
     /// remove them.
     pub(crate) fn head(&self, path: &str, dark: bool) -> Html {
         let mut head = String::new();
-        if let Some(favicon) = self.favicon {
+        if let Some(favicon) = &self.favicon {
             let _ = write!(head, r#"<link rel="icon" href="{}">"#, attribute(favicon));
         }
-        if let Some(icon) = self.touch_icon {
+        if let Some(icon) = &self.touch_icon {
             let _ = write!(head, r#"<link rel="apple-touch-icon" href="{}">"#, attribute(icon));
         }
         if self.has_manifest {
@@ -131,7 +132,7 @@ impl Branding {
                 attribute(color.dark),
             );
         }
-        if let Some(stylesheet) = self.theme_stylesheet {
+        if let Some(stylesheet) = &self.theme_stylesheet {
             let _ = write!(head, r#"<link rel="stylesheet" href="{}">"#, attribute(stylesheet));
         }
         if let Some(css) = self.colors.css() {
@@ -255,7 +256,7 @@ impl From<&'static str> for ThemeColor {
 
 /// `length`, a CSS length such as `18rem`, which can't break out of the declaration it goes in.
 #[track_caller]
-pub(crate) fn css_length(length: &'static str) -> &'static str {
+pub(crate) fn css_length(length: Cow<'static, str>) -> Cow<'static, str> {
     assert!(
         !length.trim().is_empty() && !length.contains([';', '{', '}', '<', '>']),
         "`{length}` isn't a CSS length: give one such as `18rem` or `280px`"
@@ -282,7 +283,7 @@ impl Branding {
             "scope": format!("{path}/"),
             "display": "standalone",
         });
-        if let Some(icon) = self.touch_icon {
+        if let Some(icon) = &self.touch_icon {
             manifest["icons"] = json!([{ "src": icon, "sizes": "180x180" }]);
         }
         if let Some(color) = self.theme.color {

@@ -61,6 +61,10 @@ macro_rules! columns {
                 type Query = ::laravel::db::Builder<$model>;
             }
 
+            impl $crate::HasKey for $model {
+                type Key = <$model as ::laravel::model::Model>::Key;
+            }
+
             impl $crate::widgets::Aggregates for $model {
                 fn query() -> ::laravel::db::Builder<$model> {
                     <$model>::query()
@@ -193,6 +197,27 @@ pub trait HasUniqueRule {
     /// `laravel::validation::Unique`.
     type Unique: 'static;
 }
+
+/// A model whose records' key is a `Key`, such as `i64`, which a relationship select's foreign key
+/// holds. `halogen` can't name `laravel::model::Model::Key`, as it builds without a database driver,
+/// so [`columns!`](crate::columns) names it for each model.
+pub trait HasKey: 'static {
+    /// `<Self as laravel::model::Model>::Key`.
+    type Key;
+}
+
+/// A column's value that holds a key of type `K`, or with an `Option`, may hold none: the foreign key
+/// of a relationship select, such as `Post::user_id` for `User::name`.
+#[diagnostic::on_unimplemented(
+    message = "a `{Self}` column can't hold the related model's key, a `{K}`",
+    label = "expected the foreign key column that holds the related record's key",
+    note = "a relationship select writes the related record's key, as `Select::relationship(Post::user_id, User::name)` does"
+)]
+pub trait KeyOf<K> {}
+
+impl<K> KeyOf<K> for K {}
+
+impl<K> KeyOf<K> for Option<K> {}
 
 /// A model whose queries are laravel-rust's `Builder<Self>`, which a relationship select's
 /// [`modify_query`](crate::form::Select::modify_query) takes. `halogen` can't name it, as it builds
@@ -578,7 +603,7 @@ pub(crate) mod fixtures {
     use laravel::time::{Timestamp, civil};
     use sqlx::types::Json;
 
-    use super::{HasQuery, HasRelation, HasUniqueRule, ModelColumn};
+    use super::{HasKey, HasQuery, HasRelation, HasUniqueRule, ModelColumn};
 
     pub struct Post;
 
@@ -637,6 +662,14 @@ pub(crate) mod fixtures {
 
     impl HasQuery for Post {
         type Query = Vec<String>;
+    }
+
+    impl HasKey for User {
+        type Key = i64;
+    }
+
+    impl HasKey for Post {
+        type Key = i64;
     }
 
     impl Tag {

@@ -5,7 +5,7 @@
 //! `table` functions typed by the related model, as a resource's are:
 //!
 //! ```ignore
-//! #[halogen::relation_manager(relationship = User::posts, record_title_attribute = "title")]
+//! #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title)]
 //! impl PostsRelationManager {
 //!     fn form(form: Form<Post>) -> Form<Post> {
 //!         form.components((TextInput::new(Post::title).required(),))
