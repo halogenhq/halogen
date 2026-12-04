@@ -34,9 +34,10 @@ pub fn panel() -> Panel<User> {
         .password_reset()
         .email_verification()
         .database_transactions()
+        // The magazine's four desks. Every desk folds away: each role works at one or two of them.
         .navigation_groups([
-            NavigationGroup::new("Newsroom").icon(Icon::Newspaper),
-            NavigationGroup::new("Events").icon(Icon::CalendarDays),
+            NavigationGroup::new("Newsroom").icon(Icon::Newspaper).collapsible(),
+            NavigationGroup::new("Events").icon(Icon::CalendarDays).collapsible(),
             NavigationGroup::new("Audience").icon(Icon::Mail).collapsible(),
             NavigationGroup::new("Administration")
                 .icon(Icon::Settings)

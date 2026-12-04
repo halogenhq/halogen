@@ -53,7 +53,9 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         ])
     );
     page.equals("panel.navigation.0.icon", "newspaper")
-        .missing("panel.navigation.0.collapsible")
+        .equals("panel.navigation.0.collapsible", true)
+        .equals("panel.navigation.1.collapsible", true)
+        .equals("panel.navigation.2.collapsible", true)
         .equals("panel.navigation.3.collapsible", true)
         .equals("panel.navigation.0.items.0.sort", 1)
         .equals("panel.navigation.3.items.4.url", "https://analytics.theforge.example")
