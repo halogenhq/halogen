@@ -86,6 +86,8 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
     let app = app::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
+            // The magazine's name, which `.env.example` gives the panel's brand.
+            ("APP_NAME", "The Forge"),
             ("APP_ENV", "production"),
             ("APP_DEBUG", "false"),
             ("APP_URL", "http://localhost"),
