@@ -62,6 +62,8 @@ Alternatives considered:
 
 The union of built-in and plugin components is hand-written in `@halogenhq/react`, as `AnyComponent` plus an `isBuiltin` guard. A generated "built-ins plus fallback" union breaks TypeScript narrowing.
 
+Record values are not schema types. On 2026-12-04 the maintainer decided that an unsigned value above 2^53, a key above all, goes over the wire as a string, since a JSON number past JavaScript's `Number.MAX_SAFE_INTEGER` loses digits in the browser (the v1 audit's DX-01, P52 T52.1). Smaller values stay numbers, and Halogen's decoders take both forms.
+
 ### D2: Open component model
 
 Components are open `{ component, ...props }` objects, so plugins can add components without forking the schema crate. Built-ins are typed structs with a discriminated TypeScript union.
@@ -78,7 +80,9 @@ This is stricter than Filament's whole-model exposure, which matters because an 
 
 ### D13: Typed icons
 
-`halogen::Icon` is a typed lucide icon name with one associated const per icon (`Icon::Users`), exported as a TypeScript string-literal union. It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error. Icons are resolved through lucide `DynamicIcon` in code-split chunks, which keeps the initial-load budget.
+`halogen::Icon` is a typed lucide icon name with one associated const per icon (`Icon::Users`), exported as a TypeScript string-literal union. It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error. Schema icons resolve through a static map generated at build time or one sprite served immutable, and the shell's own icons ship in the shell chunk; `DynamicIcon` stays only for icon names that host modules bring (P47 T47.4).
+
+On 2026-12-04 the maintainer revisited this entry (the v1 audit's PF-05). Until then icons resolved through lucide `DynamicIcon` in code-split chunks, and a page fetched 54–83 unhashed icon chunks one by one. P47 T47.4 chooses between the map and the sprite and rewrites this entry with its measured numbers.
 
 ### D14: Controlled form state
 
