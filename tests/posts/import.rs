@@ -174,3 +174,19 @@ async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Applic
     assert!(syndicated("https://partner.example/orphan").await?.is_empty());
     Ok(())
 }
+
+#[laravel::test]
+async fn an_editor_starts_at_most_five_imports_a_minute(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let import = || {
+        app.halogen()
+            .import::<PostResource>("Title,Link\r\nOrphan,https://partner.example/orphan\r\n", [])
+            .acting_as(&editor)
+            .header("accept", "application/json")
+    };
+    for _ in 0..5 {
+        import().await.assert_unprocessable();
+    }
+    import().await.assert_status(429).assert_header_present("retry-after");
+    Ok(())
+}

@@ -70,7 +70,12 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
     let queue = queue::fake();
 
     // An author's export holds their own posts alone, as their list does: the resource's query scope.
-    let export = app.get("/admin/posts/export").acting_as(&ann).await;
+    let export = app
+        .halogen()
+        .export::<PostResource>()
+        .acting_as(&ann)
+        .follow_redirects()
+        .await;
     export
         .assert_ok()
         .assert_download("posts.csv")
@@ -86,16 +91,23 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
 
     // The list's search, and its filters with it.
     let searched = rows(
-        &app.get("/admin/posts/export?search=zyzzyva")
+        &app.halogen()
+            .search("zyzzyva")
+            .export::<PostResource>()
             .acting_as(&ann)
+            .follow_redirects()
             .await
             .assert_ok()
             .text(),
     );
     assert_eq!(column(&searched, "ID"), [notes.id.to_string(), pitch.id.to_string()]);
     let published = app
-        .get("/admin/posts/export?search=zyzzyva&filter[published]=1")
+        .halogen()
+        .search("zyzzyva")
+        .filter("published", 1)
+        .export::<PostResource>()
         .acting_as(&ann)
+        .follow_redirects()
         .await
         .assert_ok()
         .text();
@@ -126,8 +138,10 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
     pending_comment(&syndicated).await?;
 
     let editors = rows(
-        &app.get("/admin/posts/export")
+        &app.halogen()
+            .export::<PostResource>()
             .acting_as(&editor)
+            .follow_redirects()
             .await
             .assert_ok()
             .text(),
@@ -169,8 +183,10 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
     // Only admins see pay, in the list and in its export. The amount stays a number, and the header
     // names its currency.
     let admins = rows(
-        &app.get("/admin/posts/export")
+        &app.halogen()
+            .export::<PostResource>()
             .acting_as(&admin)
+            .follow_redirects()
             .await
             .assert_ok()
             .text(),
@@ -186,8 +202,10 @@ async fn a_cell_that_a_spreadsheet_would_run_is_escaped(app: Application) -> lar
     create!(Post::factory() { user: &editor, title: "-5" }).await?;
 
     let export = rows(
-        &app.get("/admin/posts/export")
+        &app.halogen()
+            .export::<PostResource>()
             .acting_as(&editor)
+            .follow_redirects()
             .await
             .assert_ok()
             .text(),
@@ -206,11 +224,14 @@ async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Applicatio
     many_posts(&ann, 50_001).await?;
     let queue = queue::fake();
 
-    app.get("/admin/posts/export?sort=-id")
+    app.halogen()
+        .sort("-id")
+        .export::<PostResource>()
         .acting_as(&editor)
         .await
         .assert_redirect_to("/admin/posts?sort=-id");
-    app.get("/admin/posts/export")
+    app.halogen()
+        .export::<PostResource>()
         .acting_as(&editor)
         .follow_redirects()
         .await
@@ -233,7 +254,8 @@ async fn without_database_notifications_a_list_above_the_row_cap_opens_again_wit
     app.swap(Panel::new(any_user).resource(PostResource::new()));
     let queue = queue::fake();
 
-    app.get("/admin/posts/export")
+    app.halogen()
+        .export::<PostResource>()
         .acting_as(&editor)
         .follow_redirects()
         .await
@@ -261,8 +283,89 @@ async fn a_staff_member_who_loses_panel_access_gets_403_before_any_byte(app: App
     draft(&editor, "Unsent").await?;
     app.swap(Panel::new(revoked).resource(PostResource::new()));
 
-    let export = app.get("/admin/posts/export").acting_as(&editor).await;
+    let export = app
+        .halogen()
+        .export::<PostResource>()
+        .acting_as(&editor)
+        .follow_redirects()
+        .await;
     export.assert_forbidden().assert_header_missing("content-disposition");
     assert!(!export.text().contains("Unsent"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let colleague = staff(Role::Editor).await?;
+    draft(&editor, "Weekly plan").await?;
+    let queue = queue::fake();
+
+    // A cross-site page can't start an export: a `GET` reaches no route, and a `POST` needs the token.
+    app.get("/admin/posts/exports")
+        .acting_as(&editor)
+        .header("sec-fetch-site", "cross-site")
+        .await
+        .assert_header_missing("content-disposition");
+    app.halogen()
+        .export::<PostResource>()
+        .acting_as(&editor)
+        .header("sec-fetch-site", "cross-site")
+        .await
+        .assert_status(419);
+    queue.assert_nothing_pushed();
+
+    // An Inertia visit leaves the list for the link, which the browser downloads.
+    let started = app
+        .halogen()
+        .search("weekly")
+        .export::<PostResource>()
+        .acting_as(&editor)
+        .header("x-inertia", "true")
+        .await;
+    started.assert_status(409);
+    let link = started.header("x-inertia-location").expect("the link").to_owned();
+    assert!(
+        link.contains("/admin/posts/exports/streams/") && link.contains("signature="),
+        "{link}"
+    );
+
+    app.get(link.as_str()).acting_as(&colleague).await.assert_not_found();
+    let tampered = link.replace("signature=", "signature=0");
+    app.get(tampered.as_str()).acting_as(&editor).await.assert_forbidden();
+    let file = app.get(link.as_str()).acting_as(&editor).await;
+    file.assert_ok().assert_download("posts.csv");
+    assert_eq!(column(&rows(&file.text()), "Title"), ["Weekly plan"]);
+    app.get(link.as_str()).acting_as(&editor).await.assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_starts_at_most_ten_exports_a_minute(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let version = app
+        .get("/admin")
+        .acting_as(&editor)
+        .await
+        .assert_inertia()
+        .page()
+        .version
+        .clone();
+    let export = || {
+        app.halogen()
+            .export::<PostResource>()
+            .acting_as(&editor)
+            .from("/admin/posts")
+            .header("x-inertia", "true")
+            .header("x-inertia-version", &version)
+            .header("accept", "text/html, application/xhtml+xml")
+    };
+    for _ in 0..10 {
+        export().await.assert_status(409);
+    }
+    let throttled = export().await;
+    throttled.assert_status(429).assert_header_present("retry-after");
+    let page = throttled.assert_halogen();
+    assert_eq!(page.page().flash["toast"]["title"], "Too many attempts");
     Ok(())
 }
