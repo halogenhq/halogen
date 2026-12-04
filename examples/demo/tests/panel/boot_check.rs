@@ -155,7 +155,7 @@ impl Action<AssignedCategoryResource> for AssignCategory {
         _user: &User,
         _input: AssignCategoryInput,
     ) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 

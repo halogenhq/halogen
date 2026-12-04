@@ -311,7 +311,7 @@ mod tests {
                     }
 
                     async fn submit(user: &User, data: Settings) -> laravel::Result<ActionResult> {
-                        Ok(ActionResult::default())
+                        Ok(ActionResult::none())
                     }
                 }
             ),

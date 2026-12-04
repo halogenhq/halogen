@@ -60,6 +60,6 @@ impl {{ page }} {
             update = update.email_verified_at(None::<Timestamp>);
         }
         update.await?;
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }

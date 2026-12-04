@@ -228,7 +228,7 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 ///
 ///     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
 ///         user.clone().update().name(profile.name).await?;
-///         Ok(ActionResult::default())
+///         Ok(ActionResult::none())
 ///     }
 /// }
 ///

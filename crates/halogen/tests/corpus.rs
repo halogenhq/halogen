@@ -220,7 +220,7 @@ macro_rules! action {
             }
 
             async fn handle(_: &mut Post, _: &Editor, _: $input) -> laravel::Result<ActionResult> {
-                Ok(ActionResult::default())
+                Ok(ActionResult::none())
             }
         }
     };

@@ -42,7 +42,7 @@ use crate::schema::{self, Icon, Version, Width};
 ///
 ///     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
 ///         user.clone().update().name(profile.name).await?;
-///         Ok(ActionResult::default())
+///         Ok(ActionResult::none())
 ///     }
 /// }
 ///

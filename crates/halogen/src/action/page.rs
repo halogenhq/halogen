@@ -35,7 +35,7 @@ use crate::schema;
 ///
 ///     async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
 ///         user.clone().update().api_token(Some(laravel::str::random(40))).await?;
-///         Ok(ActionResult::default())
+///         Ok(ActionResult::none())
 ///     }
 /// }
 /// ```

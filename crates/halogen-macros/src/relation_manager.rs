@@ -860,7 +860,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                         return ::core::result::Result::Err(::laravel::abort(404));
                     }
                 }
-                ::core::result::Result::Ok(::halogen::ActionResult::default())
+                ::core::result::Result::Ok(::halogen::ActionResult::none())
             })
             .await
         },
