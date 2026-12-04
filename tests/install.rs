@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 
 use app::models::User;
@@ -37,8 +38,10 @@ mod admin {
 }
 
 /// The files of a new application that the installer reads or edits, with `HalogenServiceProvider`
-/// added to `src/app.rs` as the README says.
-const SKELETON: [(&str, &str); 5] = [
+/// added to `src/app.rs` as the README says, and the rustfmt settings that the code it writes follows:
+/// this repository's, which formats the fixtures that compile here.
+const SKELETON: [(&str, &str); 6] = [
+    ("rustfmt.toml", "max_width = 120\n"),
     ("src/app.rs", include_str!("fixtures/skeleton/src/app.rs")),
     (
         "src/console/mod.rs",
@@ -55,8 +58,8 @@ const SKELETON: [(&str, &str); 5] = [
 struct Skeleton(PathBuf);
 
 impl Skeleton {
-    fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!("halogen-skeleton-{}", std::process::id()));
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("halogen-skeleton-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         for (file, contents) in SKELETON {
             let path = dir.join(file);
@@ -92,7 +95,7 @@ impl Drop for Skeleton {
 
 #[laravel::test]
 async fn a_new_application_installs_the_panel_through_its_commands() {
-    let skeleton = Skeleton::new();
+    let skeleton = Skeleton::new("install");
 
     let app = skeleton.app();
     app.command("halogen:install")
@@ -185,6 +188,105 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
     );
 }
 
+/// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take,
+/// and what it writes.
+const GENERATORS: [&str; 13] = [
+    "make:halogen-resource --model User -G -F",
+    "make:halogen-exporter --model User -G -F",
+    "make:halogen-importer --model User -F",
+    "make:halogen-relation-manager User posts --model User -F --path src/models/user.rs",
+    "make:halogen-page Reports -F",
+    "make:halogen-page Calendar --react -F",
+    "make:halogen-widget UsersOverview -F",
+    "make:halogen-component MapPicker -F",
+    "make:halogen-action Verify --resource UserResource --input -F",
+    "make:halogen-action VerifySelected --resource UserResource --bulk -F",
+    "make:halogen-action Reindex --page Reports -F",
+    "make:halogen-plugin Redirects -F",
+    "make:halogen-plugin LinkChecker --crate -F",
+];
+
+#[laravel::test]
+async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
+    let skeleton = Skeleton::new("generators");
+    let app = skeleton.app();
+    app.command("halogen:install").await.assert_successful();
+    // Every generator that Halogen registers is in the list; `make:halogen-user` is the application's own.
+    let listed = app.command("list").await;
+    let commands: Vec<&str> = listed
+        .output()
+        .split_whitespace()
+        .filter(|word| word.starts_with("make:halogen-") && *word != "make:halogen-user")
+        .collect();
+    assert!(commands.len() >= 9, "{commands:?}");
+    for command in commands {
+        assert!(
+            GENERATORS
+                .iter()
+                .any(|generator| generator.split(' ').next() == Some(command)),
+            "{command}"
+        );
+    }
+
+    for generator in GENERATORS {
+        let ran = app.command(generator).await;
+        // The relation manager needs a relation, which the skeleton's `User` hasn't got.
+        if generator.starts_with("make:halogen-relation-manager") {
+            ran.assert_failed()
+                .assert_error_output_contains("`User` has no field `posts`.")
+                .assert_error_output_missing("unexpected argument");
+        } else {
+            ran.assert_successful();
+        }
+    }
+    // The generators that write no model's code refuse the model flags, which they parse as the others do.
+    for generator in [
+        "make:halogen-page Reports -F --model User",
+        "make:halogen-widget UsersOverview -F --path src/models/user.rs",
+        "make:halogen-component MapPicker -F -G",
+        "make:halogen-action Reindex --page Reports -F --model User",
+        "make:halogen-plugin Redirects -F --model User",
+    ] {
+        app.command(generator)
+            .await
+            .assert_failed()
+            .assert_error_output_contains("reads no model, so it takes no")
+            .assert_error_output_missing("unexpected argument");
+    }
+
+    let mut files = Vec::new();
+    let mut directories = vec![skeleton.0.clone()];
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            match path.is_dir() {
+                true => directories.push(path),
+                false if path.extension().is_some_and(|extension| extension == "rs") => files.push(path),
+                false => {}
+            }
+        }
+    }
+    assert!(files.len() > 20, "{files:?}");
+    // Through stdin, so that rustfmt checks each file alone rather than the modules it declares.
+    let unformatted: Vec<String> = files
+        .iter()
+        .filter(|file| {
+            let mut rustfmt = std::process::Command::new("rustfmt")
+                .args(["--check", "--edition", "2024"])
+                .current_dir(&skeleton.0)
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .expect("rustfmt");
+            let source = fs::read(file).unwrap();
+            rustfmt.stdin.take().unwrap().write_all(&source).unwrap();
+            !rustfmt.wait_with_output().unwrap().status.success()
+        })
+        .map(|file| file.strip_prefix(&skeleton.0).unwrap().display().to_string())
+        .collect();
+    assert!(unformatted.is_empty(), "rustfmt would change {unformatted:?}");
+}
+
 /// Whether the installed policy lets `user` into the panel of an application whose `APP_ENV` is `env`.
 /// The users come from the test's own application, since `refresh_database` only runs in `testing`.
 async fn lets_in(env: &str, user: &User) -> bool {
@@ -200,13 +302,15 @@ async fn lets_in(env: &str, user: &User) -> bool {
 }
 
 #[laravel::test(app = app::testing::create)]
-async fn the_installed_policy_lets_verified_users_in_only_locally() -> laravel::Result<()> {
+async fn the_installed_policy_lets_verified_users_in_locally_and_in_tests() -> laravel::Result<()> {
     let verified = User::factory().create().await?;
     let unverified = User::factory().unverified().create().await?;
 
-    assert!(lets_in("local", &verified).await);
-    assert!(!lets_in("local", &unverified).await);
-    for env in ["production", "staging", "testing"] {
+    for env in ["local", "testing"] {
+        assert!(lets_in(env, &verified).await, "{env}");
+        assert!(!lets_in(env, &unverified).await, "{env}");
+    }
+    for env in ["production", "staging"] {
         assert!(!lets_in(env, &verified).await, "{env}");
     }
     Ok(())
@@ -288,6 +392,8 @@ async fn make_halogen_exporter_and_importer_add_to_a_resource() {
     let base = std::env::temp_dir().join(format!("halogen-make-export-import-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     for (file, contents) in [
+        ("src/lib.rs", include_str!("fixtures/skeleton/src/lib.rs")),
+        ("src/models/mod.rs", include_str!("fixtures/skeleton/src/models/mod.rs")),
         (
             "src/models/user.rs",
             include_str!("fixtures/skeleton/src/models/user.rs"),

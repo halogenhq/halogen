@@ -146,9 +146,15 @@ async fn make_halogen_user_creates_a_staff_member_who_logs_in(app: Application) 
         .await?;
     assert_eq!((minh.name.as_str(), minh.role), ("Minh Pham", Role::Moderator));
     assert!(minh.email_verified_at.is_some());
-    app.command("make:halogen-user --name=Linh --email=linh@theforge.example --password=x --role=viewer")
+    // The panel's email rule and the application's password rule, which the panel's own forms enforce.
+    app.command("make:halogen-user --name=Linh --email=linh@theforge.example --password=a-long-secret --role=viewer")
         .await
         .assert_failed()
-        .assert_error_output_contains("already exists");
+        .assert_error_output_contains("The email has already been taken.");
+    app.command("make:halogen-user --name=Linh --email=linh.theforge.example --password=x --role=viewer")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("The email field must be a valid email address.")
+        .assert_error_output_contains("at least 8 characters");
     Ok(())
 }
