@@ -1,14 +1,19 @@
 //! The panel's plugins: the Redirects plugin conforms to the plugin contract, and adds its render
 //! hook, its asset module and its Search Console link to the shell of the staff it shows to. Misuse
-//! that names the plugin fails at boot: the plugin added twice, and a slug of the panel's that the
-//! plugin takes, whose fixture is a resource of this test.
+//! that names the plugin fails at boot: the plugin added twice, a slug of the panel's that the
+//! plugin takes, and widgets whose component none of the plugin's asset modules lists, whose fixtures
+//! are a plugin and a resource of this test.
 
+use app::admin::dashboard::AdminDashboard;
 use app::admin::panel;
 use app::admin::plugins::Redirects;
+use app::admin::widgets::NextMeetupData;
 use app::models::{Category, CategoryPolicy, Role, User};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
+use halogen::widgets::{Context, Widget, Widgets};
+use halogen::{AssetModule, Panel, Plugin};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -52,6 +57,77 @@ fn a_slug_that_the_plugin_takes_fails_the_boot_naming_it() {
 - CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `redirects`, so only the \
          first would be reachable: give each its own"
     );
+}
+
+/// The next meetup above the categories, which the host's `NextMeetup` component renders.
+struct CategoriesMeetup;
+
+impl Widget for CategoriesMeetup {
+    type User = User;
+    type Filters = ();
+    type Content = NextMeetupData;
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<NextMeetupData> {
+        Ok(NextMeetupData {
+            title: None,
+            starts_at: None,
+            venue: None,
+            location: None,
+        })
+    }
+}
+
+/// Files categories, with the next meetup above them.
+#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "meetup-categories")]
+impl MeetupCategoryResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((
+            TextInput::new(Category::name).required(),
+            TextInput::new(Category::slug).required(),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((TextColumn::new(Category::name),))
+    }
+
+    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<CategoriesMeetup>()
+    }
+}
+
+/// A plugin that shows the next meetup on its dashboard and above its categories, with an asset module
+/// that lists no component.
+struct Meetups;
+
+impl Plugin<User> for Meetups {
+    const ID: &'static str = "meetups";
+    const SCHEMA: u32 = halogen::schema::VERSION;
+    type Config = ();
+
+    fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+        panel
+            .dashboard::<AdminDashboard>()
+            .resource(MeetupCategoryResource::new())
+            .asset_module(AssetModule::new("/build/meetups.js"))
+    }
+}
+
+#[test]
+fn a_widget_that_no_module_of_the_plugin_lists_fails_the_boot_naming_it() {
+    let report = boot_report(&panel().plugin(Meetups));
+    for owner in [
+        "AdminDashboard's widget `next-meetup`",
+        "MeetupCategoryResource's widget `categories-meetup`",
+    ] {
+        assert!(
+            report.contains(&format!(
+                "- the `meetups` plugin's {owner} renders the component `NextMeetup`, which none of the plugin's \
+                 asset modules lists"
+            )),
+            "{report}"
+        );
+    }
 }
 
 #[laravel::test]
