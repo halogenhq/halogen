@@ -91,13 +91,13 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
         .acting_as(&moderator)
         .await
         .assert_halogen()
-        .equals("resource.table.filters.0.name", "post")
-        .equals("resource.table.filters.0.searchable", true)
+        .equals("filters.0.name", "post")
+        .equals("filters.0.searchable", true)
         .equals(
-            "resource.table.filters.0.relationship",
+            "filters.0.relationship",
             json!({ "name": "post", "titleAttribute": "title" }),
         )
-        .missing("resource.table.filters.0.options");
+        .missing("filters.0.options");
 
     let found = app
         .halogen()

@@ -21,9 +21,10 @@ fn column<'a>(page: &'a AssertableHalogenPage, name: &str) -> Option<&'a Value> 
         .find(|column| column["name"] == name)
 }
 
-/// The posts table's filter named `name`, with its props.
+/// The posts table's filter named `name`, with its props and its related records, which the list
+/// reads on each visit.
 fn filter<'a>(page: &'a AssertableHalogenPage, name: &str) -> &'a Value {
-    page.prop("resource.table.filters")
+    page.prop("filters")
         .and_then(Value::as_array)
         .expect("the table's filters")
         .iter()

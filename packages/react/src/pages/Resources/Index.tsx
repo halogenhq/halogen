@@ -1,11 +1,13 @@
 import { Link } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
+import { useMemo } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
 import { translator } from '@/lib/i18n';
 import type {
     BulkActionNames,
+    Filter,
     LayoutProps,
     RecordAbilities,
     RecordActionStates,
@@ -19,6 +21,8 @@ import type {
 
 type Props = {
     resource: Resource;
+    /** The table's filters with their related records, which each visit reads again, unlike the kept schema. */
+    filters?: Filter[] | null;
     records: Records;
     can: RecordAbilities;
     recordUrls?: RecordUrls;
@@ -33,7 +37,8 @@ type Props = {
 };
 
 export default function Index({
-    resource,
+    resource: schema,
+    filters,
     records,
     can,
     recordUrls,
@@ -47,6 +52,10 @@ export default function Index({
 }: Props) {
     // The widgets read the table's query, so each visit that changes it reloads their data with the records.
     const widgetProps = [...headerWidgets, ...footerWidgets].map((widget) => widgetProp(widget.name));
+    const resource = useMemo(
+        () => (filters ? { ...schema, table: { ...schema.table, filters } } : schema),
+        [schema, filters],
+    );
     return (
         <div className="flex flex-col gap-6">
             <Widgets widgets={headerWidgets} />

@@ -1,14 +1,16 @@
 //! What the posts' pages ask the database for: a partial reload of the list, such as the bell's,
 //! the sidebar's badges' or the weekly chart's, runs only its own prop's queries, and a visit from
-//! a page that has the sidebar and the same schema sends neither again.
+//! a page that has the sidebar and the same schema sends neither again, though the list reads its
+//! filters' related records on each visit.
 
 use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
-use app::models::{Post, Tag, User};
+use app::models::{Category, Post, Tag, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 use crate::support::names;
 
@@ -152,12 +154,11 @@ async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
             .header("x-inertia-except-once-props", kept.join(","))
     };
 
-    // The list's schema carries the Author and Category filters' options, which a post's pages
-    // don't, so the edit page sends a schema of its own, but not the sidebar.
+    // A post's pages send the list's schema, which the browser keeps, and the sidebar.
     let edit = visit(app.halogen().edit_url::<PostResource>(post.id), &kept)
         .await
         .assert_halogen();
-    edit.has("resource")
+    edit.missing("resource")
         .has("record")
         .missing("panel.navigation")
         .missing("panel.userMenu");
@@ -167,15 +168,34 @@ async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
         .assert_halogen()
         .missing("resource");
 
-    // Back on the list, neither the schema nor its filters' options are read again.
-    let log = Log::start();
-    visit(app.halogen().index_url::<PostResource>(), &kept)
-        .await
-        .assert_halogen()
-        .missing("resource")
+    // Back on the list, the schema isn't sent again, but its filters offer the sections as they are
+    // now: one filed since, one renamed and one deleted.
+    let mut news = Category::create().name("News").slug("news").await?;
+    let opinion = Category::create().name("Opinion").slug("opinion").await?;
+    let back = || async {
+        visit(app.halogen().index_url::<PostResource>(), &kept)
+            .await
+            .assert_halogen()
+    };
+    let categories = |list: &AssertableHalogenPage| {
+        list.prop("filters")
+            .and_then(Value::as_array)
+            .and_then(|filters| filters.iter().find(|filter| filter["name"] == "category"))
+            .map(|filter| filter["options"].clone())
+    };
+    let list = back().await;
+    list.missing("resource")
         .missing("panel.navigation")
         .has_count("records.data", 1);
-    let queries = log.take();
-    assert!(!queries.iter().any(|sql| names(sql, "categories")), "{queries:#?}");
+    assert_eq!(
+        categories(&list),
+        Some(json!({ news.id.to_string(): "News", opinion.id.to_string(): "Opinion" }))
+    );
+    news.update().name("Newsroom").await?;
+    opinion.delete().await?;
+    assert_eq!(
+        categories(&back().await),
+        Some(json!({ news.id.to_string(): "Newsroom" }))
+    );
     Ok(())
 }
