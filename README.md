@@ -259,7 +259,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `preload`, `ignore_record` | Category `parent_id` | Few categories; none is its own parent. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
 | `preload`, `option_label` | Meetup `venue_id` | Few venues, named with their city. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
 | `searchable` on a relationship | Comment `post_id` | Thousands of posts. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
-| `Select::belongs_to_many` | Post `tags` | Synced in the save's transaction. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| `Select::belongs_to_many` | Post `tags` | Synced in the save's transaction; the edit page labels the linked tags with one query. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
 | A list input's default `max_items_for_processing` (500), with its keys de-duplicated and checked in one query | Post `tags` | A crafted save of 100k tag keys is a `422` before any is read, so it can't hold a worker. | [Security](../../crates/halogen/docs/security.md#processing-caps) |
 | `CheckboxList::enum_options`, `columns`, `bulk_toggleable` | Meetup `audiences` | | [Fields](../../crates/halogen/docs/fields.md#choices) |
 | `CheckboxList::options` | Subscriber `interests` | The newsletter's editions. | [Fields](../../crates/halogen/docs/fields.md#choices) |
@@ -362,13 +362,14 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `TernaryFilter::default(true)` | Subscriber `confirmed_at` | Support works with confirmed readers. | [Filters](../../crates/halogen/docs/filters.md#ternary-filters) |
 | `SelectFilter::multiple`, `placeholder` | Post `stage` | | [Filters](../../crates/halogen/docs/filters.md#select-filters) |
 | `SelectFilter::relationship`, `preload`, `has_empty_option`, `empty_option_label` | Post category ("Uncategorized") | | [Filters](../../crates/halogen/docs/filters.md#select-filters) |
-| `SelectFilter::relationship`, `searchable` | Comment post | Searches posts on the server. | [Filters](../../crates/halogen/docs/filters.md#select-filters) |
+| `SelectFilter::relationship` over more related records than the page carries (50), which it searches | Post author | The masthead outgrows a list: past 50 staff the filter searches them on the server, and the chosen writers' names come in one query. | [Filters](../../crates/halogen/docs/filters.md#select-filters) |
+| `SelectFilter::relationship`, `searchable` | Comment post | Searches posts on the server, so the queue's page reads none. | [Filters](../../crates/halogen/docs/filters.md#select-filters) |
 | `SelectFilter::default` | Subscriber `status`, `Subscribed` | | [Filters](../../crates/halogen/docs/filters.md#select-filters) |
 | `DateFilter` | Comment `created_at`; Subscriber `created_at` | | [Filters](../../crates/halogen/docs/filters.md#date-filters) |
 | `QueryFilter::toggle`, `default` | Posts `mine`; Meetups `upcoming` (on by default) | | [Filters](../../crates/halogen/docs/filters.md#query-filters) |
 | `filters_layout(FiltersLayout::AboveContent)` | Posts | | [Filters](../../crates/halogen/docs/filters.md#layout) |
 | `filters_layout(FiltersLayout::Dropdown)` | Subscribers | | [Filters](../../crates/halogen/docs/filters.md#layout) |
-| `tabs`, `Tab::icon`, `filter`, `badge_count` | Comments: Pending, Approved, Spam | The moderation queue. | [Columns](../../crates/halogen/docs/columns.md#tabs) |
+| `tabs`, `Tab::icon`, `filter`, `badge_count` | Comments: Pending, Approved, Spam | The moderation queue; each badge is one count, which lists no comment. | [Columns](../../crates/halogen/docs/columns.md#tabs) |
 | `default_sort` | Comments, newest first; Meetups by `starts_at` | | [Columns](../../crates/halogen/docs/columns.md#sorting) |
 | `empty_state_heading`, `empty_state_description`, `empty_state_icon` | Comments | An empty queue. | [Columns](../../crates/halogen/docs/columns.md#empty-states-and-polling) |
 | `poll` | Comments, every 30 s | New comments arrive while moderating. | [Columns](../../crates/halogen/docs/columns.md#empty-states-and-polling) |
@@ -522,6 +523,7 @@ Each phase below lands its feature in the place that its row names, as the phase
 | P39 durable work | Issue `Send` as a queued action over the subscribers; `UnsubscribeSelected` queued; the subscribers import as a workflow. |
 | P40 search and counts | Full-text search on posts, on SQLite too; `count_limit(10_000)` on subscribers. |
 | P41 operability | `halogen:doctor` on the demo's schema; smoke tests per resource. |
+| P47 request efficiency | The posts list and export read the columns they show, never `posts.content` or `users.password`, and the Comments Post and the Posts Author and Category filters read their records' keys and titles alone, once model queries can read some columns (U34). |
 | P42 SPA UX | Drafts on the post form, never the staff password; key bindings on `Publish` and `Approve`; the column manager on posts. |
 | P49 saved views | Comments: a moderator's private "My spam sweep"; Posts: "This week's tutorials", which an editor shares with the newsroom. |
 | P53 activity log | The Post View's Activity: the writer's edits, the reviewer chosen, the editor's Publish; the panel's Activity page for admins, filtered from a staff member's View; replaces `AuditEntry` in `src/listeners.rs`. |
