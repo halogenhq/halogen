@@ -39,15 +39,25 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             ["Newsroom", ["Posts", "Comments", "Categories", "Calendar"]],
             ["Events", ["Meetups", "Venues"]],
             ["Audience", ["Subscribers", "Issues"]],
-            ["Administration", ["Staff", "Settings", "Analytics"]],
+            [
+                "Administration",
+                [
+                    "Staff",
+                    "Redirects",
+                    "Settings",
+                    "Check a link",
+                    "Analytics",
+                    "Search Console"
+                ]
+            ],
         ])
     );
     page.equals("panel.navigation.0.icon", "newspaper")
         .missing("panel.navigation.0.collapsible")
         .equals("panel.navigation.3.collapsible", true)
         .equals("panel.navigation.0.items.0.sort", 1)
-        .equals("panel.navigation.3.items.2.url", "https://analytics.theforge.example")
-        .equals("panel.navigation.3.items.2.icon", "chart-line");
+        .equals("panel.navigation.3.items.4.url", "https://analytics.theforge.example")
+        .equals("panel.navigation.3.items.4.icon", "chart-line");
     Ok(())
 }
 

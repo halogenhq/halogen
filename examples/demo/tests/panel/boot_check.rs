@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 mod installed;
 
 /// The report that `panel` fails to boot with.
-fn boot_report(panel: &Panel<User>) -> String {
+pub fn boot_report(panel: &Panel<User>) -> String {
     let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
     *panic.downcast::<String>().expect("the report")
 }

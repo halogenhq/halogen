@@ -1,0 +1,210 @@
+//! The Redirects plugin: a renamed post keeps its old link, which leads straight to the post's
+//! latest, the editors keep the website's links, and the staff check where a reader's link leads.
+
+use app::admin::plugins::redirects::{CheckLink, CheckLinkInput, CheckLinkPage, RedirectResource};
+use app::admin::resources::PostResource;
+use app::models::{Post, Redirect, RedirectStatus, Role};
+use halogen::Status;
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+use crate::edit_of;
+use crate::support::{Masthead, draft, staff};
+
+/// Retitles `post` from the post form, as `editor`.
+async fn retitle(app: &Application, editor: &app::models::User, post: &Post, title: &str) -> laravel::Result<()> {
+    let post = Post::find_or_fail(post.id).await?;
+    app.halogen()
+        .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title))
+        .acting_as(editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Saved.");
+    Ok(())
+}
+
+/// The old links and where each leads, oldest first.
+async fn links() -> laravel::Result<Vec<(String, String)>> {
+    let redirects = Redirect::query().order_by(Redirect::id).get().await?;
+    Ok(redirects
+        .into_iter()
+        .map(|redirect| (redirect.from_path, redirect.to_path))
+        .collect())
+}
+
+fn link(from: &str, to: &str) -> (String, String) {
+    (from.to_owned(), to.to_owned())
+}
+
+#[laravel::test]
+async fn a_renamed_post_keeps_its_old_link(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Rust in 2026").await?;
+
+    retitle(&app, &editor, &post, "Rust in 2027").await?;
+
+    app.assert_database_has(
+        "redirects",
+        json!({
+            "post_id": post.id,
+            "from_path": "/posts/rust-in-2026",
+            "to_path": "/posts/rust-in-2027",
+            "status": "moved_permanently",
+        }),
+    )
+    .await;
+
+    // A save that keeps the headline keeps no other link.
+    retitle(&app, &editor, &post, "Rust in 2027").await?;
+    assert_eq!(links().await?, [link("/posts/rust-in-2026", "/posts/rust-in-2027")]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn every_old_link_leads_straight_to_the_latest(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "First take").await?;
+
+    retitle(&app, &editor, &post, "Second take").await?;
+    retitle(&app, &editor, &post, "Third take").await?;
+    assert_eq!(
+        links().await?,
+        [
+            link("/posts/first-take", "/posts/third-take"),
+            link("/posts/second-take", "/posts/third-take"),
+        ],
+        "a reader of the first link takes one redirect"
+    );
+
+    // Back to the first headline, whose link is the post's again.
+    retitle(&app, &editor, &post, "First take").await?;
+    assert_eq!(
+        links().await?,
+        [
+            link("/posts/second-take", "/posts/first-take"),
+            link("/posts/third-take", "/posts/first-take"),
+        ]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    let old_feed = create!(Redirect::factory() { from_path: "/rss", to_path: "/feed" }).await?;
+
+    for (role, user) in masthead.members() {
+        let list = app.halogen().index::<RedirectResource>().acting_as(user).await;
+        match role {
+            Role::Admin | Role::Editor | Role::Viewer => {
+                list.assert_halogen()
+                    .resource("redirects")
+                    .assert_table_column_exists("from_path")
+                    .assert_can_see_table_records([old_feed.id]);
+            }
+            _ => {
+                list.assert_forbidden();
+            }
+        }
+    }
+
+    app.halogen()
+        .store::<RedirectResource>(
+            FormData::new()
+                .set(Redirect::from_path, "/about-us")
+                .set(Redirect::to_path, "/about")
+                .set(Redirect::status, RedirectStatus::PermanentRedirect),
+        )
+        .acting_as(&masthead.editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Created.");
+    app.assert_database_has(
+        "redirects",
+        json!({ "from_path": "/about-us", "to_path": "/about", "status": "permanent_redirect", "post_id": null }),
+    )
+    .await;
+
+    // An old link is a path of the website, and one path leads one way.
+    for from in ["about-us", "/rss"] {
+        let refused = app
+            .halogen()
+            .store::<RedirectResource>(
+                FormData::new()
+                    .set(Redirect::from_path, from)
+                    .set(Redirect::to_path, "/about"),
+            )
+            .acting_as(&masthead.editor)
+            .header("accept", "application/json")
+            .await;
+        refused.assert_status(422);
+        assert!(refused.json()["errors"].get("from_path").is_some(), "{from}");
+    }
+    app.halogen()
+        .store::<RedirectResource>(
+            FormData::new()
+                .set(Redirect::from_path, "/sponsors")
+                .set(Redirect::to_path, "/about"),
+        )
+        .acting_as(&masthead.viewer)
+        .from("/admin/redirects")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The editors keep the website's links.");
+    app.assert_database_missing("redirects", json!({ "from_path": "/sponsors" }))
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    create!(Redirect::factory() { from_path: "/posts/rust-in-2026", to_path: "/posts/rust-in-2027" }).await?;
+    let check = |link: &str, user| {
+        app.halogen()
+            .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput { link: link.to_owned() })
+            .acting_as(user)
+    };
+
+    check(
+        "https://theforge.example/posts/rust-in-2026/?utm_source=mail",
+        &masthead.viewer,
+    )
+    .follow_redirects()
+    .await
+    .assert_halogen()
+    .assert_notified(
+        Status::Success,
+        "/posts/rust-in-2026 leads to /posts/rust-in-2027, with a 301.",
+    );
+    check("/posts/rust-in-2027", &masthead.editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(
+            Status::Info,
+            "/posts/rust-in-2027 has no redirect: the website serves it as it is.",
+        );
+
+    app.halogen()
+        .page::<CheckLinkPage>()
+        .acting_as(&masthead.editor)
+        .await
+        .assert_halogen()
+        .equals("record.post_links", "/posts/{slug}")
+        .equals("record.kept", 1);
+    for user in [&masthead.author, &masthead.moderator] {
+        app.halogen()
+            .page::<CheckLinkPage>()
+            .acting_as(user)
+            .await
+            .assert_forbidden();
+        check("/posts/rust-in-2026", user).await.assert_forbidden();
+    }
+    Ok(())
+}

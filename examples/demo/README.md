@@ -24,7 +24,7 @@ The panel, "The Forge", opens on the dashboard, then:
 - **Newsroom:** Posts, Comments (with the pending count), Categories and the Calendar. Tags are managed from a post.
 - **Events:** Meetups and Venues. The meetup form writes its agenda items.
 - **Audience:** Subscribers and the newsletter's Issues.
-- **Administration:** Staff, Settings and Analytics, an external link.
+- **Administration:** Staff, Redirects, Settings, Check a link, and Analytics and Search Console, external links. The Redirects plugin adds Redirects, Check a link and Search Console.
 
 ## Logins
 
@@ -40,7 +40,7 @@ The panel, "The Forge", opens on the dashboard, then:
 | `viewer@example.com` | Dung Hoang | Viewer | English |
 | `invited@example.com` | Hai Do | Author, invited, whose email isn't verified | English |
 
-The seed is deterministic: fixed rows, with dates at fixed offsets from the day it runs. It holds the sections and their subsections (News › Releases and Industry, Tutorials › Databases and Web, Opinion), the editors' beats, the tags, 60 posts across the writers (half of them published, some with licensed covers, one syndicated), 150 comments (40 pending, 100 approved and 10 spam), four venues, eight meetups (five past and three upcoming, one online and one paid) with their programmes and speakers, 500 subscribers, six issues of the newsletter and the publication's settings.
+The seed is deterministic: fixed rows, with dates at fixed offsets from the day it runs. It holds the sections and their subsections (News › Releases and Industry, Tutorials › Databases and Web, Opinion), the editors' beats, the tags, 60 posts across the writers (half of them published, some with licensed covers, one syndicated), 150 comments (40 pending, 100 approved and 10 spam), four venues, eight meetups (five past and three upcoming, one online and one paid) with their programmes and speakers, 500 subscribers, six issues of the newsletter, the publication's settings, and the old links of three retitled posts and of the website's old feed.
 
 ## Layout
 
@@ -52,9 +52,10 @@ The seed is deterministic: fixed rows, with dates at fixed offsets from the day 
   - `components/`: the venue's map picker, column and entry.
   - `dashboard.rs` and `widgets/`: the dashboard, its filters and every widget, including those above and below a resource's pages.
   - `profile.rs`: the profile page.
+  - `plugins/redirects/`: the Redirects plugin, with its config section, resource, page, render hook and the listener that keeps a renamed post's old link.
 - `src/listeners.rs` and `src/jobs.rs`: the audit log that each write commits with, and `ReindexPost`.
 - `database/`: the squashed migrations and the seeders, one per desk (`staff.rs`, `newsroom.rs`, `events.rs`, `audience.rs`), with their media.
-- `public/`: the theme (`css/admin.css`), the logos, the staff's portraits and the asset module.
+- `public/`: the theme (`css/admin.css`), the logos, the staff's portraits, the asset module and the Redirects plugin's (`build/redirects.js`).
 - `resources/lang/halogen/vi.json`: the panel's Vietnamese.
 - `tests/`: the feature tests, one crate per domain area: `posts`, `comments`, `taxonomy`, `events`, `audience`, `staff`, `pages` (the dashboard, Settings and the Calendar) and `panel` (login, the shell, navigation, notifications, i18n and routes), sharing `tests/support`. `tests/install.rs` runs `halogen:install` on the skeleton in `tests/fixtures`.
 - `e2e/`: the browser scenarios, which drive the served app with headless Chromium.
@@ -107,7 +108,7 @@ E2E_PORT=8002 npx playwright test      # on another port
 | `action-modals.spec.ts` | Publish and Change author on a post, and the focus after each modal. |
 | `relation-managers.spec.ts` | Staff → Posts and Reviews, and Post → Tags. |
 | `rich-editor.spec.ts`, `markdown-editor.spec.ts` | A post's content and a comment's body. |
-| `custom-components.spec.ts` | The Calendar page and the venue's map picker, column and entry. |
+| `custom-components.spec.ts` | The Calendar page, the venue's map picker, column and entry, and the Redirects plugin's render hook. |
 | `passwords.spec.ts`, `conflict-merge.spec.ts` | The Staff form's password and two sessions saving one staff member. |
 | `tabs-and-wizard.spec.ts` | The Staff form's vertical tabs and the Issue wizard over Precognition. |
 | `list-states.spec.ts` | The comments queue: tabs and badges, the remembered list query, spam approved, the post filter and the poll. |
@@ -398,6 +399,20 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan`, `BulkActionRan`, `#[listener(at_dispatch)]` | `src/listeners.rs` → `AuditEntry` | The magazine keeps an audit log that commits with each write. |
 | `halogen::events::{ACTOR, PANEL}` in a job | `ReindexPost`, dispatched by `after_save` | The site's search index learns who saved. |
 | `HasLabel`, `HasOptions`, `#[label]`, `Input`, `Blocks`, `Action`, `halogen::TS` derives | The enums, `Speaker`, `IssueSection`, action inputs, custom props | |
+
+### Plugins (P18)
+
+| Feature | Place | Why there |
+|---|---|---|
+| `Plugin<User>` with `ID`, `SCHEMA` and `Config`, `Panel::plugin` | `Redirects` in `src/admin/plugins/redirects/`, added last to the panel | A post's slug follows its headline, so a better headline would break every link to the post; the plugin keeps the old ones. |
+| A `#[derive(Section)]` config section | `RedirectsConfig`: `REDIRECTS_POST_PATH`, `/posts/` by default | Where the website serves a post is the deploy's to set; the listener, the page and the notice build links from it. |
+| A plugin's resource | `RedirectResource` (`Redirect`) in Administration, under `RedirectPolicy`: editors and admins keep the links, viewers read them | Editors add the links that no rename made, such as the old feed's (`/rss` → `/feed`, 308). |
+| A plugin's page with a `PageAction` | Check a link (`CheckLinkPage`), whose `CheckLink` takes a reader's link whole and tells where it leads | Support answers readers whose bookmark no longer works. |
+| A plugin's `navigation_item` with `visible` | Search Console in Administration, `visible(RedirectPolicy::create)` | Where the editors find the links that readers no longer reach. |
+| `render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, ..)`, `HookComponent` with typed props exported by ts-rs | The end of the sidebar's navigation, for every staff member | A writer reads that a better headline breaks no link. |
+| `AssetModule::new(..).components([..])`, the manifest the boot checks | `public/build/redirects.js`, the plugin's own module, which registers `RedirectsNotice` | The plugin ships the renderer of each component it declares, or the panel doesn't boot. |
+| `RecordUpdated` from a plugin, `#[listener(at_dispatch)]` | `keep_old_post_links`: a post's new headline keeps its old link, leads earlier links straight to the new one, and frees the new one | The link commits or rolls back with the rename. |
+| `assert_plugin_conforms`, and the boot report that names the plugin | `tests/panel/plugins.rs` | `cargo test` checks the plugin against the contract before a deploy boots it. |
 | Login, logout, throttle, CSRF and 419 toast, `appearance` cookie, history encryption, uploads, field and filter option endpoints, Precognition | The panel's routes | Exercised by the areas above and `tests/panel`. |
 | The E2E scenarios in CI | `e2e/`, on P43's seed, in the `e2e` job of `.github/workflows/tests.yml` | Every scenario above runs against Postgres with axe on each pull request. |
 | Generators (`halogen:install`, `make:halogen-*`) | `tests/install.rs` on the skeleton fixture; `make:halogen-exporter` and `make:halogen-importer` add to a users resource there, which compiles against the demo's `User` | They write into a fresh app, not the demo. |
@@ -432,7 +447,6 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P12 global search | Posts (title, excerpt), Staff (name, email), Subscribers (email, name), Meetups and Venues; contributors' results never link to a post's View page. |
 | P15 MFA | Required for admins and editors; each staff member sets it up on their profile, with recovery codes; the Staff form's Security tab shows whether a colleague has it, with an admin's reset. |
 | P16 panels and tenancy | The contributors' portal at `/write` (`path`, `locale("vi")`, `without_login`); a `Publication` tenant (The Forge and its sister title, The Anvil) owns posts, taxonomy, issues and subscribers, and comments through their post; staff and events are shared. |
-| P18 plugins | A Redirects plugin: a `Redirect` resource for the old URLs of posts whose slug changed, a page, an Administration item and a render hook. |
 | P19 docs | Examples come from the demo, and the coverage map links each feature to its docs page. |
 | P20 eject | The asset module's components are the registry's test bed. |
 | P26 inline editing | `SelectColumn` on Comment `status`, `ToggleColumn` on Post `featured`, `CheckboxColumn` on Post `comments_enabled`, `TextInputColumn` on Post `reading_time`; `reorderable(Category::position)`, on a column P26 adds, orders the website's menu; a fee summary on the posts table for admins. |
@@ -458,6 +472,7 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 | `page`, `call_page_action` | `tests/pages` |
 | `link`, `linkable` | `tests/posts`, `tests/staff` |
 | `relation_manager` | `tests/staff`, `tests/posts`, `tests/events` |
+| `assert_plugin_conforms` | `tests/panel` (the Redirects plugin) |
 | `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records`, `assert_table_column_exists`, `assert_table_filter_exists` | `tests/posts`, `tests/audience` |
 | `assert_form_field_*`, `assert_has_form_errors`, `assert_has_no_form_errors` | `tests/posts`, `tests/staff` |
 | `form_field` | Each area's form tests |
@@ -473,6 +488,8 @@ These have no honest place in the domain. Each is decided:
 - **Sibling rules whose placed sibling shares their code path:** `gt`, `gte` and `lt` (beside `lte`), `before` (beside `after`, `after_or_equal` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::color` (beside `colors`), `format_state` (beside `dehydrate_state`). Crate unit tests cover their rules and schema; README documents them.
 - **Rules no field of a magazine needs:** `declined`, `same`, `prohibited`, `prohibits`, `hex_color` (the `ColorPicker` validates its own value) and `uuid`. Crate unit tests and README.
 - **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), `TableWidget::per_page` (the moderation queue keeps the comments table's own size), `ExportAction::max_rows` and `timeout`, `ImportAction::max_rows` and `chunk_size` (the posts and subscribers keep the defaults, which their tests reach), and `ExportAction::queued` (the posts stream below the row cap and the subscribers' workbook is always queued, over the same batch). README and crate tests.
+- **The other render hooks and a plugin's custom page:** `HeadEnd`, `BodyEnd`, `LoginFormBefore`, `LoginFormAfter`, `SidebarNavStart`, `ContentBefore`, `ContentAfter`, `UserMenuBefore` and `UserMenuAfter` share `SidebarNavEnd`'s code path, and `AssetModule::pages` that of `components`. The magazine needs no second notice, and the Calendar is the host's own page. Crate unit tests (`plugin.rs`, `render_hook.rs`) and Vitest (`render-hook.test.tsx`) cover them.
+- **The boot checks that a plugin can't fail on the domain:** a schema version mismatch, a component that no module of the plugin lists and an unset config section. The Redirects plugin is built with the demo and lists its component, so each check's fixture is a misused plugin of the crate's unit tests (`crates/halogen/src/plugin.rs`). The Redirects plugin added twice and a slug that it takes fail in `tests/panel/plugins.rs`.
 - **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`, `ExportColumn::without_formula_injection_protection`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them.
 - **Sources added to the Content Security Policy:** `Panel::content_security_policy` and `ContentSecurityPolicy::add`. The Forge serves its logos, avatars, map and scripts from its own origin, so its policy needs no other source. Crate tests in `csp.rs`.
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
