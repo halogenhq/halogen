@@ -136,7 +136,7 @@ impl<M: 'static> Form<M> {
 
     /// Adds components after the ones the form already has. Pass a tuple to mix component types, or
     /// an array or `Vec` of one type.
-    pub fn components<K>(mut self, components: impl IntoComponents<dyn FormComponent<M>, K>) -> Self {
+    pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
         self.components.extend(components.into_components());
         self
     }
@@ -323,30 +323,28 @@ impl<M: 'static> Default for Form<M> {
 
 /// Components that [`Form::components`], [`Infolist::components`](crate::entries::Infolist::components)
 /// and a layout's `schema` accept as boxed `C`s, such as `dyn FormComponent<M>`: a tuple of
-/// components, or an array, `Vec` or iterator of one component type. `K` tells the two apart; Rust
-/// infers it.
+/// components, or an array or `Vec` of one component type.
+///
+/// Each shape has an implementation of its own, which Rust picks by the list's type alone, so that
+/// a component bound to another model is an error at that component rather than at the list.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of components for this form or infolist",
     label = "expected a tuple, array or `Vec` of components bound to its model: fields, entries and layouts in a form, \
              entries and layouts in an infolist",
     note = "write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`"
 )]
-pub trait IntoComponents<C: ?Sized, K> {
+pub trait IntoComponents<C: ?Sized> {
     /// The components, boxed.
     fn into_components(self) -> Vec<Box<C>>;
 }
 
-/// Markers that tell the two shapes of a component list apart.
-pub(crate) mod list {
-    #[derive(Debug)]
-    pub enum Iter {}
-    #[derive(Debug)]
-    pub enum Tuple {}
+impl<M: 'static, C: FormComponent<M>, const N: usize> IntoComponents<dyn FormComponent<M>> for [C; N] {
+    fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
+        Vec::from(self).into_components()
+    }
 }
 
-impl<M: 'static, I: IntoIterator<Item = C>, C: FormComponent<M>> IntoComponents<dyn FormComponent<M>, (list::Iter, C)>
-    for I
-{
+impl<M: 'static, C: FormComponent<M>> IntoComponents<dyn FormComponent<M>> for Vec<C> {
     fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
         self.into_iter()
             .map(|component| Box::new(component) as Box<dyn FormComponent<M>>)
@@ -356,9 +354,7 @@ impl<M: 'static, I: IntoIterator<Item = C>, C: FormComponent<M>> IntoComponents<
 
 macro_rules! tuple_components {
     ($($c:ident),+) => {
-        impl<M: 'static, $($c: FormComponent<M>),+> IntoComponents<dyn FormComponent<M>, (list::Tuple, $($c),+)>
-            for ($($c,)+)
-        {
+        impl<M: 'static, $($c: FormComponent<M>),+> IntoComponents<dyn FormComponent<M>> for ($($c,)+) {
             fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;

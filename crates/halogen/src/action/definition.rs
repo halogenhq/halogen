@@ -69,7 +69,7 @@ impl<M, I: 'static> ActionDefinition<M, I> {
     /// chooses among the records that the resource's form offers on the column of the same name and
     /// title, so that the related resource's query scope and policy bound both alike. The panel
     /// fails to boot when the form has no such select.
-    pub fn schema<K>(mut self, components: impl IntoComponents<dyn FormComponent<I>, K>) -> Self {
+    pub fn schema(mut self, components: impl IntoComponents<dyn FormComponent<I>>) -> Self {
         self.form = Some(Form::new().components(components));
         self
     }

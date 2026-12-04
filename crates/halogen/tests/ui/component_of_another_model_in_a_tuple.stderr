@@ -1,0 +1,57 @@
+error[E0277]: `halogen::form::TextInput<Comment, String>` isn't a component of a `Form<Post>`
+  --> tests/ui/component_of_another_model_in_a_tuple.rs:13:9
+   |
+11 |     let _ = Form::<Post>::new().components((
+   |                                 ---------- required by a bound introduced by this call
+12 |         TextInput::new(Post::title),
+13 |         TextInput::new(Comment::body),
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `Post`
+   |
+   = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<Post>` is not implemented for `halogen::form::TextInput<Comment, String>`
+      but trait `FormComponent<Comment>` is implemented for it
+  --> src/form/field.rs
+   |
+   |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: src/form/fields/text_input.rs
+   |
+   | field!(TextInput<V, S>);
+   | ----------------------- in this macro invocation
+   = help: for that trait implementation, expected `Comment`, found `Post`
+   = note: required for `(halogen::form::TextInput<Post, String>, halogen::form::TextInput<Comment, String>, halogen::form::Toggle<Post>)` to implement `IntoComponents<(dyn FormComponent<Post> + 'static)>`
+note: required by a bound in `halogen::form::Form::<M>::components`
+  --> src/form/mod.rs
+   |
+   | impl<M: 'static> Form<M> {
+...
+   |     pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
+   |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`
+   = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `halogen::table::TextColumn<Comment, String>` isn't a column of a `Table<Post>`
+  --> tests/ui/component_of_another_model_in_a_tuple.rs:16:73
+   |
+16 |     let _ = Table::<Post>::new().columns((TextColumn::new(Post::title), TextColumn::new(Comment::body)));
+   |                                  -------                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't bound to a column of `Post`
+   |                                  |
+   |                                  required by a bound introduced by this call
+   |
+   = note: a table's columns take its own model's columns, as in `TextColumn::new(Post::title)` in a `Table<Post>`
+   = note: an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description
+help: the trait `TableColumn<Post>` is not implemented for `halogen::table::TextColumn<Comment, String>`
+      but trait `TableColumn<Comment>` is implemented for it
+  --> src/table/columns/text_column.rs
+   |
+   | impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `Comment`, found `Post`
+   = note: required for `(halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Comment, String>)` to implement `IntoColumns<Post>`
+note: required by a bound in `halogen::table::Table::<M>::columns`
+  --> src/table/mod.rs
+   |
+   | impl<M: 'static> Table<M> {
+...
+   |     pub fn columns(mut self, columns: impl IntoColumns<M>) -> Self {
+   |                                            ^^^^^^^^^^^^^^ required by this bound in `Table::<M>::columns`

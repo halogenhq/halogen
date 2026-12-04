@@ -1,27 +1,30 @@
-error[E0277]: `(halogen::form::TextInput<QuoteBlock, std::string::String>,)` isn't a list of components for this form or infolist
-  --> tests/ui/builder_field_of_another_block.rs:28:64
+error[E0277]: `halogen::form::TextInput<QuoteBlock, std::string::String>` isn't a component of a `Form<HeadingBlock>`
+  --> tests/ui/builder_field_of_another_block.rs:28:65
    |
 28 |         .block(ContentBlock::heading, |block| block.components((TextInput::new(QuoteBlock::author),))),));
-   |                                                     ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a tuple, array or `Vec` of components bound to its model: fields, entries and layouts in a form, entries and layouts in an infolist
+   |                                                     ----------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this component isn't bound to a column of `HeadingBlock`
    |                                                     |
    |                                                     required by a bound introduced by this call
    |
-   = help: the trait `IntoComponents<(dyn FormComponent<HeadingBlock> + 'static), _>` is not implemented for `(halogen::form::TextInput<QuoteBlock, std::string::String>,)`
-   = note: write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`
-   = help: the following other types implement trait `IntoComponents<C, K>`:
-             `(A,)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A)>`
-             `(A,)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A)>`
-             `(A, B)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A, B)>`
-             `(A, B)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A, B)>`
-             `(A, B, C)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A, B, C)>`
-             `(A, B, C)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A, B, C)>`
-             `(A, B, C, D)` implements `IntoComponents<dyn FormComponent<M>, (form::list::Tuple, A, B, C, D)>`
-             `(A, B, C, D)` implements `IntoComponents<dyn InfolistComponent<M>, (form::list::Tuple, A, B, C, D)>`
-           and $N others
+   = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
+help: the trait `FormComponent<HeadingBlock>` is not implemented for `halogen::form::TextInput<QuoteBlock, std::string::String>`
+      but trait `FormComponent<QuoteBlock>` is implemented for it
+  --> src/form/field.rs
+   |
+   |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: src/form/fields/text_input.rs
+   |
+   | field!(TextInput<V, S>);
+   | ----------------------- in this macro invocation
+   = help: for that trait implementation, expected `QuoteBlock`, found `HeadingBlock`
+   = note: required for `(halogen::form::TextInput<QuoteBlock, std::string::String>,)` to implement `IntoComponents<(dyn FormComponent<HeadingBlock> + 'static)>`
 note: required by a bound in `halogen::form::Form::<M>::components`
   --> src/form/mod.rs
    |
    | impl<M: 'static> Form<M> {
 ...
-   |     pub fn components<K>(mut self, components: impl IntoComponents<dyn FormComponent<M>, K>) -> Self {
-   |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`
+   |     pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
+   |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`
+   = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)

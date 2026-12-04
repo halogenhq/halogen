@@ -181,7 +181,7 @@ macro_rules! columns {
 /// `impl<R: Relation<Post>> HasRelation<Post> for R` in the host (E0210), because the uncovered `R`
 /// would come before the local `Post`.
 ///
-/// Builders also bound `R: Fn(&M) -> Q`. `Table::columns` takes an `impl IntoColumns<M, K>`, so the
+/// Builders also bound `R: Fn(&M) -> Q`. `Table::columns` takes an `impl IntoColumns<M>`, so the
 /// table's `M` is still unknown when a column's constructor is checked. The `Fn` bound infers `M`
 /// from the relation method's signature, so that `Related` is known before the related model's
 /// column is checked against it, and a column of the wrong model is an error at that column.

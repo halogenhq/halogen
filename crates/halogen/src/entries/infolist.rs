@@ -3,7 +3,7 @@ use std::any::TypeId;
 use serde_json::{Map, Value};
 
 use super::{Entry, EntryRelation, entry_states, resolve_states};
-use crate::form::{IntoComponents, LayoutChild, list, tuples};
+use crate::form::{IntoComponents, LayoutChild, tuples};
 use crate::schema::{self, Breakpoints, Operation, Visibility};
 
 /// A component of an `Infolist<M>`: an entry, or a layout that holds entries.
@@ -112,7 +112,7 @@ impl<M: 'static> Infolist<M> {
     ///
     /// When a relationship entry's relation has no name, because the infolist isn't a
     /// `#[halogen::resource]`'s, or its `infolist()` doesn't write the relation as a path.
-    pub fn components<K>(mut self, components: impl IntoComponents<dyn InfolistComponent<M>, K>) -> Self {
+    pub fn components(mut self, components: impl IntoComponents<dyn InfolistComponent<M>>) -> Self {
         for mut component in components.into_components() {
             component.bind_relations(&self.relations);
             self.components.push(component);
@@ -200,9 +200,13 @@ impl<M: 'static> Default for Infolist<M> {
     }
 }
 
-impl<M: 'static, I: IntoIterator<Item = C>, C: InfolistComponent<M>>
-    IntoComponents<dyn InfolistComponent<M>, (list::Iter, C)> for I
-{
+impl<M: 'static, C: InfolistComponent<M>, const N: usize> IntoComponents<dyn InfolistComponent<M>> for [C; N] {
+    fn into_components(self) -> Vec<Box<dyn InfolistComponent<M>>> {
+        Vec::from(self).into_components()
+    }
+}
+
+impl<M: 'static, C: InfolistComponent<M>> IntoComponents<dyn InfolistComponent<M>> for Vec<C> {
     fn into_components(self) -> Vec<Box<dyn InfolistComponent<M>>> {
         self.into_iter()
             .map(|component| Box::new(component) as Box<dyn InfolistComponent<M>>)
@@ -212,9 +216,7 @@ impl<M: 'static, I: IntoIterator<Item = C>, C: InfolistComponent<M>>
 
 macro_rules! tuple_components {
     ($($c:ident),+) => {
-        impl<M: 'static, $($c: InfolistComponent<M>),+>
-            IntoComponents<dyn InfolistComponent<M>, (list::Tuple, $($c),+)> for ($($c,)+)
-        {
+        impl<M: 'static, $($c: InfolistComponent<M>),+> IntoComponents<dyn InfolistComponent<M>> for ($($c,)+) {
             fn into_components(self) -> Vec<Box<dyn InfolistComponent<M>>> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;

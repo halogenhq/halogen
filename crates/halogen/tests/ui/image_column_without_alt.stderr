@@ -1,28 +1,25 @@
-error[E0277]: `(halogen::table::ImageColumn<Post, Option<String>>,)` isn't a list of table columns for this model
-  --> tests/ui/image_column_without_alt.rs:12:42
+error[E0277]: `halogen::table::ImageColumn<Post, Option<String>>` isn't a column of a `Table<Post>`
+  --> tests/ui/image_column_without_alt.rs:12:43
    |
 12 |     let _ = Table::<Post>::new().columns((ImageColumn::new(Post::cover).circular(),));
-   |                                  ------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a tuple, array or `Vec` of columns bound to this table's model
+   |                                  -------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't bound to a column of `Post`
    |                                  |
    |                                  required by a bound introduced by this call
    |
-   = help: the trait `IntoColumns<Post, _>` is not implemented for `(halogen::table::ImageColumn<Post, Option<String>>,)`
-   = note: write the columns as a tuple to mix types: `(TextColumn::new(Post::title), IconColumn::new(Post::published).boolean())`
+   = note: a table's columns take its own model's columns, as in `TextColumn::new(Post::title)` in a `Table<Post>`
    = note: an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description
-   = help: the following other types implement trait `IntoColumns<M, K>`:
-             `(A,)` implements `IntoColumns<M, (form::list::Tuple, A)>`
-             `(A, B)` implements `IntoColumns<M, (form::list::Tuple, A, B)>`
-             `(A, B, C)` implements `IntoColumns<M, (form::list::Tuple, A, B, C)>`
-             `(A, B, C, D)` implements `IntoColumns<M, (form::list::Tuple, A, B, C, D)>`
-             `(A, B, C, D, E)` implements `IntoColumns<M, (form::list::Tuple, A, B, C, D, E)>`
-             `(A, B, C, D, E, F)` implements `IntoColumns<M, (form::list::Tuple, A, B, C, D, E, F)>`
-             `(A, B, C, D, E, F, G)` implements `IntoColumns<M, (form::list::Tuple, A, B, C, D, E, F, G)>`
-             `(A, B, C, D, E, F, G, H)` implements `IntoColumns<M, (form::list::Tuple, A, B, C, D, E, F, G, H)>`
-           and $N others
+help: the trait `TableColumn<Post>` is not implemented for `ImageColumn<Post, Option<String>, Undescribed>`
+      but it is implemented for `ImageColumn<Post, Option<String>, Described>`
+  --> src/table/columns/image_column.rs
+   |
+   | impl<M: 'static, V: 'static> TableColumn<M> for ImageColumn<M, V, Described> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `Described`, found `Undescribed`
+   = note: required for `(halogen::table::ImageColumn<Post, Option<String>>,)` to implement `IntoColumns<Post>`
 note: required by a bound in `halogen::table::Table::<M>::columns`
   --> src/table/mod.rs
    |
    | impl<M: 'static> Table<M> {
 ...
-   |     pub fn columns<K>(mut self, columns: impl IntoColumns<M, K>) -> Self {
-   |                                               ^^^^^^^^^^^^^^^^^ required by this bound in `Table::<M>::columns`
+   |     pub fn columns(mut self, columns: impl IntoColumns<M>) -> Self {
+   |                                            ^^^^^^^^^^^^^^ required by this bound in `Table::<M>::columns`
