@@ -2064,7 +2064,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             #child_fns
 
             fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
-                ::core::result::Result::Ok(::halogen::json::to_value(record)?)
+                ::core::result::Result::Ok(::halogen::form::to_wire(::halogen::json::to_value(record)?))
             }
 
             /// The records' route keys, as URLs and a bulk action's selection name them.
@@ -3579,7 +3579,9 @@ fn entry_relation(entry: &EntryRelation) -> TokenStream {
                 ResourceModel::#relation,
                 #model::#column,
                 #key,
-                |model: &ResourceModel| ::halogen::json::to_value(model.#relation.try_loaded()).unwrap_or(Value::Null),
+                |model: &ResourceModel| {
+                    ::halogen::json::to_value(model.#relation.try_loaded()).map_or(Value::Null, ::halogen::form::to_wire)
+                },
             )
         ),
         None => quote_spanned!(span=>
@@ -3712,10 +3714,12 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                     quote!(Column(#title)),
                     quote_spanned!(span=> with(ResourceModel::#relation)),
                     quote_spanned!(span=>
-                        ::halogen::json::to_value(model.#relation.try_loaded())?
-                            .get(#title)
-                            .cloned()
-                            .unwrap_or(Value::Null)
+                        ::halogen::form::to_wire(
+                            ::halogen::json::to_value(model.#relation.try_loaded())?
+                                .get(#title)
+                                .cloned()
+                                .unwrap_or(Value::Null),
+                        )
                     ),
                 )
             }
@@ -3735,7 +3739,7 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                     quote!(Sum(#column))
                 },
                 quote_spanned!(span=> with_sum(ResourceModel::#relation, #model::#column)),
-                quote_spanned!(span=> ::halogen::json::to_value(model.#relation.sum(#model::#column))?),
+                quote_spanned!(span=> ::halogen::form::to_wire(::halogen::json::to_value(model.#relation.sum(#model::#column))?)),
             ),
             RelationValue::Avg(related @ RelatedColumn { model, column }) => (
                 {
@@ -4687,7 +4691,7 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
                 .await?
                 .into_iter()
                 .map(|record| {
-                    let json = ::halogen::json::to_value(&record)?;
+                    let json = ::halogen::form::to_wire(::halogen::json::to_value(&record)?);
                     ::core::result::Result::Ok((record, json))
                 })
                 .collect()

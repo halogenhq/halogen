@@ -37,7 +37,7 @@ pub use fields::textarea::Textarea;
 pub use fields::time_picker::TimePicker;
 pub use fields::toggle::Toggle;
 pub use fields::toggle_buttons::ToggleButtons;
-pub use input::{FormInput, FormValue, List};
+pub use input::{FormInput, FormValue, List, to_wire};
 pub use layouts::callout::Callout;
 pub use layouts::fieldset::Fieldset;
 pub use layouts::grid::Grid;

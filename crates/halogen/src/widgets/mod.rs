@@ -19,7 +19,7 @@ mod stats;
 mod table;
 mod widget;
 
-pub use aggregate::{Aggregate, Aggregates, Function, Interval, StatAggregate, Summable, Trend, TrendValue};
+pub use aggregate::{Aggregate, Aggregates, Function, Interval, Number, StatAggregate, Summable, Trend, TrendValue};
 pub use chart::{ChartWidget, Dataset};
 pub use stats::{Stat, StatsOverviewWidget};
 pub use table::TableWidget;

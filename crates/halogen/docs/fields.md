@@ -29,7 +29,7 @@ The same fields build an [action's modal](actions.md#modals-and-input), a [schem
 
 | Field | Column types | Options of its own |
 |---|---|---|
-| `TextInput` | `String`, a number, `PasswordHash`, or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`, `default`; on a number, `min_value`, `max_value`, `step`, `multiple_of`, `gt`, `gte`, `lt`, `lte`; the [text rules](#validation) |
+| `TextInput` | `String`, an integer, a float, a `Decimal`, an IP address, `PasswordHash`, or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`, `default`; on a number or a `Decimal`, `min_value`, `max_value`, `step`, `multiple_of`, `gt`, `gte`, `lt`, `lte`; the [text rules](#validation) |
 | `TextInput::virtual_field("password_confirmation")` | None: the form validates it and never writes it | as `TextInput` on a `String` |
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, the text rules |
 | `Select` | Any column a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `disable_option_when`, `options_from`, `default`, `default_for`, `searchable`; on a list, `multiple`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean` |
@@ -63,9 +63,11 @@ Every field has `label`, which defaults to its column's name, so `published_at` 
 
 ## Text
 
-`TextInput` is a text input, or with `email`, `password`, `tel` or `url` an input of that kind, whose format the server checks too. On a text column, `numeric()` and `integer()` require a number and keep it as typed. On a number column the input asks for a number, a whole one on an integer column, and its bounds are written in the column's number type: `min_value(1)` on an `i32` column, `min_value(0.5)` on an `f64` one. `multiple_of` checks a step on the server, while `step` only sets the browser's arrows. `gt`, `gte`, `lt` and `lte` compare the number with another number field's.
+`TextInput` is a text input, or with `email`, `password`, `tel` or `url` an input of that kind, whose format the server checks too. On a text column, `numeric()` and `integer()` require a number and keep it as typed. On a number column the input asks for a number, a whole one on a column of any Rust integer type, from `i8` to `u64` and `usize`, and its bounds are written in the column's number type: `min_value(1)` on an `i32` column, `min_value(0.5)` on an `f64` one. `multiple_of` checks a step on the server, while `step` only sets the browser's arrows. `gt`, `gte`, `lt` and `lte` compare the number with another number field's.
 
-`password()` masks the input and never fills it with the record's value, as a `PasswordHash` column always is: a blank password isn't written, so leaving it empty on the edit page keeps the current one. `revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number options a number column, or the code doesn't compile. The Forge's venues use most of these:
+A JavaScript number holds integers exactly up to 2<sup>53</sup>, so an integer past that, such as a large `u64` key, reaches the browser as its text, and every field and filter reads it back in either form. A `laravel::numeric::Decimal` column, such as a price, asks for text that reads as a number and sends the digits as typed, so that no float rounds them on the way; its bounds are written as `f64`, as in `min_value(0.01)`, and its value travels as text, such as `"19.99"`, which [`money("EUR")`](columns.md#text-columns) shows in its currency. An `IpAddr` column requires an IP address of either version, and an `Ipv4Addr` or `Ipv6Addr` column one of its own, with nothing to add.
+
+`password()` masks the input and never fills it with the record's value, as a `PasswordHash` column always is: a blank password isn't written, so leaving it empty on the edit page keeps the current one. `revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number options a number or `Decimal` column, or the code doesn't compile. The Forge's venues use most of these:
 
 ```rust
 # use app::*;

@@ -5,7 +5,7 @@ error[E0277]: a number modifier can't apply to a column of type `String`
    |                                               ^^^^^^^^^ this column isn't a number
    |
    = help: the trait `halogen::Numeric` is not implemented for `String`
-   = note: `min_value`, `max_value` and `step` take an `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
+   = note: `min_value`, `max_value` and `step` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
    = help: the following other types implement trait `halogen::Numeric`:
              Option<T>
              f32
@@ -13,3 +13,6 @@ error[E0277]: a number modifier can't apply to a column of type `String`
              i16
              i32
              i64
+             i8
+             laravel::numeric::Decimal
+           and $N others

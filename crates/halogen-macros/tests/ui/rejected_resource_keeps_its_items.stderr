@@ -16,21 +16,21 @@ error[E0277]: a text input can't edit a column of type `bool`
   --> tests/ui/rejected_resource_keeps_its_items.rs:13:70
    |
 13 |         form.components((TextInput::new(Post::title), TextInput::new(Post::published)))
-   |                                                       -------------- ^^^^^^^^^^^^^^^ this column isn't text or a number
+   |                                                       -------------- ^^^^^^^^^^^^^^^ this column isn't text, a number or an IP address
    |                                                       |
    |                                                       required by a bound introduced by this call
    |
    = help: the trait `TextInputValue` is not implemented for `bool`
-   = note: `TextInput` takes a `String`, `PasswordHash`, `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of text or a number; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
+   = note: `TextInput` takes a `String`, `PasswordHash`, integer, `f32`, `f64`, `Decimal` or `IpAddr` column, or an `Option` of one but a `PasswordHash`; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`
    = help: the following other types implement trait `TextInputValue`:
+             IpAddr
+             Ipv4Addr
+             Ipv6Addr
              PasswordHash
              f32
              f64
              i16
              i32
-             i64
-             std::option::Option<f32>
-             std::option::Option<f64>
            and $N others
 note: required by a bound in `halogen::form::TextInput::<M, V>::new`
   --> $WORKSPACE/crates/halogen/src/form/fields/text_input.rs
