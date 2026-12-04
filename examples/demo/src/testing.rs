@@ -12,6 +12,8 @@ pub fn configure() -> ApplicationBuilder {
         .with_envs([
             ("APP_ENV", "testing"),
             ("APP_DEBUG", "true"),
+            // The URLs that tests compare, whatever the developer's `.env` serves the demo on.
+            ("APP_URL", "http://localhost"),
             ("BCRYPT_ROUNDS", "4"),
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),

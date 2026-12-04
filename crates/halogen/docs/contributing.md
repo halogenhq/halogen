@@ -34,7 +34,7 @@ cargo test --workspace
 RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros
 ```
 
-The `halogen` crate builds without a database driver: the database code lives in what its macros generate in the host crate. Its compile-fail tests, in `crates/*/tests/ui`, run with `cargo test -p halogen -p halogen-macros --test ui`. When you change the schema types, `cargo test -p halogen-schema` regenerates `packages/react/src/types/schema.gen.ts`, and `cargo test -p halogen --test corpus` regenerates the schema corpus that the renderer is tested against.
+The demo also runs on MySQL, MariaDB and SQLite, with a Cargo feature for each driver; its README has the command for each engine, which CI runs too. The `halogen` crate builds without a database driver: the database code lives in what its macros generate in the host crate. Its compile-fail tests, in `crates/*/tests/ui`, run with `cargo test -p halogen -p halogen-macros --test ui`. When you change the schema types, `cargo test -p halogen-schema` regenerates `packages/react/src/types/schema.gen.ts`, and `cargo test -p halogen --test corpus` regenerates the schema corpus that the renderer is tested against.
 
 Halogen depends on `laravel-rust` with a caret requirement, and CI tests the oldest supported release, the latest one and the framework's `0.x` branch. Use only its documented API, never a `#[doc(hidden)]` or `__`-prefixed item.
 
