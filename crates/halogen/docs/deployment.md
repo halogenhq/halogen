@@ -29,7 +29,7 @@ A panel deploys with the application it is part of. Laravel for Rust's [deployme
 
 - a column that the model reads and the table lacks, or a table that doesn't exist;
 - a form field whose nullability isn't the column's: an `Option` field over a `NOT NULL` column fails its save without a value, and a column that allows `NULL` under a field that isn't an `Option` fails to load;
-- a `.unique()` field with no unique index on its column, which two saves at once both pass; a `unique_where` field is left to the partial or composite index that enforces it;
+- a `.unique()` field with no unique index on its column alone, which two saves at once both pass: a composite index, such as one on `(tenant_id, slug)`, allows the same value once per tenant (a `unique_where` field is left to the partial or composite index that enforces it);
 - a relation's key, a foreign key or a `#[belongs_to]` column, that no index starts with, which the relation managers, the filters, the counts and the cascades look up;
 - a sortable column, or the default sort's, that no index starts with;
 - on a table of 100,000 rows or more, a searched column, which a search for part of a value reads in every row, and a list that counts every row on each page, which `simple_paginate()` or `cursor_paginate()` spare;

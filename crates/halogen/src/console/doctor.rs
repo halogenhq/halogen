@@ -104,15 +104,17 @@ impl Inspection {
                 )),
                 _ => {}
             }
+            // A composite unique index, such as one on `(tenant_id, slug)`, allows the same value
+            // twice, so only an index on the column alone enforces an unscoped `.unique()`.
             if field.is_unique()
                 && !field.is_unique_where()
                 && !self
                     .indexes
                     .iter()
-                    .any(|index| index.unique && index.columns.iter().any(|indexed| indexed == column))
+                    .any(|index| index.unique && index.columns == [column])
             {
                 findings.push(format!(
-                    "`{name}.{column}` is `.unique()` with no unique index, so two saves at once can both pass the check."
+                    "`{name}.{column}` is `.unique()` with no unique index on it alone, so two saves at once can both pass the check."
                 ));
             }
         }
@@ -448,8 +450,22 @@ mod tests {
         assert_eq!(found.len(), 4, "{found:#?}");
         assert!(found[0].starts_with("`posts.id` is missing"));
         assert!(found[1].starts_with("`posts.title` allows `NULL`"));
-        assert!(found[2].starts_with("`posts.title` is `.unique()` with no unique index"));
+        assert!(found[2].starts_with("`posts.title` is `.unique()` with no unique index on it alone"));
         assert!(found[3].starts_with("`posts.body` sorts the list with no index"));
+
+        // A composite unique index allows the same title twice, once per user.
+        let mut composite = inspection();
+        composite.indexes.push(DatabaseIndex {
+            columns: vec!["user_id".to_owned(), "title".to_owned()],
+            unique: true,
+        });
+        let unique_title = FormComponent::<Post>::fields(&TextInput::new(Post::TITLE).unique())
+            .into_iter()
+            .cloned()
+            .collect();
+        let found = findings(&composite, unique_title, Table::new());
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(found[0].starts_with("`posts.title` is `.unique()` with no unique index on it alone"));
 
         // A `unique_where` is a partial or composite index's to enforce.
         let mut scoped = FormComponent::<Post>::fields(&TextInput::new(Post::BODY).unique())[0].clone();
