@@ -65,9 +65,15 @@ MiddlewareGroup::new()
 
 - `root_view` renders `halogen::app` with the theme's class, the branding and the asset modules' import map.
 - `version` hashes the content hashes of the bundle's `app.js` and `app.css`, which `laravel::url::vendor_asset` puts in their URLs, with the version of each asset module, so a deploy that changes any of them reloads open pages. Never leave it `None`: the default is the host's Vite hash.
-- `share` gives `panel` (the typed `schema::Panel`, with the navigation the user may see), `translations` (lazy, cached once per locale and catalog) and `auth.user` (the typed `schema::PanelUser`, never the serialized model), and the badges and database notifications when the panel has them.
+- `share` runs on every request, partial reloads and polls included, before the handler and before `Authenticate`. It gives `panel`, the typed `schema::Panel` as nested props; `translations`, a `once` prop per locale and catalog; `auth.user`, the typed `schema::PanelUser`, never the serialized model; and the badges and the database notifications when the panel has them. The panel's access rule runs once per request through `panel_access`, which `Authenticate` reuses.
 - `configure` encrypts history unless `Panel::without_history_encryption()`; `auth::logout` calls `inertia::clear_history()`.
 - `error_page` is `Some("Halogen/Error")`.
+
+A request computes only the props that its visit asks for, as D33 has it, so a partial reload such as the bell's runs no other prop's queries:
+
+- **Closures:** every prop that reads more than the panel and the user is `inertia::lazy`, `optional` or `defer`, in `share` and in the pages' handlers alike. What authorizes the page, such as the record of an edit page or the list's `view_any`, still runs in the handler, so that a partial reload of a page the user may not see fails too.
+- **One value for several props:** props that read one value, such as the list's `records`, `can` and `recordUrls`, share it through `http::memo::once`, over the framework's `laravel::once_for`, which a request computes once even when the props resolve together.
+- **`once` props:** the sidebar's `panel.navigation` and `panel.userMenu` are kept by the browser under `navigation::key`, a hash of the user's attributes, the locale, the catalog and the application's run. A resource's schema is kept under a hash of `resources::visible_schema`, what the user may see without the relationship filters' options, which the create and record pages share, and the list too when it has no relationship filter. A list with one adds the related resources that offer the options to its key, and computes the options only when the browser lacks its schema.
 
 Call `.without_ssr()` on every `inertia::render`: SSR belongs to the host. Flash a toast with `inertia::flash("toast", ..)`, then redirect. A validation error from `?` redirects an Inertia visit back with the error bag, and answers a request that accepts JSON with 422 `{ message, errors }`.
 

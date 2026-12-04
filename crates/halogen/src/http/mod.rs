@@ -1,4 +1,5 @@
 pub mod handlers;
+pub(crate) mod memo;
 pub mod middleware;
 pub(crate) mod precognition;
 

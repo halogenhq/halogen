@@ -5,9 +5,11 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::future::Future;
-use std::sync::Arc;
+use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState};
+use std::sync::{Arc, LazyLock};
 
 use laravel::auth::Ability;
+use serde_json::Value;
 
 use crate::action::{MenuAction, UserMenuAction};
 use crate::branding::css_length;
@@ -621,6 +623,27 @@ pub(crate) async fn user_menu<U: PanelUser>(panel: &Panel<U>, user: &U) -> larav
         position: panel.shell.user_menu_position,
         groups,
     }))
+}
+
+/// What tells this run of the application from the others, so that a deploy, which may change
+/// which items a user sees, sends each user's sidebar and user menu again.
+static RUN: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one("halogen.navigation"));
+
+/// The key under which the browser keeps the sidebar and the user menu of the user whose
+/// `attributes` these are, as `once` props, so that a visit from a page that has them computes
+/// neither. It changes with the user and any of their attributes, such as their role, with the
+/// locale, the panel's messages and the application's run, and the browser then asks for both again.
+pub(crate) fn key<U>(panel: &Panel<U>, attributes: &Value, locale: &str) -> String {
+    let mut hasher = DefaultHasher::new();
+    (
+        &panel.path,
+        attributes.to_string(),
+        locale,
+        panel.translator.version(),
+        *RUN,
+    )
+        .hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
 }
 
 /// Whether `ability`, an item's visibility, allows `user`: an item without one shows to everyone.
