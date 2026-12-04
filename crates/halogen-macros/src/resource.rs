@@ -472,29 +472,29 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     });
 
     // Each relationship filter offers the records of the related model's resource that the user may
-    // see, labelled by the title column, and no options to the users who may see none. A filter is
-    // keyed by its relation's name, which no public laravel-rust item gives, so it comes from the
-    // relation's path.
+    // see, labelled by the title column, and no options to the users who may see none. It reads one
+    // record more than the page carries, which tells that the filter searches the rest, and none when
+    // it searches them all. A filter is keyed by its relation's name, which no public laravel-rust
+    // item gives, so it comes from the relation's path.
     let relation_name = |relation: &Ident| LitStr::new(&relation.unraw().to_string(), relation.span());
     let filter_relationship_options = relation_filters.iter().map(|Relationship { key, related, title }| {
         let name = relation_name(key);
         quote_spanned!(related.span()=>
             {
                 let key = #name;
-                let mut options = Map::new();
-                if let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key) {
-                    let records = ::halogen::Resource::<#user>::record_options(
+                let mut options = ::std::vec::Vec::new();
+                if table.loads_relationship_options(key)
+                    && let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key)
+                {
+                    options = ::halogen::Resource::<#user>::record_options(
                         *resource,
                         user,
                         &::halogen::RecordOptions::new(
                             ::laravel::model::Column::name(&#related::#title),
-                            ::halogen::table::MAX_RELATIONSHIP_OPTIONS,
+                            ::halogen::form::OPTIONS_LIMIT + 1,
                         ),
                     )
                     .await?;
-                    for option in records {
-                        options.insert(option.value, Value::String(option.label));
-                    }
                 }
                 table.fill_relationship_options(&mut schema.table, key, options);
             }

@@ -8,9 +8,6 @@ use crate::model_column::{HasRelation, ModelColumn, Searchable};
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
-/// The most records a relationship filter offers. It lists the first ones by title.
-pub const MAX_RELATIONSHIP_OPTIONS: u64 = 1000;
-
 /// The value of the choice that [`has_empty_option`](SelectFilter::has_empty_option) adds, which
 /// keeps the records without a value, as Filament names it.
 pub const EMPTY_OPTION: &str = "__empty";
@@ -52,10 +49,13 @@ impl<M> SelectFilter<M> {
     /// Write both as paths: `#[halogen::resource]` reads the relation's name and the related model
     /// from them.
     ///
-    /// The list page offers the first [`MAX_RELATIONSHIP_OPTIONS`] related records, ordered by
-    /// `title`, to the users whom the related model's resource in the panel lets `view_any`, from
-    /// that resource's query scope. To anyone else, and when the panel has no such resource, it
-    /// offers none. A [`searchable`](Self::searchable) one searches them as the user types instead.
+    /// The list page offers the related records, ordered by `title`, to the users whom the related
+    /// model's resource in the panel lets `view_any`, from that resource's query scope. To anyone
+    /// else, and when the panel has no such resource, it offers none. The page carries at most
+    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them: a filter of more related records
+    /// searches them as the user types, starting with the first ones, as a
+    /// [`searchable`](Self::searchable) one that [`preload`](Self::preload)s them does. A searchable
+    /// one that doesn't preload them loads none with the page.
     pub fn relationship<R, Q, T>(_relation: R, title: T) -> Self
     where
         R: Fn(&M) -> Q + 'static,

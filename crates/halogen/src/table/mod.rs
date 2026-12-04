@@ -17,7 +17,7 @@ pub(crate) use filter::filter;
 pub use filter::{Constraint, Filter, FilterValue, MAX_FILTER_VALUES};
 pub use filters::date_filter::DateFilter;
 pub use filters::query_filter::QueryFilter;
-pub use filters::select_filter::{EMPTY_OPTION, MAX_RELATIONSHIP_OPTIONS, SelectFilter, option_text};
+pub use filters::select_filter::{EMPTY_OPTION, SelectFilter, option_text};
 pub use filters::ternary_filter::TernaryFilter;
 pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
 pub use search::{contains_pattern, quote_identifier};
@@ -44,7 +44,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value};
 
-use crate::form::tuples;
+use crate::form::{OPTIONS_LIMIT, tuples};
 use crate::schema::Icon;
 use crate::url::is_safe_url;
 use crate::{ModelColumn, TableQuery, schema};
@@ -616,11 +616,38 @@ impl<M: 'static> Table<M> {
             .collect()
     }
 
-    /// Gives each relationship filter of the relation `relation` in `schema`, this table's schema, the
-    /// related records as its `options`, labels keyed by value. `#[halogen::resource]` loads them,
-    /// because `halogen` builds without a database driver. A searchable filter that doesn't preload
-    /// them searches them as the user types instead.
-    pub fn fill_relationship_options(&self, schema: &mut schema::Table, relation: &str, options: Map<String, Value>) {
+    /// Whether a relationship filter of the relation `relation` loads its options with the page: one
+    /// that isn't searchable, or that [`preload`](SelectFilter::preload)s them. A searchable one that
+    /// doesn't searches them as the user types, so the page reads none.
+    pub fn loads_relationship_options(&self, relation: &str) -> bool {
+        self.shown_filters().any(|filter| {
+            let schema = filter.to_schema();
+            let is_set = |key: &str| schema.props.get(key) == Some(&Value::Bool(true));
+            filter.filter().column() == Some(relation)
+                && schema.props.contains_key("relationship")
+                && !schema.props.contains_key("options")
+                && (!is_set("searchable") || is_set("preload"))
+        })
+    }
+
+    /// Gives each relationship filter of the relation `relation` in `schema`, this table's schema, that
+    /// [`loads_relationship_options`](Self::loads_relationship_options) the related records as its
+    /// `options`, labels keyed by value. `#[halogen::resource]` reads them, at most one more than
+    /// [`OPTIONS_LIMIT`], because `halogen` builds without a database driver. With more than
+    /// [`OPTIONS_LIMIT`], a filter searches the related records as the user types, starting with the
+    /// first ones.
+    pub fn fill_relationship_options(
+        &self,
+        schema: &mut schema::Table,
+        relation: &str,
+        mut options: Vec<schema::SelectOption>,
+    ) {
+        let searches = options.len() as u64 > OPTIONS_LIMIT;
+        options.truncate(OPTIONS_LIMIT as usize);
+        let labels: Map<String, Value> = options
+            .into_iter()
+            .map(|option| (option.value, Value::String(option.label)))
+            .collect();
         for (filter, filter_schema) in self.shown_filters().zip(&mut schema.filters) {
             let props = &mut filter_schema.props;
             let is_set = |key: &str| props.get(key) == Some(&Value::Bool(true));
@@ -630,7 +657,10 @@ impl<M: 'static> Table<M> {
                 && preloads
                 && !props.contains_key("options")
             {
-                props.insert("options".into(), Value::Object(options.clone()));
+                props.insert("options".into(), Value::Object(labels.clone()));
+                if searches {
+                    props.insert("searchable".into(), Value::Bool(true));
+                }
             }
         }
     }
@@ -983,13 +1013,33 @@ mod tests {
             SelectFilter::new(Post::ID).options([(1, "One")]),
             TernaryFilter::new(Post::PUBLISHED),
         ));
+        assert!(table.loads_relationship_options("user"));
+        assert!(!table.loads_relationship_options("category"));
         let mut schema = table.to_schema();
-        let options = Map::from_iter([("7".to_owned(), json!("Ann"))]);
-        table.fill_relationship_options(&mut schema, "user", options);
+        table.fill_relationship_options(&mut schema, "user", vec![option("7", "Ann")]);
         let schema = serde_json::to_value(schema).unwrap();
         assert_eq!(schema["filters"][0]["options"], json!({ "7": "Ann" }));
+        assert!(schema["filters"][0].get("searchable").is_none());
         assert_eq!(schema["filters"][1]["options"], json!({ "1": "One" }));
         assert!(schema["filters"][2].get("options").is_none());
+    }
+
+    fn option(value: &str, label: &str) -> schema::SelectOption {
+        schema::SelectOption {
+            value: value.into(),
+            label: label.into(),
+        }
+    }
+
+    #[test]
+    fn a_relationship_filter_of_more_records_than_it_loads_searches_them() {
+        let table = Table::<Post>::new().filters((SelectFilter::relationship(Post::user, User::NAME),));
+        let mut schema = table.to_schema();
+        let options = (0..=OPTIONS_LIMIT).map(|key| option(&key.to_string(), "Ann")).collect();
+        table.fill_relationship_options(&mut schema, "user", options);
+        let filter = &schema.filters[0].props;
+        assert_eq!(filter["options"].as_object().map(Map::len), Some(OPTIONS_LIMIT as usize));
+        assert_eq!(filter["searchable"], json!(true));
     }
 
     #[test]
@@ -1299,8 +1349,9 @@ mod tests {
                 .searchable()
                 .preload(),
         ));
+        assert!(!table.loads_relationship_options("other"));
         let mut schema = table.to_schema();
-        table.fill_relationship_options(&mut schema, "user", Map::from_iter([("7".to_owned(), json!("Ann"))]));
+        table.fill_relationship_options(&mut schema, "user", vec![option("7", "Ann")]);
         assert!(!schema.filters[0].props.contains_key("options"));
         assert_eq!(schema.filters[1].props["options"], json!({ "7": "Ann" }));
     }
