@@ -433,7 +433,7 @@ Halogen will follow [Semantic Versioning](https://semver.org) from its first rel
 
 **The schema.** The JSON that the builders produce carries a version, `v`, on every resource. It is `1` today, and `halogen-schema` refuses to read any other version. `v` changes only when the shape of the schema breaks, not with every Halogen release. The React bundle ships inside the `halogen` crate, so the two always match in your application; `v` matters for renderers released on their own, such as `@halogenhq/react` on npm. The schema freezes at `v1` for Halogen 1.0, so that plugin components keep working across later major releases.
 
-The three crates, `halogen`, `halogen-macros` and `halogen-schema`, will be released together with the same version. Depend on `halogen` only.
+The three crates, `halogen`, `halogen-macros` and `halogen-schema`, will be released together with the same version. Depend on `halogen` only. The [version support policy](docs/version-support-policy.md) says which versions get bug and security fixes, [`SECURITY.md`](SECURITY.md) how to report a vulnerability, and the [security guide](docs/security.md) what the panel protects by default.
 
 ## Contributing
 
