@@ -85,21 +85,17 @@ impl<'a, U: 'static> Relationships<'a, U> {
             };
             let values = match values.get(select.name) {
                 None | Some(Value::Null) => continue,
-                Some(Value::Array(values)) => values.iter().collect(),
-                Some(value) => vec![value],
+                Some(Value::Array(values)) => values.as_slice(),
+                Some(value) => std::slice::from_ref(value),
             };
-            for value in values {
-                if resource
-                    .relationship_option(user, select.name, *related, value)
-                    .await?
-                    .is_none()
-                {
-                    errors.add(
-                        select.name,
-                        format!("The selected {} is invalid.", attribute(select.label)),
-                    );
-                    break;
-                }
+            let options = resource
+                .relationship_options_for(user, select.name, *related, values)
+                .await?;
+            if !options.iter().all(Option::is_some) {
+                errors.add(
+                    select.name,
+                    format!("The selected {} is invalid.", attribute(select.label)),
+                );
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }

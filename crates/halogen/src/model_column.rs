@@ -164,12 +164,16 @@ macro_rules! columns {
                         Function::Min => column.min(),
                         Function::Max => column.max(),
                     };
-                    let query = query
-                        .unordered()
-                        .filter(date.clone().date().ge(from))
-                        .filter(date.clone().date().le(to))
-                        .select_column(date.clone());
                     ::std::boxed::Box::pin(async move {
+                        // From the first day's midnight up to, and without, the midnight after the
+                        // last day, in UTC as Laravel stores times and its connections compare them,
+                        // so that an index on the column finds the rows: `date()` reads only the
+                        // buckets.
+                        let query = query
+                            .unordered()
+                            .filter(date.clone().ge(from))
+                            .filter(date.clone().lt(to.tomorrow()?))
+                            .select_column(date.clone());
                         match aggregate.number {
                             Number::Float => buckets::<f64>(query, interval, date, value, |value| value).await,
                             Number::Integer | Number::Decimal => {

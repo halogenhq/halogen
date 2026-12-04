@@ -8,6 +8,7 @@
 - [Queue workers](#queue-workers)
 - [Uploads and files](#uploads-and-files)
 - [Database notifications](#database-notifications)
+- [Tracing](#tracing)
 
 ## Introduction
 
@@ -82,3 +83,16 @@ fn schedule(schedule: &mut Schedule) {
 ## Database notifications
 
 `laravel halogen:install --notifications` writes the migration of the notifications' table, which runs with your other migrations in the `migrate --force` step of your deploy.
+
+## Tracing
+
+With Laravel for Rust's OpenTelemetry exporter on, as its [tracing guide](https://github.com/laravel/rust-framework/blob/0.x/docs/tracing.md) describes, each request's trace shows its queries. A panel's routes are the same for every resource, such as `/admin/{resource}`, so the panel opens a span of its own around each stage of a resource's request, under the request's span and around the queries that the stage runs:
+
+| Span | What it times |
+|---|---|
+| `halogen.authorize` | A policy check: `view_any` before a list or an export, `create` or `update` before a save, and an action's `authorize` on each record it runs on, the records that a bulk action skips included |
+| `halogen.validate` | The form's validation of a save or of an imported row |
+| `halogen.write` | The write of a record, an action's run on one, or a delete |
+| `halogen.query` | The read of a list's page or count, of a record, or of each batch of an export |
+
+Each span has the attributes `halogen.resource`, the resource's slug, such as `posts`, and `halogen.action`: `index`, `view`, `edit`, `store`, `update`, `export` or `import`, or the name of the action that runs. Your tracing tool can group the time by resource and action with them. No span carries a record's values.

@@ -828,12 +828,12 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         can_view_any: quote!(scope.related.can_view_any(user).await),
         can_create: quote!(scope.related.can_create(user).await),
         authorize_view_any: quote! {
-            if !scope.related.can_view_any(user).await? {
+            if !trace.authorize(scope.related.can_view_any(user)).await? {
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
         },
         authorize_create: quote! {
-            if !scope.related.can_create(user).await? {
+            if !trace.authorize(scope.related.can_create(user)).await? {
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
         },

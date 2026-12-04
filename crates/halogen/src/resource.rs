@@ -116,15 +116,17 @@ pub trait Resource<U>: Send + Sync {
         record: Option<&'a str>,
     ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
 
-    /// The option of the record of `related` whose key is `value`, the value of the relationship
-    /// select on `field`, among those that the select offers. None when there is no such record.
-    fn relationship_option<'a>(
+    /// The options of the records of `related` whose keys are `values`, the values of the relationship
+    /// field `field`, among those that the field offers, which one `in (..)` query reads: for each
+    /// value, in order, its record's option, or none when there is no such record. Each is none when
+    /// `field` isn't a relationship field.
+    fn relationship_options_for<'a>(
         &'a self,
         user: &'a U,
         field: &'a str,
         related: &'a dyn Resource<U>,
-        value: &'a Value,
-    ) -> BoxFuture<'a, Option<schema::SelectOption>>;
+        values: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
     /// The options of the select on `field` whose options depend on another field, for that
     /// field's value `parent` (see [`Select::options_from`](crate::form::Select::options_from)).
@@ -143,14 +145,15 @@ pub trait Resource<U>: Send + Sync {
         options: &'a RecordOptions,
     ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
 
-    /// The option of the record whose key is `key` among those that `options` finds, without its
-    /// search and its limit. None when there is no such record.
-    fn record_option<'a>(
+    /// The options of the records whose keys are `keys` among those that `options` finds, without its
+    /// search and its limit, which one `in (..)` query reads: for each key, in order, its record's
+    /// option, or none when there is no such record or the key isn't one of the model's.
+    fn record_options_for<'a>(
         &'a self,
         user: &'a U,
         options: &'a RecordOptions,
-        key: &'a Value,
-    ) -> BoxFuture<'a, Option<schema::SelectOption>>;
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
     /// Whether each record whose key is in `keys`, the model's keys as text, is among those that
     /// `options` finds, without its search and its limit, which one `in (..)` query counts. A key
@@ -171,6 +174,10 @@ pub trait Resource<U>: Send + Sync {
     ) -> BoxFuture<'a, schema::Resource>;
     /// The page of the records that the query's search, filters and tab match, in its sort.
     fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, IndexRecords>;
+
+    /// How many records the query's search, filters and tab match, which one count query reads without
+    /// listing any. None when the table doesn't count its records, because it pages without a total.
+    fn count<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Option<u64>>;
 
     /// The route keys of the records that the query's search and filters match, at most `limit`
     /// of them, in key order. The sort and page are ignored.

@@ -597,7 +597,11 @@ impl FormInput {
                     let current = stored.and_then(option_text);
                     current.is_some_and(|current| option_text(value) == Some(current))
                         || (resource.can_view_any(user).await?
-                            && resource.record_option(user, &options, value).await?.is_some())
+                            && resource
+                                .record_options_for(user, &options, std::slice::from_ref(value))
+                                .await?
+                                .iter()
+                                .all(Option::is_some))
                 }
             };
             if !allowed {

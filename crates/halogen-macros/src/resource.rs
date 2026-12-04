@@ -422,6 +422,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let Relations {
         keys: relation_keys,
         fns: relation_fns,
+        sort_values: relation_sort_values,
         boot_checks: relation_checks,
         nullable: nullable_relations,
         texts: text_relations,
@@ -472,29 +473,29 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     });
 
     // Each relationship filter offers the records of the related model's resource that the user may
-    // see, labelled by the title column, and no options to the users who may see none. A filter is
-    // keyed by its relation's name, which no public laravel-rust item gives, so it comes from the
-    // relation's path.
+    // see, labelled by the title column, and no options to the users who may see none. It reads one
+    // record more than the page carries, which tells that the filter searches the rest, and none when
+    // it searches them all. A filter is keyed by its relation's name, which no public laravel-rust
+    // item gives, so it comes from the relation's path.
     let relation_name = |relation: &Ident| LitStr::new(&relation.unraw().to_string(), relation.span());
     let filter_relationship_options = relation_filters.iter().map(|Relationship { key, related, title }| {
         let name = relation_name(key);
         quote_spanned!(related.span()=>
             {
                 let key = #name;
-                let mut options = Map::new();
-                if let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key) {
-                    let records = ::halogen::Resource::<#user>::record_options(
+                let mut options = ::std::vec::Vec::new();
+                if table.loads_relationship_options(key)
+                    && let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key)
+                {
+                    options = ::halogen::Resource::<#user>::record_options(
                         *resource,
                         user,
                         &::halogen::RecordOptions::new(
                             ::laravel::model::Column::name(&#related::#title),
-                            ::halogen::table::MAX_RELATIONSHIP_OPTIONS,
+                            ::halogen::form::OPTIONS_LIMIT + 1,
                         ),
                     )
                     .await?;
-                    for option in records {
-                        options.insert(option.value, Value::String(option.label));
-                    }
                 }
                 table.fill_relationship_options(&mut schema.table, key, options);
             }
@@ -781,7 +782,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             // a save that came first may have taken it out of the user's reach.
             if let ::core::option::Option::Some(version) = &version {
                 record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-                allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
                 let #extended_mut theirs = edit_record(self, &record)?;
                 #child_theirs
                 let current = version_of(&record, &theirs);
@@ -905,6 +906,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         return ::core::result::Result::Err(::laravel::abort(404));
                     };
                     let scope = self.current_scope();
+                    let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), "export");
                     #authorize_view_any
                     let table = self.table.visible_to(user).await?;
                     let sheet = action.sheet(&table);
@@ -914,11 +916,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         0 => ::std::vec::Vec::new(),
                         limit => {
                             let matching = filtered(&table, export.query(), user, scope)?;
-                            eager(sorted(matching, &table, export.query())?, &shown)
-                                .offset(offset)
-                                .limit(limit)
-                                .get()
-                                .await?
+                            let page = eager(sorted(matching, &table, export.query())?, &shown).offset(offset).limit(limit);
+                            trace.query(page.get()).await?
                         }
                     };
                     export
@@ -946,15 +945,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         return ::core::result::Result::Ok(::core::option::Option::None);
                     };
                     let scope = self.current_scope();
+                    let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), "export");
                     #authorize_view_any
                     let table = self.table.visible_to(user).await?;
                     let sheet = action.sheet(&table);
                     let shown = sheet.names();
                     let matching = filtered(&table, &query, user, scope)?;
-                    let rows = ::core::clone::Clone::clone(&matching).count().await?;
+                    let rows = trace.query(::core::clone::Clone::clone(&matching).count()).await?;
                     // Pages rather than a cursor, which reads no relation and holds its connection
-                    // until it ends, so that the relation columns load with each page.
-                    let pages = eager(sorted(matching, &table, &query)?, &shown).chunk(::halogen::export::CHUNK_SIZE);
+                    // until it ends, so that the relation columns load with each page; each after the
+                    // last record of the one before it, rather than at an offset that reads every
+                    // record before it again.
+                    let names = shown.iter().map(|name| ::std::string::String::from(*name)).collect();
+                    let slug = ::std::string::String::from(::halogen::Resource::<#user>::slug(self));
+                    let pages = keyset_pages(matching, Sort::of(&table, &query)?, names, slug);
                     let export = action.prepare(sheet, rows, query, pages, move |model: &ResourceModel| {
                         let mut record = to_json(model)?;
                         if let Value::Object(attributes) = &mut record {
@@ -1085,12 +1089,12 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             let names: ::std::vec::Vec<::std::string::String> = input.keys().cloned().collect();
                             let imported: ::std::vec::Vec<&str> =
                                 names.iter().map(::std::string::String::as_str).collect();
-                            self.update_input(user, &key, input, related, database_transactions, &imported)
+                            self.update_input(user, &key, input, related, database_transactions, ::core::option::Option::Some(&imported))
                                 .await?;
                         }
                         ::core::option::Option::None => {
                             importer.fill(&mut input);
-                            self.store_input(user, input, related, database_transactions, &importer.names())
+                            self.store_input(user, input, related, database_transactions, ::core::option::Option::Some(&importer.names()))
                                 .await?;
                         }
                     }
@@ -1315,8 +1319,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             impl #write_target {
-                /// Creates a record from `input`, as the create page or an import's row writes it. The
-                /// form writes the fields in `imported`, an import's columns, even when it shows them
+                /// Creates a record from `input`, as the create page writes it, or an import's row with
+                /// its columns, `imported`. The form writes an import's columns even when it shows them
                 /// disabled or read-only.
                 async fn store_input(
                     &self,
@@ -1324,30 +1328,34 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     input: Map<String, Value>,
                     related: &[(&str, &dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
-                    imported: &[&str],
+                    imported: ::core::option::Option<&[&str]>,
                 ) -> ::laravel::Result<::halogen::SavedRecord> {
                     let scope = self.current_scope();
+                    let action = if imported.is_some() { "import" } else { "store" };
+                    let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), action);
+                    let imported = imported.unwrap_or_default();
                     #authorize_create
                     let mut files = ::halogen::form::StoredFiles::default();
                     #child_keys
                     let saved = transaction(#store_transactions, async || {
-                        let mut form = validate(
-                            &self.form,
-                            ::halogen::form::Operation::Create,
-                            user,
-                            ::core::option::Option::None,
-                            input,
-                            related,
-                            imported,
-                        )
-                        .await?;
+                        let mut form = trace
+                            .validate(validate(
+                                &self.form,
+                                ::halogen::form::Operation::Create,
+                                user,
+                                ::core::option::Option::None,
+                                input,
+                                related,
+                                imported,
+                            ))
+                            .await?;
                         files = form
                             .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None)
                             .await?;
                         #take_links
                         #take_children
                         #before_create
-                        let record = create_record(form, scope).await?;
+                        let record = trace.write(create_record(form, scope)).await?;
                         #sync_create
                         #write_create_children
                         let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
@@ -1378,27 +1386,31 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     input: Map<String, Value>,
                     related: &[(&str, &dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
-                    imported: &[&str],
+                    imported: ::core::option::Option<&[&str]>,
                 ) -> ::laravel::Result<::halogen::Update> {
                     #take_version
                     let scope = self.current_scope();
-                    let mut record = find(user, key, scope).await?;
-                    allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
+                    let action = if imported.is_some() { "import" } else { "update" };
+                    let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), action);
+                    let imported = imported.unwrap_or_default();
+                    let mut record = trace.query(find(user, key, scope)).await?;
+                    trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
                     let mut files = ::halogen::form::StoredFiles::default();
                     #child_keys
                     let updated = transaction(#update_transactions, async || {
                         #declare_checked
                         #check_version
-                        let mut form = validate(
-                            &self.form,
-                            ::halogen::form::Operation::Edit,
-                            user,
-                            ::core::option::Option::Some(&record),
-                            input,
-                            related,
-                            imported,
-                        )
-                        .await?;
+                        let mut form = trace
+                            .validate(validate(
+                                &self.form,
+                                ::halogen::form::Operation::Edit,
+                                user,
+                                ::core::option::Option::Some(&record),
+                                input,
+                                related,
+                                imported,
+                            ))
+                            .await?;
                         let stored = to_json(&record)?;
                         files = form
                             .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored))
@@ -1408,7 +1420,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #before_save
                         // Called as a function, so that a struct that isn't a model stays one error.
                         let before = ::core::clone::Clone::clone(&record);
-                        update_record(&mut record, form).await?;
+                        trace.write(update_record(&mut record, form)).await?;
                         #sync_update
                         #write_update_children
                         let #extended_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
@@ -1590,44 +1602,198 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 })
             }
 
-            /// The records in the order of the table's sort, or of their key without one. The key breaks
-            /// ties, so that every record has one place in the order and pages neither repeat nor skip
-            /// records that sort alike.
+            /// The records in the order of the table's sort, or of their key without one (see `Sort`).
             fn sorted(
-                mut builder: ::laravel::db::Builder<ResourceModel>,
+                builder: ::laravel::db::Builder<ResourceModel>,
                 table: &::halogen::table::Table<ResourceModel>,
                 query: &::halogen::TableQuery,
             ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
-                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-                let direction = if query.descending {
-                    ::laravel::db::Direction::Desc
-                } else {
-                    ::laravel::db::Direction::Asc
-                };
-                let sort = query
-                    .sort
-                    .as_deref()
-                    .and_then(|sort| ::core::option::Option::Some((sort, table.sort_columns(sort)?)));
-                let ::core::option::Option::Some((sort, columns)) = sort else {
-                    return ::core::result::Result::Ok(builder.order_by(column(key).order(direction)));
-                };
-                // A cursor compares the columns as they are, so a cursor-paginated table orders by
-                // them alone, never by an expression.
-                let ordering = match table.pagination_mode() {
-                    ::halogen::table::PaginationMode::Cursor => ::core::option::Option::None,
-                    _ => ::core::option::Option::Some(Ordering {
-                        nulls: table.sort_nulls(sort),
-                        collation: table.sort_collation(sort),
-                        driver: connection()?.driver(),
-                    }),
-                };
-                for name in &columns {
-                    builder = order(builder, name, direction, ordering);
+                ::core::result::Result::Ok(in_order(builder, &Sort::of(table, query)?))
+            }
+
+            /// `builder`'s records in `sort`'s order. A function rather than a method of `Sort`, so that a
+            /// struct that isn't a model stays one error.
+            fn in_order(
+                mut builder: ::laravel::db::Builder<ResourceModel>,
+                sort: &Sort,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                for (name, ordering) in sort.orderings() {
+                    builder = order(builder, name, sort.direction, ordering);
                 }
-                if !columns.contains(&key) {
-                    builder = builder.order_by(column(key).order(direction));
+                builder
+            }
+
+            /// The order of a table's sort: by its columns, by name, then by the key unless they hold it,
+            /// all in one direction, and beyond it as `ordering` says. The key breaks ties, so that every
+            /// record has one place in the order and pages neither repeat nor skip records that sort alike.
+            #[derive(Clone)]
+            struct Sort {
+                columns: ::std::vec::Vec<::std::string::String>,
+                direction: ::laravel::db::Direction,
+                ordering: ::core::option::Option<Ordering>,
+                /// Whether the last column is the key, which the sort adds to break ties.
+                key_appended: bool,
+            }
+
+            impl Sort {
+                /// The order that `query` asks of `table`: its sort's, or the key's without one.
+                fn of(
+                    table: &::halogen::table::Table<ResourceModel>,
+                    query: &::halogen::TableQuery,
+                ) -> ::laravel::Result<Self> {
+                    let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                    let direction = if query.descending {
+                        ::laravel::db::Direction::Desc
+                    } else {
+                        ::laravel::db::Direction::Asc
+                    };
+                    let sort = query
+                        .sort
+                        .as_deref()
+                        .and_then(|sort| ::core::option::Option::Some((sort, table.sort_columns(sort)?)));
+                    let ::core::option::Option::Some((sort, names)) = sort else {
+                        return ::core::result::Result::Ok(Self {
+                            columns: ::std::vec![::std::string::String::from(key)],
+                            direction,
+                            ordering: ::core::option::Option::None,
+                            key_appended: true,
+                        });
+                    };
+                    // A cursor compares the columns as they are, so a cursor-paginated table orders by
+                    // them alone, never by an expression.
+                    let ordering = match table.pagination_mode() {
+                        ::halogen::table::PaginationMode::Cursor => ::core::option::Option::None,
+                        _ => ::core::option::Option::Some(Ordering {
+                            nulls: table.sort_nulls(sort),
+                            collation: table.sort_collation(sort),
+                            driver: connection()?.driver(),
+                        }),
+                    };
+                    let mut columns: ::std::vec::Vec<::std::string::String> =
+                        names.iter().map(|name| ::std::string::String::from(*name)).collect();
+                    let key_appended = !names.contains(&key);
+                    if key_appended {
+                        columns.push(::std::string::String::from(key));
+                    }
+                    ::core::result::Result::Ok(Self {
+                        columns,
+                        direction,
+                        ordering,
+                        key_appended,
+                    })
                 }
-                ::core::result::Result::Ok(builder)
+
+                /// Each column with how it is ordered beyond its direction: the key that the sort adds
+                /// to break ties, as it is.
+                fn orderings(&self) -> impl ::core::iter::Iterator<Item = (&str, ::core::option::Option<Ordering>)> {
+                    let appended = self.key_appended;
+                    let last = self.columns.len().saturating_sub(1);
+                    self.columns.iter().enumerate().map(move |(index, name)| match appended && index == last {
+                        true => (name.as_str(), ::core::option::Option::None),
+                        false => (name.as_str(), self.ordering),
+                    })
+                }
+
+                /// The condition that a record comes after `model` in this order, as the records of the
+                /// next page of a keyset do: on the first column where they differ, it sorts after
+                /// `model`'s, by the column's direction and its NULL order. An error when `model` didn't
+                /// load the value of a column, such as a relationship's that the query didn't join.
+                fn after(&self, model: &ResourceModel) -> ::laravel::Result<::laravel::db::Condition> {
+                    use ::halogen::table::Nulls;
+                    let mut ties: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
+                    let mut after: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
+                    for (name, ordering) in self.orderings() {
+                        let target = sort_target(name, ordering);
+                        let value = sort_value(model, name)?;
+                        let later = |value: ::laravel::db::Expr| match self.direction {
+                            ::laravel::db::Direction::Asc => target.clone().gt(value),
+                            ::laravel::db::Direction::Desc => target.clone().lt(value),
+                        };
+                        let nulls = ordering.filter(|_| is_nullable(name)).map(|ordering| ordering.nulls);
+                        let next = match (value.clone(), nulls) {
+                            (::core::option::Option::Some(value), ::core::option::Option::None) => {
+                                ::core::option::Option::Some(later(value))
+                            }
+                            (::core::option::Option::Some(value), ::core::option::Option::Some(Nulls::Last)) => {
+                                ::core::option::Option::Some(target.clone().is_null() | later(value))
+                            }
+                            (::core::option::Option::Some(value), ::core::option::Option::Some(Nulls::First)) => {
+                                ::core::option::Option::Some(target.clone().is_not_null() & later(value))
+                            }
+                            (::core::option::Option::None, ::core::option::Option::Some(Nulls::First)) => {
+                                ::core::option::Option::Some(target.clone().is_not_null())
+                            }
+                            (::core::option::Option::None, _) => ::core::option::Option::None,
+                        };
+                        if let ::core::option::Option::Some(next) = next {
+                            after.push(::laravel::db::all(ties.iter().cloned().chain([next])));
+                        }
+                        ties.push(match value {
+                            ::core::option::Option::Some(value) => target.eq(value),
+                            ::core::option::Option::None => target.is_null(),
+                        });
+                    }
+                    ::core::result::Result::Ok(::laravel::db::any(after))
+                }
+            }
+
+            /// The pages of `matching`'s records in `sort`'s order, `CHUNK_SIZE` at a time, with the
+            /// relations of the `shown` columns: each page starts after the last record of the page
+            /// before it, a keyset on the sort's columns and the key, so that reading a page costs the
+            /// same however far into the records it is.
+            fn keyset_pages(
+                matching: ::laravel::db::Builder<ResourceModel>,
+                sort: Sort,
+                shown: ::std::vec::Vec<::std::string::String>,
+                slug: ::std::string::String,
+            ) -> ::laravel::stream::BoxStream<'static, ::laravel::Result<::std::vec::Vec<ResourceModel>>> {
+                ::std::boxed::Box::pin(::laravel::stream::try_stream! {
+                    let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
+                    let mut after: ::core::option::Option<::laravel::db::Condition> = ::core::option::Option::None;
+                    loop {
+                        let mut builder = eager(::core::clone::Clone::clone(&matching), &shown);
+                        for name in &sort.columns {
+                            if !shown.contains(&name.as_str()) {
+                                builder = sort_load(builder, name);
+                            }
+                        }
+                        if let ::core::option::Option::Some(after) = after.take() {
+                            builder = builder.filter(after);
+                        }
+                        let page = in_order(builder, &sort).limit(::halogen::export::CHUNK_SIZE).get();
+                        let page: ::std::vec::Vec<ResourceModel> =
+                            ::halogen::Trace::new(&slug, "export").query(page).await?;
+                        let ::core::option::Option::Some(last) = page.last() else {
+                            break;
+                        };
+                        let is_last = (page.len() as u64) < ::halogen::export::CHUNK_SIZE;
+                        after = ::core::option::Option::Some(sort.after(last)?);
+                        yield page;
+                        if is_last {
+                            break;
+                        }
+                    }
+                })
+            }
+
+            /// The value of `model`'s column `name` that a sort orders it by, bound as the column's type,
+            /// or `None` for NULL: the model's own column, a relationship's column from its loaded
+            /// related record, or a count from its loaded count.
+            fn sort_value(
+                model: &ResourceModel,
+                name: &str,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Expr>> {
+                #relation_sort_values
+                let ::core::option::Option::Some(column) =
+                    <ResourceModel as ::laravel::model::Model>::META.columns.iter().find(|column| column.name == name)
+                else {
+                    return ::core::result::Result::Err(::laravel::Error::msg(::std::format!(
+                        "{} can't page after a record by `{name}`, which isn't one of its columns",
+                        ::core::stringify!(#resource),
+                    )));
+                };
+                let value = (column.value)(model).into_owned();
+                ::core::result::Result::Ok((!is_null(&value)).then(|| ::laravel::db::expr(value)))
             }
 
             /// How a sort orders a column beyond its direction (D41).
@@ -1638,32 +1804,41 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 driver: ::laravel::db::Driver,
             }
 
-            /// Orders the records by `column`, the table column `name` as the query names it: the
-            /// records without a value last, unless `ordering` puts them first, and text in the
-            /// collation that `ordering` asks for. Without an `ordering`, by the column alone.
+            /// Orders the records by `target`, what the table column `name` orders by as `sort_target`
+            /// gives it: the records without a value last, unless `ordering` puts them first. Without an
+            /// `ordering`, by the column alone.
             fn ordered(
                 builder: ::laravel::db::Builder<ResourceModel>,
-                column: &str,
+                target: ::laravel::db::Expr,
                 name: &str,
                 direction: ::laravel::db::Direction,
                 ordering: ::core::option::Option<Ordering>,
             ) -> ::laravel::db::Builder<ResourceModel> {
-                use ::halogen::table::{Collation, Nulls};
-                use ::laravel::db::{Direction, Driver, col};
-                let ::core::option::Option::Some(Ordering { nulls, collation, driver }) = ordering else {
-                    return builder.order_by(col(column).order(direction));
-                };
+                use ::halogen::table::Nulls;
+                use ::laravel::db::Direction;
                 // Postgres puts NULLs last going up and first going down, and MySQL, MariaDB and
                 // SQLite the other way round, so the records without a value are ordered apart
                 // first, until the query builder orders NULLs itself (U22).
-                let builder = if is_nullable(name) {
-                    let first = match nulls {
-                        Nulls::First => Direction::Desc,
-                        Nulls::Last => Direction::Asc,
-                    };
-                    builder.order_by(::laravel::db::expr(col(column).is_null()).order(first))
-                } else {
-                    builder
+                let builder = match ordering.filter(|_| is_nullable(name)) {
+                    ::core::option::Option::Some(Ordering { nulls, .. }) => {
+                        let first = match nulls {
+                            Nulls::First => Direction::Desc,
+                            Nulls::Last => Direction::Asc,
+                        };
+                        builder.order_by(::laravel::db::expr(target.clone().is_null()).order(first))
+                    }
+                    ::core::option::Option::None => builder,
+                };
+                builder.order_by(target.order(direction))
+            }
+
+            /// `column`, the table column `name` as the query names it, as a sort compares it: text in
+            /// the collation that `ordering` asks for (D41), and without an `ordering`, the column alone.
+            fn collated(column: &str, name: &str, ordering: ::core::option::Option<Ordering>) -> ::laravel::db::Expr {
+                use ::halogen::table::Collation;
+                use ::laravel::db::{Driver, col};
+                let ::core::option::Option::Some(Ordering { collation, driver, .. }) = ordering else {
+                    return col(column);
                 };
                 let collate = match (collation, driver) {
                     (Collation::CaseInsensitive, Driver::Sqlite) => "nocase",
@@ -1672,11 +1847,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     _ => "",
                 };
                 if collate.is_empty() || !is_text(name) {
-                    return builder.order_by(col(column).order(direction));
+                    return col(column);
                 }
                 let quoted = quote(driver, column);
-                let collated = ::laravel::db::raw!(::laravel::db::sqlx::AssertSqlSafe(::std::format!("{quoted} collate {collate}")));
-                builder.order_by(::laravel::db::Expr::from(collated).order(direction))
+                ::laravel::db::Expr::from(::laravel::db::raw!(::laravel::db::sqlx::AssertSqlSafe(::std::format!("{quoted} collate {collate}"))))
             }
 
             /// Page `page` of the records, the table's own, or the first without one: never the
@@ -1835,7 +2009,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             async fn delete_record(slug: &str, user: &#user, record: ResourceModel) -> ::laravel::Result<()> {
                 let changes = changes(::core::option::Option::Some(&record), ::core::option::Option::None)?;
                 let key = key_value(&record)?;
-                record.delete().await?;
+                ::halogen::Trace::new(slug, "delete").write(record.delete()).await?;
                 let (panel, actor) = ::halogen::events::origin(user)?;
                 ::laravel::event::dispatch(::halogen::events::RecordDeleted {
                     panel,
@@ -2506,15 +2680,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             // A column's type that decodes from JSON and binds, or any other, told apart as
-            // `Nullable` is.
-            struct Filtered<T>(::laravel::model::Column<ResourceModel, T>);
+            // `Nullable` is. The column is the model's, or a related model's.
+            struct Filtered<N, T>(::laravel::model::Column<N, T>);
 
             trait TypedLiteral {
                 fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr>;
             }
 
-            impl<T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>>
-                TypedLiteral for &Filtered<T>
+            impl<N, T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>>
+                TypedLiteral for &Filtered<N, T>
             {
                 fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr> {
                     let value: ::laravel::db::Value<'static> = ::halogen::json::from_value::<T>(value).ok()?.into();
@@ -2526,7 +2700,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr>;
             }
 
-            impl<T> UntypedLiteral for Filtered<T> {
+            impl<N, T> UntypedLiteral for Filtered<N, T> {
                 fn literal(&self, value: Value) -> ::core::option::Option<::laravel::db::Expr> {
                     untyped(value)
                 }
@@ -2628,15 +2802,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
-                fn relationship_option<'a>(
+                fn relationship_options_for<'a>(
                     &'a self,
                     user: &'a #user,
                     field: &'a str,
                     related: &'a dyn ::halogen::Resource<#user>,
-                    value: &'a Value,
-                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::schema::SelectOption>> {
+                    values: &'a [Value],
+                ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::core::option::Option<::halogen::schema::SelectOption>>> {
                     ::std::boxed::Box::pin(async move {
-                        self.form.relationship_option(user, field, related, value).await
+                        self.form.relationship_options_for(user, field, related, values).await
                     })
                 }
 
@@ -2672,22 +2846,30 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
-                fn record_option<'a>(
+                fn record_options_for<'a>(
                     &'a self,
                     user: &'a #user,
                     options: &'a ::halogen::RecordOptions,
-                    key: &'a Value,
-                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::schema::SelectOption>> {
+                    keys: &'a [Value],
+                ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::core::option::Option<::halogen::schema::SelectOption>>> {
                     ::std::boxed::Box::pin(async move {
-                        let ::core::option::Option::Some(key) =
-                            ::halogen::decode_key::<<ResourceModel as ::laravel::model::Model>::Key>(key)
-                        else {
-                            return ::core::result::Result::Ok(::core::option::Option::None);
-                        };
-                        let column = <ResourceModel as ::laravel::model::Model>::META.key;
-                        let record = first(offered(user, self.current_scope(), options)?.filter(column.eq(key))).await?;
-                        let records: ::std::vec::Vec<ResourceModel> = record.into_iter().collect();
-                        ::core::result::Result::Ok(record_options(&records, options)?.pop())
+                        type Key = <ResourceModel as ::laravel::model::Model>::Key;
+                        let decoded: ::std::vec::Vec<::core::option::Option<Key>> =
+                            keys.iter().map(::halogen::decode_key::<Key>).collect();
+                        let wanted: ::std::collections::HashSet<Key> = decoded.iter().flatten().cloned().collect();
+                        let mut found = ::std::collections::HashMap::new();
+                        if !wanted.is_empty() {
+                            let column = <ResourceModel as ::laravel::model::Model>::META.key;
+                            let records: ::std::vec::Vec<ResourceModel> = offered(user, self.current_scope(), options)?
+                                .filter(column.is_in(wanted))
+                                .get()
+                                .await?;
+                            let keys = ::laravel::model::ModelList::keys(records.as_slice());
+                            found.extend(keys.into_iter().zip(record_options(&records, options)?));
+                        }
+                        ::core::result::Result::Ok(
+                            decoded.iter().map(|key| key.as_ref().and_then(|key| found.get(key).cloned())).collect(),
+                        )
                     })
                 }
 
@@ -2723,8 +2905,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ) -> ::halogen::BoxFuture<'a, ::halogen::IndexRecords> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
+                        let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
-                        paginate(self, query, user, scope).await
+                        trace.query(paginate(self, query, user, scope)).await
                     })
                 }
 
@@ -2749,6 +2932,24 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
+                fn count<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    query: ::halogen::TableQuery,
+                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<u64>> {
+                    ::std::boxed::Box::pin(async move {
+                        let scope = self.current_scope();
+                        let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
+                        #authorize_view_any
+                        let table = self.table.visible_to(user).await?;
+                        if table.pagination_mode() != ::halogen::table::PaginationMode::Default {
+                            return ::core::result::Result::Ok(::core::option::Option::None);
+                        }
+                        let count = trace.query(filtered(&table, &query, user, scope)?.count()).await?;
+                        ::core::result::Result::Ok(::core::option::Option::Some(count))
+                    })
+                }
+
                 fn matching_keys<'a>(
                     &'a self,
                     user: &'a #user,
@@ -2757,14 +2958,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
+                        let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
                         let meta = <ResourceModel as ::laravel::model::Model>::META;
                         let table = self.table.visible_to(user).await?;
                         let records = filtered(&table, &query, user, scope)?
                             .order_by(column(meta.key.name()).order(::laravel::db::Direction::Asc))
                             .limit(limit)
-                            .get()
-                            .await?;
+                            .get();
+                        let records = trace.query(records).await?;
                         route_keys(records)
                     })
                 }
@@ -2808,8 +3010,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ) -> ::halogen::BoxFuture<'a, ::halogen::FormRecord> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
-                        let mut model = find(user, key, scope).await?;
-                        allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
+                        let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), "view");
+                        let mut model = trace.query(find(user, key, scope)).await?;
+                        trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
                         if let ::core::option::Option::Some(infolist) = &self.infolist {
                             load_entry_relations(&mut model, infolist, ::core::option::Option::None, user, related).await?;
                         }
@@ -2826,8 +3029,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ) -> ::halogen::BoxFuture<'a, ::halogen::schema::EntryStates> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
-                        let mut model = find(user, key, scope).await?;
-                        allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
+                        let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), "view");
+                        let mut model = trace.query(find(user, key, scope)).await?;
+                        trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
                         let ::core::option::Option::Some(infolist) = &self.infolist else {
                             return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                         };
@@ -2847,9 +3051,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ) -> ::halogen::BoxFuture<'a, ::halogen::FormRecord> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
-                        let model = find(user, key, scope).await?;
-                        allows(scope, user, &model, ::halogen::RecordAbility::Update).await?.authorize()?;
-                        let can_view = allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed();
+                        let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), "edit");
+                        let model = trace.query(find(user, key, scope)).await?;
+                        trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::Update)).await?.authorize()?;
+                        let can_view = trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.allowed();
                         form_record(self, user, &model, ::halogen::form::Operation::Edit, can_view).await
                     })
                 }
@@ -2861,7 +3066,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::SavedRecord> {
-                    ::std::boxed::Box::pin(self.store_input(user, input, related, database_transactions, &[]))
+                    ::std::boxed::Box::pin(self.store_input(user, input, related, database_transactions, ::core::option::Option::None))
                 }
 
                 fn update<'a>(
@@ -2872,7 +3077,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::BoxFuture<'a, ::halogen::Update> {
-                    ::std::boxed::Box::pin(self.update_input(user, key, input, related, database_transactions, &[]))
+                    ::std::boxed::Box::pin(self.update_input(user, key, input, related, database_transactions, ::core::option::Option::None))
                 }
 
                 fn run_bulk_action<'a>(
@@ -3308,10 +3513,11 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             let _ = scope;
             ::core::result::Result::Ok(#create_ability.await?.allowed())
         }),
-        authorize_view_any: quote!(#view_any.await?.authorize()?;),
-        authorize_create: quote!(#create_ability.await?.authorize()?;),
+        authorize_view_any: quote!(trace.authorize(#view_any).await?.authorize()?;),
+        authorize_create: quote!(trace.authorize(#create_ability).await?.authorize()?;),
         run_bulk_action: quote! {
             let bulk_action = self.toolbar_actions.find(action)?;
+            let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), bulk_action.name());
             bulk_action.throttle(user, &self.labels.slug).await?;
             let relationships = ::halogen::action::Relationships::new(self, related);
             let run = bulk_action.prepare(user, input, &relationships).await?;
@@ -3321,9 +3527,9 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             for chunk in keys.chunks(::halogen::action::BULK_CHUNK) {
                 let keys: ::std::vec::Vec<RouteKey> =
                     chunk.iter().filter_map(|key| ::halogen::parse_key(key).ok()).collect();
-                let records = scoped(user, scope).filter(column(route_key_name).is_in(keys)).get().await?;
+                let records = trace.query(scoped(user, scope).filter(column(route_key_name).is_in(keys)).get()).await?;
                 for record in records {
-                    if !run.allows(user, &record).await? {
+                    if !trace.authorize(run.allows(user, &record)).await? {
                         continue;
                     }
                     let key = route_key(&to_json(&record)?)?;
@@ -3335,10 +3541,10 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                         let ::core::option::Option::Some(mut record) = find_locked(user, &key, scope).await? else {
                             return ::core::result::Result::Ok(false);
                         };
-                        if !run.allows(user, &record).await? {
+                        if !trace.authorize(run.allows(user, &record)).await? {
                             return ::core::result::Result::Ok(false);
                         }
-                        run_bulk_record(self, user, &run, &mut record).await?;
+                        trace.write(run_bulk_record(self, user, &run, &mut record)).await?;
                         ::core::result::Result::Ok(true)
                     })
                     .await;
@@ -3358,7 +3564,9 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 .find(action)
                 .or_else(|_| self.edit_actions.find(action))
                 .or_else(|_| self.view_actions.find(action))?;
-            action.authorize(user, &find(user, key, scope).await?).await?;
+            let trace = ::halogen::Trace::new(::halogen::Resource::<#user>::slug(self), action.name());
+            let record = trace.query(find(user, key, scope)).await?;
+            trace.authorize(action.authorize(user, &record)).await?;
             action.throttle(user, &self.labels.slug, key).await?;
             let relationships = ::halogen::action::Relationships::new(self, related);
             transaction(#database_transactions, async || {
@@ -3366,8 +3574,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 // the locked row is authorized again, since a run that came first, such
                 // as a change of author, may have taken it out of the user's reach.
                 let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-                action.authorize(user, &record).await?;
-                run_record_action(self, user, action, &mut record, input, &relationships).await
+                trace.authorize(action.authorize(user, &record)).await?;
+                trace.write(run_record_action(self, user, action, &mut record, input, &relationships)).await
             })
             .await
         },
@@ -3672,8 +3880,11 @@ fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) -> TokenStr
 struct Relations {
     /// The `RelationKey`s that name the columns, which `new` builds the table with.
     keys: Vec<TokenStream>,
-    /// `eager`, `relation_values` and `order`, and the helpers they and `search_condition` call.
+    /// `eager`, `relation_values`, `order`, `joined`, `sort_target` and `sort_load`, and the helpers
+    /// they and `search_condition` call.
     fns: TokenStream,
+    /// The branches of `sort_value` for the relationships' columns and the counts.
+    sort_values: TokenStream,
     /// The checks that `new` runs on the built table: that a relationship's sortable column has a
     /// `#[belongs_to]` relation, whose foreign key the record holds.
     boot_checks: TokenStream,
@@ -3698,7 +3909,10 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
     let mut values = Vec::new();
     let mut searches = Vec::new();
     let mut search_keys = Vec::new();
-    let mut orders = Vec::new();
+    let mut joins = Vec::new();
+    let mut targets = Vec::new();
+    let mut sort_loads = Vec::new();
+    let mut sort_values = Vec::new();
     let mut checks = Vec::new();
     let mut nullable = Vec::new();
     let mut texts = Vec::new();
@@ -3774,16 +3988,38 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                 search_keys.push(key.clone());
                 // Joined under the column's name, so that a relation to the model's own table, or
                 // two relations to one table, don't clash.
-                orders.push(quote_spanned!(span=>
+                joins.push(quote_spanned!(span=>
                     if name == #key {
                         let related = <#model as ::laravel::model::Model>::META;
                         let foreign = foreign_key(#relation_name).map_or("", |field| field.name);
-                        let joined = builder.left_join(
+                        return builder.left_join(
                             ::std::format!("{} as {}", related.table, #key),
                             ::laravel::db::col(::std::format!("{}.{}", #key, related.key.name())).eq(column(foreign)),
                         );
+                    }
+                ));
+                targets.push(quote_spanned!(span=>
+                    if name == #key {
                         let column = ::std::format!("{}.{}", #key, ::laravel::model::Column::name(&#model::#column));
-                        return ordered(joined, &column, name, direction, ordering);
+                        return collated(&column, name, ordering);
+                    }
+                ));
+                sort_loads.push(quote_spanned!(span=>
+                    if name == #key {
+                        return builder.with(ResourceModel::#relation);
+                    }
+                ));
+                sort_values.push(quote_spanned!(span=>
+                    if name == #key {
+                        let ::core::option::Option::Some(related) = model.#relation.try_loaded() else {
+                            return ::core::result::Result::Err(::laravel::Error::msg(::std::format!(
+                                "{} can't page after a record by `{name}` without its related record",
+                                ::core::stringify!(#resource),
+                            )));
+                        };
+                        let title = ::laravel::model::Column::name(&#model::#column);
+                        let value = ::halogen::json::to_value(related)?.get(title).cloned().unwrap_or(Value::Null);
+                        return ::core::result::Result::Ok((&&Filtered(#model::#column)).literal(value));
                     }
                 ));
                 checks.push(quote! {
@@ -3809,12 +4045,21 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                 ));
             }
             RelationValue::Count => {
-                orders.push(quote_spanned!(span=>
+                targets.push(quote_spanned!(span=>
                     if name == #key {
-                        return builder.order_by(
-                            ::laravel::db::expr(::laravel::model::Relation::count(ResourceModel::#relation))
-                                .order(direction),
-                        );
+                        return ::laravel::db::expr(::laravel::model::Relation::count(ResourceModel::#relation));
+                    }
+                ));
+                sort_loads.push(quote_spanned!(span=>
+                    if name == #key {
+                        return builder.with_count(ResourceModel::#relation);
+                    }
+                ));
+                sort_values.push(quote_spanned!(span=>
+                    if name == #key {
+                        return ::core::result::Result::Ok(::core::option::Option::Some(
+                            ::laravel::db::expr(model.#relation.count()),
+                        ));
                     }
                 ));
                 counts.push(key.clone());
@@ -3922,9 +4167,37 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
             direction: ::laravel::db::Direction,
             ordering: ::core::option::Option<Ordering>,
         ) -> ::laravel::db::Builder<ResourceModel> {
-            #(#orders)*
-            let column = ::std::format!("{}.{name}", <ResourceModel as ::laravel::model::Model>::META.table);
-            ordered(builder, &column, name, direction, ordering)
+            let builder = joined(builder, name);
+            ordered(builder, sort_target(name, ordering), name, direction, ordering)
+        }
+
+        /// `builder` with what a sort by the column `name` reads: a relationship's related table,
+        /// joined under the column's name.
+        fn joined(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            name: &str,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            #(#joins)*
+            let _ = name;
+            builder
+        }
+
+        /// What a sort by the column `name` orders by: a relationship's joined column, a count's
+        /// subquery, or the model's column, as `collated` compares it.
+        fn sort_target(name: &str, ordering: ::core::option::Option<Ordering>) -> ::laravel::db::Expr {
+            #(#targets)*
+            collated(&qualified(name), name, ordering)
+        }
+
+        /// `builder` loading what `sort_value` reads of the column `name`: a relationship's related
+        /// record, or a count.
+        fn sort_load(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            name: &str,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            #(#sort_loads)*
+            let _ = name;
+            builder
         }
 
         #search_helpers
@@ -3939,6 +4212,7 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
     Relations {
         keys,
         fns,
+        sort_values: quote!(#(#sort_values)*),
         boot_checks: boot_checks.unwrap_or_default(),
         nullable: quote!(#(#nullable)*),
         texts: quote!(#(#texts)*),
