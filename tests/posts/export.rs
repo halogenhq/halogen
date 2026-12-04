@@ -4,11 +4,12 @@
 
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, Stage, User};
+use halogen::events::ExportDownloaded;
 use halogen::testing::prelude::*;
 use halogen::{Panel, any_user};
 use laravel::model::create;
-use laravel::queue;
 use laravel::testing::prelude::*;
+use laravel::{event, queue};
 
 use crate::support::{draft, pending_comment, staff};
 
@@ -300,6 +301,7 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
     let colleague = staff(Role::Editor).await?;
     draft(&editor, "Weekly plan").await?;
     let queue = queue::fake();
+    let events = event::fake();
 
     // A cross-site page can't start an export: a `GET` reaches no route, and a `POST` needs the token.
     app.get("/admin/posts/exports")
@@ -337,6 +339,10 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
     file.assert_ok().assert_download("posts.csv");
     assert_eq!(column(&rows(&file.text()), "Title"), ["Weekly plan"]);
     app.get(link.as_str()).acting_as(&editor).await.assert_not_found();
+    assert_security_event::<ExportDownloaded>(&events, |event| {
+        event.resource == "posts" && event.actor == json!(editor.id) && event.file.is_none()
+    });
+    events.assert_dispatched_times::<ExportDownloaded>(1);
     Ok(())
 }
 

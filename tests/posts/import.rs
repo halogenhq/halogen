@@ -6,11 +6,12 @@ use std::sync::Mutex;
 
 use app::admin::resources::PostResource;
 use app::models::{Category, Post, Role};
+use halogen::events::ImportStarted;
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
 use laravel::model::create;
-use laravel::notification;
 use laravel::testing::prelude::*;
+use laravel::{event, notification};
 
 use crate::support::staff;
 
@@ -142,6 +143,7 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
 async fn a_viewers_rows_are_refused_by_the_policy(app: Application) -> laravel::Result<()> {
     let viewer = staff(Role::Viewer).await?;
     let notifications = notification::fake();
+    let events = event::fake();
 
     app.halogen()
         .import::<PostResource>("Title,Original URL\r\nLeaked,https://partner.example/leaked\r\n", [])
@@ -149,6 +151,10 @@ async fn a_viewers_rows_are_refused_by_the_policy(app: Application) -> laravel::
         .await
         .assert_redirect();
 
+    // The start is on the security trail, whatever its rows become.
+    assert_security_event::<ImportStarted>(&events, |event| {
+        (event.resource.as_str(), event.rows) == ("posts", 1) && event.actor == json!(viewer.id)
+    });
     assert!(syndicated("https://partner.example/leaked").await?.is_empty());
     notifications.assert_database_notification_sent::<Notification>(&viewer, |notification| {
         notification.body.as_deref() == Some("0 rows imported. 1 row failed.")

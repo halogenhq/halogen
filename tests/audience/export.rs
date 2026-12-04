@@ -7,10 +7,11 @@ use std::sync::Mutex;
 use app::admin::resources::SubscriberResource;
 use app::models::{Role, Subscriber};
 use halogen::Notification;
+use halogen::events::ExportDownloaded;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::{notification, queue};
+use laravel::{event, notification, queue};
 
 use crate::support::staff;
 
@@ -39,6 +40,7 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
     let colleague = staff(Role::Moderator).await?;
     create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
     let notifications = notification::fake();
+    let events = event::fake();
 
     app.halogen()
         .export::<SubscriberResource>()
@@ -70,6 +72,12 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
     );
     assert!(file.text().starts_with("PK"), "a workbook is a zip archive");
     app.get(link.as_str()).acting_as(&colleague).await.assert_not_found();
+    assert_security_event::<ExportDownloaded>(&events, |event| {
+        event.resource == "subscribers"
+            && event.actor == json!(moderator.id)
+            && event.file.as_ref().is_some_and(|file| link.ends_with(file.as_str()))
+    });
+    events.assert_dispatched_times::<ExportDownloaded>(1);
     Ok(())
 }
 
