@@ -1,3 +1,4 @@
+use laravel::cache;
 use laravel::http::UploadedFile;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
@@ -15,6 +16,9 @@ const FILE_RULES: &str = "halogen.upload.rules";
 
 /// Uploads one user sends a minute, as Livewire throttles its temporary uploads.
 const UPLOAD_LIMIT: Limit = Limit::per_minute(60);
+
+/// How long one of a user's uploads holds their quota's lock at most, and how long the next waits.
+const QUOTA_LOCK_SECONDS: i64 = 30;
 
 /// Which file field of which resource an upload is for, and on the edit page, which record.
 #[laravel::input]
@@ -61,7 +65,8 @@ pub struct UploadToken {
 /// policy's `update` must allow. The user must also be allowed to change the field on that page: a
 /// field hidden from them, or one they may not change, is a `403`. Any other field is a `404`. Each
 /// user uploads at most 60 files a minute, and with [`Panel::max_pending_upload_bytes`], holds at
-/// most that many bytes in uploads that no save has taken yet.
+/// most that many bytes in uploads that no save has taken yet: the user's uploads then count and
+/// store their files one at a time, through a lock of the application's cache.
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -94,19 +99,22 @@ pub async fn store<U: PanelUser>(
     let rules = field.upload().map(|upload| upload.rules().clone()).unwrap_or_default();
     laravel::context::add_hidden(FILE_RULES, rules);
     let upload: StoreUpload = request.validate().await?;
-    if let Some(max) = panel.max_pending_upload_bytes
-        && pending_upload_bytes(panel.files_disk.as_deref(), &owner).await? + upload.file.size() > max
-    {
-        let message = panel.trans("uploads.quota", &[]);
-        return Err(InvalidInput::new().with("file", message).into());
-    }
-    let token = keep_upload(
-        panel.files_disk.as_deref(),
-        &owner,
-        resource.slug(),
-        field.name(),
-        &upload.file,
-    )
-    .await?;
+    let files = panel.files_disk.as_deref();
+    let keep = async || keep_upload(files, &owner, resource.slug(), field.name(), &upload.file).await;
+    let Some(max) = panel.max_pending_upload_bytes else {
+        return Ok(Json(UploadToken { token: keep().await? }));
+    };
+    // The user's uploads take turns between the count and the write, so that several at once can't
+    // each count the same pending bytes and together pass the quota.
+    let token = cache::lock(&format!("halogen.uploads.quota:{owner}"), QUOTA_LOCK_SECONDS.seconds())?
+        .block(QUOTA_LOCK_SECONDS.seconds())
+        .get(async || {
+            if pending_upload_bytes(files, &owner).await? + upload.file.size() > max {
+                let message = panel.trans("uploads.quota", &[]);
+                return Err(InvalidInput::new().with("file", message).into());
+            }
+            keep().await
+        })
+        .await?;
     Ok(Json(UploadToken { token }))
 }

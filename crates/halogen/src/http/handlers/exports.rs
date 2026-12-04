@@ -117,14 +117,15 @@ pub mod streams {
         Params((slug, token)): Params<(String, String)>,
     ) -> laravel::Result<Response> {
         let key = stream_key(&token);
-        // Another user's visit leaves the link to its owner; the owner's takes it, once.
-        let pending: Option<PendingStream> = cache::get(&key).await?;
-        if !pending.is_some_and(|pending| pending.owner == owner(&user) && pending.resource == slug) {
+        // Another user's visit leaves the link to its owner. The owner's takes it, once: of visits at
+        // the same time, only the one whose delete removes the entry goes on.
+        let pending = cache::get::<PendingStream>(&key)
+            .await?
+            .filter(|pending| pending.owner == owner(&user) && pending.resource == slug)
+            .ok_or_else(|| laravel::abort(404))?;
+        if !cache::forget(&key).await? {
             return Err(laravel::abort(404));
         }
-        let Some(pending) = cache::pull::<PendingStream>(&key).await? else {
-            return Err(laravel::abort(404));
-        };
         let resource = panel.find(&slug)?;
         let query = TableQuery::parse(&pending.query).with_defaults(&resource.schema().table, &pending.query);
         let export = resource

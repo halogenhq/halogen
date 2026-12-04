@@ -1,4 +1,5 @@
 use laravel::auth::Auth;
+use laravel::cache;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -13,6 +14,10 @@ use crate::http::handlers::dashboard;
 
 /// Failed attempts at one login from one IP address.
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);
+
+/// How long one login from an IP address holds the address's turn at most, and how long the next
+/// waits for it.
+const LOGIN_TURN_SECONDS: i64 = 10;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -49,41 +54,48 @@ pub async fn login<U: PanelUser>(
     let login = input.get(U::LOGIN_FIELD).and_then(Value::as_str).unwrap_or_default();
 
     // One bucket for the login from the address, and one for the address whatever the login, so
-    // that an address can't try one password on many accounts.
+    // that an address can't try one password on many accounts. The address's logins take turns
+    // through the check, the password and the count, so that several at once can't all pass the
+    // check before the first failure counts.
     let ip = request.ip().to_string();
     let buckets = [
         (format!("halogen.login:{}|{ip}", login.to_lowercase()), LOGIN_LIMIT),
         (format!("halogen.login.ip:{ip}"), panel.login_rate_limit),
     ];
-    let (path, typed) = (panel.path.to_owned(), login.to_owned());
-    for (key, limit) in &buckets {
-        if let Err(too_many) = rate_limit::check(key, *limit).await? {
-            dispatch_security(Lockout {
-                panel: path,
-                login: typed,
-                ip,
-            })
-            .await;
-            return Err(too_many.into());
-        }
-    }
-    let user = match auth.validate(login, &credentials.password).await? {
-        Some(user) if panel.access.check(&user).await?.allowed() => user,
-        _ => {
+    let path = panel.path.to_owned();
+    let user = cache::lock(&format!("halogen.login.turn:{ip}"), LOGIN_TURN_SECONDS.seconds())?
+        .block(LOGIN_TURN_SECONDS.seconds())
+        .get(async || {
             for (key, limit) in &buckets {
-                rate_limit::hit(key, *limit).await?;
+                if let Err(too_many) = rate_limit::check(key, *limit).await? {
+                    dispatch_security(Lockout {
+                        panel: path.clone(),
+                        login: login.to_owned(),
+                        ip: ip.clone(),
+                    })
+                    .await;
+                    return Err(too_many.into());
+                }
             }
-            dispatch_security(LoginFailed {
-                panel: path,
-                login: typed,
-                ip,
-            })
-            .await;
-            return Err(InvalidInput::new()
-                .with(U::LOGIN_FIELD, panel.trans("auth.login.failed", &[]))
-                .into());
-        }
-    };
+            match auth.validate(login, &credentials.password).await? {
+                Some(user) if panel.access.check(&user).await?.allowed() => Ok(user),
+                _ => {
+                    for (key, limit) in &buckets {
+                        rate_limit::hit(key, *limit).await?;
+                    }
+                    dispatch_security(LoginFailed {
+                        panel: path.clone(),
+                        login: login.to_owned(),
+                        ip: ip.clone(),
+                    })
+                    .await;
+                    Err(InvalidInput::new()
+                        .with(U::LOGIN_FIELD, panel.trans("auth.login.failed", &[]))
+                        .into())
+                }
+            }
+        })
+        .await?;
     rate_limit::clear(&buckets[0].0).await?;
 
     auth.login(&user).remember(credentials.remember).await?;
