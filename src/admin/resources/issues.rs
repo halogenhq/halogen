@@ -17,7 +17,7 @@ use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus,
     navigation_icon = Icon::Send,
     navigation_group = Desk::Audience,
     navigation_sort = 2,
-    record_title_attribute = "subject"
+    record_title_attribute = Issue::subject
 )]
 impl IssueResource {
     /// A campaign is built in three steps, each of which the server validates over Precognition

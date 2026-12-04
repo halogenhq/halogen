@@ -33,7 +33,7 @@ const LANGUAGES: [(&str, &str); 6] = [
     navigation_icon = Icon::CalendarDays,
     navigation_group = Desk::Events,
     navigation_sort = 1,
-    record_title_attribute = "title"
+    record_title_attribute = Meetup::title
 )]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {

@@ -28,7 +28,7 @@ const LOCALES: [(&str, &str); 2] = [("en", "English"), ("vi", "Vietnamese")];
     navigation_icon = Icon::Mail,
     navigation_group = Desk::Audience,
     navigation_sort = 1,
-    record_title_attribute = "email"
+    record_title_attribute = Subscriber::email
 )]
 impl SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {
