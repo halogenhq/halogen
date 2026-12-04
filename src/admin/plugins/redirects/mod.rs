@@ -7,7 +7,7 @@
 mod page;
 mod resource;
 
-use halogen::events::RecordUpdated;
+use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::{AssetModule, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook};
 use laravel::config::Section;
 use laravel::event::{Event, listener};
@@ -90,29 +90,63 @@ pub async fn keep_old_post_links(event: Event<RecordUpdated>) -> laravel::Result
     let (Some(old), Some(new)) = (title.old.as_str(), title.new.as_str()) else {
         return Ok(());
     };
-    let config = laravel::config();
-    let path = &config.section::<RedirectsConfig>().post_path;
-    let (from, to) = (format!("{path}{}", old.slug()), format!("{path}{}", new.slug()));
+    let (from, to) = (post_link(old), post_link(new));
     if from != to {
         keep(event.key.as_i64(), &from, &to).await?;
     }
     Ok(())
 }
 
+/// Refuses a new post a link that leads elsewhere, in the save's transaction.
+#[listener(at_dispatch)]
+pub async fn reserve_old_links(event: Event<RecordCreated>) -> laravel::Result<()> {
+    let title = event.change("title").filter(|_| event.resource == "posts");
+    match title.and_then(|title| title.new.as_str()) {
+        Some(title) => claim(event.key.as_i64(), &post_link(title)).await,
+        None => Ok(()),
+    }
+}
+
+/// Where the website serves the post titled `title`.
+fn post_link(title: &str) -> String {
+    let config = laravel::config();
+    format!("{}{}", config.section::<RedirectsConfig>().post_path, title.slug())
+}
+
 /// Leads `from` to `to`: the links that led to `from` lead to `to` directly, so that a reader takes
-/// one redirect, and `to`, a live link again, leads nowhere else.
-pub async fn keep(post_id: Option<i64>, from: &str, to: &str) -> laravel::Result<()> {
-    Redirect::query().filter(Redirect::from_path.eq(to)).delete().await?;
+/// one redirect, and `to`, a live link again, leads nowhere else. An editor's redirect of `from`
+/// stays as the editor set it.
+async fn keep(post_id: Option<i64>, from: &str, to: &str) -> laravel::Result<()> {
+    claim(post_id, to).await?;
     update!(Redirect::query().filter(Redirect::to_path.eq(from)) { to_path: to }).await?;
-    Redirect::update_or_create(
-        Redirect::from_path.eq(from),
+    if !Redirect::query().filter(Redirect::from_path.eq(from)).exists().await? {
         create!(Redirect {
             post_id,
+            from_path: from,
             to_path: to,
             status: RedirectStatus::MovedPermanently,
-            ..
-        }),
-    )
-    .await?;
+        })
+        .await?;
+    }
+    Ok(())
+}
+
+/// Gives the post `post_id` the link `path`, which stops leading elsewhere when it is the post's own
+/// old link. Another post's old link, or an editor's redirect, refuses it: its readers would land on
+/// this post, and only an editor changes where a link leads.
+async fn claim(post_id: Option<i64>, path: &str) -> laravel::Result<()> {
+    let Some(redirect) = Redirect::query().filter(Redirect::from_path.eq(path)).first().await? else {
+        return Ok(());
+    };
+    if redirect.post_id.is_none() || redirect.post_id != post_id {
+        return Err(laravel::abort_with(
+            409,
+            format!(
+                "The address \"{path}\" is an old link that leads to {}. Choose another title.",
+                redirect.to_path
+            ),
+        ));
+    }
+    Redirect::query().filter(Redirect::id.eq(redirect.id)).delete().await?;
     Ok(())
 }

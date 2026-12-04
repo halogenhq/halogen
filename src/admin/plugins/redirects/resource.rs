@@ -2,7 +2,9 @@ use halogen::form::{Form, Select, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon};
 use laravel::validation::Rule;
+use serde_json::Value;
 
+use super::page::path_of;
 use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
 
 /// The website's old links and where each leads: those that the plugin keeps as posts are renamed,
@@ -17,19 +19,24 @@ use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
 impl RedirectResource {
     fn form(form: Form<Redirect>) -> Form<Redirect> {
         form.components((
+            // Kept as Check a link reads a link, so that a reader's link finds it with its host, its
+            // query string or a trailing slash.
             TextInput::new(Redirect::from_path)
                 .label("Old link")
                 .prefix_icon(Icon::Link)
                 .placeholder("/posts/an-old-headline")
                 .required()
-                .max_length(255)
-                .rule(Rule::starts_with(["/"]))
-                .unique(),
+                .max_length(512)
+                .unique()
+                .dehydrate_state(|link| match link {
+                    Value::String(link) if !link.trim().is_empty() => Value::String(path_of(&link)),
+                    other => other,
+                }),
             TextInput::new(Redirect::to_path)
                 .label("Leads to")
                 .placeholder("/posts/the-new-headline")
                 .required()
-                .max_length(255)
+                .max_length(512)
                 .rule(Rule::starts_with(["/"])),
             Select::new(Redirect::status)
                 .enum_options()

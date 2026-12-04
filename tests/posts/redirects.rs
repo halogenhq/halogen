@@ -1,5 +1,6 @@
 //! The Redirects plugin: a renamed post keeps its old link, which leads straight to the post's
-//! latest, the editors keep the website's links, and the staff check where a reader's link leads.
+//! latest, no writer takes a link that leads elsewhere, the editors keep the website's links, and
+//! the staff check where a reader's link leads.
 
 use app::admin::plugins::redirects::{CheckLink, CheckLinkInput, CheckLinkPage, RedirectResource};
 use app::admin::resources::PostResource;
@@ -11,7 +12,7 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::edit_of;
-use crate::support::{Masthead, draft, staff};
+use crate::support::{Masthead, draft, new_post, staff};
 
 /// Retitles `post` from the post form, as `editor`.
 async fn retitle(app: &Application, editor: &app::models::User, post: &Post, title: &str) -> laravel::Result<()> {
@@ -92,6 +93,63 @@ async fn every_old_link_leads_straight_to_the_latest(app: Application) -> larave
 }
 
 #[laravel::test]
+async fn the_longest_headline_keeps_its_link(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Short take").await?;
+    let (longest, other) = ("x".repeat(255), "y".repeat(255));
+
+    retitle(&app, &editor, &post, &longest).await?;
+    retitle(&app, &editor, &post, &other).await?;
+    retitle(&app, &editor, &post, "Short take").await?;
+    assert_eq!(
+        links().await?,
+        [
+            link(&format!("/posts/{longest}"), "/posts/short-take"),
+            link(&format!("/posts/{other}"), "/posts/short-take"),
+        ]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    let renamed = draft(&masthead.editor, "Old take").await?;
+    retitle(&app, &masthead.editor, &renamed, "New take").await?;
+    create!(Redirect::factory() { from_path: "/posts/spring-sale", to_path: "/subscribe" }).await?;
+    let mine = draft(&masthead.contributor, "Mine").await?;
+    let kept = links().await?;
+
+    for (title, leads_to) in [("Old take", "/posts/new-take"), ("Spring sale", "/subscribe")] {
+        let slug = title.to_lowercase().replace(' ', "-");
+        let refusal =
+            format!("The address \"/posts/{slug}\" is an old link that leads to {leads_to}. Choose another title.");
+        let edit = app.halogen().edit_url::<PostResource>(mine.id);
+        app.halogen()
+            .update::<PostResource>(mine.id, edit_of(&mine).set(Post::title, title))
+            .acting_as(&masthead.contributor)
+            .from(&edit)
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Danger, &refusal);
+        app.halogen()
+            .store::<PostResource>(new_post(&masthead.contributor, title))
+            .acting_as(&masthead.contributor)
+            .from("/admin/posts/create")
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Danger, &refusal);
+    }
+    assert_eq!(links().await?, kept, "the links lead where they led");
+    assert_eq!(Post::find_or_fail(mine.id).await?.title, "Mine");
+    app.assert_database_missing("posts", json!({ "slug": "spring-sale" }))
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
 async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
     let old_feed = create!(Redirect::factory() { from_path: "/rss", to_path: "/feed" }).await?;
@@ -114,7 +172,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
     app.halogen()
         .store::<RedirectResource>(
             FormData::new()
-                .set(Redirect::from_path, "/about-us")
+                .set(Redirect::from_path, "https://theforge.example/about-us/?ref=footer")
                 .set(Redirect::to_path, "/about")
                 .set(Redirect::status, RedirectStatus::PermanentRedirect),
         )
@@ -129,8 +187,17 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
     )
     .await;
 
-    // An old link is a path of the website, and one path leads one way.
-    for from in ["about-us", "/rss"] {
+    // An old link is kept as Check a link reads one, by its path, and one path leads one way.
+    app.halogen()
+        .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput {
+            link: "/about-us/".to_owned(),
+        })
+        .acting_as(&masthead.editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "/about-us leads to /about, with a 308.");
+    for from in ["about-us/", "/rss"] {
         let refused = app
             .halogen()
             .store::<RedirectResource>(
