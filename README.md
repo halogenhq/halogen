@@ -518,7 +518,7 @@ Each phase below lands its feature in the place that its row names, as the phase
 | P38 realtime | A broadcast toast when an editor publishes a contributor's post; the Comments list goes live; presence and the "someone else saved" banner on the post form; the benchmark on subscribers at 10k and 1M rows. |
 | P39 durable work | Issue `Send` as a queued action over the subscribers; `UnsubscribeSelected` queued; the subscribers import as a workflow. |
 | P40 search and counts | Full-text search on posts, on SQLite too; `count_limit(10_000)` on subscribers. |
-| P41 operability | `halogen:doctor` on the demo's schema; snapshots per role (`posts.admin.json`, `posts.contributor.json`); smoke tests per resource. |
+| P41 operability | `halogen:doctor` on the demo's schema; smoke tests per resource. |
 | P42 SPA UX | Drafts on the post form, never the staff password; key bindings on `Publish` and `Approve`; the column manager on posts. |
 | P49 saved views | Comments: a moderator's private "My spam sweep"; Posts: "This week's tutorials", which an editor shares with the newsroom. |
 | P53 activity log | The Post View's Activity: the writer's edits, the reviewer chosen, the editor's Publish; the panel's Activity page for admins, filtered from a staff member's View; replaces `AuditEntry` in `src/listeners.rs`. |
@@ -543,6 +543,7 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 | `assert_form_field_*`, `assert_has_form_errors`, `assert_has_no_form_errors` | `tests/posts`, `tests/staff` | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `form_field` | Each area's form tests | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `assert_record_allowed`, `assert_record_forbidden` | `tests/posts` (roles) | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
+| `assert_schema_snapshot` | `tests/posts`, one snapshot per role in `tests/snapshots/posts.<role>.json`: the writer's fee shows in `posts.admin.json` alone | [Testing](../../crates/halogen/docs/testing.md#schema-snapshots) |
 | `assert_write_event` | `tests/posts` (writes and actions) | [Testing](../../crates/halogen/docs/testing.md#write-events) |
 | `assert_security_event` | `tests/panel` (logins, logouts, password resets and a viewer's denied create page), `tests/posts` and `tests/audience` (export downloads and the import) | [Testing](../../crates/halogen/docs/testing.md#security-events) |
 | `assert_database_notification_sent` | `tests/posts` (reviewer chosen) | [Testing](../../crates/halogen/docs/testing.md#database-notifications) |

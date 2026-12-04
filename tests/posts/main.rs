@@ -19,6 +19,7 @@ mod query_counts;
 mod redirects;
 mod relation_managers;
 mod scoping;
+mod snapshots;
 mod table;
 mod uploads;
 mod view;
