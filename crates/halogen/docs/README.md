@@ -30,7 +30,7 @@ These pages ship inside the `halogen` crate, so the copy in your Cargo registry 
 ## The project
 
 - [Contributing](contributing.md): the repository, its checks and its conventions.
-- [Halogen and its alternatives](positioning.md): how Halogen compares with Filament 6 and with the `laravel-rust-admin` crate, and what it doesn't have yet.
+- [Halogen and its alternatives](positioning.md): how Halogen compares with Filament 6 and with the `laravel-rust-admin` crate, how its panel performs at a million rows, and what it doesn't have yet.
 
 ## About the examples
 
