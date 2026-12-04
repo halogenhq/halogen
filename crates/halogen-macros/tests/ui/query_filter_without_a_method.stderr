@@ -4,22 +4,10 @@ error: `QueryFilter::new("mine")` needs a method that applies it: `#[filter("min
 15 |         table.filters((QueryFilter::new("mine").toggle(),))
    |                                         ^^^^^^
 
-warning: unused import: `halogen::form::Form`
- --> tests/ui/query_filter_without_a_method.rs:3:5
-  |
-3 | use halogen::form::Form;
-  |     ^^^^^^^^^^^^^^^^^^^
-  |
-  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-
-warning: unused imports: `QueryFilter` and `Table`
- --> tests/ui/query_filter_without_a_method.rs:4:22
-  |
-4 | use halogen::table::{QueryFilter, Table};
-  |                      ^^^^^^^^^^^  ^^^^^
-
-warning: unused imports: `PostPolicy`, `Post`, and `User`
- --> tests/ui/query_filter_without_a_method.rs:5:15
+warning: unused imports: `PostPolicy` and `User`
+ --> tests/ui/query_filter_without_a_method.rs:5:21
   |
 5 | use support::{Post, PostPolicy, User};
-  |               ^^^^  ^^^^^^^^^^  ^^^^
+  |                     ^^^^^^^^^^  ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default

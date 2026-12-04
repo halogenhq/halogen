@@ -198,8 +198,9 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// call it; any other function of the `impl` is the resource's own.
 #[proc_macro_attribute]
 pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
-    resource::expand(args.into(), item.into())
-        .unwrap_or_else(syn::Error::into_compile_error)
+    let item = proc_macro2::TokenStream::from(item);
+    resource::expand(args.into(), item.clone())
+        .unwrap_or_else(|error| rejected(error, item))
         .into()
 }
 
@@ -261,8 +262,9 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 ///   the sidebar.
 #[proc_macro_attribute]
 pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
-    page::expand(args.into(), item.into())
-        .unwrap_or_else(syn::Error::into_compile_error)
+    let item = proc_macro2::TokenStream::from(item);
+    page::expand(args.into(), item.clone())
+        .unwrap_or_else(|error| rejected(error, item))
         .into()
 }
 
@@ -325,9 +327,38 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// own: its records keep to the related resource's.
 #[proc_macro_attribute]
 pub fn relation_manager(args: TokenStream, item: TokenStream) -> TokenStream {
-    relation_manager::expand(args.into(), item.into())
-        .unwrap_or_else(syn::Error::into_compile_error)
+    let item = proc_macro2::TokenStream::from(item);
+    relation_manager::expand(args.into(), item.clone())
+        .unwrap_or_else(|error| rejected(error, item))
         .into()
+}
+
+/// What a macro on an `impl` block expands to when it rejects the block: the error, beside the type
+/// that the block implements and the block's own items, so that their imports resolve, their bodies
+/// are still checked, and the error is the only one. A block that names no plain type is the error
+/// alone.
+fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
+    let error = error.into_compile_error();
+    let Ok(mut block) = syn::parse2::<syn::ItemImpl>(item) else {
+        return error;
+    };
+    let Ok(name) = resource::self_type(&block, "", "").cloned() else {
+        return error;
+    };
+    // `#[filter]` marks a resource's filter methods for the macro alone.
+    for item in &mut block.items {
+        if let syn::ImplItem::Fn(function) = item {
+            function.attrs.retain(|attr| !attr.path().is_ident("filter"));
+        }
+    }
+    quote::quote! {
+        #error
+
+        pub struct #name;
+
+        #[allow(dead_code)]
+        #block
+    }
 }
 
 /// Makes a `#[model]` the table of the users' database notifications, which `halogen:install
