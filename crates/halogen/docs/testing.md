@@ -5,6 +5,7 @@
 - [The boot check](#the-boot-check)
 - [Visiting pages](#visiting-pages)
 - [Asserting on pages](#asserting-on-pages)
+- [Schema snapshots](#schema-snapshots)
 - [Writing records](#writing-records)
 - [Form input](#form-input)
 - [Validation errors](#validation-errors)
@@ -26,6 +27,7 @@ Halogen's pages are ordinary Inertia responses, so a panel is tested with the fe
 
 - Request helpers named after a resource's handlers, such as `app.halogen().edit::<PostResource>(post.id)`, so tests don't spell out the panel's URLs, and `FormData`, the input of a create or an update, typed by the model's columns.
 - `assert_halogen()`, which reads a Halogen page and asserts on what it shows: its table's records, columns and filters, what the user may do to its records, its form's fields and errors, and its notification. The assertions take Filament's names in snake case, such as `assert_can_see_table_records` and `assert_notified`.
+- `assert_schema_snapshot`, which keeps what each role may see of a resource in a file of its own, so that a change to one role's view shows in that file's diff.
 - Checks of the panel's boot and of a plugin, and assertions on write events, database notifications and queued exports and imports, over the framework's fakes.
 
 Test authorization end to end, with a user of each role, through the panel's routes, as The Forge's feature tests do.
@@ -250,6 +252,41 @@ async fn a_published_post_stays(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 ```
+
+## Schema snapshots
+
+`assert_schema_snapshot::<PostResource>(&user, role)` compares what a role may see of a resource with a file of its own, `tests/snapshots/<slug>.<role>.json` in your crate, such as `tests/snapshots/posts.admin.json`. The snapshot is the schema that every page of the resource sends the user: its form and its list's table, without the fields, columns and actions that `visible_to` hides from them. A relationship filter's options are records rather than what the role may see, so the snapshot has none. `role` names the file and may be anything that serializes as a string, such as your `Role` enum.
+
+When the file is missing or differs, the assertion rewrites it and fails: review the diff and commit it. A field that only admins see changes `posts.admin.json` alone, and a field that a role loses shows in that role's file. Write one test per role, so that each file is rewritten when it is stale:
+
+```rust,no_run,test_harness
+use app::admin::resources::PostResource;
+use app::models::{Role, User};
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn admins_see_the_writers_fees(_app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    assert_schema_snapshot::<PostResource>(&admin, Role::Admin).await
+}
+
+#[laravel::test]
+async fn editors_see_no_fee(_app: Application) -> laravel::Result<()> {
+    let editor = User::factory().editor().create().await?;
+    assert_schema_snapshot::<PostResource>(&editor, Role::Editor).await
+}
+```
+
+The snapshot is redacted before it is compared, so that it holds from run to run and from machine to machine:
+
+| Value | Reads |
+|---|---|
+| A host URL that begins with the application's URL, `APP_URL` | `{APP_URL}`, as in `{APP_URL}/admin/posts` |
+| A date and time, such as a field's default of now | `[timestamp]`, while a date alone stays as it is |
+| The default that a field's `default_for` gives the user, such as their own key as a post's author | `[default_for]` |
+| The value of a key that names a CSRF token, a password, a secret or an API key: one that ends in `token`, `csrf`, `xsrf`, `password`, `secret` or `apikey`, in any case and with or without `_` and `-`, such as `_token`, `csrfToken`, `client_secret` or `api_key` | `[redacted]` |
+| A URL's `signature` parameter | `signature=[redacted]` |
 
 ## Writing records
 
@@ -775,4 +812,4 @@ async fn a_stale_save_conflicts(app: Application) -> laravel::Result<()> {
 
 `search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add to the query string of each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the URLs of the pages, for `from` and `submitted_from`.
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude brings them with `FormData`, `assert_write_event`, `assert_security_event`, `assert_panel_boots` and `assert_plugin_conforms`.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude brings them with `FormData`, `assert_schema_snapshot`, `assert_write_event`, `assert_security_event`, `assert_panel_boots` and `assert_plugin_conforms`.
