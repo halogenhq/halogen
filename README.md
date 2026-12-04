@@ -525,7 +525,7 @@ Each phase below lands its feature in the place that its row names, as the phase
 | P38 realtime | A broadcast toast when an editor publishes a contributor's post; the Comments list goes live; presence and the "someone else saved" banner on the post form; the benchmark on subscribers at 10k and 1M rows. |
 | P39 durable work | Issue `Send` as a queued action over the subscribers; `UnsubscribeSelected` queued; the subscribers import as a workflow. |
 | P40 search and counts | Full-text search on posts, on SQLite too; `count_limit(10_000)` on subscribers. |
-| P41 operability | `halogen:doctor` on the demo's schema; smoke tests per resource. |
+| P41 operability | `halogen:doctor` on the demo's schema. |
 | P47 request efficiency | The posts list and export read the columns they show, never `posts.content` or `users.password`, and the Comments Post and the Posts Author and Category filters read their records' keys and titles alone, once model queries can read some columns (U34). |
 | P42 SPA UX | Drafts on the post form, never the staff password; key bindings on `Publish` and `Approve`; the column manager on posts. |
 | P49 saved views | Comments: a moderator's private "My spam sweep"; Posts: "This week's tutorials", which an editor shares with the newsroom. |
@@ -552,6 +552,7 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 | `form_field` | Each area's form tests | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `assert_record_allowed`, `assert_record_forbidden` | `tests/posts` (roles) | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `assert_schema_snapshot` | `tests/posts`, one snapshot per role in `tests/snapshots/posts.<role>.json`: the writer's fee shows in `posts.admin.json` alone | [Testing](../../crates/halogen/docs/testing.md#schema-snapshots) |
+| `assert_resource_smoke` | `tests/smoke`: every resource the staff run from its own pages, walked by the `Role` that runs it and refused to the `Role`s its policy keeps out (agenda items excepted: the meetup form writes them) | [Testing](../../crates/halogen/docs/testing.md#smoke-tests) |
 | `assert_write_event` | `tests/posts` (writes and actions) | [Testing](../../crates/halogen/docs/testing.md#write-events) |
 | `assert_security_event` | `tests/panel` (logins, logouts, password resets and a viewer's denied create page), `tests/posts` and `tests/audience` (export downloads and the import) | [Testing](../../crates/halogen/docs/testing.md#security-events) |
 | `assert_database_notification_sent` | `tests/posts` (reviewer chosen) | [Testing](../../crates/halogen/docs/testing.md#database-notifications) |
