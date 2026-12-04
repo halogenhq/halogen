@@ -63,6 +63,8 @@ jobs:
             exit 1
           fi
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Check that halogen builds without its default features
+        run: cargo clippy -p halogen --no-default-features --lib --tests -- -D warnings
       - name: Check the API docs and their links
         run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros
         env:

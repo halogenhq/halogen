@@ -17,6 +17,7 @@ use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors};
 use crate::console::PanelFiles;
 use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
+#[cfg(feature = "custom-components")]
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
@@ -375,6 +376,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// The panel fails to boot when its title or component is empty, when its component is in
     /// Halogen's own `Halogen/` namespace, and when its slug is a resource's or another page's, or
     /// one of the panel's own paths, such as `login` or `verify-email`.
+    #[cfg(feature = "custom-components")]
     pub fn custom_page<P: CustomPage<User = U>>(mut self) -> Self {
         self.checks.custom_page::<P>();
         self.pages.push(Arc::new(RegisteredPage::<P>::new()));

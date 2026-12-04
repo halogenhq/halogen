@@ -10,6 +10,7 @@ mod boot;
 mod branding;
 mod console;
 pub mod csp;
+#[cfg(feature = "custom-components")]
 pub mod custom;
 mod dashboard;
 mod database_notifications;
@@ -61,9 +62,12 @@ pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOp
 pub use page::Page;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use plugin::{AssetModule, Plugin};
-pub use render_hook::{HookComponent, RenderHook};
+#[cfg(feature = "custom-components")]
+pub use render_hook::HookComponent;
+pub use render_hook::RenderHook;
 pub use resource::{ModelResource, RecordAbility, Resource};
 pub use resource_url::ResourcePage;
+#[cfg(feature = "custom-components")]
 pub use ts_rs::{self, TS};
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`

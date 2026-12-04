@@ -168,6 +168,7 @@ pub mod files {
         let resource = panel.find(&slug)?;
         let format = match file.split_once('.') {
             Some((id, "csv")) if is_id(id) => ExportFormat::Csv,
+            #[cfg(feature = "xlsx")]
             Some((id, "xlsx")) if is_id(id) => ExportFormat::Xlsx,
             _ => return Err(laravel::abort(404)),
         };

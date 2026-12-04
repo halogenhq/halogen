@@ -20,6 +20,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::Panel;
+#[cfg(feature = "custom-components")]
 use crate::custom::CustomPage;
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::import::Importer;
@@ -107,6 +108,7 @@ impl BootChecks {
     }
 
     /// Notes the custom page `P`: its slug, its title, and its component's name.
+    #[cfg(feature = "custom-components")]
     pub(crate) fn custom_page<P: CustomPage>(&mut self) {
         let name = short_name::<P>();
         self.slugs.push((self.owner(name), P::SLUG.to_owned()));
@@ -148,6 +150,7 @@ impl BootChecks {
     }
 
     /// Notes that `owner`, such as a render hook, renders the asset module's component `component`.
+    #[cfg(feature = "custom-components")]
     pub(crate) fn component(&mut self, owner: String, component: &str) {
         if let Some(plugin) = &mut self.plugin {
             plugin.renders.push((owner, component.to_owned(), false));

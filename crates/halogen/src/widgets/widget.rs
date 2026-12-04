@@ -11,6 +11,7 @@ use laravel::str::Str;
 use laravel::time::Span;
 use serde::Serialize;
 use serde_json::Value;
+#[cfg(feature = "custom-components")]
 use ts_rs::TS;
 
 use super::table::{self, TableDefaults};
@@ -130,15 +131,18 @@ pub(crate) mod sealed {
 ///     // ..
 /// }
 /// ```
+#[cfg(feature = "custom-components")]
 pub trait CustomWidget: Serialize + TS + Send + 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
 }
 
+#[cfg(feature = "custom-components")]
 impl<P: CustomWidget> sealed::Sealed for P {
     const CUSTOM: bool = true;
 }
 
+#[cfg(feature = "custom-components")]
 impl<P: CustomWidget> WidgetContent for P {
     const COMPONENT: &'static str = P::COMPONENT;
 

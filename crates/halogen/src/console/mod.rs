@@ -1,21 +1,37 @@
-//! The `halogen:install` and `halogen:stubs` commands and the `make:halogen-*` generators, which
-//! `HalogenServiceProvider` and the panel register, and `halogen:prune`, which needs the panel.
+//! Halogen's commands: `halogen:prune`, which needs the panel, and, with the `generators` feature,
+//! the `halogen:install` and `halogen:stubs` commands and the `make:halogen-*` generators, which
+//! `HalogenServiceProvider` and the panel register.
 
+#[cfg(feature = "generators")]
 mod edit;
+#[cfg(feature = "generators")]
 mod install;
+#[cfg(feature = "generators")]
 mod make_action;
+#[cfg(feature = "generators")]
 mod make_component;
+#[cfg(feature = "generators")]
 mod make_exporter;
+#[cfg(feature = "generators")]
 mod make_importer;
+#[cfg(feature = "generators")]
 mod make_page;
+#[cfg(feature = "generators")]
 mod make_plugin;
+#[cfg(feature = "generators")]
 mod make_relation_manager;
+#[cfg(feature = "generators")]
 mod make_resource;
+#[cfg(feature = "generators")]
 mod make_widget;
+#[cfg(feature = "generators")]
 mod model;
+#[cfg(feature = "generators")]
 mod project;
 mod prune;
+#[cfg(feature = "generators")]
 mod stub;
+#[cfg(feature = "generators")]
 mod stubs;
 
 pub(crate) use prune::PanelFiles;

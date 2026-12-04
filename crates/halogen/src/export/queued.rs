@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::column::cell_text;
-use super::{CHUNK_SIZE, ExportFormat, Sheet, csv, xlsx};
+#[cfg(feature = "xlsx")]
+use super::xlsx;
+use super::{CHUNK_SIZE, ExportFormat, Sheet, csv};
 use crate::form::disk;
 use crate::http::PanelUser;
 use crate::resource::TableQuery;
@@ -139,6 +141,7 @@ impl QueuedExport {
         let written = rows.len();
         let file = match self.format {
             ExportFormat::Csv => self.csv(rows).into_bytes(),
+            #[cfg(feature = "xlsx")]
             ExportFormat::Xlsx => {
                 let headers: Vec<String> = self.columns.iter().map(|column| column.label.clone()).collect();
                 xlsx::workbook(&headers, rows)?
