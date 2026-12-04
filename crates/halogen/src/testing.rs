@@ -2,8 +2,9 @@
 //!
 //! [`TestPanel`] sends requests to a resource's pages and endpoints, with the input that [`FormData`]
 //! types by the model's columns, [`AssertableHalogenPage`] asserts on the pages Halogen renders,
-//! [`assert_panel_boots`] runs the checks of the panel's boot, and [`assert_schema_snapshot`] keeps
-//! what each role may see of a resource in a file of its own.
+//! [`assert_panel_boots`] runs the checks of the panel's boot, [`assert_resource_smoke`] walks a
+//! resource through every page and write, as an allowed user and as denied ones, and
+//! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own.
 //! Import them with the framework's own test prelude:
 //!
 //! ```ignore
@@ -47,6 +48,7 @@ mod form_data;
 mod page;
 mod panel;
 mod plugin;
+mod smoke;
 mod snapshot;
 
 use laravel::Application;
@@ -60,6 +62,7 @@ pub use self::form_data::{FormData, IntoInput};
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::{TestPanel, TestRelationManager};
 pub use self::plugin::assert_plugin_conforms;
+pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
 
 /// The traits that give an `Application`, a `TestRequest`, a `TestResponse` and the notification fake
@@ -68,7 +71,8 @@ pub mod prelude {
     pub use super::{
         AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, DatabaseNotificationAssertions, FormData,
         InteractsWithHalogen, SubmitsHalogenForms, TestPanel, TestRelationManager, assert_panel_boots,
-        assert_plugin_conforms, assert_schema_snapshot, assert_security_event, assert_write_event,
+        assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot, assert_security_event,
+        assert_write_event,
     };
 }
 
