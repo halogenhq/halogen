@@ -9,6 +9,7 @@ use super::project::{Flags, Note, Project, report};
 use super::stub::{self, MANAGED, Relation, RelationManager, Resource};
 use super::stubs::render;
 use super::{edit, make_relation_manager};
+use crate::boot::RESERVED_SLUGS;
 
 /// Create a Halogen resource for a model, or with `--all`, for every model that has none.
 #[command("make:halogen-resource")]
@@ -79,7 +80,8 @@ pub(crate) struct Options<'a> {
 }
 
 /// Writes a resource for each model of the project at `base` that has none, as [`make`] does, and
-/// says why it skipped a model it couldn't write one for.
+/// says why it skipped a model it couldn't write one for, as one whose slug the panel's own routes
+/// take, such as the notifications of `halogen:install --notifications`.
 pub(crate) fn make_all(base: &Path, options: &Options) -> Result<Vec<Note>, String> {
     let krate = Crate::read(base);
     let models: Vec<String> = krate
@@ -92,6 +94,13 @@ pub(crate) fn make_all(base: &Path, options: &Options) -> Result<Vec<Note>, Stri
     }
     let mut notes = Vec::new();
     for model in models {
+        let slug = model.studly().plural().snake().replace('_', "-");
+        if RESERVED_SLUGS.contains(&slug.as_str()) {
+            notes.push(Note::Warn(format!(
+                "No resource for {model}: its slug `{slug}` is one of the panel's own paths."
+            )));
+            continue;
+        }
         match make(base, &model, options) {
             Ok(made) => notes.extend(made),
             Err(error) => notes.push(Note::Warn(format!("No resource for {model}: {error}"))),
@@ -330,8 +339,7 @@ impl Project<'_> {
         for factory in ["User", model.as_str()].into_iter().collect::<BTreeSet<_>>() {
             if krate.find(&format!("{factory}Factory")).is_none() {
                 notes.push(Note::Warn(format!(
-                    "{file} creates a {} with `{factory}::factory()`: give {factory} a factory before you run it.",
-                    factory.snake().replace('_', " ")
+                    "{file} creates its {factory} records with `{factory}::factory()`: give {factory} a factory before you run it."
                 )));
             }
         }
@@ -569,7 +577,7 @@ mod tests {
         );
         assert!(
             notes.contains(&Note::Warn(
-                "tests/tags_resource.rs creates a tag with `Tag::factory()`: give Tag a factory before you run it."
+                "tests/tags_resource.rs creates its Tag records with `Tag::factory()`: give Tag a factory before you run it."
                     .to_owned()
             ))
         );
@@ -681,8 +689,13 @@ mod tests {
         let project = Scratch::new("all");
         project.write(
             "src/models/mod.rs",
-            "mod post;\nmod tag;\nmod user;\n\npub use post::{Post, PostFactory, Stage};\npub use tag::Tag;\npub use \
-             user::User;\n",
+            "mod database_notification;\nmod post;\nmod tag;\nmod user;\n\npub use \
+             database_notification::DatabaseNotification;\npub use post::{Post, PostFactory, Stage};\npub use \
+             tag::Tag;\npub use user::User;\n",
+        );
+        project.write(
+            "src/models/database_notification.rs",
+            "#[model]\npub struct DatabaseNotification {\n    pub id: String,\n}\n",
         );
         project.write(
             "src/models/post.rs",
@@ -724,9 +737,12 @@ mod tests {
             notes.contains(&Note::Done("Created src/admin/resources/tags.rs.".to_owned())),
             "{notes:?}"
         );
-        assert_eq!(
-            make_all(&project.0, &GENERATE).unwrap(),
-            [Note::Done("Every model has a resource already.".to_owned())]
+        let reserved = Note::Warn(
+            "No resource for DatabaseNotification: its slug `database-notifications` is one of the panel's own paths."
+                .to_owned(),
         );
+        assert!(notes.contains(&reserved), "{notes:?}");
+        assert!(!project.exists("src/admin/resources/database_notifications.rs"));
+        assert_eq!(make_all(&project.0, &GENERATE).unwrap(), [reserved]);
     }
 }
