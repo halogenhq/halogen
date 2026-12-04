@@ -21,8 +21,8 @@ use crate::policies::AdminPolicy;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
 pub fn panel() -> Panel<User> {
+    // The panel takes the magazine's name, "The Forge", from `APP_NAME`.
     Panel::new(AdminPolicy::view_panel)
-        .brand_name("The Forge")
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")

@@ -264,7 +264,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{User, UserPolicy};
 
-#[halogen::resource(model = User, policy = UserPolicy, record_title_attribute = \"name\")]
+#[halogen::resource(model = User, policy = UserPolicy, record_title_attribute = User::name)]
 impl UserResource {
     fn form(form: Form<User>) -> Form<User> {
         form.components((

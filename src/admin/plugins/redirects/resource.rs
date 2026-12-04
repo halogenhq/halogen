@@ -15,7 +15,7 @@ use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
     policy = RedirectPolicy,
     navigation_icon = Icon::ArrowRightLeft,
     navigation_group = Desk::Administration,
-    record_title_attribute = "from_path"
+    record_title_attribute = Redirect::from_path
 )]
 impl RedirectResource {
     fn form(form: Form<Redirect>) -> Form<Redirect> {
