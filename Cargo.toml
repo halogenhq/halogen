@@ -10,9 +10,16 @@ publish = false
 [lib]
 name = "app"
 
+# The engine the demo runs on. One driver serves MySQL and MariaDB, which `DATABASE_URL`'s scheme tells apart.
+[features]
+default = ["postgres"]
+postgres = ["laravel-rust/database-postgres"]
+mysql = ["laravel-rust/database-mysql"]
+sqlite = ["laravel-rust/database-sqlite"]
+
 [dependencies]
 halogen = { path = "../../crates/halogen" }
-laravel-rust = { workspace = true, features = ["database-postgres"] }
+laravel-rust.workspace = true
 mimalloc = "0.1"
 serde.workspace = true
 serde_json.workspace = true

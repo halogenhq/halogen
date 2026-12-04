@@ -63,14 +63,24 @@ The seed is deterministic: fixed rows, with dates at fixed offsets from the day 
 
 ## Running the tests
 
-The feature tests need Postgres. `DATABASE_URL` is read from the environment, and each test gets its own copy of the database:
+The demo runs on PostgreSQL, MySQL, MariaDB and SQLite. A Cargo feature picks the driver: `postgres`, the default, `mysql`, which also serves MariaDB, or `sqlite`. `DATABASE_URL` in the environment picks the database, and each test gets its own copy of it, which `refresh_database` creates on the server, so the database user needs permission to create databases:
 
 ```sh
-export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_demo
-cargo test -p halogen-demo
+# PostgreSQL
+DATABASE_URL=postgres://postgres@127.0.0.1/halogen_demo cargo test -p halogen-demo
+# MySQL
+DATABASE_URL=mysql://root@127.0.0.1/halogen_demo cargo test -p halogen-demo --no-default-features --features mysql
+# MariaDB, whose scheme tells the query builder to write MariaDB's SQL
+DATABASE_URL=mariadb://root@127.0.0.1/halogen_demo cargo test -p halogen-demo --no-default-features --features mysql
+# SQLite, an in-memory database per test
+DATABASE_URL=sqlite::memory: cargo test -p halogen-demo --no-default-features --features sqlite
 ```
 
+On SQLite each test builds its own in-memory database, because the file copies that `refresh_database` makes lock each other when tests run in parallel (upstream ask U31). The tests compare URLs on `http://localhost`, which `src/testing.rs` sets as `APP_URL` whatever the `.env` serves the demo on.
+
 ## Serving the app
+
+`.env.example` has a preset per engine, `DB_CONNECTION` and `DATABASE_URL`: keep the one for the driver the demo is built with, and pass the same feature to `cargo run`, as in `cargo run --no-default-features --features sqlite -- serve`.
 
 ```sh
 cp examples/demo/.env.example examples/demo/.env
@@ -86,19 +96,20 @@ Log in at `http://127.0.0.1:8001/admin` with one of the logins above.
 
 `e2e/` is a [Playwright](https://playwright.dev) package. Each `*.spec.ts` says at its top what it covers and what it changes, and `support.ts` holds what they share: the seeded logins, a name unique to each test for the records it creates, axe-core, which fails a page on any serious or critical WCAG 2.2 AA violation, and a check that fails a test on any console error, uncaught exception or request to a Vite dev server that the test doesn't expect.
 
-The scenarios run one at a time on a single `migrate:fresh --seed`, with no SQL file. A scenario reads the seed's records, creates what it changes under its own names and counts relative to what it read, so the set passes in any order. Playwright builds nothing: build the demo, give it an `.env` with an `APP_KEY` (see above) and point `DATABASE_URL` at a database the scenarios may wipe. The config then runs `migrate:fresh --seed` and serves the demo on port 8001, or on `E2E_PORT`, with `QUEUE_CONNECTION=sync`, `APP_URL` set to its own URL and its stderr in `SERVER_LOG`, where the `log` mailer writes the links that `auth-pages.spec.ts` follows:
+The scenarios run one at a time on a single `migrate:fresh --seed`, with no SQL file. A scenario reads the seed's records, creates what it changes under its own names and counts relative to what it read, so the set passes in any order. Playwright builds nothing: build the demo with the engine's feature, give it an `.env` with an `APP_KEY` (see above) and point `DATABASE_URL`, in the environment, at a database the scenarios may wipe; the config refuses to start the demo without one, so a run never empties the database in `.env`. The config then runs `migrate:fresh --seed` and serves the demo on port 8001, or on `E2E_PORT`, with `QUEUE_CONNECTION=sync`, `APP_URL` set to its own URL and its stderr in `SERVER_LOG`, where the `log` mailer writes the links that `auth-pages.spec.ts` follows:
 
 ```sh
-cargo build -p halogen-demo
+cargo build -p halogen-demo            # or --no-default-features --features mysql or sqlite
 cd examples/demo/e2e
 npm ci
 npx playwright install chromium
+export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_e2e
 npx playwright test                    # every scenario
 npx playwright test reactivity         # one of them
 E2E_PORT=8002 npx playwright test      # on another port
 ```
 
-`BASE_URL` points the scenarios at a demo that is already running instead, freshly seeded and with its stderr in `SERVER_LOG`. CI runs every scenario against Postgres on each change (`.github/workflows/tests.yml`), and keeps the traces of those that fail.
+`BASE_URL` points the scenarios at a demo that is already running instead, freshly seeded and with its stderr in `SERVER_LOG`. CI runs every scenario against PostgreSQL on each change (`.github/workflows/tests.yml`), and keeps the traces of those that fail. Its `databases` job runs the feature tests and a smoke of four scenarios (`posts-table`, `relation-managers`, `conflict-merge` and `dashboard`) on each engine's oldest and newest supported release.
 
 | Scenario | Covers |
 |---|---|
@@ -126,6 +137,8 @@ E2E_PORT=8002 npx playwright test      # on another port
 ## Coverage map
 
 Every row names one place and why it belongs there, and links the page of [Halogen's docs](../../crates/halogen/docs/README.md) that documents the feature. This is the living copy of the map in the P43 spec (`docs/roadmap/phases/p43-reference-demo-app.md`), updated with what was built: a change that adds, moves or removes a feature updates its row in the same commit.
+
+**Runs on:** PostgreSQL 15 to 19, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3 and SQLite, each with one command under [Running the tests](#running-the-tests) and a preset in `.env.example`; CI runs the whole feature suite and an E2E smoke on each (`databases` in `.github/workflows/tests.yml`). On SQLite, the smoke's `posts-table` waits for P45 T45.5's sort collation and `conflict-merge` for T45.4.
 
 ### Panel (`src/admin/mod.rs`)
 
@@ -415,7 +428,7 @@ Every row names one place and why it belongs there, and links the page of [Halog
 | `RecordUpdated` and `RecordCreated` from a plugin, `#[listener(at_dispatch)]` | `keep_old_post_links`: a post's new headline keeps its old link, leads earlier links straight to the new one, and frees the new one when it was the post's own. It and `reserve_old_links` refuse a headline whose link is another post's old link or an editor's redirect | The link commits or rolls back with the save, and a writer can't take over the readers of another post's old link. | [Resources](../../crates/halogen/docs/resources.md#transactions-and-write-events) |
 | `assert_plugin_conforms`, and the boot report that names the plugin | `tests/panel/plugins.rs` | `cargo test` checks the plugin against the contract before a deploy boots it. | [Plugins](../../crates/halogen/docs/plugins.md#what-the-boot-checks) |
 | Login, logout, throttle, CSRF and 419 toast, `appearance` cookie, history encryption, uploads, field and filter option endpoints, Precognition | The panel's routes | Exercised by the areas above and `tests/panel`. | [Security](../../crates/halogen/docs/security.md#panel-access) |
-| The E2E scenarios in CI | `e2e/`, on P43's seed, in the `e2e` job of `.github/workflows/tests.yml` | Every scenario above runs against Postgres with axe on each pull request. | [Contributing](../../crates/halogen/docs/contributing.md#the-reference-app) |
+| The E2E scenarios in CI | `e2e/`, on P43's seed, in the `e2e` job of `.github/workflows/tests.yml`, and a smoke in its `databases` job | Every scenario above runs against PostgreSQL with axe on each pull request, and the smoke on every engine. | [Contributing](../../crates/halogen/docs/contributing.md#the-reference-app) |
 | Generators (`halogen:install`, `make:halogen-*`) | `tests/install.rs` on the skeleton fixture; `make:halogen-exporter` and `make:halogen-importer` add to a users resource there, which compiles against the demo's `User` | They write into a fresh app, not the demo. | [Installation](../../crates/halogen/docs/installation.md#installing-the-panel) |
 | The agent skill that `halogen:install --agents` writes | Its samples, a posts resource, `Publish` and a test of both, compile as doctests of `src/docs.rs` against the newsroom's `Post`, `PostResource` and `StaffResource` | The skill teaches a coding agent the magazine's own resource, action and test, so a sample that drifts from Halogen fails `cargo test`. | [Installation](../../crates/halogen/docs/installation.md#coding-agents) |
 
