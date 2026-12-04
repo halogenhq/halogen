@@ -5,7 +5,7 @@
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P16); `F6/docs/05-panel-configuration.md:9-60`; `F6/docs/07-users/03-tenancy.md`; `F6/packages/panels/src/Panel/Concerns/HasTenancy.php`; `F6/packages/panels/src/Http/Middleware/IdentifyTenant.php`; `LR/docs/{context,routing}.md`
 
 - **Milestone:** M6
-- **Depends on:** P22 (query scope, relationship write checks), P23 (user menu, sidebar), P34 (schema pages), P27 (`unique_where`), P11 (widget cache keys), P14 (profile page). Runs after P12 and P15, whose routes it moves under the tenant (see the README's order).
+- **Depends on:** P22 (query scope, relationship write checks), P23 (user menu, sidebar), P34 (schema pages), P27 (`unique_where`), P11 (widget cache keys), P14 (profile page). Runs after P12, P15 and P51, whose routes it moves under the tenant (see the README's order).
 - **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 - **Goal:** several panels in one app, each a distinct type, and Filament-style tenancy in which a user belongs to many tenants and switches between them. Every panel query of a tenant-owned resource carries the tenant's condition in generated code, before the host's `query` hook, and a resource that hasn't declared its ownership doesn't boot, so a record of another tenant can't be read or written through the panel.
 
@@ -37,7 +37,7 @@
 - **Unique per tenant by default.** Filament's `unique` ignores tenancy unless the field uses `scopedUnique()` (`03-tenancy.md:889-904`); in a column-owned resource Halogen scopes it always, because a cross-tenant `unique` tells one tenant what another stores. A value unique across tenants uses the host's own `rule(Rule::unique(..))`.
 - **No persistent middleware flag.** Filament's `tenantMiddleware(.., isPersistent: true)` exists for Livewire's AJAX requests; every Inertia request runs the panel's whole stack.
 - **Not in P16:** billing (Filament's Spark integration), an open product decision in the v1 audit (AUTH-20). Tenant domains and pivot ownership are T16.7.
-- **Shared wiring.** T16.1 changes the signature of every handler and middleware, so P16 runs alone after the row of P12, P15, P37 and P41, and T16.1 lands before T16.2–T16.6. `panel.rs` and `routes.rs` go to one lane per wave.
+- **Shared wiring.** T16.1 changes the signature of every handler and middleware, so P16 runs alone in wave R, after P12 and P15 (wave P) and P51 (wave Q), and T16.1 lands before T16.2–T16.6. `panel.rs` and `routes.rs` go to one lane per wave.
 
 **Acceptance of the v1 audit additions**
 - A request to `anvil.example` sees only The Anvil's posts, and a pivot-owned record outside the tenant is a 404 (feature test).

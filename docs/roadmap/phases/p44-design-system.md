@@ -5,7 +5,7 @@
 - **Source:** `docs/research/v1-audit-2026-12-04.md` (section 4.3, DS-01–DS-13)
 
 - **Milestone:** M5 (T44.1–T44.2), M6 (T44.3–T44.6)
-- **Depends on:** P23 (T23.4's layout), P35; T44.3 onward on the maintainer's choice in T44.2
+- **Depends on:** nothing for T44.1–T44.2; T44.3–T44.6 on the maintainer's choice in T44.2, P23 (T23.4–T23.7) and P35
 - **Priority:** must-v1
 - **Goal:** Halogen's own look, chosen by the maintainer, as one set of tokens and components that every page, host component and plugin uses. Today the UI is stock shadcn on Base UI with hard-coded semantic colors, mixed dark surfaces and controls below WCAG 2.2's non-text contrast and target sizes. **Nothing visual is built before the maintainer chooses a direction.**
 

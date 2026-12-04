@@ -6,9 +6,9 @@
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P17); `docs/research/rust-first-differentiators-2026-12-02.md` (streamed export)
 
 - **Milestone:** M4; the v1 audit additions (T17.5–T17.8) in M6
-- **Depends on:** P22 and P24 for T17.1; P13, P30 and P8 for T17.2–T17.4
+- **Depends on:** P22 and P24 for T17.1; P13, P30 and P8 for T17.2–T17.4; P8 T8.7 (built-in resource actions) for T17.5; P46 T46.3 (`halogen:prune`) for T17.8
 - **Priority:** must-v1
-- **Goal:** export that works on a fresh install and imports that can't bypass policies (D27). CSV export streams a page at a time through `Download::try_stream`, with no worker, batch table or notification; Filament needs all three before export works (`F6/packages/actions/docs/12-export.md:7-10`). Queued XLSX export and imports run over queue batches. Durable, resumable imports come in 1.x (P39 T39.2).
+- **Goal:** export that works on a fresh install and imports that can't bypass policies (D27). CSV export streams a page at a time through `Download::try_stream`, with no worker, batch table or notification; Filament needs all three before export works (`F6/packages/actions/docs/12-export.md:7-10`). Queued XLSX export and imports run over queue batches. Durable, resumable imports come with P39 T39.2, now in v1.
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
