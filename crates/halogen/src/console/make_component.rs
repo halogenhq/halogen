@@ -4,7 +4,7 @@ use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::edit;
-use super::make_resource::{Note, Project, rustfmt};
+use super::project::{Flags, Note, Project, report};
 
 /// The host's asset module, which registers its components and pages, and which the panel loads
 /// through `Panel::asset_module` once it is built.
@@ -21,9 +21,7 @@ pub async fn make_component(
     /// Make an entry rather than a form field.
     #[arg(long)]
     entry: bool,
-    /// Overwrite the component if it exists.
-    #[arg(long)]
-    force: bool,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
@@ -32,22 +30,12 @@ pub async fn make_component(
         (_, true) => Kind::Entry,
         _ => Kind::Field,
     };
-    match make(&base, &name, kind, force) {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    }
+    report(
+        console,
+        flags
+            .without_model("make:halogen-component")
+            .and_then(|()| make(&base, &name, kind, flags.force)),
+    )
 }
 
 /// What a custom component is in the panel.
@@ -84,7 +72,6 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<V
 
     let mut notes = Vec::new();
     project.write(&file, &rust(&studly, &kebab, kind))?;
-    rustfmt(&project.path(&file));
     notes.push(Note::Done(format!("Created {file}.")));
     let components = "src/admin/components/mod.rs";
     let source = project.read(components).unwrap_or_default();

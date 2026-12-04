@@ -1,22 +1,20 @@
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::Path;
 
 use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::edit;
 use super::model::{Kind, Model};
+use super::project::{Flags, Note, Project, report};
 use super::stub::{self, MANAGED, Relation, Resource};
 
 /// Create a Halogen resource for a model.
 #[command("make:halogen-resource")]
 pub async fn make_resource(
-    /// The model, such as `Post`. Without it, the command asks for one.
-    model: Option<String>,
-    /// Choose the form fields and table columns from the model's fields.
-    #[arg(short = 'G', long)]
-    generate: bool,
+    /// The model, such as `Post`. Without it or `--model`, the command asks for one.
+    #[arg(value_name = "MODEL")]
+    name: Option<String>,
     /// The model's column that labels its records, such as `title`. Without it, a text column such as
     /// `name` or `title` does.
     #[arg(long, value_name = "COLUMN")]
@@ -24,15 +22,13 @@ pub async fn make_resource(
     /// Authorize the View page with the policy's own `view` method, rather than with `update`.
     #[arg(long)]
     view: bool,
-    /// Overwrite the resource if it exists.
-    #[arg(short = 'F', long)]
-    force: bool,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let base = laravel::config().app.base_path.clone();
-    let model = match model {
-        Some(model) => model,
-        None => {
+    let model = match flags.model_or(name.as_deref()) {
+        Ok(Some(model)) => model,
+        Ok(None) => {
             console
                 .ask("Which model is the resource for?")
                 .placeholder("Post")
@@ -40,29 +36,15 @@ pub async fn make_resource(
                 .required(true)
                 .await?
         }
+        Err(error) => return Ok(report(console, Err(error))),
     };
     let options = Options {
-        generate,
+        generate: flags.generate,
         record_title_attribute: record_title_attribute.as_deref(),
         view,
-        force,
+        force: flags.force,
     };
-    Ok(match make(&base, &model, &options) {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    })
+    Ok(report(console, make(&base, &model, &options)))
 }
 
 /// How `make:halogen-resource` writes the resource.
@@ -94,14 +76,6 @@ fn models(base: &Path) -> Vec<String> {
     models
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Note {
-    Done(String),
-    Warn(String),
-    /// Code that the command couldn't add itself, for the user to paste.
-    Snippet(String, String),
-}
-
 /// Writes `src/admin/resources/<plural>.rs` for `model` under the project at `base`, and registers it.
 pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<Note>, String> {
     let Options {
@@ -125,9 +99,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         return Err(format!("{name} has no `{title}` column to label its records."));
     }
     let resource_file = format!("src/admin/resources/{module}.rs");
-    if project.path(&resource_file).exists() && !force {
-        return Err(format!("{resource_file} already exists. Pass --force to overwrite it."));
-    }
+    project.refuse_existing(&resource_file, force)?;
 
     let mut notes = Vec::new();
     project.ensure_columns(&model_file, &source, &parsed, &mut notes)?;
@@ -147,7 +119,6 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     }
     .render();
     project.write(&resource_file, &code)?;
-    rustfmt(&project.path(&resource_file));
     notes.push(Note::Done(format!("Created {resource_file}.")));
     if generate {
         for field in skipped(&parsed, &relations) {
@@ -160,27 +131,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     Ok(notes)
 }
 
-pub(super) struct Project<'a> {
-    pub(super) base: &'a Path,
-}
-
 impl Project<'_> {
-    pub(super) fn path(&self, file: &str) -> PathBuf {
-        self.base.join(file)
-    }
-
-    pub(super) fn read(&self, file: &str) -> Result<String, String> {
-        fs::read_to_string(self.path(file)).map_err(|error| format!("Can't read {file}: {error}"))
-    }
-
-    pub(super) fn write(&self, file: &str, contents: &str) -> Result<(), String> {
-        let path = self.path(file);
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir).map_err(|error| format!("Can't create {}: {error}", dir.display()))?;
-        }
-        fs::write(&path, contents).map_err(|error| format!("Can't write {file}: {error}"))
-    }
-
     /// Adds `halogen::columns!(Model);` after the model, which the typed columns of the resource need.
     pub(super) fn ensure_columns(
         &self,
@@ -346,18 +297,10 @@ fn skipped<'a>(model: &'a Model, relations: &[Relation]) -> Vec<&'a str> {
         .collect()
 }
 
-/// Formats a generated file with the project's rustfmt settings, when rustfmt is installed.
-pub(super) fn rustfmt(path: &Path) {
-    let _ = Command::new("rustfmt")
-        .args(["--edition", "2024"])
-        .arg(path)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-}
-
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
     /// A scratch project with the demo's layout.

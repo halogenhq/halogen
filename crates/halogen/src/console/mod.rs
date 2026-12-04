@@ -13,6 +13,7 @@ mod make_relation_manager;
 mod make_resource;
 mod make_widget;
 mod model;
+mod project;
 mod prune;
 mod stub;
 

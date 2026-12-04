@@ -3,9 +3,9 @@ use std::path::Path;
 use laravel::console::{Console, command};
 
 use super::edit;
-use super::make_exporter::{Target, named_at, report};
-use super::make_resource::Note;
+use super::make_exporter::{Target, named_at};
 use super::model::Kind;
+use super::project::{Flags, Note, report};
 use super::stub::{self, ImportedColumn, MANAGED};
 
 /// Let a model's resource import records from a CSV file, written through its form over a queue
@@ -13,14 +13,23 @@ use super::stub::{self, ImportedColumn, MANAGED};
 #[command("make:halogen-importer")]
 pub async fn make_importer(
     /// The model whose resource imports, such as `Post`.
-    model: String,
-    /// Replace the resource's `fn import` if it has one.
-    #[arg(short = 'F', long)]
-    force: bool,
+    #[arg(value_name = "MODEL")]
+    name: Option<String>,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    report(console, make(&base, &model, force))
+    let made = match flags.generate {
+        true => Err(
+            "An import writes each row through the resource's form, so its columns are the form's: \
+                     `make:halogen-importer` takes no --generate."
+                .to_owned(),
+        ),
+        false => flags
+            .model_required(name.as_deref())
+            .and_then(|model| make(&base, &model, flags.force)),
+    };
+    report(console, made)
 }
 
 /// Adds `fn import` to `model`'s resource under the project at `base`, with a column for each of

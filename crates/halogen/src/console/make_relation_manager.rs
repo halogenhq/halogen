@@ -4,42 +4,28 @@ use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::edit;
-use super::make_resource::{Note, Project, rustfmt};
 use super::model::Model;
+use super::project::{Flags, Note, Project, report};
 use super::stub::RelationManager;
 
 /// Create a relation manager of a model's relation, under its resource's edit page.
 #[command("make:halogen-relation-manager")]
 pub async fn make_relation_manager(
-    /// The model that owns the relation, such as `User`.
-    model: String,
+    /// The model that owns the relation, such as `User`, which `--model` may name instead.
+    #[arg(value_name = "MODEL")]
+    owner: String,
     /// The relation, such as `posts`.
     relation: String,
-    /// Choose the form fields and table columns from the related model's fields.
-    #[arg(long)]
-    generate: bool,
-    /// Overwrite the relation manager if it exists.
-    #[arg(long)]
-    force: bool,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    match make(&base, &model, &relation, generate, force) {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    }
+    report(
+        console,
+        flags
+            .model_required(Some(&owner))
+            .and_then(|owner| make(&base, &owner, &relation, flags.generate, flags.force)),
+    )
 }
 
 /// The relations a manager manages: through a foreign key on the related records, or a join table.
@@ -74,9 +60,7 @@ pub(crate) fn make(base: &Path, model: &str, relation: &str, generate: bool, for
 
     let manager = RelationManager::name(&relation);
     let file = format!("src/admin/relation_managers/{relation}.rs");
-    if project.path(&file).exists() && !force {
-        return Err(format!("{file} already exists. Pass --force to overwrite it."));
-    }
+    project.refuse_existing(&file, force)?;
     let related_file = format!("src/models/{}.rs", related_name.snake());
     let related_source = project.read(&related_file)?;
     let related = Model::parse(&related_source, &related_name).map_err(|error| format!("{related_file}: {error}"))?;
@@ -106,7 +90,6 @@ pub(crate) fn make(base: &Path, model: &str, relation: &str, generate: bool, for
     }
     .render();
     project.write(&file, &code)?;
-    rustfmt(&project.path(&file));
     notes.push(Note::Done(format!("Created {file}.")));
     register(&project, &owner, &relation, &manager, &mut notes)?;
     Ok(notes)
@@ -152,7 +135,6 @@ fn register(
     match add_manager(&source, &resource, manager) {
         Some(edited) => {
             project.write(&file, &edited)?;
-            rustfmt(&project.path(&file));
             notes.push(Note::Done(format!("Added {manager} to {resource} in {file}.")));
         }
         None => snippet(notes),

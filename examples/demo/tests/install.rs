@@ -37,8 +37,10 @@ mod admin {
 }
 
 /// The files of a new application that the installer reads or edits, with `HalogenServiceProvider`
-/// added to `src/app.rs` as the README says.
-const SKELETON: [(&str, &str); 5] = [
+/// added to `src/app.rs` as the README says, and the rustfmt settings that the code it writes follows:
+/// this repository's, which formats the fixtures that compile here.
+const SKELETON: [(&str, &str); 6] = [
+    ("rustfmt.toml", "max_width = 120\n"),
     ("src/app.rs", include_str!("fixtures/skeleton/src/app.rs")),
     (
         "src/console/mod.rs",

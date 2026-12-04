@@ -5,7 +5,7 @@ use laravel::str::Str;
 
 use super::edit;
 use super::make_component::{EXTENSIONS, register_in_extensions};
-use super::make_resource::{Note, Project, rustfmt};
+use super::project::{Flags, Note, Project, report};
 
 /// What `make:halogen-page` writes.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -29,9 +29,7 @@ pub async fn make_page(
     /// Make the page the user's profile, which edits their name and email and leads the user menu.
     #[arg(long)]
     profile: bool,
-    /// Overwrite the page if it exists.
-    #[arg(long)]
-    force: bool,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
@@ -40,22 +38,10 @@ pub async fn make_page(
         (_, true) => Kind::Profile,
         _ => Kind::Schema,
     };
-    match make(&base, &name, kind, force) {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    }
+    let made = flags
+        .without_model("make:halogen-page")
+        .and_then(|()| make(&base, &name, kind, flags.force));
+    report(console, made)
 }
 
 /// Writes `src/admin/pages/<name>.rs` under the project at `base`, with its React component for a
@@ -84,7 +70,6 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<V
         Kind::Profile => profile_page(&page),
     };
     project.write(&file, &code)?;
-    rustfmt(&project.path(&file));
     notes.push(Note::Done(format!("Created {file}.")));
 
     let pages = "src/admin/pages/mod.rs";

@@ -4,8 +4,8 @@ use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::edit;
-use super::make_resource::{Note, Project, rustfmt};
 use super::model::{Kind, Model};
+use super::project::{Flags, Note, Project, report};
 use super::stub;
 
 /// Let a model's resource export its list: a CSV file of the records that its search, filters and
@@ -13,41 +13,20 @@ use super::stub;
 #[command("make:halogen-exporter")]
 pub async fn make_exporter(
     /// The model whose resource exports, such as `Post`.
-    model: String,
-    /// Also export the model's columns that the table doesn't show.
-    #[arg(short = 'G', long)]
-    generate: bool,
+    #[arg(value_name = "MODEL")]
+    name: Option<String>,
     /// Write an Excel workbook, which the queue writes and a database notification links to, rather
     /// than a CSV file streamed as it is written.
     #[arg(long)]
     xlsx: bool,
-    /// Replace the resource's `fn export` if it has one.
-    #[arg(short = 'F', long)]
-    force: bool,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    report(console, make(&base, &model, generate, xlsx, force))
-}
-
-/// Prints a generator's notes, or its error, and returns its exit code.
-pub(super) fn report(console: &mut Console, made: Result<Vec<Note>, String>) -> u8 {
-    match made {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    }
+    let made = flags
+        .model_required(name.as_deref())
+        .and_then(|model| make(&base, &model, flags.generate, xlsx, flags.force));
+    report(console, made)
 }
 
 /// Adds `fn export` to `model`'s resource under the project at `base`.
@@ -151,9 +130,7 @@ impl Target {
         for (module, items) in imports {
             edited = edit::add_uses(&edited, module, items);
         }
-        let project = Project { base };
-        project.write(file, &edited)?;
-        rustfmt(&project.path(file));
+        Project { base }.write(file, &edited)?;
         Ok(vec![Note::Done(format!(
             "Added `fn {method}` to {resource} in {file}."
         ))])

@@ -6,8 +6,8 @@ use laravel::time::Timestamp;
 use syn::{Fields, Item, Type};
 
 use super::edit;
-use super::make_resource::{Note, rustfmt};
 use super::model::{Kind, Model};
+use super::project::{Note, Project, report};
 use super::stub::MANAGED;
 
 const PANEL: &str = "src/admin/mod.rs";
@@ -72,22 +72,7 @@ pub async fn install(
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    match scaffold(&base, Options { notifications, agents }) {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    }
+    report(console, scaffold(&base, Options { notifications, agents }))
 }
 
 /// What `halogen:install` writes besides the panel.
@@ -110,11 +95,11 @@ pub(crate) fn scaffold(base: &Path, options: Options) -> Result<Vec<Note>, Strin
         .as_deref()
         .and_then(|source| Model::parse(source, "User").ok())
         .is_some_and(|user| user.fields.iter().any(|f| f.name == "email_verified_at"));
-    project.policy(verified, &mut notes)?;
+    project.admin_policy(verified, &mut notes)?;
     project.panel(&mut notes)?;
     project.panel_test(&mut notes)?;
     project.declare_modules(&mut notes)?;
-    project.register(&mut notes)?;
+    project.register_panel(&mut notes)?;
     project.user_command(user.as_deref(), &mut notes)?;
     if options.notifications {
         project.notifications(user.as_deref(), &mut notes)?;
@@ -134,29 +119,9 @@ pub(crate) fn scaffold(base: &Path, options: Options) -> Result<Vec<Note>, Strin
     Ok(notes)
 }
 
-struct Project<'a> {
-    base: &'a Path,
-}
-
 impl Project<'_> {
-    fn exists(&self, file: &str) -> bool {
-        self.base.join(file).exists()
-    }
-
-    fn read(&self, file: &str) -> Result<String, String> {
-        fs::read_to_string(self.base.join(file)).map_err(|error| format!("Can't read {file}: {error}"))
-    }
-
-    fn write(&self, file: &str, contents: &str) -> Result<(), String> {
-        let path = self.base.join(file);
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir).map_err(|error| format!("Can't create {}: {error}", dir.display()))?;
-        }
-        fs::write(&path, contents).map_err(|error| format!("Can't write {file}: {error}"))
-    }
-
     /// Writes `src/policies/admin.rs` and exports `AdminPolicy` from `crate::policies`.
-    fn policy(&self, verified: bool, notes: &mut Vec<Note>) -> Result<(), String> {
+    fn admin_policy(&self, verified: bool, notes: &mut Vec<Note>) -> Result<(), String> {
         let code = admin_policy(verified);
         match self.read(POLICY) {
             Ok(source) if edit::declares_struct(&source, "AdminPolicy") => {}
@@ -351,7 +316,6 @@ impl Project<'_> {
         match console {
             Some(console) if unset.is_empty() => {
                 self.write(USER_COMMAND, &code)?;
-                rustfmt(&self.base.join(USER_COMMAND));
                 self.write(CONSOLE, &console)?;
                 notes.push(Note::Done(format!(
                     "Created {USER_COMMAND}: `make:halogen-user` creates a user who logs in to the panel."
@@ -378,7 +342,7 @@ impl Project<'_> {
     }
 
     /// Adds the panel to the application's providers in `src/app.rs`.
-    fn register(&self, notes: &mut Vec<Note>) -> Result<(), String> {
+    fn register_panel(&self, notes: &mut Vec<Note>) -> Result<(), String> {
         let source = self.read(APP).unwrap_or_default();
         match add_provider(&source) {
             Some(edited) if edited == source => {}
@@ -842,6 +806,8 @@ pub struct User {
             let dir = std::env::temp_dir().join(format!("halogen-install-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             let scratch = Self(dir);
+            // The settings of this repository, which the demo's files that the installer writes follow.
+            scratch.write("rustfmt.toml", "max_width = 120\n");
             scratch.write("src/app.rs", APP_RS);
             scratch.write("src/lib.rs", LIB_RS);
             scratch.write("src/models/user.rs", USER_RS);

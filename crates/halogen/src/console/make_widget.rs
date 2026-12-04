@@ -4,7 +4,7 @@ use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::edit;
-use super::make_resource::{Note, Project, rustfmt};
+use super::project::{Flags, Note, Project, report};
 
 /// Create a widget for the dashboard or a resource's page: a stats overview, a chart, or a table of
 /// a resource's records.
@@ -24,29 +24,15 @@ pub async fn make_widget(
     /// The resource of a table widget, such as `PostResource`.
     #[arg(long)]
     resource: Option<String>,
-    /// Overwrite the widget if it exists.
-    #[arg(long)]
-    force: bool,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    let made = kind(stats, chart, table, resource.as_deref()).and_then(|kind| make(&base, &name, kind, force));
-    match made {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    }
+    let made = flags
+        .without_model("make:halogen-widget")
+        .and_then(|()| kind(stats, chart, table, resource.as_deref()))
+        .and_then(|kind| make(&base, &name, kind, flags.force));
+    report(console, made)
 }
 
 /// What a widget shows.
@@ -76,9 +62,7 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind<'_>, force: bool) -> Resu
     let snake = widget.snake();
     let project = Project { base };
     let file = format!("src/admin/widgets/{snake}.rs");
-    if project.path(&file).exists() && !force {
-        return Err(format!("{file} already exists. Pass --force to overwrite it."));
-    }
+    project.refuse_existing(&file, force)?;
 
     let code = match kind {
         Kind::Stats => stats(&widget),
@@ -86,7 +70,6 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind<'_>, force: bool) -> Resu
         Kind::Table(resource) => table(&widget, &resource.studly()),
     };
     project.write(&file, &code)?;
-    rustfmt(&project.path(&file));
     let mut notes = vec![Note::Done(format!("Created {file}."))];
 
     let widgets = "src/admin/widgets/mod.rs";
