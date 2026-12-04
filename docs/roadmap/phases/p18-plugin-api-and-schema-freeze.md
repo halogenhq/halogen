@@ -50,6 +50,7 @@
   - `halogen-schema`'s `corpus.rs` also checks that the current corpus deserializes into the schema types and covers every `BuiltinComponent`, `BuiltinColumn` and `BuiltinActionName`. The 64 proptest cases come from a seeded runner, and the TypeScript evaluator agrees with all of them.
   - The corpus found a list cell with an empty list rendering an empty row link (axe `link-name`): a cell now shows an empty list as missing.
   - Widgets, which the Dashboard page renders, and host components, which an asset module registers, are outside the corpus.
+- **T18.3 as built:** `UPGRADE.md` follows laravel-rust's own upgrade guide, and `AGENTS.md` lists `UPGRADE` among the uppercase file names. The freeze is documented on `halogen_schema` and in `docs/version-support-policy.md`; before 1.0 a change to the v1 corpus updates its checksums in the same change, for review.
 
 **Acceptance**
 - The demo's Redirects plugin, which keeps the old URLs of posts whose slug changed, adds a `Redirect` resource, a page, a navigation item in Administration and a render hook, and passes `assert_plugin_conforms`.
