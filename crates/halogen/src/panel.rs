@@ -626,9 +626,8 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     }
 }
 
-/// Registers Halogen's commands, `halogen:install`, `make:halogen-resource`,
-/// `make:halogen-relation-manager`, `make:halogen-page` and `make:halogen-component`, without a panel. Add it to a new application's providers to
-/// run `halogen:install`, which scaffolds the panel. The panel registers the same commands, so this
+/// Registers Halogen's commands, `halogen:install` and the `make:halogen-*` generators, without a
+/// panel. Add it to a new application's providers to run `halogen:install`, which scaffolds the panel. The panel registers the same commands, so this
 /// provider is optional once the panel is registered.
 pub struct HalogenServiceProvider;
 

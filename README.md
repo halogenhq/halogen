@@ -45,7 +45,7 @@ pub fn configure() -> ApplicationBuilder {
 }
 ```
 
-`HalogenServiceProvider` registers `halogen:install`, `make:halogen-resource` and `make:halogen-relation-manager`, and nothing else. Now install the panel:
+`HalogenServiceProvider` registers `halogen:install` and the `make:halogen-*` generators, and nothing else. Now install the panel:
 
 ```shell
 laravel halogen:install
