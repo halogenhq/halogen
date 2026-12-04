@@ -1,6 +1,6 @@
 # P18: Plugin API and schema v1 freeze
 
-- **Status:** review
+- **Status:** done
 - **Effort:** about 7 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P18); `docs/research/rust-first-differentiators-2026-12-02.md` (typed plugins, corpus, frozen contract)
 
