@@ -1,7 +1,8 @@
-//! Logging in to the panel: the password check, the intended page, and the throttle.
+//! Logging in to the panel: the password check, the intended page, the throttle, and the staff
+//! member that `make:halogen-user` creates.
 
 use app::admin::resources::StaffResource;
-use app::models::Role;
+use app::models::{Role, User};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
@@ -57,5 +58,46 @@ async fn logins_are_throttled(app: Application) -> laravel::Result<()> {
         .json(json!({ "email": editor.email, "password": "password" }))
         .await
         .assert_status(429);
+    Ok(())
+}
+
+#[laravel::test]
+async fn make_halogen_user_creates_a_staff_member_who_logs_in(app: Application) -> laravel::Result<()> {
+    app.command_args([
+        "make:halogen-user",
+        "--name=Linh Tran",
+        "--email=linh@theforge.example",
+        "--password=a long secret",
+        "--role=editor",
+        "--verified",
+    ])
+    .await
+    .assert_successful()
+    .assert_error_output_contains("Created linh@theforge.example.");
+    let login = app
+        .post("/admin/login")
+        .json(json!({ "email": "linh@theforge.example", "password": "a long secret" }))
+        .await;
+    login.assert_redirect_to("/admin");
+    app.get("/admin").with_cookies_from(&login).await.assert_ok();
+
+    // It asks for what it isn't given, the password without showing it, and refuses a taken address.
+    app.command("make:halogen-user --verified")
+        .expects_question("Name", "Minh Pham")
+        .expects_question("Email address", "minh@theforge.example")
+        .expects_password("Password", "another secret")
+        .expects_choice("Role", Role::Moderator)
+        .await
+        .assert_successful();
+    let minh = User::query()
+        .filter(User::email.eq("minh@theforge.example"))
+        .first_or_fail()
+        .await?;
+    assert_eq!((minh.name.as_str(), minh.role), ("Minh Pham", Role::Moderator));
+    assert!(minh.email_verified_at.is_some());
+    app.command("make:halogen-user --name=Linh --email=linh@theforge.example --password=x --role=viewer")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("already exists");
     Ok(())
 }

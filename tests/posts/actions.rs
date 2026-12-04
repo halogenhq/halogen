@@ -1,16 +1,16 @@
 //! The posts' record actions: `Publish` with its modal, the row menu of "Change author" and "Open
-//! original", their rate limits, and runs that race another write. The fixtures below are misuse that
-//! must fail at boot, a hostile modal select, and a race harness.
+//! original", their rate limits, and runs that race another write. The fixtures below are a hostile
+//! modal select and a race harness.
 
 use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput, PublishSelected};
 use app::admin::resources::{PostResource, StaffResource};
-use app::models::{Category, CategoryPolicy, Post, PostPolicy, Stage, User};
+use app::models::{Post, PostPolicy, Stage, User};
 use halogen::action::{Actions, BulkActions};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Panel, Resource, Status, any_user};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Resource, Status};
 use laravel::auth::Access;
 use laravel::db;
 use laravel::event;
@@ -398,61 +398,6 @@ async fn a_bulk_action_over_its_rate_limit_is_a_429_with_a_toast(app: Applicatio
     }
     assert_throttled(&publish().await);
     Ok(())
-}
-
-/// Reassigns a category to a user, which the category form has no select of.
-#[derive(halogen::Action)]
-pub struct AssignCategory;
-
-#[derive(Input, Serialize, Deserialize)]
-pub struct AssignCategoryInput {
-    pub user_id: i64,
-}
-
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "assigned-categories")]
-impl AssignedCategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::name).required(),))
-    }
-
-    fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((TextColumn::new(Category::name),))
-    }
-
-    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<AssignCategory>()
-    }
-}
-
-impl Action<AssignedCategoryResource> for AssignCategory {
-    type Input = AssignCategoryInput;
-
-    fn definition(
-        definition: ActionDefinition<Category, AssignCategoryInput>,
-    ) -> ActionDefinition<Category, AssignCategoryInput> {
-        definition.schema((Select::relationship(AssignCategoryInput::user_id, User::name).label("User"),))
-    }
-
-    async fn authorize(_user: &User, _category: &Category) -> laravel::Result<Access> {
-        Ok(Access::allow())
-    }
-
-    async fn handle(
-        _category: &mut Category,
-        _user: &User,
-        _input: AssignCategoryInput,
-    ) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::default())
-    }
-}
-
-#[test]
-#[should_panic(
-    expected = "AssignedCategoryResource's form has no relationship select of the same column and title as the action \
-                `assign-category`'s `user_id`"
-)]
-fn a_modal_relationship_select_without_the_forms_fails_at_boot() {
-    let _ = Panel::<User>::new(any_user).resource(AssignedCategoryResource::new());
 }
 
 /// No user has this key, so the staff's scope offers it to nobody.

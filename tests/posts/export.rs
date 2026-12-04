@@ -1,0 +1,268 @@
+//! The posts' CSV export: the list as the editors plan with it and the syndication partners read it,
+//! streamed during the request, in the list's scope, search, filters and sort, and over a queue batch
+//! once the list is above the row cap.
+
+use app::admin::resources::PostResource;
+use app::models::{Post, Role, Stage, User};
+use halogen::testing::prelude::*;
+use halogen::{Panel, any_user};
+use laravel::model::create;
+use laravel::queue;
+use laravel::testing::prelude::*;
+
+use crate::support::{draft, pending_comment, staff};
+
+/// The rows of a CSV file, each a list of its cells, after the byte order mark.
+fn rows(csv: &str) -> Vec<Vec<String>> {
+    let csv = csv
+        .strip_prefix('\u{feff}')
+        .expect("the file starts with a byte order mark");
+    let (mut rows, mut row, mut cell) = (Vec::new(), Vec::new(), String::new());
+    let (mut quoted, mut chars) = (false, csv.chars().peekable());
+    while let Some(char) = chars.next() {
+        match char {
+            '"' if quoted && chars.peek() == Some(&'"') => {
+                cell.push('"');
+                chars.next();
+            }
+            '"' => quoted = !quoted,
+            ',' if !quoted => row.push(std::mem::take(&mut cell)),
+            '\r' if !quoted && chars.peek() == Some(&'\n') => {
+                chars.next();
+                row.push(std::mem::take(&mut cell));
+                rows.push(std::mem::take(&mut row));
+            }
+            char => cell.push(char),
+        }
+    }
+    rows
+}
+
+/// The cells of the column headed `header`, row after row.
+fn column(rows: &[Vec<String>], header: &str) -> Vec<String> {
+    let index = rows[0]
+        .iter()
+        .position(|cell| cell == header)
+        .unwrap_or_else(|| panic!("the file has no {header:?} column: {:?}", rows[0]));
+    rows[1..].iter().map(|row| row[index].clone()).collect()
+}
+
+/// `count` drafts by `writer`, inserted at once, without the hooks that would derive their slugs.
+async fn many_posts(writer: &User, count: usize) -> laravel::Result<u64> {
+    Post::factory()
+        .for_(Post::user, writer)
+        .count(count)
+        .sequence(|post, _, index| post.slug(format!("draft-{index}")))
+        .insert()
+        .await
+}
+
+#[laravel::test]
+async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
+    app: Application,
+) -> laravel::Result<()> {
+    let ann = staff(Role::Author).await?;
+    let bob = staff(Role::Author).await?;
+    many_posts(&ann, 9_998).await?;
+    let notes = create!(Post::factory().published() { user: &ann, title: "Zyzzyva release notes" }).await?;
+    let pitch = draft(&ann, "Zyzzyva pitch").await?;
+    draft(&bob, "Zyzzyva elsewhere").await?;
+    let queue = queue::fake();
+
+    // An author's export holds their own posts alone, as their list does: the resource's query scope.
+    let export = app.get("/admin/posts/export").acting_as(&ann).await;
+    export
+        .assert_ok()
+        .assert_download("posts.csv")
+        .assert_header("content-type", "text/csv; charset=utf-8");
+    let all = rows(&export.text());
+    assert_eq!(all.len(), 1 + 10_000);
+    assert!(!column(&all, "Title").contains(&"Zyzzyva elsewhere".to_owned()));
+    let ids = column(&all, "ID");
+    assert!(
+        ids.is_sorted_by_key(|id| id.parse::<i64>().unwrap()),
+        "the list's order, by key"
+    );
+
+    // The list's search, and its filters with it.
+    let searched = rows(
+        &app.get("/admin/posts/export?search=zyzzyva")
+            .acting_as(&ann)
+            .await
+            .assert_ok()
+            .text(),
+    );
+    assert_eq!(column(&searched, "ID"), [notes.id.to_string(), pitch.id.to_string()]);
+    let published = app
+        .get("/admin/posts/export?search=zyzzyva&filter[published]=1")
+        .acting_as(&ann)
+        .await
+        .assert_ok()
+        .text();
+    assert_eq!(column(&rows(&published), "Title"), ["Zyzzyva release notes"]);
+
+    // The rows were read and sent during the request: nothing waits on a queue worker.
+    queue.assert_nothing_pushed();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let admin = staff(Role::Admin).await?;
+    let writer = create!(User::factory().author() { name: "Ann Writer" }).await?;
+    let syndicated = create!(Post::factory() {
+        user: &writer,
+        title: "Rust, again",
+        stage: Stage::InReview,
+        reading_time: Some(12),
+        fee: Some(1_500_000),
+        canonical_url: Some("https://elsewhere.example/rust".to_owned()),
+    })
+    .await?;
+    pending_comment(&syndicated).await?;
+    pending_comment(&syndicated).await?;
+
+    let editors = rows(
+        &app.get("/admin/posts/export")
+            .acting_as(&editor)
+            .await
+            .assert_ok()
+            .text(),
+    );
+    assert_eq!(
+        editors[0],
+        [
+            "ID",
+            "Title",
+            "Slug",
+            "Stage",
+            "Author",
+            "Category",
+            "Published",
+            "Published at",
+            "Expires on",
+            "Reading time",
+            "Comments",
+            "Created",
+            "Original URL",
+        ]
+    );
+    let row = &editors[1];
+    assert_eq!(
+        row[..7],
+        [
+            &syndicated.id.to_string(),
+            "Rust, again",
+            "rust-again",
+            "In review",
+            "Ann Writer",
+            "",
+            "false"
+        ]
+    );
+    assert_eq!(row[9..11], ["12 min", "2"]);
+    assert_eq!(row[12], "https://elsewhere.example/rust");
+
+    // Only admins see pay, in the list and in its export. The amount stays a number, and the header
+    // names its currency.
+    let admins = rows(
+        &app.get("/admin/posts/export")
+            .acting_as(&admin)
+            .await
+            .assert_ok()
+            .text(),
+    );
+    assert_eq!(column(&admins, "Fee (VND)"), ["1500000"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_cell_that_a_spreadsheet_would_run_is_escaped(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    create!(Post::factory() { user: &editor, title: "=HYPERLINK(\"https://evil.example\",\"Open\")" }).await?;
+    create!(Post::factory() { user: &editor, title: "-5" }).await?;
+
+    let export = rows(
+        &app.get("/admin/posts/export")
+            .acting_as(&editor)
+            .await
+            .assert_ok()
+            .text(),
+    );
+    assert_eq!(
+        column(&export, "Title"),
+        ["'=HYPERLINK(\"https://evil.example\",\"Open\")", "-5"]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let ann = staff(Role::Author).await?;
+    many_posts(&ann, 50_001).await?;
+    let queue = queue::fake();
+
+    app.get("/admin/posts/export?sort=-id")
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/posts?sort=-id");
+    app.get("/admin/posts/export")
+        .acting_as(&editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Index")
+        .flash("toast.title", "Export started")
+        .flash("toast.status", "info");
+    // A job for each 500 posts.
+    queue.assert_export_queued::<PostResource, _>(101);
+    Ok(())
+}
+
+#[laravel::test]
+async fn without_database_notifications_a_list_above_the_row_cap_opens_again_with_a_toast(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let ann = staff(Role::Author).await?;
+    many_posts(&ann, 50_001).await?;
+    app.swap(Panel::new(any_user).resource(PostResource::new()));
+    let queue = queue::fake();
+
+    app.get("/admin/posts/export")
+        .acting_as(&editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Index")
+        .flash("toast.title", "Too many rows to export")
+        .flash(
+            "toast.body",
+            "The list has 50001 rows, and an export holds at most 50000. Narrow it with the search or the filters.",
+        )
+        .flash("toast.status", "danger");
+    queue.assert_nothing_batched();
+    Ok(())
+}
+
+/// The panel's access rule after an admin revokes a staff member's access, while their export is
+/// on its way: the request passed the panel's check, and the export checks it again.
+fn revoked(_: &User) -> bool {
+    false
+}
+
+#[laravel::test]
+async fn a_staff_member_who_loses_panel_access_gets_403_before_any_byte(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    draft(&editor, "Unsent").await?;
+    app.swap(Panel::new(revoked).resource(PostResource::new()));
+
+    let export = app.get("/admin/posts/export").acting_as(&editor).await;
+    export.assert_forbidden().assert_header_missing("content-disposition");
+    assert!(!export.text().contains("Unsent"));
+    Ok(())
+}
