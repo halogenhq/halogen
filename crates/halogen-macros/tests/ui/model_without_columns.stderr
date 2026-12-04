@@ -1,0 +1,60 @@
+error[E0277]: `Note` has no `halogen::columns!` line, so Halogen's builders can't reach its columns
+  --> tests/ui/model_without_columns.rs:40:29
+   |
+40 | #[halogen::resource(model = Note, policy = NotePolicy, user = User)]
+   |                             ^^^^ this model needs `halogen::columns!(Note);`
+   |
+help: the trait `HasKey` is not implemented for `Note`
+  --> tests/ui/model_without_columns.rs:12:1
+   |
+12 | pub struct Note {
+   | ^^^^^^^^^^^^^^^
+   = note: a model's columns and relations reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+help: the following other types implement trait `HasKey`
+  --> tests/ui/support/mod.rs
+   |
+   | halogen::columns!(User, Post, Category);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `Post`
+   | `support::Category`
+   | `support::User`
+note: required by a bound in `has_columns`
+  --> tests/ui/model_without_columns.rs:40:29
+   |
+40 | #[halogen::resource(model = Note, policy = NotePolicy, user = User)]
+   |                             ^^^^ required by this bound in `has_columns`
+   = note: this error originates in the macro `halogen::columns` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `laravel::model::Column<Note, std::string::String>` isn't a column of `_`
+  --> tests/ui/model_without_columns.rs:43:41
+   |
+43 |         form.components((TextInput::new(Note::title),))
+   |                          -------------- ^^^^^^^^^^^ expected a column of `_`
+   |                          |
+   |                          required by a bound introduced by this call
+   |
+   = help: the trait `ModelColumn<_>` is not implemented for `laravel::model::Column<Note, std::string::String>`
+   = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the following other types implement trait `ModelColumn<M>`
+  --> tests/ui/support/mod.rs
+   |
+   | halogen::columns!(User, Post, Category);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `laravel::model::Column<Post, T>` implements `ModelColumn<Post>`
+   | `laravel::model::Column<support::Category, T>` implements `ModelColumn<support::Category>`
+   | `laravel::model::Column<support::User, T>` implements `ModelColumn<support::User>`
+   = note: there are multiple different versions of crate `laravel` in the dependency graph
+   = help: you can use `cargo tree` to explore your dependency tree
+note: required by a bound in `halogen::form::TextInput::<M, V>::new`
+  --> $WORKSPACE/crates/halogen/src/form/fields/text_input.rs
+   |
+   | impl<M, V> TextInput<M, V> {
+   |     /// A text input that writes `column`, labelled from the column's name unless `label` sets another.
+   |     pub fn new<C>(column: C) -> Self
+   |     where
+   |         C: ModelColumn<M, Value = V>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `TextInput::<M, V>::new`
+   = note: this error originates in the macro `halogen::columns` (in Nightly builds, run with -Z macro-backtrace for more info)

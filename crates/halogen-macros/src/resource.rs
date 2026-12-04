@@ -644,10 +644,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     // through the type its create returns, which stays unknown for such a struct rather than
     // becoming a type whose every use is another error. Records only pass through functions whose
     // signatures name `ResourceModel`, which keeps them unknown too.
+    // A model without its `halogen::columns!` line fails the second check, once, here, whose message
+    // names the line, before each of its columns fails in `form()` and `table()`.
     let is_model = quote_spanned!(model.span()=>
         const _: fn() = || {
             fn is_model<T: ::laravel::model::Model>() {}
             is_model::<#model>();
+            fn has_columns<T: ::halogen::HasKey>() {}
+            has_columns::<#model>();
         };
     );
     let record = quote_spanned!(model.span()=>
@@ -1119,6 +1123,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     });
 
     Ok(quote! {
+        #is_model
+
         #block
 
         pub struct #resource {
@@ -1141,8 +1147,6 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
 
         #row_structs
-
-        #is_model
 
         const _: () = {
             use ::halogen::json::{Map, Value};

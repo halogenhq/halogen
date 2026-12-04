@@ -226,3 +226,31 @@ note: required by a bound in `is_model`
 11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
    |                             ^^^^^ required by this bound in `is_model`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Draft` has no `halogen::columns!` line, so Halogen's builders can't reach its columns
+  --> tests/ui/model_that_is_not_a_model.rs:11:29
+   |
+11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
+   |                             ^^^^^ this model needs `halogen::columns!(Draft);`
+   |
+help: the trait `HasKey` is not implemented for `Draft`
+  --> tests/ui/model_that_is_not_a_model.rs:7:1
+   |
+ 7 | pub struct Draft {
+   | ^^^^^^^^^^^^^^^^
+   = note: a model's columns and relations reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+help: the following other types implement trait `HasKey`
+  --> tests/ui/support/mod.rs
+   |
+   | halogen::columns!(User, Post, Category);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `Post`
+   | `support::Category`
+   | `support::User`
+note: required by a bound in `has_columns`
+  --> tests/ui/model_that_is_not_a_model.rs:11:29
+   |
+11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
+   |                             ^^^^^ required by this bound in `has_columns`
+   = note: this error originates in the macro `halogen::columns` (in Nightly builds, run with -Z macro-backtrace for more info)

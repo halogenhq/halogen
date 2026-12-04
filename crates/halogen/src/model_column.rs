@@ -200,7 +200,14 @@ pub trait HasUniqueRule {
 
 /// A model whose records' key is a `Key`, such as `i64`, which a relationship select's foreign key
 /// holds. `halogen` can't name `laravel::model::Model::Key`, as it builds without a database driver,
-/// so [`columns!`](crate::columns) names it for each model.
+/// so [`columns!`](crate::columns) names it for each model, and only it: a resource checks that
+/// its model has the line with this trait.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no `halogen::columns!` line, so Halogen's builders can't reach its columns",
+    label = "this model needs `halogen::columns!({Self});`",
+    note = "a model's columns and relations reach Halogen's builders through one `halogen::columns!(Post);` line next \
+            to the model"
+)]
 pub trait HasKey: 'static {
     /// `<Self as laravel::model::Model>::Key`.
     type Key;
