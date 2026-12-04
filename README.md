@@ -364,6 +364,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `max_selectable_records(500)` | Comments | Bulk moderation is capped. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
 | `without_record_url` | Comments | Moderation happens in the row's actions. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
 | `Table::searchable([Post::id, Post::slug])` | Posts | Find a post by its ID or its URL. | [Columns](../../crates/halogen/docs/columns.md#search) |
+| A write transaction that takes SQLite's write lock before its check | The post form's conflict dialog | Two saves at once end in one save and one conflict on SQLite too. | [Resources](../../crates/halogen/docs/resources.md#stale-saves) |
 | Number pages (default) | Posts, Comments, and the rest | Tabs count by number. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
 | `cursor_paginate` | Subscribers; the Reviews relation manager | No count on a large list. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
 | `select_current_page_only` | Subscribers | Cursor pages have no total to select across. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
