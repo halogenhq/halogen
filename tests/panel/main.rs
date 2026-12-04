@@ -1,11 +1,13 @@
 //! The Forge's panel itself: its routes, login and assets, the shell, the sidebar, the languages,
-//! the history, the auth pages, the bell, the plugins, and the misuse that fails at boot.
+//! the history, the auth pages, the bell, the plugins, the Content Security Policy, and the misuse
+//! that fails at boot.
 
 #[path = "../support/mod.rs"]
 mod support;
 
 mod auth_pages;
 mod boot_check;
+mod csp;
 mod history;
 mod i18n;
 mod login;

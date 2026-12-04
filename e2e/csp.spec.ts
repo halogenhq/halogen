@@ -1,8 +1,10 @@
-// The panel's strict script CSP (D30): a nonce of its own on every response, which the page's scripts carry, and no
-// `'unsafe-eval'`. The panel runs with no violation through the pages that load the most: the dashboard's charts, the
-// lists with their widgets, the post's rich editor, a comment's Markdown preview, the asset module's Calendar and the
-// venue's map, the Issue wizard, Settings, a toast and dark mode. A script that the page didn't nonce is refused and
-// reported. It creates a category under the run's name.
+// The panel's strict CSP (D30, P46 T46.6): a nonce of its own on every response, which the page's scripts and style
+// elements carry, no `'unsafe-eval'`, no `'unsafe-inline'` but on `style` attributes, and reports to the panel. The panel
+// runs with no violation through every kind of page: the login and password reset, the dashboard's charts, the lists
+// with their widgets, a post's View page and rich editor, a comment's Markdown preview, the asset module's Calendar and
+// the venue's map, the Redirects plugin's list and page, the Issue wizard, Settings, a 404 and a viewer's 403 inside the
+// layout, the bell's drawer, an action's modal, the import dialog, the collapsed sidebar's menus, a toast and dark mode.
+// A script that the page didn't nonce is refused and reported. It creates a category under the run's name.
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
@@ -53,6 +55,13 @@ test('every response carries a strict script policy with a nonce of its own', as
         "'strict-dynamic'",
     ]);
     expect(policy, 'no script is evaluated from a string').not.toContain('unsafe-eval');
+    expect(directives(policy).get('style-src-elem'), 'style elements need the nonce').toEqual([
+        "'self'",
+        scripts[0],
+    ]);
+    expect(directives(policy).get('style-src-attr'), 'only style attributes stay inline').toEqual(["'unsafe-inline'"]);
+    expect(directives(policy).get('report-to')).toEqual(['halogen-csp']);
+    expect(first.headers()['reporting-endpoints']).toMatch(/^halogen-csp=".*\/admin\/csp-reports"$/);
     expect(directives(policy).get('object-src')).toEqual(["'none'"]);
     expect(directives(policy).get('base-uri')).toEqual(["'none'"]);
     expect(directives(other).get('script-src')?.[0], 'each response has a fresh nonce').not.toEqual(scripts[0]);
@@ -67,8 +76,9 @@ test('every response carries a strict script policy with a nonce of its own', as
     expect(carried).toEqual({ script: nonce, meta: nonce });
 });
 
-test('the panel runs with no violation', async ({ page, context, run }) => {
+test('the panel runs with no violation', async ({ browser, page, context, run, errors }) => {
     const reported = await violations(context);
+    for (const path of ['/admin/login', '/admin/forgot-password']) await visit(page, path);
     await logIn(page);
     await page.waitForLoadState('networkidle');
     for (const path of [
@@ -80,9 +90,47 @@ test('the panel runs with no violation', async ({ page, context, run }) => {
         '/admin/staff',
         '/admin/settings',
         '/admin/calendar',
+        '/admin/meetups',
+        '/admin/redirects',
+        '/admin/check-link',
     ]) {
         await visit(page, path);
     }
+
+    // A post's View page, and the error page of a post that isn't there, inside the layout.
+    await visit(page, '/admin/posts');
+    await page.locator('tbody a[href*="/admin/posts/"]').first().click();
+    await page.waitForLoadState('networkidle');
+    errors.allow(/404/);
+    await visit(page, '/admin/posts/999999999');
+    // The bell's drawer, an action's modal, the import dialog and the collapsed sidebar's menus.
+    await visit(page, '/admin/posts');
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Import Posts' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.locator('tbody tr[data-record-row]').getByRole('button', { name: 'Publish', exact: true }).first().click();
+    await expect(page.getByRole('dialog', { name: 'Publish' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    const toggle = page.locator('header').getByRole('button', { name: 'Toggle Sidebar' });
+    await toggle.click();
+    await page.locator('[data-slot="sidebar"]').getByRole('button', { name: 'Newsroom', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: 'Posts', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await toggle.click();
+
+    // A viewer's 403, inside the layout.
+    const viewer = await browser.newContext();
+    const reportedToViewer = await violations(viewer);
+    const viewing = await viewer.newPage();
+    await logIn(viewing, 'viewer@example.com');
+    await visit(viewing, '/admin/posts');
+    const view = await viewing.locator('tbody a[href*="/admin/posts/"]').first().getAttribute('href');
+    errors.allow(/403/);
+    await visit(viewing, `${new URL(view!, viewing.url()).pathname}/edit`);
+    await viewer.close();
+    expect(reportedToViewer, "a viewer's pages report no CSP violation").toEqual([]);
 
     // The rich editor, which loads with its own chunk, takes text.
     await visit(page, '/admin/posts/create');

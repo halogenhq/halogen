@@ -125,6 +125,8 @@ pub fn panel() -> Panel<User> {
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)
+        // The newsroom's log shows what the strict policy refused, as when a plugin's update injects a style.
+        .content_security_policy(|csp| csp.report_to_panel())
         // Licensed covers that wait for a save and the subscribers' workbooks stay on the private disk,
         // which the deploy points at a private bucket.
         .files_disk("local")
