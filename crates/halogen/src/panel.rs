@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use laravel::auth::{Ability, Authenticatable, MustVerifyEmail};
 use laravel::container::{Container, Registrar};
-use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
 use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use laravel::mail::Address;
@@ -23,6 +22,7 @@ use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
 use crate::errors::ErrorNotifications;
+use crate::http::handlers::assets::ASSETS;
 use crate::http::handlers::password_resets;
 use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
@@ -31,8 +31,6 @@ use crate::page::{AnyPage, Page, Registered};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, Icon, Width};
-
-const ASSETS: Embedded = laravel::embed!("dist");
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
 /// address to five a minute (`Login::authenticate`); a success doesn't count here.
@@ -745,6 +743,7 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         app.discover(env!("CARGO_CRATE_NAME"));
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.routing().assets("halogen", ASSETS);
+        app.routing().routes(crate::routes::assets);
         app.instance(panel.clone());
         app.instance(PanelFiles::of(&panel));
         if let Some(store) = &panel.database_notifications {
