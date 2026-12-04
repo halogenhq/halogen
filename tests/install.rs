@@ -292,6 +292,8 @@ async fn make_halogen_exporter_and_importer_add_to_a_resource() {
     let base = std::env::temp_dir().join(format!("halogen-make-export-import-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     for (file, contents) in [
+        ("src/lib.rs", include_str!("fixtures/skeleton/src/lib.rs")),
+        ("src/models/mod.rs", include_str!("fixtures/skeleton/src/models/mod.rs")),
         (
             "src/models/user.rs",
             include_str!("fixtures/skeleton/src/models/user.rs"),
