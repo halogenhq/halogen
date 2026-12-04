@@ -918,5 +918,6 @@
     "defaultPaginationPageOption": 10,
     "maxSelectableRecords": 1000,
     "filtersLayout": "aboveContent"
-  }
+  },
+  "maxContentWidth": "full"
 }
