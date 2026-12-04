@@ -480,6 +480,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | Login, logout, throttles, CSRF and 419 toast, the `appearance`, `prefers_color_scheme` and `sidebar_state` cookies, history encryption, uploads, field and filter option endpoints, Precognition | The panel's routes | Exercised by the areas above and `tests/panel`. | [Security](../../crates/halogen/docs/security.md#panel-access) |
 | The E2E scenarios in CI | `e2e/`, on P43's seed, in the `e2e` job of `.github/workflows/tests.yml`, and a smoke in its `databases` job | Every scenario above runs against PostgreSQL with axe on each pull request, and the smoke on every engine. | [Contributing](../../crates/halogen/docs/contributing.md#the-reference-app) |
 | Generators (`halogen:install`, `make:halogen-*`) | `tests/install.rs` on the skeleton fixture; `make:halogen-exporter` and `make:halogen-importer` add to a users resource there, which compiles against the demo's `User` | They write into a fresh app, not the demo. | [Installation](../../crates/halogen/docs/installation.md#installing-the-panel) |
+| Lazy page props: each prop of the list and record pages is a closure, the sidebar and the user menu are `once` props per user, and a resource's schema is a `once` prop keyed by what the user may see | The posts list, with the bell, the sidebar's badges and the weekly chart; `tests/posts/query_counts.rs` | The newsroom keeps the posts list open all day while the bell polls: a reload of the bell, the badges or the chart runs only its own queries. Moving between the list and a post sends the sidebar once, a post's edit and create pages share one schema, and the list's Author and Category options are read only when the browser lacks its schema. | [Positioning](../../crates/halogen/docs/positioning.md#benchmark) |
 | The agent skill that `halogen:install --agents` writes | Its samples, a posts resource, `Publish` and a test of both, compile as doctests of `src/docs.rs` against the newsroom's `Post`, `PostResource` and `StaffResource` | The skill teaches a coding agent the magazine's own resource, action and test, so a sample that drifts from Halogen fails `cargo test`. | [Installation](../../crates/halogen/docs/installation.md#coding-agents) |
 
 ### Widgets, notifications and auth pages
@@ -517,7 +518,7 @@ Each phase below lands its feature in the place that its row names, as the phase
 | P38 realtime | A broadcast toast when an editor publishes a contributor's post; the Comments list goes live; presence and the "someone else saved" banner on the post form; the benchmark on subscribers at 10k and 1M rows. |
 | P39 durable work | Issue `Send` as a queued action over the subscribers; `UnsubscribeSelected` queued; the subscribers import as a workflow. |
 | P40 search and counts | Full-text search on posts, on SQLite too; `count_limit(10_000)` on subscribers. |
-| P41 operability | `halogen:doctor` on the demo's schema; snapshots per role (`posts.admin.json`, `posts.contributor.json`); smoke tests per resource. |
+| P41 operability | `halogen:doctor` on the demo's schema; smoke tests per resource. |
 | P42 SPA UX | Drafts on the post form, never the staff password; key bindings on `Publish` and `Approve`; the column manager on posts. |
 | P49 saved views | Comments: a moderator's private "My spam sweep"; Posts: "This week's tutorials", which an editor shares with the newsroom. |
 | P53 activity log | The Post View's Activity: the writer's edits, the reviewer chosen, the editor's Publish; the panel's Activity page for admins, filtered from a staff member's View; replaces `AuditEntry` in `src/listeners.rs`. |
@@ -542,6 +543,7 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 | `assert_form_field_*`, `assert_has_form_errors`, `assert_has_no_form_errors` | `tests/posts`, `tests/staff` | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `form_field` | Each area's form tests | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `assert_record_allowed`, `assert_record_forbidden` | `tests/posts` (roles) | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
+| `assert_schema_snapshot` | `tests/posts`, one snapshot per role in `tests/snapshots/posts.<role>.json`: the writer's fee shows in `posts.admin.json` alone | [Testing](../../crates/halogen/docs/testing.md#schema-snapshots) |
 | `assert_write_event` | `tests/posts` (writes and actions) | [Testing](../../crates/halogen/docs/testing.md#write-events) |
 | `assert_security_event` | `tests/panel` (logins, logouts, password resets and a viewer's denied create page), `tests/posts` and `tests/audience` (export downloads and the import) | [Testing](../../crates/halogen/docs/testing.md#security-events) |
 | `assert_database_notification_sent` | `tests/posts` (reviewer chosen) | [Testing](../../crates/halogen/docs/testing.md#database-notifications) |
