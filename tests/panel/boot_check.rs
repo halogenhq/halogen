@@ -162,12 +162,12 @@ impl Action<AssignedCategoryResource> for AssignCategory {
 #[test]
 fn every_misuse_fails_the_boot_in_one_report() {
     let panel = Panel::<User>::new(any_user)
-        .resource(UnlabeledCategoryResource::new())
-        .resource(UploadsResource::new())
-        .resource(CategoryTreeResource::new())
-        .resource(RuledCategoryResource::new())
-        .resource(PaidPostResource::new())
-        .resource(AssignedCategoryResource::new());
+        .resource::<UnlabeledCategoryResource>()
+        .resource::<UploadsResource>()
+        .resource::<CategoryTreeResource>()
+        .resource::<RuledCategoryResource>()
+        .resource::<PaidPostResource>()
+        .resource::<AssignedCategoryResource>();
 
     assert_eq!(
         boot_report(&panel),
@@ -209,7 +209,7 @@ impl PostCategoryResource {
 #[test]
 fn two_resources_with_one_slug_are_one_problem_that_names_both() {
     assert_eq!(
-        boot_report(&panel().resource(PostCategoryResource::new())),
+        boot_report(&panel().resource::<PostCategoryResource>()),
         "the panel at `/admin` can't boot:
 - PostResource and PostCategoryResource share the slug `posts`, so only the first would be reachable: give each \
          its own"
@@ -218,7 +218,7 @@ fn two_resources_with_one_slug_are_one_problem_that_names_both() {
 
 #[test]
 fn a_relationship_whose_model_has_no_resource_fails_the_boot() {
-    let report = boot_report(&Panel::<User>::new(any_user).resource(PostResource::new()));
+    let report = boot_report(&Panel::<User>::new(any_user).resource::<PostResource>());
 
     for relationship in ["user_id", "category_id"] {
         assert!(

@@ -22,12 +22,12 @@ use crate::support::staff;
 
 #[test]
 fn the_redirects_plugin_conforms() {
-    assert_plugin_conforms(Redirects);
+    assert_plugin_conforms::<User, Redirects>();
 }
 
 #[test]
 fn the_plugin_added_twice_fails_the_boot_naming_it() {
-    let report = boot_report(&panel().plugin(Redirects));
+    let report = boot_report(&panel().plugin::<Redirects>());
     assert!(
         report.contains("- the `redirects` plugin (Redirects) is added twice: add it once"),
         "{report}"
@@ -52,7 +52,7 @@ impl CategoryRedirectResource {
 #[test]
 fn a_slug_that_the_plugin_takes_fails_the_boot_naming_it() {
     assert_eq!(
-        boot_report(&panel().resource(CategoryRedirectResource::new())),
+        boot_report(&panel().resource::<CategoryRedirectResource>()),
         "the panel at `/admin` can't boot:
 - CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `redirects`, so only the \
          first would be reachable: give each its own"
@@ -98,6 +98,7 @@ impl MeetupCategoryResource {
 
 /// A plugin that shows the next meetup on its dashboard and above its categories, with an asset module
 /// that lists no component.
+#[derive(Default)]
 struct Meetups;
 
 impl Plugin<User> for Meetups {
@@ -108,14 +109,14 @@ impl Plugin<User> for Meetups {
     fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
         panel
             .dashboard::<AdminDashboard>()
-            .resource(MeetupCategoryResource::new())
+            .resource::<MeetupCategoryResource>()
             .asset_module(AssetModule::new("/build/meetups.js"))
     }
 }
 
 #[test]
 fn a_widget_that_no_module_of_the_plugin_lists_fails_the_boot_naming_it() {
-    let report = boot_report(&panel().plugin(Meetups));
+    let report = boot_report(&panel().plugin::<Meetups>());
     for owner in [
         "AdminDashboard's widget `next-meetup`",
         "MeetupCategoryResource's widget `categories-meetup`",
