@@ -302,6 +302,23 @@ Halogen ships no shadcn eject registry, and the planned P20 is dropped. Hosts ch
 
 The maintainer decided this on 2026-12-04 (the v1 audit's open decision 15).
 
+### D45: The Precision design direction
+
+Halogen's design system follows the Precision direction (`docs/design/directions/precision.md`, specimen `docs/design/specimens/precision.html`), chosen by the maintainer on 2026-12-04 from the three directions of P44 T44.1 (D39). The other two, Editorial and Glow, stay in `docs/design/` as the record of the choice.
+
+The tokens it fixes for T44.3–T44.6:
+- **Colour:** graphite neutrals at hue 265 and one accent, Forge cobalt: `oklch(0.505 0.2 268)` (`#3654d5`) in light and `#4366e8` in dark. Info moves to cyan so it never reads as the accent. Success, warning, danger and gray are semantic tokens in both themes, with the values and computed contrast ratios in the brief.
+- **Surfaces:** four levels per theme, defined once: chrome, inset, card and popover. The sidebar uses the chrome tone. In dark mode a higher surface is lighter, not shadowed.
+- **Type:** Inter 4 with its optical-size axis and tabular figures for UI text, and JetBrains Mono for code. Both are self-hosted woff2 under OFL 1.1, served behind `Panel::font(..)`.
+- **Shape:** 1 px hairlines separate content, and shadows appear only on floating surfaces. Radius is 4, 6, 8 and 12 px (the 12 px radius only on the bottom drawer's top corners).
+- **Density:** compact, with 13/20 px text, 32 px controls and 44 px table rows on a fine pointer. On a coarse pointer, controls and hit areas grow to 44 px, and nothing is under 24 px.
+- **Motion:** 100–220 ms, off under `prefers-reduced-motion`. Overlays dim without blur.
+
+The layout defaults it fixes (D39):
+- **Content width (PNL-02):** 1280 px.
+- **Forms (LAY-01):** a main column of sections and a 320 px aside, filling the content width. Below 1100 px the aside moves under the main column, and below `sm` every grid is one column.
+- **Sidebar breakpoint (PNL-03):** below `lg` (1024 px) the sidebar is an off-canvas sheet.
+
 ## Framework gaps
 
 ### D38: Upstream first
