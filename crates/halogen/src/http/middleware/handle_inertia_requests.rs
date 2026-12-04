@@ -9,7 +9,8 @@ use serde_json::{Value, json};
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::http::middleware::{appearance, is_dark};
-use crate::{Panel, i18n, navigation, render_hook, schema};
+use crate::plugin::Versioned;
+use crate::{AssetModule, Panel, i18n, navigation, render_hook, schema};
 
 pub struct HandleInertiaRequests<U>(pub Panel<U>);
 
@@ -21,7 +22,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             .with_html("class", Html::raw(class))
             .with_html("branding", self.0.branding.head(self.0.path, is_dark()))
             .with_html("appearance", Html::raw(appearance()))
-            .with_html("asset_modules", crate::custom::head(&self.asset_module_urls()))
+            .with_html("asset_modules", crate::custom::head(&self.versioned_modules()))
             .render()
     }
 
@@ -33,7 +34,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             let url = laravel::url::vendor_asset("halogen", file);
             url.split_once("?id=").map(|(_, hash)| hash.to_owned())
         });
-        let modules = self.0.asset_modules.iter().map(|module| module.versioned().1);
+        let modules = self.0.asset_modules.iter().map(|module| module.versioned().version);
         Some(version(halogen.into_iter().chain(modules)))
     }
 
@@ -80,7 +81,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             without_theme_switcher: !self.0.branding.theme.has_switcher,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
-            asset_modules: self.asset_module_urls(),
+            asset_modules: self.versioned_modules().into_iter().map(|module| module.url).collect(),
             render_hooks: render_hook::visible(&self.0.render_hooks, member.is_some()),
             database_notifications: self
                 .0
@@ -129,9 +130,9 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 }
 
 impl<U: PanelUser> HandleInertiaRequests<U> {
-    /// The URLs of the asset modules, each with its content hash.
-    fn asset_module_urls(&self) -> Vec<String> {
-        self.0.asset_modules.iter().map(|module| module.versioned().0).collect()
+    /// The asset modules, as the page loads them.
+    fn versioned_modules(&self) -> Vec<Versioned> {
+        self.0.asset_modules.iter().map(AssetModule::versioned).collect()
     }
 
     /// Whether the panel's access rule lets `user` in and, with

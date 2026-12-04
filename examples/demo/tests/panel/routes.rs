@@ -174,10 +174,17 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .assert_header_contains("content-type", "javascript")
         .assert_header_contains("cache-control", "immutable");
     app.get("/vendor/redirects/redirects-notice.js").await.assert_ok();
-    assert!(
-        page.text()
-            .contains(&format!(r#"<link rel="modulepreload" href="{extensions}""#))
-    );
+    let html = page.text();
+    assert!(html.contains(&format!(r#"<link rel="modulepreload" href="{extensions}""#)));
+    // The files that the modules import load at their own hashes too, through the import map, so a
+    // deploy that changes only the Calendar's file still reaches the browsers.
+    for import in [
+        r#""/build/halogen/calendar.js":"/build/halogen/calendar.js?id="#,
+        r#""/build/halogen/location.js":"/build/halogen/location.js?id="#,
+        r#""http://localhost/vendor/redirects/redirects-notice.js":"http://localhost/vendor/redirects/redirects-notice.js?id="#,
+    ] {
+        assert!(html.contains(import), "the import map maps {import}: {html}");
+    }
     Ok(())
 }
 

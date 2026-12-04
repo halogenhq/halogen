@@ -28,6 +28,7 @@ use crate::model_column::ModelColumn;
 use crate::navigation::Badge;
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation};
+use crate::plugin::Versioned;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Custom, Icon};
 use crate::table::{Column, TableColumn, column};
@@ -404,16 +405,21 @@ const SHARED_MODULES: [(&str, &str); 6] = [
 ];
 
 /// What the first page's `<head>` adds before Halogen's script for a panel with asset `modules`:
-/// the import map of the [`SHARED_MODULES`], which must precede every module script, and a
-/// `modulepreload` of each module, which the renderer imports before the first page of the
-/// panel's layout, at its versioned URL. Nothing without modules.
-pub(crate) fn head(modules: &[String]) -> Html {
+/// the import map, which must precede every module script, of the [`SHARED_MODULES`] and of the
+/// files that the modules import, each at its content hash, and a `modulepreload` of each module,
+/// which the renderer imports before the first page of the panel's layout, at its versioned URL.
+/// Nothing without modules.
+pub(crate) fn head(modules: &[Versioned]) -> Html {
     if modules.is_empty() {
         return Html::raw("");
     }
-    let imports: serde_json::Map<String, Value> = SHARED_MODULES
+    let shared = SHARED_MODULES
         .into_iter()
-        .map(|(specifier, path)| (specifier.into(), laravel::url::vendor_asset("halogen", path).into()))
+        .map(|(specifier, path)| (specifier.to_owned(), laravel::url::vendor_asset("halogen", path)));
+    let imported = modules.iter().flat_map(|module| module.imports.iter().cloned());
+    let imports: serde_json::Map<String, Value> = shared
+        .chain(imported)
+        .map(|(specifier, url)| (specifier, url.into()))
         .collect();
     // `<` would end the script early, and JSON reads `<` as `<`.
     let map = json!({ "imports": imports }).to_string().replace('<', "\\u003c");
@@ -424,7 +430,7 @@ pub(crate) fn head(modules: &[String]) -> Html {
     for module in modules {
         head.push_str(&format!(
             r#"<link rel="modulepreload" href="{}"{nonce}>"#,
-            attribute(module)
+            attribute(&module.url)
         ));
     }
     Html::raw(head)
