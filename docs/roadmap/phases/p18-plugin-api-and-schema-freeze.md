@@ -38,6 +38,11 @@
 
   The errors join T36.4's single boot report.
 - **Conformance:** `halogen::testing::assert_plugin_conforms::<P>()` boots the plugin in a test panel and checks its schema against the corpus rules.
+- **As built:**
+  - `laravel::config::Section` is a struct and a derive in laravel-rust 0.1.x, not a trait, so `type Config: Default + Send + Sync + 'static`: a struct that derives `Section`, which derives `Default`. The panel registers its plugins in its provider's `register`, once the configuration is final, and reads each section from it; a section that isn't set fails the boot. `assert_panel_boots` and `assert_plugin_conforms` register plugins with their default sections.
+  - `assert_plugin_conforms(plugin)` takes the plugin's value, so that the user type is inferred from its one `Plugin<U>` impl and a plugin may carry state.
+  - A render hook renders a component of an asset module, typed by `HookComponent` (`COMPONENT` and `Props: Serialize + TS`), as `CustomField` types a field: the SPA renders no server HTML. The hooks travel in the shared `panel.renderHooks`; guests get only `HeadEnd`, `BodyEnd` and the login form's.
+  - `Panel::asset_module` takes `impl Into<AssetModule>`: a URL alone, or `AssetModule::new(url).components([..]).pages([..])`, whose manifest the boot checks for a plugin's components.
 
 **T18.2 notes**
 - **Fixtures:** a Rust test generates `crates/halogen-schema/fixtures/components/v{VERSION}/*.json` from the real builders, covering every built-in component, layout and action in each of its states. It extends the pattern of `crates/halogen-schema/fixtures/expr-cases.json`.
