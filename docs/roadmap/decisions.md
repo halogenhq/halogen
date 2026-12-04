@@ -115,6 +115,17 @@ Users of a production target see one behaviour, and a test on one engine means t
 
 The maintainer decided this on 2026-12-04 (the v1 audit's open decisions 8 and 9, the NULL order delegated to Halogen).
 
+### D42: Exact counts by default
+
+A paginated table counts its records exactly, as Filament and Laravel do: the count is correct, and on most tables it is cheap. A large table opts in explicitly, per table, to one of three modes (P40 T40.3):
+- `simple_paginate()`: previous and next, with no count;
+- `cursor_paginate()`: previous and next after a cursor, with no count and no offset;
+- `count_limit(n)`: a bounded `SELECT count(*) FROM (SELECT 1 … LIMIT n+1)` subquery, which shows "n+" past n and works on every engine.
+
+Halogen never shows an estimate from engine statistics: each engine keeps them its own way, and they are inexact. The docs say when to choose each mode.
+
+The maintainer decided this on 2026-12-04 (the v1 audit's PF-10 and open decision 10).
+
 ### D24: Stale-write protection is on by default
 
 Every edit carries a version token: an integer `version` column, else `updated_at`, else a hash of the projected form columns. `update` re-reads the row with `lock_for_update` inside the P22 transaction. On a mismatch nothing is written, and the response is `Redirect::back()` with a typed `conflict` flash limited to projected, policy-visible fields; React merges per field. Opt out with `without_version_check`.

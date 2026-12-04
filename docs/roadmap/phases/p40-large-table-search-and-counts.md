@@ -13,7 +13,7 @@
 |---|---|---|---|
 | T40.1 | **Full-text search.** `Table::search_mode(SearchMode::FullText)` through `db::search(columns, terms)`. Results are ordered by relevance when the user hasn't chosen a sort. `db::search` runs on Postgres, MySQL and MariaDB (`LR/docs/queries.md:475`); on SQLite the mode searches an FTS5 index with the `unicode61` tokenizer and `remove_diacritics` (D41, U30), so it is available on every engine, case- and accent-insensitive as D41 requires. | `crates/halogen-macros/src/resource.rs` (`filtered`), `crates/halogen/src/table/search.rs` (new) | todo |
 | T40.2 | **Search-engine mode.** See the notes below. | `crates/halogen/src/table/search.rs`, `crates/halogen-macros/src/resource.rs`, `packages/react/src/components/data-table.tsx` | todo |
-| T40.3 | **`Count::Capped(n)`.** See the notes below. | `crates/halogen-macros/src/resource.rs` (`paginate`), `crates/halogen/src/table/count.rs` (new), `packages/react/src/components/data-table-pagination.tsx` | todo |
+| T40.3 | **Count modes (D42).** See the notes below. | `crates/halogen-macros/src/resource.rs` (`paginate`), `crates/halogen/src/table/count.rs` (new), `packages/react/src/components/data-table-pagination.tsx` | todo |
 | T40.4 | **Search shape and deep pages (PF-11, PF-15).** Relationship search columns as `related_key IN (subquery)`; a term that decodes as the key as its own exact branch; `SearchMode::Trigram` on Postgres with no `::text` cast on text columns, and the `gin_trgm_ops` migration documented; P49's `Table::search_using(name)` as the primitive the modes build on; the last pages of a key-sorted table answered by reversing the order. Demo: the Posts search over title, author, slug and ID; the Subscribers last page at 1M. | `crates/halogen-macros/src/resource.rs` (`filtered`, `paginate`), `crates/halogen/src/table/search.rs` | todo |
 
 **T40.2 notes**
@@ -23,15 +23,15 @@
 - **Packaging:** behind a Halogen cargo feature, with code generated in the host. Filament has no Scout integration (`F6/packages/tables/docs/01-overview.md:726-742`).
 
 **T40.3 notes**
-- **API:** `Table::count_strategy(Count::Exact | Count::Capped(10_000) | Count::None)`.
-- **Capped:** a key-only `LIMIT cap+1` probe, built with `Paginator::new` (`REG/laravel-rust-database-0.1.4/src/pagination/mod.rs:232`). The UI shows "10,000+".
-- **None** maps to simple pagination.
-- **The probe semantics are unverified,** so prototype them on Postgres and SQLite first.
+- **Exact by default (D42):** a table counts exactly unless it opts in, per table, to `simple_paginate()`, `cursor_paginate()` (both shipped in P25) or `Table::count_limit(n)`.
+- **`count_limit(n)`:** the count is `SELECT count(*) FROM (SELECT 1 … LIMIT n+1)` over the filtered query, so it reads at most n+1 keys on every engine. Past n the pager shows "n+" (for example "10,000+") and no last page, and the page itself is built with `Paginator::new` (`REG/laravel-rust-database-0.1.4/src/pagination/mod.rs:232`). The subquery uses laravel-rust's public builder, or an upstream ask under D38; P45's matrix runs it on every engine.
+- **No estimates:** engine statistics are engine-specific and inexact, so no mode shows them (D42).
+- **Docs:** when to choose each mode: exact counts for tables users page through to the end, simple pagination for feeds, cursor pagination for deep paging in key order, and a count limit for large tables that users search and filter.
 
 **Acceptance**
 - **FullText:** a demo `EXPLAIN` on Postgres shows the index on the posts' title, excerpt and content is used.
 - **Engine mode** (with the database engine) never returns a post outside an author's `query` scope (feature test).
-- **Capped:** the count query on the 1M-row subscribers bench table is bounded (P38 bench harness), and the page shows "10,000+".
+- **Count limit:** with `count_limit(10_000)`, the count query on the 1M-row subscribers bench table reads at most 10,001 keys (P38 bench harness), and the page shows "10,000+"; the same table without it counts exactly.
 
 **v1 audit notes**
 - **T40.3 (PF-10):** also skip the count on partial reloads that change only the page, carrying the total in the query state, and run the count concurrently with the page query.
