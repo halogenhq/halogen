@@ -1,5 +1,5 @@
 //! The panel's shell (P23): the theme that the first page paints, the toast of an expired page, the
-//! user menu and the panel's middleware.
+//! user menu, the panel's middleware and its Content Security Policy.
 
 use app::admin::resources::CategoryResource;
 use app::models::{Category, Role, User};
@@ -163,5 +163,53 @@ async fn the_panels_middleware_runs_on_its_routes(app: Application) -> laravel::
         .await
         .assert_ok()
         .assert_header("cache-control", "private, no-store");
+    Ok(())
+}
+
+/// The nonce of the response's `Content-Security-Policy`, after checking that its scripts run only
+/// with it and what they load.
+fn script_nonce(response: &TestResponse) -> String {
+    let policy = response
+        .header("content-security-policy")
+        .expect("a Content-Security-Policy");
+    let scripts = policy
+        .split("; ")
+        .find_map(|directive| directive.strip_prefix("script-src "))
+        .expect("a script-src");
+    let nonce = scripts
+        .strip_prefix("'nonce-")
+        .and_then(|rest| rest.strip_suffix("' 'strict-dynamic'"))
+        .unwrap_or_else(|| panic!("scripts run only with the nonce: {policy}"));
+    assert!(!policy.contains("unsafe-eval"), "{policy}");
+    nonce.to_owned()
+}
+
+#[laravel::test]
+async fn every_page_runs_only_the_scripts_that_carry_its_nonce(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+
+    let page = app.get("/admin").acting_as(&editor).await;
+    page.assert_ok();
+    let nonce = script_nonce(&page);
+    let carried = format!("nonce=\"{nonce}\"");
+    // The bundle, the asset module's import map and its preload, and the tag that Vite's own
+    // preloads read the nonce from, all carry it.
+    let html = page.text();
+    for tag in [
+        "<meta property=\"csp-nonce\"",
+        "<script type=\"module\"",
+        "<script type=\"importmap\"",
+        "<link rel=\"modulepreload\"",
+    ] {
+        let start = html.find(tag).unwrap_or_else(|| panic!("{tag} in {html}"));
+        let end = start + html[start..].find('>').expect("the tag's end");
+        assert!(html[start..end].contains(&carried), "{tag} carries the nonce");
+    }
+
+    // Each response has its own, the login page's and a missing page's too.
+    assert_ne!(script_nonce(&app.get("/admin/login").await), nonce);
+    let missing = app.get("/admin/missing").acting_as(&editor).await;
+    missing.assert_not_found();
+    script_nonce(&missing);
     Ok(())
 }
