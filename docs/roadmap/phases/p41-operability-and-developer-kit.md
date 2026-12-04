@@ -15,7 +15,7 @@
 | T41.2 | **Tracing child spans.** Spans `halogen.authorize`, `halogen.validate`, `halogen.write` and `halogen.query`, with the attributes `halogen.resource` and `halogen.action`. Record values are never attached. The span attribute gives per-resource observability, so routes stay generic rather than static per resource. | `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/http/handlers/**` | todo |
 | T41.3 | **Precompressed embedded assets.** Measure first, then serve `.br` and `.gz` only if the framework's compression doesn't already cover embedded assets. See the notes below. | `packages/react/package.json` (build step), `crates/halogen/src/routes.rs`, `crates/halogen/src/http/handlers/assets.rs` (new), `crates/halogen/dist/**` | todo |
 | T41.4 | **Schema snapshot per role.** `assert_schema_snapshot::<PostResource>(&user)` writes `tests/snapshots/<slug>.<role>.json`. It rewrites the file and fails on a mismatch, the pattern already used in `crates/halogen-schema/src/typescript.rs`. The redaction rules are documented: CSRF, timestamps, host URLs and secrets. | `crates/halogen/src/testing/snapshot.rs` (new) | todo |
-| T41.5 | **Smoke tests and `make:halogen-resource --all`.** See the notes below. | `crates/halogen/src/console/{make_resource,model}.rs`, `crates/halogen/src/testing/smoke.rs` (new), `crates/halogen/src/console/stub.rs` | todo |
+| T41.5 | **Smoke tests and `make:halogen-resource --all`.** See the notes below. | `crates/halogen/src/console/{make_resource,make_importer,model}.rs`, `crates/halogen/src/testing/smoke.rs` (new), `crates/halogen/src/console/stub.rs` | todo |
 
 **T41.1 notes**
 - **Database checks** use `schema().columns/indexes/foreign_keys` (`LR/docs/schema.md:504`, "Inspecting the schema") and report:
@@ -52,6 +52,7 @@
   - `#[belongs_to]` becomes a relationship select;
   - `has_many` becomes a relation-manager stub;
   - `PasswordHash` becomes `password().revealable()`.
+- **A form built outside `fn form`:** `make:halogen-importer` (P17 T17.4) finds the import columns in `fn form`'s source, as `Component::new(Model::col)` and `Select::relationship(Model::col, Related::title)`, since nothing lists a resource's form columns at generator time without compiling the host. A form that helper functions assemble gets no import columns: follow the helpers that `fn form` calls with the same syn inference.
 - **Generated tests:** each scaffolded resource gets a smoke test and a snapshot test.
 
 **Acceptance**
