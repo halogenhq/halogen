@@ -168,7 +168,7 @@ impl Project<'_> {
                     false => "every user",
                 };
                 notes.push(Note::Warn(format!(
-                    "Created {POLICY}, which lets {who} into the panel only when APP_ENV is local. \
+                    "Created {POLICY}, which lets {who} into the panel only when APP_ENV is local or testing. \
                      Edit `view_panel` in {POLICY} to choose who may use the panel elsewhere."
                 )));
             }
@@ -608,19 +608,22 @@ fn unset_columns(user: &Model) -> Vec<&str> {
 fn admin_policy(verified: bool) -> String {
     let (doc, method) = match verified {
         true => (
-            "Lets users with a verified email address into the panel, in the local environment only.\n\
+            "Lets users with a verified email address into the panel, in local development and in tests only.\n\
              /// Replace it with your own rule, such as an `is_admin` column.",
             "pub fn view_panel(user: &User) -> bool {\n        \
-             laravel::config().app.env.is_local() && user.email_verified_at.is_some()\n    }",
+             matches!(laravel::config().app.env, Environment::Local | Environment::Testing)\n            \
+             && user.email_verified_at.is_some()\n    }",
         ),
         false => (
-            "Lets every user into the panel, in the local environment only. Replace it with your own rule,\n\
-             /// such as an `is_admin` column.",
-            "pub fn view_panel(_user: &User) -> bool {\n        laravel::config().app.env.is_local()\n    }",
+            "Lets every user into the panel, in local development and in tests only. Replace it with your own\n\
+             /// rule, such as an `is_admin` column.",
+            "pub fn view_panel(_user: &User) -> bool {\n        \
+             matches!(laravel::config().app.env, Environment::Local | Environment::Testing)\n    }",
         ),
     };
     format!(
         "use laravel::auth::policy;
+use laravel::config::app::Environment;
 
 use crate::models::User;
 
@@ -892,7 +895,7 @@ pub struct User {
         assert!(
             project
                 .read(POLICY)
-                .contains("laravel::config().app.env.is_local() && user.email_verified_at.is_some()")
+                .contains("matches!(laravel::config().app.env, Environment::Local | Environment::Testing)\n            && user.email_verified_at.is_some()")
         );
         assert_eq!(project.read(POLICIES), "mod admin;\n\npub use admin::AdminPolicy;\n");
         assert_eq!(
@@ -946,7 +949,7 @@ pub struct User {
         assert!(
             project
                 .read(POLICY)
-                .contains("pub fn view_panel(_user: &User) -> bool {\n        laravel::config().app.env.is_local()\n")
+                .contains("pub fn view_panel(_user: &User) -> bool {\n        matches!(laravel::config().app.env, Environment::Local | Environment::Testing)\n")
         );
         assert!(
             notes

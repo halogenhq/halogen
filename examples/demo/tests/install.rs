@@ -200,13 +200,15 @@ async fn lets_in(env: &str, user: &User) -> bool {
 }
 
 #[laravel::test(app = app::testing::create)]
-async fn the_installed_policy_lets_verified_users_in_only_locally() -> laravel::Result<()> {
+async fn the_installed_policy_lets_verified_users_in_locally_and_in_tests() -> laravel::Result<()> {
     let verified = User::factory().create().await?;
     let unverified = User::factory().unverified().create().await?;
 
-    assert!(lets_in("local", &verified).await);
-    assert!(!lets_in("local", &unverified).await);
-    for env in ["production", "staging", "testing"] {
+    for env in ["local", "testing"] {
+        assert!(lets_in(env, &verified).await, "{env}");
+        assert!(!lets_in(env, &unverified).await, "{env}");
+    }
+    for env in ["production", "staging"] {
         assert!(!lets_in(env, &verified).await, "{env}");
     }
     Ok(())
