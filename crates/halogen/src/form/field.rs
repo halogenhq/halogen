@@ -142,6 +142,12 @@ impl Field {
         self.rules.is_unique()
     }
 
+    /// Whether the column is unique among the records that a `unique_where` selects, as a partial
+    /// or a composite unique index enforces it, rather than a unique index on the column alone.
+    pub(crate) fn is_unique_where(&self) -> bool {
+        self.unique_where.is_some()
+    }
+
     /// Whether no column holds the field, which the form then never writes, as a
     /// `TextInput::virtual_field` is.
     pub fn is_virtual(&self) -> bool {

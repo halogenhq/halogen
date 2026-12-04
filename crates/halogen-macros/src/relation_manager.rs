@@ -879,5 +879,6 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         },
         access: quote!(scope.related.access(user, record, ability).await),
         boot_checks: quote!(#dissociate_check),
+        doctor: quote!(::core::option::Option::None),
     })
 }

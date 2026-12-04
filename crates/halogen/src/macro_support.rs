@@ -9,6 +9,7 @@
 
 pub use crate::action::bulk::{BULK_CHUNK, BulkOutcome, BulkRun};
 pub use crate::action::input::{Normalize, decode_input};
+pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::model_column::{HasKey, HasQuery, HasUniqueRule, KeyOf};

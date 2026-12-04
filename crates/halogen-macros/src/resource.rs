@@ -696,6 +696,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         scope,
         access,
         boot_checks,
+        doctor,
     } = match &manager {
         None => resource_mode(&args, &context, &narrow),
         Some(manager) => crate::relation_manager::mode(&args, &context, manager)?,
@@ -2781,6 +2782,12 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &self.problems
                 }
 
+                fn doctor<'a>(
+                    &'a self,
+                ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Inspection>> {
+                    #doctor
+                }
+
                 fn relationships(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
                     ::std::vec![#(#relationship_types,)* #(#link_types,)* #(#child_types,)*]
                 }
@@ -3203,6 +3210,8 @@ pub struct Mode {
     pub access: TokenStream,
     /// The checks that `new` runs on the built resource.
     pub boot_checks: TokenStream,
+    /// The body of `doctor`, which inspects the model's table for `halogen:doctor`.
+    pub doctor: TokenStream,
 }
 
 /// A resource reaches the records of its `query`, under its policy, whose methods the macro calls
@@ -3598,6 +3607,82 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             allows(scope, user, record, ability).await
         },
         boot_checks: TokenStream::new(),
+        doctor: doctor(args),
+    }
+}
+
+/// The body of a resource's `doctor`: its model's table, read through the model's connection with
+/// laravel-rust's schema inspection, the rows it holds, and how the resource reads it.
+fn doctor(args: &Args) -> TokenStream {
+    let policy = args
+        .policy
+        .as_ref()
+        .expect("`Args::parse` requires a resource's policy");
+    let policy_name = quote!(#policy).to_string().replace(' ', "");
+    let view = if args.view { "view" } else { "update" };
+    let abilities = [
+        ("view_any", "view_any"),
+        ("view", view),
+        ("create", "create"),
+        ("update", "update"),
+        ("delete", "delete"),
+    ]
+    .map(|(ability, method)| {
+        let method = format!("{policy_name}::{method}");
+        quote!((#ability, ::std::string::String::from(#method)))
+    });
+    let is_projected = !args.without_projection;
+    quote! {
+        ::core::option::Option::Some(::std::boxed::Box::pin(async move {
+            let meta = <ResourceModel as ::laravel::model::Model>::META;
+            let connection = match meta.connection {
+                ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
+                ::core::option::Option::None => ::laravel::db::default_connection()?,
+            };
+            let columns = connection.schema().columns(meta.table).await?;
+            let rows = match columns.is_empty() {
+                true => 0,
+                false => ResourceModel::query().count().await?,
+            };
+            ::core::result::Result::Ok(::halogen::macro_support::Inspection {
+                table: meta.table,
+                model_columns: meta.columns.iter().map(|column| column.name).collect(),
+                relation_keys: meta
+                    .columns
+                    .iter()
+                    .filter(|column| !column.relations.is_empty())
+                    .map(|column| column.name)
+                    .collect(),
+                columns: columns
+                    .into_iter()
+                    .map(|column| ::halogen::macro_support::DatabaseColumn {
+                        name: column.name,
+                        nullable: column.nullable,
+                    })
+                    .collect(),
+                indexes: connection
+                    .schema()
+                    .indexes(meta.table)
+                    .await?
+                    .into_iter()
+                    .map(|index| ::halogen::macro_support::DatabaseIndex {
+                        columns: index.columns,
+                        unique: index.unique || index.primary,
+                    })
+                    .collect(),
+                foreign_keys: connection
+                    .schema()
+                    .foreign_keys(meta.table)
+                    .await?
+                    .into_iter()
+                    .map(|key| key.columns)
+                    .collect(),
+                rows,
+                pagination: self.table.pagination_mode(),
+                is_projected: #is_projected,
+                policy: ::std::vec![#(#abilities),*],
+            })
+        }))
     }
 }
 
