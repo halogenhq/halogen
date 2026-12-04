@@ -97,6 +97,7 @@ support::model!(Post {
     blocks: Json<Vec<ContentBlock>>,
     newsletter_at: Option<civil::Time>,
     sponsored: bool,
+    launch_party_at: Option<civil::DateTime>,
 });
 
 support::model!(Staff {
@@ -685,6 +686,19 @@ fn date_time_picker() -> Vec<Value> {
         )),
         json!({ "published_at": "2026-11-02T09:30:00Z", "embargo_on": "2026-11-01", "created_at": "2026-10-30T12:00:00Z" }),
         vec![label("Published at"), label("Embargo on"), label("Created at")],
+    )]
+}
+
+fn wall_time_picker() -> Vec<Value> {
+    vec![form(
+        "a wall time, which no time zone shifts, between bounds",
+        Operation::Edit,
+        Form::<Post>::new().components((DateTimePicker::new(Post::launch_party_at)
+            .min_date(civil::date(2026, 1, 1))
+            .max_date(civil::date(2026, 12, 31))
+            .without_seconds(),)),
+        json!({ "launch_party_at": "2026-11-02T19:30:00" }),
+        vec![label("Launch party at")],
     )]
 }
 
@@ -1824,6 +1838,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ),
         ("toggle", "Toggle.", toggle()),
         ("date-time-picker", "DateTimePicker and DatePicker.", date_time_picker()),
+        (
+            "date-time-picker-wall-time",
+            "DateTimePicker on a civil::DateTime column.",
+            wall_time_picker(),
+        ),
         ("checkbox", "Checkbox.", checkbox()),
         ("checkbox-list", "CheckboxList.", checkbox_list()),
         ("radio", "Radio.", radio()),

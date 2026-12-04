@@ -8,9 +8,12 @@
 
 use std::any::TypeId;
 use std::collections::BTreeMap;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use laravel::hash::PasswordHash;
+use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
+use laravel::validation::Rule;
 use sqlx::types::Json;
 
 /// A typed column of the model `M`, such as `Post::title`.
@@ -74,21 +77,25 @@ macro_rules! columns {
                     query: ::laravel::db::Builder<$model>,
                     aggregate: $crate::widgets::Aggregate,
                 ) -> $crate::BoxFuture<'static, $crate::json::Value> {
-                    use $crate::widgets::Function;
+                    use ::laravel::numeric::Decimal;
+                    use $crate::widgets::{Function, Number};
                     let table = <$model as ::laravel::model::Model>::META.table;
                     let column = ::laravel::db::col(::std::format!("{table}.{}", aggregate.column));
+                    // Whole numbers and decimals read as a `Decimal`, which holds the sum of `u64`s
+                    // and the digits of a `DECIMAL` exactly on every driver.
                     ::std::boxed::Box::pin(async move {
-                        let value = match (aggregate.function, aggregate.integer) {
-                            (Function::Count, _) => $crate::json::to_value(query.count().await?),
-                            (Function::Avg, _) => $crate::json::to_value(query.avg(column).await?),
-                            (Function::Sum, true) => $crate::json::to_value(query.sum::<i64>(column).await?),
-                            (Function::Sum, false) => $crate::json::to_value(query.sum::<f64>(column).await?),
-                            (Function::Min, true) => $crate::json::to_value(query.min::<i64>(column).await?),
-                            (Function::Min, false) => $crate::json::to_value(query.min::<f64>(column).await?),
-                            (Function::Max, true) => $crate::json::to_value(query.max::<i64>(column).await?),
-                            (Function::Max, false) => $crate::json::to_value(query.max::<f64>(column).await?),
+                        let number = aggregate.number;
+                        let value = match (aggregate.function, number) {
+                            (Function::Count, _) => $crate::json::to_value(query.count().await?)?,
+                            (Function::Avg, _) => $crate::json::to_value(query.avg(column).await?)?,
+                            (Function::Sum, Number::Float) => $crate::json::to_value(query.sum::<f64>(column).await?)?,
+                            (Function::Min, Number::Float) => $crate::json::to_value(query.min::<f64>(column).await?)?,
+                            (Function::Max, Number::Float) => $crate::json::to_value(query.max::<f64>(column).await?)?,
+                            (Function::Sum, _) => number.to_json(query.sum::<Decimal>(column).await?),
+                            (Function::Min, _) => number.to_json(query.min::<Decimal>(column).await?),
+                            (Function::Max, _) => number.to_json(query.max::<Decimal>(column).await?),
                         };
-                        ::core::result::Result::Ok(value?)
+                        ::core::result::Result::Ok(value)
                     })
                 }
 
@@ -101,8 +108,9 @@ macro_rules! columns {
                     to: ::laravel::time::civil::Date,
                 ) -> $crate::BoxFuture<'static, ::std::vec::Vec<(::laravel::time::civil::Date, f64)>> {
                     use ::laravel::db::{Builder, Decode, Expr, col};
+                    use ::laravel::numeric::Decimal;
                     use ::laravel::time::civil::Date;
-                    use $crate::widgets::{Function, Interval};
+                    use $crate::widgets::{Function, Interval, Number};
 
                     // Each bucket by its first day, from the calendar date, or its year and month,
                     // which `Expr::date`, `year` and `month` read alike on every driver.
@@ -162,10 +170,12 @@ macro_rules! columns {
                         .filter(date.clone().date().le(to))
                         .select_column(date.clone());
                     ::std::boxed::Box::pin(async move {
-                        if aggregate.function != Function::Avg && aggregate.integer {
-                            buckets::<i64>(query, interval, date, value, |value| value as f64).await
-                        } else {
-                            buckets::<f64>(query, interval, date, value, |value| value).await
+                        match aggregate.number {
+                            Number::Float => buckets::<f64>(query, interval, date, value, |value| value).await,
+                            Number::Integer | Number::Decimal => {
+                                let number = |value: Decimal| value.to_f64().unwrap_or_default();
+                                buckets::<Decimal>(query, interval, date, value, number).await
+                            }
                         }
                     })
                 }
@@ -181,7 +191,7 @@ macro_rules! columns {
 /// `impl<R: Relation<Post>> HasRelation<Post> for R` in the host (E0210), because the uncovered `R`
 /// would come before the local `Post`.
 ///
-/// Builders also bound `R: Fn(&M) -> Q`. `Table::columns` takes an `impl IntoColumns<M, K>`, so the
+/// Builders also bound `R: Fn(&M) -> Q`. `Table::columns` takes an `impl IntoColumns<M>`, so the
 /// table's `M` is still unknown when a column's constructor is checked. The `Fn` bound infers `M`
 /// from the relation method's signature, so that `Related` is known before the related model's
 /// column is checked against it, and a column of the wrong model is an error at that column.
@@ -200,7 +210,14 @@ pub trait HasUniqueRule {
 
 /// A model whose records' key is a `Key`, such as `i64`, which a relationship select's foreign key
 /// holds. `halogen` can't name `laravel::model::Model::Key`, as it builds without a database driver,
-/// so [`columns!`](crate::columns) names it for each model.
+/// so [`columns!`](crate::columns) names it for each model, and only it: a resource checks that
+/// its model has the line with this trait.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no `halogen::columns!` line, so Halogen's builders can't reach its columns",
+    label = "this model needs `halogen::columns!({Self});`",
+    note = "a model's columns and relations reach Halogen's builders through one `halogen::columns!(Post);` line next \
+            to the model"
+)]
 pub trait HasKey: 'static {
     /// `<Self as laravel::model::Model>::Key`.
     type Key;
@@ -292,12 +309,13 @@ impl RelationSource {
     }
 }
 
-/// A column type that `TextInput` can edit: text, a password hash or a number, or an `Option` of
-/// text or a number. The trait is sealed: Halogen knows how each one is typed, checked and written.
+/// A column type that `TextInput` can edit: text, a password hash, a number, a `Decimal` or an IP
+/// address, or an `Option` of one but a password hash. The trait is sealed: Halogen knows how each
+/// one is typed, checked and written.
 #[diagnostic::on_unimplemented(
     message = "a text input can't edit a column of type `{Self}`",
-    label = "this column isn't text or a number",
-    note = "`TextInput` takes a `String`, `PasswordHash`, `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of text or a number; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`"
+    label = "this column isn't text, a number or an IP address",
+    note = "`TextInput` takes a `String`, `PasswordHash`, integer, `f32`, `f64`, `Decimal` or `IpAddr` column, or an `Option` of one but a `PasswordHash`; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`"
 )]
 pub trait TextInputValue: sealed::Sealed {
     /// Whether the column takes `null`, which an empty input then writes.
@@ -311,6 +329,14 @@ pub trait TextInputValue: sealed::Sealed {
 
     /// Whether the column holds a password hash, which the input masks and never fills.
     const PASSWORD: bool;
+
+    /// Whether the column holds a `Decimal`, which the input asks for as text that reads as a
+    /// number, so that its digits reach the server exactly.
+    const DECIMAL: bool = false;
+
+    /// The rule that the column's IP address needs, `ip`, `ipv4` or `ipv6`, which the input then
+    /// requires, or `None` for a column of another type.
+    const IP: Option<Rule> = None;
 }
 
 mod sealed {
@@ -336,16 +362,57 @@ text_input_value! {
     String => false, false, false, false;
     Option<String> => true, false, false, false;
     PasswordHash => false, false, false, true;
-    i16 => false, true, true, false;
-    i32 => false, true, true, false;
-    i64 => false, true, true, false;
     f32 => false, true, false, false;
     f64 => false, true, false, false;
-    Option<i16> => true, true, true, false;
-    Option<i32> => true, true, true, false;
-    Option<i64> => true, true, true, false;
     Option<f32> => true, true, false, false;
     Option<f64> => true, true, false, false;
+}
+
+macro_rules! integer_text_input_value {
+    ($($ty:ty),*) => {
+        text_input_value! {
+            $(
+                $ty => false, true, true, false;
+                Option<$ty> => true, true, true, false;
+            )*
+        }
+    };
+}
+
+integer_text_input_value!(i8, i16, i32, i64, u8, u16, u32, u64, usize);
+
+/// Text input values that read as text of their own: a `Decimal`'s digits, or an IP address.
+macro_rules! typed_text_input_value {
+    ($($ty:ty => $kind:ident: $kind_ty:ty = $value:expr;)*) => {
+        $(
+            impl sealed::Sealed for $ty {}
+
+            impl TextInputValue for $ty {
+                const NULLABLE: bool = false;
+                const NUMBER: bool = false;
+                const INTEGER: bool = false;
+                const PASSWORD: bool = false;
+                const $kind: $kind_ty = $value;
+            }
+
+            impl sealed::Sealed for Option<$ty> {}
+
+            impl TextInputValue for Option<$ty> {
+                const NULLABLE: bool = true;
+                const NUMBER: bool = false;
+                const INTEGER: bool = false;
+                const PASSWORD: bool = false;
+                const $kind: $kind_ty = $value;
+            }
+        )*
+    };
+}
+
+typed_text_input_value! {
+    Decimal => DECIMAL: bool = true;
+    IpAddr => IP: Option<Rule> = Some(Rule::ip());
+    Ipv4Addr => IP: Option<Rule> = Some(Rule::ipv4());
+    Ipv6Addr => IP: Option<Rule> = Some(Rule::ipv6());
 }
 
 /// A column type that text fields can edit, and that text modifiers such as `max_length` and
@@ -396,12 +463,12 @@ pub trait Boolean {}
 
 impl Boolean for bool {}
 
-/// A column type that `DateTimePicker` and `TextColumn::date_time` can show: an instant, or a calendar
-/// date.
+/// A column type that `DateTimePicker` and `TextColumn::date_time` can show: an instant, a calendar
+/// date, or a date and a time of day.
 #[diagnostic::on_unimplemented(
     message = "a date component can't show a column of type `{Self}`",
-    label = "this column isn't a `Timestamp` or a `Date`",
-    note = "date components take a `Timestamp` or `civil::Date` column, or an `Option` of one"
+    label = "this column isn't a `Timestamp`, a `Date` or a `DateTime`",
+    note = "date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one"
 )]
 pub trait DateTime {
     /// Whether the column takes `null`.
@@ -409,21 +476,33 @@ pub trait DateTime {
 
     /// Whether the column holds a calendar date, which has no time of day and no time zone.
     const WITHOUT_TIME: bool;
+
+    /// Whether the column holds a wall time, a date and a time of day that no time zone shifts.
+    const WITHOUT_TIMEZONE: bool;
 }
 
 impl DateTime for Timestamp {
     const NULLABLE: bool = false;
     const WITHOUT_TIME: bool = false;
+    const WITHOUT_TIMEZONE: bool = false;
 }
 
 impl DateTime for civil::Date {
     const NULLABLE: bool = false;
     const WITHOUT_TIME: bool = true;
+    const WITHOUT_TIMEZONE: bool = true;
+}
+
+impl DateTime for civil::DateTime {
+    const NULLABLE: bool = false;
+    const WITHOUT_TIME: bool = false;
+    const WITHOUT_TIMEZONE: bool = true;
 }
 
 impl<T: DateTime> DateTime for Option<T> {
     const NULLABLE: bool = true;
     const WITHOUT_TIME: bool = T::WITHOUT_TIME;
+    const WITHOUT_TIMEZONE: bool = T::WITHOUT_TIMEZONE;
 }
 
 /// A column type that `TimePicker` can edit: a time of day, without a date or a time zone.
@@ -477,15 +556,17 @@ impl TextMap for Option<Json<BTreeMap<String, String>>> {
     const NULLABLE: bool = true;
 }
 
-/// A number column, an integer or a float or an `Option` of one, which number modifiers such as
-/// `TextInput::min_value` apply to.
+/// A number column, an integer, a float or a `Decimal`, or an `Option` of one, which number
+/// modifiers such as `TextInput::min_value` apply to.
 #[diagnostic::on_unimplemented(
     message = "a number modifier can't apply to a column of type `{Self}`",
     label = "this column isn't a number",
-    note = "`min_value`, `max_value` and `step` take an `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number"
+    note = "`min_value`, `max_value` and `step` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number"
 )]
 pub trait Numeric {
-    /// The column's number type, without its `Option`, which bounds and defaults are written in.
+    /// The type that bounds are written in: the column's number type, without its `Option`, or `f64`
+    /// for a `Decimal`, whose bounds compare by the text the float prints, so that `0.01` is exactly
+    /// one hundredth.
     type Number: Copy + Into<laravel::validation::Number> + Into<serde_json::Value> + 'static;
 }
 
@@ -497,7 +578,11 @@ macro_rules! numeric {
     };
 }
 
-numeric!(i16, i32, i64, f32, f64);
+numeric!(i8, i16, i32, i64, u8, u16, u32, u64, usize, f32, f64);
+
+impl Numeric for Decimal {
+    type Number = f64;
+}
 
 impl<T: Numeric> Numeric for Option<T> {
     type Number = T::Number;
@@ -598,8 +683,10 @@ pub(crate) fn label_for(name: &str) -> String {
 pub(crate) mod fixtures {
     use std::collections::BTreeMap;
     use std::marker::PhantomData;
+    use std::net::IpAddr;
 
     use laravel::hash::PasswordHash;
+    use laravel::numeric::Decimal;
     use laravel::time::{Timestamp, civil};
     use sqlx::types::Json;
 
@@ -699,6 +786,10 @@ pub(crate) mod fixtures {
         pub const ENDS_AT: Column<Option<civil::Time>> = Column("ends_at", PhantomData);
         pub const DETAILS: Column<Json<BTreeMap<String, String>>> = Column("details", PhantomData);
         pub const CONTENT: Column<Option<Json<serde_json::Value>>> = Column("content", PhantomData);
+        pub const REMIND_AT: Column<Option<civil::DateTime>> = Column("remind_at", PhantomData);
+        pub const PRICE: Column<Decimal> = Column("price", PhantomData);
+        pub const SHARES: Column<u64> = Column("shares", PhantomData);
+        pub const IP_ADDRESS: Column<Option<IpAddr>> = Column("ip_address", PhantomData);
     }
 }
 

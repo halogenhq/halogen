@@ -2,10 +2,10 @@ error[E0277]: a date component can't show a column of type `String`
  --> tests/ui/text_column_date_on_a_text_column.rs:9:38
   |
 9 |         TextColumn::new(Post::title).date(),
-  |                                      ^^^^ this column isn't a `Timestamp` or a `Date`
+  |                                      ^^^^ this column isn't a `Timestamp`, a `Date` or a `DateTime`
   |
   = help: the trait `DateTime` is not implemented for `String`
-  = note: date components take a `Timestamp` or `civil::Date` column, or an `Option` of one
+  = note: date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
 help: the following other types implement trait `DateTime`
  --> src/model_column.rs
   |
@@ -14,6 +14,9 @@ help: the following other types implement trait `DateTime`
 ...
   | impl DateTime for civil::Date {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::date::Date`
+...
+  | impl DateTime for civil::DateTime {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::datetime::DateTime`
 ...
   | impl<T: DateTime> DateTime for Option<T> {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
@@ -31,10 +34,10 @@ error[E0277]: a date component can't show a column of type `bool`
   --> tests/ui/text_column_date_on_a_text_column.rs:10:42
    |
 10 |         TextColumn::new(Post::published).since(),
-   |                                          ^^^^^ this column isn't a `Timestamp` or a `Date`
+   |                                          ^^^^^ this column isn't a `Timestamp`, a `Date` or a `DateTime`
    |
    = help: the trait `DateTime` is not implemented for `bool`
-   = note: date components take a `Timestamp` or `civil::Date` column, or an `Option` of one
+   = note: date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
 help: the following other types implement trait `DateTime`
   --> src/model_column.rs
    |
@@ -43,6 +46,9 @@ help: the following other types implement trait `DateTime`
 ...
    | impl DateTime for civil::Date {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::date::Date`
+...
+   | impl DateTime for civil::DateTime {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::datetime::DateTime`
 ...
    | impl<T: DateTime> DateTime for Option<T> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`

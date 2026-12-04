@@ -44,7 +44,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value};
 
-use crate::form::{list, tuples};
+use crate::form::tuples;
 use crate::schema::Icon;
 use crate::url::is_safe_url;
 use crate::{ModelColumn, TableQuery, schema};
@@ -246,15 +246,15 @@ impl<M: 'static> Table<M> {
         }
     }
 
-    /// Adds columns after the ones the table already has. Pass a tuple to mix column types, or an
-    /// array or `Vec` of one type.
+    /// Adds columns after the ones the table already has. Pass a tuple of up to 32 to mix column
+    /// types, or an array or `Vec` of one type.
     ///
     /// # Panics
     ///
     /// When a relation column's relation has no name, because the table isn't a
     /// `#[halogen::resource]`'s, or its `table()` doesn't write the relation as a path.
     #[track_caller]
-    pub fn columns<K>(mut self, columns: impl IntoColumns<M, K>) -> Self {
+    pub fn columns(mut self, columns: impl IntoColumns<M>) -> Self {
         for mut column in columns.into_columns() {
             column.column_mut().name_relation(&self.relation_keys);
             let base = column.column();
@@ -268,13 +268,14 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Adds filters after the ones the table already has.
+    /// Adds filters after the ones the table already has. Pass a tuple of up to 32 to mix filter
+    /// types, or an array or `Vec` of one type.
     ///
     /// # Panics
     ///
     /// When a filter is named `tab`, which the query string keeps for the list's [`Tab`]s.
     #[track_caller]
-    pub fn filters<K>(mut self, filters: impl IntoFilters<M, K>) -> Self {
+    pub fn filters(mut self, filters: impl IntoFilters<M>) -> Self {
         for filter in filters.into_filters() {
             assert!(
                 filter.filter().name() != TAB,
@@ -370,9 +371,9 @@ impl<M: 'static> Table<M> {
     /// Adds model columns to the search, whether or not the table shows them, as in
     /// `searchable((Post::id, Post::slug))`. A text column matches the words it contains, as a
     /// searchable column does. Any other column matches a word that decodes as its type and equals
-    /// its value: `42` finds the post whose `id` is 42, and `abc` none. Pass a tuple to mix column
-    /// types, or an array or `Vec` of one type.
-    pub fn searchable<K>(mut self, columns: impl IntoSearchColumns<M, K>) -> Self {
+    /// its value: `42` finds the post whose `id` is 42, and `abc` none. Pass a tuple of up to 32 to
+    /// mix column types, or an array or `Vec` of one type.
+    pub fn searchable(mut self, columns: impl IntoSearchColumns<M>) -> Self {
         for name in columns.into_names() {
             if !self.searched_columns.contains(&name) {
                 self.searched_columns.push(name);
@@ -711,44 +712,55 @@ impl<M: 'static> Default for Table<M> {
     }
 }
 
-/// Columns that [`Table::columns`] accepts: a tuple of columns, or an array, `Vec` or iterator of
-/// one column type. `K` tells the two apart; Rust infers it.
+/// Columns that [`Table::columns`] accepts: a tuple of up to 32 columns, or an array or `Vec` of one
+/// column type. Each shape has an implementation of its own, as
+/// [`IntoComponents`](crate::form::IntoComponents) does, so that a column of another model is an
+/// error at that column.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of table columns for this model",
     label = "expected a tuple, array or `Vec` of columns bound to this table's model",
     note = "write the columns as a tuple to mix types: `(TextColumn::new(Post::title), IconColumn::new(Post::published).boolean())`",
+    note = "a tuple holds up to 32 columns: call `.columns(..)` again with the rest",
     note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description"
 )]
-pub trait IntoColumns<M, K> {
+pub trait IntoColumns<M> {
     /// The columns, boxed.
     fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>>;
 }
 
-/// Model columns that [`Table::searchable`] accepts: a tuple of columns, or an array, `Vec` or
-/// iterator of one column type. `K` tells the two apart; Rust infers it.
+/// Model columns that [`Table::searchable`] accepts: a tuple of up to 32 columns, or an array or
+/// `Vec` of one column type.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of columns of this table's model",
     label = "expected a tuple, array or `Vec` of this table's model's columns",
-    note = "write the columns as a tuple to mix types: `searchable((Post::id, Post::slug))`"
+    note = "write the columns as a tuple to mix types: `searchable((Post::id, Post::slug))`",
+    note = "a tuple holds up to 32 columns: call `.searchable(..)` again with the rest"
 )]
-pub trait IntoSearchColumns<M, K> {
+pub trait IntoSearchColumns<M> {
     /// The columns' names.
     fn into_names(self) -> Vec<&'static str>;
 }
 
-/// Filters that [`Table::filters`] accepts: a tuple of filters, or an array, `Vec` or iterator of
-/// one filter type. `K` tells the two apart; Rust infers it.
+/// Filters that [`Table::filters`] accepts: a tuple of up to 32 filters, or an array or `Vec` of one
+/// filter type.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of table filters for this model",
     label = "expected a tuple, array or `Vec` of filters bound to this table's model",
-    note = "write the filters as a tuple to mix types: `(TernaryFilter::new(Post::published), SelectFilter::new(Post::status))`"
+    note = "write the filters as a tuple to mix types: `(TernaryFilter::new(Post::published), SelectFilter::new(Post::status))`",
+    note = "a tuple holds up to 32 filters: call `.filters(..)` again with the rest"
 )]
-pub trait IntoFilters<M, K> {
+pub trait IntoFilters<M> {
     /// The filters, boxed.
     fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>>;
 }
 
-impl<M: 'static, I: IntoIterator<Item = C>, C: TableColumn<M>> IntoColumns<M, (list::Iter, C)> for I {
+impl<M: 'static, C: TableColumn<M>, const N: usize> IntoColumns<M> for [C; N] {
+    fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>> {
+        Vec::from(self).into_columns()
+    }
+}
+
+impl<M: 'static, C: TableColumn<M>> IntoColumns<M> for Vec<C> {
     fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>> {
         self.into_iter()
             .map(|column| Box::new(column) as Box<dyn TableColumn<M>>)
@@ -756,13 +768,25 @@ impl<M: 'static, I: IntoIterator<Item = C>, C: TableColumn<M>> IntoColumns<M, (l
     }
 }
 
-impl<M, I: IntoIterator<Item = C>, C: ModelColumn<M>> IntoSearchColumns<M, (list::Iter, C)> for I {
+impl<M, C: ModelColumn<M>, const N: usize> IntoSearchColumns<M> for [C; N] {
     fn into_names(self) -> Vec<&'static str> {
-        self.into_iter().map(|column| column.name()).collect()
+        self.iter().map(ModelColumn::name).collect()
     }
 }
 
-impl<M: 'static, I: IntoIterator<Item = F>, F: TableFilter<M>> IntoFilters<M, (list::Iter, F)> for I {
+impl<M, C: ModelColumn<M>> IntoSearchColumns<M> for Vec<C> {
+    fn into_names(self) -> Vec<&'static str> {
+        self.iter().map(ModelColumn::name).collect()
+    }
+}
+
+impl<M: 'static, F: TableFilter<M>, const N: usize> IntoFilters<M> for [F; N] {
+    fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>> {
+        Vec::from(self).into_filters()
+    }
+}
+
+impl<M: 'static, F: TableFilter<M>> IntoFilters<M> for Vec<F> {
     fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>> {
         self.into_iter()
             .map(|filter| Box::new(filter) as Box<dyn TableFilter<M>>)
@@ -772,7 +796,7 @@ impl<M: 'static, I: IntoIterator<Item = F>, F: TableFilter<M>> IntoFilters<M, (l
 
 macro_rules! tuple_lists {
     ($($c:ident),+) => {
-        impl<M: 'static, $($c: TableColumn<M>),+> IntoColumns<M, (list::Tuple, $($c),+)> for ($($c,)+) {
+        impl<M: 'static, $($c: TableColumn<M>),+> IntoColumns<M> for ($($c,)+) {
             fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;
@@ -780,7 +804,7 @@ macro_rules! tuple_lists {
             }
         }
 
-        impl<M: 'static, $($c: TableFilter<M>),+> IntoFilters<M, (list::Tuple, $($c),+)> for ($($c,)+) {
+        impl<M: 'static, $($c: TableFilter<M>),+> IntoFilters<M> for ($($c,)+) {
             fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;
@@ -788,7 +812,7 @@ macro_rules! tuple_lists {
             }
         }
 
-        impl<M, $($c: ModelColumn<M>),+> IntoSearchColumns<M, (list::Tuple, $($c),+)> for ($($c,)+) {
+        impl<M, $($c: ModelColumn<M>),+> IntoSearchColumns<M> for ($($c,)+) {
             fn into_names(self) -> Vec<&'static str> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;

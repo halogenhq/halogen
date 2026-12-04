@@ -644,10 +644,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     // through the type its create returns, which stays unknown for such a struct rather than
     // becoming a type whose every use is another error. Records only pass through functions whose
     // signatures name `ResourceModel`, which keeps them unknown too.
+    // A model without its `halogen::columns!` line fails the second check, once, here, whose message
+    // names the line, before each of its columns fails in `form()` and `table()`.
     let is_model = quote_spanned!(model.span()=>
         const _: fn() = || {
             fn is_model<T: ::laravel::model::Model>() {}
             is_model::<#model>();
+            fn has_columns<T: ::halogen::HasKey>() {}
+            has_columns::<#model>();
         };
     );
     let record = quote_spanned!(model.span()=>
@@ -1119,6 +1123,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     });
 
     Ok(quote! {
+        #is_model
+
         #block
 
         pub struct #resource {
@@ -1141,8 +1147,6 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
 
         #row_structs
-
-        #is_model
 
         const _: () = {
             use ::halogen::json::{Map, Value};
@@ -1463,6 +1467,28 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 column: ::laravel::model::Column<ResourceModel, T>,
             ) -> ::core::option::Option<T::Input> {
                 form.take::<T>(column.name())
+            }
+
+            /// Hands `builder` back typed through `column`, whose setter is called on it next. A
+            /// column that doesn't resolve, such as `Post::titel`, leaves the type unknown, so that
+            /// the setter named after it is no error of its own beside the column's.
+            fn through<C: Through<B>, B>(column: &C, builder: B) -> C::Builder {
+                let _ = column;
+                C::through(builder)
+            }
+
+            trait Through<B> {
+                type Builder;
+
+                fn through(builder: B) -> Self::Builder;
+            }
+
+            impl<N, T, B> Through<B> for ::laravel::model::Column<N, T> {
+                type Builder = B;
+
+                fn through(builder: B) -> B {
+                    builder
+                }
             }
 
             /// The records of the user's scope that a table's search and filters match: each term of
@@ -2038,7 +2064,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             #child_fns
 
             fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {
-                ::core::result::Result::Ok(::halogen::json::to_value(record)?)
+                ::core::result::Result::Ok(::halogen::form::to_wire(::halogen::json::to_value(record)?))
             }
 
             /// The records' route keys, as URLs and a bulk action's selection name them.
@@ -2984,11 +3010,33 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         .policy
         .as_ref()
         .expect("`Args::parse` requires a resource's policy");
-    let [view_any, create_ability, update_ability, delete_ability, view_ability] =
-        ["view_any", "create", "update", "delete", "view"].map(|method| {
-            let method = format_ident!("{method}", span = policy.span());
-            quote_spanned!(policy.span()=> #policy::#method)
-        });
+    // A method that the policy lacks resolves to its namesake in `PolicyFallback`, since the
+    // policy's own methods come first, and that one's bound fails with a message that names them
+    // all, rather than a list of unrelated traits that have a method of the name. The trait is in
+    // scope in these paths alone, so that it never stands in for another type's function.
+    // The checks share the policy's span too, so that the bound that a missing method fails is one
+    // error at the policy rather than another at each check.
+    let [view_any, create_ability, update_ability, delete_ability, view_ability] = [
+        ("view_any", false),
+        ("create", false),
+        ("update", true),
+        ("delete", true),
+        ("view", true),
+    ]
+    .map(|(method, takes_record)| {
+        let method = format_ident!("{method}", span = policy.span());
+        let check = if takes_record {
+            quote_spanned!(policy.span()=> check_record)
+        } else {
+            quote_spanned!(policy.span()=> check)
+        };
+        let record = takes_record.then(|| quote!(, record));
+        quote_spanned!(policy.span()=> #check({
+                    #[allow(unused_imports)]
+                    use policy_fallback::PolicyFallback as _;
+                    #policy::#method
+                }, user #record))
+    });
     // Without `view = true`, the View page falls back to `update`.
     let (view_ability, can_view) = if args.view {
         let can_view = quote!(
@@ -3033,6 +3081,48 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             }
         }
 
+        mod policy_fallback {
+            #[allow(dead_code)]
+            pub trait PolicyFallback<U, R> {
+                fn view_any(_: &U) -> bool
+                where
+                    Self: ::halogen::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn create(_: &U) -> bool
+                where
+                    Self: ::halogen::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn view(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn update(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn delete(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::ResourcePolicy,
+                {
+                    false
+                }
+            }
+        }
+
+        impl<U, R> policy_fallback::PolicyFallback<U, R> for #policy {}
+
         // The policy checks return a named type, so that a missing policy method is one error
         // rather than one more for each use of its result.
 
@@ -3062,9 +3152,9 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         ) -> ::laravel::Result<::laravel::auth::Access> {
             let _ = scope;
             match ability {
-                ::halogen::RecordAbility::View => check_record(#view_ability, user, record).await,
-                ::halogen::RecordAbility::Update => check_record(#update_ability, user, record).await,
-                ::halogen::RecordAbility::Delete => check_record(#delete_ability, user, record).await,
+                ::halogen::RecordAbility::View => #view_ability.await,
+                ::halogen::RecordAbility::Update => #update_ability.await,
+                ::halogen::RecordAbility::Delete => #delete_ability.await,
             }
         }
 
@@ -3207,14 +3297,14 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         },
         can_view_any: quote!({
             let _ = scope;
-            ::core::result::Result::Ok(check(#view_any, user).await?.allowed())
+            ::core::result::Result::Ok(#view_any.await?.allowed())
         }),
         can_create: quote!({
             let _ = scope;
-            ::core::result::Result::Ok(check(#create_ability, user).await?.allowed())
+            ::core::result::Result::Ok(#create_ability.await?.allowed())
         }),
-        authorize_view_any: quote!(check(#view_any, user).await?.authorize()?;),
-        authorize_create: quote!(check(#create_ability, user).await?.authorize()?;),
+        authorize_view_any: quote!(#view_any.await?.authorize()?;),
+        authorize_create: quote!(#create_ability.await?.authorize()?;),
         run_bulk_action: quote! {
             let bulk_action = self.toolbar_actions.find(action)?;
             bulk_action.throttle(user, &self.labels.slug).await?;
@@ -3489,7 +3579,9 @@ fn entry_relation(entry: &EntryRelation) -> TokenStream {
                 ResourceModel::#relation,
                 #model::#column,
                 #key,
-                |model: &ResourceModel| ::halogen::json::to_value(model.#relation.try_loaded()).unwrap_or(Value::Null),
+                |model: &ResourceModel| {
+                    ::halogen::json::to_value(model.#relation.try_loaded()).map_or(Value::Null, ::halogen::form::to_wire)
+                },
             )
         ),
         None => quote_spanned!(span=>
@@ -3622,10 +3714,12 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                     quote!(Column(#title)),
                     quote_spanned!(span=> with(ResourceModel::#relation)),
                     quote_spanned!(span=>
-                        ::halogen::json::to_value(model.#relation.try_loaded())?
-                            .get(#title)
-                            .cloned()
-                            .unwrap_or(Value::Null)
+                        ::halogen::form::to_wire(
+                            ::halogen::json::to_value(model.#relation.try_loaded())?
+                                .get(#title)
+                                .cloned()
+                                .unwrap_or(Value::Null),
+                        )
                     ),
                 )
             }
@@ -3645,7 +3739,7 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                     quote!(Sum(#column))
                 },
                 quote_spanned!(span=> with_sum(ResourceModel::#relation, #model::#column)),
-                quote_spanned!(span=> ::halogen::json::to_value(model.#relation.sum(#model::#column))?),
+                quote_spanned!(span=> ::halogen::form::to_wire(::halogen::json::to_value(model.#relation.sum(#model::#column))?)),
             ),
             RelationValue::Avg(related @ RelatedColumn { model, column }) => (
                 {
@@ -4434,12 +4528,14 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
             let columns = repeater.columns.iter().map(|column| {
                 quote_spanned!(column.span()=>
                     if let ::core::option::Option::Some(value) = take_child(&mut item, #related::#column) {
-                        #builder = #builder.#column(value);
+                        #builder = through(&#related::#column, #builder).#column(value);
                     }
                 )
             });
             let order = repeater.order_column.as_ref().map(|column| {
-                quote_spanned!(column.span()=> #builder = #builder.#column(position(#related::#column, &item)?);)
+                quote_spanned!(column.span()=>
+                    #builder = through(&#related::#column, #builder).#column(position(#related::#column, &item)?);
+                )
             });
             quote!(#(#columns)* #order)
         };
@@ -4595,7 +4691,7 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
                 .await?
                 .into_iter()
                 .map(|record| {
-                    let json = ::halogen::json::to_value(&record)?;
+                    let json = ::halogen::form::to_wire(::halogen::json::to_value(&record)?);
                     ::core::result::Result::Ok((record, json))
                 })
                 .collect()
@@ -4655,7 +4751,7 @@ fn write(kind: TokenStream, builder: TokenStream, columns: &[syn::Ident]) -> Tok
         let #mutable #kind = #builder;
         #(
             if let ::core::option::Option::Some(value) = take(&mut form, ResourceModel::#columns) {
-                #kind = #kind.#columns(value);
+                #kind = through(&ResourceModel::#columns, #kind).#columns(value);
             }
         )*
         form.finish()?;

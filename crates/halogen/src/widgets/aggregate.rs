@@ -8,39 +8,73 @@ use std::future::{Future, IntoFuture};
 use std::marker::PhantomData;
 use std::pin::Pin;
 
+use laravel::numeric::Decimal;
 use laravel::str::Str;
 use laravel::time::{ToSpan, civil};
 use serde::Serialize;
 use serde_json::Value;
 
 use super::Stat;
+use crate::form::to_wire;
 use crate::model_column::{DateTime, HasQuery, ModelColumn, label_for};
 use crate::resource::BoxFuture;
 
 /// A column type that a [`Stat`] or a [`Trend`] can add up, average, or take the smallest or largest
-/// value of: an integer or a float, or an `Option` of one.
+/// value of: an integer, a float or a `Decimal`, or an `Option` of one.
 #[diagnostic::on_unimplemented(
     message = "a stat or a trend can't add up a column of type `{Self}`",
     label = "this column isn't a number",
-    note = "`sum`, `avg`, `min` and `max` take an `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of one; `count` counts the rows of any query"
+    note = "`sum`, `avg`, `min` and `max` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `count` counts the rows of any query"
 )]
 pub trait Summable {
-    /// Whether the column holds whole numbers, whose sum, smallest and largest value are whole too.
-    const INTEGER: bool;
+    /// The kind of number that the column's sum, smallest and largest value are.
+    const NUMBER: Number;
 }
 
 macro_rules! summable {
-    ($($ty:ty => $integer:literal),*) => {
+    ($($ty:ty => $number:ident),*) => {
         $(impl Summable for $ty {
-            const INTEGER: bool = $integer;
+            const NUMBER: Number = Number::$number;
         })*
     };
 }
 
-summable!(i16 => true, i32 => true, i64 => true, f32 => false, f64 => false);
+summable!(
+    i8 => Integer, i16 => Integer, i32 => Integer, i64 => Integer,
+    u8 => Integer, u16 => Integer, u32 => Integer, u64 => Integer, usize => Integer,
+    f32 => Float, f64 => Float, Decimal => Decimal
+);
 
 impl<T: Summable> Summable for Option<T> {
-    const INTEGER: bool = T::INTEGER;
+    const NUMBER: Number = T::NUMBER;
+}
+
+/// The kind of number an aggregate's value is, which says how the database's value is read and
+/// how the browser receives it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Number {
+    /// A whole number, read exactly whatever its size, and sent as a number, or as text past what
+    /// a JavaScript number holds exactly (D1).
+    Integer,
+    /// A float.
+    Float,
+    /// An exact decimal, sent as its text, such as `"1250.50"`.
+    Decimal,
+}
+
+impl Number {
+    /// The JSON that the browser receives for `value`, an integer or a decimal read from the
+    /// database, or `null` for none.
+    pub fn to_json(self, value: Option<Decimal>) -> Value {
+        match value {
+            None => Value::Null,
+            Some(value) if self == Self::Integer => match value.to_i64() {
+                Some(whole) => to_wire(whole.into()),
+                None => Value::String(value.to_string()),
+            },
+            Some(value) => Value::String(value.to_string()),
+        }
+    }
 }
 
 /// What an aggregate computes over the rows of a query.
@@ -65,9 +99,9 @@ pub struct Aggregate {
     pub function: Function,
     /// The column it computes over, or `*` for a count.
     pub column: &'static str,
-    /// Whether its value is a whole number: a count, or the sum, smallest or largest value of an
-    /// integer column. Any other value is a float.
-    pub integer: bool,
+    /// The kind of number its value is: an integer for a count, a float for an average, and the
+    /// column's own kind for a sum, a smallest or a largest value.
+    pub number: Number,
 }
 
 impl Aggregate {
@@ -75,7 +109,7 @@ impl Aggregate {
         Self {
             function: Function::Count,
             column: "*",
-            integer: true,
+            number: Number::Integer,
         }
     }
 
@@ -87,7 +121,10 @@ impl Aggregate {
         Self {
             function,
             column: column.name(),
-            integer: function != Function::Avg && <C::Value as Summable>::INTEGER,
+            number: match function {
+                Function::Avg => Number::Float,
+                _ => <C::Value as Summable>::NUMBER,
+            },
         }
     }
 }
@@ -492,8 +529,31 @@ mod tests {
     fn an_average_is_a_float_and_a_count_a_whole_number() {
         use crate::model_column::fixtures::Post;
 
-        assert!(Aggregate::count().integer);
-        assert!(Aggregate::of(Function::Sum, Post::VIEWS).integer);
-        assert!(!Aggregate::of(Function::Avg, Post::VIEWS).integer);
+        assert_eq!(Aggregate::count().number, Number::Integer);
+        assert_eq!(Aggregate::of(Function::Sum, Post::VIEWS).number, Number::Integer);
+        assert_eq!(Aggregate::of(Function::Max, Post::SHARES).number, Number::Integer);
+        assert_eq!(Aggregate::of(Function::Sum, Post::PRICE).number, Number::Decimal);
+        assert_eq!(Aggregate::of(Function::Min, Post::RATING).number, Number::Float);
+        assert_eq!(Aggregate::of(Function::Avg, Post::VIEWS).number, Number::Float);
+        assert_eq!(Aggregate::of(Function::Avg, Post::PRICE).number, Number::Float);
+    }
+
+    #[test]
+    fn an_integer_is_sent_as_text_past_what_a_javascript_number_holds_and_a_decimal_always() {
+        let decimal = |text: &str| Some(text.parse::<Decimal>().unwrap());
+        assert_eq!(Number::Integer.to_json(decimal("42")), serde_json::json!(42));
+        assert_eq!(
+            Number::Integer.to_json(decimal("9007199254740993")),
+            serde_json::json!("9007199254740993")
+        );
+        assert_eq!(
+            Number::Integer.to_json(decimal("36893488147419103230")),
+            serde_json::json!("36893488147419103230")
+        );
+        assert_eq!(
+            Number::Decimal.to_json(decimal("1250.50")),
+            serde_json::json!("1250.50")
+        );
+        assert_eq!(Number::Decimal.to_json(None), Value::Null);
     }
 }

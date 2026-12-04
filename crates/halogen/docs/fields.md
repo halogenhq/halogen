@@ -29,7 +29,7 @@ The same fields build an [action's modal](actions.md#modals-and-input), a [schem
 
 | Field | Column types | Options of its own |
 |---|---|---|
-| `TextInput` | `String`, a number, `PasswordHash`, or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`, `default`; on a number, `min_value`, `max_value`, `step`, `multiple_of`, `gt`, `gte`, `lt`, `lte`; the [text rules](#validation) |
+| `TextInput` | `String`, an integer, a float, a `Decimal`, an IP address, `PasswordHash`, or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`, `default`; on a number or a `Decimal`, `min_value`, `max_value`, `step`, `multiple_of`, `gt`, `gte`, `lt`, `lte`; the [text rules](#validation) |
 | `TextInput::virtual_field("password_confirmation")` | None: the form validates it and never writes it | as `TextInput` on a `String` |
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, the text rules |
 | `Select` | Any column a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `disable_option_when`, `options_from`, `default`, `default_for`, `searchable`; on a list, `multiple`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean` |
@@ -41,7 +41,7 @@ The same fields build an [action's modal](actions.md#modals-and-input), a [schem
 | `ToggleButtons` | Any column a form writes | `options`, `colors`, `icons`, `grouped`, `default`; on a list, `multiple`; on a `bool`, `boolean` |
 | `Toggle` | `bool` | `on_icon`, `off_icon`, `on_color`, `off_color`, `inline`, `default` |
 | `Checkbox` | `bool` | `accepted`, `declined`, `default` |
-| `DateTimePicker` | `Timestamp`, `civil::Date`, or an `Option` of one | `without_time`, `without_seconds`, `timezone`, `min_date`, `max_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `prefix_icon`, `suffix_icon`, `default` |
+| `DateTimePicker` | `Timestamp`, `civil::Date`, `civil::DateTime`, or an `Option` of one | `without_time`, `without_seconds`, `timezone`, `min_date`, `max_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `prefix_icon`, `suffix_icon`, `default` |
 | `DatePicker` | As `DateTimePicker`, which it is without the time | As `DateTimePicker` |
 | `TimePicker` | `civil::Time`, `Option<civil::Time>` | `without_seconds`, `default` |
 | `ColorPicker` | `String`, `Option<String>` | `default` |
@@ -63,9 +63,11 @@ Every field has `label`, which defaults to its column's name, so `published_at` 
 
 ## Text
 
-`TextInput` is a text input, or with `email`, `password`, `tel` or `url` an input of that kind, whose format the server checks too. On a text column, `numeric()` and `integer()` require a number and keep it as typed. On a number column the input asks for a number, a whole one on an integer column, and its bounds are written in the column's number type: `min_value(1)` on an `i32` column, `min_value(0.5)` on an `f64` one. `multiple_of` checks a step on the server, while `step` only sets the browser's arrows. `gt`, `gte`, `lt` and `lte` compare the number with another number field's.
+`TextInput` is a text input, or with `email`, `password`, `tel` or `url` an input of that kind, whose format the server checks too. On a text column, `numeric()` and `integer()` require a number and keep it as typed. On a number column the input asks for a number, a whole one on a column of any Rust integer type, from `i8` to `u64` and `usize`, and its bounds are written in the column's number type: `min_value(1)` on an `i32` column, `min_value(0.5)` on an `f64` one. `multiple_of` checks a step on the server, while `step` only sets the browser's arrows. `gt`, `gte`, `lt` and `lte` compare the number with another number field's.
 
-`password()` masks the input and never fills it with the record's value, as a `PasswordHash` column always is: a blank password isn't written, so leaving it empty on the edit page keeps the current one. `revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number options a number column, or the code doesn't compile. The Forge's venues use most of these:
+A JavaScript number holds integers exactly up to 2<sup>53</sup>, so an integer past that, such as a large `u64` key, reaches the browser as its text, and every field and filter reads it back in either form. A `laravel::numeric::Decimal` column, such as a price, asks for text that reads as a number and sends the digits as typed, so that no float rounds them on the way; its bounds are written as `f64`, as in `min_value(0.01)`, and its value travels as text, such as `"19.99"`, which [`money("EUR")`](columns.md#text-columns) shows in its currency. An `IpAddr` column requires an IP address of either version, and an `Ipv4Addr` or `Ipv6Addr` column one of its own, with nothing to add.
+
+`password()` masks the input and never fills it with the record's value, as a `PasswordHash` column always is: a blank password isn't written, so leaving it empty on the edit page keeps the current one. `revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number options a number or `Decimal` column, or the code doesn't compile. The Forge's venues use most of these:
 
 ```rust
 # use app::*;
@@ -229,7 +231,7 @@ A relationship select loads its first options when it opens, or with `preload()`
 
 ## Dates and times
 
-`DateTimePicker` shows an instant in the browser's time zone, or the one `timezone("Asia/Ho_Chi_Minh")` names, and stores it in UTC. On a `civil::Date` column, or as `DatePicker`, which is `DateTimePicker` with `without_time()`, it picks a day; on a `Timestamp` column a day is written as its midnight UTC. `min_date` and `max_date` bound the dates that the picker offers and the server accepts, and `after`, `after_or_equal`, `before` and `before_or_equal` compare the date with another date field's on the server. `TimePicker` picks a time of day for a `civil::Time` column, and `without_seconds()` leaves out the seconds of either.
+`DateTimePicker` shows an instant in the browser's time zone, or the one `timezone("Asia/Ho_Chi_Minh")` names, and stores it in UTC. On a `civil::DateTime` column it picks a wall time, a date and a time of day that no time zone shifts, and names no zone beside the input, so `timezone` panics there as the panel builds the form. On a `civil::Date` column, or as `DatePicker`, which is `DateTimePicker` with `without_time()`, it picks a day; on a `Timestamp` column a day is written as its midnight UTC, and on a `civil::DateTime` column as its midnight. `min_date` and `max_date` bound the dates that the picker offers and the server accepts, and `after`, `after_or_equal`, `before` and `before_or_equal` compare the date with another date field's on the server. `TimePicker` picks a time of day for a `civil::Time` column, and `without_seconds()` leaves out the seconds of either.
 
 ```rust
 # use app::*;
@@ -630,7 +632,7 @@ impl SubscriberResource {
 
 ## Layouts
 
-A layout arranges the components it holds and writes nothing itself: its fields are validated and written as the form's, and a layout that a page or a condition hides hides its fields too. `form.components((..))`, and a layout's `schema((..))`, take a tuple of up to 16 components, or an array or `Vec` of one type; call it again to add more, as The Forge's long post form does.
+A layout arranges the components it holds and writes nothing itself: its fields are validated and written as the form's, and a layout that a page or a condition hides hides its fields too. `form.components((..))`, and a layout's `schema((..))`, take a tuple of up to 32 components, or an array or `Vec` of one type; call it again to add more, as The Forge's long post form does. Each component is checked on its own, so a field bound to another model's column is an error at that field.
 
 | Layout | Arranges |
 |---|---|

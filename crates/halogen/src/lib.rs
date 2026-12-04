@@ -61,8 +61,8 @@ pub use plugin::{AssetModule, Plugin};
 pub use render_hook::{HookComponent, RenderHook};
 pub use resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, ModelResource, RecordAbility, RecordOptions, RecordPage,
-    Resource, SavedRecord, TableActions, TableQuery, Update, decode_key, edit_attributes, index_attributes, parse_key,
-    version_token,
+    Resource, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update, decode_key, edit_attributes,
+    index_attributes, parse_key, version_token,
 };
 pub use resource_url::ResourcePage;
 pub use ts_rs::{self, TS};

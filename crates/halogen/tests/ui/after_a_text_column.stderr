@@ -2,12 +2,12 @@ error[E0277]: a date component can't show a column of type `std::string::String`
   --> tests/ui/after_a_text_column.rs:12:73
    |
 12 |         DateTimePicker::new(Post::ends_at).after(Post::starts_at).after(Post::title),
-   |                                                                   ----- ^^^^^^^^^^^ this column isn't a `Timestamp` or a `Date`
+   |                                                                   ----- ^^^^^^^^^^^ this column isn't a `Timestamp`, a `Date` or a `DateTime`
    |                                                                   |
    |                                                                   required by a bound introduced by this call
    |
    = help: the trait `halogen::DateTime` is not implemented for `std::string::String`
-   = note: date components take a `Timestamp` or `civil::Date` column, or an `Option` of one
+   = note: date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
 help: the following other types implement trait `halogen::DateTime`
   --> src/model_column.rs
    |
@@ -16,6 +16,9 @@ help: the following other types implement trait `halogen::DateTime`
 ...
    | impl DateTime for civil::Date {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::time::civil::Date`
+...
+   | impl DateTime for civil::DateTime {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::time::civil::DateTime`
 ...
    | impl<T: DateTime> DateTime for Option<T> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`

@@ -330,7 +330,7 @@ impl ValidationRule for Numeric {
             (Self::Decimal, Some(InputValue::Number(number))) => number.as_f64().is_some(),
             (Self::Integer, Some(InputValue::Number(number))) => number.as_i64().is_some() || number.as_u64().is_some(),
             (Self::Decimal, Some(InputValue::String(text))) => text.trim().parse::<f64>().is_ok_and(f64::is_finite),
-            (Self::Integer, Some(InputValue::String(text))) => text.trim().parse::<i64>().is_ok(),
+            (Self::Integer, Some(InputValue::String(text))) => text.trim().parse::<i128>().is_ok(),
             _ => false,
         };
         match (valid, self) {

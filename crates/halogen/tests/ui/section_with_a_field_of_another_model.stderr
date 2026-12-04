@@ -19,14 +19,14 @@ help: the trait `FormComponent<Post>` is not implemented for `halogen::form::Tex
    | field!(TextInput<V, S>);
    | ----------------------- in this macro invocation
    = help: for that trait implementation, expected `Comment`, found `Post`
-   = note: required for `(halogen::form::Toggle<Post>, halogen::form::TextInput<Comment, String>)` to implement `IntoComponents<(dyn FormComponent<Post> + 'static), (form::list::Tuple, halogen::form::Toggle<Post>, halogen::form::TextInput<Comment, String>)>`
+   = note: required for `(halogen::form::Toggle<Post>, halogen::form::TextInput<Comment, String>)` to implement `IntoComponents<(dyn FormComponent<Post> + 'static)>`
 note: required by a bound in `halogen::form::Section::<C>::schema`
   --> src/form/layouts/section.rs
    |
    | impl<C: ?Sized> Section<C> {
 ...
-   |     pub fn schema<K>(mut self, components: impl IntoComponents<C, K>) -> Self {
-   |                                                 ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Section::<C>::schema`
+   |     pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
+   |                                              ^^^^^^^^^^^^^^^^^ required by this bound in `Section::<C>::schema`
    = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `halogen::form::Grid<dyn FormComponent<Comment>>` isn't a component of a `Form<Post>`
@@ -45,11 +45,11 @@ help: the trait `FormComponent<Post>` is not implemented for `Grid<dyn FormCompo
    | impl<M: 'static> FormComponent<M> for Grid<dyn FormComponent<M>> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = help: for that trait implementation, expected `Comment`, found `Post`
-   = note: required for `[halogen::form::Grid<dyn FormComponent<Comment>>; 1]` to implement `IntoComponents<(dyn FormComponent<Post> + 'static), (form::list::Iter, halogen::form::Grid<dyn FormComponent<Comment>>)>`
+   = note: required for `[halogen::form::Grid<dyn FormComponent<Comment>>; 1]` to implement `IntoComponents<(dyn FormComponent<Post> + 'static)>`
 note: required by a bound in `halogen::form::Form::<M>::components`
   --> src/form/mod.rs
    |
    | impl<M: 'static> Form<M> {
 ...
-   |     pub fn components<K>(mut self, components: impl IntoComponents<dyn FormComponent<M>, K>) -> Self {
-   |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`
+   |     pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
+   |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Form::<M>::components`

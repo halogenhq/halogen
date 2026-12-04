@@ -21,7 +21,7 @@ Every filter has a `name`, the key it reads, which defaults to its column's name
 | `TernaryFilter` | `bool` or `Option<bool>` on its value; any other `Option` on whether it is set | `placeholder`, `true_label`, `false_label`, `default(true)` |
 | `SelectFilter` | The columns a `Select` writes | `options`, `placeholder`, `multiple`, `searchable`, `has_empty_option`, `empty_option_label`, `default(value)` |
 | `SelectFilter::relationship(Post::category, Category::name)` | A relation, and a text column of its related model | as `SelectFilter`, and `preload` |
-| `DateFilter` | `Timestamp`, `civil::Date`, or an `Option` of one | None |
+| `DateFilter` | `Timestamp`, `civil::Date`, `civil::DateTime`, or an `Option` of one | None |
 | `QueryFilter::new("upcoming")` | None: the resource's `#[filter("upcoming")]` method | `toggle`, `default()` |
 
 ## Ternary filters
@@ -99,7 +99,7 @@ impl PostResource {
 
 ## Date filters
 
-A `DateFilter` keeps the records from one day, until another, or between both, inclusive, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. On a timestamp column the days are UTC's. The Forge's support team filters subscribers by when they subscribed, and opens the list on the confirmed subscribers:
+A `DateFilter` keeps the records from one day, until another, or between both, inclusive, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. On a timestamp column the days are UTC's, and on a `civil::DateTime` column its own wall days. The Forge's support team filters subscribers by when they subscribed, and opens the list on the confirmed subscribers:
 
 ```rust
 # use app::*;

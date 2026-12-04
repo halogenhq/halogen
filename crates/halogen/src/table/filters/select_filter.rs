@@ -305,6 +305,37 @@ mod tests {
     }
 
     #[test]
+    fn unsigned_and_decimal_values_decode_whole() {
+        let shares = SelectFilter::<Post>::new(Post::SHARES);
+        assert_eq!(
+            shares.constraint(&"18446744073709551615".into()),
+            Some(Constraint::Equals("shares", json!(u64::MAX)))
+        );
+        assert_eq!(shares.constraint(&"-1".into()), None);
+        let price = SelectFilter::<Post>::new(Post::PRICE);
+        assert_eq!(
+            price.constraint(&"0.1000000000000000055511151231257827".into()),
+            Some(Constraint::Equals(
+                "price",
+                json!("0.1000000000000000055511151231257827")
+            ))
+        );
+    }
+
+    #[test]
+    fn a_relationship_key_decodes_as_the_related_models_key() {
+        use laravel::str::{Ulid, Uuid};
+
+        let uuid = "67e55044-10b1-426f-9247-bb680e5fe0c8";
+        assert_eq!(crate::decode_key::<Uuid>(&json!(uuid)), uuid.parse().ok());
+        let ulid = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+        assert_eq!(crate::decode_key::<Ulid>(&json!(ulid)), ulid.parse().ok());
+        assert_eq!(crate::decode_key::<u64>(&json!("18446744073709551615")), Some(u64::MAX));
+        assert_eq!(crate::decode_key::<u64>(&json!(42)), Some(42));
+        assert_eq!(crate::decode_key::<Uuid>(&json!("4")), None);
+    }
+
+    #[test]
     fn option_text_is_text_numbers_and_booleans() {
         assert_eq!(option_text(&json!("Ann")).as_deref(), Some("Ann"));
         assert_eq!(option_text(&json!(42)).as_deref(), Some("42"));

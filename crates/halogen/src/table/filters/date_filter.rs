@@ -7,10 +7,11 @@ use crate::model_column::{DateTime, ModelColumn};
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
-/// Filters a date or timestamp column on a range of days: the records from one day, until
-/// another, or both, inclusive. The query string holds the range as `from..until`, either of which
-/// may be left out, as in `filter[created_at]=2026-01-01..2026-01-31` or
-/// `filter[created_at]=..2026-01-31`. The days of a timestamp column are UTC's.
+/// Filters a date, date and time, or timestamp column on a range of days: the records from one
+/// day, until another, or both, inclusive. The query string holds the range as `from..until`,
+/// either of which may be left out, as in `filter[created_at]=2026-01-01..2026-01-31` or
+/// `filter[created_at]=..2026-01-31`. The days of a timestamp column are UTC's, and those of a
+/// `civil::DateTime` column are its own wall days.
 ///
 /// ```ignore
 /// DateFilter::new(Post::created_at).label("Created")
@@ -18,6 +19,7 @@ use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 pub struct DateFilter<M> {
     filter: Filter,
     without_time: bool,
+    without_timezone: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -31,6 +33,7 @@ impl<M> DateFilter<M> {
         Self {
             filter: Filter::new(column.name()),
             without_time: <C::Value as DateTime>::WITHOUT_TIME,
+            without_timezone: <C::Value as DateTime>::WITHOUT_TIMEZONE,
             model: PhantomData,
         }
     }
@@ -57,12 +60,14 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
             day => day.parse::<Date>().map(Some),
         };
         let (from, until) = (day(from).ok()?, day(until).ok()?);
-        // A timestamp is compared with the first and the last instant of each day.
+        // A date and time is compared with the first and the last moment of each day, and a
+        // timestamp with those of the day in UTC.
+        let zone = if self.without_timezone { "" } else { "Z" };
         let (from, until) = match self.without_time {
             true => (from.map(|day| day.to_string()), until.map(|day| day.to_string())),
             false => (
-                from.map(|day| format!("{day}T00:00:00Z")),
-                until.map(|day| format!("{day}T23:59:59.999999Z")),
+                from.map(|day| format!("{day}T00:00:00{zone}")),
+                until.map(|day| format!("{day}T23:59:59.999999{zone}")),
             ),
         };
         match (from.map(Value::String), until.map(Value::String)) {
@@ -76,6 +81,7 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
 
 #[cfg(test)]
 mod tests {
+    use laravel::time::civil;
     use serde_json::json;
 
     use super::*;
@@ -117,6 +123,20 @@ mod tests {
                 json!("2026-01-31")
             ))
         );
+    }
+
+    #[test]
+    fn a_date_and_time_column_is_compared_with_its_own_wall_days() {
+        let filter = DateFilter::<Post>::new(Post::REMIND_AT);
+        let Some(Constraint::Between(_, from, until)) = filter.constraint(&"2026-01-01..2026-01-31".into()) else {
+            panic!("a range of days is a between");
+        };
+        assert_eq!(
+            (&from, &until),
+            (&json!("2026-01-01T00:00:00"), &json!("2026-01-31T23:59:59.999999"))
+        );
+        let until: civil::DateTime = serde_json::from_value(until).unwrap();
+        assert_eq!(until, civil::date(2026, 1, 31).at(23, 59, 59, 999_999_000));
     }
 
     #[test]

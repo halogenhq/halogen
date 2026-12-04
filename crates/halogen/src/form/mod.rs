@@ -37,7 +37,7 @@ pub use fields::textarea::Textarea;
 pub use fields::time_picker::TimePicker;
 pub use fields::toggle::Toggle;
 pub use fields::toggle_buttons::ToggleButtons;
-pub use input::{FormInput, FormValue, List};
+pub use input::{FormInput, FormValue, List, to_wire};
 pub use layouts::callout::Callout;
 pub use layouts::fieldset::Fieldset;
 pub use layouts::grid::Grid;
@@ -134,9 +134,9 @@ impl<M: 'static> Form<M> {
         }
     }
 
-    /// Adds components after the ones the form already has. Pass a tuple to mix component types, or
-    /// an array or `Vec` of one type.
-    pub fn components<K>(mut self, components: impl IntoComponents<dyn FormComponent<M>, K>) -> Self {
+    /// Adds components after the ones the form already has. Pass a tuple of up to 32 to mix
+    /// component types, or an array or `Vec` of one type.
+    pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
         self.components.extend(components.into_components());
         self
     }
@@ -322,31 +322,30 @@ impl<M: 'static> Default for Form<M> {
 }
 
 /// Components that [`Form::components`], [`Infolist::components`](crate::entries::Infolist::components)
-/// and a layout's `schema` accept as boxed `C`s, such as `dyn FormComponent<M>`: a tuple of
-/// components, or an array, `Vec` or iterator of one component type. `K` tells the two apart; Rust
-/// infers it.
+/// and a layout's `schema` accept as boxed `C`s, such as `dyn FormComponent<M>`: a tuple of up to
+/// 32 components, or an array or `Vec` of one component type.
+///
+/// Each shape has an implementation of its own, which Rust picks by the list's type alone, so that
+/// a component bound to another model is an error at that component rather than at the list.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of components for this form or infolist",
     label = "expected a tuple, array or `Vec` of components bound to its model: fields, entries and layouts in a form, \
              entries and layouts in an infolist",
-    note = "write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`"
+    note = "write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`",
+    note = "a tuple holds up to 32 components: call `.components(..)` or `.schema(..)` again with the rest"
 )]
-pub trait IntoComponents<C: ?Sized, K> {
+pub trait IntoComponents<C: ?Sized> {
     /// The components, boxed.
     fn into_components(self) -> Vec<Box<C>>;
 }
 
-/// Markers that tell the two shapes of a component list apart.
-pub(crate) mod list {
-    #[derive(Debug)]
-    pub enum Iter {}
-    #[derive(Debug)]
-    pub enum Tuple {}
+impl<M: 'static, C: FormComponent<M>, const N: usize> IntoComponents<dyn FormComponent<M>> for [C; N] {
+    fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
+        Vec::from(self).into_components()
+    }
 }
 
-impl<M: 'static, I: IntoIterator<Item = C>, C: FormComponent<M>> IntoComponents<dyn FormComponent<M>, (list::Iter, C)>
-    for I
-{
+impl<M: 'static, C: FormComponent<M>> IntoComponents<dyn FormComponent<M>> for Vec<C> {
     fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
         self.into_iter()
             .map(|component| Box::new(component) as Box<dyn FormComponent<M>>)
@@ -356,9 +355,7 @@ impl<M: 'static, I: IntoIterator<Item = C>, C: FormComponent<M>> IntoComponents<
 
 macro_rules! tuple_components {
     ($($c:ident),+) => {
-        impl<M: 'static, $($c: FormComponent<M>),+> IntoComponents<dyn FormComponent<M>, (list::Tuple, $($c),+)>
-            for ($($c,)+)
-        {
+        impl<M: 'static, $($c: FormComponent<M>),+> IntoComponents<dyn FormComponent<M>> for ($($c,)+) {
             fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;
@@ -368,25 +365,20 @@ macro_rules! tuple_components {
     };
 }
 
-/// Calls `$m!` for every tuple arity from 1 to 16.
+/// Calls `$m!` for every tuple arity from 1 to 32, with the type parameters `T1` to `T32`.
 macro_rules! tuples {
     ($m:ident) => {
-        $m!(A);
-        $m!(A, B);
-        $m!(A, B, C);
-        $m!(A, B, C, D);
-        $m!(A, B, C, D, E);
-        $m!(A, B, C, D, E, F);
-        $m!(A, B, C, D, E, F, G);
-        $m!(A, B, C, D, E, F, G, H);
-        $m!(A, B, C, D, E, F, G, H, I);
-        $m!(A, B, C, D, E, F, G, H, I, J);
-        $m!(A, B, C, D, E, F, G, H, I, J, K);
-        $m!(A, B, C, D, E, F, G, H, I, J, K, L);
-        $m!(A, B, C, D, E, F, G, H, I, J, K, L, N);
-        $m!(A, B, C, D, E, F, G, H, I, J, K, L, N, O);
-        $m!(A, B, C, D, E, F, G, H, I, J, K, L, N, O, P);
-        $m!(A, B, C, D, E, F, G, H, I, J, K, L, N, O, P, Q);
+        $crate::form::tuples!(@ $m [T1] [
+            T2 T3 T4 T5 T6 T7 T8 T9 T10 T11 T12 T13 T14 T15 T16 T17 T18 T19 T20 T21 T22 T23 T24 T25 T26 T27
+            T28 T29 T30 T31 T32
+        ]);
+    };
+    (@ $m:ident [$($done:ident)+] []) => {
+        $m!($($done),+);
+    };
+    (@ $m:ident [$($done:ident)+] [$next:ident $($rest:ident)*]) => {
+        $m!($($done),+);
+        $crate::form::tuples!(@ $m [$($done)+ $next] [$($rest)*]);
     };
 }
 

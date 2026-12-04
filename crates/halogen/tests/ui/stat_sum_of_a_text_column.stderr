@@ -7,7 +7,7 @@ error[E0277]: a stat or a trend can't add up a column of type `std::string::Stri
    |             required by a bound introduced by this call
    |
    = help: the trait `Summable` is not implemented for `std::string::String`
-   = note: `sum`, `avg`, `min` and `max` take an `i16`, `i32`, `i64`, `f32` or `f64` column, or an `Option` of one; `count` counts the rows of any query
+   = note: `sum`, `avg`, `min` and `max` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `count` counts the rows of any query
    = help: the following other types implement trait `Summable`:
              Option<T>
              f32
@@ -15,6 +15,9 @@ error[E0277]: a stat or a trend can't add up a column of type `std::string::Stri
              i16
              i32
              i64
+             i8
+             laravel::numeric::Decimal
+           and $N others
 note: required by a bound in `widgets::aggregate::<impl halogen::widgets::Stat>::sum`
   --> src/widgets/aggregate.rs
    |

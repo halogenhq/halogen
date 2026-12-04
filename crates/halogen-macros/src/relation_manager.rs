@@ -376,7 +376,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                     T::decode(value)
                 }
                 let value = decode(ResourceModel::#column, value).ok_or_else(|| ::laravel::abort(500))?;
-                record.update().#column(value).await?;
+                through(&ResourceModel::#column, record.update()).#column(value).await?;
                 ::core::result::Result::Ok(())
             }
 
