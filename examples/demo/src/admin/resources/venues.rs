@@ -5,7 +5,7 @@ use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
 use halogen::table::{ImageColumn, Table, TextColumn};
 use halogen::widgets::Widgets;
-use halogen::{HasOptions, Icon};
+use halogen::{HasIcon, HasOptions, Icon};
 
 use crate::admin::components::{LocationColumn, LocationEntry, LocationProps, MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
@@ -53,12 +53,7 @@ impl VenueResource {
                 .max_length(255),
             ToggleButtons::new(Venue::amenities)
                 .options(Amenity::options())
-                .icons([
-                    (Amenity::Wifi, Icon::Wifi),
-                    (Amenity::StepFreeAccess, Icon::PersonWheelchair),
-                    (Amenity::Projector, Icon::Projector),
-                    (Amenity::Parking, Icon::Car),
-                ])
+                .icons(Amenity::icons())
                 .multiple()
                 .column_span_full(),
             KeyValue::new(Venue::details)

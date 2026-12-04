@@ -45,7 +45,8 @@ pub use branding::{Colors, ThemeColor};
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
-    Action, Blocks, HasLabel, HasOptions, Input, database_notification, page, relation_manager, resource,
+    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, database_notification, page,
+    relation_manager, resource,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status, ThemeMode, UserMenuPosition, Width};
@@ -56,7 +57,7 @@ pub use model_column::{
 };
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};
-pub use options::{EnumColumn, HasLabel, HasOptions};
+pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
 pub use page::Page;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use plugin::{AssetModule, Plugin};

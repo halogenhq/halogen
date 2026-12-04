@@ -4,7 +4,7 @@ use halogen::form::{
     RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{FilterValue, IconColumn, QueryFilter, SortDirection, Table, TextColumn};
-use halogen::{Color, HasOptions, Icon, Status, Width};
+use halogen::{Color, HasColor, HasIcon, HasOptions, Icon, Status, Width};
 use laravel::db::Builder;
 use laravel::time::Timestamp;
 use laravel::validation::Rule;
@@ -47,15 +47,8 @@ impl MeetupResource {
                     .column_span_full(),
                 ToggleButtons::new(Meetup::kind)
                     .options(MeetupKind::options())
-                    .colors([
-                        (MeetupKind::Workshop, Color::Warning),
-                        (MeetupKind::Social, Color::Success),
-                    ])
-                    .icons([
-                        (MeetupKind::Talk, Icon::Presentation),
-                        (MeetupKind::Workshop, Icon::Hammer),
-                        (MeetupKind::Social, Icon::Coffee),
-                    ])
+                    .colors(MeetupKind::colors())
+                    .icons(MeetupKind::icons())
                     .default(MeetupKind::Talk)
                     .grouped(),
                 // Masterclasses are by invitation: the form shows the level but can't choose it.

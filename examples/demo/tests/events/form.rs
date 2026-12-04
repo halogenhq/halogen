@@ -28,7 +28,10 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
     let kind = create.form_field("kind");
     assert_eq!(kind["component"], "ToggleButtons");
     assert_eq!(kind["options"][1], json!({ "value": "workshop", "label": "Workshop" }));
-    assert_eq!(kind["colors"], json!({ "social": "success", "workshop": "warning" }));
+    assert_eq!(
+        kind["colors"],
+        json!({ "social": "success", "talk": "primary", "workshop": "warning" })
+    );
     assert_eq!(kind["icons"]["talk"], "presentation");
     assert_eq!((&kind["default"], &kind["grouped"]), (&json!("talk"), &json!(true)));
 

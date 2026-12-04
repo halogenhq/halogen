@@ -8,6 +8,7 @@ use serde_json::Value;
 use sqlx::types::Json;
 
 use crate::form::FormValue;
+use crate::schema::{Color, Icon};
 
 /// A value with a label, such as an enum's variant that shows as words. `#[derive(HasLabel)]` labels
 /// each variant of a unit-only enum by its name, as "In review" for `InReview`, or by its
@@ -41,6 +42,81 @@ pub trait HasOptions: HasLabel + Clone + Sized + 'static {
         Self::VALUES
             .iter()
             .map(|value| (value.clone(), value.label()))
+            .collect()
+    }
+}
+
+/// A value with a color, such as an enum's variant that shows as a colored badge. `#[derive(HasColor)]`
+/// colors each variant of a unit-only enum by its `#[color(..)]`, a [`Color`] variant:
+///
+/// ```ignore
+/// #[derive(Clone, Copy, Serialize, Deserialize, Enum, HasLabel, HasColor, HasIcon, HasOptions)]
+/// #[serde(rename_all = "snake_case")]
+/// pub enum Stage {
+///     #[color(Gray)]
+///     #[icon(Lightbulb)]
+///     Pitch,
+///     #[color(Success)]
+///     #[icon(CircleCheck)]
+///     Ready,
+/// }
+///
+/// TextColumn::new(Post::stage).badge().labels(Stage::options()).colors(Stage::colors())
+/// ToggleButtons::new(Post::stage).enum_options().colors(Stage::colors()).icons(Stage::icons())
+/// ```
+///
+/// Rust has no specialization that would let a builder find out on its own whether a column's type
+/// has colors, so the enum lists them, and every builder that colors values takes the list: a
+/// badge's or an icon's [`colors`](crate::table::TextColumn::colors), and a toggle button's.
+pub trait HasColor {
+    /// The value's color.
+    fn color(&self) -> Color;
+
+    /// Each value with its color, in the order of [`HasOptions::VALUES`], as `colors(..)` takes them.
+    fn colors() -> Vec<(Self, Color)>
+    where
+        Self: HasOptions,
+    {
+        Self::VALUES
+            .iter()
+            .map(|value| (value.clone(), value.color()))
+            .collect()
+    }
+}
+
+/// A value with an icon, such as an enum's variant that shows as an icon. `#[derive(HasIcon)]` gives
+/// each variant of a unit-only enum its `#[icon(..)]`, an [`Icon`] variant, which
+/// [`icons`](Self::icons) lists for an icon column, an icon entry and toggle buttons (see
+/// [`HasColor`]).
+pub trait HasIcon {
+    /// The value's icon.
+    fn icon(&self) -> Icon;
+
+    /// Each value with its icon, in the order of [`HasOptions::VALUES`], as `icons(..)` takes them.
+    fn icons() -> Vec<(Self, Icon)>
+    where
+        Self: HasOptions,
+    {
+        Self::VALUES.iter().map(|value| (value.clone(), value.icon())).collect()
+    }
+}
+
+/// A value with a sentence that tells what it means, such as the text under a radio's option.
+/// `#[derive(HasDescription)]` describes each variant of a unit-only enum by its
+/// `#[description("..")]`, and leaves a variant without one undescribed.
+pub trait HasDescription {
+    /// The value's description, if it has one.
+    fn description(&self) -> Option<String>;
+
+    /// Each value that has a description with it, in the order of [`HasOptions::VALUES`], as
+    /// [`Radio::descriptions`](crate::form::Radio::descriptions) takes them.
+    fn descriptions() -> Vec<(Self, String)>
+    where
+        Self: HasOptions,
+    {
+        Self::VALUES
+            .iter()
+            .filter_map(|value| Some((value.clone(), value.description()?)))
             .collect()
     }
 }
@@ -145,6 +221,52 @@ mod tests {
             ]
         );
         assert_eq!(enum_options::<Option<Json<Vec<Status>>>>().len(), 3);
+    }
+
+    impl HasColor for Status {
+        fn color(&self) -> Color {
+            match self {
+                Status::Draft => Color::Gray,
+                Status::InReview => Color::Warning,
+                Status::Published => Color::Success,
+            }
+        }
+    }
+
+    impl HasIcon for Status {
+        fn icon(&self) -> Icon {
+            match self {
+                Status::Draft => Icon::Pencil,
+                Status::InReview => Icon::Eye,
+                Status::Published => Icon::CircleCheck,
+            }
+        }
+    }
+
+    impl HasDescription for Status {
+        fn description(&self) -> Option<String> {
+            (*self == Status::InReview).then(|| "An editor reads it.".to_owned())
+        }
+    }
+
+    #[test]
+    fn colors_icons_and_descriptions_follow_the_values_order() {
+        assert_eq!(
+            Status::colors(),
+            [
+                (Status::Draft, Color::Gray),
+                (Status::InReview, Color::Warning),
+                (Status::Published, Color::Success),
+            ]
+        );
+        assert_eq!(
+            Status::icons().into_iter().map(|(_, icon)| icon).collect::<Vec<_>>(),
+            [Icon::Pencil, Icon::Eye, Icon::CircleCheck]
+        );
+        assert_eq!(
+            Status::descriptions(),
+            [(Status::InReview, "An editor reads it.".to_owned())]
+        );
     }
 
     #[test]
