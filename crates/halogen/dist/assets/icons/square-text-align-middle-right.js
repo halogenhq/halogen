@@ -1,1 +1,0 @@
-import{t as e}from"../icon-runtime.js";var t={name:`square-text-align-middle-right`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`,key:`afitv7`}],[`path`,{d:`M9 10h8`,key:`15smj2`}],[`path`,{d:`M13 14h4`,key:`1nxt24`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

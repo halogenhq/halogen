@@ -1,1 +1,0 @@
-import{t as e}from"../icon-runtime.js";var t={name:`arrows-to-axis-horizontal`,size:24,node:[[`path`,{d:`M12 22v-6`,key:`6o8u61`}],[`path`,{d:`M12 8V2`,key:`1wkif3`}],[`path`,{d:`m15 19-3-3-3 3`,key:`e37ymu`}],[`path`,{d:`m15 5-3 3-3-3`,key:`19d6lf`}],[`path`,{d:`M22 12H2`,key:`v4uh5a`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
