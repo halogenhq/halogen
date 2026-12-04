@@ -193,13 +193,13 @@ pub mod files {
         id.len() == 26 && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
     }
 
-    /// The download of the file at `path` of the files disk `files`, named `name`. A `404` when there
-    /// is none.
+    /// The download of the file at `path` of the files disk `files`, named `name`, streamed from the
+    /// disk whatever its size. A `404` when there is none.
     pub(crate) async fn download(files: Option<&str>, path: &str, name: String) -> laravel::Result<Download> {
         let disk = disk(files)?;
         if !disk.exists(path).await? {
             return Err(laravel::abort(404));
         }
-        Ok(Download::new(name, disk.get(path).await?))
+        Ok(Download::try_stream(name, disk.read_stream(path).await?.stream))
     }
 }

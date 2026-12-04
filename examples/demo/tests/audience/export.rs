@@ -154,3 +154,32 @@ async fn a_workbook_leaves_the_private_disk_after_a_week(app: Application) -> la
     app.get(link.as_str()).acting_as(&moderator).await.assert_not_found();
     Ok(())
 }
+
+#[laravel::test]
+async fn a_workbook_too_large_to_read_at_once_streams_to_the_member(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .export::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let link = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        true
+    });
+    let link = link.into_inner().unwrap();
+    // The workbook of a mailing list of many thousands of readers is larger than a disk reads whole.
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    let bytes = 9 * 1024 * 1024;
+    local.put(&files[0], vec![b'P'; bytes]).await?;
+
+    let file = app.get(link.as_str()).acting_as(&moderator).await;
+    file.assert_ok().assert_download("subscribers.xlsx");
+    assert_eq!(file.text().len(), bytes);
+    Ok(())
+}
