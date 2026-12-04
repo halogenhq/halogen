@@ -398,7 +398,7 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `HasLabel`, `HasOptions`, `#[label]`, `Input`, `Blocks`, `Action`, `halogen::TS` derives | The enums, `Speaker`, `IssueSection`, action inputs, custom props | |
 | Login, logout, throttle, CSRF and 419 toast, `appearance` cookie, history encryption, uploads, field and filter option endpoints, Precognition | The panel's routes | Exercised by the areas above and `tests/panel`. |
 | The E2E scenarios in CI | `e2e/`, on P43's seed, in the `e2e` job of `.github/workflows/tests.yml` | Every scenario above runs against Postgres with axe on each pull request. |
-| Generators (`halogen:install`, `make:halogen-*`) | `tests/install.rs` on the skeleton fixture | They write into a fresh app, not the demo. |
+| Generators (`halogen:install`, `make:halogen-*`) | `tests/install.rs` on the skeleton fixture; `make:halogen-exporter` and `make:halogen-importer` add to a users resource there, which compiles against the demo's `User` | They write into a fresh app, not the demo. |
 
 ### Widgets (P11), notifications (P13) and auth pages (P14)
 
