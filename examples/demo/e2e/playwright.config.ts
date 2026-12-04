@@ -14,6 +14,17 @@ process.env.SERVER_LOG ??= join(tmpdir(), `halogen-demo-e2e-${port}.log`);
 const target = process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL('../../../target', import.meta.url));
 const demo = join(target, 'debug/halogen-demo');
 
+/**
+ * The database that `migrate:fresh --seed` empties for the run, on the engine the demo was built for: Postgres by
+ * default, MySQL and MariaDB with the `mysql` feature, SQLite with `sqlite` (README, "Runs on"). It comes from the
+ * environment, never from `.env`, so that a run can't empty the database the developer works in.
+ */
+function database(): string {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error('Set DATABASE_URL to a database created for the run, such as postgres://127.0.0.1/e2e.');
+    return url;
+}
+
 export default defineConfig({
     testMatch: '*.spec.ts',
     // The scenarios share one seed and count what they read, so they run one at a time.
@@ -30,7 +41,7 @@ export default defineConfig({
               cwd: '..',
               url: `${baseURL}/admin/login`,
               // Without Node on its PATH, which proves that the host needs none.
-              env: { APP_URL: baseURL, QUEUE_CONNECTION: 'sync', PATH: '/usr/bin:/bin' },
+              env: { APP_URL: baseURL, DATABASE_URL: database(), QUEUE_CONNECTION: 'sync', PATH: '/usr/bin:/bin' },
               timeout: 180_000,
           },
 });

@@ -1,6 +1,5 @@
 pub mod admin;
 mod app;
-mod config;
 mod console;
 pub mod http;
 pub mod jobs;
