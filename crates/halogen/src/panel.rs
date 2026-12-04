@@ -27,7 +27,7 @@ use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, Registered};
-use crate::plugin::{AnyPlugin, AssetModule, Plugin};
+use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, Icon};
 
@@ -56,7 +56,7 @@ pub struct Panel<U> {
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
-    pub(crate) asset_modules: Vec<&'static str>,
+    pub(crate) asset_modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<schema::RenderHookComponent>,
     /// The plugins that the panel registers as it registers itself.
     pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U>>>,
@@ -404,12 +404,20 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// map, so the host builds the module with those left external, and its components share the
     /// panel's React, Inertia and form state.
     ///
-    /// A [`Plugin`]'s module lists what it registers, which its boot checks:
-    /// `AssetModule::new("/build/redirects.js").components(["RedirectsNotice"])`.
+    /// `url` is a file of the application's `public` directory, whose content hash the page loads it
+    /// with, as `?id=`, and which a deploy that changes it reloads the open pages for. A [`Plugin`]
+    /// embeds its bundle with [`AssetModule::embedded`] instead, and lists what its module registers,
+    /// which its boot checks:
+    /// `AssetModule::embedded("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])`.
+    ///
+    /// The panel fails to boot when the module's file isn't in the public directory or the bundle.
     pub fn asset_module(mut self, module: impl Into<AssetModule>) -> Self {
         let module = module.into();
         self.checks.asset_module(&module);
-        self.asset_modules.push(module.url);
+        for problem in module.problems() {
+            self.checks.problem(problem);
+        }
+        self.asset_modules.push(module);
         self
     }
 
@@ -698,6 +706,11 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         // every problem at once.
         if panel.check().is_err() {
             return;
+        }
+        for module in &panel.asset_modules {
+            if let Source::Embedded { namespace, files, .. } = module.source {
+                app.routing().assets(namespace, files);
+            }
         }
         // The policy's nonce comes first in the host's middleware, which may read it.
         let mut routed = panel.clone();

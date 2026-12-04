@@ -1,3 +1,4 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use laravel::http::Request;
@@ -20,12 +21,20 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             .with_html("class", Html::raw(class))
             .with_html("branding", self.0.branding.head(self.0.path, is_dark()))
             .with_html("appearance", Html::raw(appearance()))
-            .with_html("asset_modules", crate::custom::head(&self.0.asset_modules))
+            .with_html("asset_modules", crate::custom::head(&self.asset_module_urls()))
             .render()
     }
 
+    /// The content hashes of Halogen's script and stylesheet and of the asset modules, folded into
+    /// one: a deploy that changes any of them reloads the pages that browsers have open. It holds no
+    /// origin, so that every host name of the application agrees on it.
     fn version(&self) -> Option<String> {
-        Some(laravel::url::vendor_asset("halogen", "app.js"))
+        let halogen = ["app.js", "app.css"].map(|file| {
+            let url = laravel::url::vendor_asset("halogen", file);
+            url.split_once("?id=").map(|(_, hash)| hash.to_owned())
+        });
+        let modules = self.0.asset_modules.iter().map(|module| module.versioned().1);
+        Some(version(halogen.into_iter().chain(modules)))
     }
 
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
@@ -71,7 +80,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             without_theme_switcher: !self.0.branding.theme.has_switcher,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
-            asset_modules: self.0.asset_modules.iter().map(|&url| url.into()).collect(),
+            asset_modules: self.asset_module_urls(),
             render_hooks: render_hook::visible(&self.0.render_hooks, member.is_some()),
             database_notifications: self
                 .0
@@ -120,6 +129,11 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 }
 
 impl<U: PanelUser> HandleInertiaRequests<U> {
+    /// The URLs of the asset modules, each with its content hash.
+    fn asset_module_urls(&self) -> Vec<String> {
+        self.0.asset_modules.iter().map(|module| module.versioned().0).collect()
+    }
+
     /// Whether the panel's access rule lets `user` in and, with
     /// [`email_verification`](Panel::email_verification), they have verified their address, as
     /// [`Authenticate`](super::Authenticate) and [`RequireVerifiedEmail`](super::RequireVerifiedEmail) ask.
@@ -160,6 +174,16 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
     }
 }
 
+/// The Inertia version of the content `hashes`, in order: a hash of them all, in hex. An asset whose
+/// hash is unknown counts as such.
+fn version(hashes: impl IntoIterator<Item = Option<String>>) -> String {
+    let mut hasher = DefaultHasher::new();
+    for hash in hashes {
+        hash.hash(&mut hasher);
+    }
+    format!("{:016x}", hasher.finish())
+}
+
 /// The notifications that the drawer pages through, as Filament's `DatabaseNotifications` does.
 const NOTIFICATIONS_PER_PAGE: u64 = 20;
 /// The query parameter of the drawer's cursor, apart from the page's own.
@@ -179,4 +203,26 @@ fn database_notifications<U: PanelUser>(props: Props, store: Arc<dyn UserNotific
             inertia::scroll_with(async move || store.page(&user, NOTIFICATIONS_PER_PAGE, NOTIFICATIONS_CURSOR).await)
                 .optional(),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_changed_module_hash_changes_the_version() {
+        let hashes = |module: &str| [Some("app".into()), Some("css".into()), Some(module.into())];
+        let current = version(hashes("3f9a"));
+        assert_eq!(current, version(hashes("3f9a")));
+        assert_ne!(current, version(hashes("b71c")));
+        assert_ne!(
+            current,
+            version([Some("app".into()), Some("css".into())]),
+            "a new module changes it"
+        );
+        assert!(
+            current.len() == 16 && current.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "{current}"
+        );
+    }
 }

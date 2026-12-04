@@ -7,8 +7,8 @@
 //! ID, its schema version and the components it renders, in its custom fields, columns, entries,
 //! widgets, pages and render hooks, that its asset modules don't list. With the application's final
 //! configuration, the boot also checks the disks of the panel's files, which must be configured and
-//! private. [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the other checks in a
-//! test.
+//! private, and the files of its asset modules, which must be in the public directory.
+//! [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the other checks in a test.
 
 use std::fmt;
 
@@ -318,11 +318,17 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     }
 
     /// Checks that the panel can boot, as [`check`](Self::check) does, and with the application's
-    /// final `config`, that the disks of its files are configured and private.
+    /// final `config`, that the disks of its files are configured and private, and that the files of
+    /// its asset modules are in the public directory.
     pub(crate) fn check_with(&self, config: Option<&Config>) -> Result<(), BootError> {
         let mut problems = self.checks.problems.clone();
         if let Some(config) = config {
             problems.extend(self.files_disk_problems(&config.filesystems));
+            problems.extend(
+                self.asset_modules
+                    .iter()
+                    .filter_map(|module| module.file_problem(&config.app)),
+            );
         }
         problems.extend(self.checks.slug_problems());
         for resource in &self.resources {

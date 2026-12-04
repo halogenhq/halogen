@@ -78,7 +78,7 @@ test('the posts table', async ({ page, browser, run }) => {
         description: `${(initial / 1024).toFixed(1)} KB of gzipped JavaScript in ${scripts.size} files`,
     });
     expect(
-        [...scripts].some((url) => url.endsWith('/build/halogen-extensions.js')),
+        [...scripts].some((url) => new URL(url).pathname === '/build/halogen-extensions.js'),
         "the first load includes the demo's asset module",
     ).toBe(true);
     expect(initial, 'the first load needs under 150 KB of gzipped JavaScript').toBeLessThan(150 * 1024);

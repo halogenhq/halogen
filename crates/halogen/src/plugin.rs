@@ -19,7 +19,7 @@
 //!         panel
 //!             .resource(RedirectResource::new())
 //!             .render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, RedirectsNoticeProps { status: config.status })
-//!             .asset_module(AssetModule::new("/build/redirects.js").components(["RedirectsNotice"]))
+//!             .asset_module(AssetModule::embedded("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"]))
 //!     }
 //! }
 //!
@@ -33,7 +33,12 @@
 //! lists. [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) runs the same checks in
 //! a test.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::{Arc, OnceLock};
+
 use laravel::config::Config;
+use laravel::config::app::App;
+use laravel::embed::Embedded;
 
 use crate::Panel;
 use crate::boot::short_name;
@@ -69,18 +74,63 @@ pub trait Plugin<U>: Send + Sync + 'static {
 /// [`Panel::asset_module`]), with the manifest of what it registers: the names that it passes
 /// `registerHalogenComponent` and `registerHalogenPage`. A plugin's boot checks that one of its
 /// modules lists each component and page that it renders.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// The page loads the module at a URL that carries its content hash as `?id=`, and the hash is part of
+/// the panel's Inertia version, so that a deploy that changes the module reloads the pages that the
+/// browsers have open, as one that changes Halogen's own bundle does.
+#[derive(Debug, Clone)]
 pub struct AssetModule {
-    pub(crate) url: &'static str,
+    pub(crate) source: Source,
     pub(crate) components: Vec<&'static str>,
     pub(crate) pages: Vec<&'static str>,
 }
 
+/// Where an asset module's file is.
+#[derive(Debug, Clone)]
+pub(crate) enum Source {
+    /// A file of the application's `public` directory, at its URL path, with its content hash once
+    /// read.
+    Public {
+        url: &'static str,
+        hash: Arc<OnceLock<Option<String>>>,
+    },
+    /// A file of a plugin's bundle, which the panel serves at `/vendor/{namespace}/{path}`.
+    Embedded {
+        namespace: &'static str,
+        files: Embedded,
+        path: &'static str,
+    },
+}
+
 impl AssetModule {
-    /// The module at `url`, such as `/build/redirects.js`, with an empty manifest.
+    /// The module at `url`, a file of the application's `public` directory such as
+    /// `/build/halogen-extensions.js`, with an empty manifest. The panel reads the file for its
+    /// content hash, once, or with `APP_DEBUG` on each request, and fails to boot when there is none.
     pub fn new(url: &'static str) -> Self {
-        Self {
+        Self::of(Source::Public {
             url,
+            hash: Arc::default(),
+        })
+    }
+
+    /// The module at `path` of `files`, the bundle that a plugin embeds with `laravel::embed!`, with
+    /// an empty manifest. The panel serves the bundle's files at `/vendor/{namespace}/{path}`, as a
+    /// package's assets, so the module imports its chunks by relative paths, and the content hash
+    /// comes with the embedded file:
+    ///
+    /// ```ignore
+    /// AssetModule::embedded("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])
+    /// ```
+    ///
+    /// The panel fails to boot when `namespace` isn't a plain name, such as `redirects`, or is
+    /// Halogen's own `halogen`, and when `files` has no `path`.
+    pub fn embedded(namespace: &'static str, files: Embedded, path: &'static str) -> Self {
+        Self::of(Source::Embedded { namespace, files, path })
+    }
+
+    fn of(source: Source) -> Self {
+        Self {
+            source,
             components: Vec::new(),
             pages: Vec::new(),
         }
@@ -99,6 +149,91 @@ impl AssetModule {
         self.pages.extend(names);
         self
     }
+
+    /// What keeps the module from loading, which the panel's builder notes: a URL that isn't a path
+    /// of the public directory, or an embedded bundle that the panel can't serve.
+    pub(crate) fn problems(&self) -> Vec<String> {
+        match &self.source {
+            Source::Public { url, .. }
+                if !url.starts_with('/') || url.starts_with("//") || url.contains(['?', '#']) =>
+            {
+                vec![format!(
+                    "the asset module `{url}` isn't a path of the public directory, such as `/build/extensions.js`, \
+                     whose file the panel hashes: serve it from there, or embed it with `AssetModule::embedded`"
+                )]
+            }
+            Source::Embedded { namespace, .. } if !is_plain_name(namespace) || *namespace == "halogen" => {
+                vec![format!(
+                    "the embedded asset module's namespace `{namespace}` isn't a plain name of its own, such as \
+                     `redirects`: name it after the plugin"
+                )]
+            }
+            Source::Embedded { namespace, files, path } if files.get(path).is_none() => vec![format!(
+                "the embedded asset module `{namespace}/{path}` isn't in its bundle: embed the directory that holds it"
+            )],
+            _ => Vec::new(),
+        }
+    }
+
+    /// The problem of a module of the public directory whose file `app`'s public directory doesn't
+    /// have, which the boot reports.
+    pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
+        let Source::Public { url, .. } = &self.source else {
+            return None;
+        };
+        let path = app.public_path(url.trim_start_matches('/'));
+        (!path.is_file()).then(|| {
+            format!(
+                "the asset module `{url}` isn't in the public directory, at `{}`: build it before the server starts",
+                path.display(),
+            )
+        })
+    }
+
+    /// The module's URL, with its content hash as `?id=`, and the hash: the embedded file's, or the
+    /// public file's, which is read once unless the application runs in debug mode. A public file
+    /// that can't be read has neither.
+    pub(crate) fn versioned(&self) -> (String, Option<String>) {
+        match &self.source {
+            Source::Embedded { namespace, path, .. } => {
+                let url = laravel::url::vendor_asset(namespace, path);
+                let hash = url.split_once("?id=").map(|(_, hash)| hash.to_owned());
+                (url, hash)
+            }
+            Source::Public { url, hash } => {
+                let config = laravel::config();
+                let read = || {
+                    std::fs::read(config.app.public_path(url.trim_start_matches('/')))
+                        .ok()
+                        .map(|bytes| content_hash(&bytes))
+                };
+                let hash = match config.app.debug {
+                    true => read(),
+                    false => hash.get_or_init(read).clone(),
+                };
+                match hash {
+                    Some(hash) => (format!("{url}?id={hash}"), Some(hash)),
+                    None => ((*url).to_owned(), None),
+                }
+            }
+        }
+    }
+}
+
+/// Whether `name` is a plain name, such as `redirects`, which an asset namespace must be.
+fn is_plain_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('.')
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+}
+
+/// A hash of `contents`, in hex.
+fn content_hash(contents: &[u8]) -> String {
+    let mut hasher = DefaultHasher::new();
+    contents.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
 }
 
 impl From<&'static str> for AssetModule {
@@ -289,7 +424,16 @@ mod tests {
         assert!(panel.pages.is_empty(), "the plugin registers with the panel");
         let panel = panel.with_plugins(None);
         assert_eq!(panel.pages.len(), 1);
-        assert_eq!(panel.asset_modules, ["/build/reports.js"]);
+        assert!(matches!(
+            panel.asset_modules[..],
+            [AssetModule {
+                source: Source::Public {
+                    url: "/build/reports.js",
+                    ..
+                },
+                ..
+            }]
+        ));
         assert_eq!(panel.render_hooks[0].component, "Notice");
         assert!(panel.check().is_ok());
     }
@@ -404,5 +548,53 @@ mod tests {
             "{error}"
         );
         assert!(panel.with_plugins(None).check().is_ok());
+    }
+
+    #[test]
+    fn a_module_that_the_panel_cannot_serve_or_hash_fails_the_boot() {
+        const BUNDLE: Embedded = laravel::embed!("resources/views");
+        let problems = |module: AssetModule| module.problems();
+        assert!(problems(AssetModule::new("/build/reports.js")).is_empty());
+        assert!(problems(AssetModule::embedded("reports", BUNDLE, "app.html")).is_empty());
+        for url in [
+            "https://cdn.example.com/reports.js",
+            "//cdn.example.com/reports.js",
+            "/build/reports.js?v=2",
+        ] {
+            assert!(
+                problems(AssetModule::new(url))[0].contains("isn't a path of the public directory"),
+                "{url}"
+            );
+        }
+        for namespace in ["halogen", "vendor/reports", ""] {
+            let problem = &problems(AssetModule::embedded(namespace, BUNDLE, "app.html"))[0];
+            assert!(problem.contains("isn't a plain name of its own"), "{problem}");
+        }
+        let problem = &problems(AssetModule::embedded("reports", BUNDLE, "reports.js"))[0];
+        assert!(
+            problem.contains("`reports/reports.js` isn't in its bundle"),
+            "{problem}"
+        );
+
+        let app = App::default();
+        let problem = AssetModule::new("/build/missing-module.js").file_problem(&app);
+        assert!(problem.is_some_and(|problem| problem.contains("isn't in the public directory")));
+        assert_eq!(
+            AssetModule::embedded("reports", BUNDLE, "app.html").file_problem(&app),
+            None
+        );
+    }
+
+    #[test]
+    fn a_modules_content_hash_follows_its_bytes() {
+        assert_eq!(
+            content_hash(b"registerHalogenComponent()"),
+            content_hash(b"registerHalogenComponent()")
+        );
+        assert_ne!(
+            content_hash(b"registerHalogenComponent()"),
+            content_hash(b"registerHalogenPage()")
+        );
+        assert_eq!(content_hash(b"").len(), 16);
     }
 }
