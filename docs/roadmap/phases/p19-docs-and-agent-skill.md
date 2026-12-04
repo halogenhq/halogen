@@ -1,6 +1,6 @@
 # P19: Docs and agent skill
 
-- **Status:** review
+- **Status:** done
 - **Effort:** about 6 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P19); `docs/research/rust-first-differentiators-2026-12-02.md` (agent skill, version-matched docs)
 

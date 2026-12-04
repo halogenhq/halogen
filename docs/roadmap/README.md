@@ -104,7 +104,7 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | done |
 | [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | done |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4 | P34, P35, P36 | done |
-| [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M4 | P18 | review |
+| [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M4 | P18 | done |
 | P21 | Launch | Launch | gate | todo |
 | [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | 1.x | P22, P24, P8, P42 | todo |
 | [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | 1.x | P14, P34, P27, P35 | todo |
