@@ -6,12 +6,11 @@ mod models {
 }
 
 use halogen::action::Actions;
-use halogen::form::{DateTimePicker, Form, Select, TextInput, Textarea, Toggle};
+use halogen::form::{DateTimePicker, Form, Rule, Rules, Select, TextInput, Textarea, Toggle};
 use halogen::table::{SelectFilter, Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Resource};
 use laravel::auth::Access;
 use laravel::db::Builder;
-use laravel::validation::{Rule, Rules};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
 /// `user` defaults to `crate::models::User`.
@@ -31,10 +30,10 @@ impl PostResource {
         table.columns((TextColumn::new(Post::title).searchable().sortable(),))
     }
 
-    fn rules(user: &User, record: Option<&Post>) -> Rules {
+    fn rules(user: &User, record: Option<&Post>) -> Rules<Post> {
         Rules::new()
-            .field("title", [Rule::not_one_of(record.map(|post| post.title.clone()))])
-            .field("user_id", [Rule::one_of([user.id.to_string()])])
+            .field(Post::title, [Rule::not_one_of(record.map(|post| post.title.clone()))])
+            .field(Post::user_id, [Rule::one_of([user.id])])
     }
 }
 

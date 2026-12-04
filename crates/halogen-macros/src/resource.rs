@@ -149,15 +149,23 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let filter_calls = filter_methods.iter().map(|FilterMethod { name, method }| {
         quote_spanned!(method.span()=> #name => #resource::#method(builder, user, value),)
     });
-    let rules = match function("rules") {
+    // `rules` returns `halogen::form::Rules`, typed by its model's columns, which the panel checks
+    // at boot against the form's fields.
+    let (rules, rule_columns) = match function("rules") {
         Some(rules) => {
             let name = &rules.sig.ident;
-            quote!(#resource::#name(user, record))
+            (
+                quote!(::laravel::validation::Rules::from(#resource::#name(user, record))),
+                ruled_columns(model, rules),
+            )
         }
-        None => quote!({
-            let _ = (user, record);
-            ::laravel::validation::Rules::new()
-        }),
+        None => (
+            quote!({
+                let _ = (user, record);
+                ::laravel::validation::Rules::new()
+            }),
+            Vec::new(),
+        ),
     };
     // The resource's `query` narrows its model's queries to the user's scope. A relation manager's
     // records are its related resource's, whose `query` narrows them.
@@ -1167,6 +1175,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 "{} can't check that `{}` is unique: `Rule::unique` can't look up its column's type",
                                 ::core::stringify!(#resource),
                                 field.name(),
+                            ));
+                        }
+                    }
+                    let ruled: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#rule_columns)),*];
+                    for column in ruled {
+                        if !form.fields().any(|field| field.name() == *column) {
+                            problems.push(::std::format!(
+                                "{}'s `rules` checks `{column}`, which the form has no field for, so the rule never \
+                                 sees a value that the form writes: add the field, or remove the rule",
+                                ::core::stringify!(#resource),
                             ));
                         }
                     }
@@ -3869,6 +3887,38 @@ fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
         columns: Vec::new(),
     };
     calls.visit_block(&table.block);
+    calls.columns
+}
+
+/// The model's columns that `rules()` puts rules on, as `user_id` in
+/// `Rules::new().field(Post::user_id, [..])`.
+fn ruled_columns(model: &syn::Path, rules: &syn::ImplItemFn) -> Vec<Ident> {
+    struct Calls<'a> {
+        model: &'a Ident,
+        columns: Vec<Ident>,
+    }
+
+    impl<'ast> Visit<'ast> for Calls<'_> {
+        fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+            if call.method == "field"
+                && let Some(Expr::Path(path)) = call.args.first()
+                && let [.., model, column] = &path.path.segments.iter().collect::<Vec<_>>()[..]
+                && model.ident == *self.model
+                && !self.columns.contains(&column.ident)
+            {
+                self.columns.push(column.ident.clone());
+            }
+            visit::visit_expr_method_call(self, call);
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    let mut calls = Calls {
+        model: &model.segments.last().expect("a path has a segment").ident,
+        columns: Vec::new(),
+    };
+    calls.visit_block(&rules.block);
     calls.columns
 }
 

@@ -47,6 +47,7 @@ pub use layouts::tabs::{Tab, Tabs};
 pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, hide_within};
 pub(crate) use rules::attribute;
+pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
 
 use std::any::Any;

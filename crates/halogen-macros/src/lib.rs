@@ -184,10 +184,13 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// `widgets.add::<PostsOverview>()`, where `PostsOverview` implements `halogen::widgets::Widget`.
 /// A widget reads the list's table query or the record's key from its `Context`.
 ///
-/// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules` adds rules to those of the
-/// form's fields. `user` is the acting user, and `record` the record being edited, or `None` on
-/// create. The policy sees the record as it was before the write, so check the values a user may
-/// write here, such as the owner of a post.
+/// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules<Post>` adds rules to those of
+/// the form's fields, each on a typed column with values of its type, as in
+/// `Rules::new().field(Post::user_id, [Rule::one_of([user.id])])` (`halogen::form::Rules` and
+/// `Rule`). `user` is the acting user, and `record` the record being edited, or `None` on create. The
+/// policy sees the record as it was before the write, so check the values a user may write here,
+/// such as the owner of a post. The panel fails to boot on a rule for a column that the form has no
+/// field for.
 ///
 /// The macro reads these functions by name. One whose name is a typo of theirs, such as `fn rule`
 /// or `fn qeury`, is a compile error that names the function it means, since the macro would never

@@ -282,13 +282,12 @@ The scope bounds the relationships to the resource's model too. A relationship s
 
 ## Rules that need the user
 
-The policy sees a record as it was before the write, so it can't stop a writer from naming someone else as the author of a new post. A `rules` function adds the checks that need the acting user or the record:
+The policy sees a record as it was before the write, so it can't stop a writer from naming someone else as the author of a new post. A `rules` function adds the checks that need the acting user or the record, each on a typed column with values of the column's type:
 
 ```rust
 # use app::*;
-use halogen::form::{Form, Operation, Select, TextInput};
+use halogen::form::{Form, Operation, Rule, Rules, Select, TextInput};
 use halogen::table::{Table, TextColumn};
-use laravel::validation::{Rule, Rules};
 
 use crate::models::{Post, PostPolicy, User};
 
@@ -306,8 +305,8 @@ impl PostResource {
     }
 
     /// A new post's author is the staff member who creates it.
-    fn rules(user: &User, _record: Option<&Post>) -> Rules {
-        Rules::new().field("user_id", [Rule::one_of([user.id.to_string()])])
+    fn rules(user: &User, _record: Option<&Post>) -> Rules<Post> {
+        Rules::new().field(Post::user_id, [Rule::one_of([user.id])])
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
@@ -317,7 +316,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-`record` is the record being edited, or `None` on the create page. The rules run together with the fields' own, and their errors show under the fields they name.
+`record` is the record being edited, or `None` on the create page. The rules run together with the fields' own, and their errors show under the fields they name. A misspelt column, or a value of another type than the column's, doesn't compile, and the panel fails to boot on a rule for a column that the form has no field for. `Rule::one_of` and `not_one_of` take the column's values; any other `laravel::validation::Rule` converts into a `Rule` with `Rule::from`.
 
 ## Hooks
 

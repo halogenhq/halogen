@@ -4,7 +4,7 @@ use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
     Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid, Operation, Radio, RichEditor,
-    RichEditorTool, Section, Select, TextInput, Textarea, Toggle, field,
+    RichEditorTool, Rule, Rules, Section, Select, TextInput, Textarea, Toggle, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
@@ -17,7 +17,6 @@ use halogen::{Color, HasOptions, Icon, Notification, NotificationAction, Resourc
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
 use laravel::time::civil;
-use laravel::validation::{Rule, Rules};
 use serde_json::Value;
 
 use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
@@ -296,8 +295,8 @@ impl PostResource {
 
     /// The policy sees a post as it was before the write, so it can't stop a user from writing
     /// someone else's id: a new post's author is the staff member who creates it.
-    fn rules(user: &User, _record: Option<&Post>) -> Rules {
-        Rules::new().field("user_id", [Rule::one_of([user.id.to_string()])])
+    fn rules(user: &User, _record: Option<&Post>) -> Rules<Post> {
+        Rules::new().field(Post::user_id, [Rule::one_of([user.id])])
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
