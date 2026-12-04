@@ -309,6 +309,7 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
         "2026-11-30T23:59:59Z",
         "2026-12-01T00:00:00Z",
         "2026-12-01T12:30:00Z",
+        "2026-12-03T00:00:00Z",
         "2027-01-15T10:00:00Z",
     ] {
         let created_at: Timestamp = time.parse()?;
@@ -322,6 +323,18 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
             .collect())
     };
     let count = || Trend::count(Subscriber::query(), Subscriber::created_at);
+    // The range compares the column itself, which its index finds, and the date only buckets it.
+    let ranged = Queries::matching(|sql| {
+        let filter = sql
+            .split(" where ")
+            .nth(1)
+            .and_then(|rest| rest.split(" group by ").next());
+        filter.is_some_and(|filter| {
+            filter.contains("subscribers.created_at >=")
+                && filter.contains("subscribers.created_at <")
+                && !filter.contains("date(")
+        })
+    });
 
     let daily = count()
         .per(Interval::Day)
@@ -334,6 +347,7 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
             ("2026-12-02".into(), 0.0)
         ]
     );
+    assert_eq!(ranged.count(), 1);
     let monthly = count()
         .per(Interval::Month)
         .between(civil::date(2026, 11, 1), civil::date(2027, 1, 31));
@@ -341,14 +355,14 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
         trend(monthly).await?,
         [
             ("2026-11".into(), 2.0),
-            ("2026-12".into(), 2.0),
+            ("2026-12".into(), 3.0),
             ("2027-01".into(), 1.0)
         ]
     );
     let yearly = count()
         .per(Interval::Year)
         .between(civil::date(2026, 1, 1), civil::date(2027, 12, 31));
-    assert_eq!(trend(yearly).await?, [("2026".into(), 4.0), ("2027".into(), 1.0)]);
+    assert_eq!(trend(yearly).await?, [("2026".into(), 5.0), ("2027".into(), 1.0)]);
     Ok(())
 }
 
