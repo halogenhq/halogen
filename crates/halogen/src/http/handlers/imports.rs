@@ -4,6 +4,7 @@ use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
+use crate::events::{ImportStarted, dispatch_security};
 use crate::export::owner;
 use crate::http::{PanelUser, throttle};
 use crate::import::{QueuedImport, csv};
@@ -89,6 +90,13 @@ pub async fn store<U: PanelUser>(
     let count = rows.len();
     let import = QueuedImport::store(&slug, &user, importer, headers, mapping, rows).await?;
     resource.queue_import(&user, import).await?;
+    dispatch_security(ImportStarted {
+        panel: panel.path.to_owned(),
+        resource: slug,
+        actor: serde_json::to_value(user.auth_id())?,
+        rows: count as u64,
+    })
+    .await;
     Notification::new(panel.trans("imports.queued.title", &[]))
         .body(panel.trans_choice("imports.queued.body", count))
         .status(Status::Info)

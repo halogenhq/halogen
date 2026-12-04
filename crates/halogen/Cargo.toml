@@ -29,6 +29,8 @@ ammonia = "4.2"
 ts-rs = { version = "12.0.1", features = ["serde-json-impl"] }
 # Writes a queued export's XLSX file.
 rust_xlsxwriter = "0.105.0"
+# Logs the security events, as laravel-rust's logging reads `tracing`'s macros.
+tracing = "0.1.44"
 
 [dev-dependencies]
 trybuild = "1"

@@ -100,6 +100,7 @@ pub mod streams {
     use laravel::prelude::*;
 
     use super::{PendingStream, stream_key};
+    use crate::events::{ExportDownloaded, dispatch_security};
     use crate::export::owner;
     use crate::http::PanelUser;
     use crate::{Panel, TableQuery};
@@ -130,6 +131,13 @@ pub mod streams {
             .await?
             .ok_or_else(|| laravel::abort(404))?;
         panel.access.check(&user).await?.authorize()?;
+        dispatch_security(ExportDownloaded {
+            panel: panel.path.to_owned(),
+            resource: slug.clone(),
+            actor: serde_json::to_value(user.auth_id())?,
+            file: None,
+        })
+        .await;
         Ok(export.download(format!("{slug}.csv")).into_response())
     }
 }
@@ -140,6 +148,7 @@ pub mod files {
     use laravel::storage;
 
     use crate::Panel;
+    use crate::events::{ExportDownloaded, dispatch_security};
     use crate::export::{ExportFormat, file_path, owner};
     use crate::http::PanelUser;
 
@@ -161,12 +170,19 @@ pub mod files {
         if !resource.can_view_any(&user).await? {
             return Err(laravel::abort(404));
         }
-        download(
+        let download = download(
             &file_path(&owner(&user), resource.slug(), &file),
             format!("{slug}.{}", format.extension()),
         )
-        .await
-        .map(|download| download.content_type(format.content_type()).into_response())
+        .await?;
+        dispatch_security(ExportDownloaded {
+            panel: panel.path.to_owned(),
+            resource: slug,
+            actor: serde_json::to_value(user.auth_id())?,
+            file: Some(file),
+        })
+        .await;
+        Ok(download.content_type(format.content_type()).into_response())
     }
 
     /// Whether `id` is a ULID, as the panel names the files it writes.

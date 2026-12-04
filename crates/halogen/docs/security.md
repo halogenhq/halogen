@@ -13,6 +13,7 @@
 - [Processing caps](#processing-caps)
 - [File uploads and rich editor attachments](#file-uploads-and-rich-editor-attachments)
 - [Exports and imports](#exports-and-imports)
+- [Security events](#security-events)
 - [Content Security Policy](#content-security-policy)
 - [The boot check](#the-boot-check)
 - [Reporting a vulnerability](#reporting-a-vulnerability)
@@ -142,6 +143,23 @@ A file on a private disk is shown through a signed URL that lasts 30 minutes. Th
 **Exports** start with a `POST` to `{panel}/{resource}/exports`, with the list's query string in the body, and select the records as the list does, through the resource's scope, its policy's `view_any` and its whitelisted search, filters and sort. A streamed export answers with a signed link to `{panel}/{resource}/exports/streams/{token}`, which works once, within five minutes, for the user who started it: the records are read again there, and the panel's access rule is checked again before the first byte. Each job of a queued export checks it too. A queued export's file sits in a directory of its user's own for the resource it came from, so only their download through that resource reaches it, while its policy's `view_any` still lets them list the records, and only the notification sent to them links to it.
 
 **Imports** write each row through the resource's form, as the create and edit pages do: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. A row that fails any of them goes into the failures' file with its reason, and the other rows are written. Each job checks the panel's access rule again before it writes, and runs once at most, so a row is never written twice. The failures' file is kept as an export's file is.
+
+## Security events
+
+The panel dispatches an event from `halogen::events` at each edge that a security trail records, and logs it through `tracing` with the panel's path, the user's key or the login typed, and the address, but never a password or a record's values:
+
+| Event | When | Logged at |
+|---|---|---|
+| `LoginFailed` | A wrong password, a login that no account has, or a user whom the access rule denies | `warn` |
+| `Lockout` | A login over the throttle of its login or of its address | `warn` |
+| `LoggedIn`, `LoggedOut` | A login, a logout | `info` |
+| `PasswordResetRequested` | A request for a reset link, whether or not the login has an account | `info` |
+| `PasswordReset` | A new password set through a reset link | `info` |
+| `AuthorizationDenied` | A `403` to a logged-in user, with the request's method and path | `warn` |
+| `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | `info` |
+| `ImportStarted` | An import queued, with its rows | `info` |
+
+Listen to them as to any event, with `#[listener]`, to write an audit trail or alert on a burst of `LoginFailed`. A listener that fails is reported and the request goes on. Test them with [`assert_security_event`](testing.md#security-events). Laravel for Rust doesn't dispatch authentication events yet ([laravel/rust-framework#411](https://github.com/laravel/rust-framework/issues/411)); once it does, the panel reuses them for the logins and logouts.
 
 ## Content Security Policy
 

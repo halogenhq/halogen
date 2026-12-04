@@ -22,6 +22,27 @@
 //! The events aren't generic over the model, so that a plugin can listen to the writes of every
 //! resource. Only the panel's own writes dispatch them, and those always write one record at a time:
 //! a bulk action, such as the bulk delete, writes each record on its own.
+//!
+//! # Security events
+//!
+//! The panel also dispatches a [`SecurityEvent`] at each edge that a security trail records, and
+//! logs it through `tracing` at the level its type names, with the panel, the user's key or the
+//! login typed, and the address, but never a password or a record's values:
+//!
+//! | Event | When | Logged at |
+//! |---|---|---|
+//! | [`LoginFailed`] | A login with a wrong password or an unknown login, or by a user the panel denies | `warn` |
+//! | [`Lockout`] | A login over the throttle of its login or of its address | `warn` |
+//! | [`LoggedIn`] | A login | `info` |
+//! | [`LoggedOut`] | A logout | `info` |
+//! | [`PasswordResetRequested`] | A request for a reset link, whether or not the login has an account | `info` |
+//! | [`PasswordReset`] | A new password set through a reset link | `info` |
+//! | [`AuthorizationDenied`] | A `403` to a logged-in user | `warn` |
+//! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
+//! | [`ImportStarted`] | An import that the panel queued | `info` |
+//!
+//! They run their listeners as they are dispatched, outside any transaction. A listener that fails
+//! is reported, and the request goes on.
 
 use laravel::auth::Authenticatable;
 use laravel::event::Event;
@@ -151,4 +172,201 @@ pub trait WriteEvent: std::fmt::Debug + Send + Sync + 'static {}
 pub fn origin<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value)> {
     let panel = laravel::context::get_hidden(PANEL).unwrap_or_default();
     Ok((panel, serde_json::to_value(user.auth_id())?))
+}
+
+/// One of the security events, which [`assert_security_event`](crate::testing::assert_security_event)
+/// asserts. Each logs itself at its documented level as the panel dispatches it.
+pub trait SecurityEvent: std::fmt::Debug + Send + Sync + 'static {
+    /// Writes the event to the log, without a password or a record's values.
+    fn log(&self);
+}
+
+/// A login failed: a wrong password, a login that no account has, or a user whom the panel's access
+/// rule denies, which the login page answers alike. Logged at `warn`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct LoginFailed {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The login typed, such as an email address.
+    pub login: String,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for LoginFailed {
+    fn log(&self) {
+        tracing::warn!(panel = %self.panel, login = %self.login, ip = %self.ip, "Panel login failed");
+    }
+}
+
+/// A login was refused before its password was checked, because the attempts of its login from the
+/// address, or of the address whatever the login, are over the throttle. Logged at `warn`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct Lockout {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The login typed, such as an email address.
+    pub login: String,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for Lockout {
+    fn log(&self) {
+        tracing::warn!(panel = %self.panel, login = %self.login, ip = %self.ip, "Panel login locked out");
+    }
+}
+
+/// A user logged in to the panel. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct LoggedIn {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for LoggedIn {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel login");
+    }
+}
+
+/// A user logged out of the panel. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct LoggedOut {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+}
+
+impl SecurityEvent for LoggedOut {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, "Panel logout");
+    }
+}
+
+/// A guest asked for a password reset link for a login, which the panel answers alike whether or not
+/// an account has it. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct PasswordResetRequested {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The login typed, such as an email address.
+    pub login: String,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for PasswordResetRequested {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, login = %self.login, ip = %self.ip, "Panel password reset requested");
+    }
+}
+
+/// A user set a new password through a reset link, which logged them out of their other sessions.
+/// Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct PasswordReset {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for PasswordReset {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel password reset");
+    }
+}
+
+/// The panel answered a logged-in user's request with a `403`: its access rule, a policy, a field
+/// they may not change or a signed link that doesn't hold. Logged at `warn`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct AuthorizationDenied {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The request's method, such as `PATCH`.
+    pub method: String,
+    /// The request's path, such as `/admin/posts/42`, without its query string.
+    pub path: String,
+}
+
+impl SecurityEvent for AuthorizationDenied {
+    fn log(&self) {
+        tracing::warn!(
+            panel = %self.panel,
+            actor = %self.actor,
+            method = %self.method,
+            path = %self.path,
+            "Panel authorization denied"
+        );
+    }
+}
+
+/// A user downloaded an export: the CSV file of a streamed one, or the file of a queued one, which
+/// `file` names. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct ExportDownloaded {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The resource's slug, such as `posts`.
+    pub resource: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The name of a queued export's file, such as `01K7XRWX0E4CMFRGZ8F5T0XFJN.xlsx`. None for a
+    /// streamed export, which has no file.
+    pub file: Option<String>,
+}
+
+impl SecurityEvent for ExportDownloaded {
+    fn log(&self) {
+        tracing::info!(
+            panel = %self.panel,
+            resource = %self.resource,
+            actor = %self.actor,
+            file = self.file.as_deref(),
+            "Panel export downloaded"
+        );
+    }
+}
+
+/// A user started an import, which the panel queued. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct ImportStarted {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The resource's slug, such as `posts`.
+    pub resource: String,
+    /// The user's key.
+    pub actor: Value,
+    /// How many rows the file holds.
+    pub rows: u64,
+}
+
+impl SecurityEvent for ImportStarted {
+    fn log(&self) {
+        tracing::info!(
+            panel = %self.panel,
+            resource = %self.resource,
+            actor = %self.actor,
+            rows = self.rows,
+            "Panel import started"
+        );
+    }
+}
+
+/// Logs `event` and dispatches it. A listener that fails is reported, so that the request goes on.
+pub(crate) async fn dispatch_security<E: SecurityEvent>(event: E) {
+    event.log();
+    if let Err(error) = laravel::event::dispatch(event).await {
+        laravel::report(error);
+    }
 }
