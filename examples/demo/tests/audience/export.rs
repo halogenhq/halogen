@@ -72,3 +72,40 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
     app.get(link.as_str()).acting_as(&colleague).await.assert_not_found();
     Ok(())
 }
+
+#[laravel::test]
+async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_another_list(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .export::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let link = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        true
+    });
+    let link = link.into_inner().unwrap();
+    // The posts list, which every member of the team may open, under the workbook's name.
+    let through_posts = link.replace("/admin/subscribers/", "/admin/posts/");
+    assert_ne!(link, through_posts);
+    app.get(through_posts.as_str())
+        .acting_as(&moderator)
+        .await
+        .assert_not_found();
+
+    // Readers' addresses are private to the community team, which an author is no longer on.
+    moderator.update().role(Role::Author).await?;
+    app.get(link.as_str()).acting_as(&moderator).await.assert_not_found();
+    app.get(through_posts.as_str())
+        .acting_as(&moderator)
+        .await
+        .assert_not_found();
+    Ok(())
+}

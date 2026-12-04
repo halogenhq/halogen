@@ -5,8 +5,9 @@
 //! for each resource in the host crate, which keeps `halogen` free of a database driver. Each job
 //! checks the panel's access rule and the policy's `view_any` again before it reads its records, and
 //! keeps its rows on the default disk until the callback writes the file there. The file sits in a
-//! directory of its user's own, which only their download reaches: the notification that links to it
-//! is theirs alone.
+//! directory of its user's own for the resource it came from, which only their download through that
+//! resource reaches: the notification that links to it is theirs alone, and a user who may no longer
+//! list the resource's records can't reach it through another resource's URL.
 
 use laravel::auth::Authenticatable;
 use laravel::storage::{self, Disk};
@@ -20,7 +21,7 @@ use crate::schema::Status;
 use crate::{Notification, NotificationAction, Panel, TableQuery};
 
 /// The directory of the default disk that holds the users' exported files and the failed rows of
-/// their imports, one directory for each user.
+/// their imports, one directory for each user and resource.
 const DIRECTORY: &str = "halogen-files";
 
 /// A column of a queued export, as its jobs and its callback agree on it.
@@ -138,7 +139,7 @@ impl QueuedExport {
             }
         };
         let name = format!("{}.{}", self.id, self.format.extension());
-        disk.put(&file_path(&self.owner, &name), file).await?;
+        disk.put(&file_path(&self.owner, &self.resource, &name), file).await?;
         self.clean_up(&disk).await?;
         let url = panel.url(&format!("/{}/exports/{name}", self.resource));
         // A new tab, since the panel's own links are Inertia visits, which can't save a file.
@@ -179,30 +180,40 @@ impl QueuedExport {
     }
 
     fn chunk_path(&self, chunk: u64) -> String {
-        format!("{}/{chunk:06}.json", work_directory(&self.owner, &self.id))
+        format!(
+            "{}/{chunk:06}.json",
+            work_directory(&self.owner, &self.resource, &self.id)
+        )
     }
 
     async fn clean_up(&self, disk: &Disk) -> laravel::Result<()> {
-        disk.delete_directory(&work_directory(&self.owner, &self.id)).await
+        disk.delete_directory(&work_directory(&self.owner, &self.resource, &self.id))
+            .await
     }
 }
 
 /// The directory of `user`'s files: their key, as the session stores it, in hex, which keeps any key
 /// one path segment.
 pub(crate) fn owner<U: Authenticatable>(user: &U) -> String {
-    let key = serde_json::to_string(&user.auth_id()).unwrap_or_default();
-    key.bytes().map(|byte| format!("{byte:02x}")).collect()
+    hex(&serde_json::to_string(&user.auth_id()).unwrap_or_default())
 }
 
-/// The path of `user`'s file `name` on the default disk.
-pub(crate) fn file_path(owner: &str, name: &str) -> String {
-    format!("{DIRECTORY}/{owner}/{name}")
+/// The path of the file `name` that `owner` exported or imported through the resource `resource`, on
+/// the default disk. The resource's own directory keeps a download through another resource's URL,
+/// whose records the user may still list, from reaching it.
+pub(crate) fn file_path(owner: &str, resource: &str, name: &str) -> String {
+    format!("{DIRECTORY}/{owner}/{}/{name}", hex(resource))
 }
 
-/// The directory of the default disk where the jobs of `owner`'s export or import `id` keep their
-/// rows until its callback writes the file.
-pub(crate) fn work_directory(owner: &str, id: &str) -> String {
-    format!("{DIRECTORY}/{owner}/{id}")
+/// The directory of the default disk where the jobs of `owner`'s export or import `id` through the
+/// resource `resource` keep their rows until its callback writes the file.
+pub(crate) fn work_directory(owner: &str, resource: &str, id: &str) -> String {
+    file_path(owner, resource, id)
+}
+
+/// `text` in hex, which keeps any text one path segment.
+fn hex(text: &str) -> String {
+    text.bytes().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The key of `count`'s plural form of the message `key`, as the catalog names it: `key.one` or
@@ -276,6 +287,11 @@ mod tests {
             }
         }
         assert_eq!(owner(&User("a/b".into())), "22612f6222");
-        assert_eq!(file_path("2a", "x.csv"), "halogen-files/2a/x.csv");
+        assert_eq!(file_path("2a", "posts", "x.csv"), "halogen-files/2a/706f737473/x.csv");
+        assert_ne!(
+            file_path("2a", "posts", "x.csv"),
+            file_path("2a", "subscribers", "x.csv"),
+            "a file is reached through the resource it came from alone"
+        );
     }
 }

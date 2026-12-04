@@ -67,8 +67,9 @@ pub mod files {
     use crate::http::PanelUser;
 
     /// Downloads a file that a queued export wrote: `GET {panel}/{resource}/exports/{file}`, the link
-    /// of the notification that the export sent. The file sits in the user's own directory, so that
-    /// another user's file is a `404`, as is one the user may no longer list the records of.
+    /// of the notification that the export sent. The file sits in the user's own directory for the
+    /// resource, so that another user's file is a `404`, as is one of a resource whose records the user
+    /// may no longer list, even through the URL of a resource whose records they may.
     pub async fn show<U: PanelUser>(
         panel: Inject<Panel<U>>,
         Authenticated(user): Authenticated<U>,
@@ -84,7 +85,7 @@ pub mod files {
             return Err(laravel::abort(404));
         }
         download(
-            &file_path(&owner(&user), &file),
+            &file_path(&owner(&user), resource.slug(), &file),
             format!("{slug}.{}", format.extension()),
         )
         .await

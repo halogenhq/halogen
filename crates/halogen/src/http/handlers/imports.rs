@@ -104,7 +104,9 @@ pub mod failures {
 
     /// Downloads the rows that an import didn't write, with why: `GET
     /// {panel}/{resource}/imports/{import}/failures`, the link of the notification that the import
-    /// sent. The file sits in the user's own directory, so that another user's is a `404`.
+    /// sent. The file sits in the user's own directory for the resource, so that another user's is a
+    /// `404`, as is one of a resource whose records the user may no longer list, even through the URL
+    /// of a resource whose records they may.
     pub async fn show<U: PanelUser>(
         panel: Inject<Panel<U>>,
         Authenticated(user): Authenticated<U>,
@@ -114,7 +116,7 @@ pub mod failures {
         if !is_id(&import) || resource.importer().is_none() || !resource.can_view_any(&user).await? {
             return Err(laravel::abort(404));
         }
-        let path = file_path(&owner(&user), &failures_name(&import));
+        let path = file_path(&owner(&user), resource.slug(), &failures_name(&import));
         download(&path, format!("{slug}-failures.csv"))
             .await
             .map(|download| download.content_type(ExportFormat::Csv.content_type()).into_response())

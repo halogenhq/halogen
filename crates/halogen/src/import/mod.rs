@@ -23,7 +23,7 @@ use std::borrow::Cow;
 use std::marker::PhantomData;
 
 use laravel::auth::Authenticatable;
-use laravel::storage::{self, Disk};
+use laravel::storage;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -425,7 +425,7 @@ impl QueuedImport {
         } else {
             notification = notification.status(Status::Success);
         }
-        clean_up(&disk, &self.owner, &self.id).await?;
+        disk.delete_directory(&self.work_directory()).await?;
         Ok(notification.body(body))
     }
 
@@ -433,7 +433,9 @@ impl QueuedImport {
     /// import that it stopped. The rows written before it stopped stay written.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
-        clean_up(&storage::default_disk()?, &self.owner, &self.id).await?;
+        storage::default_disk()?
+            .delete_directory(&self.work_directory())
+            .await?;
         Ok(Notification::new(panel.trans("imports.failed.title", &[]))
             .body(panel.trans("imports.failed.body", &[]))
             .status(Status::Danger))
@@ -459,25 +461,25 @@ impl QueuedImport {
     }
 
     fn input_path(&self, chunk: u64) -> String {
-        format!("{}/{chunk:06}.json", work_directory(&self.owner, &self.id))
+        format!("{}/{chunk:06}.json", self.work_directory())
     }
 
     fn failures_path(&self, chunk: u64) -> String {
-        format!("{}/{chunk:06}-failures.json", work_directory(&self.owner, &self.id))
+        format!("{}/{chunk:06}-failures.json", self.work_directory())
+    }
+
+    fn work_directory(&self) -> String {
+        work_directory(&self.owner, &self.resource, &self.id)
     }
 
     fn failures_file(&self) -> String {
-        file_path(&self.owner, &failures_name(&self.id))
+        file_path(&self.owner, &self.resource, &failures_name(&self.id))
     }
 }
 
 /// The name of the file of the failed rows of the import `id`.
 pub(crate) fn failures_name(id: &str) -> String {
     format!("{id}-failures.csv")
-}
-
-async fn clean_up(disk: &Disk, owner: &str, id: &str) -> laravel::Result<()> {
-    disk.delete_directory(&work_directory(owner, id)).await
 }
 
 /// Why a row wasn't written, as the failures' file says it: the messages of the fields that failed

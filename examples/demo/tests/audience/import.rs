@@ -2,6 +2,8 @@
 //! imports: a reader already on the list is updated by their address, and a new one is added as an
 //! import and gets the double opt-in.
 
+use std::sync::Mutex;
+
 use app::admin::resources::SubscriberResource;
 use app::models::{Role, Subscriber, SubscriberStatus};
 use halogen::testing::prelude::*;
@@ -121,5 +123,42 @@ async fn writers_who_never_see_the_readers_cannot_import_them(app: Application) 
         .await
         .assert_forbidden();
     assert_eq!(Subscriber::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_member_moved_off_the_audience_cannot_reach_the_failed_rows_through_another_list(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut moderator = staff(Role::Moderator).await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .import::<SubscriberResource>("Email,First name\r\nnot an address,Carl\r\n", [])
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let link = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        true
+    });
+    let link = link.into_inner().unwrap();
+    app.get(link.as_str()).acting_as(&moderator).await.assert_ok();
+    // The posts list, which every member of the team may open and import into, under the import's id.
+    let through_posts = link.replace("/admin/subscribers/", "/admin/posts/");
+    assert_ne!(link, through_posts);
+    app.get(through_posts.as_str())
+        .acting_as(&moderator)
+        .await
+        .assert_not_found();
+
+    // Readers' addresses are private to the community team, which an author is no longer on.
+    moderator.update().role(Role::Author).await?;
+    app.get(link.as_str()).acting_as(&moderator).await.assert_not_found();
+    app.get(through_posts.as_str())
+        .acting_as(&moderator)
+        .await
+        .assert_not_found();
     Ok(())
 }
