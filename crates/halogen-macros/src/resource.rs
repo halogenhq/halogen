@@ -1801,9 +1801,23 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 )
             }
 
+            /// The model's connection, whose driver decides the SQL that differs between engines.
+            fn connection() -> ::laravel::Result<::laravel::db::AnyConnection> {
+                match <ResourceModel as ::laravel::model::Model>::META.connection {
+                    ::core::option::Option::Some(name) => ::laravel::db::connection(name),
+                    ::core::option::Option::None => ::laravel::db::default_connection(),
+                }
+            }
+
             /// Runs `write` in a transaction on the model's connection when `enabled`, so that the
             /// queries of the model's hooks and of the resource's hooks join it, and an error rolls
             /// all of them back.
+            ///
+            /// SQLite drops `FOR UPDATE`, which the version check and the actions' checks lock their
+            /// record with, and a transaction that has read can't write once another has written
+            /// since: SQLite refuses it as busy. On SQLite, the transaction first takes the write
+            /// lock with a write that changes no row, waiting for the other writers, as
+            /// `BEGIN IMMEDIATE` would (U24), so that a check and its write see the same row.
             async fn transaction<T>(
                 enabled: bool,
                 write: impl AsyncFnOnce() -> ::laravel::Result<T>,
@@ -1811,11 +1825,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 if !enabled {
                     return write().await;
                 }
-                let connection = match <ResourceModel as ::laravel::model::Model>::META.connection {
-                    ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
-                    ::core::option::Option::None => ::laravel::db::default_connection()?,
-                };
-                connection.transaction(async |_| write().await).await
+                let connection = connection()?;
+                let sqlite = connection.driver() == ::laravel::db::Driver::Sqlite;
+                connection
+                    .transaction(async |_| {
+                        if sqlite {
+                            let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                            ResourceModel::query()
+                                .filter(::laravel::db::raw!("1 = 0"))
+                                .update_values(::laravel::db::Values::new().set(key, ::laravel::db::col(key)))
+                                .await?;
+                        }
+                        write().await
+                    })
+                    .await
             }
 
             /// Settles the files that a save stored: once its transaction commits, when it `saved`,

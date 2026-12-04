@@ -377,6 +377,8 @@ A resource has a View page, at `/admin/posts/{key}`, which shows the form read-o
 
 The edit page's record carries a version, and a save sends it back. The update locks the row and compares: when another save changed the record since, it writes nothing, and the edit page merges the record's current values into the form, asking about the fields that both sides changed. The version is the integer column that `version = Post::lock_version` names, which each save increments, or else `updated_at`, or else a hash of the edit page's record. A counter catches two saves within the same second, which `updated_at` may not; The Forge's writer and editor co-edit a post, so its posts count their saves. `without_version_check` turns the check off for a resource.
 
+The lock holds on every database. SQLite has no row locks, so on SQLite each of the panel's write transactions takes the database's write lock before it reads: two saves at once wait for each other, and the second finds the record changed, rather than failing as busy.
+
 ## Transactions and write events
 
 `Panel::database_transactions()` runs each write of the panel, with its hooks, its relationship syncs and its write event's listeners, in a database transaction, so that an error anywhere rolls the whole write back. A resource opts out with `database_transactions = false`: The Forge's subscribers do, because their `after_create` mails the double opt-in, which must not wait on a transaction.
