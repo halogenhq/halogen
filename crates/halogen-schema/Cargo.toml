@@ -15,4 +15,8 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# Generates the `Expr` cases that `fixtures/expr-cases.json` ends with (`src/corpus.rs`).
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+# Checks the frozen schema corpora against their checksums (`src/corpus.rs`).
+sha2 = "0.11.3"
 ts-rs = { version = "12.0.1", features = ["serde-json-impl"] }

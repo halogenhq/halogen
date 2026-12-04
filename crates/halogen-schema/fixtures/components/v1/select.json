@@ -1,0 +1,292 @@
+{
+    "description": "Select: options, groups, multiple, boolean, relationship and dependent.",
+    "cases": [
+        {
+            "name": "options with a default",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "options": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "review",
+                                "label": "In review"
+                            },
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            }
+                        ],
+                        "name": "status",
+                        "label": "Status",
+                        "required": true,
+                        "default": "draft"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Status"
+                }
+            ]
+        },
+        {
+            "name": "a searchable multiple select with bounds",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "maxItems": 3,
+                        "name": "tags",
+                        "label": "Tags",
+                        "required": false,
+                        "default": [],
+                        "options": [
+                            {
+                                "value": "rust",
+                                "label": "Rust"
+                            },
+                            {
+                                "value": "ops",
+                                "label": "Operations"
+                            },
+                            {
+                                "value": "web",
+                                "label": "Web"
+                            }
+                        ],
+                        "searchable": true,
+                        "multiple": true,
+                        "minItems": 1
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Tags"
+                }
+            ]
+        },
+        {
+            "name": "a yes or no select",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "boolean": true,
+                        "name": "sponsored",
+                        "label": "Sponsored",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Sponsored"
+                }
+            ]
+        },
+        {
+            "name": "option groups and a disabled option",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "disabledOptions": [
+                            "jobs"
+                        ],
+                        "name": "category",
+                        "label": "Category",
+                        "required": false,
+                        "nullable": true,
+                        "optionGroups": [
+                            {
+                                "label": "Engineering",
+                                "options": [
+                                    {
+                                        "value": "rust",
+                                        "label": "Rust"
+                                    },
+                                    {
+                                        "value": "web",
+                                        "label": "Web"
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "Community",
+                                "options": [
+                                    {
+                                        "value": "events",
+                                        "label": "Events"
+                                    },
+                                    {
+                                        "value": "jobs",
+                                        "label": "Jobs"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Category"
+                }
+            ]
+        },
+        {
+            "name": "a relationship whose options the server searches, on the edit page",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "relationship": {
+                            "titleAttribute": "name",
+                            "preload": true
+                        },
+                        "name": "author_id",
+                        "label": "Author",
+                        "required": false,
+                        "searchable": true
+                    }
+                ]
+            },
+            "record": {
+                "author_id": 3
+            },
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Author"
+                }
+            ]
+        },
+        {
+            "name": "the records of a many-to-many relation, on the edit page",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "relationship": {
+                            "titleAttribute": "name"
+                        },
+                        "name": "author",
+                        "label": "Authors",
+                        "required": false,
+                        "default": [],
+                        "searchable": true,
+                        "multiple": true
+                    }
+                ]
+            },
+            "record": {
+                "author": [
+                    "3"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Authors"
+                },
+                {
+                    "text": "Ada Lovelace"
+                }
+            ],
+            "props": {
+                "optionLabels": {
+                    "author": [
+                        {
+                            "value": "3",
+                            "label": "Ada Lovelace"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "options that follow another field's value",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "options": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            }
+                        ],
+                        "name": "status",
+                        "label": "Status",
+                        "required": false
+                    },
+                    {
+                        "component": "Select",
+                        "optionsFrom": "status",
+                        "name": "category",
+                        "label": "Category",
+                        "required": false,
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Status"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Category"
+                }
+            ]
+        }
+    ]
+}

@@ -2,6 +2,7 @@ pub mod actions;
 pub mod components;
 pub mod dashboard;
 pub mod pages;
+pub mod plugins;
 pub mod profile;
 pub mod relation_managers;
 pub mod resources;
@@ -86,4 +87,5 @@ pub fn panel() -> Panel<User> {
         .profile::<profile::ProfilePage>()
         // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node.
         .asset_module("/build/halogen-extensions.js")
+        .plugin(plugins::Redirects)
 }

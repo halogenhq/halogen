@@ -1,0 +1,58 @@
+{
+    "description": "DateTimePicker and DatePicker.",
+    "cases": [
+        {
+            "name": "a date and time, a date between bounds, and one without seconds in a time zone",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "DateTimePicker",
+                        "prefixIcon": "calendar",
+                        "name": "published_at",
+                        "label": "Published at",
+                        "required": false,
+                        "withoutSeconds": true,
+                        "timezone": "Europe/Paris"
+                    },
+                    {
+                        "component": "DateTimePicker",
+                        "suffixIcon": "clock",
+                        "name": "embargo_on",
+                        "label": "Embargo on",
+                        "required": false,
+                        "withoutTime": true,
+                        "minDate": "2026-01-01",
+                        "maxDate": "2026-12-31"
+                    },
+                    {
+                        "component": "DateTimePicker",
+                        "disabled": true,
+                        "name": "created_at",
+                        "label": "Created at",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {
+                "published_at": "2026-11-02T09:30:00Z",
+                "embargo_on": "2026-11-01",
+                "created_at": "2026-10-30T12:00:00Z"
+            },
+            "expect": [
+                {
+                    "label": "Published at"
+                },
+                {
+                    "label": "Embargo on"
+                },
+                {
+                    "label": "Created at"
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,140 @@
+{
+    "description": "Builder.",
+    "cases": [
+        {
+            "name": "blocks of two kinds, collapsed",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Builder",
+                        "collapsible": true,
+                        "name": "blocks",
+                        "label": "Blocks",
+                        "required": false,
+                        "default": [],
+                        "blocks": [
+                            {
+                                "name": "quote",
+                                "label": "Quote",
+                                "columns": {
+                                    "sm": 1
+                                },
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": true,
+                                        "name": "text",
+                                        "label": "Text"
+                                    },
+                                    {
+                                        "component": "TextInput",
+                                        "nullable": true,
+                                        "name": "source",
+                                        "label": "Source",
+                                        "required": false
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "figure",
+                                "label": "Figure caption",
+                                "columns": {
+                                    "sm": 1
+                                },
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "caption",
+                                        "label": "Caption"
+                                    }
+                                ]
+                            }
+                        ],
+                        "maxItems": 10,
+                        "addActionLabel": "Add a block"
+                    }
+                ]
+            },
+            "record": {
+                "blocks": [
+                    {
+                        "type": "quote",
+                        "data": {
+                            "text": "Ship it.",
+                            "source": null
+                        }
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Text"
+                },
+                {
+                    "role": "button",
+                    "name": "Add a block"
+                }
+            ]
+        },
+        {
+            "name": "blocks that can't be added, deleted or reordered",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Builder",
+                        "reorderable": false,
+                        "name": "blocks",
+                        "label": "Blocks",
+                        "required": false,
+                        "default": [],
+                        "blocks": [
+                            {
+                                "name": "figure",
+                                "label": "Figure caption",
+                                "columns": {
+                                    "sm": 1
+                                },
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "caption",
+                                        "label": "Caption"
+                                    }
+                                ]
+                            }
+                        ],
+                        "addable": false,
+                        "deletable": false
+                    }
+                ]
+            },
+            "record": {
+                "blocks": [
+                    {
+                        "type": "figure",
+                        "data": {
+                            "caption": "The team at RustConf"
+                        }
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Caption"
+                }
+            ]
+        }
+    ]
+}

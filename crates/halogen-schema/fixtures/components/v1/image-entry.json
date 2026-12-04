@@ -1,0 +1,48 @@
+{
+    "description": "ImageEntry.",
+    "cases": [
+        {
+            "name": "an image with its text alternative, and stacked decorative images",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "ImageEntry",
+                        "size": 160,
+                        "name": "cover",
+                        "label": "Cover",
+                        "alt": "The post's cover"
+                    },
+                    {
+                        "component": "ImageEntry",
+                        "limit": 2,
+                        "name": "gallery",
+                        "label": "Gallery",
+                        "decorative": true,
+                        "circular": true,
+                        "stacked": true
+                    }
+                ]
+            },
+            "record": {
+                "cover": "/storage/covers/rust.jpg",
+                "gallery": [
+                    "/storage/a.jpg",
+                    "/storage/b.jpg",
+                    "/storage/c.jpg"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "img",
+                    "name": "The post's cover"
+                },
+                {
+                    "text": "Gallery"
+                }
+            ]
+        }
+    ]
+}

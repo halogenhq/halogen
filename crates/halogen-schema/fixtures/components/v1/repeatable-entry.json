@@ -1,0 +1,67 @@
+{
+    "description": "RepeatableEntry.",
+    "cases": [
+        {
+            "name": "a meetup's talks, each in a grid",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "RepeatableEntry",
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "label": "Title",
+                                "name": "title"
+                            },
+                            {
+                                "component": "TextEntry",
+                                "label": "Speaker",
+                                "name": "speaker"
+                            }
+                        ],
+                        "name": "agenda",
+                        "label": "Agenda",
+                        "columns": {
+                            "sm": 2
+                        },
+                        "grid": {
+                            "sm": 2
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "agenda": [
+                    {
+                        "values": {
+                            "title": "Rust in production",
+                            "speaker": "Ada Lovelace"
+                        },
+                        "urls": {}
+                    },
+                    {
+                        "values": {
+                            "title": "Async traits",
+                            "speaker": "Grace Hopper"
+                        },
+                        "urls": {}
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "text": "Agenda"
+                },
+                {
+                    "text": "Rust in production"
+                },
+                {
+                    "text": "Grace Hopper"
+                }
+            ]
+        }
+    ]
+}

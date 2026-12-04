@@ -1,0 +1,30 @@
+{
+    "description": "ColorPicker.",
+    "cases": [
+        {
+            "name": "a color with a default",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "ColorPicker",
+                        "nullable": true,
+                        "name": "accent_color",
+                        "label": "Accent color",
+                        "required": false,
+                        "default": "#f97316"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "label": "Accent color"
+                }
+            ]
+        }
+    ]
+}

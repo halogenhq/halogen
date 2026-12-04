@@ -85,8 +85,10 @@ function Toasts() {
 void createInertiaApp({
     resolve: async (name, page) => {
         const layout = layoutOf(name);
-        // The host's components and pages render only in the panel's layout, whose pages wait for its asset modules.
-        const modules = layout === 'app' ? loadAssetModules(page?.props.panel?.assetModules ?? []) : Promise.resolve();
+        // The host's components and pages render in the panel's layout, whose pages wait for its asset modules, and in
+        // the login pages' only through the render hooks that guests get.
+        const hasModules = layout === 'app' || (layout === 'auth' && !!page?.props.panel?.renderHooks?.length);
+        const modules = hasModules ? loadAssetModules(page?.props.panel?.assetModules ?? []) : Promise.resolve();
         // Loaded with the page, so that `layout` can return the component synchronously.
         const [component] = await Promise.all([
             name.startsWith('Halogen/') ? halogenPage(name) : modules.then(() => hostPage(name)),

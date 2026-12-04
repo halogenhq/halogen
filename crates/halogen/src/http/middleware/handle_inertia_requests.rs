@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::http::middleware::is_dark;
-use crate::{Panel, i18n, navigation, schema};
+use crate::{Panel, i18n, navigation, render_hook, schema};
 
 pub struct HandleInertiaRequests<U>(pub Panel<U>);
 
@@ -62,6 +62,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
             asset_modules: self.0.asset_modules.iter().map(|&url| url.into()).collect(),
+            render_hooks: render_hook::visible(&self.0.render_hooks, member.is_some()),
             database_notifications: self
                 .0
                 .database_notifications

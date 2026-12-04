@@ -1,0 +1,671 @@
+{
+    "description": "Record actions: the built-ins, triggers, modals, URL actions and groups.",
+    "cases": [
+        {
+            "name": "the built-in edit, view and delete",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "name": "view",
+                            "label": "View",
+                            "icon": "eye",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.view"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.edit"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.delete"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "the built-in delete's confirmation",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "alertdialog"
+                }
+            ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "actions.delete"
+                }
+            }
+        },
+        {
+            "name": "the built-in view in a modal",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "name": "view",
+                            "label": "View",
+                            "icon": "eye",
+                            "requiresConfirmation": false,
+                            "inModal": true
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "dialog"
+                }
+            ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "actions.view"
+                }
+            }
+        },
+        {
+            "name": "a link, a button and an icon button, with colors, icons and a tooltip",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "name": "feature",
+                            "label": "Feature",
+                            "icon": "star",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "pin",
+                            "label": "Pin",
+                            "color": "primary",
+                            "view": "button",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "archive",
+                            "label": "Archive",
+                            "icon": "archive",
+                            "color": "warning",
+                            "view": "iconButton",
+                            "tooltip": "Move to the archive",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "view-on-the-blog",
+                            "label": "View on the blog",
+                            "requiresConfirmation": false,
+                            "shouldOpenUrlInNewTab": true
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Feature"
+                },
+                {
+                    "role": "button",
+                    "name": "Pin"
+                },
+                {
+                    "role": "button",
+                    "name": "Archive"
+                }
+            ]
+        },
+        {
+            "name": "a confirmation with its own heading, description, button and icon, and a field",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "name": "publish",
+                            "label": "Publish",
+                            "color": "success",
+                            "requiresConfirmation": true,
+                            "schema": [
+                                {
+                                    "component": "DateTimePicker",
+                                    "required": false,
+                                    "name": "published_at",
+                                    "label": "Publish at"
+                                }
+                            ],
+                            "modalHeading": "Publish the post",
+                            "modalDescription": "Readers see it at once.",
+                            "modalSubmitActionLabel": "Publish now",
+                            "modalIcon": "send"
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "dialog",
+                    "name": "Publish the post"
+                },
+                {
+                    "text": "Readers see it at once."
+                },
+                {
+                    "role": "button",
+                    "name": "Publish now"
+                },
+                {
+                    "label": "Publish at"
+                }
+            ],
+            "click": {
+                "role": "button",
+                "name": "Publish"
+            }
+        },
+        {
+            "name": "a slide-over with a required field",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "name": "hand-over",
+                            "label": "Hand over",
+                            "requiresConfirmation": false,
+                            "schema": [
+                                {
+                                    "component": "TextInput",
+                                    "required": true,
+                                    "name": "reason",
+                                    "label": "Reason"
+                                }
+                            ],
+                            "modalWidth": "lg",
+                            "slideOver": true
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "dialog",
+                    "name": "Hand over"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Reason"
+                }
+            ],
+            "click": {
+                "role": "button",
+                "name": "Hand over"
+            }
+        },
+        {
+            "name": "a group of actions in a menu",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "group": [
+                                {
+                                    "name": "unpublish",
+                                    "label": "Unpublish",
+                                    "color": "danger",
+                                    "requiresConfirmation": true
+                                },
+                                {
+                                    "name": "duplicate",
+                                    "label": "Duplicate",
+                                    "icon": "copy",
+                                    "requiresConfirmation": false
+                                },
+                                {
+                                    "name": "preview",
+                                    "label": "Preview",
+                                    "requiresConfirmation": false
+                                }
+                            ]
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "menuitem",
+                    "name": "Unpublish"
+                },
+                {
+                    "role": "menuitem",
+                    "name": "Duplicate"
+                },
+                {
+                    "role": "menuitem",
+                    "name": "Preview"
+                }
+            ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.actions.open"
+                }
+            }
+        }
+    ]
+}

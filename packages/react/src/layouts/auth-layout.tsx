@@ -2,16 +2,21 @@ import { Head, usePage } from '@inertiajs/react';
 import { HexagonIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/brand-logo';
+import { RenderHook } from '@/components/render-hook';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { LayoutProps } from '@/types';
 
-/** The persistent layout of the login pages, which pass their title and description through `layout`. */
+/**
+ * The persistent layout of the login pages, which pass their title and description through `layout`, with the render
+ * hooks of the document.
+ */
 export default function AuthLayout({ title, description, children }: LayoutProps & { children: ReactNode }) {
     const { panel } = usePage().props;
 
     return (
         <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6">
             <Head title={`${title} · ${panel.brandName}`} />
+            <RenderHook hook="headEnd" />
             {panel.brandLogo ? (
                 <BrandLogo panel={panel} />
             ) : (
@@ -31,6 +36,7 @@ export default function AuthLayout({ title, description, children }: LayoutProps
                 </CardHeader>
                 <CardContent>{children}</CardContent>
             </Card>
+            <RenderHook hook="bodyEnd" />
         </main>
     );
 }

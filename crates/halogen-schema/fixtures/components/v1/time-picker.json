@@ -1,0 +1,31 @@
+{
+    "description": "TimePicker.",
+    "cases": [
+        {
+            "name": "a time without seconds",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TimePicker",
+                        "withoutSeconds": true,
+                        "name": "newsletter_at",
+                        "label": "Newsletter at",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {
+                "newsletter_at": "08:30:00"
+            },
+            "expect": [
+                {
+                    "label": "Newsletter at"
+                }
+            ]
+        }
+    ]
+}

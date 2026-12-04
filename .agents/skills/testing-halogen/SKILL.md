@@ -15,6 +15,7 @@ description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests
 | Compile-fail | `crates/halogen/tests/ui/*.rs`, `crates/halogen-macros/tests/ui/*.rs` (`trybuild`) | `cargo test -p halogen -p halogen-macros --test ui`. Bless with `TRYBUILD=overwrite` on the toolchain that `tests.yml` pins and the committed `Cargo.lock`; CI compares the snapshots on that leg only (`HALOGEN_SKIP_COMPILE_FAIL` skips them elsewhere) |
 | Feature | `examples/demo/tests/<area>/`, in the domain area of the feature | `DATABASE_URL=postgres://ngoquocdat@127.0.0.1/halogen_demo cargo test -p halogen-demo` (one area: `--test posts`) |
 | Frontend | `packages/react` | `npm --prefix packages/react run types:check` (plus Vitest for pure logic such as `lib/expr.ts`) |
+| Schema corpus (D31) | `crates/halogen/tests/corpus.rs` generates `crates/halogen-schema/fixtures/components/v{VERSION}` from the builders; `packages/react/src/corpus.test.tsx` renders every version with axe; `crates/halogen-schema/src/corpus.rs` holds the rules and the frozen checksums | `cargo test -p halogen --test corpus` (rewrites a stale file and fails; a frozen file only fails), `npm --prefix packages/react test -- corpus` |
 | E2E | demo server plus headless Chromium | see below |
 
 `refresh_database` gives each test its own database (`<name>_1`, `<name>_2`, …), so feature tests are safe to run in parallel and never touch the dev database.

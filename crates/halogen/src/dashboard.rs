@@ -101,6 +101,11 @@ impl<D: Dashboard> RegisteredDashboard<D> {
         }
     }
 
+    /// The dashboard's widgets, in order.
+    pub(crate) fn widgets(&self) -> &[WidgetConfiguration<D::User, D::Filters>] {
+        &self.widgets
+    }
+
     /// What keeps the dashboard from booting, each naming the dashboard `name`: its filters' fields
     /// read one another in a cycle, or a field needs what only a resource has: a `unique` rule, which
     /// needs a table, or options that a resource's routes serve, as a relationship select or a select

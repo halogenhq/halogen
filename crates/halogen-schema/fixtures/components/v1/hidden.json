@@ -1,0 +1,36 @@
+{
+    "description": "Hidden.",
+    "cases": [
+        {
+            "name": "a hidden value beside a field",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Hidden",
+                        "default": 3,
+                        "name": "author_id",
+                        "label": "Author id",
+                        "required": false
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": false,
+                        "name": "title",
+                        "label": "Title"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Title"
+                }
+            ]
+        }
+    ]
+}

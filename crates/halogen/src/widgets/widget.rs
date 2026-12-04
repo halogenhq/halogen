@@ -100,7 +100,10 @@ pub trait WidgetContent: sealed::Sealed + Send + 'static {
 }
 
 pub(crate) mod sealed {
-    pub trait Sealed {}
+    pub trait Sealed {
+        /// Whether a component of the host's asset module renders it, rather than Halogen.
+        const CUSTOM: bool = false;
+    }
 }
 
 /// The props of a widget that a component of the host's asset module renders, which the asset
@@ -132,7 +135,9 @@ pub trait CustomWidget: Serialize + TS + Send + 'static {
     const COMPONENT: &'static str;
 }
 
-impl<P: CustomWidget> sealed::Sealed for P {}
+impl<P: CustomWidget> sealed::Sealed for P {
+    const CUSTOM: bool = true;
+}
 
 impl<P: CustomWidget> WidgetContent for P {
     const COMPONENT: &'static str = P::COMPONENT;
@@ -278,6 +283,7 @@ pub struct WidgetConfiguration<U, F = ()> {
     name: String,
     type_name: &'static str,
     component: &'static str,
+    custom: bool,
     heading: Option<&'static str>,
     description: Option<&'static str>,
     model: Option<TypeId>,
@@ -291,6 +297,7 @@ impl<U, F> Clone for WidgetConfiguration<U, F> {
             name: self.name.clone(),
             type_name: self.type_name,
             component: self.component,
+            custom: self.custom,
             heading: self.heading,
             description: self.description,
             model: self.model,
@@ -368,6 +375,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
             name,
             type_name,
             component: W::Content::COMPONENT,
+            custom: <W::Content as sealed::Sealed>::CUSTOM,
             heading: W::HEADING,
             description: W::DESCRIPTION,
             model: W::Content::model(),
@@ -409,6 +417,19 @@ fn content<W: Widget>(
 /// The prop of a page that holds the data of the widget named `name`, such as `widget:posts-overview`.
 pub(crate) fn prop_name(name: &str) -> String {
     format!("widget:{name}")
+}
+
+impl<U, F> WidgetConfiguration<U, F> {
+    /// The widget's name, such as `posts-overview`.
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The component of the host's asset module that renders the widget, when it is a
+    /// [`CustomWidget`].
+    pub(crate) fn custom_component(&self) -> Option<&'static str> {
+        self.custom.then_some(self.component)
+    }
 }
 
 impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
