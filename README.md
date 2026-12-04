@@ -54,6 +54,7 @@ The seed is deterministic: fixed rows, with dates at fixed offsets from the day 
   - `profile.rs`: the profile page.
   - `plugins/redirects/`: the Redirects plugin, with its config section, resource, page, render hook and the listener that keeps a renamed post's old link.
 - `src/listeners.rs` and `src/jobs.rs`: the audit log that each write commits with, and `ReindexPost`.
+- `src/docs.rs`: Halogen's guide, `crates/halogen/docs`, whose code samples compile as doctests of The Forge, so that every example comes from its domain.
 - `database/`: the squashed migrations and the seeders, one per desk (`staff.rs`, `newsroom.rs`, `events.rs`, `audience.rs`), with their media.
 - `public/`: the theme (`css/admin.css`), the logos, the staff's portraits, the asset module and the Redirects plugin's (`build/redirects.js`).
 - `resources/lang/halogen/vi.json`: the panel's Vietnamese.
@@ -124,319 +125,320 @@ E2E_PORT=8002 npx playwright test      # on another port
 
 ## Coverage map
 
-Every row names one place and why it belongs there. This is the living copy of the map in the P43 spec (`docs/roadmap/phases/p43-reference-demo-app.md`), updated with what was built: a change that adds, moves or removes a feature updates its row in the same commit.
+Every row names one place and why it belongs there, and links the page of [Halogen's docs](../../crates/halogen/docs/README.md) that documents the feature. This is the living copy of the map in the P43 spec (`docs/roadmap/phases/p43-reference-demo-app.md`), updated with what was built: a change that adds, moves or removes a feature updates its row in the same commit.
 
 ### Panel (`src/admin/mod.rs`)
 
-| Feature | Place | Why there |
-|---|---|---|
-| `Panel::new(AdminPolicy::view_panel)`, `email_verification()` | The panel | Staff enter once their email is verified; the seeded invitee waits on the prompt. |
-| `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `favicon` | The panel | "The Forge" wordmark in both themes; the name titles pages and is the logo's text alternative. |
-| `colors` | The panel | The magazine's blue, at today's checked 4.5:1 contrast. |
-| `theme_stylesheet("/css/admin.css")` | The panel | The magazine's tighter `--radius` and ink `--sidebar`. |
-| `database_transactions()` | The panel | Each write commits with its audit entry; Subscribers opt out. |
-| `navigation_groups`, `NavigationGroup::icon`, `collapsible` | Newsroom, Events, Audience, Administration | The four desks of the magazine. |
-| `navigation_item`, `NavigationItem::url`, `icon`, `group`, `visible` | "Analytics" in Administration, `visible(AdminPolicy::view_analytics)` | Editors and admins read traffic in an external tool. |
-| `user_menu_items`, `MenuItem::visible` | "Style guide", `visible(AdminPolicy::view_style_guide)` | Writers (authors, contributors, editors) follow the house style. |
-| `user_name`, `user_avatar` | The panel | The name with the role's label; the avatar from `User::avatar` on the `public` disk. |
-| `unsaved_changes_alerts()` | The panel | Posts and issues are long forms. |
-| `middleware`, `auth_middleware` | `CacheHeaders` as today | Revalidate panel pages; never store a logged-in user's. |
-| `translations("vi", ..)`, `locale_using` | The panel | A Hanoi newsroom: the user's `locale`, else the browser's `Accept-Language`. |
-| `dashboard`, `resource`, `page`, `custom_page`, `profile`, `database_notifications`, `asset_module` | The panel | Every page below; the asset module `/build/halogen-extensions.js`. |
-| The boot check, `halogen::testing::assert_panel_boots` | The panel, in `tests/panel/boot_check.rs`, which runs the `panel_boots` test that `halogen:install` writes | Each resource, page and relationship the magazine adds is checked by `cargo test` before a deploy boots it: slugs, labels, related models' resources and what each resource's `new` finds. |
-| The strict script Content Security Policy, with a nonce on each response | Every panel response; `e2e/csp.spec.ts` fails on any violation | The panel runs only its own scripts. `style-src` keeps `'unsafe-inline'`, as T36.3 measured: the chart's and the rich editor's styles and sonner's stylesheet are injected. |
-| `path`, `locale`, `without_login` | P16's second panel, the contributors' portal at `/write`, Vietnamese only, through the host's own login page | One panel can't show a second path, a fixed locale and its own login at once. |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| `Panel::new(AdminPolicy::view_panel)`, `email_verification()` | The panel | Staff enter once their email is verified; the seeded invitee waits on the prompt. | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
+| `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `favicon` | The panel | "The Forge" wordmark in both themes; the name titles pages and is the logo's text alternative. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
+| `colors` | The panel | The magazine's blue, at today's checked 4.5:1 contrast. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
+| `theme_stylesheet("/css/admin.css")` | The panel | The magazine's tighter `--radius` and ink `--sidebar`. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
+| `database_transactions()` | The panel | Each write commits with its audit entry; Subscribers opt out. | [Panel](../../crates/halogen/docs/panel.md#requests-and-writes) |
+| `navigation_groups`, `NavigationGroup::icon`, `collapsible` | Newsroom, Events, Audience, Administration | The four desks of the magazine. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
+| `navigation_item`, `NavigationItem::url`, `icon`, `group`, `visible` | "Analytics" in Administration, `visible(AdminPolicy::view_analytics)` | Editors and admins read traffic in an external tool. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
+| `user_menu_items`, `MenuItem::visible` | "Style guide", `visible(AdminPolicy::view_style_guide)` | Writers (authors, contributors, editors) follow the house style. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
+| `user_name`, `user_avatar` | The panel | The name with the role's label; the avatar from `User::avatar` on the `public` disk. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
+| `unsaved_changes_alerts()` | The panel | Posts and issues are long forms. | [Panel](../../crates/halogen/docs/panel.md#requests-and-writes) |
+| `middleware`, `auth_middleware` | `CacheHeaders` as today | Revalidate panel pages; never store a logged-in user's. | [Panel](../../crates/halogen/docs/panel.md#requests-and-writes) |
+| `translations("vi", ..)`, `locale_using` | The panel | A Hanoi newsroom: the user's `locale`, else the browser's `Accept-Language`. | [Panel](../../crates/halogen/docs/panel.md#languages) |
+| `dashboard`, `resource`, `page`, `custom_page`, `profile`, `database_notifications`, `asset_module` | The panel | Every page below; the asset module `/build/halogen-extensions.js`. | [Panel](../../crates/halogen/docs/panel.md#reference) |
+| The boot check, `halogen::testing::assert_panel_boots` | The panel, in `tests/panel/boot_check.rs`, which runs the `panel_boots` test that `halogen:install` writes | Each resource, page and relationship the magazine adds is checked by `cargo test` before a deploy boots it: slugs, labels, related models' resources and what each resource's `new` finds. | [Testing](../../crates/halogen/docs/testing.md#the-boot-check) |
+| The strict script Content Security Policy, with a nonce on each response | Every panel response; `e2e/csp.spec.ts` fails on any violation | The panel runs only its own scripts. `style-src` keeps `'unsafe-inline'`, as T36.3 measured: the chart's and the rich editor's styles and sonner's stylesheet are injected. | [Security](../../crates/halogen/docs/security.md#content-security-policy) |
+| `path`, `locale`, `without_login` | P16's second panel, the contributors' portal at `/write`, Vietnamese only, through the host's own login page | One panel can't show a second path, a fixed locale and its own login at once. | [Panel](../../crates/halogen/docs/panel.md#reference) |
 
 ### Resources (`#[halogen::resource]`)
 
-| Feature | Place | Why there |
-|---|---|---|
-| `model`, `policy`, `record_title_attribute`, `navigation_icon` | Every resource | |
-| `slug`, `model_label`, `plural_model_label`, `navigation_label` | Staff: `slug = "staff"`, "staff member", "staff", "Staff" | Users of the panel are the magazine's staff. |
-| `navigation_group`, `navigation_sort` | Newsroom resources | Posts, then the moderation queue, then the taxonomy. |
-| `navigation = false` | Tags, AgendaItems | Tags are curated from a post, agenda items written by the meetup form. |
-| `view = true` with an infolist | Posts, Venues, Subscribers | A published post read by colleagues; a venue's logistics; a subscriber looked up by support. |
-| `view = true` without an infolist | Staff | A colleague's profile is the read-only form. |
-| `version = Post::lock_version` | Posts | Writer and editor co-edit a post; a counter survives same-second saves. |
-| `updated_at` version token (the default) | Staff and the rest | The default needs no column. |
-| `database_transactions = false` | Subscribers | `after_create` sends the double opt-in mail, which must not wait on a transaction. Its signed link (`ValidateSignature`) confirms the subscription once. |
-| `query` | Posts, Staff | Authors and contributors reach only their own posts and their own staff record. |
-| `navigation_badge` | Comments | The count of pending comments, `Color::Warning`. |
-| `before_create` | Posts | A writer holds at most 20 drafts. |
-| `before_save` | Posts | Authors can't change a published post. |
-| `after_create`, `after_save` | Posts | The hook-derived slug must be unique; a save dispatches `ReindexPost`. |
-| `#[filter]` with `QueryFilter` | Posts `mine`; Meetups `upcoming` | A writer's own posts; organisers plan ahead. |
-| `rules` | Posts | A new post's author is its creator. |
-| `infolist`, `record_actions`, `toolbar_actions`, `relation_managers` | See the sections below | |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| `model`, `policy`, `record_title_attribute`, `navigation_icon` | Every resource | | [Resources](../../crates/halogen/docs/resources.md#defining-a-resource) |
+| `slug`, `model_label`, `plural_model_label`, `navigation_label` | Staff: `slug = "staff"`, "staff member", "staff", "Staff" | Users of the panel are the magazine's staff. | [Resources](../../crates/halogen/docs/resources.md#labels-urls-and-navigation) |
+| `navigation_group`, `navigation_sort` | Newsroom resources | Posts, then the moderation queue, then the taxonomy. | [Resources](../../crates/halogen/docs/resources.md#labels-urls-and-navigation) |
+| `navigation = false` | Tags, AgendaItems | Tags are curated from a post, agenda items written by the meetup form. | [Resources](../../crates/halogen/docs/resources.md#labels-urls-and-navigation) |
+| `view = true` with an infolist | Posts, Venues, Subscribers | A published post read by colleagues; a venue's logistics; a subscriber looked up by support. | [Resources](../../crates/halogen/docs/resources.md#the-view-page) |
+| `view = true` without an infolist | Staff | A colleague's profile is the read-only form. | [Resources](../../crates/halogen/docs/resources.md#the-view-page) |
+| `version = Post::lock_version` | Posts | Writer and editor co-edit a post; a counter survives same-second saves. | [Resources](../../crates/halogen/docs/resources.md#stale-saves) |
+| `updated_at` version token (the default) | Staff and the rest | The default needs no column. | [Resources](../../crates/halogen/docs/resources.md#stale-saves) |
+| `database_transactions = false` | Subscribers | `after_create` sends the double opt-in mail, which must not wait on a transaction. Its signed link (`ValidateSignature`) confirms the subscription once. | [Resources](../../crates/halogen/docs/resources.md#transactions-and-write-events) |
+| `query` | Posts, Staff | Authors and contributors reach only their own posts and their own staff record. | [Resources](../../crates/halogen/docs/resources.md#scoping-the-records) |
+| `navigation_badge` | Comments | The count of pending comments, `Color::Warning`. | [Resources](../../crates/halogen/docs/resources.md#labels-urls-and-navigation) |
+| `before_create` | Posts | A writer holds at most 20 drafts. | [Resources](../../crates/halogen/docs/resources.md#hooks) |
+| `before_save` | Posts | Authors can't change a published post. | [Resources](../../crates/halogen/docs/resources.md#hooks) |
+| `after_create`, `after_save` | Posts | The hook-derived slug must be unique; a save dispatches `ReindexPost`. | [Resources](../../crates/halogen/docs/resources.md#hooks) |
+| `#[filter]` with `QueryFilter` | Posts `mine`; Meetups `upcoming` | A writer's own posts; organisers plan ahead. | [Filters](../../crates/halogen/docs/filters.md#query-filters) |
+| `rules` | Posts | A new post's author is its creator. | [Resources](../../crates/halogen/docs/resources.md#rules-that-need-the-user) |
+| `infolist`, `record_actions`, `toolbar_actions`, `relation_managers` | See the sections below | | [Resources](../../crates/halogen/docs/resources.md#defining-a-resource) |
 
 ### Form fields
 
-| Feature | Place | Why there |
-|---|---|---|
-| `TextInput` text, `max_length`, `autofocus` | Post `title` | The first thing a writer types. |
-| `email`, `unique` | Staff `email`, Subscriber `email`, Comment `author_email`, Settings `contact_email` | |
-| `password`, `revealable`, `required_on(Operation::Create)`, `min_length`, `confirmed`, `TextInput::virtual_field("password_confirmation")` | Staff, Security tab | A staff password, typed twice. |
-| `password` on a `#[serde(skip)]` `String` | Meetup `stream_key` | The RTMP key is written, never sent back to the browser, and masked in write events. |
-| `tel` | Venue `phone` | |
-| `url`, `rule(Rule::starts_with(["https://"]))`, `validation_attribute("stream address")` | Meetup `stream_url` | Streams are HTTPS links. |
-| `url`, `prefix_icon(Icon::Globe)` | Venue `website` | |
-| `suffix_icon(Icon::Mail)`, `placeholder` | Subscriber `email` | |
-| `integer` and `length(6)` on a `String` | Venue `postal_code` | Vietnamese postcodes are six digits. |
-| `alpha`, `length(2)`, `one_of(["VN", "SG", "TH"])` | Venue `country_code` | The Forge runs meetups in three countries. |
-| `alpha_num` | Tag `handle` | Hashtags have no dashes. |
-| `alpha_dash`, `prefix("github.com/")` | Speaker `github` | GitHub user names. |
-| `regex`, `not_one_of(["feed", "search", "admin"])`, `prefix("/categories/")` | Category `slug` | URL-safe and clear of the website's reserved paths. |
-| `ip`, `read_only` | Comment `ip_address` | The website records it; moderators read it. |
-| `json` | Settings `structured_data` (a `Textarea`) | The website embeds the publisher's JSON-LD. |
-| `TextInput` on numbers: `min_value`, `max_value`, `suffix` | Post `reading_time` ("min") | |
-| `step`, `multiple_of`, `suffix("₫")`, `min_value` | Meetup `price` | VND prices in thousands. |
-| `lte` | Meetup `reserved_seats`, `lte(Meetup::capacity)` | Sponsors' seats fit the room. |
-| `disabled_on(Operation::Edit)` | Issue `number` | An issue keeps its number. |
-| `Textarea`, `rows`, `autosize`, `max_length`, `required_if(Post::stage, Stage::Ready)` | Post `excerpt` | A post ready to publish needs its teaser. |
-| `Textarea` | Staff `bio` | |
-| `Select::options`, `multiple`, `searchable`, `min_items`, `max_items`, `default` | Meetup `languages` | One to three of many languages. |
-| `option_groups`, `disable_option_when` | Meetup `level` | Masterclasses are by invitation: shown, not chosen. |
-| `enum_options` | Post `stage`, Staff `role` | |
-| `boolean` | Meetup `paid` ("Entry") | |
-| `options_from` | Post `subcategory_id`, from `category_id` | A subcategory is a child of the chosen category. |
-| `Select::relationship`, `hidden_on(Operation::Edit)`, `default_for` | Post `user_id` ("Author") | The author is set once, and a new post starts with its writer as the author. |
-| `modify_query`, `searchable_columns`, `option_label`, `editable_by` | Post `reviewer_id` | Verified staff only, found by name or email, shown with their email; editors choose. |
-| `preload`, `ignore_record` | Category `parent_id` | Few categories; none is its own parent. |
-| `preload`, `option_label` | Meetup `venue_id` | Few venues, named with their city. |
-| `searchable` on a relationship | Comment `post_id` | Thousands of posts. |
-| `Select::belongs_to_many` | Post `tags` | Synced in the save's transaction. |
-| `CheckboxList::enum_options`, `columns`, `bulk_toggleable` | Meetup `audiences` | |
-| `CheckboxList::options` | Subscriber `interests` | The newsletter's editions. |
-| `CheckboxList::belongs_to_many` | Staff `categories` ("Beats") | An editor's few sections. |
-| `Radio::enum_options`, `descriptions`, `inline`, `default` | Post `visibility` | Three choices, each explained. |
-| `Radio::options` | Subscriber `locale` | Two languages. |
-| `Radio::boolean` | Post `comments_enabled` | |
-| `Toggle`, `on_icon`, `off_icon`, `on_color`, `editable_by` | Post `published` and `published_at`, `editable_by(PostPolicy::publish_posts)` | A contributor sees whether and when their post is out; an editor publishes it. |
-| `Toggle::inline`, `default` | Meetup `online`, `inline(false)`, `default(false)` | Its conditions read the default on the create page. |
-| `Checkbox`, `visible_to` | Post `featured`, `visible_to(PostPolicy::feature)` | Editors feature. |
-| `Checkbox::accepted` | Post `cover_licensed`, `visible_when(field(Post::cover).filled())` | Nobody uploads a cover without the rights to it. |
-| `DateTimePicker`, `min_date` | Post `published_at`, `min_date(FOUNDED_ON)` | Back-dated imports can't predate the magazine. |
-| `timezone`, `without_seconds`, `prefix_icon` | Meetup `starts_at`, `timezone("Asia/Ho_Chi_Minh")` | Meetups run on Hanoi time, whatever the organiser's browser. |
-| `after` | Meetup `ends_at`, `after(Meetup::starts_at)` | |
-| `before_or_equal` | Meetup `registration_closes_at` | Registration closes by the start. |
-| `DatePicker` | Post `expires_on` | The last day the post is shown. |
-| `TimePicker`, `without_seconds` | AgendaItem `starts_at` | A slot's time on the meetup's day. |
-| `Hidden`, `default` | Subscriber `source`, `default("panel")` | Imports write `import`, the website `website`. |
-| `FileUpload::image`, `disk("local")`, `directory`, `accepted_file_types`, `max_size_kb` | Post `cover` | Licensed photos stay private; previews are signed. |
-| `visibility(FileVisibility::Public)` | Staff `avatar` | Avatars show on the website. |
-| `FileUpload` on a list, `reorderable` | Venue `photos` | The first photo leads. |
-| `accepted_file_types(["application/pdf"])` | Meetup `slides` | Speakers' decks after the meetup. |
-| `RichEditor` on HTML, `disable_toolbar_buttons([RichEditorTool::H1])`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` | Post `content` | The title is the page's `h1`; images stay on the private disk. |
-| `RichEditor` on TipTap JSON, `toolbar_buttons`, `file_attachments_visibility` | Meetup `description` | A short public blurb with a small toolbar. |
-| `MarkdownEditor`, `toolbar_buttons` | Comment `body` | Readers write Markdown with code blocks. |
-| `MarkdownEditor`, `disable_toolbar_buttons([MarkdownEditorTool::Table])`, `max_length` | Issue `intro` | Email clients mangle tables. |
-| `ColorPicker` | Category `color` | A section's accent on the website. |
-| `TagsInput::suggestions` | Meetup `topics` | |
-| `TagsInput::separated(",")` | Meetup `keywords` | The event page's meta keywords. |
-| `KeyValue`, `key_label`, `value_label`, `key_placeholder`, `value_placeholder` | Venue `details` | Wi-Fi network, door code, contact. |
-| `ToggleButtons::options`, `colors`, `icons`, `grouped`, `default` | Meetup `kind` | |
-| `ToggleButtons::multiple` | Venue `amenities` | Wi-Fi, step-free access, projector, parking, each with its icon. |
-| `ToggleButtons::boolean` | Issue `track_opens` | |
-| `Repeater`, `item_label`, `add_action_label`, `max_items`, `cloneable`, `collapsible`; nested `required_when` | Meetup `speakers` | Guest speakers have no account; a keynote speaker leaves an email. |
-| `Repeater::min_items`, `without_reordering` | `AddSpeakers` modal | At least one speaker, appended in any order. |
-| `Repeater::has_many`, `order_column` | Meetup `agenda_items` | Slots are records, written in order, each under `AgendaItemPolicy`. |
-| `Builder`, `block`, `collapsed`, `max_items`, `cloneable`; `hidden_label` in a block | Issue `sections` | A newsletter is composed from heading, story and sponsor blocks. |
-| `CustomField` (`MapPicker`) | Venue `location` | A venue has a place on the map. |
-| `TextEntry` in a form | Post `created_at`, word count `TextEntry::state`, both `hidden_on(Operation::Create)` | |
-| `TextEntry::visible_on(Operation::View)` | Staff `email_verified_at` | Only the profile tells when the email was verified. |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| `TextInput` text, `max_length`, `autofocus` | Post `title` | The first thing a writer types. | [Fields](../../crates/halogen/docs/fields.md#text) |
+| `email`, `unique` | Staff `email`, Subscriber `email`, Comment `author_email`, Settings `contact_email` | | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `password`, `revealable`, `required_on(Operation::Create)`, `min_length`, `confirmed`, `TextInput::virtual_field("password_confirmation")` | Staff, Security tab | A staff password, typed twice. | [Fields](../../crates/halogen/docs/fields.md#text) |
+| `password` on a `#[serde(skip)]` `String` | Meetup `stream_key` | The RTMP key is written, never sent back to the browser, and masked in write events. | [Fields](../../crates/halogen/docs/fields.md#text) |
+| `tel` | Venue `phone` | | [Fields](../../crates/halogen/docs/fields.md#text) |
+| `url`, `rule(Rule::starts_with(["https://"]))`, `validation_attribute("stream address")` | Meetup `stream_url` | Streams are HTTPS links. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `url`, `prefix_icon(Icon::Globe)` | Venue `website` | | [Fields](../../crates/halogen/docs/fields.md#text) |
+| `suffix_icon(Icon::Mail)`, `placeholder` | Subscriber `email` | | [Fields](../../crates/halogen/docs/fields.md#text) |
+| `integer` and `length(6)` on a `String` | Venue `postal_code` | Vietnamese postcodes are six digits. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `alpha`, `length(2)`, `one_of(["VN", "SG", "TH"])` | Venue `country_code` | The Forge runs meetups in three countries. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `alpha_num` | Tag `handle` | Hashtags have no dashes. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `alpha_dash`, `prefix("github.com/")` | Speaker `github` | GitHub user names. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `regex`, `not_one_of(["feed", "search", "admin"])`, `prefix("/categories/")` | Category `slug` | URL-safe and clear of the website's reserved paths. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `ip`, `read_only` | Comment `ip_address` | The website records it; moderators read it. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `json` | Settings `structured_data` (a `Textarea`) | The website embeds the publisher's JSON-LD. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `TextInput` on numbers: `min_value`, `max_value`, `suffix` | Post `reading_time` ("min") | | [Fields](../../crates/halogen/docs/fields.md#text) |
+| `step`, `multiple_of`, `suffix("₫")`, `min_value` | Meetup `price` | VND prices in thousands. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `lte` | Meetup `reserved_seats`, `lte(Meetup::capacity)` | Sponsors' seats fit the room. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `disabled_on(Operation::Edit)` | Issue `number` | An issue keeps its number. | [Fields](../../crates/halogen/docs/fields.md#who-sees-and-changes-a-field) |
+| `Textarea`, `rows`, `autosize`, `max_length`, `required_if(Post::stage, Stage::Ready)` | Post `excerpt` | A post ready to publish needs its teaser. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `Textarea` | Staff `bio` | | [Fields](../../crates/halogen/docs/fields.md#text) |
+| `Select::options`, `multiple`, `searchable`, `min_items`, `max_items`, `default` | Meetup `languages` | One to three of many languages. | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `option_groups`, `disable_option_when` | Meetup `level` | Masterclasses are by invitation: shown, not chosen. | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `enum_options` | Post `stage`, Staff `role` | | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `boolean` | Meetup `paid` ("Entry") | | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `options_from` | Post `subcategory_id`, from `category_id` | A subcategory is a child of the chosen category. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| `Select::relationship`, `hidden_on(Operation::Edit)`, `default_for` | Post `user_id` ("Author") | The author is set once, and a new post starts with its writer as the author. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| `modify_query`, `searchable_columns`, `option_label`, `editable_by` | Post `reviewer_id` | Verified staff only, found by name or email, shown with their email; editors choose. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| `preload`, `ignore_record` | Category `parent_id` | Few categories; none is its own parent. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| `preload`, `option_label` | Meetup `venue_id` | Few venues, named with their city. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| `searchable` on a relationship | Comment `post_id` | Thousands of posts. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| `Select::belongs_to_many` | Post `tags` | Synced in the save's transaction. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| `CheckboxList::enum_options`, `columns`, `bulk_toggleable` | Meetup `audiences` | | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `CheckboxList::options` | Subscriber `interests` | The newsletter's editions. | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `CheckboxList::belongs_to_many` | Staff `categories` ("Beats") | An editor's few sections. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| `Radio::enum_options`, `descriptions`, `inline`, `default` | Post `visibility` | Three choices, each explained. | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `Radio::options` | Subscriber `locale` | Two languages. | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `Radio::boolean` | Post `comments_enabled` | | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `Toggle`, `on_icon`, `off_icon`, `on_color`, `editable_by` | Post `published` and `published_at`, `editable_by(PostPolicy::publish_posts)` | A contributor sees whether and when their post is out; an editor publishes it. | [Fields](../../crates/halogen/docs/fields.md#who-sees-and-changes-a-field) |
+| `Toggle::inline`, `default` | Meetup `online`, `inline(false)`, `default(false)` | Its conditions read the default on the create page. | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `Checkbox`, `visible_to` | Post `featured`, `visible_to(PostPolicy::feature)` | Editors feature. | [Fields](../../crates/halogen/docs/fields.md#who-sees-and-changes-a-field) |
+| `Checkbox::accepted` | Post `cover_licensed`, `visible_when(field(Post::cover).filled())` | Nobody uploads a cover without the rights to it. | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `DateTimePicker`, `min_date` | Post `published_at`, `min_date(FOUNDED_ON)` | Back-dated imports can't predate the magazine. | [Fields](../../crates/halogen/docs/fields.md#dates-and-times) |
+| `timezone`, `without_seconds`, `prefix_icon` | Meetup `starts_at`, `timezone("Asia/Ho_Chi_Minh")` | Meetups run on Hanoi time, whatever the organiser's browser. | [Fields](../../crates/halogen/docs/fields.md#dates-and-times) |
+| `after` | Meetup `ends_at`, `after(Meetup::starts_at)` | | [Fields](../../crates/halogen/docs/fields.md#dates-and-times) |
+| `before_or_equal` | Meetup `registration_closes_at` | Registration closes by the start. | [Fields](../../crates/halogen/docs/fields.md#dates-and-times) |
+| `DatePicker` | Post `expires_on` | The last day the post is shown. | [Fields](../../crates/halogen/docs/fields.md#dates-and-times) |
+| `TimePicker`, `without_seconds` | AgendaItem `starts_at` | A slot's time on the meetup's day. | [Fields](../../crates/halogen/docs/fields.md#dates-and-times) |
+| `Hidden`, `default` | Subscriber `source`, `default("panel")` | Imports write `import`, the website `website`. | [Fields](../../crates/halogen/docs/fields.md#available-fields) |
+| `FileUpload::image`, `disk("local")`, `directory`, `accepted_file_types`, `max_size_kb` | Post `cover` | Licensed photos stay private; previews are signed. | [Fields](../../crates/halogen/docs/fields.md#files-and-rich-content) |
+| `visibility(FileVisibility::Public)` | Staff `avatar` | Avatars show on the website. | [Fields](../../crates/halogen/docs/fields.md#files-and-rich-content) |
+| `FileUpload` on a list, `reorderable` | Venue `photos` | The first photo leads. | [Fields](../../crates/halogen/docs/fields.md#files-and-rich-content) |
+| `accepted_file_types(["application/pdf"])` | Meetup `slides` | Speakers' decks after the meetup. | [Fields](../../crates/halogen/docs/fields.md#files-and-rich-content) |
+| `RichEditor` on HTML, `disable_toolbar_buttons([RichEditorTool::H1])`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` | Post `content` | The title is the page's `h1`; images stay on the private disk. | [Fields](../../crates/halogen/docs/fields.md#files-and-rich-content) |
+| `RichEditor` on TipTap JSON, `toolbar_buttons`, `file_attachments_visibility` | Meetup `description` | A short public blurb with a small toolbar. | [Fields](../../crates/halogen/docs/fields.md#files-and-rich-content) |
+| `MarkdownEditor`, `toolbar_buttons` | Comment `body` | Readers write Markdown with code blocks. | [Fields](../../crates/halogen/docs/fields.md#files-and-rich-content) |
+| `MarkdownEditor`, `disable_toolbar_buttons([MarkdownEditorTool::Table])`, `max_length` | Issue `intro` | Email clients mangle tables. | [Fields](../../crates/halogen/docs/fields.md#files-and-rich-content) |
+| `ColorPicker` | Category `color` | A section's accent on the website. | [Fields](../../crates/halogen/docs/fields.md#available-fields) |
+| `TagsInput::suggestions` | Meetup `topics` | | [Fields](../../crates/halogen/docs/fields.md#lists-and-blocks) |
+| `TagsInput::separated(",")` | Meetup `keywords` | The event page's meta keywords. | [Fields](../../crates/halogen/docs/fields.md#lists-and-blocks) |
+| `KeyValue`, `key_label`, `value_label`, `key_placeholder`, `value_placeholder` | Venue `details` | Wi-Fi network, door code, contact. | [Fields](../../crates/halogen/docs/fields.md#lists-and-blocks) |
+| `ToggleButtons::options`, `colors`, `icons`, `grouped`, `default` | Meetup `kind` | | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `ToggleButtons::multiple` | Venue `amenities` | Wi-Fi, step-free access, projector, parking, each with its icon. | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `ToggleButtons::boolean` | Issue `track_opens` | | [Fields](../../crates/halogen/docs/fields.md#choices) |
+| `Repeater`, `item_label`, `add_action_label`, `max_items`, `cloneable`, `collapsible`; nested `required_when` | Meetup `speakers` | Guest speakers have no account; a keynote speaker leaves an email. | [Fields](../../crates/halogen/docs/fields.md#lists-and-blocks) |
+| `Repeater::min_items`, `without_reordering` | `AddSpeakers` modal | At least one speaker, appended in any order. | [Fields](../../crates/halogen/docs/fields.md#lists-and-blocks) |
+| `Repeater::has_many`, `order_column` | Meetup `agenda_items` | Slots are records, written in order, each under `AgendaItemPolicy`. | [Fields](../../crates/halogen/docs/fields.md#lists-and-blocks) |
+| `Builder`, `block`, `collapsed`, `max_items`, `cloneable`; `hidden_label` in a block | Issue `sections` | A newsletter is composed from heading, story and sponsor blocks. | [Fields](../../crates/halogen/docs/fields.md#lists-and-blocks) |
+| `CustomField` (`MapPicker`) | Venue `location` | A venue has a place on the map. | [Plugins](../../crates/halogen/docs/plugins.md#custom-fields-columns-and-entries) |
+| `TextEntry` in a form | Post `created_at`, word count `TextEntry::state`, both `hidden_on(Operation::Create)` | | [Entries](../../crates/halogen/docs/entries.md#entries-in-forms) |
+| `TextEntry::visible_on(Operation::View)` | Staff `email_verified_at` | Only the profile tells when the email was verified. | [Entries](../../crates/halogen/docs/entries.md#entries-in-forms) |
 
 ### Field behaviour and layouts
 
-| Feature | Place | Why there |
-|---|---|---|
-| `label`, `placeholder`, `helper_text`, `column_span_full`, `Form::columns` | Throughout; Venue form `columns(2)` | |
-| `hint`, `hint_icon`, `disabled` | Post `canonical_url`, "Set on import" | Only the posts import sets it. |
-| `visible_when`, `field(..).is_true()` | Post `published_at` | |
-| `field(..).is_in(..)` | Post `reviewer_id`, while `stage` is `InReview` or `Ready` | |
-| `and`, `filled()` | Meetup `stream_key`, once `online` and `stream_url` is filled | |
-| `hidden_when`, `prohibited_if(Meetup::online, true)` | Meetup `venue_id` | An online meetup has no venue. |
-| `required_when`, `disabled_when`, `prohibited_unless(Meetup::paid, true)` | Meetup `price` | A price only for paid entry. |
-| `unique_where`, `validation_message(RuleKind::Unique, ..)` | Category `name`, unique among top-level categories | News › Releases and Events › Releases may share a name. |
-| `derive_from(.., Derive::Slug)` | Category `slug` | |
-| `derive_from(.., Derive::Copy)` | Post `seo_title`, from `title` | Search engines get the title until edited. |
-| `derive_from(.., Derive::Lowercase)` | Tag `handle`, from `name` | |
-| `dehydrate_state` | Subscriber `email`, lowercased | |
-| `Section`, `description`, `collapsible` | Post "Publishing" | |
-| `Section::collapsed` | Post "Search engines" (`seo_title`, `canonical_url`) | Rarely opened. |
-| `Grid`, `Breakpoints` | Post `stage` and `tags`, two columns from `md` | |
-| `Tabs`, `Tab::icon`, `vertical` | Staff form: Profile, Security, Beats | A person's settings read down a list. |
-| `Wizard`, `Step::description`, `Step::icon` | Issue form: Compose, Sections, Schedule | A campaign is built step by step; each step is validated over Precognition. |
-| `Fieldset`, `columns` | Venue "Address" | |
-| `Fieldset::without_border` | Meetup "Discovery" (`topics`, `keywords`) | |
-| `Group`, `columns`, `visible_when` | Meetup times (two columns); the online group | |
-| `Callout`, `status`, `description` | Meetup online group (`Status::Info`, "Online meetups are recorded"); Issue Schedule step (`Status::Warning`, sent on Hanoi time) | |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| `label`, `placeholder`, `helper_text`, `column_span_full`, `Form::columns` | Throughout; Venue form `columns(2)` | | [Fields](../../crates/halogen/docs/fields.md#options-of-every-field) |
+| `hint`, `hint_icon`, `disabled` | Post `canonical_url`, "Set on import" | Only the posts import sets it. | [Fields](../../crates/halogen/docs/fields.md#who-sees-and-changes-a-field) |
+| `visible_when`, `field(..).is_true()` | Post `published_at` | | [Fields](../../crates/halogen/docs/fields.md#conditions) |
+| `field(..).is_in(..)` | Post `reviewer_id`, while `stage` is `InReview` or `Ready` | | [Fields](../../crates/halogen/docs/fields.md#conditions) |
+| `and`, `filled()` | Meetup `stream_key`, once `online` and `stream_url` is filled | | [Fields](../../crates/halogen/docs/fields.md#conditions) |
+| `hidden_when`, `prohibited_if(Meetup::online, true)` | Meetup `venue_id` | An online meetup has no venue. | [Fields](../../crates/halogen/docs/fields.md#conditions) |
+| `required_when`, `disabled_when`, `prohibited_unless(Meetup::paid, true)` | Meetup `price` | A price only for paid entry. | [Fields](../../crates/halogen/docs/fields.md#conditions) |
+| `unique_where`, `validation_message(RuleKind::Unique, ..)` | Category `name`, unique among top-level categories | News › Releases and Events › Releases may share a name. | [Fields](../../crates/halogen/docs/fields.md#validation) |
+| `derive_from(.., Derive::Slug)` | Category `slug` | | [Fields](../../crates/halogen/docs/fields.md#derived-and-transformed-values) |
+| `derive_from(.., Derive::Copy)` | Post `seo_title`, from `title` | Search engines get the title until edited. | [Fields](../../crates/halogen/docs/fields.md#derived-and-transformed-values) |
+| `derive_from(.., Derive::Lowercase)` | Tag `handle`, from `name` | | [Fields](../../crates/halogen/docs/fields.md#derived-and-transformed-values) |
+| `dehydrate_state` | Subscriber `email`, lowercased | | [Fields](../../crates/halogen/docs/fields.md#derived-and-transformed-values) |
+| `Section`, `description`, `collapsible` | Post "Publishing" | | [Fields](../../crates/halogen/docs/fields.md#layouts) |
+| `Section::collapsed` | Post "Search engines" (`seo_title`, `canonical_url`) | Rarely opened. | [Fields](../../crates/halogen/docs/fields.md#layouts) |
+| `Grid`, `Breakpoints` | Post `stage` and `tags`, two columns from `md` | | [Fields](../../crates/halogen/docs/fields.md#layouts) |
+| `Tabs`, `Tab::icon`, `vertical` | Staff form: Profile, Security, Beats | A person's settings read down a list. | [Fields](../../crates/halogen/docs/fields.md#layouts) |
+| `Wizard`, `Step::description`, `Step::icon` | Issue form: Compose, Sections, Schedule | A campaign is built step by step; each step is validated over Precognition. | [Fields](../../crates/halogen/docs/fields.md#layouts) |
+| `Fieldset`, `columns` | Venue "Address" | | [Fields](../../crates/halogen/docs/fields.md#layouts) |
+| `Fieldset::without_border` | Meetup "Discovery" (`topics`, `keywords`) | | [Fields](../../crates/halogen/docs/fields.md#layouts) |
+| `Group`, `columns`, `visible_when` | Meetup times (two columns); the online group | | [Fields](../../crates/halogen/docs/fields.md#conditions) |
+| `Callout`, `status`, `description` | Meetup online group (`Status::Info`, "Online meetups are recorded"); Issue Schedule step (`Status::Warning`, sent on Hanoi time) | | [Fields](../../crates/halogen/docs/fields.md#layouts) |
 
 ### Tables
 
-| Feature | Place | Why there |
-|---|---|---|
-| `TextColumn::sortable`, `searchable`, `toggleable` | Every list | |
-| `description(Post::excerpt)` | Post `title` | The teaser under the headline. |
-| `badge`, `labels(Stage::options())`, `colors` | Post `stage`; Comment `status`; Subscriber `status` | |
-| `relationship`, sortable and searchable | Post author; Meetup venue with `icon(Icon::MapPin)` | |
-| `count` | Post comments; Category posts; Tag posts | |
-| `exists` | Meetup `agenda_items` ("Agenda") | Organisers spot meetups without a programme. |
-| `sum`, `visible_when(PostPolicy::view_fee)`, `header_tooltip` | Staff: fees over `posts` | Only admins see pay. |
-| `avg` | Staff: average reading time over `posts` | |
-| `money("VND")` | Post `fee`; Meetup `price` | |
-| `numeric`, `suffix`, `visible_from(Breakpoint::Md)`, `toggleable_hidden_by_default` | Post `reading_time` | |
-| `date_time`, `date`, `since`, `time` | Post `published_at`; Post `expires_on`; Comment `created_at`; Meetup `ends_at` | |
-| `list`, `limit_list(2)` | Meetup `languages` | |
-| `limit` | Issue `subject` | |
-| `line_clamp(2)`, `tooltip` | Comment `body` | Moderators read the start; the tooltip says where the rest is. |
-| `copyable`, `prefix("#")` | Tag `handle` | Editors paste hashtags into social posts. |
-| `placeholder` | Post category ("Uncategorized"); Meetup `capacity` ("Unlimited") | |
-| `default` | Post `fee`, `default(0)` | Staff writers' posts carry no fee and show ₫0. |
-| `color` | Meetup `kind` | |
-| `width`, `alignment` | Comment `status` (`width("8rem")`); Post `published` (`Alignment::Center`) | |
-| `TextColumn::computed`, `sortable_by` | Subscriber name, `sortable_by([Subscriber::last_name, Subscriber::first_name])` | |
-| `IconColumn::boolean` | Post `published` | |
-| `true_icon`, `false_icon`, `true_color`, `false_color` | Meetup `online` (`Icon::Video`, `Icon::MapPin`) | |
-| `IconColumn::icons`, `colors` | Meetup `kind` | |
-| `ImageColumn::alt`, `disk`, `size` | Post `cover` | |
-| `circular`, `decorative`, `default_url` | Staff `avatar` | The name beside it says who. |
-| `stacked`, `limit(3)`, `visibility` | Venue `photos` | |
-| `CustomColumn` (`LocationColumn`) | Venue `location` | Coordinates as a link to the map. |
-| `TernaryFilter`, `true_label`, `false_label`, `placeholder` | Post `published`; Post `cover` ("With a cover") | |
-| `TernaryFilter::default(true)` | Subscriber `confirmed_at` | Support works with confirmed readers. |
-| `SelectFilter::multiple`, `placeholder` | Post `stage` | |
-| `SelectFilter::relationship`, `preload`, `has_empty_option`, `empty_option_label` | Post category ("Uncategorized") | |
-| `SelectFilter::relationship`, `searchable` | Comment post | Searches posts on the server. |
-| `SelectFilter::default` | Subscriber `status`, `Subscribed` | |
-| `DateFilter` | Comment `created_at`; Subscriber `created_at` | |
-| `QueryFilter::toggle`, `default` | Posts `mine`; Meetups `upcoming` (on by default) | |
-| `filters_layout(FiltersLayout::AboveContent)` | Posts | |
-| `filters_layout(FiltersLayout::Dropdown)` | Subscribers | |
-| `tabs`, `Tab::icon`, `filter`, `badge_count` | Comments: Pending, Approved, Spam | The moderation queue. |
-| `default_sort` | Comments, newest first; Meetups by `starts_at` | |
-| `empty_state_heading`, `empty_state_description`, `empty_state_icon` | Comments | An empty queue. |
-| `poll` | Comments, every 30 s | New comments arrive while moderating. |
-| `split_search_terms(false)` | Comments | Moderators paste an exact spam phrase. |
-| `max_selectable_records(500)` | Comments | Bulk moderation is capped. |
-| `without_record_url` | Comments | Moderation happens in the row's actions. |
-| `Table::searchable([Post::id, Post::slug])` | Posts | Find a post by its ID or its URL. |
-| Number pages (default) | Posts, Comments, and the rest | Tabs count by number. |
-| `cursor_paginate` | Subscribers; the Reviews relation manager | No count on a large list. |
-| `select_current_page_only` | Subscribers | Cursor pages have no total to select across. |
-| `simple_paginate` | Staff → Posts relation manager | The staff list already counts posts. |
-| `paginated`, `default_pagination_page_option` | Subscribers, `paginated([25, 50, 100])`, 50 | Audience lists are long. |
-| `without_create_another` | Issues | Issues are numbered one at a time. |
-| `fn export`, `ExportAction`, streamed CSV with the default row cap (50,000) and timeout | Posts | Editors plan the week in a spreadsheet and send syndication partners the list, as the search and filters narrow it, with no worker. |
-| `ExportColumn::new(Post::canonical_url)`, `label` | Posts: "Original URL" | Partners need the original of a syndicated post, which the list doesn't show. |
-| Queued export over `queue::batch` above the row cap, with the download notification to its initiator alone | Posts, above 50,000 rows | The whole archive, for a partner's audit, can't stream within a request. |
-| `ExportAction::format(ExportFormat::Xlsx)`, always queued | Subscribers | The newsletter's mailing service and the sponsors' reports take a workbook. |
-| `fn import`, `ImportAction`, `ImportColumn::new`, `label`, `required_mapping`, `ImportColumn::relationship`, `resolve_record`, the failed rows' CSV | Posts: title, "Original URL", excerpt and Category by name, resolved by `canonical_url` | Partners' feeds are syndicated, and importing a feed again updates its posts rather than filing them twice. |
-| `resolve_record` as an upsert, `fill_on_create`, the default `max_rows` (10,000) and `chunk_size` (100) | Subscribers: email, names, editions and language, resolved by email, `source = import` | The meetups' sign-up sheets and partner newsletters' lists; a reader already on the list is updated by their address. |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| `TextColumn::sortable`, `searchable`, `toggleable` | Every list | | [Columns](../../crates/halogen/docs/columns.md#options-of-every-column) |
+| `description(Post::excerpt)` | Post `title` | The teaser under the headline. | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `badge`, `labels(Stage::options())`, `colors` | Post `stage`; Comment `status`; Subscriber `status` | | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `relationship`, sortable and searchable | Post author; Meetup venue with `icon(Icon::MapPin)` | | [Columns](../../crates/halogen/docs/columns.md#relationship-columns) |
+| `count` | Post comments; Category posts; Tag posts | | [Columns](../../crates/halogen/docs/columns.md#relationship-columns) |
+| `exists` | Meetup `agenda_items` ("Agenda") | Organisers spot meetups without a programme. | [Columns](../../crates/halogen/docs/columns.md#relationship-columns) |
+| `sum`, `visible_when(PostPolicy::view_fee)`, `header_tooltip` | Staff: fees over `posts` | Only admins see pay. | [Columns](../../crates/halogen/docs/columns.md#relationship-columns) |
+| `avg` | Staff: average reading time over `posts` | | [Columns](../../crates/halogen/docs/columns.md#relationship-columns) |
+| `money("VND")` | Post `fee`; Meetup `price` | | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `numeric`, `suffix`, `visible_from(Breakpoint::Md)`, `toggleable_hidden_by_default` | Post `reading_time` | | [Columns](../../crates/halogen/docs/columns.md#options-of-every-column) |
+| `date_time`, `date`, `since`, `time` | Post `published_at`; Post `expires_on`; Comment `created_at`; Meetup `ends_at` | | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `list`, `limit_list(2)` | Meetup `languages` | | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `limit` | Issue `subject` | | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `line_clamp(2)`, `tooltip` | Comment `body` | Moderators read the start; the tooltip says where the rest is. | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `copyable`, `prefix("#")` | Tag `handle` | Editors paste hashtags into social posts. | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `placeholder` | Post category ("Uncategorized"); Meetup `capacity` ("Unlimited") | | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `default` | Post `fee`, `default(0)` | Staff writers' posts carry no fee and show ₫0. | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `color` | Meetup `kind` | | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
+| `width`, `alignment` | Comment `status` (`width("8rem")`); Post `published` (`Alignment::Center`) | | [Columns](../../crates/halogen/docs/columns.md#options-of-every-column) |
+| `TextColumn::computed`, `sortable_by` | Subscriber name, `sortable_by([Subscriber::last_name, Subscriber::first_name])` | | [Columns](../../crates/halogen/docs/columns.md#sorting) |
+| `IconColumn::boolean` | Post `published` | | [Columns](../../crates/halogen/docs/columns.md#icon-and-image-columns) |
+| `true_icon`, `false_icon`, `true_color`, `false_color` | Meetup `online` (`Icon::Video`, `Icon::MapPin`) | | [Columns](../../crates/halogen/docs/columns.md#icon-and-image-columns) |
+| `IconColumn::icons`, `colors` | Meetup `kind` | | [Columns](../../crates/halogen/docs/columns.md#icon-and-image-columns) |
+| `ImageColumn::alt`, `disk`, `size` | Post `cover` | | [Columns](../../crates/halogen/docs/columns.md#icon-and-image-columns) |
+| `circular`, `decorative`, `default_url` | Staff `avatar` | The name beside it says who. | [Columns](../../crates/halogen/docs/columns.md#icon-and-image-columns) |
+| `stacked`, `limit(3)`, `visibility` | Venue `photos` | | [Columns](../../crates/halogen/docs/columns.md#icon-and-image-columns) |
+| `CustomColumn` (`LocationColumn`) | Venue `location` | Coordinates as a link to the map. | [Plugins](../../crates/halogen/docs/plugins.md#custom-fields-columns-and-entries) |
+| `TernaryFilter`, `true_label`, `false_label`, `placeholder` | Post `published`; Post `cover` ("With a cover") | | [Filters](../../crates/halogen/docs/filters.md#ternary-filters) |
+| `TernaryFilter::default(true)` | Subscriber `confirmed_at` | Support works with confirmed readers. | [Filters](../../crates/halogen/docs/filters.md#ternary-filters) |
+| `SelectFilter::multiple`, `placeholder` | Post `stage` | | [Filters](../../crates/halogen/docs/filters.md#select-filters) |
+| `SelectFilter::relationship`, `preload`, `has_empty_option`, `empty_option_label` | Post category ("Uncategorized") | | [Filters](../../crates/halogen/docs/filters.md#select-filters) |
+| `SelectFilter::relationship`, `searchable` | Comment post | Searches posts on the server. | [Filters](../../crates/halogen/docs/filters.md#select-filters) |
+| `SelectFilter::default` | Subscriber `status`, `Subscribed` | | [Filters](../../crates/halogen/docs/filters.md#select-filters) |
+| `DateFilter` | Comment `created_at`; Subscriber `created_at` | | [Filters](../../crates/halogen/docs/filters.md#date-filters) |
+| `QueryFilter::toggle`, `default` | Posts `mine`; Meetups `upcoming` (on by default) | | [Filters](../../crates/halogen/docs/filters.md#query-filters) |
+| `filters_layout(FiltersLayout::AboveContent)` | Posts | | [Filters](../../crates/halogen/docs/filters.md#layout) |
+| `filters_layout(FiltersLayout::Dropdown)` | Subscribers | | [Filters](../../crates/halogen/docs/filters.md#layout) |
+| `tabs`, `Tab::icon`, `filter`, `badge_count` | Comments: Pending, Approved, Spam | The moderation queue. | [Columns](../../crates/halogen/docs/columns.md#tabs) |
+| `default_sort` | Comments, newest first; Meetups by `starts_at` | | [Columns](../../crates/halogen/docs/columns.md#sorting) |
+| `empty_state_heading`, `empty_state_description`, `empty_state_icon` | Comments | An empty queue. | [Columns](../../crates/halogen/docs/columns.md#tabs) |
+| `poll` | Comments, every 30 s | New comments arrive while moderating. | [Columns](../../crates/halogen/docs/columns.md#tabs) |
+| `split_search_terms(false)` | Comments | Moderators paste an exact spam phrase. | [Columns](../../crates/halogen/docs/columns.md#search) |
+| `max_selectable_records(500)` | Comments | Bulk moderation is capped. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
+| `without_record_url` | Comments | Moderation happens in the row's actions. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
+| `Table::searchable([Post::id, Post::slug])` | Posts | Find a post by its ID or its URL. | [Columns](../../crates/halogen/docs/columns.md#search) |
+| Number pages (default) | Posts, Comments, and the rest | Tabs count by number. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
+| `cursor_paginate` | Subscribers; the Reviews relation manager | No count on a large list. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
+| `select_current_page_only` | Subscribers | Cursor pages have no total to select across. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
+| `simple_paginate` | Staff → Posts relation manager | The staff list already counts posts. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
+| `paginated`, `default_pagination_page_option` | Subscribers, `paginated([25, 50, 100])`, 50 | Audience lists are long. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
+| `without_create_another` | Issues | Issues are numbered one at a time. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
+| `fn export`, `ExportAction`, streamed CSV with the default row cap (50,000) and timeout | Posts | Editors plan the week in a spreadsheet and send syndication partners the list, as the search and filters narrow it, with no worker. | [Resources](../../crates/halogen/docs/resources.md#exports-and-imports) |
+| `ExportColumn::new(Post::canonical_url)`, `label` | Posts: "Original URL" | Partners need the original of a syndicated post, which the list doesn't show. | [Resources](../../crates/halogen/docs/resources.md#exports-and-imports) |
+| Queued export over `queue::batch` above the row cap, with the download notification to its initiator alone | Posts, above 50,000 rows | The whole archive, for a partner's audit, can't stream within a request. | [Resources](../../crates/halogen/docs/resources.md#exports-and-imports) |
+| `ExportAction::format(ExportFormat::Xlsx)`, always queued | Subscribers | The newsletter's mailing service and the sponsors' reports take a workbook. | [Resources](../../crates/halogen/docs/resources.md#exports-and-imports) |
+| `fn import`, `ImportAction`, `ImportColumn::new`, `label`, `required_mapping`, `ImportColumn::relationship`, `resolve_record`, the failed rows' CSV | Posts: title, "Original URL", excerpt and Category by name, resolved by `canonical_url` | Partners' feeds are syndicated, and importing a feed again updates its posts rather than filing them twice. | [Resources](../../crates/halogen/docs/resources.md#exports-and-imports) |
+| `resolve_record` as an upsert, `fill_on_create`, the default `max_rows` (10,000) and `chunk_size` (100) | Subscribers: email, names, editions and language, resolved by email, `source = import` | The meetups' sign-up sheets and partner newsletters' lists; a reader already on the list is updated by their address. | [Resources](../../crates/halogen/docs/resources.md#exports-and-imports) |
 
 ### Entries (View pages)
 
-| Feature | Place | Why there |
-|---|---|---|
-| `TextEntry::relationship` with `badge`, `prefix("#")`, `limit_list(5)`, `placeholder` | Post: author, tags by `handle` | |
-| `limit` | Post `seo_title`, `limit(60)` | What search engines show. |
-| `badge`, `labels`, `colors` | Post `stage`; Subscriber `status` | |
-| `url`, `open_url_in_new_tab`, `copyable` | Post `canonical_url` | |
-| `line_clamp` | Post `excerpt` | |
-| `date_time`, `date`, `since`, `numeric`, `suffix`, `tooltip` | Post Publishing and Activity sections | |
-| `Section::lazy`, `collapsible` | Post Activity | Comments load once the section shows. |
-| `RepeatableEntry::relationship`, `hidden_label` | Post comments | |
-| `RepeatableEntry::grid` | Venue meetups (two columns) with `money` and `time` | |
-| `IconEntry::boolean` | Post `published` | |
-| `IconEntry::icons`, `colors` | Post `visibility` (`Icon::Globe`, `Icon::Users`, `Icon::Lock`) | |
-| `ImageEntry::alt`, `disk`, `placeholder` | Post `cover` | |
-| `ImageEntry::stacked`, `limit`, `size` | Venue `photos` | |
-| `KeyValueEntry`, `key_label`, `value_label` | Venue `details` | |
-| `CustomEntry` (`LocationEntry`) | Venue `location` | A static map. |
-| `inline_label`, `alignment`, `icon` | Venue `address`, `capacity`; Subscriber `email` (`Icon::Mail`) | |
-| `list`, `bulleted` | Subscriber `interests` | |
-| `Infolist::columns` | Venue (two columns) | |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| `TextEntry::relationship` with `badge`, `prefix("#")`, `limit_list(5)`, `placeholder` | Post: author, tags by `handle` | | [Entries](../../crates/halogen/docs/entries.md#relationships-and-lists) |
+| `limit` | Post `seo_title`, `limit(60)` | What search engines show. | [Entries](../../crates/halogen/docs/entries.md#text-entries) |
+| `badge`, `labels`, `colors` | Post `stage`; Subscriber `status` | | [Entries](../../crates/halogen/docs/entries.md#text-entries) |
+| `url`, `open_url_in_new_tab`, `copyable` | Post `canonical_url` | | [Entries](../../crates/halogen/docs/entries.md#text-entries) |
+| `line_clamp` | Post `excerpt` | | [Entries](../../crates/halogen/docs/entries.md#text-entries) |
+| `date_time`, `date`, `since`, `numeric`, `suffix`, `tooltip` | Post Publishing and Activity sections | | [Entries](../../crates/halogen/docs/entries.md#text-entries) |
+| `Section::lazy`, `collapsible` | Post Activity | Comments load once the section shows. | [Entries](../../crates/halogen/docs/entries.md#sections-and-lazy-loading) |
+| `RepeatableEntry::relationship`, `hidden_label` | Post comments | | [Entries](../../crates/halogen/docs/entries.md#relationships-and-lists) |
+| `RepeatableEntry::grid` | Venue meetups (two columns) with `money` and `time` | | [Entries](../../crates/halogen/docs/entries.md#relationships-and-lists) |
+| `IconEntry::boolean` | Post `published` | | [Entries](../../crates/halogen/docs/entries.md#icons-images-and-maps) |
+| `IconEntry::icons`, `colors` | Post `visibility` (`Icon::Globe`, `Icon::Users`, `Icon::Lock`) | | [Entries](../../crates/halogen/docs/entries.md#icons-images-and-maps) |
+| `ImageEntry::alt`, `disk`, `placeholder` | Post `cover` | | [Entries](../../crates/halogen/docs/entries.md#icons-images-and-maps) |
+| `ImageEntry::stacked`, `limit`, `size` | Venue `photos` | | [Entries](../../crates/halogen/docs/entries.md#icons-images-and-maps) |
+| `KeyValueEntry`, `key_label`, `value_label` | Venue `details` | | [Entries](../../crates/halogen/docs/entries.md#available-entries) |
+| `CustomEntry` (`LocationEntry`) | Venue `location` | A static map. | [Plugins](../../crates/halogen/docs/plugins.md#custom-fields-columns-and-entries) |
+| `inline_label`, `alignment`, `icon` | Venue `address`, `capacity`; Subscriber `email` (`Icon::Mail`) | | [Entries](../../crates/halogen/docs/entries.md#options-of-every-entry) |
+| `list`, `bulleted` | Subscriber `interests` | | [Entries](../../crates/halogen/docs/entries.md#text-entries) |
+| `Infolist::columns` | Venue (two columns) | | [Entries](../../crates/halogen/docs/entries.md#the-infolist) |
 
 ### Actions
 
-| Feature | Place | Why there |
-|---|---|---|
-| `Action` with an `Input` and a modal `schema`, `requires_confirmation`, `visible`, `Notification::body` | `Publish` on posts | Publish now or at a time. |
-| `modal_heading`, `modal_description`, `modal_submit_action_label`, `modal_icon`, `modal_width`, `rate_limit` | `ChangeAuthor` on posts | Hand a post to another writer; five times a minute. |
-| `slide_over`, a `Repeater` input | `AddSpeakers` on meetups | A long list of speakers. |
-| `UrlAction`, `open_url_in_new_tab` | `open_original` on posts | Where a syndicated post first ran. |
-| `ActionGroup`, `EditAction`, `DeleteAction` | Posts and Meetups rows | |
-| `ViewAction` with `in_modal` | Categories | A category shows little. |
-| `icon_button`, `color`, `tooltip` | `Approve` (`Color::Success`) and `MarkAsSpam` (`Color::Danger`) on comments | One click per comment. |
-| `authorization_tooltip` | `MarkAsSpam` | Viewers see why it is disabled. |
-| `button`, `disabled` | `SendTestIssue` on issues, disabled while the issue has no section | |
-| `requires_confirmation` without input | `RegenerateApiToken` on staff, admins only | Rotate a departing writer's token. |
-| `BulkAction`, `deselect_records_after_completion`, `rate_limit` | `PublishSelected` on posts | |
-| `BulkActionGroup`, `DeleteBulkAction` | Comments: `ApproveSelected`, `MarkSelectedAsSpam`, delete; Staff: delete | |
-| `BulkAction` with a `Repeater` input | `AddSpeakersToSelected` | A touring speaker visits several meetups. |
-| `UnsubscribeSelected` (`BulkAction`, `requires_confirmation`) | Subscribers | |
-| `PageAction` without input | `PurgeCache` on Settings | Readers get fresh pages. |
-| `PageAction` with an input | `SendTestEmail` on Settings | Check the publication's mail settings. |
-| `PageAction` with a `Repeater` input, denied by role | `InviteStaff` on Settings, admins only | Each invitee's account opens with an unknown password, which they set through the panel's password reset. |
-| `ActionResult`, `Notification`, `Status` | Every action's toast, and the profile's "Profile saved." | |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| `Action` with an `Input` and a modal `schema`, `requires_confirmation`, `visible`, `Notification::body` | `Publish` on posts | Publish now or at a time. | [Actions](../../crates/halogen/docs/actions.md#record-actions) |
+| `modal_heading`, `modal_description`, `modal_submit_action_label`, `modal_icon`, `modal_width`, `rate_limit` | `ChangeAuthor` on posts | Hand a post to another writer; five times a minute. | [Actions](../../crates/halogen/docs/actions.md#modals-and-input) |
+| `slide_over`, a `Repeater` input | `AddSpeakers` on meetups | A long list of speakers. | [Actions](../../crates/halogen/docs/actions.md#modals-and-input) |
+| `UrlAction`, `open_url_in_new_tab` | `open_original` on posts | Where a syndicated post first ran. | [Actions](../../crates/halogen/docs/actions.md#url-actions) |
+| `ActionGroup`, `EditAction`, `DeleteAction` | Posts and Meetups rows | | [Actions](../../crates/halogen/docs/actions.md#built-in-actions) |
+| `ViewAction` with `in_modal` | Categories | A category shows little. | [Actions](../../crates/halogen/docs/actions.md#built-in-actions) |
+| `icon_button`, `color`, `tooltip` | `Approve` (`Color::Success`) and `MarkAsSpam` (`Color::Danger`) on comments | One click per comment. | [Actions](../../crates/halogen/docs/actions.md#how-an-action-shows) |
+| `authorization_tooltip` | `MarkAsSpam` | Viewers see why it is disabled. | [Actions](../../crates/halogen/docs/actions.md#how-an-action-shows) |
+| `button`, `disabled` | `SendTestIssue` on issues, disabled while the issue has no section | | [Actions](../../crates/halogen/docs/actions.md#how-an-action-shows) |
+| `requires_confirmation` without input | `RegenerateApiToken` on staff, admins only | Rotate a departing writer's token. | [Actions](../../crates/halogen/docs/actions.md#how-an-action-shows) |
+| `BulkAction`, `deselect_records_after_completion`, `rate_limit` | `PublishSelected` on posts | | [Actions](../../crates/halogen/docs/actions.md#bulk-actions) |
+| `BulkActionGroup`, `DeleteBulkAction` | Comments: `ApproveSelected`, `MarkSelectedAsSpam`, delete; Staff: delete | | [Actions](../../crates/halogen/docs/actions.md#bulk-actions) |
+| `BulkAction` with a `Repeater` input | `AddSpeakersToSelected` | A touring speaker visits several meetups. | [Actions](../../crates/halogen/docs/actions.md#bulk-actions) |
+| `UnsubscribeSelected` (`BulkAction`, `requires_confirmation`) | Subscribers | | [Actions](../../crates/halogen/docs/actions.md#bulk-actions) |
+| `PageAction` without input | `PurgeCache` on Settings | Readers get fresh pages. | [Actions](../../crates/halogen/docs/actions.md#page-actions) |
+| `PageAction` with an input | `SendTestEmail` on Settings | Check the publication's mail settings. | [Actions](../../crates/halogen/docs/actions.md#page-actions) |
+| `PageAction` with a `Repeater` input, denied by role | `InviteStaff` on Settings, admins only | Each invitee's account opens with an unknown password, which they set through the panel's password reset. | [Actions](../../crates/halogen/docs/actions.md#page-actions) |
+| `ActionResult`, `Notification`, `Status` | Every action's toast, and the profile's "Profile saved." | | [Actions](../../crates/halogen/docs/actions.md#results-and-notifications) |
 
 ### Relation managers
 
-| Feature | Place | Why there |
-|---|---|---|
-| Has-many manager, default `CreateAction`, `EditAction`, `DeleteAction`, `icon` | Staff → Posts | A writer's work, created as theirs. |
-| `foreign_key`, `label`, `AssociateAction`, `DissociateAction` | Staff → Reviews (`reviewed_posts`) | An editor assigns and releases reviews. |
-| Belongs-to-many manager, `CreateAction`, `AttachAction`, `EditAction`, `DetachAction` | Post → Tags | |
-| `RelationManager::eager` | Venue → Meetups | A venue's page is about its meetups. |
-| Read-only managers on the View page | Staff, Venues | |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| Has-many manager, default `CreateAction`, `EditAction`, `DeleteAction`, `icon` | Staff → Posts | A writer's work, created as theirs. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| `foreign_key`, `label`, `AssociateAction`, `DissociateAction` | Staff → Reviews (`reviewed_posts`) | An editor assigns and releases reviews. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| Belongs-to-many manager, `CreateAction`, `AttachAction`, `EditAction`, `DetachAction` | Post → Tags | | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| `RelationManager::eager` | Venue → Meetups | A venue's page is about its meetups. | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
+| Read-only managers on the View page | Staff, Venues | | [Resources](../../crates/halogen/docs/resources.md#relation-managers) |
 
 ### Pages, extensions, events and the shell
 
-| Feature | Place | Why there |
-|---|---|---|
-| `#[halogen::page]`: `components`, `mount`, `submit`, `header_actions`, `policy`, `navigation_group` | `SettingsPage` (the `Setting` row) | A singular resource: the publication's settings. |
-| `CustomPage`, typed `Props` exported with ts-rs | `CalendarPage` ("Calendar") | The month's published and scheduled posts, in the Posts resource's scope, and its meetups need a calendar that no schema page renders. |
-| `asset_module` with `registerHalogenComponent` and `registerHalogenPage` | `public/build/halogen-extensions.js` | Registers `MapPicker`, `LocationColumn`, `LocationEntry`, the dashboard's `NextMeetup` and `Calendar`. |
-| `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan`, `BulkActionRan`, `#[listener(at_dispatch)]` | `src/listeners.rs` → `AuditEntry` | The magazine keeps an audit log that commits with each write. |
-| `halogen::events::{ACTOR, PANEL}` in a job | `ReindexPost`, dispatched by `after_save` | The site's search index learns who saved. |
-| `HasLabel`, `HasOptions`, `#[label]`, `Input`, `Blocks`, `Action`, `halogen::TS` derives | The enums, `Speaker`, `IssueSection`, action inputs, custom props | |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| `#[halogen::page]`: `components`, `mount`, `submit`, `header_actions`, `policy`, `navigation_group` | `SettingsPage` (the `Setting` row) | A singular resource: the publication's settings. | [Panel](../../crates/halogen/docs/panel.md#schema-pages) |
+| `CustomPage`, typed `Props` exported with ts-rs | `CalendarPage` ("Calendar") | The month's published and scheduled posts, in the Posts resource's scope, and its meetups need a calendar that no schema page renders. | [Plugins](../../crates/halogen/docs/plugins.md#custom-pages) |
+| `asset_module` with `registerHalogenComponent` and `registerHalogenPage` | `public/build/halogen-extensions.js` | Registers `MapPicker`, `LocationColumn`, `LocationEntry`, the dashboard's `NextMeetup` and `Calendar`. | [Plugins](../../crates/halogen/docs/plugins.md#asset-modules) |
+| `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan`, `BulkActionRan`, `#[listener(at_dispatch)]` | `src/listeners.rs` → `AuditEntry` | The magazine keeps an audit log that commits with each write. | [Resources](../../crates/halogen/docs/resources.md#transactions-and-write-events) |
+| `halogen::events::{ACTOR, PANEL}` in a job | `ReindexPost`, dispatched by `after_save` | The site's search index learns who saved. | [Resources](../../crates/halogen/docs/resources.md#transactions-and-write-events) |
+| `HasLabel`, `HasOptions`, `#[label]`, `Input`, `Blocks`, `Action`, `halogen::TS` derives | The enums, `Speaker`, `IssueSection`, action inputs, custom props | | [Fields](../../crates/halogen/docs/fields.md#choices) |
 
 ### Plugins (P18)
 
-| Feature | Place | Why there |
-|---|---|---|
-| `Plugin<User>` with `ID`, `SCHEMA` and `Config`, `Panel::plugin` | `Redirects` in `src/admin/plugins/redirects/`, added last to the panel | A post's slug follows its headline, so a better headline would break every link to the post; the plugin keeps the old ones. |
-| A `#[derive(Section)]` config section | `RedirectsConfig`: `REDIRECTS_POST_PATH`, `/posts/` by default | Where the website serves a post is the deploy's to set; the listener, the page and the notice build links from it. |
-| A plugin's resource | `RedirectResource` (`Redirect`) in Administration, under `RedirectPolicy`: editors and admins keep the links, viewers read them. The old link's `dehydrate_state` keeps a pasted link as its path, as Check a link reads one | Editors add the links that no rename made, such as the old feed's (`/rss` → `/feed`, 308). |
-| A plugin's page with a `PageAction` | Check a link (`CheckLinkPage`), whose `CheckLink` takes a reader's link whole and tells where it leads | Support answers readers whose bookmark no longer works. |
-| A plugin's `navigation_item` with `visible` | Search Console in Administration, `visible(RedirectPolicy::create)` | Where the editors find the links that readers no longer reach. |
-| `render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, ..)`, `HookComponent` with typed props exported by ts-rs | The end of the sidebar's navigation, for every staff member | A writer reads that a better headline breaks no link. |
-| `AssetModule::new(..).components([..])`, the manifest the boot checks | `public/build/redirects.js`, the plugin's own module, which registers `RedirectsNotice` | The plugin ships the renderer of each component it declares, or the panel doesn't boot. |
-| `RecordUpdated` and `RecordCreated` from a plugin, `#[listener(at_dispatch)]` | `keep_old_post_links`: a post's new headline keeps its old link, leads earlier links straight to the new one, and frees the new one when it was the post's own. It and `reserve_old_links` refuse a headline whose link is another post's old link or an editor's redirect | The link commits or rolls back with the save, and a writer can't take over the readers of another post's old link. |
-| `assert_plugin_conforms`, and the boot report that names the plugin | `tests/panel/plugins.rs` | `cargo test` checks the plugin against the contract before a deploy boots it. |
-| Login, logout, throttle, CSRF and 419 toast, `appearance` cookie, history encryption, uploads, field and filter option endpoints, Precognition | The panel's routes | Exercised by the areas above and `tests/panel`. |
-| The E2E scenarios in CI | `e2e/`, on P43's seed, in the `e2e` job of `.github/workflows/tests.yml` | Every scenario above runs against Postgres with axe on each pull request. |
-| Generators (`halogen:install`, `make:halogen-*`) | `tests/install.rs` on the skeleton fixture; `make:halogen-exporter` and `make:halogen-importer` add to a users resource there, which compiles against the demo's `User` | They write into a fresh app, not the demo. |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| `Plugin<User>` with `ID`, `SCHEMA` and `Config`, `Panel::plugin` | `Redirects` in `src/admin/plugins/redirects/`, added last to the panel | A post's slug follows its headline, so a better headline would break every link to the post; the plugin keeps the old ones. | [Plugins](../../crates/halogen/docs/plugins.md#writing-a-plugin) |
+| A `#[derive(Section)]` config section | `RedirectsConfig`: `REDIRECTS_POST_PATH`, `/posts/` by default | Where the website serves a post is the deploy's to set; the listener, the page and the notice build links from it. | [Plugins](../../crates/halogen/docs/plugins.md#writing-a-plugin) |
+| A plugin's resource | `RedirectResource` (`Redirect`) in Administration, under `RedirectPolicy`: editors and admins keep the links, viewers read them. The old link's `dehydrate_state` keeps a pasted link as its path, as Check a link reads one | Editors add the links that no rename made, such as the old feed's (`/rss` → `/feed`, 308). | [Plugins](../../crates/halogen/docs/plugins.md#writing-a-plugin) |
+| A plugin's page with a `PageAction` | Check a link (`CheckLinkPage`), whose `CheckLink` takes a reader's link whole and tells where it leads | Support answers readers whose bookmark no longer works. | [Plugins](../../crates/halogen/docs/plugins.md#writing-a-plugin) |
+| A plugin's `navigation_item` with `visible` | Search Console in Administration, `visible(RedirectPolicy::create)` | Where the editors find the links that readers no longer reach. | [Plugins](../../crates/halogen/docs/plugins.md#writing-a-plugin) |
+| `render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, ..)`, `HookComponent` with typed props exported by ts-rs | The end of the sidebar's navigation, for every staff member | A writer reads that a better headline breaks no link. | [Plugins](../../crates/halogen/docs/plugins.md#render-hooks) |
+| `AssetModule::new(..).components([..])`, the manifest the boot checks | `public/build/redirects.js`, the plugin's own module, which registers `RedirectsNotice` | The plugin ships the renderer of each component it declares, or the panel doesn't boot. | [Plugins](../../crates/halogen/docs/plugins.md#asset-modules) |
+| `RecordUpdated` and `RecordCreated` from a plugin, `#[listener(at_dispatch)]` | `keep_old_post_links`: a post's new headline keeps its old link, leads earlier links straight to the new one, and frees the new one when it was the post's own. It and `reserve_old_links` refuse a headline whose link is another post's old link or an editor's redirect | The link commits or rolls back with the save, and a writer can't take over the readers of another post's old link. | [Resources](../../crates/halogen/docs/resources.md#transactions-and-write-events) |
+| `assert_plugin_conforms`, and the boot report that names the plugin | `tests/panel/plugins.rs` | `cargo test` checks the plugin against the contract before a deploy boots it. | [Plugins](../../crates/halogen/docs/plugins.md#what-the-boot-checks) |
+| Login, logout, throttle, CSRF and 419 toast, `appearance` cookie, history encryption, uploads, field and filter option endpoints, Precognition | The panel's routes | Exercised by the areas above and `tests/panel`. | [Security](../../crates/halogen/docs/security.md#panel-access) |
+| The E2E scenarios in CI | `e2e/`, on P43's seed, in the `e2e` job of `.github/workflows/tests.yml` | Every scenario above runs against Postgres with axe on each pull request. | [Contributing](../../crates/halogen/docs/contributing.md#the-reference-app) |
+| Generators (`halogen:install`, `make:halogen-*`) | `tests/install.rs` on the skeleton fixture; `make:halogen-exporter` and `make:halogen-importer` add to a users resource there, which compiles against the demo's `User` | They write into a fresh app, not the demo. | [Installation](../../crates/halogen/docs/installation.md#installing-the-panel) |
+| The agent skill that `halogen:install --agents` writes | Its samples, a posts resource, `Publish` and a test of both, compile as doctests of `src/docs.rs` against the newsroom's `Post`, `PostResource` and `StaffResource` | The skill teaches a coding agent the magazine's own resource, action and test, so a sample that drifts from Halogen fails `cargo test`. | [Installation](../../crates/halogen/docs/installation.md#coding-agents) |
 
 ### Widgets (P11), notifications (P13) and auth pages (P14)
 
-| Feature | Place | Why there |
-|---|---|---|
-| `StatsOverviewWidget`, `.eager()` | Dashboard: subscribers with their 30-day trend, pending comments, upcoming meetups | The editor-in-chief's morning. |
-| `Stat::sum(Post::fee)`, `Stat::money`, `.can_view(..)` | Dashboard, "Writer fees this month": the fees and the highest fee in VND, admins only | Pay is private; a month before any fee shows ₫0. |
-| `ChartWidget` line, `Trend::count(..).per(Interval::Day).last(30)`, `.cache(..)` | Dashboard: new subscribers per day | The count is expensive and changes slowly. |
-| Doughnut chart | Dashboard: published posts by section | |
-| `TableWidget` (`pending-comments[page]`), `filter`, `default_sort`, `.poll(..)` | Dashboard: pending comments, newest first, in the moderation queue's table | New comments arrive while the moderators work. |
-| Dashboard filters (typed `Input`), `after_or_equal` | Dashboard: From and To, which the new subscribers' chart counts | A Category filter waits on relationship selects in dashboard filters (roadmap Backlog). |
-| `CustomWidget` | Dashboard: the next meetup, with its venue's map | Reuses the map component. |
-| `header_widgets` with a bar chart | Posts index: posts published per week | |
-| `header_widgets` with area and pie charts | Subscribers index: audience growth; subscribers by status | |
-| `footer_widgets`, record-aware | Venue View: meetups held and seats reserved | |
-| Database notification, notification action URL, `mark_as_read` | Reviewer chosen on a post, `ChangeAuthor`'s new author, and `Publish` of another writer's post, which tells its author: "Open the post" | An editor publishes a contributor's posts. |
-| `persistent` notification with an action | `Publish`'s toast, with "View post" | The editor opens what they published, or closes the toast. |
-| Bell, list, mark read, unread count | The shell, for every staff member | |
-| `Panel::password_reset()` | Staff log in | `InviteStaff`'s invitation links to the forgot-password page; a reset link of its own waits on `Passwords` outside a request (roadmap Backlog, U20). |
-| `Panel::email_verification()` | Staff log in | The seeded invitee is unverified. |
-| `Panel::profile::<ProfilePage>()` with an extended form and a password change | Staff: `bio`, `locale` | A new email needs the current password. The `avatar` waits on file uploads on schema pages (roadmap Backlog). |
+| Feature | Place | Why there | Docs |
+|---|---|---|---|
+| `StatsOverviewWidget`, `.eager()` | Dashboard: subscribers with their 30-day trend, pending comments, upcoming meetups | The editor-in-chief's morning. | [Panel](../../crates/halogen/docs/panel.md#widgets) |
+| `Stat::sum(Post::fee)`, `Stat::money`, `.can_view(..)` | Dashboard, "Writer fees this month": the fees and the highest fee in VND, admins only | Pay is private; a month before any fee shows ₫0. | [Panel](../../crates/halogen/docs/panel.md#widgets) |
+| `ChartWidget` line, `Trend::count(..).per(Interval::Day).last(30)`, `.cache(..)` | Dashboard: new subscribers per day | The count is expensive and changes slowly. | [Panel](../../crates/halogen/docs/panel.md#widgets) |
+| Doughnut chart | Dashboard: published posts by section | | [Panel](../../crates/halogen/docs/panel.md#widgets) |
+| `TableWidget` (`pending-comments[page]`), `filter`, `default_sort`, `.poll(..)` | Dashboard: pending comments, newest first, in the moderation queue's table | New comments arrive while the moderators work. | [Panel](../../crates/halogen/docs/panel.md#widgets) |
+| Dashboard filters (typed `Input`), `after_or_equal` | Dashboard: From and To, which the new subscribers' chart counts | A Category filter waits on relationship selects in dashboard filters (roadmap Backlog). | [Panel](../../crates/halogen/docs/panel.md#dashboard-filters) |
+| `CustomWidget` | Dashboard: the next meetup, with its venue's map | Reuses the map component. | [Panel](../../crates/halogen/docs/panel.md#widgets) |
+| `header_widgets` with a bar chart | Posts index: posts published per week | | [Panel](../../crates/halogen/docs/panel.md#widgets) |
+| `header_widgets` with area and pie charts | Subscribers index: audience growth; subscribers by status | | [Panel](../../crates/halogen/docs/panel.md#widgets) |
+| `footer_widgets`, record-aware | Venue View: meetups held and seats reserved | | [Panel](../../crates/halogen/docs/panel.md#widgets) |
+| Database notification, notification action URL, `mark_as_read` | Reviewer chosen on a post, `ChangeAuthor`'s new author, and `Publish` of another writer's post, which tells its author: "Open the post" | An editor publishes a contributor's posts. | [Panel](../../crates/halogen/docs/panel.md#database-notifications) |
+| `persistent` notification with an action | `Publish`'s toast, with "View post" | The editor opens what they published, or closes the toast. | [Actions](../../crates/halogen/docs/actions.md#results-and-notifications) |
+| Bell, list, mark read, unread count | The shell, for every staff member | | [Panel](../../crates/halogen/docs/panel.md#database-notifications) |
+| `Panel::password_reset()` | Staff log in | `InviteStaff`'s invitation links to the forgot-password page; a reset link of its own waits on `Passwords` outside a request (roadmap Backlog, U20). | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
+| `Panel::email_verification()` | Staff log in | The seeded invitee is unverified. | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
+| `Panel::profile::<ProfilePage>()` with an extended form and a password change | Staff: `bio`, `locale` | A new email needs the current password. The `avatar` waits on file uploads on schema pages (roadmap Backlog). | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
 
 ### Planned phases
 
@@ -447,7 +449,6 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P12 global search | Posts (title, excerpt), Staff (name, email), Subscribers (email, name), Meetups and Venues; contributors' results never link to a post's View page. |
 | P15 MFA | Required for admins and editors; each staff member sets it up on their profile, with recovery codes; the Staff form's Security tab shows whether a colleague has it, with an admin's reset. |
 | P16 panels and tenancy | The contributors' portal at `/write` (`path`, `locale("vi")`, `without_login`); a `Publication` tenant (The Forge and its sister title, The Anvil) owns posts, taxonomy, issues and subscribers, and comments through their post; staff and events are shared. |
-| P19 docs | Examples come from the demo, and the coverage map links each feature to its docs page. |
 | P20 eject | The asset module's components are the registry's test bed. |
 | P26 inline editing | `SelectColumn` on Comment `status`, `ToggleColumn` on Post `featured`, `CheckboxColumn` on Post `comments_enabled`, `TextInputColumn` on Post `reading_time`; `reorderable(Category::position)`, on a column P26 adds, orders the website's menu; a fee summary on the posts table for admins. |
 | P37 soft deletes | Comments: moderators delete, editors restore, admins force-delete. |
@@ -461,38 +462,38 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 
 The feature tests use every `halogen::testing` helper in the area that owns its feature:
 
-| Helpers | Area |
-|---|---|
-| `index`, `create`, `store`, `edit`, `update`, `show`, `*_url`, `prop`, `query`, `FormData::{set, set_relationship, version}` | `tests/posts`, `tests/staff`, and each area's CRUD |
-| `submit`, `reload` | `tests/pages`, `tests/panel`; `tests/staff` |
-| `FormData::set_virtual`, `store_raw`, `update_raw` | `tests/staff` (password confirmation), `tests/panel` (hostile payloads) |
-| `search`, `sort`, `filter`, `options` | `tests/posts`, `tests/staff`, `tests/audience` |
-| `filter_options` | `tests/comments` |
-| `call_action`, `call_bulk_action`, `call_bulk_action_on_matching`, `assert_record_action_visible`, `assert_record_action_hidden`, `assert_notified` | `tests/posts`, `tests/comments`, `tests/events` |
-| `page`, `call_page_action` | `tests/pages` |
-| `link`, `linkable` | `tests/posts`, `tests/staff` |
-| `relation_manager` | `tests/staff`, `tests/posts`, `tests/events` |
-| `assert_plugin_conforms` | `tests/panel` (the Redirects plugin) |
-| `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records`, `assert_table_column_exists`, `assert_table_filter_exists` | `tests/posts`, `tests/audience` |
-| `assert_form_field_*`, `assert_has_form_errors`, `assert_has_no_form_errors` | `tests/posts`, `tests/staff` |
-| `form_field` | Each area's form tests |
-| `assert_record_allowed`, `assert_record_forbidden` | `tests/posts` (roles) |
-| `assert_write_event` | `tests/posts` (writes and actions) |
-| `assert_database_notification_sent` (P13) | `tests/posts` (reviewer chosen) |
-| `export`, `import`, `assert_export_queued`, `assert_import_queued` | `tests/posts`, `tests/audience` |
+| Helpers | Area | Docs |
+|---|---|---|
+| `index`, `create`, `store`, `edit`, `update`, `show`, `*_url`, `prop`, `query`, `FormData::{set, set_relationship, version}` | `tests/posts`, `tests/staff`, and each area's CRUD | [Testing](../../crates/halogen/docs/testing.md#writing-records) |
+| `submit`, `reload` | `tests/pages`, `tests/panel`; `tests/staff` | [Testing](../../crates/halogen/docs/testing.md#schema-pages) |
+| `FormData::set_virtual`, `store_raw`, `update_raw` | `tests/staff` (password confirmation), `tests/panel` (hostile payloads) | [Testing](../../crates/halogen/docs/testing.md#form-input) |
+| `search`, `sort`, `filter`, `options` | `tests/posts`, `tests/staff`, `tests/audience` | [Testing](../../crates/halogen/docs/testing.md#visiting-pages) |
+| `filter_options` | `tests/comments` | [Testing](../../crates/halogen/docs/testing.md#relationship-select-options) |
+| `call_action`, `call_bulk_action`, `call_bulk_action_on_matching`, `assert_record_action_visible`, `assert_record_action_hidden`, `assert_notified` | `tests/posts`, `tests/comments`, `tests/events` | [Testing](../../crates/halogen/docs/testing.md#actions) |
+| `page`, `call_page_action` | `tests/pages` | [Testing](../../crates/halogen/docs/testing.md#schema-pages) |
+| `link`, `linkable` | `tests/posts`, `tests/staff` | [Testing](../../crates/halogen/docs/testing.md#relation-managers) |
+| `relation_manager` | `tests/staff`, `tests/posts`, `tests/events` | [Testing](../../crates/halogen/docs/testing.md#relation-managers) |
+| `assert_plugin_conforms` | `tests/panel` (the Redirects plugin) | [Testing](../../crates/halogen/docs/testing.md#the-boot-check) |
+| `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records`, `assert_table_column_exists`, `assert_table_filter_exists` | `tests/posts`, `tests/audience` | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
+| `assert_form_field_*`, `assert_has_form_errors`, `assert_has_no_form_errors` | `tests/posts`, `tests/staff` | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
+| `form_field` | Each area's form tests | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
+| `assert_record_allowed`, `assert_record_forbidden` | `tests/posts` (roles) | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
+| `assert_write_event` | `tests/posts` (writes and actions) | [Testing](../../crates/halogen/docs/testing.md#write-events) |
+| `assert_database_notification_sent` (P13) | `tests/posts` (reviewer chosen) | [Testing](../../crates/halogen/docs/testing.md#database-notifications) |
+| `export`, `import`, `assert_export_queued`, `assert_import_queued` | `tests/posts`, `tests/audience` | [Testing](../../crates/halogen/docs/testing.md#exports-and-imports) |
 
 ### Not placed
 
 These have no honest place in the domain. Each is decided:
 
-- **Sibling rules whose placed sibling shares their code path:** `gt`, `gte` and `lt` (beside `lte`), `before` (beside `after`, `after_or_equal` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::color` (beside `colors`), `format_state` (beside `dehydrate_state`). Crate unit tests cover their rules and schema; README documents them.
-- **Rules no field of a magazine needs:** `declined`, `same`, `prohibited`, `prohibits`, `hex_color` (the `ColorPicker` validates its own value) and `uuid`. Crate unit tests and README.
-- **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), `TableWidget::per_page` (the moderation queue keeps the comments table's own size), `ExportAction::max_rows` and `timeout`, `ImportAction::max_rows` and `chunk_size` (the posts and subscribers keep the defaults, which their tests reach), and `ExportAction::queued` (the posts stream below the row cap and the subscribers' workbook is always queued, over the same batch). README and crate tests.
+- **Sibling rules whose placed sibling shares their code path:** `gt`, `gte` and `lt` (beside `lte`), `before` (beside `after`, `after_or_equal` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::color` (beside `colors`), `format_state` (beside `dehydrate_state`). Crate unit tests cover their rules and schema; [the docs](../../crates/halogen/docs/README.md) document them.
+- **Rules no field of a magazine needs:** `declined`, `same`, `prohibited`, `prohibits`, `hex_color` (the `ColorPicker` validates its own value) and `uuid`. Crate unit tests and [Fields](../../crates/halogen/docs/fields.md#validation).
+- **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), `TableWidget::per_page` (the moderation queue keeps the comments table's own size), `ExportAction::max_rows` and `timeout`, `ImportAction::max_rows` and `chunk_size` (the posts and subscribers keep the defaults, which their tests reach), and `ExportAction::queued` (the posts stream below the row cap and the subscribers' workbook is always queued, over the same batch). [The docs](../../crates/halogen/docs/README.md) and crate tests.
 - **The other render hooks and a plugin's custom page:** `HeadEnd`, `BodyEnd`, `LoginFormBefore`, `LoginFormAfter`, `SidebarNavStart`, `ContentBefore`, `ContentAfter`, `UserMenuBefore` and `UserMenuAfter` share `SidebarNavEnd`'s code path, and `AssetModule::pages` that of `components`. The magazine needs no second notice, and the Calendar is the host's own page. Crate unit tests (`plugin.rs`, `render_hook.rs`) and Vitest (`render-hook.test.tsx`) cover them.
 - **The boot checks that a plugin can't fail on the domain:** a schema version mismatch, a component that no module of the plugin lists and an unset config section. The Redirects plugin is built with the demo and lists its component, so each check's fixture is a misused plugin of the crate's unit tests (`crates/halogen/src/plugin.rs`). The Redirects plugin added twice and a slug that it takes fail in `tests/panel/plugins.rs`, and so do a dashboard's and a resource's custom widget that no module of the plugin lists, whose fixtures are a plugin and a resource of that test.
 - **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`, `ExportColumn::without_formula_injection_protection`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them.
 - **Sources added to the Content Security Policy:** `Panel::content_security_policy` and `ContentSecurityPolicy::add`. The Forge serves its logos, avatars, map and scripts from its own origin, so its policy needs no other source. Crate tests in `csp.rs`.
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
-- **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and README.
+- **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and [Resources](../../crates/halogen/docs/resources.md#defining-a-resource).
 
 Three features have their place but aren't built there yet, and the roadmap's Backlog holds each: a save's toast from a write hook (the subscribers' `after_create`, "Confirmation email sent"), a relationship select among the dashboard's filters (Category), and a reset link that a page action sends (`InviteStaff`).
