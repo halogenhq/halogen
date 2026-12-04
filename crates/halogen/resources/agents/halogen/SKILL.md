@@ -17,7 +17,7 @@ The `halogen` crate ships its Markdown docs for the exact version this project's
 
 | Topic | Page |
 |---|---|
-| Installing, `halogen:install` and the first resource | `installation.md` |
+| Installing, `halogen:install`, the first resource, and the generators with their templates | `installation.md` |
 | Resources: the model, the policy, pages, query scopes, hooks, View pages, relation managers, imports and exports | `resources.md` |
 | Form fields, their validation, layouts and conditions | `fields.md` |
 | Table columns, search, sorting, pagination and tabs | `columns.md` |
@@ -71,7 +71,8 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `Action::make('publish')->schema([...])->action(fn (Post $record) => ...)` | `#[derive(Action)] struct Publish;` and `impl Action<PostResource> for Publish`, with `definition`, `authorize` and `handle` |
 | `Notification::make()->title('Published.')->success()->send()` | `ActionResult { notification: Some(Notification::new("Published.").status(Status::Success)), .. }` |
 | `$panel->path('admin')->resources([...])` | `Panel::new(AdminPolicy::view_panel).path("/admin").resource(PostResource::new())` |
-| `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate`; the other generators are `make:halogen-relation-manager`, `make:halogen-page`, `make:halogen-widget`, `make:halogen-component`, `make:halogen-exporter` and `make:halogen-importer` |
+| `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate`; the other generators are `make:halogen-relation-manager`, `make:halogen-exporter`, `make:halogen-importer`, `make:halogen-page`, `make:halogen-widget`, `make:halogen-component`, `make:halogen-action` and `make:halogen-plugin`, which all take `--model`, `--path`, `-G` and `-F` |
+| A `ClassGenerator` of yours that changes what a `make:filament-*` command writes | `laravel halogen:stubs`, which copies the generators' templates to `stubs/halogen/` for you to edit |
 | `livewire(ListPosts::class)->assertCanSeeTableRecords($posts)` | `app.halogen().index::<PostResource>().acting_as(&user).await.assert_halogen().assert_can_see_table_records([post.id])` |
 | `->searchTable('rust')`, `->sortTable('title', 'desc')`, `->filterTable('published')` | `.search("rust")`, `.sort("-title")`, `.filter("published", 1)`, before `.index::<PostResource>()` |
 | `->fillForm([...])->call('create')` | `.store::<PostResource>(FormData::new().set(Post::title, "Hello"))` |
@@ -226,7 +227,7 @@ impl Action<PostResource> for Publish {
 }
 ```
 
-List it in the resource's `record_actions` with `actions.add::<Publish>()`. An action that isn't one of the resource's fails to compile wherever it's named.
+List it in the resource's `record_actions` with `actions.add::<Publish>()`. An action that isn't one of the resource's fails to compile wherever it's named. `laravel make:halogen-action Publish --resource PostResource --input` writes such an action, authorized by the resource's policy, with its test; `--bulk` and `--page Settings` write a bulk action or a page's action instead.
 
 ## 5. Tests
 
