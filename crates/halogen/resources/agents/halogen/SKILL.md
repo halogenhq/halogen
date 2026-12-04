@@ -5,11 +5,11 @@ description: Builds Halogen admin panels for Laravel for Rust, and translates Fi
 
 # Halogen
 
-Halogen is an admin panel for Laravel for Rust in the spirit of Filament. Resources are Rust: fluent builders bound to the model's typed columns, under `#[halogen::resource]`. The panel checks them when it boots, and the compiler checks most mistakes before that.
+Halogen is an admin panel for Laravel for Rust in the spirit of Filament. A resource is Rust: fluent builders bound to the model's typed columns, under `#[halogen::resource]`. The compiler catches most mistakes, and the panel's boot check catches the rest before it serves a page.
 
 ## 1. Read the installed docs first
 
-The `halogen` crate ships its Markdown docs for the exact version this project's `Cargo.lock` resolves. Never guess an API from Filament or from memory: read the page, then the rustdoc in the same crate source. Print the docs directory:
+The `halogen` crate ships its Markdown docs for the exact version this project's `Cargo.lock` resolves. Never guess an API from Filament or from memory: read the page, then the rustdoc in the same crate source. Print the docs directory with:
 
 ```sh
 .agents/skills/halogen/scripts/docs-path.sh
@@ -18,19 +18,19 @@ The `halogen` crate ships its Markdown docs for the exact version this project's
 | Topic | Page |
 |---|---|
 | Installing, `halogen:install` and the first resource | `installation.md` |
-| Resources: model, policy, pages, query scope, hooks, relation managers | `resources.md` |
-| Form fields and layouts | `fields.md` |
-| Table columns | `columns.md` |
+| Resources: the model, the policy, pages, query scopes, hooks, View pages, relation managers, imports and exports | `resources.md` |
+| Form fields, their validation, layouts and conditions | `fields.md` |
+| Table columns, search, sorting, pagination and tabs | `columns.md` |
 | Table filters | `filters.md` |
-| Actions and their modals | `actions.md` |
-| The View page's entries | `entries.md` |
-| The panel: path, brand, colors, navigation, auth pages | `panel.md` |
-| Who may do what, and what the panel guards | `security.md` |
+| Record, bulk, page and URL actions, and their modals | `actions.md` |
+| The entries of View pages and forms | `entries.md` |
+| The panel: branding, navigation, languages, auth pages, the dashboard and widgets, schema pages, notifications | `panel.md` |
+| Plugins, asset modules, custom components and pages, render hooks | `plugins.md` |
+| What the panel guards, and what stays the application's job | `security.md` |
 | Feature tests and the boot check | `testing.md` |
 | Deploying | `deployment.md` |
 | Upgrading Halogen | `upgrade.md` |
-| Supported Rust and Laravel for Rust versions | `version-support.md` |
-| Plugins | `plugins.md` |
+| Supported Rust and Laravel for Rust versions, and the schema's version | `version-support.md` |
 | How Halogen compares with Filament | `positioning.md` |
 | Contributing to Halogen itself | `contributing.md` |
 
@@ -38,14 +38,14 @@ For the framework itself (models, queries, validation, policies, tests), load th
 
 ## 2. From Filament to Halogen
 
-Halogen reuses Filament's names, in Rust's form. Translate the concept, not the PHP:
+Halogen reuses Filament's names in Rust's form. Translate the concept, not the PHP:
 
-- **Columns are typed.** A field, column, filter or entry takes the model's column, such as `Post::title`, never a string. Each model with a resource needs `halogen::columns!(Post);` once, after its `#[model]` struct. A builder that doesn't fit the column's type, such as a `Toggle` on a `String`, fails to compile.
-- **Lists are tuples**, so that components of different types mix: `form.components((TextInput::new(Post::title), Toggle::new(Post::published)))`. A single component is `(component,)`.
-- **Actions are types**, not strings: an action implements `halogen::Action<PostResource>`, and lists and tests name it as `Publish`.
-- **The policy guards everything.** `policy` is required, and every page, write, option and action checks it: a resource's `canCreate()` and its kin are the policy's `create` and its kin.
+- **Columns are typed.** A field, column, filter or entry takes the model's column, such as `Post::title`, never a string. Each model with a resource needs one `halogen::columns!(Post);` line after its `#[model]` struct. A builder that doesn't fit the column's type, such as a `Toggle` on a `String`, fails to compile.
+- **Lists are tuples,** so that components of different types mix: `form.components((TextInput::new(Post::title), Toggle::new(Post::published)))`. A single component is `(component,)`.
+- **Actions are types,** not strings: an action implements `halogen::Action<PostResource>`, and lists and tests name it as `Publish`.
+- **The policy guards everything.** `policy` is required, and every page, write, option and action checks it: Filament's `canCreate()` and its kin are the policy's `create` and its kin.
 - **The server is the source of truth.** Conditions such as `visible_when` run in the browser and again on the server, which validates and writes only what the page shows.
-- **No `make()`, no `get` prefix, no closures over `$get`:** constructors are `new`, getters drop `get`, and conditions are typed expressions.
+- **Constructors are `new`, getters have no `get` prefix,** and conditions are typed expressions rather than closures over `$get`.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -66,23 +66,23 @@ Halogen reuses Filament's names, in Rust's form. Translate the concept, not the 
 | `TextColumn::make('user.name')` | `TextColumn::relationship(Post::user, User::name)` |
 | `SelectFilter::make('user')->relationship('user', 'name')` | `SelectFilter::relationship(Post::user, User::name)` |
 | `Filter::make('mine')->query(fn (Builder $query) => ...)` | `QueryFilter::new("mine")`, with a `#[filter("mine")] fn mine(query: Builder<Post>, user: &User, value: &FilterValue) -> Builder<Post>` in the resource |
-| `->recordActions([...])` (`->actions()` before Filament 6) | `fn record_actions(actions: Actions<Self>) -> Actions<Self>`, with `actions.add::<Publish>()` |
-| `->toolbarActions([...])` (`->bulkActions()` before Filament 6) | `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` |
-| `Action::make('publish')->schema([...])->action(fn (Post $record) => ...)` (`->form()` before Filament 6) | `#[derive(Action)] struct Publish;` and `impl Action<PostResource> for Publish`, with `definition`, `authorize` and `handle` |
+| `->recordActions([...])` | `fn record_actions(actions: Actions<Self>) -> Actions<Self>`, with `actions.add::<Publish>()` |
+| `->toolbarActions([...])` | `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` |
+| `Action::make('publish')->schema([...])->action(fn (Post $record) => ...)` | `#[derive(Action)] struct Publish;` and `impl Action<PostResource> for Publish`, with `definition`, `authorize` and `handle` |
 | `Notification::make()->title('Published.')->success()->send()` | `ActionResult { notification: Some(Notification::new("Published.").status(Status::Success)), .. }` |
 | `$panel->path('admin')->resources([...])` | `Panel::new(AdminPolicy::view_panel).path("/admin").resource(PostResource::new())` |
-| `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate` |
+| `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate`; the other generators are `make:halogen-relation-manager`, `make:halogen-page`, `make:halogen-widget`, `make:halogen-component`, `make:halogen-exporter` and `make:halogen-importer` |
 | `livewire(ListPosts::class)->assertCanSeeTableRecords($posts)` | `app.halogen().index::<PostResource>().acting_as(&user).await.assert_halogen().assert_can_see_table_records([post.id])` |
 | `->searchTable('rust')`, `->sortTable('title', 'desc')`, `->filterTable('published')` | `.search("rust")`, `.sort("-title")`, `.filter("published", 1)`, before `.index::<PostResource>()` |
 | `->fillForm([...])->call('create')` | `.store::<PostResource>(FormData::new().set(Post::title, "Hello"))` |
 | `->callAction('publish')` | `.call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })` |
 | `->assertHasFormErrors(['title'])`, `->assertNotified()` | `.assert_has_form_errors(["title"])`, `.assert_notified(Status::Success, "Published.")` |
 
-A Filament feature that isn't in the table or the docs may not exist in Halogen yet. Say so rather than invent an API or work around it.
+A Filament feature that is in neither the table nor the docs may not exist in Halogen. Say so rather than invent an API or work around it.
 
 ## 3. A resource
 
-A resource is an `impl` block with `form` and `table`, in `src/admin/resources/`, registered on the panel in `src/admin/mod.rs`.
+A resource is an `impl` block with `form` and `table` in `src/admin/resources/`, registered on the panel in `src/admin/mod.rs`.
 
 ```rust
 # // The samples compile against the demo app, The Forge, as if they were its own code.
@@ -170,7 +170,7 @@ The author select and filter offer the users that the panel's resource for `User
 
 ## 4. An action
 
-An action is a type with its input, the modal that collects it, who may run it and what it does. It runs inside the panel's transaction when the panel has one.
+An action is a type with its input, the modal that collects it, who may run it and what it does. When the panel has `database_transactions()`, it runs inside the write's transaction.
 
 ```rust
 # // The samples compile against the demo app, The Forge, as if they were its own code.
@@ -226,7 +226,7 @@ List it in the resource's `record_actions` with `actions.add::<Publish>()`. An a
 
 ## 5. Tests
 
-Write feature tests in `tests/`, as the framework's tests do. `halogen::testing` adds request helpers named after the resource's pages and `assert_halogen()`, with Filament's assertion names in snake case:
+Write feature tests in `tests/`, as the framework's tests are. `halogen::testing` adds request helpers named after the resource's pages, and `assert_halogen()` with Filament's assertion names in snake case:
 
 ```rust
 # // The samples compile against the demo app, The Forge. A doctest leaves `#[test]` functions out.
@@ -275,5 +275,5 @@ async fn an_author_writes_and_publishes_a_post(app: Application) -> laravel::Res
 
 ## 6. Before you finish
 
-- `cargo clippy --all-targets -- -D warnings` and `cargo test`, which runs the `panel_boots` test.
+- Run `cargo clippy --all-targets -- -D warnings` and `cargo test`, which runs the `panel_boots` test.
 - Read each compile error to the end: Halogen's errors name the column type, the policy method or the builder that fits.
