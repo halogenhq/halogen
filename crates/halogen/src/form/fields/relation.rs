@@ -170,18 +170,20 @@ impl<M: 'static> Form<M> {
         related.record_options(user, &options).await
     }
 
-    /// The option of the record of `related` whose key is `value`, among those that the relationship
-    /// field `field` offers. None when there is none, or `field` isn't a relationship field.
-    pub async fn relationship_option<U: Sync>(
+    /// The options of the records of `related` whose keys are `values`, among those that the
+    /// relationship field `field` offers, which one `in (..)` query reads: for each value, in order,
+    /// its record's option, or none when there is no such record. Each is none when `field` isn't a
+    /// relationship field.
+    pub async fn relationship_options_for<U: Sync>(
         &self,
         user: &U,
         field: &str,
         related: &dyn Resource<U>,
-        value: &Value,
-    ) -> laravel::Result<Option<SelectOption>> {
+        values: &[Value],
+    ) -> laravel::Result<Vec<Option<SelectOption>>> {
         match self.relationship(field) {
-            Some(options) => related.record_option(user, options, value).await,
-            None => Ok(None),
+            Some(options) => related.record_options_for(user, options, values).await,
+            None => Ok(vec![None; values.len()]),
         }
     }
 

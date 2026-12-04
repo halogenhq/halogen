@@ -2628,15 +2628,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
-                fn relationship_option<'a>(
+                fn relationship_options_for<'a>(
                     &'a self,
                     user: &'a #user,
                     field: &'a str,
                     related: &'a dyn ::halogen::Resource<#user>,
-                    value: &'a Value,
-                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::schema::SelectOption>> {
+                    values: &'a [Value],
+                ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::core::option::Option<::halogen::schema::SelectOption>>> {
                     ::std::boxed::Box::pin(async move {
-                        self.form.relationship_option(user, field, related, value).await
+                        self.form.relationship_options_for(user, field, related, values).await
                     })
                 }
 
@@ -2672,22 +2672,30 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
-                fn record_option<'a>(
+                fn record_options_for<'a>(
                     &'a self,
                     user: &'a #user,
                     options: &'a ::halogen::RecordOptions,
-                    key: &'a Value,
-                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<::halogen::schema::SelectOption>> {
+                    keys: &'a [Value],
+                ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::core::option::Option<::halogen::schema::SelectOption>>> {
                     ::std::boxed::Box::pin(async move {
-                        let ::core::option::Option::Some(key) =
-                            ::halogen::decode_key::<<ResourceModel as ::laravel::model::Model>::Key>(key)
-                        else {
-                            return ::core::result::Result::Ok(::core::option::Option::None);
-                        };
-                        let column = <ResourceModel as ::laravel::model::Model>::META.key;
-                        let record = first(offered(user, self.current_scope(), options)?.filter(column.eq(key))).await?;
-                        let records: ::std::vec::Vec<ResourceModel> = record.into_iter().collect();
-                        ::core::result::Result::Ok(record_options(&records, options)?.pop())
+                        type Key = <ResourceModel as ::laravel::model::Model>::Key;
+                        let decoded: ::std::vec::Vec<::core::option::Option<Key>> =
+                            keys.iter().map(::halogen::decode_key::<Key>).collect();
+                        let wanted: ::std::collections::HashSet<Key> = decoded.iter().flatten().cloned().collect();
+                        let mut found = ::std::collections::HashMap::new();
+                        if !wanted.is_empty() {
+                            let column = <ResourceModel as ::laravel::model::Model>::META.key;
+                            let records: ::std::vec::Vec<ResourceModel> = offered(user, self.current_scope(), options)?
+                                .filter(column.is_in(wanted))
+                                .get()
+                                .await?;
+                            let keys = ::laravel::model::ModelList::keys(records.as_slice());
+                            found.extend(keys.into_iter().zip(record_options(&records, options)?));
+                        }
+                        ::core::result::Result::Ok(
+                            decoded.iter().map(|key| key.as_ref().and_then(|key| found.get(key).cloned())).collect(),
+                        )
                     })
                 }
 

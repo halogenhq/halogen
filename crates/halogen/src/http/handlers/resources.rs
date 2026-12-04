@@ -398,17 +398,21 @@ pub(super) async fn option_labels<U: PanelUser>(
             continue;
         };
         // A `#[belongs_to_many]` field's value is a list of keys, which gets a list of options.
-        if let Value::Array(keys) = value {
-            let mut options = Vec::new();
-            for key in keys {
-                if let Some(option) = resource.relationship_option(user, field, related, key).await? {
-                    options.push(serde_json::to_value(option)?);
-                }
-            }
+        let keys = match value {
+            Value::Array(keys) => keys.as_slice(),
+            value => std::slice::from_ref(value),
+        };
+        let mut options = resource
+            .relationship_options_for(user, field, related, keys)
+            .await?
+            .into_iter()
+            .flatten();
+        if value.is_array() {
+            let options = options.map(serde_json::to_value).collect::<Result<Vec<_>, _>>()?;
             if !options.is_empty() {
                 labels.insert(field.to_owned(), Value::Array(options));
             }
-        } else if let Some(option) = resource.relationship_option(user, field, related, value).await? {
+        } else if let Some(option) = options.next() {
             labels.insert(field.to_owned(), Value::String(option.label));
         }
     }
