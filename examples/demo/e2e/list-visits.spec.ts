@@ -25,13 +25,17 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     await logIn(page);
 
     // The sidebar's icons come from their own chunks, not from the layout's: the Newsroom's shows instead of its
-    // items' own.
+    // items' own, in the label's first svg, ahead of its chevron.
     await page
         .locator('[data-slot="sidebar-group-label"]', { hasText: 'Newsroom' })
-        .locator('svg path')
+        .locator('svg')
+        .first()
+        .locator('path')
         .first()
         .waitFor({ state: 'attached' });
-    expect(scripts, 'the Newsroom icon loads as its own chunk').toContain('/vendor/halogen/assets/icons/newspaper.js');
+    expect(scripts, 'the Newsroom icon loads as its own hashed chunk').toContainEqual(
+        expect.stringMatching(/^\/vendor\/halogen\/assets\/icons\/newspaper-[\w-]+\.js$/),
+    );
 
     // A search keystroke reloads only the records, their abilities, URLs and actions, the query, and the header
     // widget, which follows the list's search.
