@@ -26,6 +26,7 @@ use halogen::form::{
     Section, Select, Step, Tab, Tabs, TagsInput, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
+use halogen::macro_support::RecordPage;
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions, RecordActions};
 use halogen::schema::{self, Alignment, Breakpoint, Breakpoints, FiltersLayout};
 use halogen::table::{
@@ -33,8 +34,7 @@ use halogen::table::{
     TextColumn,
 };
 use halogen::{
-    ActionDefinition, ActionResult, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, RecordPage,
-    Status, Width,
+    ActionDefinition, ActionResult, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;

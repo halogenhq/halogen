@@ -6,10 +6,10 @@ use serde_json::{Map, Value};
 use sqlx::types::Json;
 
 use super::repeater::{ItemForm, Items, MAX_ITEMS_FOR_PROCESSING, check_item_form};
-use crate::BoxFuture;
 use crate::action::Input;
 use crate::form::{Field, Form, FormValue, Operation, RuleKind, field};
 use crate::model_column::ModelColumn;
+use crate::resource::BoxFuture;
 use crate::schema;
 
 /// A list of blocks of several types, each filling the form of its type, bound to a `Json<Vec<E>>`

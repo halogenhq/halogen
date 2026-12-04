@@ -7,11 +7,11 @@ use serde_json::{Map, Value};
 use sqlx::types::Json;
 
 use super::repeater_relationship::{HasMany, Relation};
-use crate::BoxFuture;
 use crate::action::Input;
 use crate::form::expr::FieldStates;
 use crate::form::{Field, FieldAccess, Form, FormValue, Operation, RuleKind, field};
 use crate::model_column::ModelColumn;
+use crate::resource::BoxFuture;
 use crate::schema;
 
 /// How many items a [`Repeater`] processes by default, as Filament's.

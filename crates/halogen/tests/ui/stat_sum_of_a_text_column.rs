@@ -1,6 +1,6 @@
 mod support;
 
-use halogen::BoxFuture;
+use halogen::macro_support::BoxFuture;
 use halogen::json::Value;
 use halogen::widgets::{Aggregate, Aggregates, Interval, Stat};
 use laravel::time::civil::Date;

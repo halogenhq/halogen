@@ -5,11 +5,11 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::select::as_text;
-use crate::RecordOptions;
 use crate::form::layouts::at_least_one;
 use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, field};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, enum_options};
+use crate::resource::RecordOptions;
 use crate::schema::{self, Breakpoints, Relationship, SelectOption};
 
 /// A choice of several options shown as checkboxes, bound to a list column of type `V`, such as

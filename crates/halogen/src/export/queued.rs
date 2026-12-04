@@ -18,8 +18,9 @@ use super::column::cell_text;
 use super::{CHUNK_SIZE, ExportFormat, Sheet, csv, xlsx};
 use crate::form::disk;
 use crate::http::PanelUser;
+use crate::resource::TableQuery;
 use crate::schema::Status;
-use crate::{Notification, NotificationAction, Panel, TableQuery};
+use crate::{Notification, NotificationAction, Panel};
 
 /// The directory of a files disk that holds the users' exported files and the failed rows of their
 /// imports, one directory for each user and resource.

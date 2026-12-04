@@ -5,9 +5,9 @@ use serde_json::{Map, Value};
 
 use super::relation::{RelatedRecords, related_records};
 use super::{Entry, EntryBase, EntryKind, EntryRelation, InfolistComponent, entry, entry_component, entry_states};
-use crate::BoxFuture;
 use crate::form::IntoComponents;
 use crate::model_column::HasRelation;
+use crate::resource::BoxFuture;
 use crate::schema::{self, Breakpoints, Operation};
 
 /// How many items a [`RepeatableEntry`] processes by default, as Filament's.

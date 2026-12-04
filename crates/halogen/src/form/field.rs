@@ -14,8 +14,8 @@ use super::fields::select::OptionsFrom;
 use super::layouts::hide_within;
 use super::rules::FieldRules;
 use crate::model_column::label_for;
+use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{Breakpoints, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, Visibility};
-use crate::{BoxFuture, RecordOptions};
 
 /// The pages a field can be on.
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
@@ -691,13 +691,13 @@ macro_rules! field {
             /// record already.
             pub fn unique_where(
                 mut self,
-                modify: impl Fn(<M as $crate::HasUniqueRule>::Unique) -> <M as $crate::HasUniqueRule>::Unique
+                modify: impl Fn(<M as $crate::macro_support::HasUniqueRule>::Unique) -> <M as $crate::macro_support::HasUniqueRule>::Unique
                     + Send
                     + Sync
                     + 'static,
             ) -> Self
             where
-                M: $crate::HasUniqueRule,
+                M: $crate::macro_support::HasUniqueRule,
             {
                 self.field.rules_mut().unique();
                 self.field.set_unique_where(modify);

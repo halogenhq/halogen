@@ -13,10 +13,11 @@ use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
 use crate::resource::key_segment;
+use crate::resource::{FormRecord, IndexRecords, RecordPage, SavedRecord, TableQuery, Update};
 use crate::schema::{self, Operation, Status};
 use crate::table::{FilterValue, TAB};
 use crate::widgets::{Location, resource_props};
-use crate::{FormRecord, IndexRecords, Notification, Panel, RecordPage, Resource, SavedRecord, TableQuery, Update};
+use crate::{Notification, Panel, Resource};
 
 /// The list: the resource's schema, a page of its records with what the user may do to each, its
 /// widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs

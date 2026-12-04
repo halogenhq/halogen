@@ -314,7 +314,7 @@ pub fn labels(args: &Args, model: &str) -> TokenStream {
         let method = quote::format_ident!("{method}");
         value.as_ref().map(|value| quote!(.#method(#value)))
     });
-    quote!(::halogen::Labels::new(#model) #(#overrides)*)
+    quote!(::halogen::macro_support::Labels::new(#model) #(#overrides)*)
 }
 
 /// A relation manager reaches the owner's related records that its related resource gives the user,
@@ -464,7 +464,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
                 transaction(#database_transactions, async || {
                     for key in keys {
-                        let record = match ::halogen::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key) {
+                        let record = match ::halogen::macro_support::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key) {
                             ::core::result::Result::Ok(key) => {
                                 first(linkable(user, scope).filter(column(meta.key.name()).eq(key)).lock_for_update()).await?
                             }
@@ -518,7 +518,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                     .limit(::halogen::form::OPTIONS_LIMIT)
                     .get()
                     .await?;
-                record_options(&records, &::halogen::RecordOptions::new(title, ::halogen::form::OPTIONS_LIMIT))
+                record_options(&records, &::halogen::macro_support::RecordOptions::new(title, ::halogen::form::OPTIONS_LIMIT))
             })
         }
     } else {
@@ -561,7 +561,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 before: &ResourceModel,
                 record: &ResourceModel,
             ) -> ::laravel::Result<()> {
-                let (panel, actor) = ::halogen::events::origin(user)?;
+                let (panel, actor) = ::halogen::macro_support::origin(user)?;
                 ::laravel::event::dispatch(::halogen::events::ActionRan {
                     panel,
                     resource: ::std::string::String::from(scope.related.slug()),
@@ -719,7 +719,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             fn header_actions_for<'a>(
                 &'a self,
                 user: &'a #user,
-            ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::ActionItem>> {
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::ActionItem>> {
                 ::std::boxed::Box::pin(async move {
                     let mut items = ::std::vec::Vec::new();
                     for action in self.header_actions.iter() {
@@ -743,7 +743,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 action: &'a str,
                 keys: &'a [::std::string::String],
                 database_transactions: bool,
-            ) -> ::halogen::BoxFuture<'a, ()> {
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 #link
             }
 
@@ -752,7 +752,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 user: &'a #user,
                 action: &'a str,
                 search: ::core::option::Option<&'a str>,
-            ) -> ::halogen::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
                 #linkable
             }
         }
@@ -796,7 +796,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         },
         form_record_actions: quote! {
             let _ = user;
-            ::core::result::Result::Ok(::halogen::FormRecord {
+            ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
                 record,
                 entry_urls,
                 header_actions: ::std::vec::Vec::new(),
@@ -819,7 +819,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         table_actions_for: quote! {
             let _ = user;
             ::std::boxed::Box::pin(async move {
-                ::core::result::Result::Ok(::halogen::TableActions {
+                ::core::result::Result::Ok(::halogen::macro_support::TableActions {
                     record_actions: self.record_actions.to_schema(),
                     toolbar_actions: ::std::vec::Vec::new(),
                 })

@@ -28,7 +28,7 @@ pub use column::{ExportColumn, Sheet};
 pub use queued::QueuedExport;
 pub(crate) use queued::{DIRECTORY, file_path, owner, work_directory};
 
-use crate::TableQuery;
+use crate::resource::TableQuery;
 use crate::table::Table;
 
 /// The most rows an export streams, unless [`ExportAction::max_rows`] sets another.

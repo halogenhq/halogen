@@ -538,7 +538,7 @@ pub fn scoped_query(query: &str, namespace: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::TableQuery;
+    use crate::resource::TableQuery;
     use crate::table::FilterValue;
 
     #[test]

@@ -6,10 +6,11 @@ use serde_json::Value;
 
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, as_text};
+use crate::Resource;
 use crate::form::{Field, Form, FormValue, List};
 use crate::model_column::{HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
+use crate::resource::RecordOptions;
 use crate::schema::SelectOption;
-use crate::{RecordOptions, Resource};
 
 /// How many records a relationship select's search returns at most.
 pub const OPTIONS_LIMIT: u64 = 50;

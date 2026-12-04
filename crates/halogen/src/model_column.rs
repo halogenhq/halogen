@@ -56,15 +56,15 @@ macro_rules! columns {
                 type Related = <R as ::laravel::model::Relation<$model>>::Related;
             }
 
-            impl $crate::HasUniqueRule for $model {
+            impl $crate::macro_support::HasUniqueRule for $model {
                 type Unique = ::laravel::validation::Unique;
             }
 
-            impl $crate::HasQuery for $model {
+            impl $crate::macro_support::HasQuery for $model {
                 type Query = ::laravel::db::Builder<$model>;
             }
 
-            impl $crate::HasKey for $model {
+            impl $crate::macro_support::HasKey for $model {
                 type Key = <$model as ::laravel::model::Model>::Key;
             }
 
@@ -76,7 +76,7 @@ macro_rules! columns {
                 fn aggregate(
                     query: ::laravel::db::Builder<$model>,
                     aggregate: $crate::widgets::Aggregate,
-                ) -> $crate::BoxFuture<'static, $crate::json::Value> {
+                ) -> $crate::macro_support::BoxFuture<'static, $crate::json::Value> {
                     use ::laravel::numeric::Decimal;
                     use $crate::widgets::{Function, Number};
                     let table = <$model as ::laravel::model::Model>::META.table;
@@ -106,7 +106,7 @@ macro_rules! columns {
                     interval: $crate::widgets::Interval,
                     from: ::laravel::time::civil::Date,
                     to: ::laravel::time::civil::Date,
-                ) -> $crate::BoxFuture<'static, ::std::vec::Vec<(::laravel::time::civil::Date, f64)>> {
+                ) -> $crate::macro_support::BoxFuture<'static, ::std::vec::Vec<(::laravel::time::civil::Date, f64)>> {
                     use ::laravel::db::{Builder, Decode, Expr, col};
                     use ::laravel::numeric::Decimal;
                     use ::laravel::time::civil::Date;

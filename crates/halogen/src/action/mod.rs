@@ -71,10 +71,10 @@
 //! A URL action has no endpoint, so it needs no type.
 
 mod builtin;
-mod bulk;
+pub(crate) mod bulk;
 mod definition;
 mod group;
-mod input;
+pub(crate) mod input;
 mod modal;
 mod page;
 mod relationships;
@@ -93,11 +93,14 @@ use serde_json::{Map, Value};
 
 use self::builtin::assert_not_builtin;
 pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, ViewAction};
-pub use self::bulk::{BULK_CHUNK, BulkAction, BulkActionGroup, BulkActions, BulkOutcome, BulkRecordAction, BulkRun};
+pub(crate) use self::bulk::BulkOutcome;
+pub use self::bulk::{BulkAction, BulkActionGroup, BulkActions, BulkRecordAction};
 pub use self::definition::ActionDefinition;
 use self::definition::RecordFn;
 pub use self::group::ActionGroup;
-pub use self::input::{Input, InputField, Normalize, decode_input};
+#[cfg(test)]
+pub(crate) use self::input::decode_input;
+pub use self::input::{Input, InputField};
 pub use self::page::{PageAction, PageActions};
 pub use self::relationships::Relationships;
 pub(crate) use self::relationships::unrelated_selects;
@@ -520,7 +523,7 @@ async fn throttle<U: PanelUser>(limit: Option<Limit>, user: &U, scope: &str) -> 
     let Some(limit) = limit else {
         return Ok(());
     };
-    let (path, actor) = crate::events::origin(user)?;
+    let (path, actor) = crate::macro_support::origin(user)?;
     let panel = laravel::resolve::<Panel<U>>().await?;
     crate::http::throttle(&panel, &format!("halogen.action:{path}|{scope}|{actor}"), limit).await
 }

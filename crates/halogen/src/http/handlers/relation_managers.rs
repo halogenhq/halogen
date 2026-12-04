@@ -21,9 +21,10 @@ use crate::http::precognition::{self, Precognition};
 use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
 };
+use crate::resource::{IndexRecords, RecordPage, TableQuery, Update};
 use crate::schema::{self, Operation, RecordActionState};
 use crate::table::option_text;
-use crate::{IndexRecords, Panel, RecordPage, Resource, TableQuery, Update};
+use crate::{Panel, Resource};
 
 /// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
 /// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
@@ -122,7 +123,7 @@ struct ManagerPage {
     resource: schema::Resource,
     option_labels: Map<String, Value>,
     records: Value,
-    can: BTreeMap<String, crate::Abilities>,
+    can: BTreeMap<String, crate::resource::Abilities>,
     record_actions: BTreeMap<String, BTreeMap<String, RecordActionState>>,
     query: TableQuery,
 }

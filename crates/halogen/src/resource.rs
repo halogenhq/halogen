@@ -317,7 +317,7 @@ pub trait Resource<U>: Send + Sync {
     ) -> BoxFuture<'a, ActionResult>;
 
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
-    /// modal's `input`, loading them [`BULK_CHUNK`](crate::action::BULK_CHUNK) at a time. Each record
+    /// modal's `input`, loading them [`BULK_CHUNK`](crate::macro_support::BULK_CHUNK) at a time. Each record
     /// gets its own transaction, in which it is read again, locked, and checked again against the
     /// action, as [`run_action`](Self::run_action) does, and its own
     /// [`BulkActionRan`](crate::events::BulkActionRan), so that a record whose run fails leaves the
