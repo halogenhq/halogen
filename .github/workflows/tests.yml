@@ -187,6 +187,50 @@ jobs:
           path: examples/demo/e2e/test-results
           if-no-files-found: ignore
 
+  # The application that `laravel new --rust` creates, from the skeleton's 0.x branch, with Halogen installed as
+  # crates/halogen/docs/installation.md says and a resource generated for its `User`, whose key is a `u64`: what a
+  # newcomer compiles first.
+  skeleton:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: skeleton
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/skeleton
+    defaults:
+      run:
+        working-directory: skeleton
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: halogen
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: laravel/rust
+          ref: 0.x
+          path: skeleton
+      - run: rustup default stable
+      - run: cargo add halogen --path ../halogen/crates/halogen
+      - name: Register HalogenServiceProvider in src/app.rs
+        run: |
+          perl -0pi -e 's/\n        \}\)\n\}\n/\n        })\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider);\n        })\n}\n/' src/app.rs
+          grep -q 'halogen::HalogenServiceProvider' src/app.rs
+      - run: cp .env.example .env && cargo run -- key:generate
+      - run: cargo run -- halogen:install
+      - run: cargo run -- make:halogen-resource User --generate
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
   # The oldest toolchain that `rust-version` in Cargo.toml promises, on the committed Cargo.lock.
   msrv:
     runs-on: ubuntu-latest
