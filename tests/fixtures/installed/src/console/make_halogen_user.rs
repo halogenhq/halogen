@@ -42,10 +42,7 @@ pub async fn make_halogen_user(
         ("password".to_owned(), Value::from(password.as_str())),
     ]);
     let rules = Rules::new()
-        .field(
-            "email",
-            (Rule::required(), Rule::email(), Rule::unique(User::email)),
-        )
+        .field("email", (Rule::required(), Rule::email(), Rule::unique(User::email)))
         .field("password", [Rule::required(), Rule::password()]);
     match rules.validate(&input).await {
         Ok(()) => {}
