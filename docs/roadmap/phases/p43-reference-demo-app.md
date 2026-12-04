@@ -377,6 +377,10 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P42 SPA UX | Drafts on the post form, never the staff password; key bindings on `Publish` and `Approve`; the column manager on posts. |
 | P49 saved views | Comments: a moderator's private "My spam sweep"; Posts: "This week's tutorials", which an editor shares with the newsroom. |
 | P53 activity log | The Post View's Activity: the writer's edits, the reviewer chosen, the editor's Publish; the panel's Activity page for admins, filtered from a staff member's View; replaces `AuditEntry` in `src/listeners.rs`. |
+| P54 AI access | An editor's read-only "Claude Code" token on her profile, narrowed to Posts and Comments for 30 days; an admin's OAuth consent for Claude with Read and Write on Posts, then the Actions step-up for Publish; an admin revokes a contributor's token from his Staff View; viewers create read tokens only. |
+| P55 MCP server | Posts: an editor triages the review desk through Claude (posts in review over a week with no reviewer, assigning herself, publishing the ready ones after confirming), with writers' fees kept out (`without_fields`); Comments: a moderator approves the pending queue and deletes spam after confirming; Issues: the queued Send followed as a task; Subscribers: `McpAccess::none()`, readers' personal data stays out of AI clients. |
+| P56 generative UI and the assistant | An editor's "Review desk" screen (posts in review and posts per stage by section), saved, shared with the newsroom and pinned under Newsroom; a moderator asks the assistant to approve a post's pending comments, confirming in the modal; the Posts table rendered inside Claude as an MCP App. The assistant is off in `.env.example`; tests use the fake provider. |
+| P57 dev-time MCP | The Forge's developers ask the `halogen` dev server to describe `PostResource` and run the doctor on the demo's schema before changing a resource. |
 
 ### Test helpers
 
