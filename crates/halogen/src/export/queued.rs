@@ -144,7 +144,7 @@ impl QueuedExport {
         let url = panel.url(&format!("/{}/exports/{name}", self.resource));
         // A new tab, since the panel's own links are Inertia visits, which can't save a file.
         Ok(Notification::new(panel.trans("exports.completed.title", &[]))
-            .body(panel.trans(&plural("exports.completed.body", written), &[("count", &written)]))
+            .body(panel.trans_choice("exports.completed.body", written))
             .status(Status::Success)
             .actions([NotificationAction::new(panel.trans("exports.completed.download", &[]))
                 .url(url)
@@ -214,12 +214,6 @@ pub(crate) fn work_directory(owner: &str, resource: &str, id: &str) -> String {
 /// `text` in hex, which keeps any text one path segment.
 fn hex(text: &str) -> String {
     text.bytes().map(|byte| format!("{byte:02x}")).collect()
-}
-
-/// The key of `count`'s plural form of the message `key`, as the catalog names it: `key.one` or
-/// `key.other`.
-pub(crate) fn plural(key: &str, count: usize) -> String {
-    format!("{key}.{}", if count == 1 { "one" } else { "other" })
 }
 
 #[cfg(test)]

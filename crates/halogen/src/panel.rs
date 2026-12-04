@@ -510,6 +510,13 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
     }
 
+    /// The form of the plural message `key` for `count` in the request's locale, with `count` for its
+    /// `:count`.
+    pub(crate) fn trans_choice(&self, key: &str, count: usize) -> String {
+        let message = self.translator.plural_message(&i18n::locale(), key, count);
+        i18n::replace(message, &[("count", &count)])
+    }
+
     /// The locale of `request`: the one that [`locale_using`](Self::locale_using) picks, when it has
     /// messages, or else the panel's.
     pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {

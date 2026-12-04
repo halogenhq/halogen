@@ -31,7 +31,7 @@ use serde_json::{Map, Value};
 use column::Column;
 pub use column::ImportColumn;
 
-use crate::export::{self, file_path, owner, plural, work_directory};
+use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue};
 use crate::http::PanelUser;
 use crate::schema::{self, Status};
@@ -406,15 +406,12 @@ impl QueuedImport {
         }
         let failed = failures.len();
         let written = usize::try_from(self.rows).unwrap_or(usize::MAX) - failed;
-        let mut body = panel.trans(&plural("imports.completed.body", written), &[("count", &written)]);
+        let mut body = panel.trans_choice("imports.completed.body", written);
         let mut notification = Notification::new(panel.trans("imports.completed.title", &[]));
         if failed > 0 {
             disk.put(&self.failures_file(), self.failures_csv(&panel, failures))
                 .await?;
-            body = format!(
-                "{body} {}",
-                panel.trans(&plural("imports.completed.failed", failed), &[("count", &failed)])
-            );
+            body = format!("{body} {}", panel.trans_choice("imports.completed.failed", failed));
             let url = panel.url(&format!("/{}/imports/{}/failures", self.resource, self.id));
             notification = notification.status(Status::Warning).actions([NotificationAction::new(
                 panel.trans("imports.completed.download_failures", &[]),

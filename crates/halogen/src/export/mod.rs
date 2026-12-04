@@ -25,7 +25,7 @@ use serde_json::Value;
 
 pub use column::{ExportColumn, Sheet};
 pub use queued::QueuedExport;
-pub(crate) use queued::{file_path, owner, plural, work_directory};
+pub(crate) use queued::{file_path, owner, work_directory};
 
 use crate::TableQuery;
 use crate::table::Table;

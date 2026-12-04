@@ -84,10 +84,7 @@ pub async fn store<U: PanelUser>(
     let import = QueuedImport::store(&slug, &user, importer, headers, mapping, rows).await?;
     resource.queue_import(&user, import).await?;
     Notification::new(panel.trans("imports.queued.title", &[]))
-        .body(panel.trans(
-            &crate::export::plural("imports.queued.body", count),
-            &[("count", &count)],
-        ))
+        .body(panel.trans_choice("imports.queued.body", count))
         .status(Status::Info)
         .send()?;
     Ok(Redirect::back())

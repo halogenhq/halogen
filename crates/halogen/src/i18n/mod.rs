@@ -4,7 +4,8 @@
 //! flat JSON object from keys, such as `resources.created`, to messages, such as `"Created."`. A
 //! message names its values as `:name`, and one that depends on a count has a form for each of the
 //! locale's CLDR plural categories, under `key.one`, `key.other` and so on, which the renderer picks
-//! with `Intl.PluralRules`.
+//! with `Intl.PluralRules`. The server's own counted messages, such as an import's, have `one` and
+//! `other` forms alone (see `Translator::plural_message`).
 //!
 //! Halogen ships the `en` catalog, `resources/lang/en.json`, which every other locale falls back to
 //! key by key. A host adds a locale, or rewords some of Halogen's messages, with
@@ -116,6 +117,19 @@ impl Translator {
         [locale, FALLBACK]
             .into_iter()
             .find_map(|locale| self.catalogs.get(locale)?.get(key))
+            .map_or(key, String::as_str)
+    }
+
+    /// The form of the plural message `key` for `count` in `locale`, or else in `en`: `key.one` for
+    /// one and `key.other` for any other count, or `key.other` alone in a catalog that has no `one`
+    /// form, as Vietnamese, which has no plural. The server knows no other plural rule, so a message
+    /// that needs `few` or `many` is the renderer's, which picks with `Intl.PluralRules`.
+    pub(crate) fn plural_message<'a>(&'a self, locale: &str, key: &'a str, count: usize) -> &'a str {
+        let category = if count == 1 { "one" } else { "other" };
+        let form = |locale: &str, category: &str| self.catalogs.get(locale)?.get(&format!("{key}.{category}"));
+        form(locale, category)
+            .or_else(|| form(locale, "other"))
+            .or_else(|| form(FALLBACK, category))
             .map_or(key, String::as_str)
     }
 
@@ -260,6 +274,30 @@ mod tests {
                 r#"{ "table.pagination.results.few": ":count", "layout.direction": "rtl" }"#,
             )
             .unwrap();
+    }
+
+    #[test]
+    fn picks_a_plural_messages_form_for_its_count() {
+        let mut translator = Translator::default();
+        translator
+            .add(
+                "vi",
+                r#"{ "imports.completed.body.other": ":count dòng đã được nhập." }"#,
+            )
+            .unwrap();
+        let key = "imports.completed.body";
+        assert_eq!(translator.plural_message(FALLBACK, key, 1), ":count row imported.");
+        assert_eq!(translator.plural_message(FALLBACK, key, 2), ":count rows imported.");
+        assert_eq!(translator.plural_message(FALLBACK, key, 0), ":count rows imported.");
+        assert_eq!(
+            translator.plural_message("vi", key, 1),
+            ":count dòng đã được nhập.",
+            "a language without a plural has its `other` form alone"
+        );
+        assert_eq!(
+            translator.plural_message("vi", "exports.completed.body", 1),
+            ":count row exported."
+        );
     }
 
     #[test]
