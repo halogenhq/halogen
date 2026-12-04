@@ -1,4 +1,7 @@
 //! Halogen: a type-safe admin panel framework for Laravel for Rust.
+//!
+//! Its guide ships with the crate, as Markdown in its `docs/` directory, which starts with
+//! [Installation](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/installation.md).
 
 #![warn(missing_docs)]
 

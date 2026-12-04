@@ -1,4 +1,4 @@
-# Version support policy
+# Version support
 
 - [Supported versions](#supported-versions)
 - [New features](#new-features)
@@ -28,7 +28,7 @@ Before 1.0, only the latest minor release gets bug fixes, as a patch release; up
 
 Before 1.0, only the latest minor release gets security fixes. From 1.0 on, the latest major release gets them, and the one before it for a year after the next major release ships.
 
-Report a vulnerability as [`SECURITY.md`](../SECURITY.md) says. A supported Halogen version may still run on a Rust toolchain or a Laravel for Rust release that no longer gets fixes of its own, so keep those up to date too.
+Report a vulnerability as [`SECURITY.md`](https://github.com/halogenhq/halogen/blob/main/SECURITY.md) says. A supported Halogen version may still run on a Rust toolchain or a Laravel for Rust release that no longer gets fixes of its own, so keep those up to date too.
 
 ## Rust and Laravel for Rust
 
@@ -49,6 +49,6 @@ From 1.0 on, a minor release never removes a name without warning:
 
 - A Rust item that is renamed, such as a builder method, keeps its old name for one minor release, as an alias marked ``#[deprecated(since = "1.1.0", note = "renamed to `new_name`")]``, so the compiler points at every use. The next minor release removes it.
 - A schema key that is renamed is read under its old name too for one minor release, by the server and by the renderer, and the corpus of the version keeps rendering.
-- Each minor release has a section in [`UPGRADE.md`](../UPGRADE.md) that lists what to change, and how likely each change is to affect your application.
+- Each minor release has a section in the [upgrade guide](upgrade.md) that lists what to change, and how likely each change is to affect your application.
 
 Before 1.0, nothing is published, so a rename has no alias: it changes every use in the same change, and a change to the version 1 corpus updates its checksums there too, for review. The upgrade guide starts with the first release.

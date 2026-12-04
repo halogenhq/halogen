@@ -1,0 +1,697 @@
+# Fields
+
+- [Introduction](#introduction)
+- [Available fields](#available-fields)
+- [Options of every field](#options-of-every-field)
+- [Text](#text)
+- [Choices](#choices)
+- [Relationships](#relationships)
+- [Dates and times](#dates-and-times)
+- [Files and rich content](#files-and-rich-content)
+- [Lists and blocks](#lists-and-blocks)
+- [Validation](#validation)
+- [Who sees and changes a field](#who-sees-and-changes-a-field)
+- [Conditions](#conditions)
+- [Derived and transformed values](#derived-and-transformed-values)
+- [Layouts](#layouts)
+
+## Introduction
+
+A resource's `form` lays out the fields of its create and edit pages, and its View page shows them read-only unless the resource has an [infolist](entries.md). Every field takes a typed column, such as `Post::title`, never a string, and accepts only the column types it can edit, so `Toggle::new(Post::title)` doesn't compile, and the error's note names the fields that do fit.
+
+A field contributes its rules to the server's validation and hints to the browser's: the server is the source of truth, and the browser's checks are a convenience. It decodes its input as its column's type, so a value of another type is a field error rather than a write, and the resource writes it through the model's setter, so the model's hooks and events run. A column of a type of your own works with the fields that write any column, such as `Select`, once you implement `halogen::form::FormValue` for it, which decodes its JSON input. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; the panel checks this when it boots.
+
+The same fields build an [action's modal](actions.md#modals-and-input), a [schema page](panel.md#schema-pages) and the [dashboard's filters](panel.md#dashboard-filters), bound to the typed keys of a struct that derives `halogen::Input` rather than to a model's columns.
+
+## Available fields
+
+| Field | Column types | Options of its own |
+|---|---|---|
+| `TextInput` | `String`, a number, `PasswordHash`, or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`, `default`; on a number, `min_value`, `max_value`, `step`, `multiple_of`, `gt`, `gte`, `lt`, `lte`; the [text rules](#validation) |
+| `TextInput::virtual_field("password_confirmation")` | None: the form validates it and never writes it | as `TextInput` on a `String` |
+| `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, the text rules |
+| `Select` | Any column a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `disable_option_when`, `options_from`, `default`, `default_for`, `searchable`; on a list, `multiple`, `min_items`, `max_items`; on a `bool`, `boolean` |
+| `Select::relationship(Post::user_id, User::name)` | A foreign key | `searchable`, `preload`, `modify_query`, `searchable_columns`, `option_label`, `ignore_record` |
+| `Select::belongs_to_many(Post::tags, Tag::name)` | None: a `#[belongs_to_many]` relation | as `Select::relationship` |
+| `CheckboxList` | A list | `options`, `enum_options`, `default`, `columns`, `bulk_toggleable` |
+| `CheckboxList::belongs_to_many(User::categories, Category::name)` | None: a `#[belongs_to_many]` relation | `columns`, `bulk_toggleable` |
+| `Radio` | Any column a form writes, except a list | `options`, `enum_options`, `descriptions`, `inline`, `default`; on a `bool`, `boolean` |
+| `ToggleButtons` | Any column a form writes | `options`, `colors`, `icons`, `grouped`, `default`; on a list, `multiple`; on a `bool`, `boolean` |
+| `Toggle` | `bool` | `on_icon`, `off_icon`, `on_color`, `off_color`, `inline`, `default` |
+| `Checkbox` | `bool` | `accepted`, `declined`, `default` |
+| `DateTimePicker` | `Timestamp`, `civil::Date`, or an `Option` of one | `without_time`, `without_seconds`, `timezone`, `min_date`, `max_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `prefix_icon`, `suffix_icon`, `default` |
+| `DatePicker` | As `DateTimePicker`, which it is without the time | As `DateTimePicker` |
+| `TimePicker` | `civil::Time`, `Option<civil::Time>` | `without_seconds`, `default` |
+| `ColorPicker` | `String`, `Option<String>` | `default` |
+| `Hidden` | Any column a form writes | `default` |
+| `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `accepted_file_types`, `max_size_kb`; on a list, `reorderable` |
+| `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
+| `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `default`, the text rules |
+| `TagsInput` | A list of text, or with `TagsInput::separated(column, ",")` a `String` | `suggestions` |
+| `KeyValue` | `Json<BTreeMap<String, String>>`, or an `Option` of one | `key_label`, `value_label`, `key_placeholder`, `value_placeholder` |
+| `Repeater` | A `Json<Vec<T>>` of a struct that derives `halogen::Input` | `schema`, `item_label`, `add_action_label`, `min_items`, `max_items`, `cloneable`, `collapsible`, `collapsed`, `without_reordering`, `without_adding`, `without_deleting`, `max_items_for_processing` |
+| `Repeater::has_many(Meetup::agenda_items)` | None: a `#[has_many]` relation | as `Repeater`, and `order_column` |
+| `Builder` | A `Json<Vec<E>>` of an enum that derives `halogen::Blocks` | `block`, and the list options of `Repeater` |
+
+A field of your own, whose control is your React, is a [custom field](plugins.md#custom-fields-columns-and-entries). An [entry](entries.md#entries-in-forms) in a form shows a value it doesn't write.
+
+## Options of every field
+
+Every field has `label`, `placeholder`, `helper_text`, which shows below it, `hint` and `hint_icon`, which show beside its label, `hidden_label`, `autofocus`, `default`, and the grid options `column_span(2)`, `column_span_full()` and `column_start(2)`. It has the validation of [Validation](#validation), the access of [Who sees and changes a field](#who-sees-and-changes-a-field), and the [conditions](#conditions). A field's label comes from its column, so `published_at` reads "Published at".
+
+## Text
+
+`TextInput` is a text input, or with `email`, `password`, `tel` or `url` an input of that kind, whose format the server checks too. On a number column it asks for a number, a whole one on an integer column, and its bounds and step are written in the column's number type. On a `PasswordHash` column it is masked and starts blank: a blank password on the edit page keeps the current one, and `revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number options a number column, or the code doesn't compile. The Forge's venues and meetups use most of them:
+
+```rust
+# use app::*;
+use halogen::Icon;
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Venue, VenuePolicy};
+
+#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = "name")]
+impl VenueResource {
+    fn form(form: Form<Venue>) -> Form<Venue> {
+        form.columns(2).components((
+            TextInput::new(Venue::name).required().max_length(255),
+            TextInput::new(Venue::capacity).required().min_value(1).suffix("seats"),
+            // Vietnamese postcodes are six digits.
+            TextInput::new(Venue::postal_code).integer().length(6),
+            // The Forge runs meetups in three countries.
+            TextInput::new(Venue::country_code)
+                .label("Country")
+                .required()
+                .alpha()
+                .length(2)
+                .one_of(["VN", "SG", "TH"]),
+            TextInput::new(Venue::phone).tel().max_length(30),
+            TextInput::new(Venue::website).url().prefix_icon(Icon::Globe).max_length(255),
+        ))
+    }
+
+    fn table(table: Table<Venue>) -> Table<Venue> {
+        table.columns((TextColumn::new(Venue::name).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+`Textarea` is several lines of text, with `rows(3)` and `autosize()`, which grows it as the user types.
+
+## Choices
+
+`Select`, `Radio`, `CheckboxList` and `ToggleButtons` offer options, which the server allows alone: `options` panics at boot if a value doesn't fit the column's type, so a typo fails fast. A column of an enum that derives `halogen::HasLabel` and `halogen::HasOptions` offers each of its variants with `enum_options()`, labelled by its `#[label("..")]` or else its name in sentence case, and written by its serde name:
+
+```rust
+use serde::{Deserialize, Serialize};
+
+/// Where a post is in the editorial workflow, before it's published.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Stage {
+    Pitch,
+    Draft,
+    InReview,
+    #[label("Ready to publish")]
+    Ready,
+}
+# fn main() {}
+```
+
+`Stage::options()` gives the same pairs, for a column's `labels` or a filter's `options`. A meetup's form chooses its kind, level and languages:
+
+```rust
+# use app::*;
+use halogen::form::{CheckboxList, Form, Select, ToggleButtons};
+use halogen::table::{Table, TextColumn};
+use halogen::{Color, HasOptions, Icon};
+
+use crate::models::{Level, Meetup, MeetupKind, MeetupPolicy};
+
+const LANGUAGES: [(&str, &str); 3] = [("vi", "Vietnamese"), ("en", "English"), ("ja", "Japanese")];
+
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+impl MeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            ToggleButtons::new(Meetup::kind)
+                .options(MeetupKind::options())
+                .icons([
+                    (MeetupKind::Talk, Icon::Presentation),
+                    (MeetupKind::Workshop, Icon::Hammer),
+                    (MeetupKind::Social, Icon::Coffee),
+                ])
+                .colors([(MeetupKind::Workshop, Color::Warning), (MeetupKind::Social, Color::Success)])
+                .default(MeetupKind::Talk)
+                .grouped(),
+            // Masterclasses are by invitation: the form shows the level but can't choose it.
+            Select::new(Meetup::level)
+                .options([(Level::Open, "Open to all")])
+                .option_groups([
+                    ("Hands-on", vec![(Level::Beginner, "Beginner"), (Level::Intermediate, "Intermediate")]),
+                    ("Deep dives", vec![(Level::Advanced, "Advanced"), (Level::Masterclass, "Masterclass")]),
+                ])
+                .disable_option_when(|level| level == "masterclass"),
+            Select::new(Meetup::languages)
+                .options(LANGUAGES)
+                .multiple()
+                .searchable()
+                .min_items(1)
+                .max_items(3)
+                .default(["vi"]),
+            CheckboxList::new(Meetup::audiences).enum_options().columns(2).bulk_toggleable(),
+            Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+`Radio::descriptions` explains each option below it, and `inline()` lays them in a row. `Toggle` switches a `bool`, with `on_icon`, `off_icon`, `on_color` and `off_color`, and `Checkbox` checks one, which `accepted()` requires to be checked. `options_from(Post::category_id, subcategories)` loads a select's options from an async function of another field's value, as a post's subcategory follows its category: the page loads them again a moment after that value changes, which drops a choice the new options don't include, and a write may choose only among the options of the value it writes.
+
+## Relationships
+
+`Select::relationship(Post::user_id, User::name)` chooses a related record for a foreign key, labelled by the related model's column, and checks that the chosen record exists. Its options come from the panel's resource of the related model, so the panel needs one: only the records of that resource's `query` scope, and only for a user whose `view_any` it allows, and a write that chooses any other record is a field error. `Select::belongs_to_many(Post::tags, Tag::name)` and `CheckboxList::belongs_to_many` choose several records of a `#[belongs_to_many]` relation, which the save syncs in its transaction.
+
+```rust
+# use app::*;
+use halogen::form::{Form, Operation, Select, TextInput, field};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Category, Post, PostPolicy, Tag, User};
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            // The author is set once, and a new post starts with its writer as the author.
+            Select::relationship(Post::user_id, User::name)
+                .label("Author")
+                .required()
+                .default_for(|user: &User| user.id)
+                .hidden_on(Operation::Edit),
+            TextInput::new(Post::title).required().max_length(255),
+            Select::relationship(Post::category_id, Category::name).label("Category").preload(),
+            Select::belongs_to_many(Post::tags, Tag::name),
+            // Only verified staff review, found by name or email, and editors choose them.
+            Select::relationship(Post::reviewer_id, User::name)
+                .label("Reviewer")
+                .editable_by(PostPolicy::assign_reviewer)
+                .modify_query(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                .searchable_columns([User::name, User::email])
+                .option_label(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
+                .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+A relationship select searches the related records on the server as the user types, by its label column and `searchable_columns`; `preload()` loads few options with the page instead, as a magazine's categories are. `modify_query` narrows both the options and what a write may choose. `option_label` labels each record from the whole record, and `ignore_record()` leaves out the record being edited, as a category can't be its own parent.
+
+## Dates and times
+
+`DateTimePicker` shows an instant in the browser's time zone, or the one `timezone("Asia/Ho_Chi_Minh")` names, and stores it in UTC; on a `civil::Date` column, or as `DatePicker`, it picks a day. `min_date` and `max_date` bound it, and `after`, `after_or_equal`, `before` and `before_or_equal` compare it with another date field, in the browser and on the server. `TimePicker` picks a time of day for a `civil::Time` column.
+
+```rust
+# use app::*;
+use halogen::Icon;
+use halogen::form::{DateTimePicker, Form, Group};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Meetup, MeetupPolicy};
+
+/// Meetups run on Hanoi time, whatever the organiser's browser says.
+const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
+
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+impl MeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((Group::new().columns(2).schema((
+            DateTimePicker::new(Meetup::starts_at)
+                .required()
+                .timezone(TIMEZONE)
+                .without_seconds()
+                .prefix_icon(Icon::Clock),
+            DateTimePicker::new(Meetup::ends_at)
+                .timezone(TIMEZONE)
+                .without_seconds()
+                .after(Meetup::starts_at),
+            DateTimePicker::new(Meetup::registration_closes_at)
+                .timezone(TIMEZONE)
+                .without_seconds()
+                .before_or_equal(Meetup::starts_at)
+                .helper_text("Registration closes by the start."),
+        )),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::starts_at).date_time().sortable(),))
+    }
+}
+# fn main() {}
+```
+
+## Files and rich content
+
+A `FileUpload` uploads each file as the user picks it, to `{panel}/uploads`, which validates it with the field's rules and keeps it on the default disk for a day. The form submits the upload's token, bound to the session, in the file's place, and the save copies the file to the field's disk and directory in its transaction, then deletes the upload and any file the record no longer holds once it commits. A save takes only those tokens, `null`, and the paths the record already holds: another record's path, or a forged token, is a `422`. The edit and View pages preview the files, a private disk's through signed URLs that last 30 minutes. Only the disk named `public` is public unless `visibility(FileVisibility::Public)` says otherwise.
+
+A `RichEditor`'s HTML is sanitized on the server against the toolbar's tags and attributes before it is stored, whatever the browser sends, so a `<script>`, an `onerror` attribute or a `javascript:` link never reaches the database. Its images upload as a `FileUpload`'s files do: the content holds each image's path in `data-id`, the save rejects an ID that is neither an upload of the field nor an image the record already holds, and deletes the images that the content no longer holds.
+
+A `MarkdownEditor` stores the Markdown as written, which may hold raw HTML, and sanitizes only where it renders it: its preview renders it with marked and sanitizes the HTML with DOMPurify. Sanitize it wherever your application renders it too.
+
+```rust
+# use app::*;
+use halogen::form::{Checkbox, FileUpload, Form, RichEditor, RichEditorTool, TextInput, field};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Post, PostPolicy};
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required().max_length(255),
+            // The title is the page's `h1`, and images stay on the private disk.
+            RichEditor::new(Post::content)
+                .disable_toolbar_buttons(&[RichEditorTool::H1])
+                .file_attachments_disk("local")
+                .file_attachments_directory("posts")
+                .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                .file_attachments_max_size_kb(4_096)
+                .column_span_full(),
+            // Covers are licensed: the `local` disk is private, and the previews are signed.
+            FileUpload::new(Post::cover)
+                .image()
+                .disk("local")
+                .directory("covers")
+                .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                .max_size_kb(2_048),
+            Checkbox::new(Post::cover_licensed)
+                .label("Licensed cover")
+                .accepted()
+                .visible_when(field(Post::cover).filled()),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+`toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Italic], &[RichEditorTool::Link]])` sets a toolbar's groups of buttons, and `disable_toolbar_buttons` takes some away from the default toolbar.
+
+## Lists and blocks
+
+A `Repeater` edits a list of items that each fill a form of their own, bound to a `Json<Vec<T>>` column of a struct that derives `halogen::Input`, whose typed keys, such as `Speaker::name`, the item form's fields take. The server validates each item with its form's rules, reading the item's own values in its conditions, and reports an item's errors under its path, such as `speakers.0.name`. `Repeater::has_many(Meetup::agenda_items)` edits a `#[has_many]` relation's records instead, which the save creates, updates and deletes in order, each under the related resource's policy, with `order_column` keeping their order.
+
+```rust
+# use app::*;
+use halogen::form::{Form, Repeater, TextInput, TimePicker, Toggle, field};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{AgendaItem, Meetup, MeetupPolicy, Speaker};
+
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+impl MeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            // Guest speakers have no account; a keynote speaker leaves an email.
+            Repeater::new(Meetup::speakers)
+                .schema(|speaker: Form<Speaker>| {
+                    speaker.columns(2).components((
+                        TextInput::new(Speaker::name).required().max_length(100),
+                        TextInput::new(Speaker::topic).required().max_length(255),
+                        TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
+                        Toggle::new(Speaker::keynote),
+                        TextInput::new(Speaker::email)
+                            .email()
+                            .required_when(field(Speaker::keynote).is_true()),
+                    ))
+                })
+                .item_label(Speaker::name)
+                .add_action_label("Add speaker")
+                .max_items(8)
+                .cloneable()
+                .collapsible(),
+            // The agenda's slots are records of their own, written in order.
+            Repeater::has_many(Meetup::agenda_items)
+                .schema(|slot: Form<AgendaItem>| {
+                    slot.columns(3).components((
+                        TextInput::new(AgendaItem::title).required().max_length(255),
+                        TimePicker::new(AgendaItem::starts_at).required().without_seconds(),
+                        TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
+                    ))
+                })
+                .label("Agenda")
+                .item_label(AgendaItem::title)
+                .order_column(AgendaItem::position)
+                .max_items(12),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+A list of more than 500 items fails with a `413` before any item is validated, whether a save submits it or the edit page loads it; `max_items_for_processing` changes the limit, which is separate from `max_items`, the list's validation.
+
+A `Builder` composes a list from blocks of several kinds, bound to a `Json<Vec<E>>` column of an enum that derives `halogen::Blocks`, with `#[serde(tag = "type", content = "data")]`, each of whose variants holds a struct that derives `halogen::Input`. A newsletter issue is composed from headings, stories and sponsors:
+
+```rust
+# use app::*;
+use halogen::form::{Builder, Form, TextInput, Textarea};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, SponsorBlock, StoryBlock};
+
+#[halogen::resource(model = Issue, policy = IssuePolicy, record_title_attribute = "subject")]
+impl IssueResource {
+    fn form(form: Form<Issue>) -> Form<Issue> {
+        form.components((
+            TextInput::new(Issue::number).required().min_value(1).unique(),
+            TextInput::new(Issue::subject).required().max_length(150),
+            Builder::new(Issue::sections)
+                .block(IssueSection::heading, |heading| {
+                    heading.components((TextInput::new(HeadingBlock::content).hidden_label().required(),))
+                })
+                .block(IssueSection::story, |story| {
+                    story.components((
+                        TextInput::new(StoryBlock::title).required().max_length(150),
+                        Textarea::new(StoryBlock::summary).required().rows(3).max_length(500),
+                        TextInput::new(StoryBlock::url).label("URL").required().url(),
+                    ))
+                })
+                .block(IssueSection::sponsor, |sponsor| {
+                    sponsor.columns(2).components((
+                        TextInput::new(SponsorBlock::name).required().max_length(100),
+                        TextInput::new(SponsorBlock::url).label("URL").required().url(),
+                    ))
+                })
+                .add_action_label("Add a section")
+                .max_items(20)
+                .collapsed(),
+        ))
+    }
+
+    fn table(table: Table<Issue>) -> Table<Issue> {
+        table.columns((TextColumn::new(Issue::subject).searchable(),))
+    }
+}
+# fn main() {}
+```
+
+`TagsInput` edits a list of short texts, with `suggestions`, or with `TagsInput::separated(Meetup::keywords, ",")` a `String` of them. `KeyValue` edits a map, such as a venue's Wi-Fi network and door code, with `key_label`, `value_label` and their placeholders.
+
+## Validation
+
+Validation runs on the server with Laravel for Rust's validator, on the rules that the fields declare:
+
+- `required()`, `required_on(Operation::Create)`, and the [conditional](#conditions) `required_when`.
+- `unique()`, on the model's table and connection, ignoring the record being edited, and `unique_where(|rule| ..)`, which narrows the rows it compares with on laravel-rust's `Unique` builder.
+- On text: `min_length`, `max_length`, `length`, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `ip`, `json`, `hex_color`, `one_of` and `not_one_of`.
+- Rules that read other fields, each taking a typed column: `confirmed()`, which compares `password` with a `password_confirmation` field, `same(User::email)`, `required_if(Post::stage, Stage::Ready)`, `prohibited()`, `prohibited_if`, `prohibited_unless` and `prohibits`.
+- Any other `laravel::validation::Rule` with `rule(Rule::starts_with(["https://"]))`.
+
+`validation_attribute("stream address")` names the field in its messages, and `validation_message(RuleKind::Unique, "..")` replaces one kind of its rules' message. The browser checks `required`, the length limits, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `hex_color`, a number's step and the input types too, and the server checks everything again. A resource's [`rules`](resources.md#rules-that-need-the-user) adds rules that need the acting user or the record. The Forge's top-level categories each need their own name, and its staff type their password twice:
+
+```rust
+# use app::*;
+use halogen::form::{Form, Operation, RuleKind, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Category, CategoryPolicy, User, UserPolicy};
+
+#[halogen::resource(model = Category, policy = CategoryPolicy, record_title_attribute = "name")]
+impl CategoryResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((
+            TextInput::new(Category::name)
+                .required()
+                .max_length(255)
+                .unique_where(|rule| rule.filter(Category::parent_id.is_null()))
+                .validation_message(RuleKind::Unique, "A top-level category already has this :attribute."),
+            TextInput::new(Category::slug)
+                .required()
+                .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+                .not_one_of(["feed", "search", "admin"])
+                .unique(),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((TextColumn::new(Category::name).sortable().searchable(),))
+    }
+}
+
+#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = "name")]
+impl StaffResource {
+    fn form(form: Form<User>) -> Form<User> {
+        form.components((
+            TextInput::new(User::name).required().max_length(255),
+            TextInput::new(User::email).email().required().unique(),
+            TextInput::new(User::password)
+                .password()
+                .revealable()
+                .required_on(Operation::Create)
+                .min_length(8)
+                .confirmed(),
+            TextInput::virtual_field("password_confirmation").label("Confirm password").password(),
+        ))
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table.columns((TextColumn::new(User::name).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+## Who sees and changes a field
+
+| Option | The field |
+|---|---|
+| `hidden_on(Operation::Edit)`, `visible_on(Operation::View)` | Is left out of that page, or of every other: the create, edit or View page. |
+| `disabled()`, `disabled_on(Operation::Edit)` | Shows disabled, everywhere or on that page. |
+| `read_only()` | Shows its value without letting the user change it. |
+| `visible_to(PostPolicy::feature)` | Shows only to the users that the policy method allows. |
+| `editable_by(PostPolicy::publish_posts)` | Shows to everyone, and only the users that the policy method allows may change it; the others see it read-only. |
+
+A field that a page hides, disables or shows read-only submits nothing: the server neither validates nor writes it, whatever the request sends, so an edit keeps the record's value and a create leaves the column to its database default or a hook. `visible_to` and `editable_by` take a `#[policy]` method without a record, which the server calls when it builds the page and again when it validates; for a user whom `visible_to` denies, the pages leave the field and its value out. A `Hidden` field's value comes from the browser like any other input, so a user can change it: check what users may not choose, such as a post's author, with the resource's `rules`.
+
+## Conditions
+
+`visible_when`, `hidden_when`, `required_when` and `disabled_when` take a condition on the form's values, built with `halogen::form::field`: `field(Post::published).is_true()`, `field(Issue::status).eq("scheduled")`, `field(Post::stage).is_in(["in_review", "ready"])` or `field(Post::cover).filled()`, combined with `and`, `or` and `not`. The browser evaluates them as the user edits the form, without a request and without evaluating code, and the server evaluates them again when it validates: a field that a condition hides or disables is neither validated nor written, and reads as `null` in the other conditions. A cycle of conditions fails when the panel boots.
+
+```rust
+# use app::*;
+use halogen::Status;
+use halogen::form::{Callout, Form, Group, Select, TextInput, Toggle, field};
+use halogen::table::{Table, TextColumn};
+use laravel::validation::Rule;
+
+use crate::models::{Meetup, MeetupPolicy, Venue};
+
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+impl MeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.columns(2).components((
+            TextInput::new(Meetup::title).required().max_length(255).column_span_full(),
+            Toggle::new(Meetup::online).inline(false).default(false),
+            // An online meetup has no venue.
+            Select::relationship(Meetup::venue_id, Venue::name)
+                .label("Venue")
+                .preload()
+                .hidden_when(field(Meetup::online).is_true())
+                .prohibited_if(Meetup::online, true),
+            Group::new()
+                .visible_when(field(Meetup::online).is_true())
+                .column_span_full()
+                .schema((
+                    Callout::new("Online meetups are recorded")
+                        .description("Attendees agree to the recording when they join the stream.")
+                        .status(Status::Info),
+                    TextInput::new(Meetup::stream_url)
+                        .label("Stream URL")
+                        .url()
+                        .rule(Rule::starts_with(["https://"]))
+                        .validation_attribute("stream address")
+                        .required(),
+                )),
+            // The RTMP key is written, never sent back to the browser.
+            TextInput::new(Meetup::stream_key)
+                .password()
+                .revealable()
+                .visible_when(field(Meetup::online).is_true().and(field(Meetup::stream_url).filled())),
+            Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
+            // A price only for paid entry.
+            TextInput::new(Meetup::price)
+                .min_value(10_000)
+                .multiple_of(1_000)
+                .suffix("₫")
+                .required_when(field(Meetup::paid).is_true())
+                .disabled_when(field(Meetup::paid).is_true().not())
+                .prohibited_unless(Meetup::paid, true),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+`required_if(Post::stage, Stage::Ready)` is `required_when(field(Post::stage).eq(..))` with the value typed by its column.
+
+## Derived and transformed values
+
+- `derive_from(Category::name, Derive::Slug)` fills a text field from another as the user types, until the user edits it: `Derive::Slug` as a URL slug, `Derive::Copy` as it is, `Derive::Lowercase` in lowercase. The browser derives the value, and the server validates it as any other.
+- `dehydrate_state(|value| ..)` turns the field's JSON value before it is validated and written, as The Forge lowercases a subscriber's email, and `format_state(|value| ..)` turns the record's value before the form shows it.
+- `default_for(|user: &User| user.id)` gives a new record's field a default that depends on the user.
+
+```rust
+# use app::*;
+use halogen::Icon;
+use halogen::form::{Derive, Form, Hidden, TextInput};
+use halogen::json::Value;
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Subscriber, SubscriberPolicy, Tag, TagPolicy};
+
+#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = "name")]
+impl TagResource {
+    fn form(form: Form<Tag>) -> Form<Tag> {
+        form.components((
+            TextInput::new(Tag::name).required().max_length(255).unique(),
+            TextInput::new(Tag::handle)
+                .derive_from(Tag::name, Derive::Lowercase)
+                .prefix("#")
+                .required()
+                .alpha_num()
+                .unique(),
+        ))
+    }
+
+    fn table(table: Table<Tag>) -> Table<Tag> {
+        table.columns((TextColumn::new(Tag::name).sortable().searchable(),))
+    }
+}
+
+#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = "email")]
+impl SubscriberResource {
+    fn form(form: Form<Subscriber>) -> Form<Subscriber> {
+        form.components((
+            // Addresses are stored lowercased, so that a reader can't subscribe twice in two cases.
+            TextInput::new(Subscriber::email)
+                .email()
+                .required()
+                .unique()
+                .suffix_icon(Icon::Mail)
+                .dehydrate_state(|email| match email {
+                    Value::String(email) => Value::String(email.trim().to_lowercase()),
+                    other => other,
+                }),
+            TextInput::new(Subscriber::first_name).required().max_length(100),
+            // Imports write `import`, the website `website`.
+            Hidden::new(Subscriber::source).default("panel"),
+        ))
+    }
+
+    fn table(table: Table<Subscriber>) -> Table<Subscriber> {
+        table.columns((TextColumn::new(Subscriber::email).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+## Layouts
+
+A layout arranges the components it holds and writes nothing itself: its fields are validated and written as the form's.
+
+| Layout | Arranges |
+|---|---|
+| `Form::columns(2)` | The form's own grid. A component spans one column unless `column_span` or `column_span_full` says otherwise. |
+| `Section::new("Publishing")` | Under a heading, with `description`, `collapsible` and `collapsed`, and on a View page `lazy`, which loads its entries once the section shows. |
+| `Grid::new()` | In a grid of `columns(2)`, or of `Breakpoints` that change it with the screen's width. |
+| `Fieldset::new("Address")` | In a bordered group with a legend, or `without_border()`. |
+| `Group::new()` | In a grid without a frame, often to show or hide several components with one condition. |
+| `Callout::new("..")` | A note in the form, with `description`, `status` or `color`, and `icon`. |
+| `Tabs::new().tab(Tab::new("Profile").icon(..).schema(..))` | One tab at a time, kept in the `?tab=` query string, beside the list of tabs with `vertical()`. A tab whose fields fail to save shows how many errors they have. |
+| `Wizard::new().step(Step::new("Compose").description(..).schema(..))` | One step at a time, kept in `?step=`, submitting on the last. |
+
+A `Wizard`'s "Next" sends the step's fields to the form's own `store` or `update` route as a [Precognition](https://laravel.com/docs/precognition) request: the server authorizes it as the save, validates only those fields, and stops before it writes. Precognition requests are throttled to 60 a minute per user. The post form lays out its taxonomy in two columns from `md` up, and its publishing in a section:
+
+```rust
+# use app::*;
+use halogen::form::{Breakpoints, DateTimePicker, Form, Grid, Section, Select, Tab, Tabs, TextInput, Toggle, field};
+use halogen::table::{Table, TextColumn};
+use halogen::{Color, Icon};
+
+use crate::models::{Post, PostPolicy, Stage, Tag};
+
+/// One column on phones, two from `md` up.
+fn two_from_md() -> Breakpoints<u8> {
+    Breakpoints {
+        md: Some(2),
+        ..Breakpoints::default()
+    }
+}
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required().max_length(255).autofocus(),
+            Grid::new().columns(two_from_md()).schema((
+                Select::new(Post::stage).enum_options().default(Stage::Draft),
+                Select::belongs_to_many(Post::tags, Tag::name),
+            )),
+            Section::new("Publishing")
+                .description("When and to whom readers see the post.")
+                .collapsible()
+                .schema((
+                    Toggle::new(Post::published)
+                        .on_icon(Icon::Eye)
+                        .off_icon(Icon::EyeOff)
+                        .on_color(Color::Success)
+                        .editable_by(PostPolicy::publish_posts),
+                    DateTimePicker::new(Post::published_at)
+                        .visible_when(field(Post::published).is_true())
+                        .editable_by(PostPolicy::publish_posts),
+                )),
+            Tabs::new()
+                .tab(Tab::new("Search engines").icon(Icon::Search).schema((
+                    TextInput::new(Post::seo_title).label("SEO title").max_length(255),
+                )))
+                .tab(Tab::new("Syndication").icon(Icon::Globe).schema((
+                    TextInput::new(Post::canonical_url).label("Canonical URL").url().disabled(),
+                ))),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+`form.components((..))` takes a tuple of up to 16 components; call it again to add more, as The Forge's long post form does.

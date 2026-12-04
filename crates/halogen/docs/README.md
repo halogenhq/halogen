@@ -1,0 +1,37 @@
+# Halogen documentation
+
+Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com): you declare resources in Rust with fluent builders bound to your models' typed columns, the builders produce a versioned JSON schema that travels to the browser as Inertia props, and a prebuilt React bundle embedded in the crate renders it.
+
+These pages ship inside the `halogen` crate, so the copy in your Cargo registry always matches the version your application compiles against.
+
+## Getting started
+
+- [Installation](installation.md): add Halogen to an application, install the panel and its policy, and create a first resource.
+- [Resources](resources.md): the `#[halogen::resource]` macro, policies, query scopes, hooks, View pages, relation managers, imports and exports.
+- [Panel configuration](panel.md): branding, navigation, languages, the auth pages, the dashboard and its widgets, schema and custom pages, and notifications.
+
+## Building blocks
+
+- [Fields](fields.md): the form fields, their validation, layouts and conditions.
+- [Columns](columns.md): the table's columns, search, sorting, pagination and tabs.
+- [Filters](filters.md): the table's filters.
+- [Actions](actions.md): record, bulk, page and URL actions, and the built-in ones.
+- [Entries](entries.md): the read-only entries of View pages and forms.
+- [Plugins](plugins.md): plugins, asset modules, custom components and pages, and render hooks.
+
+## Running a panel
+
+- [Security](security.md): what the panel protects by default and what stays your application's job.
+- [Testing](testing.md): feature tests of a panel with `halogen::testing`.
+- [Deployment](deployment.md): what a deploy needs, which is less than you may expect.
+- [Upgrade guide](upgrade.md): the changes to make for each minor version.
+- [Version support](version-support.md): which versions get fixes, and what the schema's version promises.
+
+## The project
+
+- [Contributing](contributing.md): the repository, its checks and its conventions.
+- [Halogen and its alternatives](positioning.md): how Halogen compares with Filament 6 and with the `laravel-rust-admin` crate.
+
+## About the examples
+
+Every example comes from [The Forge](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md), Halogen's reference app: a software magazine whose editors, writers and moderators run its newsroom, events and audience from a panel. Each code sample compiles in CI, as a doctest of The Forge. Lines that start with `# ` are the doctest's setup, which Markdown shows and rustdoc hides: `# use app::*;` gives the sample The Forge's models as `crate::models`, as your own application has them.
