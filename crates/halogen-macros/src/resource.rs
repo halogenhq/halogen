@@ -1115,7 +1115,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         const _: () = {
             use ::halogen::json::{Map, Value};
 
-            trait CreateOutput {
+            // Public, though unnameable outside this block, so that `url`'s public signature may name the
+            // record's key through it.
+            pub trait CreateOutput {
                 type Model;
             }
 
@@ -2863,11 +2865,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         resource_items: quote! {
             /// The URL of one of the resource's pages, as in
             /// `PostResource::url(ResourcePage::Edit(&post.id))`.
-            // The model's key by its own path: `RouteKey` goes through the expansion's private items, which a
-            // public signature can't name.
-            pub fn url(
-                page: ::halogen::ResourcePage<'_, <#model as ::laravel::routing::RouteModel>::Key>,
-            ) -> ::laravel::Result<::std::string::String> {
+            pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
                 page.url::<#user>(&#labels.slug)
             }
         },
