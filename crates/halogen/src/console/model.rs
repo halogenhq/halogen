@@ -31,6 +31,11 @@ pub struct Field {
     pub hidden: bool,
     /// A relationship, such as `#[belongs_to] user: BelongsTo<User>`, rather than a column.
     pub relation: Option<Relation>,
+    /// The last segment of the column's type without its `Option`, such as `Stage` for
+    /// `Option<Stage>`.
+    pub type_name: String,
+    /// The crate's enum that the column's type names, which [`find`] reads from the crate.
+    pub enumeration: Option<Enum>,
 }
 
 /// A relationship field: its attribute, such as `has_many`, the related model, such as `Post` in
@@ -128,6 +133,8 @@ impl Field {
             hidden: is_token || ident == "PasswordHash" || field.attrs.iter().any(is_serde_skip),
             relation: field.attrs.iter().find_map(|attr| relation(attr, ty)),
             name,
+            type_name: ident,
+            enumeration: None,
         })
     }
 }
@@ -155,10 +162,23 @@ impl Declared {
     }
 }
 
-/// The structs, resources and pages of the crate under `base`, by name, found through its module tree.
+/// An enum of the crate whose variants hold nothing, which a column of its type takes one of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Enum {
+    pub name: String,
+    /// The module that imports it, such as `crate::models`.
+    pub module: String,
+    pub variants: Vec<String>,
+    /// Whether it derives `HasOptions`, whose `options()` lists the variants with their labels.
+    pub has_options: bool,
+}
+
+/// The structs, enums, resources and pages of the crate under `base`, by name, found through its
+/// module tree.
 #[derive(Debug, Default)]
 pub struct Crate {
     structs: BTreeMap<String, Declared>,
+    enums: BTreeMap<String, Enum>,
 }
 
 impl Crate {
@@ -172,6 +192,7 @@ impl Crate {
             walk(base, Path::new(root), "crate", &mut modules);
         }
         let mut structs = BTreeMap::new();
+        let mut enums = BTreeMap::new();
         for module in &modules {
             for (name, is_model, arguments) in &module.structs {
                 let path = exported_from(&modules, &module.path, name);
@@ -182,8 +203,14 @@ impl Crate {
                     arguments: arguments.clone(),
                 });
             }
+            for declared in &module.enums {
+                enums.entry(declared.name.clone()).or_insert_with(|| Enum {
+                    module: exported_from(&modules, &module.path, &declared.name),
+                    ..declared.clone()
+                });
+            }
         }
-        Self { structs }
+        Self { structs, enums }
     }
 
     /// Where the crate declares `struct name`, or the resource or page `name`.
@@ -198,6 +225,18 @@ impl Crate {
             .filter(|(_, declared)| declared.is_model)
             .map(|(name, _)| name.clone())
             .collect()
+    }
+
+    /// The enum `name` of the crate, whose variants hold nothing.
+    pub fn find_enum(&self, name: &str) -> Option<&Enum> {
+        self.enums.get(name)
+    }
+
+    /// The resource of the model `name`, whose `#[halogen::resource(model = ..)]` names it.
+    pub fn resource_of(&self, model: &str) -> Option<&Declared> {
+        self.structs
+            .values()
+            .find(|declared| declared.argument("model") == Some(model))
     }
 }
 
@@ -230,7 +269,10 @@ pub fn find(base: &Path, krate: &Crate, name: &str, path: Option<&Path>) -> Resu
         }
     };
     let source = fs::read_to_string(base.join(&file)).map_err(|error| format!("Can't read {file}: {error}"))?;
-    let model = Model::parse(&source, name).map_err(|error| format!("{file}: {error}"))?;
+    let mut model = Model::parse(&source, name).map_err(|error| format!("{file}: {error}"))?;
+    for field in model.fields.iter_mut().filter(|field| field.kind == Kind::Other) {
+        field.enumeration = krate.find_enum(&field.type_name).cloned();
+    }
     Ok(Found {
         model,
         file,
@@ -240,12 +282,13 @@ pub fn find(base: &Path, krate: &Crate, name: &str, path: Option<&Path>) -> Resu
 }
 
 /// A module of the crate: its path, such as `crate::models`, the file that holds it, its structs,
-/// with whether each is a `#[model]`, its resources and pages, with their attribute's paths, and what
-/// it re-exports.
+/// with whether each is a `#[model]`, its resources and pages, with their attribute's paths, its
+/// enums, and what it re-exports.
 struct Module {
     path: String,
     file: String,
     structs: Vec<(String, bool, BTreeMap<String, String>)>,
+    enums: Vec<Enum>,
     exports: Vec<syn::UseTree>,
 }
 
@@ -276,10 +319,12 @@ fn module_items(base: &Path, file: &Path, children: &Path, path: &str, items: &[
         path: path.to_owned(),
         file: file.to_string_lossy().into_owned(),
         structs: Vec::new(),
+        enums: Vec::new(),
         exports: Vec::new(),
     };
     for item in items {
         match item {
+            Item::Enum(item) => module.enums.extend(unit_enum(item, path)),
             Item::Struct(item) => {
                 module
                     .structs
@@ -437,6 +482,37 @@ fn declared_by_attribute(item: &syn::ItemImpl) -> Option<(String, bool, BTreeMap
     Some((name, false, arguments))
 }
 
+/// The enum `item`, declared in the module at `path`, when none of its variants holds a value.
+fn unit_enum(item: &syn::ItemEnum, path: &str) -> Option<Enum> {
+    if item.variants.is_empty()
+        || item
+            .variants
+            .iter()
+            .any(|variant| !matches!(variant.fields, Fields::Unit))
+    {
+        return None;
+    }
+    let has_options = item.attrs.iter().any(|attr| {
+        attr.path().is_ident("derive")
+            && attr
+                .parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated)
+                .is_ok_and(|derives| {
+                    derives.iter().any(|derive| {
+                        derive
+                            .segments
+                            .last()
+                            .is_some_and(|segment| segment.ident == "HasOptions")
+                    })
+                })
+    });
+    Some(Enum {
+        name: item.ident.to_string(),
+        module: path.to_owned(),
+        variants: item.variants.iter().map(|variant| variant.ident.to_string()).collect(),
+        has_options,
+    })
+}
+
 /// `T` in `Option<T>`.
 fn option_inner(ty: &Type) -> Option<&Type> {
     generic_of(ty, "Option")
@@ -501,10 +577,11 @@ fn relation(attr: &Attribute, ty: &Type) -> Option<Relation> {
             Ok(())
         });
     }
+    // `User` in `BelongsTo<User>` and in `BelongsTo<Option<User>>`.
     let related = match ty {
         Type::Path(path) => path.path.segments.last().and_then(|segment| match &segment.arguments {
             PathArguments::AngleBracketed(args) => args.args.iter().find_map(|arg| match arg {
-                GenericArgument::Type(related) => last_ident(related),
+                GenericArgument::Type(related) => last_ident(option_inner(related).unwrap_or(related)),
                 _ => None,
             }),
             _ => None,
@@ -554,6 +631,8 @@ mod tests {
             pub rank: u8,
             #[belongs_to]
             pub team: BelongsTo<Team>,
+            #[belongs_to(foreign_key = "mentor_id")]
+            pub mentor: BelongsTo<Option<User>>,
         }
 
         halogen::columns!(User);
@@ -585,6 +664,14 @@ mod tests {
                 kind: "belongs_to".into(),
                 related: Some("Team".into()),
                 foreign_key: None,
+            })
+        );
+        assert_eq!(
+            field(&user, "mentor").relation,
+            Some(Relation {
+                kind: "belongs_to".into(),
+                related: Some("User".into()),
+                foreign_key: Some("mentor_id".into()),
             })
         );
     }
@@ -651,11 +738,13 @@ mod tests {
                 ),
                 (
                     "src/models/mod.rs",
-                    "mod user;\npub mod shop;\n\npub use user::{User, UserFactory};\n",
+                    "mod user;\npub mod shop;\n\npub use user::{Role, User, UserFactory};\n",
                 ),
                 (
                     "src/models/user.rs",
-                    "#[model]\npub struct User { pub id: i64 }\npub struct UserFactory;\n",
+                    "#[derive(Clone, halogen::HasLabel, halogen::HasOptions)]\npub enum Role { Admin, Viewer }\n\
+                     pub enum Shape { Circle(f64) }\n#[model]\npub struct User { pub id: i64, pub role: Option<Role> }\n\
+                     pub struct UserFactory;\n",
                 ),
                 ("src/models/shop/mod.rs", "mod order;\n\npub use order::*;\n"),
                 (
@@ -717,11 +806,26 @@ mod tests {
             Some("AdminPolicy::view_settings")
         );
 
+        assert!(krate.find_enum("Shape").is_none(), "its variant holds a value");
+        let role = Enum {
+            name: "Role".into(),
+            module: "crate::models".into(),
+            variants: vec!["Admin".into(), "Viewer".into()],
+            has_options: true,
+        };
+        assert_eq!(krate.find_enum("Role"), Some(&role));
+        assert_eq!(
+            krate.resource_of("Order").map(|d| d.module.as_str()),
+            Some("crate::admin::resources")
+        );
+        assert!(krate.resource_of("User").is_none());
+
         let user = find(&project.0, &krate, "User", None).unwrap();
         assert_eq!(
             (user.model.name.as_str(), user.module.as_str()),
             ("User", "crate::models")
         );
+        assert_eq!(user.model.fields[1].enumeration, Some(role));
         let error = find(&project.0, &krate, "Stray", None).unwrap_err();
         assert!(error.contains("Pass its file with --path"), "{error}");
         let stray = find(&project.0, &krate, "Stray", Some(Path::new("src/models/stray.rs"))).unwrap();

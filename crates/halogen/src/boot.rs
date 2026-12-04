@@ -30,7 +30,7 @@ use crate::schema::{self, ActionItem};
 use crate::widgets::WidgetConfiguration;
 
 /// The panel's own paths, which a resource's or a page's routes would collide with.
-const RESERVED_SLUGS: [&str; 8] = [
+pub(crate) const RESERVED_SLUGS: [&str; 8] = [
     "login",
     "logout",
     "uploads",
