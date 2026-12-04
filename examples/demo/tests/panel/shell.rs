@@ -1,11 +1,13 @@
 //! The panel's shell (P23): the theme that the first page paints, the toast of an expired page, the
 //! user menu, the panel's middleware and its Content Security Policy.
 
+use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput};
 use app::admin::resources::{CategoryResource, PostResource};
 use app::models::{Category, Post, Role, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::model::create;
+use laravel::task;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
@@ -321,6 +323,46 @@ async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> la
         .submitted_from("/admin")
         .await
         .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_an_editor_publishes_or_hands_over_meanwhile_is_never_cleared(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let colleague = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let [publishing, handing_over] = [draft(&author, "Pitch one").await?, draft(&author, "Pitch two").await?];
+
+    let (cleared, published, handed_over) = task::join!(
+        app.post("/admin/user-menu/actions/clear-my-drafts")
+            .json(json!({}))
+            .acting_as(&author)
+            .submitted_from("/admin")
+            .into_future(),
+        app.halogen()
+            .call_action::<PostResource, Publish>(publishing.id, PublishInput { published_at: None })
+            .acting_as(&editor)
+            .into_future(),
+        app.halogen()
+            .call_action::<PostResource, ChangeAuthor>(handing_over.id, ChangeAuthorInput { user_id: colleague.id })
+            .acting_as(&editor)
+            .into_future(),
+    );
+    cleared.assert_redirect_to("/admin");
+    // In whichever order the writes land, the clear deletes a post only while it is still the
+    // author's draft: the editor's action then finds no post, or else the post stays with its change.
+    match Post::find(publishing.id).await? {
+        Some(post) => assert!(post.published, "the published post stays published"),
+        None => {
+            published.assert_not_found();
+        }
+    };
+    match Post::find(handing_over.id).await? {
+        Some(post) => assert_eq!(post.user_id, colleague.id, "the handed-over post stays the colleague's"),
+        None => {
+            handed_over.assert_not_found();
+        }
+    };
     Ok(())
 }
 

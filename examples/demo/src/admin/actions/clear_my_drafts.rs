@@ -1,6 +1,7 @@
 use halogen::action::UserMenuAction;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification, Status};
 use laravel::auth::Access;
+use laravel::db;
 
 use crate::models::{Post, PostPolicy, User};
 
@@ -29,15 +30,23 @@ impl UserMenuAction<User> for ClearMyDrafts {
     }
 
     async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        let drafts = Post::query()
-            .filter(Post::user_id.eq(user.id) & Post::published.eq(false))
-            .get()
-            .await?;
-        let count = drafts.len();
-        for draft in drafts {
-            PostPolicy::delete(user, &draft).authorize()?;
-            draft.delete().await?;
-        }
+        // Each draft is locked as it's read, so that one an editor publishes or hands to another
+        // writer meanwhile is read as it is then, or waits for the delete. SQLite locks no rows, but
+        // its transaction fails, and runs again, when another write overtakes it.
+        let count = db::transaction_with_attempts(3, async |_| {
+            let drafts = Post::query()
+                .filter(Post::user_id.eq(user.id) & Post::published.eq(false))
+                .lock_for_update()
+                .get()
+                .await?;
+            let count = drafts.len();
+            for draft in drafts {
+                PostPolicy::delete(user, &draft).authorize()?;
+                draft.delete().await?;
+            }
+            Ok(count)
+        })
+        .await?;
         let message = match count {
             1 => "Deleted 1 draft.".to_owned(),
             count => format!("Deleted {count} drafts."),
