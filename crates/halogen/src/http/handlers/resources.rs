@@ -395,10 +395,10 @@ fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) ->
 /// fails goes back to the previous page with an error toast rather than replacing it with an error
 /// page, so that its form keeps what the user typed: a write that the policy denies, or that a
 /// resource hook halts with a client error such as `laravel::abort_with(409, "..")`, with the error's
-/// message; a missing record, or a server error, which is reported, with the panel's own. A status
-/// that the panel words with [`error_notification`](Panel::error_notification) takes its wording,
-/// and a panel [`without_error_notifications`](Panel::without_error_notifications) renders the
-/// error page. Invalid input stays a `422` with the fields' errors.
+/// message; a missing record, or a server error, which is reported, with Halogen's message or the
+/// panel's wording of the status from [`error_notification`](Panel::error_notification). A panel
+/// [`without_error_notifications`](Panel::without_error_notifications) renders the error page
+/// instead. Invalid input stays a `422` with the fields' errors.
 pub(super) fn respond<U: PanelUser, T>(
     panel: &Panel<U>,
     result: laravel::Result<T>,
@@ -414,11 +414,13 @@ pub(super) fn respond<U: PanelUser, T>(
         Err(error) => error,
     };
     let status = error.status();
-    let Some(toast) = panel.error_notifications.toast(status, || match status {
-        StatusCode::NOT_FOUND => panel.trans("resources.missing", &[]),
-        status if status.is_server_error() => panel.trans("resources.failed", &[]),
-        _ => error.to_string(),
-    }) else {
+    let notifications = &panel.error_notifications;
+    let toast = match status {
+        StatusCode::NOT_FOUND => notifications.toast(status, || panel.trans("resources.missing", &[])),
+        status if status.is_server_error() => notifications.toast(status, || panel.trans("resources.failed", &[])),
+        _ => notifications.message(error.to_string()),
+    };
+    let Some(toast) = toast else {
         return Err(error);
     };
     if status.is_server_error() {

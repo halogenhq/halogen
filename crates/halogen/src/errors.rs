@@ -57,6 +57,13 @@ impl ErrorNotifications {
         };
         Some(toast.status(Status::Danger))
     }
+
+    /// The danger toast of a request that failed with a message of its own for the user, such as a
+    /// policy's denial or `laravel::abort_with(409, "..")`, which no wording of the panel replaces.
+    /// None when the panel has no error notifications.
+    pub(crate) fn message(&self, message: String) -> Option<Notification> {
+        self.enabled.then(|| Notification::new(message).status(Status::Danger))
+    }
 }
 
 impl<U: PanelUser> Panel<U> {
@@ -73,7 +80,8 @@ impl<U: PanelUser> Panel<U> {
     ///
     /// A failed save shows the toast and keeps its form, and so does a request that the server refused
     /// before the panel saw it, such as a body over the limit (`413`), a method the route doesn't take
-    /// (`405`) or a timeout (`503`).
+    /// (`405`) or a timeout (`503`). An error with a message of its own for the user, such as a
+    /// policy's denial or `laravel::abort_with(409, "..")`, keeps it.
     ///
     /// The panel fails to boot when `status` isn't an error, or is `422`, whose fields show their own
     /// errors.
