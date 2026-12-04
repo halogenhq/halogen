@@ -13,6 +13,7 @@ use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem,
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
+use self::actions::ClearMyDrafts;
 use self::navigation::Desk;
 use self::resources::PostResource;
 use crate::models::{DatabaseNotification, PostPolicy, User};
@@ -28,6 +29,10 @@ pub fn panel() -> Panel<User> {
         // The anvil alone, where the sidebar collapsed to its icons has no room for the wordmark.
         .brand_logo_collapsed("/logo-mark.svg")
         .favicon("/favicon.ico")
+        // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
+        .touch_icon("/apple-touch-icon.png")
+        .manifest()
+        .theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))
         // Tailwind's blue-700 and blue-400, which keep 4.5:1 against their foregrounds and the page.
         .colors(
             Colors::new()
@@ -68,8 +73,11 @@ pub fn panel() -> Panel<User> {
         )
         .user_menu_items([MenuItem::new("Style guide")
             .url("https://theforge.example/style-guide")
+            .open_url_in_new_tab()
             .icon(Icon::BookOpen)
             .visible(AdminPolicy::view_style_guide)])
+        // Writers start their pitches over, apart from the links above.
+        .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
         .user_avatar(User::avatar_url)
         .unsaved_changes_alerts()
