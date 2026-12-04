@@ -1,7 +1,7 @@
-# P37: Soft deletes
+# P37: Soft deletes and undo
 
 - **Status:** todo
-- **Effort:** 4 d (+1 d for the v1 audit additions)
+- **Effort:** 4 d (+1 d for the v1 audit additions, +3 d for undoing updates, the maintainer's decision of 2026-12-04)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
 - **Milestone:** M6
@@ -11,9 +11,21 @@
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T37.1 | Opt-in `#[halogen::resource(soft_deletes = Post::deleted_at)]` on `Column<M, Option<Timestamp>>`. Destroy sets the column, and the generated `query` excludes trashed rows unless `TrashedFilter` says with or only. `RestoreAction`, `ForceDeleteAction` and their bulk forms, under `restore`/`force_delete` policies. File upstream ask U6 for model-level soft deletes (none found in `LR`). | `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/table/filters/trashed_filter.rs`, `crates/halogen/src/actions/{restore,force_delete}.rs` | todo |
-| T37.2 | **Restore toasts and undo (NTF-03).** Delete and bulk delete on a soft-deleting resource flash a persistent, announced toast with a typed Restore action (P13 T13.6) under the `restore` policy; `ActionResult::undo::<A>()` makes it the documented pattern for host actions. Undo for other bulk updates (inverse patches) is an open decision. Demo: the Comments queue: delete, then Restore from the toast. | `crates/halogen/src/action/{mod,result}.rs`, `crates/halogen/src/actions/restore.rs` | todo |
+| T37.2 | **Restore toasts and undo (NTF-03).** Delete and bulk delete on a soft-deleting resource flash a persistent, announced toast with a typed Restore action (P13 T13.6) under the `restore` policy; `ActionResult::undo::<A>()` makes it the documented pattern for host actions. T37.3 undoes updates (D40). Demo: the Comments queue: delete, then Restore from the toast. | `crates/halogen/src/action/{mod,result}.rs`, `crates/halogen/src/actions/restore.rs` | todo |
+| T37.3 | **Undo for updates (NTF-03, D40).** See the notes below. | `crates/halogen/src/action/undo.rs` (new), `crates/halogen/src/action/definition.rs`, `crates/halogen/src/http/handlers/undo.rs` (new), `crates/halogen/src/routes.rs`, `packages/react/src/lib/undo.ts` (new), `packages/react/src/lib/toast.ts` | todo |
+
+**T37.3 notes**
+- **Opt-in:** `ActionDefinition::undoable()` on an action that updates records, alone or in bulk. The built-in delete actions are undoable on a soft-deleting resource (T37.2) and skip their confirmation modal there, as React-Admin's undoable delete does (`RA/docs/Edit.md:416`).
+- **Optimistic:** the rows change or leave the list at once through an Inertia optimistic visit (D33), rolled back when the request fails.
+- **The inverse patch** is built on the server from the run's write events (D25): per record, the previous values of the columns that changed, and the record's version after the write (D24). It is kept on the server, under an ID that the toast's Undo action carries, until the toast closes or it expires.
+- **Undo:** `POST {panel}/{resource}/undo/{id}` authorizes `update` again for each record, then, in one transaction, writes each record's previous values where its version still matches. It leaves the others and reports them in its toast ("2 comments changed since and were kept"). The undo dispatches `RecordUpdated`, so P53's activity log records it, and P35's live region announces the result.
+- **What it covers:** the write events record projected columns only, so `undoable()` states that the action changes nothing else; the docs say so.
+- **Demo:** Comments: a bulk Approve undone from its toast; a moderator's undo after an editor changed one of the comments keeps the editor's change.
 
 **Acceptance:** on the demo's comments, moderators delete, editors restore and admins force-delete, each under its policy; trashed comments are absent by default.
 
 **Acceptance of the v1 audit additions**
 - Restore from a delete toast brings the comment back, and a moderator without `restore` sees no Restore (E2E).
+- Undoing a bulk Approve of ten comments restores their status, and a comment edited in between keeps the edit and is reported (feature test).
+- Another user's undo ID, or an expired one, is a `404` and changes nothing (feature test).
+- Approve, then Undo: the rows change at once and change back (E2E).

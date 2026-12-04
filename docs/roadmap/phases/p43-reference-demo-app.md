@@ -353,7 +353,7 @@ Every row names one place and why it belongs there. T43.8 copies this map into `
 | Bell, list, mark read, unread count | The shell, for every staff member | |
 | `Panel::password_reset()` | Staff log in | `InviteStaff` sends the reset link as the invitation. |
 | `Panel::email_verification().required()` | Staff log in | Replaces `view_panel`'s verified check; the seeded invitee is unverified. |
-| `Panel::profile()` with an extended form and a password change | Staff: `bio`, `locale` | The `avatar` waits on file uploads on schema pages (roadmap Backlog). |
+| `Panel::profile()` with an extended form and a password change | Staff: `bio`, `locale` | The `avatar` waits on file uploads on schema pages (P30 T30.4). |
 
 ### Planned phases
 
@@ -367,15 +367,16 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P17 import and export | Posts: streamed CSV export, and a CSV import of syndicated posts that sets `canonical_url`. Subscribers: CSV import (upsert by email, `source = import`) and queued XLSX export. |
 | P18 plugins | A Redirects plugin: a `Redirect` resource for the old URLs of posts whose slug changed, a page, an Administration item and a render hook. |
 | P19 docs | Examples come from the demo, and the coverage map links each feature to its docs page. |
-| P20 eject | The asset module's components are the registry's test bed. |
 | P26 inline editing | `SelectColumn` on Comment `status`, `ToggleColumn` on Post `featured`, `CheckboxColumn` on Post `comments_enabled`, `TextInputColumn` on Post `reading_time`; `reorderable(Category::position)`, on a column P26 adds, orders the website's menu; a fee summary on the posts table for admins. |
 | P36 hardening | The demo panel passes `assert_panel_boots()`, runs under the strict CSP, and its E2E runs in CI. |
-| P37 soft deletes | Comments: moderators delete, editors restore, admins force-delete. |
+| P37 soft deletes and undo | Comments: moderators delete, editors restore, admins force-delete; a bulk Approve undone from its toast. |
 | P38 realtime | The Comments list goes live; presence and the "someone else saved" banner on the post form; the benchmark on subscribers at 10k and 1M rows. |
 | P39 durable work | Issue `Send` as a queued action over the subscribers; `UnsubscribeSelected` queued; the subscribers import as a workflow. |
-| P40 search and counts | Full-text search on posts; `Count::Capped` on subscribers. |
+| P40 search and counts | Full-text search on posts, on SQLite too; `count_limit(10_000)` on subscribers. |
 | P41 operability | `halogen:doctor` on the demo's schema; snapshots per role (`posts.admin.json`, `posts.contributor.json`); smoke tests per resource. |
 | P42 SPA UX | Drafts on the post form, never the staff password; key bindings on `Publish` and `Approve`; the column manager on posts. |
+| P49 saved views | Comments: a moderator's private "My spam sweep"; Posts: "This week's tutorials", which an editor shares with the newsroom. |
+| P53 activity log | The Post View's Activity: the writer's edits, the reviewer chosen, the editor's Publish; the panel's Activity page for admins, filtered from a staff member's View; replaces `AuditEntry` in `src/listeners.rs`. |
 
 ### Test helpers
 
@@ -405,6 +406,7 @@ These have no honest place in the domain. Each is decided:
 - **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them (below).
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
 - **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and README.
+- **Tenant billing hooks:** `Panel::tenant_billing_provider`, `requires_tenant_subscription` and the resource argument of the same name (P16 T16.8, D44). The Forge and The Anvil belong to one publisher, which doesn't bill itself. Crate tests with a provider fixture, and the docs.
 
 ## Migration of what exists
 
@@ -492,7 +494,7 @@ Wave 1 is T43.1. Wave 2 is T43.2–T43.6, one lane each. Wave 3 is T43.7 ‖ T43
 | T43.7 | **E2E on the seed.** Every scenario of the table above, with no SQL file, each passing alone and all in one run on one seed; axe on the new pages. | `examples/demo/e2e/**` | done |
 | T43.8 | **Docs and the coverage map.** `examples/demo/README.md`: the domain, the logins, the layout of `src/admin` and `tests`, and the coverage map, copied from this spec and updated with what the lanes changed. The root README's demo paragraph; a pointer from `docs/getting-started.md` to the demo; the testing-halogen skill's test layout and E2E list. | `examples/demo/README.md`, `README.md` (Contributing), `docs/getting-started.md`, `.agents/skills/testing-halogen/SKILL.md` | done |
 | T43.9 | **Demo corrections from the v1 audit (UX-09–UX-12, PF-13).** Every foreign key and every filter or sort column indexed in the migrations, with indexes named in the coverage map; the Calendar as a month grid of posts and meetups with typed props and links; Halogen's formatter in NextMeetup, the chart axes and the Calendar; the Redirects render hook moved to where it helps; one collapsibility rule for the navigation groups. | `examples/demo/database/migrations/**`, `examples/demo/src/admin/{mod.rs,pages/calendar.rs,widgets/next_meetup.rs}`, `examples/demo/public/build/halogen/**`, `examples/demo/README.md` | todo |
-| T43.10 | **Coverage at the gate.** After the last feature phase, every feature in the coverage map has its place, each "Not placed" row says why, and the seed serves every E2E scenario on all three databases. | `examples/demo/README.md`, `examples/demo/e2e/**`, `examples/demo/database/seeders/**` | todo |
+| T43.10 | **Coverage at the gate.** After the last feature phase, every feature in the coverage map has its place, each "Not placed" row says why, and the seed serves every E2E scenario on every supported database. | `examples/demo/README.md`, `examples/demo/e2e/**`, `examples/demo/database/seeders/**` | todo |
 
 ## Acceptance
 

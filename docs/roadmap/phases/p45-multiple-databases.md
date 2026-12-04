@@ -1,31 +1,31 @@
 # P45: Multiple databases
 
 - **Status:** todo
-- **Effort:** about 9 d (estimate)
+- **Effort:** about 9 d (estimate) (+1 d for MariaDB, +1 d for accent-insensitive search, the maintainer's decisions of 2026-12-04)
 - **Source:** `docs/research/v1-audit-2026-12-04.md` (section 6.2, DB-01–DB-05, DB-07)
 
 - **Milestone:** M5
 - **Depends on:** P43 (the demo and its seed), P36 (CI), P22 (the write guard)
 - **Priority:** must-v1
-- **Goal:** Postgres, MySQL and SQLite are first-class production targets. Today CI runs two aggregate tests outside Postgres, the demo compiles only `database-postgres`, and the three engines disagree on search case, locking and sort order. Halogen writes no raw SQL, so the work is semantics and proof, not ports.
+- **Goal:** Postgres, MySQL, MariaDB and SQLite are first-class production targets (D16). Today CI runs two aggregate tests outside Postgres, the demo compiles only `database-postgres`, and the three engines disagree on search case, locking and sort order. Halogen writes no raw SQL, so the work is semantics and proof, not ports.
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T45.1 | **The demo on every engine (DB-02, DB-07).** Cargo features for the three drivers, `.env` presets and one documented command per engine; the E2E config takes the database; a committed test environment (or relative assertions) so tests no longer depend on the developer's `APP_URL`. Demo: the README's coverage map gains a "Runs on" line. | `examples/demo/Cargo.toml`, `examples/demo/.env.example`, `examples/demo/e2e/playwright.config.ts`, `examples/demo/README.md`, `examples/demo/tests/support/**` | todo |
+| T45.1 | **The demo on every engine (DB-02, DB-07).** Cargo features for the drivers, `.env` presets and one documented command per engine, MariaDB included; the E2E config takes the database; a committed test environment (or relative assertions) so tests no longer depend on the developer's `APP_URL`. Demo: the README's coverage map gains a "Runs on" line. | `examples/demo/Cargo.toml`, `examples/demo/.env.example`, `examples/demo/e2e/playwright.config.ts`, `examples/demo/README.md`, `examples/demo/tests/support/**` | todo |
 | T45.2 | **The CI matrix (DB-01).** See the notes below. | `.github/workflows/tests.yml`, `examples/demo/tests/**` (driver-neutral fixtures and counters) | todo |
-| T45.3 | **One search semantics (DB-03).** Case-insensitive Unicode search on every engine, with accent sensitivity configurable (`Table::search_accents(..)`, the default an open decision), compiled per driver: `lower()` with Unicode folding on SQLite (an upstream ask for a registered Unicode lower if laravel-rust can't provide one), a collation on MySQL, `ilike` on Postgres. Vietnamese fixtures in the matrix. Demo: the Posts and Subscribers searches for Vietnamese titles and names. | `crates/halogen-macros/src/resource.rs` (search conditions), `crates/halogen/src/table/search.rs` | todo |
+| T45.3 | **One search semantics (DB-03, D41).** Case- and accent-insensitive Unicode search on every engine by default, with `without_search_folding()` on a column for exact matching, compiled per driver: `unaccent` with `ilike` on Postgres (the extension created by a migration the docs show), an accent- and case-insensitive collation on MySQL and MariaDB, and a Unicode folding of case and accents on SQLite (U23, under D38). Vietnamese fixtures in the matrix. Demo: the Posts and Subscribers searches for Vietnamese titles and names, typed with or without accents; the Redirects plugin's old links, searched exactly. | `crates/halogen-macros/src/resource.rs` (search conditions), `crates/halogen/src/table/search.rs` | todo |
 | T45.4 | **A portable write guard (DB-04).** SQLite drops `FOR UPDATE`, which the version check and action re-checks rely on. Guard the write itself: `update .. where key = ? and lock_version = ?` and check the rows affected, falling back to the conflict path; or begin write transactions `IMMEDIATE` on SQLite through an upstream transaction option. A concurrent-save test runs on every engine. Demo: the post form's conflict dialog on SQLite. | `crates/halogen-macros/src/resource.rs` (`find_locked`, the update), `examples/demo/tests/posts/conflicts.rs` | todo |
-| T45.5 | **Ordering (DB-05).** Explicit NULLS LAST or FIRST (emulated on MySQL with `col IS NULL`), a typed `Column::sort_nulls(..)`, and a per-column or per-panel sort collation; an upstream ask for a public NULLS ordering. Demo: Posts by Published at (drafts have none) and by Title. | `crates/halogen-macros/src/resource.rs` (`sorted`), `crates/halogen/src/table/column.rs` | todo |
+| T45.5 | **Ordering (DB-05, D41).** NULLs last in both directions by default, emulated on MySQL and MariaDB with `col IS NULL`, and a typed `Column::sort_nulls(Nulls::First)` per column; a per-column or per-panel sort collation; upstream ask U22 for a public NULLS ordering. Demo: Posts by Published at (drafts have none) and by Title. | `crates/halogen-macros/src/resource.rs` (`sorted`), `crates/halogen/src/table/column.rs` | todo |
 
 **T45.2 notes**
-- **Matrix:** the whole `cargo test -p halogen-demo` and an E2E smoke on Postgres (the supported floor and latest), MySQL 8.0 and 8.4, and SQLite; MariaDB only if the maintainer decides to support it. Versions are checked against the vendors' support policies when the task starts.
+- **Matrix:** the whole `cargo test -p halogen-demo` and an E2E smoke on Postgres (the supported floor and latest), MySQL 8.0 and 8.4, MariaDB and SQLite. MariaDB is supported since the maintainer's decision of 2026-12-04 (D16). Versions, MariaDB's long-term releases included, are checked against the vendors' support policies when the task starts.
 - **Driver-neutral fixtures:** a test that needs a failing write uses a policy or hook that refuses, not a plpgsql trigger (`tests/posts/form.rs:809`).
 - **Query counters** match each driver's SQL (`tests/pages/dashboard.rs:55-63,158`, `tests/posts/crud.rs:612-642`, `tests/staff/list.rs:128`).
 - **SQLite in parallel:** each test gets its own database file or in-memory database at boot; if the lock comes from the framework's `refresh_database`, an upstream ask first.
 - **Feature tests that need one engine** say so explicitly and are few.
 
 **Acceptance**
-- CI runs the full demo suite and the E2E smoke on Postgres, MySQL and SQLite, and a failure on any engine fails the build.
-- "phở" finds "PHỞ" on all three engines (feature test).
+- CI runs the full demo suite and the E2E smoke on Postgres, MySQL, MariaDB and SQLite, and a failure on any engine fails the build.
+- "phở" finds "PHỞ", and "pho" finds "Phở", on every engine; a `without_search_folding()` column matches only the exact text (feature test).
 - Two concurrent saves of one post on SQLite end in one save and one conflict dialog, never a 500 (feature test).
-- Posts sorted by Published at put drafts in the same place on every engine.
+- Posts sorted by Published at put drafts last, ascending and descending, on every engine.

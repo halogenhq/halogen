@@ -32,6 +32,6 @@
 
 **Acceptance of the v1 audit additions**
 - The posts list's chart is absent from a post's edit props, and its chunk isn't loaded there (feature test, E2E).
-- A weekly trend returns the same buckets on Postgres, MySQL and SQLite.
+- A weekly trend returns the same buckets on Postgres, MySQL, MariaDB and SQLite.
 - PostsByCategory runs one query (query listener).
 - Approving from the dashboard widget is authorized as the row action is.
