@@ -212,7 +212,7 @@ use crate::models::{Role, User, UserPolicy};
     model_label = "staff member",
     plural_model_label = "staff",
     navigation_icon = Icon::Users,
-    record_title_attribute = "name"
+    record_title_attribute = User::name
 )]
 impl StaffResource {
     fn form(form: Form<User>) -> Form<User> {

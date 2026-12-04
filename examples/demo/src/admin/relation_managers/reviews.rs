@@ -11,7 +11,7 @@ use crate::models::{Post, User};
 #[halogen::relation_manager(
     relationship = User::reviewed_posts,
     foreign_key = Post::reviewer_id,
-    record_title_attribute = "title",
+    record_title_attribute = Post::title,
     label = "Reviews",
     icon = Icon::ClipboardCheck
 )]

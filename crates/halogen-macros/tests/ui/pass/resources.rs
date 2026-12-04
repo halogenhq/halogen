@@ -80,7 +80,7 @@ impl UserResource {
     plural_model_label = "articles",
     navigation_label = "Writing",
     navigation_icon = Icon::Newspaper,
-    record_title_attribute = "title",
+    record_title_attribute = Post::title,
 )]
 impl ArticleResource {
     fn form(form: Form<Post>) -> Form<Post> {

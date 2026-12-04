@@ -27,7 +27,7 @@ use halogen::{Color, HasOptions, Icon};
 
 use crate::models::{Post, PostPolicy, Stage, Tag, User, Visibility};
 
-#[halogen::resource(model = Post, policy = PostPolicy, view = true, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, view = true, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required().max_length(255),))
@@ -127,7 +127,7 @@ use halogen::Icon;
 
 use crate::models::{EDITIONS, Subscriber, SubscriberPolicy};
 
-#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, view = true, record_title_attribute = "email")]
+#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, view = true, record_title_attribute = Subscriber::email)]
 impl SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {
         form.components((TextInput::new(Subscriber::email).email().required().unique(),))
@@ -178,7 +178,7 @@ use halogen::Icon;
 
 use crate::models::{Meetup, Venue, VenuePolicy};
 
-#[halogen::resource(model = Venue, policy = VenuePolicy, view = true, record_title_attribute = "name")]
+#[halogen::resource(model = Venue, policy = VenuePolicy, view = true, record_title_attribute = Venue::name)]
 impl VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.components((TextInput::new(Venue::name).required(),))
@@ -242,7 +242,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Comment, Post, PostPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, view = true, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, view = true, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required().max_length(255),))
@@ -285,7 +285,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((

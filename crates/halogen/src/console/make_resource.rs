@@ -427,7 +427,7 @@ mod tests {
         let resource = project.read("src/admin/resources/tags.rs");
         assert!(
             resource
-                .contains("#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = \"name\")]")
+                .contains("#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name)]")
         );
         assert!(resource.contains("use crate::policies::TagPolicy;"));
         assert!(resource.contains("Select::relationship(Tag::user_id, User::name)"));
@@ -513,7 +513,7 @@ mod tests {
 
         make(&project.0, "Tag", &options).unwrap();
         assert!(project.read("src/admin/resources/tags.rs").contains(
-            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = \"user_id\", view = true)]"
+            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::user_id, view = true)]"
         ));
         assert!(
             project

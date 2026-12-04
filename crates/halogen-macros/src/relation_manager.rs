@@ -77,12 +77,9 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         (None, None, None, None);
     let (mut without_projection, mut without_version_check) = (false, false);
     let (mut icon, mut database_transactions) = (None, None);
-    let mut strings: [(&str, Option<LitStr>); 4] = [
-        ("label", None),
-        ("model_label", None),
-        ("plural_model_label", None),
-        ("record_title_attribute", None),
-    ];
+    let mut strings: [(&str, Option<LitStr>); 3] =
+        [("label", None), ("model_label", None), ("plural_model_label", None)];
+    let mut record_title_attribute: Option<Expr> = None;
     let parser = syn::meta::parser(|meta: ParseNestedMeta| {
         let set = |slot: &mut Option<Path>, meta: &ParseNestedMeta| -> syn::Result<()> {
             if slot.is_some() {
@@ -113,6 +110,13 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
                 ));
             }
             icon = Some(value);
+            return Ok(());
+        }
+        if meta.path.is_ident("record_title_attribute") {
+            if record_title_attribute.is_some() {
+                return Err(meta.error("duplicate argument"));
+            }
+            record_title_attribute = Some(meta.value()?.parse()?);
             return Ok(());
         }
         if meta.path.is_ident("database_transactions") {
@@ -189,7 +193,10 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
     }
 
     let uses = uses(block);
-    let [label, model_label, plural_model_label, record_title_attribute] = strings.map(|(_, value)| value);
+    let [label, model_label, plural_model_label] = strings.map(|(_, value)| value);
+    let record_title_attribute = record_title_attribute
+        .map(|column| crate::args::title_column(column, &model))
+        .transpose()?;
     for (span, name) in [
         (uses.associate, "AssociateAction"),
         (uses.dissociate, "DissociateAction"),
@@ -209,7 +216,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
             return Err(syn::Error::new(
                 span,
                 format!(
-                    "`{name}` searches the records to link by their title: add `record_title_attribute = \"title\"`"
+                    "`{name}` searches the records to link by their title: add `record_title_attribute = {model_ident}::title`"
                 ),
             ));
         }
@@ -432,7 +439,10 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         quote!(#attach #associate)
     };
     let title = &args.record_title_attribute;
-    let title_option = match title {
+    let title = title
+        .as_ref()
+        .map(|title| quote_spanned!(title.span()=> ::laravel::model::Column::name(&ResourceModel::#title)));
+    let title_option = match &title {
         Some(title) => quote!(::core::option::Option::Some(#title)),
         None => quote!(::core::option::Option::None),
     };

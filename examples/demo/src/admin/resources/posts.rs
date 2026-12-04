@@ -36,7 +36,7 @@ use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, 
     navigation_icon = Icon::Newspaper,
     navigation_group = Desk::Newsroom,
     navigation_sort = 1,
-    record_title_attribute = "title"
+    record_title_attribute = Post::title
 )]
 impl PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them. The

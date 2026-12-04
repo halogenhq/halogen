@@ -217,7 +217,7 @@ use laravel::auth::Access;
 
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
-#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = "author_name")]
+#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = Comment::author_name)]
 impl CommentResource {
     fn form(form: Form<Comment>) -> Form<Comment> {
         form.components((TextInput::new(Comment::author_name).required(),))
@@ -313,7 +313,7 @@ fn open_original() -> UrlAction<Post> {
         .open_url_in_new_tab()
 }
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required().max_length(255),))

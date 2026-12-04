@@ -75,7 +75,7 @@ use crate::models::{Category, CategoryPolicy};
     navigation_icon = Icon::Folder,
     navigation_group = Desk::Newsroom,
     navigation_sort = 3,
-    record_title_attribute = "name"
+    record_title_attribute = Category::name
 )]
 impl CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
@@ -131,7 +131,7 @@ The macro's arguments:
 | `navigation_group` | None. The sidebar group the resource is in, a value of the panel's type of groups, such as `Desk::Newsroom`, which `halogen::HasLabel` names (see [Navigation](panel.md#navigation)). |
 | `navigation_sort` | None. The resource's place in its group, lowest first; the items without one follow, in the panel's order. |
 | `navigation` | `true`. `navigation = false` leaves the resource out of the sidebar, and its pages stay reachable. |
-| `record_title_attribute` | None. The column that names a record in titles, messages and searches, such as `name`. |
+| `record_title_attribute` | None. The model's column that names a record in titles, messages and searches, such as `Post::title`. |
 | `view` | `false`. `view = true` authorizes the View page with the policy's `view` method rather than `update`. |
 | `version` | `updated_at`. An integer column that versions the records, as `version = Post::lock_version` (see [Stale saves](#stale-saves)). |
 | `database_transactions` | The panel's [`database_transactions()`](#transactions-and-write-events). `true` or `false` overrides it for this resource. |
@@ -193,7 +193,7 @@ use crate::models::{User, UserPolicy};
     navigation_label = "Staff",
     navigation_icon = Icon::Users,
     navigation_group = Desk::Administration,
-    record_title_attribute = "name"
+    record_title_attribute = User::name
 )]
 impl StaffResource {
     fn form(form: Form<User>) -> Form<User> {
@@ -217,7 +217,7 @@ use halogen::{Badge, Color};
 
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
 
-#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = "author_name")]
+#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = Comment::author_name)]
 impl CommentResource {
     async fn navigation_badge(_user: &User) -> laravel::Result<Option<Badge>> {
         let pending = Comment::query()
@@ -252,7 +252,7 @@ use laravel::db::Builder;
 
 use crate::models::{Post, PostPolicy, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them.
     pub fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
@@ -291,7 +291,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -329,7 +329,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     /// A writer holds at most 20 drafts.
     async fn before_create(user: &User) -> laravel::Result<()> {
@@ -435,7 +435,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy, Tag};
 
-#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = "name", icon = Icon::Tags)]
+#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name, icon = Icon::Tags)]
 impl TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -460,7 +460,7 @@ impl TagsRelationManager {
     }
 }
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required().max_length(255),))
@@ -500,7 +500,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, Post, PostPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((

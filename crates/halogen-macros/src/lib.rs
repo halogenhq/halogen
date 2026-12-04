@@ -134,7 +134,8 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// - `user`: the panel's user model, `crate::models::User` by default.
 /// - `slug`, `model_label`, `plural_model_label` and `navigation_label`: they are derived from the
 ///   model's name (`posts`, "post", "posts", "Posts") unless given.
-/// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`.
+/// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`, the model's column
+///   that names a record, such as `Post::title`.
 /// - `navigation_group`, a value of the panel's type of groups such as `Desk::Newsroom`, which
 ///   `halogen::HasLabel` names, `navigation_sort`, and `navigation = false`.
 /// - `without_projection`: sends the pages whole records, as the model serializes them.
@@ -269,7 +270,7 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// a relation manager: the table of an owner record's related records under its edit and View pages.
 ///
 /// ```ignore
-/// #[halogen::relation_manager(relationship = User::posts, record_title_attribute = "title")]
+/// #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title)]
 /// impl PostsRelationManager {
 ///     fn form(form: Form<Post>) -> Form<Post> {
 ///         form.components((TextInput::new(Post::title).required(),))
@@ -314,7 +315,8 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// - `user`: the panel's user model, `crate::models::User` by default.
 /// - `label` and `icon`: the tab's, which default to the relation's name in title case and none.
 /// - `model_label` and `plural_model_label`, derived from the related model's name unless given.
-/// - `record_title_attribute`, which `AttachAction` and `AssociateAction` search their records by.
+/// - `record_title_attribute`, the related model's column, such as `Post::title`, which `AttachAction`
+///   and `AssociateAction` search their records by.
 /// - `foreign_key = Post::user_id`: the related model's column that holds the owner's key.
 /// - `without_projection`, `database_transactions`, `version` and `without_version_check`, as a
 ///   resource's.

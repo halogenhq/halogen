@@ -75,7 +75,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Venue, VenuePolicy};
 
-#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = Venue::name)]
 impl VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.columns(2).components((
@@ -138,7 +138,7 @@ use crate::models::{Level, Meetup, MeetupKind, MeetupPolicy};
 
 const LANGUAGES: [(&str, &str); 3] = [("vi", "Vietnamese"), ("en", "English"), ("ja", "Japanese")];
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
@@ -194,7 +194,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, Post, PostPolicy, Tag, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -242,7 +242,7 @@ use crate::models::{Meetup, MeetupPolicy};
 /// Meetups run on Hanoi time, whatever the organiser's browser says.
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((Group::new().columns(2).schema((
@@ -287,7 +287,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -334,7 +334,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{AgendaItem, Meetup, MeetupPolicy, Speaker};
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
@@ -390,7 +390,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, SponsorBlock, StoryBlock};
 
-#[halogen::resource(model = Issue, policy = IssuePolicy, record_title_attribute = "subject")]
+#[halogen::resource(model = Issue, policy = IssuePolicy, record_title_attribute = Issue::subject)]
 impl IssueResource {
     fn form(form: Form<Issue>) -> Form<Issue> {
         form.components((
@@ -447,7 +447,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, CategoryPolicy, User, UserPolicy};
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, record_title_attribute = Category::name)]
 impl CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -469,7 +469,7 @@ impl CategoryResource {
     }
 }
 
-#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = "name")]
+#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = User::name)]
 impl StaffResource {
     fn form(form: Form<User>) -> Form<User> {
         form.components((
@@ -517,7 +517,7 @@ use laravel::validation::Rule;
 
 use crate::models::{Meetup, MeetupPolicy, Venue};
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.columns(2).components((
@@ -582,7 +582,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Subscriber, SubscriberPolicy, Tag, TagPolicy};
 
-#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name)]
 impl TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -601,7 +601,7 @@ impl TagResource {
     }
 }
 
-#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = "email")]
+#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = Subscriber::email)]
 impl SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {
         form.components((
@@ -661,7 +661,7 @@ fn two_from_md() -> Breakpoints<u8> {
     }
 }
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((

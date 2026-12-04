@@ -252,7 +252,7 @@ mod tests {
         let manager = project.read("src/admin/relation_managers/posts.rs");
         assert!(
             manager.contains(
-                "#[halogen::relation_manager(relationship = User::posts, record_title_attribute = \"title\")]"
+                "#[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title)]"
             ),
             "{manager}"
         );
@@ -294,8 +294,9 @@ mod tests {
 
         let manager = project.read("src/admin/relation_managers/tags.rs");
         assert!(
-            manager
-                .contains("#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = \"name\")]")
+            manager.contains(
+                "#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name)]"
+            )
         );
         assert!(manager.contains("actions.add::<CreateAction>().add::<AttachAction>()"));
         assert!(manager.contains("actions.add::<EditAction>().add::<DetachAction>()"));

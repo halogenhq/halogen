@@ -620,7 +620,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             ::core::option::Option::None
         }),
     };
-    let record_title_attribute = option(&args.record_title_attribute);
+    let record_title_attribute = match &args.record_title_attribute {
+        Some(title) => {
+            let name = column_name(title);
+            quote_spanned!(title.span()=> ::core::option::Option::Some(::std::string::String::from(#name)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
 
     // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
     // struct that isn't a `#[model]` fails the first check. The model is then named `ResourceModel`
@@ -4671,14 +4677,8 @@ impl Projection {
         let mut index = Vec::new();
         let mut edit = Vec::new();
         if let Some(title) = &args.record_title_attribute {
-            let ident = attribute(title).ok_or_else(|| {
-                syn::Error::new_spanned(
-                    title,
-                    "`record_title_attribute` names an attribute of the model, such as `\"title\"`",
-                )
-            })?;
-            RowField::push(&mut index, ident.clone(), quote!(#title));
-            RowField::push(&mut edit, ident, quote!(#title));
+            RowField::push(&mut index, title.clone(), column_name(title));
+            RowField::push(&mut edit, title.clone(), column_name(title));
         }
         for column in shown_columns {
             RowField::push(&mut index, column.clone(), column_name(column));
@@ -4888,25 +4888,7 @@ fn row(name: &Ident, doc: &str, fields: &[RowField], states: bool) -> (TokenStre
 }
 
 fn column_name(column: &Ident) -> TokenStream {
-    quote!(::laravel::model::Column::name(&ResourceModel::#column))
-}
-
-/// The field that holds the attribute `name`, such as `created_at`, or `r#type` for a keyword. None
-/// when no field can have that name.
-fn attribute(name: &LitStr) -> Option<Ident> {
-    let value = name.value();
-    let mut ident = syn::parse_str::<Ident>(&value)
-        .or_else(|_| syn::parse_str::<Ident>(&format!("r#{value}")))
-        .ok()?;
-    ident.set_span(name.span());
-    Some(ident)
-}
-
-fn option(value: &Option<LitStr>) -> TokenStream {
-    match value {
-        Some(value) => quote!(::core::option::Option::Some(::std::string::String::from(#value))),
-        None => quote!(::core::option::Option::None),
-    }
+    quote_spanned!(column.span()=> ::laravel::model::Column::name(&ResourceModel::#column))
 }
 
 #[cfg(test)]

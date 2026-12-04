@@ -6,7 +6,7 @@ use crate::models::{Category, Post, Stage, Tag, User};
 
 /// A writer's work, under their staff record, whose modal files and tags a post. A post created here
 /// is theirs. Pages go by previous and next only: the staff list already counts the posts.
-#[halogen::relation_manager(relationship = User::posts, record_title_attribute = "title", icon = Icon::Newspaper)]
+#[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title, icon = Icon::Newspaper)]
 impl PostsRelationManager {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((

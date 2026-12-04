@@ -53,7 +53,7 @@ use halogen::{Color, HasOptions};
 
 use crate::models::{Category, Post, PostPolicy, Stage, User};
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required().max_length(255),))
@@ -101,7 +101,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Post, PostPolicy, User, UserPolicy};
 
-#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = "name")]
+#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = User::name)]
 impl StaffResource {
     fn form(form: Form<User>) -> Form<User> {
         form.components((TextInput::new(User::name).required(),))
@@ -141,7 +141,7 @@ use halogen::{Color, Icon};
 
 use crate::models::{Meetup, MeetupPolicy, Venue, VenuePolicy};
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = "title")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, record_title_attribute = Meetup::title)]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((TextInput::new(Meetup::title).required(),))
@@ -163,7 +163,7 @@ impl MeetupResource {
     }
 }
 
-#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Venue, policy = VenuePolicy, record_title_attribute = Venue::name)]
 impl VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.components((TextInput::new(Venue::name).required(),))
@@ -240,7 +240,7 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Subscriber, SubscriberPolicy};
 
-#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = "email")]
+#[halogen::resource(model = Subscriber, policy = SubscriberPolicy, record_title_attribute = Subscriber::email)]
 impl SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {
         form.components((TextInput::new(Subscriber::email).email().required().unique(),))
@@ -282,7 +282,7 @@ use halogen::Icon;
 
 use crate::models::{Comment, CommentPolicy, CommentStatus};
 
-#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = "author_name")]
+#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = Comment::author_name)]
 impl CommentResource {
     fn form(form: Form<Comment>) -> Form<Comment> {
         form.components((TextInput::new(Comment::author_name).required(),))

@@ -1,7 +1,7 @@
 use proc_macro2::{Span, TokenStream};
 use syn::meta::ParseNestedMeta;
 use syn::parse::Parser;
-use syn::{Expr, ExprLit, Lit, LitBool, LitInt, LitStr, Path};
+use syn::{Expr, ExprLit, Ident, Lit, LitBool, LitInt, LitStr, Path};
 
 /// The arguments of `#[halogen::resource(..)]`.
 pub struct Args {
@@ -22,7 +22,8 @@ pub struct Args {
     pub navigation_sort: Option<LitInt>,
     /// Whether the sidebar has an item for the resource.
     pub navigation: bool,
-    pub record_title_attribute: Option<LitStr>,
+    /// The model's column that titles a record, `title` in `record_title_attribute = Post::title`.
+    pub record_title_attribute: Option<Ident>,
     /// Sends the pages whole records rather than the attributes they show.
     pub without_projection: bool,
     /// The policy has a `view` method, which authorizes the View page. Without it, `update` does.
@@ -41,14 +42,14 @@ const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPo
 impl Args {
     pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut model, mut policy, mut user, mut version) = (None, None, None, None);
+        let mut record_title_attribute: Option<Expr> = None;
         let (mut without_projection, mut without_version_check) = (false, false);
         let (mut navigation_icon, mut navigation_group, mut navigation_sort) = (None, None, None);
-        let mut strings: [(&str, Option<LitStr>); 5] = [
+        let mut strings: [(&str, Option<LitStr>); 4] = [
             ("slug", None),
             ("model_label", None),
             ("plural_model_label", None),
             ("navigation_label", None),
-            ("record_title_attribute", None),
         ];
         let mut bools: [(&str, Option<LitBool>); 3] =
             [("view", None), ("database_transactions", None), ("navigation", None)];
@@ -106,6 +107,13 @@ impl Args {
             if meta.path.is_ident("version") {
                 return set(&mut version, &meta);
             }
+            if meta.path.is_ident("record_title_attribute") {
+                if record_title_attribute.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                record_title_attribute = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
             for (name, flag) in [
                 ("without_projection", &mut without_projection),
                 ("without_version_check", &mut without_version_check),
@@ -160,16 +168,14 @@ impl Args {
         }
 
         let missing = |name: &str| syn::Error::new(Span::call_site(), format!("missing `{name}`: {USAGE}"));
-        let [
-            slug,
-            model_label,
-            plural_model_label,
-            navigation_label,
-            record_title_attribute,
-        ] = strings.map(|(_, value)| value);
+        let [slug, model_label, plural_model_label, navigation_label] = strings.map(|(_, value)| value);
         let [view, database_transactions, navigation] = bools.map(|(_, value)| value.map(|value| value.value));
+        let model: Path = model.ok_or_else(|| missing("model"))?;
+        let record_title_attribute = record_title_attribute
+            .map(|column| title_column(column, &model))
+            .transpose()?;
         Ok(Self {
-            model: model.ok_or_else(|| missing("model"))?,
+            model,
             policy: Some(policy.ok_or_else(|| missing("policy"))?),
             user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
             slug,
@@ -187,6 +193,27 @@ impl Args {
             version,
             without_version_check,
         })
+    }
+}
+
+/// The column of `model` that `record_title_attribute` names, `title` in `Post::title`, which the
+/// expansion reads as `ResourceModel::title`, so that a misspelt column doesn't compile.
+pub fn title_column(column: Expr, model: &Path) -> syn::Result<Ident> {
+    let model = &model.segments.last().expect("a path has a segment").ident;
+    let error = |column: &dyn quote::ToTokens| {
+        syn::Error::new_spanned(
+            column,
+            format!(
+                "`record_title_attribute` takes a column of `{model}`, such as `record_title_attribute = {model}::title`"
+            ),
+        )
+    };
+    let Expr::Path(path) = &column else {
+        return Err(error(&column));
+    };
+    match &path.path.segments.iter().collect::<Vec<_>>()[..] {
+        [.., owner, column] if owner.ident == *model => Ok(column.ident.clone()),
+        _ => Err(error(&column)),
     }
 }
 

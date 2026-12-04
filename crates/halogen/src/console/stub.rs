@@ -55,7 +55,7 @@ impl Resource<'_> {
 
         let mut args = format!("model = {model}, policy = {policy}");
         if let Some(title) = self.record_title_attribute.or_else(|| self.model.title_column()) {
-            args += &format!(", record_title_attribute = \"{title}\"");
+            args += &format!(", record_title_attribute = {model}::{title}");
         }
         if self.view {
             args += ", view = true";
@@ -112,7 +112,7 @@ impl RelationManager<'_> {
 
         let mut args = format!("relationship = {}::{}", self.owner, self.relation);
         if let Some(title) = title {
-            args += &format!(", record_title_attribute = \"{title}\"");
+            args += &format!(", record_title_attribute = {related}::{title}");
         }
         out += &format!("#[halogen::relation_manager({args})]\n");
         out += &format!("impl {} {{\n", Self::name(self.relation));
@@ -474,7 +474,7 @@ use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn}
 
 use crate::models::{Tag, TagPolicy, User};
 
-#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = "name")]
+#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name)]
 impl TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
@@ -656,7 +656,7 @@ impl TagResource {
             view: true,
         };
         assert!(resource.render().contains(
-            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = \"code\", view = true)]"
+            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::code, view = true)]"
         ));
         assert!(
             policy("Tag", true)
