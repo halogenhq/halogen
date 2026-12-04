@@ -47,8 +47,9 @@ pub enum ExportFormat {
     /// A CSV file in UTF-8, with a byte order mark for Excel.
     #[default]
     Csv,
-    /// An Excel workbook, whose cells hold text and numbers, never formulas. A workbook is a zip
-    /// archive, which can't be sent as it is written, so an XLSX export is always queued.
+    /// An Excel workbook, whose cells hold text and numbers, never formulas, and whose rows go on over
+    /// more sheets beyond what one holds. A workbook is a zip archive, which can't be sent as it is
+    /// written, so an XLSX export is always queued.
     Xlsx,
 }
 
