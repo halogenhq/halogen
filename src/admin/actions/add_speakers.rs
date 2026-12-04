@@ -1,5 +1,5 @@
 use halogen::form::{Form, Repeater, TextInput};
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Icon, Input};
 use laravel::auth::Access;
 use laravel::db::Json;
 use serde::{Deserialize, Serialize};
@@ -57,10 +57,7 @@ impl Action<MeetupResource> for AddSpeakers {
 
     async fn handle(meetup: &mut Meetup, _user: &User, input: AddSpeakersInput) -> laravel::Result<ActionResult> {
         add(meetup, &input.speakers).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Speakers added.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Speakers added."))
     }
 }
 

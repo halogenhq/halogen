@@ -1,4 +1,4 @@
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon};
 use laravel::auth::Access;
 
 use crate::admin::resources::CommentResource;
@@ -28,10 +28,7 @@ impl Action<CommentResource> for MarkAsSpam {
 
     async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         comment.update().status(CommentStatus::Spam).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Comment marked as spam.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Comment marked as spam."))
     }
 }
 

@@ -1,6 +1,6 @@
 use halogen::action::{PageAction, PageActions};
 use halogen::form::{Form, Repeater, Section, Select, TextInput, Textarea, Toggle};
-use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input};
 use laravel::auth::Access;
 use laravel::cache;
 use laravel::db::Json;
@@ -81,7 +81,7 @@ impl SettingsPage {
             .comments_enabled_by_default(settings.comments_enabled_by_default)
             .structured_data(settings.structured_data)
             .await?;
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 
@@ -111,10 +111,7 @@ impl PageAction<SettingsPage> for PurgeCache {
 
     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
         cache::increment_or_add(PAGE_CACHE_GENERATION, 1, 365.days()).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("The website's cache was purged.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("The website's cache was purged."))
     }
 }
 
@@ -150,10 +147,7 @@ impl PageAction<SettingsPage> for SendTestEmail {
             .subject(format!("A test email from {}", setting.site_name))
             .text("The publication's mail settings work.");
         mail::to(&input.to).send(message).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new(format!("Test email sent to {}.", input.to)).status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(format!("Test email sent to {}.", input.to)))
     }
 }
 
@@ -248,12 +242,10 @@ impl PageAction<SettingsPage> for InviteStaff {
                 ));
             mail::to(&staff).queue(message).await?;
         }
-        Ok(ActionResult {
-            notification: Some(
-                Notification::new(format!("{} invited.", invitation_count(invitees.len()))).status(Status::Success),
-            ),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(format!(
+            "{} invited.",
+            invitation_count(invitees.len())
+        )))
     }
 }
 
