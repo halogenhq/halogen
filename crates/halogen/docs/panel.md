@@ -1,0 +1,399 @@
+# Panel configuration
+
+- [Introduction](#introduction)
+- [The Forge's panel](#the-forges-panel)
+- [Branding and theme](#branding-and-theme)
+- [Navigation](#navigation)
+- [Languages](#languages)
+- [Authentication pages](#authentication-pages)
+- [Requests and writes](#requests-and-writes)
+- [The dashboard](#the-dashboard)
+- [Widgets](#widgets)
+- [Schema pages](#schema-pages)
+- [Database notifications](#database-notifications)
+- [Reference](#reference)
+
+## Introduction
+
+A panel is a Laravel for Rust service provider that mounts its pages, its login page and its assets at `/admin`, under its own middleware stack: cookies, the session, CSRF protection and Inertia. `Panel::new` takes the access rule, a policy method without a record, which runs on every request of a logged-in user, so a user who loses access is out on their next click. Register the panel in `src/app.rs` with `providers.add(admin::panel())`, which `halogen:install` writes, and never in your `web` routes.
+
+`Panel<User>` is typed by the user model, which logs in through your application's session guard, by the model's login field and password. `halogen::any_user` lets every logged-in user in, for development only.
+
+## The Forge's panel
+
+```rust
+# use app::*;
+use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ThemeColor};
+use laravel::http::middleware::CacheHeaders;
+
+use crate::admin::{dashboard, pages, plugins, profile, resources};
+use crate::models::{DatabaseNotification, User};
+use crate::policies::AdminPolicy;
+
+/// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .brand_name("The Forge")
+        .brand_logo("/logo.svg")
+        .dark_mode_brand_logo("/logo-dark.svg")
+        .brand_logo_height("2rem")
+        .favicon("/favicon.ico")
+        .colors(
+            Colors::new()
+                .primary(ThemeColor::new("oklch(0.488 0.243 264.376)").dark("oklch(0.707 0.165 254.624)"))
+                .primary_foreground(ThemeColor::new("oklch(0.985 0 0)").dark("oklch(0.205 0 0)")),
+        )
+        .theme_stylesheet("/css/admin.css")
+        .password_reset()
+        .email_verification()
+        .database_transactions()
+        .navigation_groups([
+            NavigationGroup::new("Newsroom").icon(Icon::Newspaper),
+            NavigationGroup::new("Events").icon(Icon::CalendarDays),
+            NavigationGroup::new("Audience").icon(Icon::Mail).collapsible(),
+            NavigationGroup::new("Administration").icon(Icon::Settings).collapsible(),
+        ])
+        .navigation_item(
+            NavigationItem::new("Analytics")
+                .url("https://analytics.theforge.example")
+                .icon(Icon::ChartLine)
+                .group("Administration")
+                .visible(AdminPolicy::view_analytics),
+        )
+        .user_menu_items([MenuItem::new("Style guide")
+            .url("https://theforge.example/style-guide")
+            .icon(Icon::BookOpen)
+            .visible(AdminPolicy::view_style_guide)])
+        .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
+        .user_avatar(User::avatar_url)
+        .unsaved_changes_alerts()
+        .database_notifications::<DatabaseNotification>()
+        .middleware(CacheHeaders::new().private().no_cache())
+        .auth_middleware(CacheHeaders::new().private().no_store())
+        .locale_using(|request, user: Option<&User>| match user {
+            Some(user) => Some(user.locale.clone()),
+            None => {
+                let language = request.header("accept-language")?.split([',', ';']).next()?;
+                Some(language.trim().to_owned())
+            }
+        })
+        .dashboard::<dashboard::AdminDashboard>()
+        .resource(resources::PostResource::new())
+        .resource(resources::CommentResource::new())
+        .resource(resources::CategoryResource::new())
+        .page::<pages::SettingsPage>()
+        .custom_page::<pages::CalendarPage>()
+        .profile::<profile::ProfilePage>()
+        .asset_module("/build/halogen-extensions.js")
+        .plugin(plugins::Redirects)
+}
+# fn main() {}
+```
+
+It also adds the Vietnamese messages from `resources/lang/halogen/vi.json` with `.translations("vi", include_str!(..))` (see [Languages](#languages)). The sections below take its options in turn, and [the reference](#reference) lists them all.
+
+## Branding and theme
+
+`brand_name` names the panel in the sidebar and the page titles, "Admin" by default. `brand_logo` shows a logo instead, on the login page too, `dark_mode_brand_logo` another one in dark mode, and `brand_logo_height` their height, `1.5rem` by default; the brand name stays the logo's text alternative. `favicon` sets the icon of the panel's tabs.
+
+`colors` replaces the primary color and the color of the text on it, in light and dark mode; a string is the same color in both. `theme_stylesheet("/css/admin.css")` adds a stylesheet after Halogen's, which can override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or `--sidebar`. A color refuses `;`, `{`, `}`, `<` and `>`, which would break out of its declaration.
+
+The user menu switches between the light, dark and system themes. The choice is kept in an `appearance` cookie, which the panel reads to render each page in its theme from the start, with no script in `<head>`.
+
+## Navigation
+
+The sidebar lists the dashboard, then each resource and page in the panel's order, in the groups that their `navigation_group` names. `navigation_groups` orders the groups and gives them an icon, and `collapsible()` lets users fold one. A resource's or page's `navigation_sort` places it in its group, lowest first, and `navigation = false` leaves it out, its pages staying.
+
+`navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort` and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `user_menu_items` adds links to the user menu, above its theme choice and logout, each with its own `visible`. `user_name` names the logged-in user in the user menu, instead of the model's `name`, and `user_avatar` shows an image's URL instead of their initials. A resource's [navigation badge](resources.md#labels-urls-and-navigation) loads after the page.
+
+## Languages
+
+The panel speaks English unless you add a locale's messages. `translations("vi", include_str!(..))` adds them, or rewords some of Halogen's English: the file is a JSON object over the keys of Halogen's `en` catalog, [`resources/lang/en.json`](../resources/lang/en.json), such as `{ "resources.created": "Đã tạo." }`. A key it leaves out keeps its English message, and a misspelt key fails at boot. A plural message has a form per CLDR category (`key.one`, `key.other`, …), and `layout.direction` sets `<html dir>`.
+
+`locale("vi")` shows the whole panel in a locale whose messages you added, `en` by default. `locale_using(|request, user| ..)` picks each request's locale, such as from the user's settings or the `Accept-Language` header; a locale without messages, or `None`, falls back to `locale`, and `vi-VN` takes `vi`'s messages. The Forge is a Hanoi newsroom: each staff member's language, or else the browser's.
+
+Labels that you set, such as a field's `label` or a resource's `model_label`, are yours to translate.
+
+## Authentication pages
+
+The panel has its own login page at `{panel}/login`, which logs a user in when the access rule lets them in, and otherwise shows the message of a wrong password, so that it doesn't tell who has an account. Failed attempts are throttled. `without_login()` sends guests to your application's own login page instead, the handler marked `#[laravel::auth::page(login)]`.
+
+- `password_reset()` adds a "Forgot password?" link to the login page: `{panel}/forgot-password` emails a link to `{panel}/reset-password/{token}`, laravel-rust's `ResetPasswordEmail`, which the queue sends, so a worker must run. Every request gets the same answer. A link works once, for 60 minutes, and a reset logs the user out of their other sessions.
+- `email_verification()` keeps users who haven't verified their email address on `{panel}/verify-email`, which offers to send them a new link, until they have. The user model derives `MustVerifyEmail`, and the link opens your application's page marked `#[laravel::auth::page(verify_email)]`, which brings the user back to the panel.
+- `profile::<ProfilePage>()` adds a [schema page](#schema-pages) that leads the user menu and edits the user's own record. Below its form, the page offers to change the password, which asks for the current one and logs the user out of their other sessions. `laravel make:halogen-page Profile --profile` writes one.
+
+## Requests and writes
+
+- `database_transactions()` runs each write of the panel, with its hooks, relationship syncs and write events' listeners, in a database transaction (see [Resources](resources.md#transactions-and-write-events)).
+- `unsaved_changes_alerts()` asks before leaving a create or edit form whose changes aren't saved, by a link or by closing or reloading the tab.
+- `middleware(..)` adds middleware to every panel route, after Halogen's own, and `auth_middleware(..)` to the routes of logged-in users only, as The Forge's pages are never stored for a logged-in user.
+- `content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))` adds sources to the panel's strict Content Security Policy (see [Security](security.md#content-security-policy)).
+- `without_history_encryption()` keeps the pages unencrypted in the browser's history, for a panel served over plain HTTP (see [Security](security.md#history-encryption)).
+- `path("/backoffice")` mounts the panel somewhere other than `/admin`.
+
+## The dashboard
+
+The dashboard is the panel's home page: widgets in a grid, which may read filters of their own. It implements `Dashboard`, and the panel adds it with `.dashboard::<AdminDashboard>()`.
+
+The filters are a struct that derives `halogen::Input`, as an action's input is:
+
+```rust
+use laravel::time::civil;
+use serde::{Deserialize, Serialize};
+
+/// The days that the dashboard's charts count, from the query string, as `filters[from]=2026-11-01`.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct DashboardFilters {
+    /// The first day: 29 days before the last, unless set.
+    pub from: Option<civil::Date>,
+    /// The last day: today, unless set.
+    pub to: Option<civil::Date>,
+}
+# fn main() {}
+```
+
+The dashboard lays out a form of them, and lists its widgets:
+
+```rust
+# use app::*;
+use std::time::Duration;
+
+use halogen::Dashboard;
+use halogen::form::{DatePicker, Form, Grid};
+use halogen::widgets::Widgets;
+use laravel::time::ToSpan;
+
+use crate::admin::dashboard::DashboardFilters;
+use crate::admin::widgets::{AudienceOverview, NewSubscribers, PendingComments, WriterFees};
+use crate::models::{PostPolicy, SubscriberPolicy, User};
+
+pub struct AdminDashboard;
+
+impl Dashboard for AdminDashboard {
+    type User = User;
+    type Filters = DashboardFilters;
+
+    fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
+        form.components((Grid::new().columns(2).schema((
+            DatePicker::new(DashboardFilters::from).label("From"),
+            DatePicker::new(DashboardFilters::to).label("To").after_or_equal(DashboardFilters::from),
+        )),))
+    }
+
+    fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
+        widgets
+            // The morning's figures show with the page, rather than right after it.
+            .add_with::<AudienceOverview>(|widget| widget.eager().column_span_full())
+            .add_with::<WriterFees>(|widget| widget.can_view(PostPolicy::view_fee))
+            // Counting the subscribers by day is expensive, and changes slowly.
+            .add_with::<NewSubscribers>(|widget| {
+                widget.can_view(SubscriberPolicy::view_any).cache(10.minutes(), 1.hour())
+            })
+            // New comments arrive while the moderators work through the queue.
+            .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)))
+    }
+}
+# fn main() {}
+```
+
+The widgets are The Forge's own, each of whose `Widget::Filters` is the dashboard's `DashboardFilters`, so that it reads the days they name.
+
+### Dashboard filters
+
+The filters' form is a schema page's form of the `Filters` struct, which derives `halogen::Input`: the query string carries its values as `filters[from]`, and every request validates them with the fields' rules, which fill in their defaults, before any widget reads them. A request whose filters are invalid shows their errors, and its widgets read the defaults. A dashboard without filters has `type Filters = ()`.
+
+## Widgets
+
+A widget is a type that implements `Widget`, whose `content` computes what it shows from a `Context`: the user, the dashboard's filters, and on a resource's page, its table's query or its record's key. `laravel make:halogen-widget PostsOverview` writes one, a stats overview by default, or with `--chart`, or `--table --resource PostResource`.
+
+| Content | Shows |
+|---|---|
+| `StatsOverviewWidget::new([..])` | Figures side by side: each `Stat`, with a `description`, a `description_icon`, a `color`, a `chart` of a trend, and `money("VND")`. `Stat::count::<Post>()`, `sum`, `avg`, `min` and `max` compute one, over the model's query or `.query(..)`. |
+| `ChartWidget::line()`, `bar()`, `area()`, `pie()`, `doughnut()` | A chart of `labels` and `dataset`s, or of a `trend`, which `Trend::count(query, Post::created_at).per(Interval::Day).last(30)` computes. |
+| `TableWidget::<CommentResource>::new()` | A resource's table, under its own query string, with `filter`, `default_sort` and `per_page`, authorized by the resource's `view_any`. |
+| A struct that implements `CustomWidget` | A component of the host's asset module, which receives the struct as typed props (see [Plugins](plugins.md#custom-fields-columns-and-entries)). |
+
+```rust
+# use app::*;
+use halogen::Color;
+use halogen::widgets::{ChartWidget, Context, Interval, Stat, StatsOverviewWidget, Trend, Widget};
+use laravel::time::today;
+
+use crate::models::{Post, Subscriber, User};
+
+/// What the magazine owes its writers for the posts published this month.
+pub struct WriterFees;
+
+impl Widget for WriterFees {
+    type User = User;
+    type Filters = ();
+    type Content = StatsOverviewWidget;
+
+    const HEADING: Option<&'static str> = Some("Writer fees this month");
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+        let month = today().first_of_month().at(0, 0, 0, 0).in_tz("UTC")?.timestamp();
+        let published = || Post::query().filter(Post::published.eq(true)).filter(Post::published_at.ge(month));
+        Ok(StatsOverviewWidget::new([
+            Stat::sum(Post::fee).query(published()).label("Fees").await?.money("VND").color(Color::Warning),
+            Stat::max(Post::fee).query(published()).label("Highest fee").await?.money("VND"),
+        ]))
+    }
+}
+
+/// The readers who subscribed each day of the last 30.
+pub struct NewSubscribers;
+
+impl Widget for NewSubscribers {
+    type User = User;
+    type Filters = ();
+    type Content = ChartWidget;
+
+    const HEADING: Option<&'static str> = Some("New subscribers");
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
+        let days = Trend::count(Subscriber::query(), Subscriber::created_at)
+            .per(Interval::Day)
+            .last(30)
+            .await?;
+        Ok(ChartWidget::line().trend("Subscribers", &days))
+    }
+}
+# fn main() {}
+```
+
+A page authorizes each widget for the user before it computes anything, and loads each widget's data as a prop of its own right after the page, so that a slow widget holds up none of the others, and one that fails shows its failure while the rest of the page renders. The options that `add_with` sets:
+
+| Option | Does |
+|---|---|
+| `can_view(PostPolicy::view_fee)` | Shows the widget only to the users whom the policy method allows: anyone else neither sees it nor receives its data, and its content never runs for them. |
+| `eager()` | Sends its data with the page, rather than right after it. |
+| `poll(Duration::from_secs(30))` | Reloads its data every interval while the page is open. |
+| `cache(10.minutes(), 1.hour())` | Caches its data: fresh for the first span, and until the second still shown while it is computed again in the background. The cache key holds the widget, the filters, the table query or record, and the user. |
+| `column_span(2)`, `column_span_full()` | The grid columns it spans. |
+
+A resource lists widgets above and below its list and its record's pages with `header_widgets` and `footer_widgets`, as The Forge's posts list shows the posts published each week.
+
+## Schema pages
+
+A schema page is a page of the panel besides the resources', laid out in Rust, such as the publication's settings. `#[halogen::page]` turns an `impl` block with a `components` function into one, and the panel adds it with `.page::<SettingsPage>()`:
+
+```rust
+# use app::*;
+use halogen::form::{Form, Section, TextInput, Textarea, Toggle};
+use halogen::{ActionResult, Icon, Input};
+use serde::{Deserialize, Serialize};
+
+use crate::models::{Setting, User};
+use crate::policies::AdminPolicy;
+
+/// What the Settings page edits of the publication's settings.
+#[derive(Input, Serialize, Deserialize)]
+pub struct Settings {
+    pub site_name: String,
+    pub tagline: Option<String>,
+    pub contact_email: String,
+    pub comments_enabled_by_default: bool,
+    pub structured_data: Option<String>,
+}
+
+#[halogen::page(
+    policy = AdminPolicy::view_settings,
+    navigation_icon = Icon::Settings,
+    navigation_group = "Administration"
+)]
+impl SettingsPage {
+    fn components(form: Form<Settings>) -> Form<Settings> {
+        form.components((
+            Section::new("Publication").schema((
+                TextInput::new(Settings::site_name).required().max_length(100),
+                TextInput::new(Settings::tagline).max_length(255),
+                TextInput::new(Settings::contact_email).email().required(),
+                Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
+            )),
+            Section::new("Search engines").schema((Textarea::new(Settings::structured_data)
+                .label("Structured data")
+                .json()
+                .rows(6),)),
+        ))
+    }
+
+    async fn mount(_user: &User) -> laravel::Result<Settings> {
+        let setting = Setting::current().await?;
+        Ok(Settings {
+            site_name: setting.site_name,
+            tagline: setting.tagline,
+            contact_email: setting.contact_email,
+            comments_enabled_by_default: setting.comments_enabled_by_default,
+            structured_data: setting.structured_data,
+        })
+    }
+
+    async fn submit(user: &User, settings: Settings) -> laravel::Result<ActionResult> {
+        if !AdminPolicy::update_settings(user) {
+            return Err(laravel::abort_with(403, "Only editors change the settings."));
+        }
+        Setting::current()
+            .await?
+            .update()
+            .site_name(settings.site_name)
+            .tagline(settings.tagline)
+            .contact_email(settings.contact_email)
+            .comments_enabled_by_default(settings.comments_enabled_by_default)
+            .structured_data(settings.structured_data)
+            .await?;
+        Ok(ActionResult::default())
+    }
+}
+# fn main() {}
+```
+
+The page is at `{panel}/{slug}`, `settings` here, and has a sidebar item for the users whom its policy method allows; anyone else gets a `403`. `components` lays out its form, typed by its data's struct. `mount(user)`, optional and possibly `async`, gives the data the form starts from, or else the fields' defaults. `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules validated, after the values of the fields that the user may not change are taken from `mount`, and returns the toast, "Saved." unless set, and the page it leads to; without it, the page shows its form read-only. `header_actions` lists its [page actions](actions.md#page-actions). The macro takes `policy` (required), `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort` and `navigation = false`. `laravel make:halogen-page Settings` writes one.
+
+A page that a form can't express, such as The Forge's calendar of the month's posts and meetups, is a [custom page](plugins.md#custom-pages) of your own React.
+
+## Database notifications
+
+`database_notifications::<DatabaseNotification>()` gives the panel a bell: a drawer of each user's notifications, which they mark as read or unread, remove, or mark all as read and clear. `laravel halogen:install --notifications` writes the model, marked `#[halogen::database_notification]`, and the migration of its table. A [notification](actions.md#results-and-notifications) then goes to a user's drawer with `send_to_database`:
+
+```rust
+# use app::*;
+use halogen::{Icon, Notification, NotificationAction, ResourcePage, Status};
+
+use crate::models::{Post, User};
+
+/// Tells `author` that an editor published their post.
+pub async fn tell_author(author: &User, post: &Post) -> laravel::Result<()> {
+    let url = ResourcePage::Edit(&post.id).url::<User>("posts")?;
+    Notification::new("Published")
+        .body(post.title.clone())
+        .status(Status::Success)
+        .icon(Icon::Send)
+        .actions([NotificationAction::new("Open the post").url(url).mark_as_read()])
+        .send_to_database(author)
+        .await
+}
+# fn main() {}
+```
+
+A notification stored inside a write's transaction is stored only when the write commits. The bell reloads the unread count every 30 seconds, or at the interval that `database_notifications_polling_interval` sets, or only with each page after `without_database_notifications_polling()`. A queued export and an import notify their user this way, with a link to the file. [Testing](testing.md#database-notifications) shows how to assert on them.
+
+## Reference
+
+| Method | Effect |
+|---|---|
+| `Panel::new(AdminPolicy::view_panel)` | Lets in the users that the policy method allows. |
+| `path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
+| `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `favicon` | [Branding](#branding-and-theme). |
+| `colors`, `theme_stylesheet` | The [theme](#branding-and-theme). |
+| `navigation_groups`, `navigation_item`, `user_menu_items`, `user_name`, `user_avatar` | [Navigation](#navigation). |
+| `translations`, `locale`, `locale_using` | [Languages](#languages). |
+| `without_login`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
+| `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption` | [Requests and writes](#requests-and-writes). |
+| `dashboard` | The [dashboard](#the-dashboard). |
+| `resource` | Adds a [resource](resources.md), in the order the sidebar lists them. |
+| `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |
+| `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling` | [Database notifications](#database-notifications). |
+| `asset_module`, `plugin` | Loads an [asset module](plugins.md#asset-modules), and registers a [plugin](plugins.md). |
+
+The panel checks its resources and pages when the application boots, and fails it with a list of every problem rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).

@@ -1946,7 +1946,7 @@ fn the_corpus_is_what_the_builders_produce() {
     assert!(
         broken.is_empty(),
         "the builders no longer produce the frozen schema v{} corpus: {broken:?}. Keep their output, or bump \
-         `halogen_schema::VERSION` (see docs/version-support-policy.md)",
+         `halogen_schema::VERSION` (see crates/halogen/docs/version-support.md)",
         schema::VERSION
     );
     assert!(

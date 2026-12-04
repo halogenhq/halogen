@@ -1,0 +1,449 @@
+# Actions
+
+- [Introduction](#introduction)
+- [Record actions](#record-actions)
+- [Modals and input](#modals-and-input)
+- [How an action shows](#how-an-action-shows)
+- [Results and notifications](#results-and-notifications)
+- [Listing a resource's actions](#listing-a-resources-actions)
+- [URL actions](#url-actions)
+- [Bulk actions](#bulk-actions)
+- [Page actions](#page-actions)
+- [Built-in actions](#built-in-actions)
+
+## Introduction
+
+An action is an operation that a user runs from the panel, such as publishing a post. It is a type, not a string: `#[derive(halogen::Action)]` names it on the wire by its type's name in kebab case, `publish-selected` for `PublishSelected`, and implementing `Action<PostResource>` makes it an action of the posts resource, whose records it receives typed. Lists, tests and the request that runs it name it by its type, as `actions.add::<Publish>()` and `call_action::<PostResource, Publish>(..)`, so an action that isn't one of the resource's fails to compile.
+
+`authorize` is a required method, so an action can't be added without its authorization. A run finds the record in the resource's `query` scope, checks that the record offers the action to the user, validates the modal's input, and runs `handle` inside the resource's write transaction when the panel has one, then dispatches `halogen::events::ActionRan` with the changes to the form's columns.
+
+## Record actions
+
+The Forge's editors publish a post, at once or at the time the modal sets:
+
+```rust
+# use app::*;
+use halogen::form::DateTimePicker;
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use laravel::auth::Access;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use crate::admin::resources::PostResource;
+use crate::models::{Post, PostPolicy, Stage, User};
+
+#[derive(Action)]
+pub struct Publish;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct PublishInput {
+    /// When readers see the post: now, unless set.
+    pub published_at: Option<Timestamp>,
+}
+
+impl Action<PostResource> for Publish {
+    type Input = PublishInput;
+
+    fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
+        definition
+            .icon(Icon::Send)
+            .requires_confirmation()
+            .schema((DateTimePicker::new(PublishInput::published_at)
+                .label("Publish at")
+                .helper_text("Leave it empty to publish now."),))
+            .visible(|post| !post.published)
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::publish(user, post))
+    }
+
+    async fn handle(post: &mut Post, _user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
+        post.update()
+            .stage(Stage::Ready)
+            .published(true)
+            .published_at(input.published_at.unwrap_or_else(Timestamp::now))
+            .await?;
+        Ok(ActionResult {
+            notification: Some(Notification::new("Published.").body(post.title.clone()).status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+# fn main() {}
+```
+
+`definition` builds on the definition it is given, as a resource's `form` builds on its form, so that its closures' records are typed. `authorize` decides whether the user may run the action on a record, usually through a policy method: a record it denies doesn't offer the action, and a request that runs it anyway gets a `403` with the denial's message. `handle` writes the record through the model, as `post.update().published(true).await`, so the model's hooks and events run. An error from `handle` rolls the write back, and a client error, such as `laravel::abort_with(409, "..")`, shows its message as a danger toast.
+
+## Modals and input
+
+`type Input = ()` runs the action without a modal, or after a confirmation with `requires_confirmation()`. A struct that derives `halogen::Input`, `Serialize` and `Deserialize` is what a modal collects: the derive gives each of its fields a typed key, such as `PublishInput::published_at`, which the modal's [fields](fields.md) take in `schema((..))`, as a resource's form fields take a model's columns. The server validates the input with the fields' rules, decodes it into the struct, and passes it to `handle`; a value that doesn't decode is its field's error.
+
+Every field works in a modal, conditions and relationship selects included, except `unique`, which an input has no table to check against. Handing a post to another writer chooses among the staff that the posts' author select offers:
+
+```rust
+# use app::*;
+use halogen::action::ModalWidth;
+use halogen::form::Select;
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use laravel::auth::Access;
+use serde::{Deserialize, Serialize};
+
+use crate::admin::resources::PostResource;
+use crate::models::{Post, PostPolicy, User};
+
+#[derive(Action)]
+pub struct ChangeAuthor;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct ChangeAuthorInput {
+    pub user_id: i64,
+}
+
+impl Action<PostResource> for ChangeAuthor {
+    type Input = ChangeAuthorInput;
+
+    fn definition(definition: ActionDefinition<Post, ChangeAuthorInput>) -> ActionDefinition<Post, ChangeAuthorInput> {
+        definition
+            .icon(Icon::UserPen)
+            .schema((Select::relationship(ChangeAuthorInput::user_id, User::name)
+                .label("New author")
+                .required(),))
+            .modal_heading("Hand the post over")
+            .modal_description("The new author can edit, publish and delete it.")
+            .modal_submit_action_label("Change author")
+            .modal_icon(Icon::UserPen)
+            .modal_width(ModalWidth::Medium)
+            .rate_limit(5)
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::change_author(user, post))
+    }
+
+    async fn handle(post: &mut Post, _user: &User, input: ChangeAuthorInput) -> laravel::Result<ActionResult> {
+        post.update().user_id(input.user_id).await?;
+        Ok(ActionResult {
+            notification: Some(Notification::new("Author changed.").status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+# fn main() {}
+```
+
+`slide_over()` opens the modal as a panel that slides over the page, which a long form, such as a `Repeater` of speakers, needs. `modal_heading`, `modal_description`, `modal_submit_action_label`, `modal_icon` and `modal_width` shape the modal.
+
+## How an action shows
+
+| Option | Does |
+|---|---|
+| `label`, `icon`, `color` | The trigger's text, icon and color. The label defaults to the type's name in sentence case. |
+| `button()`, `link()`, `icon_button()` | Shows the trigger as a button, a link, or an icon alone. |
+| `tooltip("..")` | Explains the trigger on hover. |
+| `visible(\|record\| ..)` | Hides the action on the records for which the closure is false. |
+| `disabled(\|record\| ..)` | Shows it disabled on the records for which the closure is true. |
+| `authorization_tooltip()` | Shows it disabled, with `authorize`'s denial as its tooltip, rather than hiding it from a user it denies. |
+| `requires_confirmation()` | Asks before running an action without input, or shows the modal of one with input. |
+| `rate_limit(5)` | Runs at most that many times a minute for each user, on each record; above it a `429` with a toast. |
+
+A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request. The moderation queue's actions are one click each, and a viewer sees why they can't mark a comment as spam:
+
+```rust
+# use app::*;
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification, Status};
+use laravel::auth::Access;
+
+use crate::admin::resources::CommentResource;
+use crate::models::{Comment, CommentPolicy, CommentStatus, User};
+
+#[derive(Action)]
+pub struct MarkAsSpam;
+
+impl Action<CommentResource> for MarkAsSpam {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
+        definition
+            .label("Mark as spam")
+            .icon(Icon::ShieldX)
+            .color(Color::Danger)
+            .icon_button()
+            .tooltip("Hide from the website as spam")
+            .authorization_tooltip()
+            .visible(|comment| comment.status != CommentStatus::Spam)
+    }
+
+    async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
+        Ok(CommentPolicy::moderate(user, comment))
+    }
+
+    async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        comment.update().status(CommentStatus::Spam).await?;
+        Ok(ActionResult {
+            notification: Some(Notification::new("Comment marked as spam.").status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+# fn main() {}
+```
+
+## Results and notifications
+
+`handle` returns an `ActionResult`: the `notification` that the run shows as a toast, if any, and the page it goes to, `redirect`, if any; without one, the user stays on the page the action ran from. A `Notification` has a `title`, a `body`, a `status` (`Success`, `Warning`, `Danger` or `Info`) and an `icon`, and `actions([NotificationAction::new("View post").url(url)])` adds links to it. `persistent()` keeps the toast until the user closes it or follows its link. The same notification goes to a user's [database notifications](panel.md#database-notifications) with `send_to_database(&user)`, as The Forge tells a contributor that an editor published their post.
+
+## Listing a resource's actions
+
+A resource lists its actions in `record_actions`, in the order the rows show them, and groups some in a dropdown menu with `ActionGroup`; `toolbar_actions` lists its bulk actions, which `BulkActionGroup` groups. `add_with` changes a definition as it adds the action, such as a built-in one's. An action compiles in a resource's list only when it is that resource's. The moderation queue approves a comment, or the selected ones, with one click:
+
+```rust
+# use app::*;
+use halogen::action::{
+    ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction,
+};
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Notification, Status};
+use laravel::auth::Access;
+
+use crate::models::{Comment, CommentPolicy, CommentStatus, User};
+
+#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = "author_name")]
+impl CommentResource {
+    fn form(form: Form<Comment>) -> Form<Comment> {
+        form.components((TextInput::new(Comment::author_name).required(),))
+    }
+
+    fn table(table: Table<Comment>) -> Table<Comment> {
+        table.columns((TextColumn::new(Comment::body).searchable().line_clamp(2),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .add::<Approve>()
+            .group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.group(BulkActionGroup::new().add::<ApproveSelected>().add::<DeleteBulkAction>())
+    }
+}
+
+/// Shows a comment on the website.
+#[derive(Action)]
+pub struct Approve;
+
+impl Action<CommentResource> for Approve {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
+        definition
+            .icon(Icon::Check)
+            .color(Color::Success)
+            .icon_button()
+            .tooltip("Show on the website")
+            .visible(|comment| comment.status != CommentStatus::Approved)
+    }
+
+    async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
+        Ok(CommentPolicy::moderate(user, comment))
+    }
+
+    async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        comment.update().status(CommentStatus::Approved).await?;
+        Ok(ActionResult {
+            notification: Some(Notification::new("Comment approved.").status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+
+/// Shows the selected comments on the website.
+#[derive(Action)]
+pub struct ApproveSelected;
+
+impl BulkAction<CommentResource> for ApproveSelected {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
+        definition
+            .label("Approve")
+            .icon(Icon::Check)
+            .visible(|comment| comment.status != CommentStatus::Approved)
+    }
+
+    async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
+        Ok(CommentPolicy::moderate(user, comment))
+    }
+
+    async fn handle(comment: &mut Comment, _user: &User, _input: &()) -> laravel::Result<()> {
+        comment.update().status(CommentStatus::Approved).await
+    }
+}
+# fn main() {}
+```
+
+Without `record_actions`, each row offers Edit and Delete in a group, and without `toolbar_actions`, the list offers a bulk delete. Two actions of one name, or a modal that can't be submitted, such as one whose conditions read each other in a cycle, fail the boot.
+
+## URL actions
+
+A `UrlAction` opens a page rather than running on the server: `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, and `open_url_in_new_tab()` opens it in a new tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action. A URL action has no `authorize`, since it writes nothing: link only to what the user may see. A syndicated post links to where it first ran:
+
+```rust
+# use app::*;
+use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, UrlAction};
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
+use halogen::Icon;
+
+use crate::models::{Post, PostPolicy};
+
+/// Opens where a syndicated post first ran, on the posts that have such an address.
+fn open_original() -> UrlAction<Post> {
+    UrlAction::new("Open original")
+        .icon(Icon::ExternalLink)
+        .url(|post: &Post| post.canonical_url.clone())
+        .open_url_in_new_tab()
+}
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required().max_length(255),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.group(
+            ActionGroup::new()
+                .add_url(open_original())
+                .add::<EditAction>()
+                .add::<DeleteAction>(),
+        )
+    }
+}
+# fn main() {}
+```
+
+## Bulk actions
+
+A bulk action runs on the selected records, each on its own. It is declared as an action is, implementing `BulkAction<R>`, whose `handle` takes one record and the input by reference:
+
+```rust
+# use app::*;
+use halogen::{Action, ActionDefinition, BulkAction, Icon};
+use laravel::auth::Access;
+use laravel::time::Timestamp;
+
+use crate::admin::resources::PostResource;
+use crate::models::{Post, PostPolicy, Stage, User};
+
+/// Publishes the selected drafts at once. A post that is already published, or that the user may
+/// not publish, is skipped.
+#[derive(Action)]
+pub struct PublishSelected;
+
+impl BulkAction<PostResource> for PublishSelected {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
+        definition
+            .icon(Icon::Send)
+            .requires_confirmation()
+            .modal_description("Readers see the selected drafts at once.")
+            .deselect_records_after_completion()
+            .rate_limit(10)
+            .visible(|post| !post.published)
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::publish(user, post))
+    }
+
+    async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
+        post.update()
+            .stage(Stage::Ready)
+            .published(true)
+            .published_at(Timestamp::now())
+            .await
+    }
+}
+# fn main() {}
+```
+
+The panel authorizes each record: one that `authorize` denies, or that `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record that allows one of the table's bulk actions can be selected. Each record runs in its own transaction, when the panel has them, and dispatches `BulkActionRan`; an error from `handle` rolls that record back and counts it as failed. The toast sums up the run: a success when it ran on every record, a warning when it skipped some, and a danger when it ran on none. `deselect_records_after_completion()` clears the selection afterwards; it stays by default, so that another bulk action can run on the same records. A selection runs on at most the table's `max_selectable_records`, 1,000 by default. `BulkActionGroup` groups bulk actions in a dropdown menu, and the built-in `DeleteBulkAction` deletes each record that the policy's `delete` allows.
+
+## Page actions
+
+A page action runs from the header of a [schema page](panel.md#schema-pages), on no record. It implements `PageAction<P>`, whose `authorize` takes only the user, and the page lists it in `header_actions`. The Forge's Settings page checks the publication's mail settings:
+
+```rust
+# use app::*;
+use halogen::action::PageAction;
+use halogen::form::TextInput;
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use laravel::auth::Access;
+use laravel::mail::{self, Message};
+use serde::{Deserialize, Serialize};
+
+use crate::admin::pages::SettingsPage;
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct SendTestEmailInput {
+    pub to: String,
+}
+
+#[derive(Action)]
+pub struct SendTestEmail;
+
+impl PageAction<SettingsPage> for SendTestEmail {
+    type Input = SendTestEmailInput;
+
+    fn definition(definition: ActionDefinition<(), SendTestEmailInput>) -> ActionDefinition<(), SendTestEmailInput> {
+        definition
+            .label("Send a test email")
+            .icon(Icon::MailCheck)
+            .modal_submit_action_label("Send")
+            .schema((TextInput::new(SendTestEmailInput::to).label("To").email().required(),))
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(match AdminPolicy::update_settings(user) {
+            true => Access::allow(),
+            false => Access::deny("Only editors change the settings."),
+        })
+    }
+
+    async fn handle(_user: &User, input: SendTestEmailInput) -> laravel::Result<ActionResult> {
+        let message = Message::new()
+            .subject("A test email from The Forge")
+            .text("The publication's mail settings work.");
+        mail::to(&input.to).send(message).await?;
+        Ok(ActionResult {
+            notification: Some(Notification::new(format!("Test email sent to {}.", input.to)).status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+# fn main() {}
+```
+
+## Built-in actions
+
+| Action | Where | Does |
+|---|---|---|
+| `EditAction` | Rows, the View page's header, relation managers | Opens the record's edit page, or a relation manager's edit modal. |
+| `ViewAction` | Rows | Opens the record's View page, or with `in_modal()` shows it in a modal over the list. |
+| `DeleteAction` | Rows, the edit page's header, relation managers | Deletes the record, after the policy's `delete` allows it and the user confirms. |
+| `DeleteBulkAction` | The toolbar | Deletes each selected record that the policy's `delete` allows. |
+| `CreateAction` | A relation manager's header | Creates a related record through the relation. |
+| `AttachAction`, `DetachAction` | A `#[belongs_to_many]` relation manager | Links existing records to the owner, and unlinks them. |
+| `AssociateAction`, `DissociateAction` | A relation manager with a `foreign_key` | Sets existing records' foreign key to the owner, and clears it. |
+
+They are types like any other action, so `actions.add::<DeleteAction>()` lists one, `add_with::<ViewAction>(|definition| definition.in_modal())` changes one, and `halogen::testing` runs them as it runs yours (see [Testing](testing.md#actions)). A delete redirects to the list page, with the search, filters and page it came from.
