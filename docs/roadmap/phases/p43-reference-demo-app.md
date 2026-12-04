@@ -369,7 +369,7 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P19 docs | Examples come from the demo, and the coverage map links each feature to its docs page. |
 | P26 inline editing | `SelectColumn` on Comment `status`, `ToggleColumn` on Post `featured`, `CheckboxColumn` on Post `comments_enabled`, `TextInputColumn` on Post `reading_time`; `reorderable(Category::position)`, on a column P26 adds, orders the website's menu; a fee summary on the posts table for admins. |
 | P36 hardening | The demo panel passes `assert_panel_boots()`, runs under the strict CSP, and its E2E runs in CI. |
-| P37 soft deletes | Comments: moderators delete, editors restore, admins force-delete. |
+| P37 soft deletes and undo | Comments: moderators delete, editors restore, admins force-delete; a bulk Approve undone from its toast. |
 | P38 realtime | The Comments list goes live; presence and the "someone else saved" banner on the post form; the benchmark on subscribers at 10k and 1M rows. |
 | P39 durable work | Issue `Send` as a queued action over the subscribers; `UnsubscribeSelected` queued; the subscribers import as a workflow. |
 | P40 search and counts | Full-text search on posts; `Count::Capped` on subscribers. |

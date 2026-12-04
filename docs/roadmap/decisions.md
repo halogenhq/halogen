@@ -116,6 +116,15 @@ The response is never 409 or 423: Inertia reserves 409 for version and location 
 
 Panel writes stay instance writes, because bulk query writes fire no events (`LR/docs/models.md:1638-1642`). The event shape is plugin API and is frozen by P18. On 2026-12-04 the maintainer put the audit trail in core (D34): P53's activity log stores the events, with a timeline and diffs on View pages and a filterable panel page; until then audit storage and the timeline UI were left to a paid plugin.
 
+### D40: Undo through inverse patches
+
+Deletes and action updates, bulk ones included, are undoable as in React-Admin (`RA/docs/Edit.md:391-392`): the change shows at once, and a toast offers Undo. React-Admin's undoable mode holds the request back until the toast closes; Halogen writes at once, so a closed tab loses nothing, and Undo sends an inverse patch that the server issued (P37):
+- **A delete is undone by restoring it,** so its undo needs soft deletes. A resource without them keeps its confirmation modal, since re-inserting a row can't bring back what was deleted with it.
+- **An update is undone by an inverse patch:** per record, the previous values of the columns that changed, taken from the write events' diff (D25) and kept on the server under an ID that the toast carries. The client never sends the values.
+- **Stale-write protection guards the undo (D24).** Each record's patch carries its version after the write; a record changed since is kept as it is and reported as a conflict, so an undo never overwrites a later save. Each record is authorized again.
+
+The maintainer decided this on 2026-12-04 (the v1 audit's NTF-03 and open decision 13).
+
 ### D26: Actions are typed items
 
 An action is a type implementing `halogen::Action<R>`, with `type Input: Serialize + DeserializeOwned`, `authorize` and `handle`. Its wire ID is derived from the type. URL-only actions use `UrlAction`, so nothing that reaches the server is identified by a string. Tests call `call_action::<Publish>()`.
