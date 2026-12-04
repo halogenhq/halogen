@@ -969,7 +969,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 chunk: u64,
             }
 
-            #[::laravel::queue::job]
+            // Once at most: a row's write isn't idempotent, so a retry would write the rows that the
+            // attempt before it had written again, and a job reclaimed from a stopped worker fails
+            // rather than running twice. The batch's `catch` then says that the written rows stay.
+            #[::laravel::queue::job(tries = 1)]
             impl #import_chunk {
                 async fn handle(self) -> ::laravel::Result<()> {
                     self.import.run_chunk(&self.user, self.chunk).await
