@@ -3,6 +3,7 @@ import { HexagonIcon } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
+import { RenderHook } from '@/components/render-hook';
 import {
     Sidebar,
     SidebarContent,
@@ -38,10 +39,14 @@ export function AppSidebar() {
                 </SidebarMenu>
             </SidebarHeader>
             <SidebarContent>
+                <RenderHook hook="sidebarNavStart" />
                 <NavMain />
+                <RenderHook hook="sidebarNavEnd" />
             </SidebarContent>
             <SidebarFooter>
+                <RenderHook hook="userMenuBefore" />
                 <NavUser />
+                <RenderHook hook="userMenuAfter" />
             </SidebarFooter>
             <SidebarRail />
         </Sidebar>

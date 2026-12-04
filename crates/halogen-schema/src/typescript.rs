@@ -60,6 +60,8 @@ fn generate() -> String {
         NavigationItem,
         NavigationBadge,
         MenuItem,
+        RenderHook,
+        RenderHookComponent,
         Icon,
         Color,
         PanelUser,

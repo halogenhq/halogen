@@ -50,6 +50,23 @@ fn panel_boots() {
 }
 ```
 
+A panel's plugins register as the panel does, and their problems name them, as do those of a plugin built for another schema version, two plugins of one ID, a plugin's slug that another resource or page has, and a component that a plugin renders and none of its asset modules lists:
+
+```text
+the panel at `/admin` can't boot:
+- RedirectResource of the `redirects` plugin and PostResource share the slug `posts`, so only the first would be reachable: give each its own
+- the `redirects` plugin's render hook `sidebarNavEnd` renders the component `RedirectsNotice`, which none of the plugin's asset modules lists: register it in one, and list it, as in `AssetModule::new(url).components(["RedirectsNotice"])`
+```
+
+`assert_panel_boots` registers each plugin with its default config section. `assert_plugin_conforms` checks one plugin on its own, in a panel of its own: that it was built for this Halogen's schema version, that it boots, with every component that it renders listed, and that its resources' and render hooks' schema reads back as the schema types that the renderer is generated from:
+
+```rust
+#[test]
+fn the_redirects_plugin_conforms() {
+    halogen::testing::assert_plugin_conforms(app::admin::plugins::Redirects);
+}
+```
+
 ## Visiting pages
 
 `app.halogen()` is the panel mounted at `/admin`. Each request helper takes the resource as a type parameter and returns the framework's `TestRequest`, which you authenticate and send as usual:
@@ -517,4 +534,4 @@ app.halogen()
 
 `assert_halogen()` returns an `AssertableHalogenPage`, whose assertions are listed in [Asserting on pages](#asserting-on-pages).
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude also brings `FormData`, `assert_write_event` and `assert_panel_boots`.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude also brings `FormData`, `assert_write_event`, `assert_panel_boots` and `assert_plugin_conforms`.

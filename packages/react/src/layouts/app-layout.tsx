@@ -3,6 +3,7 @@ import { useRef, type ReactNode } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { LiveRegion } from '@/components/live-region';
+import { RenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useRouteFocus } from '@/hooks/use-route-focus';
 import { useTranslator } from '@/lib/i18n';
@@ -14,7 +15,8 @@ const CONTENT_ID = 'halogen-content';
 /**
  * The persistent layout of the panel's pages: the sidebar stays mounted across visits. Each page passes its title,
  * breadcrumbs and header actions through its `layout` property. A skip link leads past the sidebar and the header to
- * the page's heading, where the focus also lands after a visit.
+ * the page's heading, where the focus also lands after a visit. The render hooks of the document and the content render
+ * here, and those of the sidebar in `AppSidebar`.
  */
 export default function AppLayout({
     title,
@@ -31,6 +33,7 @@ export default function AppLayout({
     return (
         <SidebarProvider>
             <Head title={pageTitle} />
+            <RenderHook hook="headEnd" />
             <a
                 href={`#${CONTENT_ID}`}
                 onClick={(event) => {
@@ -46,6 +49,7 @@ export default function AppLayout({
             <SidebarInset>
                 <AppSidebarHeader breadcrumbs={breadcrumbs.length ? breadcrumbs : [{ title }]} />
                 <div className="flex flex-1 flex-col gap-6 p-6">
+                    <RenderHook hook="contentBefore" />
                     <div className="flex items-center justify-between gap-4">
                         <h1
                             id={CONTENT_ID}
@@ -58,9 +62,11 @@ export default function AppLayout({
                         {actions}
                     </div>
                     {children}
+                    <RenderHook hook="contentAfter" />
                 </div>
             </SidebarInset>
             <LiveRegion />
+            <RenderHook hook="bodyEnd" />
         </SidebarProvider>
     );
 }

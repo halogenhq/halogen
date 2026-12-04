@@ -27,5 +27,6 @@ export type {
     CustomPage,
     CustomPageProps,
     CustomWidgetProps,
+    RenderHookProps,
 } from '@/lib/registry';
 export * from '@/types';

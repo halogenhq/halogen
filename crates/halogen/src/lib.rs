@@ -23,7 +23,9 @@ mod notification;
 mod options;
 mod page;
 mod panel;
+mod plugin;
 pub mod relation_manager;
+mod render_hook;
 mod resource;
 mod resource_url;
 mod routes;
@@ -51,6 +53,8 @@ pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasLabel, HasOptions};
 pub use page::Page;
 pub use panel::{HalogenServiceProvider, Panel, any_user};
+pub use plugin::{AssetModule, Plugin};
+pub use render_hook::{HookComponent, RenderHook};
 pub use resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, ModelResource, RecordAbility, RecordOptions, RecordPage,
     Resource, SavedRecord, TableActions, TableQuery, Update, decode_key, edit_attributes, index_attributes, parse_key,

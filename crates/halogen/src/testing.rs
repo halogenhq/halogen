@@ -45,6 +45,7 @@ mod events;
 mod form_data;
 mod page;
 mod panel;
+mod plugin;
 
 use laravel::Application;
 use laravel::testing::{TestRequest, TestResponse};
@@ -56,6 +57,7 @@ pub use self::events::assert_write_event;
 pub use self::form_data::{FormData, IntoInput};
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::{TestPanel, TestRelationManager};
+pub use self::plugin::assert_plugin_conforms;
 
 /// The traits that give an `Application`, a `TestRequest`, a `TestResponse` and the notification fake
 /// their Halogen methods, the forms' typed input and the assertion of write events.
@@ -63,7 +65,7 @@ pub mod prelude {
     pub use super::{
         AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, DatabaseNotificationAssertions, FormData,
         InteractsWithHalogen, SubmitsHalogenForms, TestPanel, TestRelationManager, assert_panel_boots,
-        assert_write_event,
+        assert_plugin_conforms, assert_write_event,
     };
 }
 

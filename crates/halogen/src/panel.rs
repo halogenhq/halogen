@@ -24,8 +24,9 @@ use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
 use crate::page::{AnyPage, Page, Registered};
+use crate::plugin::{AnyPlugin, AssetModule, Plugin};
 use crate::resource::{BoxAbility, Resource};
-use crate::schema::Icon;
+use crate::schema::{self, Icon};
 
 const ASSETS: Embedded = laravel::embed!("dist");
 
@@ -49,6 +50,9 @@ pub struct Panel<U> {
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
     pub(crate) asset_modules: Vec<&'static str>,
+    pub(crate) render_hooks: Vec<schema::RenderHookComponent>,
+    /// The plugins that the panel registers as it registers itself.
+    pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U>>>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
     pub(crate) user_menu_items: Vec<MenuItem<U>>,
@@ -106,6 +110,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             pages: Vec::new(),
             dashboard: None,
             asset_modules: Vec::new(),
+            render_hooks: Vec::new(),
+            plugins: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
             user_menu_items: Vec::new(),
@@ -371,8 +377,26 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// `@halogenhq/react` and `@halogenhq/react/registry` to the panel's own copies with an import
     /// map, so the host builds the module with those left external, and its components share the
     /// panel's React, Inertia and form state.
-    pub fn asset_module(mut self, url: &'static str) -> Self {
-        self.asset_modules.push(url);
+    ///
+    /// A [`Plugin`]'s module lists what it registers, which its boot checks:
+    /// `AssetModule::new("/build/redirects.js").components(["RedirectsNotice"])`.
+    pub fn asset_module(mut self, module: impl Into<AssetModule>) -> Self {
+        let module = module.into();
+        self.checks.asset_module(&module);
+        self.asset_modules.push(module.url);
+        self
+    }
+
+    /// Adds the plugin `plugin`, which registers its resources, pages, navigation items, render
+    /// hooks and asset modules as the panel registers itself, with its section of the application's
+    /// configuration.
+    ///
+    /// The panel fails to boot, naming the plugin, when another plugin has its ID, when it was built
+    /// for another [`schema::VERSION`], when its section isn't set, when a slug of its resources or
+    /// pages is another's, when one of its asset modules doesn't list a component that it renders,
+    /// and with any problem of what it adds.
+    pub fn plugin(mut self, plugin: impl Plugin<U>) -> Self {
+        self.plugins.push(Arc::new(crate::plugin::Registered(plugin)));
         self
     }
 
@@ -604,32 +628,35 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 }
 
 impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
+    /// Registers the panel with its plugins, which the final configuration configures.
     fn register(&self, app: &mut Registrar) {
+        let panel = self.with_plugins(Some(app.config()));
         app.discover(env!("CARGO_CRATE_NAME"));
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.routing().assets("halogen", ASSETS);
-        app.instance(self.clone());
-        if let Some(store) = &self.database_notifications {
+        app.instance(panel.clone());
+        if let Some(store) = &panel.database_notifications {
             store.register(app);
         }
 
         // A panel that can't boot registers no routes, which could collide, so that its boot reports
         // every problem at once.
-        if self.check().is_err() {
+        if panel.check().is_err() {
             return;
         }
         // The policy's nonce comes first in the host's middleware, which may read it.
-        let mut panel = self.clone();
-        panel.middleware = MiddlewareGroup::new()
-            .with(SendContentSecurityPolicy(Arc::clone(&self.content_security_policy)))
-            .with(self.middleware.clone());
-        app.routing().routes(move |route| crate::routes::routes(route, &panel));
+        let mut routed = panel.clone();
+        routed.middleware = MiddlewareGroup::new()
+            .with(SendContentSecurityPolicy(Arc::clone(&panel.content_security_policy)))
+            .with(panel.middleware.clone());
+        app.routing().routes(move |route| crate::routes::routes(route, &routed));
     }
 
-    /// Fails with a report of every problem that keeps the panel from booting (see
-    /// [`assert_panel_boots`](crate::testing::assert_panel_boots)).
-    async fn boot(&self, _app: &Container) -> laravel::Result<()> {
-        self.check().map_err(|error| laravel::Error::msg(error.to_string()))
+    /// Fails with a report of every problem that keeps the panel, with its plugins, from booting
+    /// (see [`assert_panel_boots`](crate::testing::assert_panel_boots)).
+    async fn boot(&self, app: &Container) -> laravel::Result<()> {
+        let panel = app.resolve::<Self>().await?;
+        panel.check().map_err(|error| laravel::Error::msg(error.to_string()))
     }
 }
 
@@ -661,6 +688,8 @@ impl<U> Clone for Panel<U> {
             pages: self.pages.clone(),
             dashboard: self.dashboard.clone(),
             asset_modules: self.asset_modules.clone(),
+            render_hooks: self.render_hooks.clone(),
+            plugins: self.plugins.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
             user_menu_items: self.user_menu_items.clone(),
