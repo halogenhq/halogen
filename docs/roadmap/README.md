@@ -162,9 +162,9 @@ What the demo needs that Halogen can't do yet, and that no phase owns. A gap tha
 
 ## Upstream (laravel-rust)
 
-Issues and pull requests for the framework. Each one removes a workaround in Halogen. Before opening one, check that it doesn't already exist, then follow the repository's templates.
+Issues and pull requests for the framework. Each one lets Halogen use the framework's API instead of its own implementation, or unblocks work that waits for it (D38). Before opening one, check that it doesn't already exist, then follow the repository's templates.
 
-Since the 2026-12-04 decision, some asks gate v1 work: U6 (P37), U14 (P14 T14.8), U15, U19, U20 (P51 T51.6) and U22–U29. Whether v1 waits for an ask that doesn't land, or ships its own implementation where one is possible, is open decision 14 in the v1 audit. Package channel registration is already supported (`REG/laravel-rust-http-0.1.4/src/broadcast/channels.rs:77-84`, where `REG` is the local cargo registry `~/.cargo/registry/src/index.crates.io-*`), and no planned work needs a programmatic command runner or pausing queues, so those aren't asked for.
+Since the 2026-12-04 decision, some asks gate v1 work: U6 (P37), U14 (P14 T14.8), U15, U19, U20 (P51 T51.6) and U22–U29. D38 decides how: every ask is opened upstream first, as an issue and a pull request. Where Halogen can meet the need correctly with laravel-rust's public API, with no internals and no hacks, it ships its own implementation and moves to the framework's API when that lands; where it can't, the work waits for the ask, and so does the gate. The phase that needs an ask records in its row which case holds when its task starts. Package channel registration is already supported (`REG/laravel-rust-http-0.1.4/src/broadcast/channels.rs:77-84`, where `REG` is the local cargo registry `~/.cargo/registry/src/index.crates.io-*`), and no planned work needs a programmatic command runner or pausing queues, so those aren't asked for.
 
 | ID | Ask | Unblocks | Status |
 |---|---|---|---|

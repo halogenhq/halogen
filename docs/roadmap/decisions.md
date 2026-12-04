@@ -259,6 +259,16 @@ The maintainer decided this on 2026-12-04 (the v1 audit's open decision 15).
 
 ## Framework gaps
 
+### D38: Upstream first
+
+When Halogen needs something laravel-rust lacks, the ask goes upstream first: an issue and a pull request on `laravel/rust-framework`, once a search shows that neither exists. Then:
+- **Halogen can implement it correctly with laravel-rust's public API,** with no internals (`#[doc(hidden)]` or `__`-prefixed items) and no hacks: Halogen ships its own implementation, and moves to the framework's API when that lands, deleting its own (D36).
+- **It can't be done cleanly:** the v1 work that needs it waits for upstream, and the gate waits with it.
+
+The phase that needs an ask applies the rule when its task starts, against the laravel-rust versions CI tests, and records which case holds in the ask's row of the roadmap's Upstream table. D17 (localization), D19 (soft deletes) and D29 (Precognition) already follow it.
+
+The maintainer decided this on 2026-12-04 (the v1 audit's open decision 14).
+
 ### D17: Localization
 
 Halogen owns a message-key contract: an embedded `en` catalog, host overrides, and a locale resolved per request. Halogen ships English only (the maintainer's decision of 2026-12-04): it bundles no other catalog and no RTL support. Hosts translate Halogen's messages through overrides and their own labels through catalogs of their own (P35 T35.4). laravel-rust has no translation module; one is requested upstream as U7.
