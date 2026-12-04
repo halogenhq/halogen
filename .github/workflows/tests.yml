@@ -78,39 +78,114 @@ jobs:
         run: cargo package -p halogen-schema -p halogen-macros -p halogen --locked
         if: matrix.laravel == 'latest'
 
-  # The stats and trends that widgets compute run in the host's database, so the demo's aggregate
-  # tests also run on MySQL and SQLite, which must bucket dates and add up columns as Postgres does.
-  aggregates:
-    name: aggregates (${{ matrix.database }})
+  # The demo's whole suite and an E2E smoke on every production target (D16), at each vendor's oldest and newest
+  # supported release on 2026-12-04 (the `rust` and `e2e` jobs cover PostgreSQL 18): PostgreSQL 15 and 19, MySQL's LTS
+  # releases 8.4 and 9.7 (8.0 reached its end of life in April 2026), MariaDB's LTS releases 10.11 and 12.3, and
+  # SQLite. The smoke lists, sorts, filters and searches the posts, writes through relation managers, merges two
+  # overtaken saves and aggregates the dashboard's widgets, which is where engines differ.
+  databases:
+    name: demo on ${{ matrix.name }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - database: mysql
+          - name: PostgreSQL 15
+            feature: postgres
+            postgres: postgres:15-alpine
+            url: postgres://postgres:password@127.0.0.1:5432/halogen_demo
+          - name: PostgreSQL 19
+            feature: postgres
+            postgres: postgres:19-alpine
+            url: postgres://postgres:password@127.0.0.1:5432/halogen_demo
+          - name: MySQL 8.4
+            feature: mysql
+            mysql: mysql:8.4
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen_demo
-          - database: sqlite
-            url: sqlite:///tmp/halogen_demo.sqlite?mode=rwc
+          - name: MySQL 9.7
+            feature: mysql
+            mysql: mysql:9.7
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            url: mysql://root:password@127.0.0.1:3306/halogen_demo
+          - name: MariaDB 10.11
+            feature: mysql
+            mysql: mariadb:10.11
+            health: healthcheck.sh --connect --innodb_initialized
+            url: mariadb://root:password@127.0.0.1:3306/halogen_demo
+          - name: MariaDB 12.3
+            feature: mysql
+            mysql: mariadb:12.3
+            health: healthcheck.sh --connect --innodb_initialized
+            url: mariadb://root:password@127.0.0.1:3306/halogen_demo
+          # Each test builds an in-memory database of its own: the test databases that `refresh_database` copies
+          # into files lock each other in parallel (U31). The server writes to a file.
+          - name: SQLite
+            feature: sqlite
+            url: 'sqlite::memory:'
+            e2e: sqlite:///tmp/halogen_e2e.sqlite?mode=rwc&journal_mode=wal
+            # Waiting: posts-table sorts titles in SQLite's binary order until T45.5's collation, and conflict-merge
+            # loses the merged save's toast with database sessions until T45.4.
+            smoke: relation-managers dashboard
     services:
+      # A leg's engine runs as a service, and an empty image starts none.
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen_demo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # MySQL or MariaDB, whose image also reads the MYSQL_ variables.
       mysql:
-        image: mysql:8.4
+        image: ${{ matrix.mysql || '' }}
         env:
           MYSQL_ROOT_PASSWORD: password
           MYSQL_DATABASE: halogen_demo
         ports:
           - 3306:3306
         options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -ppassword"
+          --health-cmd "${{ matrix.health }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-    env:
-      DATABASE_URL: ${{ matrix.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: packages/react/.node-version
+          cache: npm
+          cache-dependency-path: examples/demo/e2e/package-lock.json
       - run: rustup default stable
-      - name: Run the demo's aggregate tests against ${{ matrix.database }}
-        run: cargo test -p halogen-demo --features laravel-rust/database-${{ matrix.database }} --test pages on_every_database
+      - name: Run the demo host's feature tests
+        run: cargo test -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked
+        env:
+          DATABASE_URL: ${{ matrix.url }}
+      - run: cargo build -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked
+      - name: Give the demo its .env and an APP_KEY
+        run: cp .env.example .env && ../../target/debug/halogen-demo key:generate
+        working-directory: examples/demo
+      - run: npm ci
+        working-directory: examples/demo/e2e
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: examples/demo/e2e
+      - name: Run the E2E smoke
+        run: npx playwright test ${{ matrix.smoke || 'posts-table relation-managers conflict-merge dashboard' }}
+        working-directory: examples/demo/e2e
+        env:
+          DATABASE_URL: ${{ matrix.e2e || matrix.url }}
+      - name: Keep the traces of failed scenarios
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-traces-${{ matrix.feature }}-${{ strategy.job-index }}
+          path: examples/demo/e2e/test-results
+          if-no-files-found: ignore
 
   # The oldest toolchain that `rust-version` in Cargo.toml promises, on the committed Cargo.lock.
   msrv:

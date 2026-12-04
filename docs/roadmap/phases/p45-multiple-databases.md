@@ -23,6 +23,8 @@
 - **Query counters** match each driver's SQL (`tests/pages/dashboard.rs:55-63,158`, `tests/posts/crud.rs:612-642`, `tests/staff/list.rs:128`).
 - **SQLite in parallel:** each test gets its own database file or in-memory database at boot; if the lock comes from the framework's `refresh_database`, an upstream ask first.
 - **Feature tests that need one engine** say so explicitly and are few.
+- **Versions (checked 2026-12-04):** PostgreSQL 15 to 19 (14 reached its end of life in November 2026), MySQL's LTS releases 8.4 and 9.7 (8.0's extended support ended in April 2026), MariaDB's LTS releases 10.11 to 12.3 (10.6's ended in July 2026), and SQLite.
+- **Waiting on SQLite:** the E2E smoke's `posts-table` sorts titles in SQLite's binary order (T45.5's collation), and `conflict-merge` loses the merged save's "Saved." toast when sessions are in the database: it passes with `SESSION_DRIVER=file` and on the other engines, so the cause is in how SQLite serves the session's concurrent requests (T45.4, which owns SQLite's write transactions). The CI's SQLite leg leaves both out of its smoke until then; the feature suite passes in full.
 
 **Acceptance**
 - CI runs the full demo suite and the E2E smoke on Postgres, MySQL, MariaDB and SQLite, and a failure on any engine fails the build.

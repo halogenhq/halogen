@@ -2,6 +2,9 @@
 //! others are dead code there.
 #![allow(dead_code)]
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use app::models::{Comment, CommentStatus, Post, Role, User};
 use halogen::testing::FormData;
 use laravel::model::create;
@@ -59,4 +62,33 @@ pub async fn pending_comment(post: &Post) -> laravel::Result<Comment> {
 /// The post form's input for a new post by `writer`, which the form requires.
 pub fn new_post(writer: &User, title: &str) -> FormData<Post> {
     FormData::new().set(Post::user_id, writer.id).set(Post::title, title)
+}
+
+/// The queries that match, counted from when the count starts.
+pub struct Queries(Arc<AtomicUsize>);
+
+impl Queries {
+    /// Counts the queries from now on whose SQL `matches` accepts. It reads the SQL in lowercase with
+    /// its identifiers unquoted, as `select count(*) from posts`, so that one matcher fits Postgres's
+    /// double quotes and the backquotes of MySQL, MariaDB and SQLite.
+    pub fn matching(matches: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        let counts = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&counts);
+        laravel::db::listen(move |query| {
+            if matches(&query.sql.to_lowercase().replace(['"', '`'], "")) {
+                seen.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+        Self(counts)
+    }
+
+    pub fn count(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// Whether `sql` names `identifier` as a whole word, as a table or a column.
+pub fn names(sql: &str, identifier: &str) -> bool {
+    sql.split(|character: char| !character.is_alphanumeric() && character != '_')
+        .any(|word| word == identifier)
 }
