@@ -1,6 +1,6 @@
 # P23: Navigation, branding and panel shell
 
-- **Status:** in progress
+- **Status:** review
 - **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T23.4–T23.7, and the earlier tasks stay done.
 - **Effort:** 6 d (+8 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
