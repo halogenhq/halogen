@@ -35,6 +35,7 @@ mod resource_url;
 mod routes;
 pub mod table;
 pub mod testing;
+mod trace;
 mod url;
 pub mod widgets;
 
@@ -65,6 +66,7 @@ pub use resource::{
     index_attributes, parse_key, version_token,
 };
 pub use resource_url::ResourcePage;
+pub use trace::Trace;
 pub use ts_rs::{self, TS};
 
 /// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`

@@ -20,6 +20,7 @@ mod redirects;
 mod relation_managers;
 mod scoping;
 mod snapshots;
+mod spans;
 mod table;
 mod uploads;
 mod view;
