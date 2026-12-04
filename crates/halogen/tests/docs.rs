@@ -182,7 +182,8 @@ fn the_readmes_and_the_coverage_map_links_resolve() {
 }
 
 /// Every feature that the reference app places links the page that documents it. The planned
-/// phases' features aren't built, so their pages don't exist yet.
+/// phases' features aren't built, so their pages don't exist yet, and the indexes are the app's own
+/// schema, not a feature of the panel.
 #[test]
 fn each_row_of_the_coverage_map_links_its_page() {
     let readme = fs::read_to_string(demo_dir().join("README.md")).unwrap();
@@ -198,6 +199,7 @@ fn each_row_of_the_coverage_map_links_its_page() {
                 section = heading;
             }
             section != "Planned phases"
+                && !section.starts_with("Indexes")
                 && line.starts_with('|')
                 && !line.starts_with("|---")
                 && !line.starts_with("| Feature |")
