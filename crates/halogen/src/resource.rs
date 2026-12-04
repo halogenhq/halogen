@@ -16,6 +16,7 @@ use serde_json::{Map, Value};
 use crate::action::{ActionResult, BulkOutcome};
 use crate::export::{Export, QueuedExport};
 use crate::form::{Field, FieldAccess};
+use crate::import::{Importer, QueuedImport};
 use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::{self, Icon};
@@ -173,6 +174,45 @@ pub trait Resource<U>: Send + Sync {
     /// writes the file and notifies `user`. A `404` for a resource without `export`.
     fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()> {
         let _ = (user, export);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// The CSV import that the resource's `fn import` configures. None without one, as a relation
+    /// manager has none.
+    fn importer(&self) -> Option<&Importer> {
+        None
+    }
+
+    /// The key of the first record of `user`'s query scope whose column `column` holds `value`, which
+    /// an import's relationship column writes. None when no record matches, when `value` isn't one the
+    /// column holds, and when the model has no column `column`.
+    fn find_key<'a>(&'a self, user: &'a U, column: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
+        let _ = (user, column, value);
+        Box::pin(async { Ok(None) })
+    }
+
+    /// Writes one row of an import, `input`: updates the record of `user`'s query scope that the
+    /// import's `resolve_record` column finds as [`update`](Self::update) does, with the columns that
+    /// the file has alone, or else creates one with the import's `fill_on_create` values as
+    /// [`store`](Self::store) does, with the same policy checks, validation, hooks and write events.
+    /// The import's columns are written even when the form shows their fields disabled or read-only,
+    /// as a URL "set on import"; a field that the user may not see or change, or that a condition
+    /// hides, still writes nothing. A `404` for a resource without `import`.
+    fn import_row<'a>(
+        &'a self,
+        user: &'a U,
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+        database_transactions: bool,
+    ) -> BoxFuture<'a, ()> {
+        let _ = (user, input, related, database_transactions);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// Dispatches `import` as a queue batch: one job for each chunk of its rows, then a callback that
+    /// writes the failed rows and notifies `user`. A `404` for a resource without `import`.
+    fn queue_import<'a>(&'a self, user: &'a U, import: QueuedImport) -> BoxFuture<'a, ()> {
+        let _ = (user, import);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 

@@ -239,8 +239,18 @@ impl<P: Page> Registered<P> {
         let operation = Self::operation(mounted.is_some());
         let rules = laravel::validation::Rules::new();
         let unique = |_| -> laravel::validation::Rule { unreachable!("`Registered::new` rejects a unique field") };
-        let validated =
-            FormInput::validate(&self.form, operation, user, input, mounted.as_ref(), rules, &[], unique).await?;
+        let validated = FormInput::validate(
+            &self.form,
+            operation,
+            user,
+            input,
+            mounted.as_ref(),
+            rules,
+            &[],
+            &[],
+            unique,
+        )
+        .await?;
         Precognition::stop()?;
         let mut values = validated.into_values();
         for (name, value) in mounted.into_iter().flatten() {

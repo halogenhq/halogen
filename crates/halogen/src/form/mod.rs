@@ -196,7 +196,7 @@ impl<M: 'static> Form<M> {
         input: Map<String, Value>,
         record: Option<&Map<String, Value>>,
     ) -> laravel::Result<Map<String, Value>> {
-        Ok(self.resolve(operation, input, record, &FieldAccess::default())?.1)
+        Ok(self.resolve(operation, input, record, &FieldAccess::default(), &[])?.1)
     }
 
     /// What `user` may do with the fields, by the policy methods of their `visible_to` and
@@ -640,7 +640,7 @@ mod tests {
         assert_eq!(Value::Object(record), json!({ "title": "A", "body": "B" }));
 
         let input = object(json!({ "title": "A", "published": true, "body": "B" }));
-        let (_, written) = form.resolve(Operation::Edit, input, None, &access).unwrap();
+        let (_, written) = form.resolve(Operation::Edit, input, None, &access, &[]).unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A" }));
         assert!(form.check(&["body"]).is_err(), "a user may not change the field");
     }
@@ -668,11 +668,11 @@ mod tests {
         );
 
         let (_, written) = form
-            .resolve(Operation::Create, object(json!({ "title": "A" })), None, &access)
+            .resolve(Operation::Create, object(json!({ "title": "A" })), None, &access, &[])
             .unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A", "views": "1" }));
         let input = object(json!({ "title": "A", "views": "5" }));
-        let (_, written) = form.resolve(Operation::Create, input, None, &access).unwrap();
+        let (_, written) = form.resolve(Operation::Create, input, None, &access, &[]).unwrap();
         assert_eq!(written["views"], json!("5"), "the user's choice wins");
     }
 

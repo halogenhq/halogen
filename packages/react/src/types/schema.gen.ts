@@ -4083,10 +4083,14 @@ createAnother?: boolean,
  */
 searchable?: boolean,
 /**
- * Whether the list offers its records as a CSV file, as its search, filters, tab and sort
- * select them.
+ * Whether the list offers its records as a file, as its search, filters, tab and sort select
+ * them.
  */
 exportable?: boolean,
+/**
+ * The import that writes the list's records from a CSV file.
+ */
+importer?: Importer | null,
 /**
  * The page sizes that the per-page selector offers, the only ones a request may ask for.
  */
@@ -4130,6 +4134,37 @@ emptyStateIcon?: Icon | null,
  * How often the list reloads its records, in milliseconds.
  */
 pollingInterval?: number | null, };
+
+/**
+ * An import of a list's records from a CSV file, whose dialog maps the file's columns to the
+ * importer's.
+ */
+export type Importer = {
+/**
+ * The columns that the import writes, in the dialog's order.
+ */
+columns: Array<ImportColumn>,
+/**
+ * The most rows that a file may hold.
+ */
+maxRows: number, };
+
+/**
+ * A column that an import writes, which the dialog maps to a column of the file.
+ */
+export type ImportColumn = {
+/**
+ * The record attribute that the column writes, the key of the request's `mapping`.
+ */
+name: string,
+/**
+ * The column's label, which the dialog matches the file's headers with.
+ */
+label: string,
+/**
+ * Whether the import needs a column of the file for it.
+ */
+isMappingRequired?: boolean, };
 
 /**
  * A tab above a list, which keeps the records that its filters match.

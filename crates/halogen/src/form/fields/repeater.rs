@@ -433,7 +433,7 @@ impl<I: 'static> ItemForm for Form<I> {
     ) -> BoxFuture<'a, Option<Map<String, Value>>> {
         Box::pin(async move {
             let mut item_errors = InvalidInput::new();
-            let item = match self.resolve(operation, item, None, &FieldAccess::default()) {
+            let item = match self.resolve(operation, item, None, &FieldAccess::default(), &[]) {
                 Ok((states, mut item)) => {
                     if let Err(invalid) = item_rules(self, operation, &states).validate(&item).await {
                         match invalid {

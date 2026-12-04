@@ -19,8 +19,8 @@ use crate::http::PanelUser;
 use crate::schema::Status;
 use crate::{Notification, NotificationAction, Panel, TableQuery};
 
-/// The directory of the default disk that holds the users' exported files, one directory for each
-/// user.
+/// The directory of the default disk that holds the users' exported files and the failed rows of
+/// their imports, one directory for each user.
 const DIRECTORY: &str = "halogen-files";
 
 /// A column of a queued export, as its jobs and its callback agree on it.
@@ -199,7 +199,7 @@ pub(crate) fn file_path(owner: &str, name: &str) -> String {
     format!("{DIRECTORY}/{owner}/{name}")
 }
 
-/// The directory of the default disk where the jobs of `owner`'s export `id` keep their
+/// The directory of the default disk where the jobs of `owner`'s export or import `id` keep their
 /// rows until its callback writes the file.
 pub(crate) fn work_directory(owner: &str, id: &str) -> String {
     format!("{DIRECTORY}/{owner}/{id}")

@@ -77,6 +77,7 @@ The demo is the reference app, The Forge (P43, `AGENTS.md`): its newsroom, event
    - `auth-pages.spec.ts`: a new staff member's password reset, verification prompt and link, and profile, with axe on each auth page. The server runs with `QUEUE_CONNECTION=sync`, `APP_URL` set to its own URL and its stderr in `SERVER_LOG`, where the `log` mailer writes the links.
    - `dashboard.spec.ts`: the dashboard's widgets and skeletons, the new subscribers' chart and its table, the From and To filters and an invalid range, the pending comments' table under its own query, the next meetup, who sees the writer fees, the posts' weekly chart that follows "My posts", and axe in light and dark mode.
    - `database-notifications.spec.ts`: a contributor's drafts that an editor publishes: the bell's poll on Playwright's clock, the drawer's read, unread, mark all, remove and clear with a reload after each, a failed change that rolls back, Open the post, the `Publish` toast that stays until closed, and axe in light and dark mode.
+   - `import-export.spec.ts`: a partner's feed imported as syndicated posts through the dialog, which guesses a column by its label and asks for the others, with axe on it in light and dark mode, and the subscribers' queued workbook, whose notification links to the file in a new tab.
 6. Stop only the server you started.
 
 ## Safety (the maintainer works in parallel)

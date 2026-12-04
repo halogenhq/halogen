@@ -2,6 +2,7 @@ use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, Edit
 use halogen::entries::{Infolist, TextEntry};
 use halogen::export::{ExportAction, ExportFormat};
 use halogen::form::{CheckboxList, Form, Hidden, Radio, Select, TextInput};
+use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::widgets::Widgets;
 use halogen::{Color, HasOptions, Icon};
@@ -150,6 +151,22 @@ impl SubscriberResource {
     /// A workbook can't stream, so the list opens again and the file arrives as a notification.
     fn export(action: ExportAction<Subscriber>) -> ExportAction<Subscriber> {
         action.format(ExportFormat::Xlsx)
+    }
+
+    /// The sign-up sheets of the meetups and the lists of partner newsletters. A reader already on the
+    /// list keeps their address and gets their name and editions updated; a new one starts the double
+    /// opt-in, as one the team adds does.
+    fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber> {
+        action
+            .columns([
+                ImportColumn::new(Subscriber::email).required_mapping(),
+                ImportColumn::new(Subscriber::first_name).required_mapping(),
+                ImportColumn::new(Subscriber::last_name),
+                ImportColumn::new(Subscriber::interests),
+                ImportColumn::new(Subscriber::locale),
+            ])
+            .resolve_record(Subscriber::email)
+            .fill_on_create(Subscriber::source, "import")
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

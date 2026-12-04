@@ -9,7 +9,7 @@ use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options, filter_options,
-    passwords, relation_managers, resources, uploads,
+    imports, passwords, relation_managers, resources, uploads,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
@@ -87,6 +87,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route.get("/{resource}/create", resources::create::<U>);
                 route.get("/{resource}/export", exports::show::<U>);
                 route.get("/{resource}/exports/{file}", exports::files::show::<U>);
+                route.post("/{resource}/import", imports::store::<U>);
+                route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U>);
                 route
                     .post("/{resource}", resources::store::<U>)
                     .middleware(HandlePrecognitiveRequests);

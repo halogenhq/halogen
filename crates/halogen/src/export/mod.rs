@@ -12,7 +12,7 @@
 //! default disk, and a notification links its initiator, and only them, to it (see [`QueuedExport`]).
 
 mod column;
-mod csv;
+pub(crate) mod csv;
 mod queued;
 mod xlsx;
 
@@ -25,7 +25,7 @@ use serde_json::Value;
 
 pub use column::{ExportColumn, Sheet};
 pub use queued::QueuedExport;
-pub(crate) use queued::{file_path, owner};
+pub(crate) use queued::{file_path, owner, plural, work_directory};
 
 use crate::TableQuery;
 use crate::table::Table;

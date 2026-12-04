@@ -2,7 +2,7 @@ use laravel::queue::{PushedBatch, QueueFake};
 
 use crate::Resource;
 
-/// Assertions on the queued exports that laravel-rust's queue fake recorded, which
+/// Assertions on the queued exports and the imports that laravel-rust's queue fake recorded, which
 /// it holds without running their jobs:
 ///
 /// ```ignore
@@ -23,12 +23,24 @@ pub trait BatchAssertions {
     ///
     /// Panics when none was.
     fn assert_export_queued<R: Resource<U> + Default, U>(&self, jobs: usize) -> &Self;
+
+    /// Assert that an import into `R`'s records was queued, in `jobs` jobs.
+    ///
+    /// # Panics
+    ///
+    /// Panics when none was.
+    fn assert_import_queued<R: Resource<U> + Default, U>(&self, jobs: usize) -> &Self;
 }
 
 impl BatchAssertions for QueueFake {
     #[track_caller]
     fn assert_export_queued<R: Resource<U> + Default, U>(&self, jobs: usize) -> &Self {
         assert_queued(self, &format!("halogen.export.{}", R::default().slug()), jobs)
+    }
+
+    #[track_caller]
+    fn assert_import_queued<R: Resource<U> + Default, U>(&self, jobs: usize) -> &Self {
+        assert_queued(self, &format!("halogen.import.{}", R::default().slug()), jobs)
     }
 }
 
