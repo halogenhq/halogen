@@ -1,12 +1,11 @@
 use laravel::cookie::EncryptCookies;
 use laravel::head::{Head, Robots};
 use laravel::http::MiddlewareGroup;
-use laravel::http::middleware::ValidateSignature;
+use laravel::http::middleware::{LimitBody, Throttle, ValidateSignature};
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::session::StartSession;
 
-use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options, filter_options,
@@ -18,6 +17,7 @@ use crate::http::middleware::{
 };
 use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::navigation::SIDEBAR_COOKIE;
+use crate::{Panel, csp};
 
 pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
@@ -45,6 +45,17 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         (panel.password_reset, panel.verification, panel.profile.is_some());
     let has_database_notifications = panel.database_notifications.is_some();
     let verified = RequireVerifiedEmail(panel.clone());
+
+    // Browsers send the reports without the page's cookies or CSRF token, so the route has no session.
+    if panel.content_security_policy.reports_to_panel() {
+        route
+            .post(&format!("{}{}", panel.path, csp::REPORTS_PATH), csp::store_report)
+            .middleware(
+                MiddlewareGroup::new()
+                    .with(Throttle::per_minute(60).bucket("halogen.csp-reports"))
+                    .with(LimitBody::bytes(64 * 1024)),
+            );
+    }
 
     route
         .prefix(panel.path)

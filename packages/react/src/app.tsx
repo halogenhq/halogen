@@ -1,9 +1,11 @@
 import './css/app.css';
+import { CSPProvider } from '@base-ui/react/csp-provider';
 import { Tooltip } from '@base-ui/react/tooltip';
 import type { Page } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createElement, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { initializeAppearance } from '@/hooks/use-appearance';
+import { cspNonce } from '@/lib/csp';
 import { refusalToast } from '@/lib/errors';
 import { translator } from '@/lib/i18n';
 import { isMember } from '@/lib/member';
@@ -120,13 +122,18 @@ void createInertiaApp({
     title: (title) => title,
     strictMode: true,
     progress: { color: 'var(--primary)' },
+    // The progress bar's and the error dialog's `<style>` elements, which the strict `style-src-elem` refuses without it.
+    nonce: cspNonce,
     withApp(app) {
         return (
-            // The primitive, not `ui/tooltip`'s provider, which would pull `cn` into the shell chunk.
-            <Tooltip.Provider delay={0}>
-                {app}
-                <Toasts />
-            </Tooltip.Provider>
+            // Base UI's own `<style>` elements, such as the one that hides a dialog's scroll bar, carry the nonce.
+            <CSPProvider nonce={cspNonce}>
+                {/* The primitive, not `ui/tooltip`'s provider, which would pull `cn` into the shell chunk. */}
+                <Tooltip.Provider delay={0}>
+                    {app}
+                    <Toasts />
+                </Tooltip.Provider>
+            </CSPProvider>
         );
     },
 });

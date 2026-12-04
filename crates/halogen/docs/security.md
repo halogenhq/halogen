@@ -168,14 +168,17 @@ Listen to them as to any event, with `#[listener]`, to write an audit trail or a
 Every response of the panel carries a strict Content Security Policy, with a nonce that changes with each request:
 
 ```text
-default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none';
-form-action 'self'; frame-ancestors 'self'
+default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…';
+style-src-elem 'self' 'nonce-…'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:;
+font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self';
+frame-ancestors 'self'
 ```
 
 Scripts run only with the request's nonce, and the scripts that those load, through `'strict-dynamic'`, so an asset module needs no source of its own. The policy has no `'unsafe-eval'`: the panel evaluates its forms' conditions with an interpreter, never as code. The nonce reaches the bundle's `<script>`, the import map, the module preloads, the colors' `<style>` and a `csp-nonce` meta tag. `Panel::middleware` runs after the policy's middleware, so your middleware can read the nonce with `laravel::view::csp_nonce()` and give it to a script of its own.
 
-`style-src` keeps `'unsafe-inline'`, as measured across the reference app: the chart's styles, the rich editor's injected CSS and the toasts' stylesheet are injected without a nonce. Inline `style` attributes set through React don't need it.
+Style elements need the nonce too: the stylesheets come from the panel's origin, and the `<style>` elements that the components add, the chart's colors, the rich editor's, Base UI's and the progress bar's, carry the nonce that the page's `csp-nonce` meta tag holds for the whole document. The toasts' stylesheet is part of `app.css`. Only `style` attributes keep `'unsafe-inline'`, in `style-src-attr`, since the components place and size what they show with them. A component of your asset module that adds a `<style>` element gives it the same nonce, `document.querySelector('meta[property="csp-nonce"]').nonce`, or it is refused.
+
+In debug mode, the framework's error page of a server error goes without the policy: its inline script and styles carry no nonce, which Halogen asks of laravel-rust (U28 in the roadmap). A server error inside a visit still shows in Inertia's error dialog, which takes the page's policy, so read its details in the log or on a full load.
 
 Add the sources that your own content needs, such as the CDN of your users' avatars:
 
@@ -194,7 +197,33 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`add` panics on a source that holds whitespace, `;` or `,`, and on `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` or `*` in `script-src`. The panel's end-to-end tests fail on any violation that the browser reports.
+`add` panics on a source that holds whitespace, `;` or `,`, on `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` or `*` in `script-src`, and on `'unsafe-inline'` in `style-src`. A `Directive::StyleSrc` source applies to `style-src` and `style-src-elem`. The panel's end-to-end tests fail on any violation that the browser reports.
+
+### Violation reports
+
+`report_to_panel()` asks browsers to report each violation to the panel's own `POST {panel}/csp-reports`, which logs it at the `warn` level with the page's path, the directive, the refused source and where it happened, never the page's query or a sample of the refused code. The route takes no session or CSRF token, as browsers send reports without them, and each address sends at most 60 reports a minute, of at most 64 KB. `report_to("https://reports.example.com/csp")` sends them to a reporting service instead. Either way the policy names the endpoint in `report-to`, which the `Reporting-Endpoints` header defines, and in the older `report-uri`, which browsers without the Reporting API read.
+
+### Rolling out a stricter policy
+
+Before a change that could refuse what the panel shows, such as an asset module that adds `<style>` elements or a source you mean to drop, roll it out in report-only mode:
+
+1. Send the policy with `report_only()`, as `Content-Security-Policy-Report-Only`, and its reports with `report_to_panel()` or `report_to(..)`. Browsers refuse nothing and report what they would.
+2. Use every page for a while, as your staff do, and read the reports: each names the directive and the source that it would refuse.
+3. Fix each source, by giving its `<style>` the nonce or adding its origin with `add`, until the reports are quiet.
+4. Remove `report_only()`, and keep the reports on to see what a later change breaks.
+
+```rust
+# use app::*;
+use halogen::Panel;
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel).content_security_policy(|csp| csp.report_only().report_to_panel())
+}
+# fn main() {}
+```
 
 ## The boot check
 

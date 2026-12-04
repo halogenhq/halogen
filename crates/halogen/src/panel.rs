@@ -715,7 +715,10 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         // The policy's nonce comes first in the host's middleware, which may read it.
         let mut routed = panel.clone();
         routed.middleware = MiddlewareGroup::new()
-            .with(SendContentSecurityPolicy(Arc::clone(&panel.content_security_policy)))
+            .with(SendContentSecurityPolicy(
+                Arc::clone(&panel.content_security_policy),
+                panel.path,
+            ))
             .with(panel.middleware.clone());
         app.routing().routes(move |route| crate::routes::routes(route, &routed));
     }

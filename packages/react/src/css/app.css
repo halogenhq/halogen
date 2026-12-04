@@ -2,6 +2,8 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
+/* The toasts' stylesheet, which sonner would add as a `<style>` element without the policy's nonce (`vite.config.ts`). */
+@import 'sonner/dist/styles.css';
 
 @custom-variant dark (&:is(.dark *));
 
