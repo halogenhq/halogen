@@ -70,7 +70,7 @@
 - **Actor:** `Authenticate` calls `context::add_hidden("halogen.actor", key)` (`REG/laravel-rust-core-0.1.4/src/context/values.rs:61`), so jobs and workflows started from hooks inherit it.
 - **Instance writes stay the only write path.** Bulk query writes, `insert` and `upsert` fire no events (`LR/docs/models.md:1638-1642`). `destroy_many` already writes per instance (`crates/halogen-macros/src/resource.rs:726-750`).
 - **Test kit (D35):** `halogen::testing::assert_write_event::<RecordUpdated>(..)` over the framework's event fake.
-- **Not in core:** audit storage and the timeline UI (D34).
+- **Audit storage and the timeline UI** are P53's activity log, in core since the maintainer's decision of 2026-12-04 (D34).
 - **As built:**
   - The type paths are `laravel::hash::PasswordHash` and `laravel::crypt::Encrypted<T>` (laravel-rust 0.1.2), with their `Option`s. A column the model doesn't serialize is masked too, and a `null` stays `null`.
   - `ActionRan` and `BulkActionRan` are left to P8, which dispatches them and knows an action's identity (D26).
