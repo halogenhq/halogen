@@ -134,7 +134,7 @@ pub mod streams {
             .ok_or_else(|| laravel::abort(404))?;
         panel.access.check(&user).await?.authorize()?;
         dispatch_security(ExportDownloaded {
-            panel: panel.path.to_owned(),
+            panel: panel.path.to_string(),
             resource: slug.clone(),
             actor: serde_json::to_value(user.auth_id())?,
             file: None,
@@ -179,7 +179,7 @@ pub mod files {
         )
         .await?;
         dispatch_security(ExportDownloaded {
-            panel: panel.path.to_owned(),
+            panel: panel.path.to_string(),
             resource: slug,
             actor: serde_json::to_value(user.auth_id())?,
             file: Some(file),

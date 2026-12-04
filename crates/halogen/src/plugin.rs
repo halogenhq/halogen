@@ -33,6 +33,7 @@
 //! lists. [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) runs the same checks in
 //! a test.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, OnceLock};
@@ -114,7 +115,7 @@ pub(crate) struct Versioned {
 #[derive(Debug, Clone)]
 pub(crate) enum Source {
     /// A file of the application's `public` directory, at its URL path.
-    Public { url: &'static str },
+    Public { url: Cow<'static, str> },
     /// A file of a plugin's bundle, which the panel serves at `/vendor/{namespace}/{path}`.
     Embedded {
         namespace: &'static str,
@@ -128,8 +129,8 @@ impl AssetModule {
     /// `/build/halogen-extensions.js`, with an empty manifest. The panel reads the file and those it
     /// imports for their content hashes, once, or with `APP_DEBUG` on each request, and fails to boot
     /// when there is none.
-    pub fn new(url: &'static str) -> Self {
-        Self::of(Source::Public { url })
+    pub fn new(url: impl Into<Cow<'static, str>>) -> Self {
+        Self::of(Source::Public { url: url.into() })
     }
 
     /// The module at `path` of `files`, the bundle that a plugin embeds with `laravel::embed!`, with
@@ -240,7 +241,7 @@ impl AssetModule {
             Source::Public { url } => Versioned {
                 url: match &version {
                     Some(version) => format!("{url}?id={version}"),
-                    None => (*url).to_owned(),
+                    None => url.to_string(),
                 },
                 version,
                 imports: imports
@@ -558,14 +559,11 @@ mod tests {
         let panel = panel.with_plugins(None);
         assert_eq!(panel.pages.len(), 1);
         assert!(matches!(
-            panel.asset_modules[..],
+            &panel.asset_modules[..],
             [AssetModule {
-                source: Source::Public {
-                    url: "/build/reports.js",
-                    ..
-                },
+                source: Source::Public { url },
                 ..
-            }]
+            }] if url == "/build/reports.js"
         ));
         assert_eq!(panel.render_hooks[0].component, "Notice");
         assert!(panel.check().is_ok());

@@ -2,6 +2,7 @@
 //! nonce, scripts also when those load them, through `'strict-dynamic'`, with no `'unsafe-eval'`, and
 //! the browsers' reports of what it refused.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -244,7 +245,7 @@ fn assert_source(source: &str, name: &str) {
 
 /// Gives each request a nonce, which the panel's page puts on its tags through the framework's view
 /// nonce, and sends the [`ContentSecurityPolicy`] of the panel at its path with it.
-pub(crate) struct SendContentSecurityPolicy(pub(crate) Arc<ContentSecurityPolicy>, pub(crate) &'static str);
+pub(crate) struct SendContentSecurityPolicy(pub(crate) Arc<ContentSecurityPolicy>, pub(crate) Cow<'static, str>);
 
 impl Middleware for SendContentSecurityPolicy {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
@@ -254,7 +255,7 @@ impl Middleware for SendContentSecurityPolicy {
         if is_exempt(laravel::config().app.debug, response.status()) {
             return Ok(response);
         }
-        let report_url = self.0.report_url(self.1);
+        let report_url = self.0.report_url(&self.1);
         let policy = HeaderValue::from_str(&self.0.header(&nonce, report_url.as_deref()))?;
         let headers = response.headers_mut();
         headers.insert(self.0.header_name(), policy);
