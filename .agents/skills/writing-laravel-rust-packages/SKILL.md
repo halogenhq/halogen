@@ -1,6 +1,6 @@
 ---
 name: writing-laravel-rust-packages
-description: Writes Laravel for Rust package code for the halogen crates — ServiceProvider, Registrar, panel route groups and middleware stacks, embedded views and assets, container services, config sections, console commands and migrations — using APIs verified against laravel-rust 0.1.x. Use when editing crates/halogen (panel.rs, routes.rs, http/**), adding package-level features, or when a framework API behaves unexpectedly.
+description: Writes Laravel for Rust package code for the halogen crates — ServiceProvider, Registrar, panel route groups and middleware stacks, embedded views and assets, container services, config sections, console commands and migrations — using APIs verified against laravel-rust 0.2.x. Use when editing crates/halogen (panel.rs, routes.rs, http/**), adding package-level features, or when a framework API behaves unexpectedly.
 ---
 
 # Writing Laravel for Rust Packages (Halogen)
@@ -12,7 +12,7 @@ Read the framework docs first: `packages.md`, `routing.md`, `middleware.md`, `in
 - **Never use `#[doc(hidden)]` items or `__`-prefixed items.** Examples are `Embedded::__new`, `CreateBuilder`, `Builder::__query`, and the `INTENDED` constant (write the `"url.intended"` session key instead).
 - **The `halogen` crate must compile without a database driver.** Driver-free `sqlx` types (such as `sqlx::types::Json`, laravel-rust's JSON column type, on laravel-rust's `sqlx` version) are fine. The `database` feature without `database-postgres`/`mysql`/`sqlite` does not compile. Database code belongs in macro-generated code inside the host crate.
 - **Keep the dependency named `laravel`.** `laravel::embed!` expands to `::laravel::…`, so never rename the dependency.
-- **`laravel-rust` is a caret requirement** (`"0.1.2"`). Never pin it with `=`: that blocks hosts from upgrading.
+- **`laravel-rust` is a caret requirement** (`"0.2.0"`). Never pin it with `=`: that blocks hosts from upgrading.
 
 ## Provider and registration
 
@@ -101,4 +101,4 @@ MiddlewareGroup::new()
 
 - **Config:** `#[derive(Section)]` with `#[env("HALOGEN_…", default = …)]`. Load it in `ServiceProvider::config` with `config.discover(env!("CARGO_CRATE_NAME"), env)`.
 - **Commands:** `#[laravel::console::command("make:halogen-resource")]` functions, plus `app.discover(env!("CARGO_CRATE_NAME"))`. There is no stub API, so write files with `std::fs` and never overwrite without `--force`.
-- **Migrations:** `app.migrations().add(laravel::db::migrations!("database/migrations"))` requires the `database` feature. Avoid it in `halogen`; prefer an install command that publishes migrations into the host.
+- **Migrations:** `laravel::db::migrations!(fn migrations = "database/migrations");` at module level, then `app.migrations().add(migrations())`, requires the `database` feature. Avoid it in `halogen`; prefer an install command that publishes migrations into the host.

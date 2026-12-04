@@ -12,7 +12,7 @@
 
 | Version | Rust | Laravel for Rust | Bug fixes | Security fixes |
 |---|---|---|---|---|
-| 0.1 | 1.99 or later | 0.1.2 or later, below 0.2 | Not released yet | Not released yet |
+| 0.1 | 1.99 or later | 0.2.0 or later, below 0.3 | Not released yet | Not released yet |
 
 Halogen follows [Semantic Versioning](https://semver.org): before 1.0, a minor release may break your code, and a patch release doesn't. The three crates, `halogen`, `halogen-macros` and `halogen-schema`, are released together with one version, and the React bundle ships inside `halogen`, so they always match. Depend on `halogen` only.
 

@@ -44,7 +44,7 @@ The [README on GitHub](https://github.com/halogenhq/halogen#readme) walks throug
 
 ## Versioning
 
-Halogen will follow Semantic Versioning from its first release, and a 0.x minor release may break your code. It depends on `laravel-rust` with a caret requirement from 0.1.2, and its schema carries its own version, `v`, which changes only when the schema's shape breaks.
+Halogen will follow Semantic Versioning from its first release, and a 0.x minor release may break your code. It depends on `laravel-rust` with a caret requirement from 0.2.0, and its schema carries its own version, `v`, which changes only when the schema's shape breaks.
 
 ## License
 

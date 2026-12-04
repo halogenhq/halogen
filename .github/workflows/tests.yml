@@ -44,7 +44,7 @@ jobs:
           rustup default "$RUST_TOOLCHAIN"
       - name: Use the minimum supported laravel-rust
         if: matrix.laravel == 'minimum'
-        run: cargo update -p laravel-rust --precise 0.1.2
+        run: cargo update -p laravel-rust --precise 0.2.0
       - name: Use the latest laravel-rust
         if: matrix.laravel == 'latest'
         run: cargo update -p laravel-rust

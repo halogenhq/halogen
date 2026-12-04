@@ -327,8 +327,8 @@ impl ValidationRule for Numeric {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
         let valid = match (self, field.value) {
             (_, None) => true,
-            (Self::Decimal, Some(InputValue::Number(_))) => true,
-            (Self::Integer, Some(InputValue::Number(number))) => number.is_i64() || number.is_u64(),
+            (Self::Decimal, Some(InputValue::Number(number))) => number.as_f64().is_some(),
+            (Self::Integer, Some(InputValue::Number(number))) => number.as_i64().is_some() || number.as_u64().is_some(),
             (Self::Decimal, Some(InputValue::String(text))) => text.trim().parse::<f64>().is_ok_and(f64::is_finite),
             (Self::Integer, Some(InputValue::String(text))) => text.trim().parse::<i64>().is_ok(),
             _ => false,
