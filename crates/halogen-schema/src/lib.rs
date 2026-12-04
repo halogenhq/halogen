@@ -21,6 +21,7 @@ mod flash;
 mod icon;
 mod navigation;
 mod notification;
+mod render_hook;
 #[cfg(test)]
 mod typescript;
 
@@ -32,6 +33,7 @@ pub use flash::{Conflict, Flash};
 pub use icon::Icon;
 pub use navigation::{MenuItem, NavigationBadge, NavigationGroup, NavigationItem};
 pub use notification::{DatabaseNotification, Notification, NotificationDuration, Status};
+pub use render_hook::{RenderHook, RenderHookComponent};
 
 /// The schema version carried by every [`Resource`] as `v`.
 pub const VERSION: u32 = 1;
@@ -95,6 +97,9 @@ pub struct Panel {
     /// renderer loads before the first page of the panel's layout.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_modules: Vec<String>,
+    /// The components of the asset modules that render in the layout's [`RenderHook`]s, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub render_hooks: Vec<RenderHookComponent>,
     /// The users' notifications, when the panel keeps them: the bell in the header shows the prop
     /// `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
     /// scroll prop `databaseNotifications`.

@@ -57,6 +57,10 @@ hasNavigationBadges?: boolean,
  */
 assetModules?: Array<string>,
 /**
+ * The components of the asset modules that render in the layout's [`RenderHook`]s, in order.
+ */
+renderHooks?: Array<RenderHookComponent>,
+/**
  * The users' notifications, when the panel keeps them: the bell in the header shows the prop
  * `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
  * scroll prop `databaseNotifications`.
@@ -153,6 +157,29 @@ url: string,
  * The icon before the link's text.
  */
 icon?: Icon | null, };
+
+/**
+ * A place in the panel's layout where a component of an asset module renders, as Filament's
+ * `PanelsRenderHook` names them.
+ */
+export type RenderHook = "headEnd" | "bodyEnd" | "loginFormBefore" | "loginFormAfter" | "sidebarNavStart" | "sidebarNavEnd" | "contentBefore" | "contentAfter" | "userMenuBefore" | "userMenuAfter";
+
+/**
+ * A component that a [`RenderHook`] renders, by the name its asset module registers it under.
+ */
+export type RenderHookComponent = {
+/**
+ * Where it renders.
+ */
+hook: RenderHook,
+/**
+ * The name that the asset module registers the component under.
+ */
+component: string,
+/**
+ * What the component receives as `props`.
+ */
+props: JsonValue, };
 
 /**
  * A lucide icon, by its kebab-case name.
