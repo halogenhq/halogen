@@ -9,7 +9,8 @@
 //!
 //! An export above the row cap, an export that is [`queued`](ExportAction::queued) and an XLSX export
 //! run over a queue batch instead, when the panel has database notifications: the file waits on the
-//! default disk, and a notification links its initiator, and only them, to it (see [`QueuedExport`]).
+//! panel's files disk, or the action's [`file_disk`](ExportAction::file_disk), and a notification
+//! links its initiator, and only them, to it (see [`QueuedExport`]).
 
 mod column;
 pub(crate) mod csv;
@@ -25,7 +26,7 @@ use serde_json::Value;
 
 pub use column::{ExportColumn, Sheet};
 pub use queued::QueuedExport;
-pub(crate) use queued::{file_path, owner, work_directory};
+pub(crate) use queued::{DIRECTORY, file_path, owner, work_directory};
 
 use crate::TableQuery;
 use crate::table::Table;
@@ -90,6 +91,7 @@ pub struct ExportAction<M> {
     timeout: Duration,
     is_queued: bool,
     format: ExportFormat,
+    file_disk: Option<String>,
 }
 
 impl<M: Send + Sync + 'static> ExportAction<M> {
@@ -102,6 +104,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
             timeout: TIMEOUT,
             is_queued: false,
             format: ExportFormat::Csv,
+            file_disk: None,
         }
     }
 
@@ -145,6 +148,19 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     pub fn format(mut self, format: ExportFormat) -> Self {
         self.format = format;
         self
+    }
+
+    /// Keeps the files of the queued exports on the disk named `disk` rather than on the panel's
+    /// `files_disk`. The panel fails to boot when the disk isn't configured, or is public without
+    /// `Panel::allow_public_files_disk`.
+    pub fn file_disk(mut self, disk: impl Into<String>) -> Self {
+        self.file_disk = Some(disk.into());
+        self
+    }
+
+    /// The disk that [`file_disk`](Self::file_disk) named, if any.
+    pub fn file_disk_name(&self) -> Option<&str> {
+        self.file_disk.as_deref()
     }
 
     /// The most rows the export streams.
@@ -208,6 +224,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
             max_rows,
             is_queued: self.is_queued(),
             format: self.format,
+            file_disk: self.file_disk.clone(),
             query,
             columns,
             body: Box::pin(body),
@@ -228,6 +245,7 @@ pub struct Export {
     max_rows: u64,
     is_queued: bool,
     format: ExportFormat,
+    file_disk: Option<String>,
     query: TableQuery,
     columns: Vec<queued::QueuedColumn>,
     body: BoxStream<'static, laravel::Result<String>>,
@@ -265,9 +283,16 @@ impl Export {
         Download::try_stream(name, self.body).content_type(ExportFormat::Csv.content_type())
     }
 
-    /// The export as the jobs of the resource `resource` write it for `user`, into a file of their own.
-    pub fn into_queued<U: laravel::auth::Authenticatable>(self, resource: &str, user: &U) -> QueuedExport {
-        QueuedExport::new(resource, user, self.query, self.columns, self.format, self.rows)
+    /// The export as the jobs of the resource `resource` write it for `user`, into a file of their own
+    /// on the action's file disk, or else on `files_disk`, the panel's.
+    pub fn into_queued<U: laravel::auth::Authenticatable>(
+        self,
+        resource: &str,
+        user: &U,
+        files_disk: Option<&str>,
+    ) -> QueuedExport {
+        let disk = self.file_disk.or_else(|| files_disk.map(str::to_owned));
+        QueuedExport::new(resource, user, self.query, self.columns, self.format, self.rows, disk)
     }
 }
 

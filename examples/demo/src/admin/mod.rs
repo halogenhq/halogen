@@ -125,4 +125,7 @@ pub fn panel() -> Panel<User> {
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)
+        // Licensed covers that wait for a save and the subscribers' workbooks stay on the private disk,
+        // which the deploy points at a private bucket.
+        .files_disk("local")
 }

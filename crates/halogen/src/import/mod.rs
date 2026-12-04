@@ -2,7 +2,8 @@
 //!
 //! A resource that has `fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber>`
 //! offers an Import button above its list. Its dialog maps the file's columns to the import's, and the
-//! panel keeps the rows on the default disk and dispatches a batch: a job for each
+//! panel keeps the rows on its files disk, or the import's [`file_disk`](ImportAction::file_disk), and
+//! dispatches a batch: a job for each
 //! [`chunk_size`](ImportAction::chunk_size) rows, then a callback that notifies the user who asked
 //! for the import with how many rows it wrote, and links them to a CSV file of the rows that failed.
 //!
@@ -23,7 +24,7 @@ use std::borrow::Cow;
 use std::marker::PhantomData;
 
 use laravel::auth::Authenticatable;
-use laravel::storage;
+use laravel::storage::Disk;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -32,7 +33,7 @@ use column::Column;
 pub use column::ImportColumn;
 
 use crate::export::{self, file_path, owner, work_directory};
-use crate::form::{Form, FormValue};
+use crate::form::{Form, FormValue, disk};
 use crate::http::PanelUser;
 use crate::schema::{self, Status};
 use crate::{ModelColumn, Notification, NotificationAction, Panel, Resource};
@@ -73,6 +74,7 @@ pub struct Importer {
     chunk_size: u64,
     resolve: Option<&'static str>,
     fills: Map<String, Value>,
+    file_disk: Option<String>,
 }
 
 impl<M: 'static> ImportAction<M> {
@@ -85,6 +87,7 @@ impl<M: 'static> ImportAction<M> {
                 chunk_size: CHUNK_SIZE,
                 resolve: None,
                 fills: Map::new(),
+                file_disk: None,
             },
             model: PhantomData,
         }
@@ -141,6 +144,14 @@ impl<M: 'static> ImportAction<M> {
     {
         let value = <C::Value as FormValue>::encode(value.into());
         self.importer.fills.insert(column.name().to_owned(), value);
+        self
+    }
+
+    /// Keeps the file's rows, and the rows that failed, on the disk named `disk` rather than on the
+    /// panel's `files_disk`. The panel fails to boot when the disk isn't configured, or is public
+    /// without `Panel::allow_public_files_disk`.
+    pub fn file_disk(mut self, disk: impl Into<String>) -> Self {
+        self.importer.file_disk = Some(disk.into());
         self
     }
 
@@ -233,6 +244,11 @@ impl Importer {
         self.max_rows
     }
 
+    /// The disk that [`ImportAction::file_disk`] named, if any.
+    pub fn file_disk(&self) -> Option<&str> {
+        self.file_disk.as_deref()
+    }
+
     fn column(&self, name: &str) -> Option<&Column> {
         self.columns.iter().find(|column| column.name == name)
     }
@@ -285,6 +301,8 @@ pub struct QueuedImport {
     mapping: Vec<(String, usize)>,
     rows: u64,
     chunk_size: u64,
+    /// The disk that holds the rows and the failures, or the default disk.
+    disk: Option<String>,
 }
 
 /// A row that the import didn't write, and why.
@@ -295,12 +313,13 @@ struct Failure {
 }
 
 impl QueuedImport {
-    /// Keeps `rows`, the file's rows after its header, on the default disk for the jobs of `user`'s
-    /// import into the resource `resource`.
+    /// Keeps `rows`, the file's rows after its header, for the jobs of `user`'s import into the
+    /// resource `resource`, on the import's file disk, or else on `files_disk`, the panel's.
     pub(crate) async fn store<U: Authenticatable>(
         resource: &str,
         user: &U,
         importer: &Importer,
+        files_disk: Option<&str>,
         headers: Vec<String>,
         mapping: Vec<(String, usize)>,
         rows: Vec<Vec<String>>,
@@ -313,8 +332,9 @@ impl QueuedImport {
             mapping,
             rows: rows.len() as u64,
             chunk_size: importer.chunk_size,
+            disk: importer.file_disk().or(files_disk).map(str::to_owned),
         };
-        let disk = storage::default_disk()?;
+        let disk = import.disk()?;
         let size = usize::try_from(import.chunk_size).unwrap_or(usize::MAX);
         for (chunk, rows) in (0..).zip(rows.chunks(size)) {
             disk.put(&import.input_path(chunk), serde_json::to_vec(rows)?).await?;
@@ -340,7 +360,7 @@ impl QueuedImport {
         let resource = &**panel.find(&self.resource)?;
         let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
         let related = panel.related_resources(resource);
-        let disk = storage::default_disk()?;
+        let disk = self.disk()?;
         let rows: Vec<Vec<String>> = disk.json(&self.input_path(chunk)).await?;
         let mut failures = Vec::new();
         for row in rows {
@@ -398,7 +418,7 @@ impl QueuedImport {
     /// that tells the user who asked for the import how it went.
     pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
-        let disk = storage::default_disk()?;
+        let disk = self.disk()?;
         let mut failures = Vec::new();
         for chunk in 0..self.chunks() {
             let chunk: Vec<Failure> = disk.json(&self.failures_path(chunk)).await?;
@@ -430,9 +450,7 @@ impl QueuedImport {
     /// import that it stopped. The rows written before it stopped stay written.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
-        storage::default_disk()?
-            .delete_directory(&self.work_directory())
-            .await?;
+        self.disk()?.delete_directory(&self.work_directory()).await?;
         Ok(Notification::new(panel.trans("imports.failed.title", &[]))
             .body(panel.trans("imports.failed.body", &[]))
             .status(Status::Danger))
@@ -455,6 +473,10 @@ impl QueuedImport {
             file.push_str(&export::csv::line(cells.into_iter().map(|cell| (cell, true))));
         }
         file
+    }
+
+    fn disk(&self) -> laravel::Result<Disk> {
+        disk(self.disk.as_deref())
     }
 
     fn input_path(&self, chunk: u64) -> String {

@@ -531,7 +531,7 @@ A CSV export streams up to `ExportAction::max_rows` (50,000) within `timeout` (5
 
 `fn import` puts an Import button over the list, whose dialog takes a CSV file and maps its headers to the import's columns, guessing each by its name or label. Each row is written through the resource's form, as the create and edit pages write: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. `resolve_record(Post::canonical_url)` updates the record whose column matches, and creates one otherwise; `fill_on_create(Subscriber::source, "import")` sets a column that only a new record gets. An import runs over a queue batch of `chunk_size` (100) rows each, refuses a file of more than `max_rows` (10,000) rows, and notifies the user when it finishes, with a CSV of the rows that failed and why. `laravel make:halogen-importer Post` writes `fn import` with a column for each field of the form.
 
-[Security](security.md#exports-and-imports) covers formula injection and who reaches the files.
+The files of queued exports and imports wait on the panel's files disk, or on the disk that `file_disk("exports")` names on the `ExportAction` or `ImportAction`, until the scheduled `halogen:prune` deletes them a week later. [Security](security.md#exports-and-imports) covers formula injection, who reaches the files and the disks they may live on.
 
 ## Linking to a resource's pages
 

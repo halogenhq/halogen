@@ -5,18 +5,23 @@
 //! resource, and what each resource's `new` found, such as a field it can't save or a cursor sort by
 //! a nullable column. A [`Plugin`](crate::Plugin)'s problems name the plugin, and so do those of its
 //! ID, its schema version and the components it renders, in its custom fields, columns, entries,
-//! widgets, pages and render hooks, that its asset modules don't list.
-//! [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the same checks in a test.
+//! widgets, pages and render hooks, that its asset modules don't list. With the application's final
+//! configuration, the boot also checks the disks of the panel's files, which must be configured and
+//! private. [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the other checks in a
+//! test.
 
 use std::fmt;
 
 use laravel::auth::Authenticatable;
+use laravel::config::Config;
+use laravel::config::filesystems::{DiskConfig, Filesystems};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::Panel;
 use crate::custom::CustomPage;
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
+use crate::import::Importer;
 use crate::page::{Page, Registered};
 use crate::plugin::AssetModule;
 use crate::resource::Resource;
@@ -309,7 +314,16 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// resources' relationships and relation managers, which need resources of their own to scope and
     /// authorize the records they offer and write, and its locale's messages.
     pub(crate) fn check(&self) -> Result<(), BootError> {
+        self.check_with(None)
+    }
+
+    /// Checks that the panel can boot, as [`check`](Self::check) does, and with the application's
+    /// final `config`, that the disks of its files are configured and private.
+    pub(crate) fn check_with(&self, config: Option<&Config>) -> Result<(), BootError> {
         let mut problems = self.checks.problems.clone();
+        if let Some(config) = config {
+            problems.extend(self.files_disk_problems(&config.filesystems));
+        }
         problems.extend(self.checks.slug_problems());
         for resource in &self.resources {
             for (field, model) in resource.relationships() {
@@ -345,6 +359,61 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                 problems,
             }),
         }
+    }
+}
+
+impl<U> Panel<U> {
+    /// The disks of the panel's files that `filesystems` doesn't configure, and those that are public
+    /// while the panel doesn't [allow it](Panel::allow_public_files_disk): its own, which defaults to
+    /// the default disk, and those that its resources' exports and imports name.
+    fn files_disk_problems(&self, filesystems: &Filesystems) -> Vec<String> {
+        let mut disks = vec![(
+            "the panel's files disk".to_owned(),
+            self.files_disk.as_deref().unwrap_or(&filesystems.default),
+        )];
+        for resource in &self.resources {
+            if let Some(disk) = resource.export_file_disk() {
+                disks.push((format!("the `{}` resource's export file disk", resource.slug()), disk));
+            }
+            if let Some(disk) = resource.importer().and_then(Importer::file_disk) {
+                disks.push((format!("the `{}` resource's import file disk", resource.slug()), disk));
+            }
+        }
+        let mut problems = Vec::new();
+        for (owner, name) in disks {
+            if !filesystems.disks.contains_key(name) {
+                problems.push(format!(
+                    "{owner} is `{name}`, which the `filesystems` configuration doesn't have: add the disk, or name \
+                     another"
+                ));
+            } else if !self.allows_public_files_disk && is_public_disk(filesystems, name, 0) {
+                problems.push(format!(
+                    "{owner} is `{name}`, a public disk, from which anyone with a file's URL would download the users' \
+                     uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with \
+                     `Panel::allow_public_files_disk`"
+                ));
+            }
+        }
+        problems
+    }
+}
+
+/// Whether anyone may download the files of the disk `name` from their URLs: a local disk marked
+/// `public()`, a Laravel Cloud bucket with a public URL, or a read-through disk over one. An S3
+/// bucket's policy, which the panel can't read, decides for its files.
+fn is_public_disk(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
+    // A read-through disk that reads through itself, however far, would never end.
+    if depth > filesystems.disks.len() {
+        return false;
+    }
+    match filesystems.disks.get(name) {
+        Some(DiskConfig::Local(disk)) => disk.public,
+        Some(DiskConfig::LaravelCloud(disk)) => disk.public_url.is_some(),
+        Some(DiskConfig::ReadThrough(disk)) => {
+            is_public_disk(filesystems, &disk.primary, depth + 1)
+                || is_public_disk(filesystems, &disk.fallback, depth + 1)
+        }
+        Some(DiskConfig::S3(_)) | None => false,
     }
 }
 
@@ -577,5 +646,71 @@ mod tests {
             problems: vec!["one".into(), "two".into()],
         };
         assert_eq!(error.to_string(), "the panel at `/admin` can't boot:\n- one\n- two");
+    }
+
+    #[derive(Clone, Serialize)]
+    struct User;
+
+    impl Authenticatable for User {
+        type Id = i64;
+
+        fn auth_id(&self) -> i64 {
+            1
+        }
+
+        fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+            None
+        }
+
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_public_files_disk_fails_the_boot_without_its_opt_in() {
+        use laravel::config::filesystems::{LocalDisk, ReadThroughDisk};
+
+        let mut filesystems = Filesystems::default();
+        let panel = || Panel::new(crate::any_user::<User>);
+        assert!(
+            panel().files_disk_problems(&filesystems).is_empty(),
+            "`local` is private"
+        );
+
+        let problems = panel().files_disk("public").files_disk_problems(&filesystems);
+        assert_eq!(problems.len(), 1);
+        assert!(
+            problems[0].starts_with("the panel's files disk is `public`, a public disk"),
+            "{problems:?}"
+        );
+        assert!(
+            panel()
+                .files_disk("public")
+                .allow_public_files_disk()
+                .files_disk_problems(&filesystems)
+                .is_empty()
+        );
+
+        filesystems.default = "public".into();
+        assert_eq!(
+            panel().files_disk_problems(&filesystems).len(),
+            1,
+            "the default disk is public"
+        );
+
+        filesystems.add_disk("mirror", ReadThroughDisk::new("documents", "public"));
+        filesystems.add_disk("documents", LocalDisk::new("storage/app/documents"));
+        let problems = panel().files_disk("mirror").files_disk_problems(&filesystems);
+        assert_eq!(problems.len(), 1, "a read-through disk over a public one is public");
+
+        let problems = panel().files_disk("archive").files_disk_problems(&filesystems);
+        assert!(
+            problems[0].contains("which the `filesystems` configuration doesn't have"),
+            "{problems:?}"
+        );
+
+        filesystems.add_disk("loop", ReadThroughDisk::new("loop", "loop"));
+        assert!(panel().files_disk("loop").files_disk_problems(&filesystems).is_empty());
     }
 }

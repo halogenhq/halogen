@@ -186,6 +186,11 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
+    /// The disk that the export's `file_disk` named, if any, which holds its queued files.
+    fn export_file_disk(&self) -> Option<&str> {
+        None
+    }
+
     /// The CSV import that the resource's `fn import` configures. None without one, as a relation
     /// manager has none.
     fn importer(&self) -> Option<&Importer> {

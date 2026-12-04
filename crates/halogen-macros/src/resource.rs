@@ -930,6 +930,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 })
             }
 
+            fn export_file_disk(&self) -> ::core::option::Option<&str> {
+                self.export.as_ref().and_then(::halogen::export::ExportAction::file_disk_name)
+            }
+
             fn queue_export<'a>(
                 &'a self,
                 user: &'a #user,
