@@ -1,10 +1,11 @@
 # P17: Import and export
 
-- **Status:** done
-- **Effort:** about 6 d (estimate)
+- **Status:** todo
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T17.5–T17.8, and the earlier tasks stay done.
+- **Effort:** about 6 d (estimate) (+9 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P17); `docs/research/rust-first-differentiators-2026-12-02.md` (streamed export)
 
-- **Milestone:** M4
+- **Milestone:** M4; the v1 audit additions (T17.5–T17.8) in M6
 - **Depends on:** P22 and P24 for T17.1; P13, P30 and P8 for T17.2–T17.4
 - **Priority:** must-v1
 - **Goal:** export that works on a fresh install and imports that can't bypass policies (D27). CSV export streams a page at a time through `Download::try_stream`, with no worker, batch table or notification; Filament needs all three before export works (`F6/packages/actions/docs/12-export.md:7-10`). Queued XLSX export and imports run over queue batches. Durable, resumable imports come in 1.x (P39 T39.2).
@@ -15,6 +16,10 @@
 | T17.2 | **Queued export.** `ExportAction::queued()`, for XLSX (rust_xlsxwriter 0.105.0, registry-verified) or for exports above the row cap, over `queue::batch` (`REG/laravel-rust-queue-0.1.2/src/queue.rs:780`). Panel access is re-checked for every chunk. The file is stored on P30's disk, and the download link goes only to the initiator, through a P13 notification. The batch job is generated per resource in the host crate, because a `Queueable` can't be generic, so `halogen` stays driver-free. | `crates/halogen/src/export/{queued,xlsx}.rs` (new), `crates/halogen-macros/src/resource.rs` (export job) | done |
 | T17.3 | **Import over batches.** See the notes below. | `crates/halogen/src/import/{mod,column}.rs` (new), `crates/halogen-macros/src/resource.rs` (import job), `packages/react/src/components/import-dialog.tsx` (new) | done |
 | T17.4 | **Generators.** `make:halogen-exporter` and `make:halogen-importer`. | `crates/halogen/src/console/{make_exporter,make_importer}.rs` (new), `crates/halogen/src/console/stub.rs` | done |
+| T17.5 | **Export options and selection (IMP-01–IMP-03).** `ExportAction` opens a modal with the export columns as checkboxes (the visible table columns by default, `enabled_by_default(false)`), their labels, the formats the developer allows and the current row count, then shows a pending state and a toast; `ExportBulkAction` over the selection's keys through the same policy-scoped exporter and caps; `ExportColumn::state`, `format`, `relationship`, typed `count`, `sum` and `avg`, `prefix`, `suffix`, `limit` and `separator`, and typed export options. Demo: partners pick the Posts columns and get author, tags and comment count; Subscribers export the selected readers for a sponsor. | `crates/halogen/src/export/{mod,column,bulk}.rs` (bulk new), `crates/halogen/src/http/handlers/exports.rs`, `packages/react/src/components/export-dialog.tsx` (new) | todo |
+| T17.6 | **Abilities (IMP-04, IMP-11).** `ResourceAbility::Export` and `::Import`, mapped to optional policy methods (export defaults to `view_any`, import to `create` or `update`), checked before the trigger shows (per-user `canImport` and `canExport`), on every request and in every job; a resource with `import` or an always-queued export and no `database_notifications` fails at boot. P46 T46.2 adds the throttles and the POST that starts an export. Demo: no Import for Viewer on Posts; the Subscribers export for admins and moderators only. | `crates/halogen/src/{resource,boot}.rs`, `crates/halogen-macros/src/resource.rs` (the importer in the schema), `crates/halogen/src/http/handlers/{imports,exports}.rs` | todo |
+| T17.7 | **Import formats and columns (IMP-05–IMP-07, IMP-10).** A streaming parse with row, column, cell and byte caps that answers 422 at the first one; delimiter detection, UTF-16 and Windows-1252 (encoding_rs, verified), `header_offset`, and XLSX through calamine (verified); `ImportColumn::cast`, `separator`, `ignore_blank_state`, `guess`, `sensitive` and `example`; `ImportAction::update_only()` and typed `options::<I: Input>(..)`; "Download example CSV", built on the server with formula protection. Demo: the Subscribers import of an Excel sign-up sheet with semicolons; the Posts import of partners' dd/mm/yyyy dates with a category for unmatched rows. | `crates/halogen/src/import/{csv,column,mod}.rs`, `crates/halogen/src/http/handlers/imports.rs`, `crates/halogen/Cargo.toml` | todo |
+| T17.8 | **Import dialog, history and retention (IMP-08, IMP-09, RM-07).** FileUpload's drop zone, the expected columns before a file is chosen, locale numbers and a progress toast; a host-generated export and import record (who, when, rows, status, file) with a per-user history and an expiry per file, pruned by P46's `halogen:prune` after `Panel::exports_retention(..)`; `fn export` and `fn import` on relation managers, scoped to the owner. Demo: the posts import's failures in the history; Staff → Posts exports one writer's posts for their fee review. | `packages/react/src/components/import-dialog.tsx`, `crates/halogen/src/{export,import}/history.rs` (new), `crates/halogen/src/relation_manager.rs`, `crates/halogen/src/console/install.rs` | todo |
 
 **T17.1 notes**
 - **The stream:** `ExportAction` streams `Download::try_stream` (`REG/laravel-rust-http-0.1.4/src/http/download.rs:71`) over `chunk(CHUNK_SIZE)` pages of the policy-scoped `filtered()` query, in the list's sort, with the same whitelisted search and filters as the index. Pages rather than `cursor()`: a cursor loads no relation and holds its connection until it ends, so the relation columns (Post author, category, comment count) would need a second connection per export; each page eager-loads them in one query.
@@ -48,3 +53,8 @@
 - An import above `max_rows` is rejected before any row is written.
 - In the demo, as P43's coverage map places them: posts export a streamed CSV and import syndicated posts, which sets `canonical_url`; subscribers import a CSV (upsert by email) and export a queued XLSX.
 - Each generator produces code that compiles.
+
+**Acceptance of the v1 audit additions**
+- A Viewer's import request gets 403 and the Import button is absent (feature test).
+- A 16 MB CSV of commas is refused with 422 within a bounded memory (feature test).
+- An export of a selection contains only the selected records, and an expired export's download says so.

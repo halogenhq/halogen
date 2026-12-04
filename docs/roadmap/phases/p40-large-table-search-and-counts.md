@@ -1,7 +1,7 @@
 # P40: Large-table search and counts
 
 - **Status:** todo
-- **Effort:** 6 d
+- **Effort:** 6 d (+3 d for the v1 audit additions)
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
 - **Milestone:** M6
@@ -14,6 +14,7 @@
 | T40.1 | **Full-text search.** `Table::search_mode(SearchMode::FullText)` through `db::search(columns, terms)`. Results are ordered by relevance when the user hasn't chosen a sort. Only Postgres, MySQL and MariaDB support it, not SQLite (`LR/docs/queries.md:475`), and the schema says when the mode isn't available. | `crates/halogen-macros/src/resource.rs` (`filtered`), `crates/halogen/src/table/search.rs` (new) | todo |
 | T40.2 | **Search-engine mode.** See the notes below. | `crates/halogen/src/table/search.rs`, `crates/halogen-macros/src/resource.rs`, `packages/react/src/components/data-table.tsx` | todo |
 | T40.3 | **`Count::Capped(n)`.** See the notes below. | `crates/halogen-macros/src/resource.rs` (`paginate`), `crates/halogen/src/table/count.rs` (new), `packages/react/src/components/data-table-pagination.tsx` | todo |
+| T40.4 | **Search shape and deep pages (PF-11, PF-15).** Relationship search columns as `related_key IN (subquery)`; a term that decodes as the key as its own exact branch; `SearchMode::Trigram` on Postgres with no `::text` cast on text columns, and the `gin_trgm_ops` migration documented; P49's `Table::search_using(name)` as the primitive the modes build on; the last pages of a key-sorted table answered by reversing the order. Demo: the Posts search over title, author, slug and ID; the Subscribers last page at 1M. | `crates/halogen-macros/src/resource.rs` (`filtered`, `paginate`), `crates/halogen/src/table/search.rs` | todo |
 
 **T40.2 notes**
 - **API:** `SearchMode::Engine`, available when `M: laravel::search::Searchable`.
@@ -31,3 +32,10 @@
 - **FullText:** a demo `EXPLAIN` on Postgres shows the index on the posts' title, excerpt and content is used.
 - **Engine mode** (with the database engine) never returns a post outside an author's `query` scope (feature test).
 - **Capped:** the count query on the 1M-row subscribers bench table is bounded (P38 bench harness), and the page shows "10,000+".
+
+**v1 audit notes**
+- **T40.3 (PF-10):** also skip the count on partial reloads that change only the page, carrying the total in the query state, and run the count concurrently with the page query.
+- **T40.1 (DB-06):** decide SQLite's large-table search: FTS5 through an upstream ask, or a documented limit. SQLite is a production target, so it can't silently fall back to unbounded `LIKE '%x%'` scans.
+
+**Acceptance of the v1 audit additions**
+- A Posts search for an author's name at 1M uses an index on Postgres (`EXPLAIN` in the bench).

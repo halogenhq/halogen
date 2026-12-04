@@ -80,31 +80,31 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [R4](phases/r4-form-state-and-vocabulary.md) | Controlled form store, `TextInput` on numeric columns, `TextEntry`, page defaults | M2 | R2 | done |
 | [R5](phases/r5-clean-tree-sweep.md) | Clean-tree sweep: dead, redundant, incorrect or superseded code, deps and docs (D36) | M2 | R1 | done |
 | [S5](phases/s5-typed-relations-spike.md) | Typed relations spike: decides the relationship form (D21) | M2 | R2 | done |
-| [P6](phases/p6-more-fields.md) | Remaining fields and layout | M3 | P5, R4 | done |
-| [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3 | P5, R4 (T7.3) | done |
-| [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3 | P7, R2, P22 | done |
-| [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3 | P8, P22 | done |
-| [P10](phases/p10-test-helpers.md) | Test helpers | M3 | P5, R3 | done |
-| [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3 | R1, R2, R4 | done |
-| [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3 | R2, R4 | done |
-| [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3 | R3, P22, S5 | done |
-| [P25](phases/p25-table-filters-and-pagination.md) | Table filters, pagination and list states | M3 | R3 | done |
-| [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3 | R4 | done |
-| [P28](phases/p28-relationship-and-choice-inputs.md) | Relationship and choice inputs | M3 | R4, P22 | done |
-| [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3 | R4, P27 | done |
-| [P30](phases/p30-file-upload.md) | FileUpload | M3 | R4, P22 | done |
-| [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3 | R4 | done |
-| [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3 | R4, P22, S5 | done |
-| [P33](phases/p33-infolists.md) | Infolists and View entries | M3 | P22, R4 | done |
-| [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3 | R2, R4 | done |
-| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3 | R2 | done |
-| [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4 | M3 | done |
-| [P13](phases/p13-database-notifications.md) | Database notifications | M4 | M3 | done |
-| [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4 | M3 | done |
-| [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4 | M3, P11, P13, P14 | done |
-| [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | done |
+| [P6](phases/p6-more-fields.md) | Remaining fields and layout | M3, M6 | P5, R4 | todo |
+| [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3, M6 | P5, R4 (T7.3) | todo |
+| [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3, M6 | P7, R2, P22 | todo |
+| [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3, M6 | P8, P22 | todo |
+| [P10](phases/p10-test-helpers.md) | Test helpers | M3, M6 | P5, R3 | todo |
+| [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3, M6 | R1, R2, R4 | todo |
+| [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3, M5 | R2, R4 | todo |
+| [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3, M6 | R3, P22, S5 | todo |
+| [P25](phases/p25-table-filters-and-pagination.md) | Table filters, pagination and list states | M3, M6 | R3 | todo |
+| [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3, M6 | R4 | todo |
+| [P28](phases/p28-relationship-and-choice-inputs.md) | Relationship and choice inputs | M3, M6 | R4, P22 | todo |
+| [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3, M6 | R4, P27 | todo |
+| [P30](phases/p30-file-upload.md) | FileUpload | M3, M6 | R4, P22 | todo |
+| [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3, M6 | R4 | todo |
+| [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | todo |
+| [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | todo |
+| [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | todo |
+| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3, M6 | R2 | todo |
+| [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | todo |
+| [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | todo |
+| [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | todo |
+| [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | todo |
+| [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4, M6 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | todo |
 | [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | done |
-| [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4 | P34, P35, P36 | done |
+| [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4, M6, M7 | P34, P35, P36 | todo |
 | [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M7 | P18, after the last M6 phase | todo |
 | P21 | Launch | Launch | gate | todo |
 | [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | todo |

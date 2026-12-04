@@ -1,7 +1,7 @@
 # P26: Inline-editable columns, reordering and summaries
 
 - **Status:** todo
-- **Effort:** 5 d
+- **Effort:** 5 d (+2 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
 - **Milestone:** M6
@@ -13,5 +13,14 @@
 | T26.1 | `ToggleColumn` (`V: Boolean`), `CheckboxColumn`, `SelectColumn` (options or relationship) and `TextInputColumn` (rules). `PATCH {panel}/{resource}/{key}/columns/{name}` (action `update`) writes through the typed setters and **checks `update` by default**, which is stricter than Filament (`F5/packages/tables/docs/02-columns/01-overview.md:1166-1207`). **Optimistic updates use Inertia's native optimistic visits (D33):** `router.patch(url, data, { optimistic: (props) => ({ records: patchRow(..) }), only: ['records'] })` (`IN/packages/core/src/router.ts:102`). Inertia snapshots the baseline, replays stacked updates and restores on failure. Handlers answer with `back()` and a typed `Notification`. The payload carries `version` (T22.4), so an optimistic write can't overwrite a newer one. `without_optimistic()` opts out. | `crates/halogen/src/table/columns/{toggle,checkbox,select,text_input}_column.rs`, `crates/halogen/src/http/handlers/column_updates.rs` (new) | todo |
 | T26.2 | `Table::reorderable(Post::sort)` with `POST {panel}/{resource}/reorderings` (action `store`, body `{ keys }`), authorized by a `reorder` policy method (compile error when missing), written in a transaction. Drag and drop on rows. | `crates/halogen/src/http/handlers/reorderings.rs` (new), `crates/halogen-macros/src/resource.rs`, `packages/react/src/components/data-table-reorder.tsx` | todo |
 | T26.3 | Summaries: `.summarize([Sum::new(), Average::new(), Count::new(), Range::new()])` on numeric `V`, computed over the filtered query (`LR/crates/database/src/db/builder/execute.rs:360-421`), shown in a footer row. Cell `.url(..)` and `.url_to_related()`. | `crates/halogen/src/table/summaries.rs` (new), `packages/react/src/components/data-table-summary.tsx` | todo |
+| T26.4 | **Optimistic record actions (ACT-24).** `ActionDefinition::optimistic(\|record\| RowPatch)` for idempotent, version-guarded record actions, on Inertia's optimistic visits with rollback and a danger toast. Demo: Approve and Mark as spam in the Comments queue. | `crates/halogen/src/action/definition.rs`, `packages/react/src/components/actions/action-modal.tsx` | todo |
 
 **Acceptance:** a toggle on a row whose policy denies returns 403 and rolls back the UI; a toggle on a row another user has saved since the page loaded writes nothing and rolls back; reorder persists; the footer shows the sum over all filtered rows. In the demo, as P43's coverage map places them: comment `status` is a `SelectColumn`, post `featured` a `ToggleColumn`, post `comments_enabled` a `CheckboxColumn` and post `reading_time` a `TextInputColumn`; categories reorder by a new `position` column, which orders the website's menu; the posts table sums writers' fees for admins.
+
+**v1 audit notes**
+- **T26.1 (TBL-65):** add Filament 6's `SelectColumn` option search, relationship and disabled options (`F6/packages/tables/docs/02-columns/06-select.md:44-400`) and `TextInputColumn` type, input mode, step and affixes (`08-text-input.md:28-112`).
+- **T26.2 (TBL-66):** add a direction, a condition, keyboard reordering and typed before and after hooks (`F6/packages/tables/docs/01-overview.md:432-541`).
+- **T26.3 (TBL-67):** add page and all-records summaries, date and text ranges, icon counts, custom summarizers over a typed aggregate, and group summaries once P49 groups rows.
+
+**Acceptance of the v1 audit additions**
+- Approving a comment shows at once and rolls back with a toast when the policy denies (E2E).

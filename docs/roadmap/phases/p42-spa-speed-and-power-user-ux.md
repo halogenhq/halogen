@@ -1,7 +1,7 @@
 # P42: SPA speed and power-user UX
 
 - **Status:** todo
-- **Effort:** 8 d
+- **Effort:** 8 d (+7 d for the v1 audit additions)
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
 - **Milestone:** M6
@@ -16,6 +16,10 @@
 | T42.3 | **Typed key bindings.** See the notes below. | `crates/halogen/src/action/key_binding.rs` (new), `crates/halogen-schema/src/components/key_binding.rs` (new), `packages/react/src/hooks/use-key-bindings.ts` (new), `packages/react/src/components/shortcut-sheet.tsx` (new) | todo |
 | T42.4 | **Navigation command palette.** See the notes below. | `packages/react/src/components/command-palette.tsx` (new), `packages/react/src/layouts/app-layout.tsx` | todo |
 | T42.5 | **Column manager.** Column order, pinning, sizing and density, using TanStack v9 features (`TT/packages/table-core/src/features/{column-ordering,column-pinning,column-sizing}`). The state is stored in `localStorage` per panel and resource (D22, wrapped in try/catch), and unknown keys are dropped on load. Named saved views are not in core (D34). | `packages/react/src/components/{data-table,column-manager}.tsx` (manager new) | todo |
+| T42.6 | **First paint and visits (UX-01–UX-03, PF-06, PF-23, PF-24, TBL-63).** A static shell skeleton in `app.html` from the props the server has; `modulepreload` for the visited component's chunks from the Vite manifest; the clicked link or row marked at once and the target page type's skeleton after about 300 ms; prefetch on mousedown or after an intent delay with a concurrency cap; memoized column definitions and deferred off-screen rows; `Table::lazy_loaded()` (Filament 6's name) with deferred records and rows kept dimmed rather than swapped for skeletons; labelled editor fallbacks. Demo: a cold load of the posts list on a throttled network. | `crates/halogen/resources/views/app.html`, `crates/halogen/src/http/middleware/handle_inertia_requests.rs` (`root_view`), `packages/react/src/{app.tsx,components/data-table.tsx,components/form-renderer.tsx}` | todo |
+| T42.7 | **Network failures (UX-04, UX-05).** A persistent offline banner from `online` and `offline` events, and a Retry toast on a failed visit; T42.1's offline save shows and announces "Not saved, you're offline" with Retry. Demo: the post form offline. | `packages/react/src/components/network-status.tsx` (new), `packages/react/src/components/resource-form.tsx` | todo |
+| T42.8 | **Sticky actions and autosave (UX-06, UX-07).** `Resource::sticky_form_actions()`, on by default: a bottom bar with the dirty state, Save and Cancel, and mod+S through T42.3; `Resource::autosave(Duration)` on edit: a debounced, version-guarded save with a saving, saved or failed indicator, conflicts routed to the merge dialog and write events coalesced. Demo: the Post form; Post `content` autosaves. | `packages/react/src/components/resource-form.tsx`, `crates/halogen/src/resource.rs`, `crates/halogen-macros/src/resource.rs` | todo |
+| T42.9 | **Per-user list state and keyboard rows (TBL-60–TBL-62).** The list query and column layout keyed by user and tenant, `halogen:*` cleared on logout, and `Table::without_query_persistence()`; the column manager hidden when there is nothing to toggle, with Reset, Apply, a modal layout, columns and a developer `Table::density(..)` default (extends T42.5); a roving tab index across rows (arrows, Enter, Space, `x`) listed in the shortcut sheet. Demo: Subscribers; Categories; the Comments queue by keyboard. | `packages/react/src/components/{data-table,column-manager}.tsx`, `packages/react/src/hooks/use-row-navigation.ts` (new) | todo |
 
 **T42.1 notes**
 - **Remembered form:** ``useForm(`halogen:${slug}:${key ?? 'new'}`, ..)`` with a `rememberKey` (`IN/packages/react/src/useForm.ts:108-131`).
@@ -47,3 +51,11 @@
 - **Key bindings:** the demo's `Publish` on posts and `Approve` on comments declare bindings, and a conflicting binding fails at boot.
 - **Palette:** it hides resources the user can't list.
 - **Column manager:** on the demo's posts table, the layout survives a reload, and a removed column doesn't crash it.
+
+**v1 audit notes**
+- **T42.5 and P48:** P48 T48.1 pins the selection, title and actions columns by default; T42.5's pinning is the viewer's own preference on top of it.
+
+**Acceptance of the v1 audit additions**
+- After a logout, the next user of the browser sees none of the last user's searches (E2E).
+- Offline, a sidebar click shows the offline banner and a save shows the not-saved state (E2E).
+- A cold load paints the shell before the bundle runs on a throttled network (E2E).

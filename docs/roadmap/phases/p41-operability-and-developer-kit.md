@@ -1,7 +1,7 @@
 # P41: Operability and developer kit
 
 - **Status:** todo
-- **Effort:** 9.5 d
+- **Effort:** 9.5 d (+6 d for the v1 audit additions)
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
 - **Milestone:** M5
@@ -16,6 +16,8 @@
 | T41.3 | **Precompressed embedded assets.** Measure first, then serve `.br` and `.gz` only if the framework's compression doesn't already cover embedded assets. See the notes below. | `packages/react/package.json` (build step), `crates/halogen/src/routes.rs`, `crates/halogen/src/http/handlers/assets.rs` (new), `crates/halogen/dist/**` | todo |
 | T41.4 | **Schema snapshot per role.** `assert_schema_snapshot::<PostResource>(&user)` writes `tests/snapshots/<slug>.<role>.json`. It rewrites the file and fails on a mismatch, the pattern already used in `crates/halogen-schema/src/typescript.rs`. The redaction rules are documented: CSRF, timestamps, host URLs and secrets. | `crates/halogen/src/testing/snapshot.rs` (new) | todo |
 | T41.5 | **Smoke tests and `make:halogen-resource --all`.** See the notes below. | `crates/halogen/src/console/{make_resource,make_importer,model}.rs`, `crates/halogen/src/testing/smoke.rs` (new), `crates/halogen/src/console/stub.rs` | todo |
+| T41.6 | **Asset delivery (PF-02–PF-04).** Hashed chunks and fonts served `immutable` (a Halogen asset route keyed by the Vite manifest, or an upstream option on `routing().assets()`), and the icon chunks hashed; T41.3's precompressed assets required in v1; response compression in the panel's middleware stack with a size threshold, excluding the streamed CSV. Demo: every page; a warm reload makes no revalidation requests. | `crates/halogen/src/{routes,assets}.rs` (assets new), `crates/halogen/src/http/middleware/**`, `packages/react/vite.config.ts` | todo |
+| T41.7 | **Generators and the installer (DX-29–DX-32, DX-34–DX-38).** The installed panel policy allows `local` and `testing`; `make:halogen-action` (`--resource`, `--bulk`, `--page`, `--input`, with a test); `make:halogen-plugin [--crate]`; `halogen:stubs`; `--generate` maps numbers, lists, times and long text from the database schema (length, unique indexes) and leaves long text out of tables; models found through the module tree or `--path`; edits inserted in sorted position and rustfmt-clean, checked by a generator test; one flag set (`-G`, `-F`, `--model`) for every `make:halogen-*`; `make:halogen-user` with laravel-rust's email rule and the panel's password minimum. Demo: none (generator tests). | `crates/halogen/src/console/**` | todo |
 
 **T41.1 notes**
 - **Database checks** use `schema().columns/indexes/foreign_keys` (`LR/docs/schema.md:504`, "Inspecting the schema") and report:
@@ -60,3 +62,13 @@
 - **Spans** appear in a `tracing` test subscriber with `halogen.resource = "posts"`.
 - **Snapshots:** adding a field visible to admins changes only `posts.admin.json`.
 - **`--all`** scaffolds the demo models with passing smoke tests.
+
+**v1 audit notes**
+- **T41.1 (OPS-02, PF-12, PF-13):** `halogen:doctor` also flags a `sync` queue outside local, a public or unwritable files disk, a missing notifications table and unindexed relationship keys used by aggregates, filters, managers and cascades; it recommends cursor or simple pagination for large tables; an opt-in readiness route runs the same checks.
+- **T41.2 (OPS-01):** spans also wrap exports, imports and the records a bulk action skips.
+- **T41.5 (DX-33)** covers the enum and relation mapping the audit found missing.
+
+**Acceptance of the v1 audit additions**
+- A warm reload of the posts list makes no `304` requests for hashed assets, and responses carry `Content-Encoding` (E2E).
+- Every `make:halogen-*` accepts the same flags, and its output passes `cargo fmt --check` (generator test).
+- The installed panel lets a test user in under `APP_ENV=testing`.

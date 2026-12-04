@@ -1,18 +1,21 @@
 # P35: Localization and accessibility
 
-- **Status:** done
-- **Effort:** 6.5 d
+- **Status:** todo
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T35.4–T35.5, and the earlier tasks stay done.
+- **Effort:** 6.5 d (+3 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T35.3)
 
-- **Milestone:** M3. Must land before P18.
+- **Milestone:** M3; the v1 audit additions (T35.4–T35.5) in M6
 - **Depends on:** R2, R4
-- **Priority:** must-v1 (the key contract, the a11y baseline, and a11y requirements in builder types). T35.3 may slip to should-v1 if the gate slips; its `alt` and `decorative` schema keys are then still reserved before the P18 freeze.
+- **Priority:** must-v1 (the maintainer's decision of 2026-12-04 moved every should-v1 item into v1)
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T35.1 | **Key contract.** Every UI and server message goes through keys (`halogen::resources.created`) with an embedded `en` catalog. `Panel::locale(..)` or a resolver closure shares the active catalog; React gets a `t()` helper; hosts add or override with `Panel::translations("vi", include_str!(..))`; `<html lang dir>` follows the locale. laravel-rust has no translation module (see section 1), so this is Halogen-owned and upstream ask U7 asks for one. | `crates/halogen/src/i18n/**` (new), `crates/halogen/resources/lang/en.json`, every string site (`crates/halogen/src/http/handlers/*.rs`, `packages/react/src/**`) | done |
 | T35.2 | **A11y.** `aria-sort` on sortable `th` (`packages/react/src/components/data-table.tsx:235-246`); focus on the first invalid field after a 422; a skip-to-content link; a route-change announcement and focus reset after Inertia visits; axe-core in E2E. State a WCAG 2.2 AA target. | `packages/react/src/layouts/app-layout.tsx`, `packages/react/src/components/data-table.tsx`, `examples/demo/e2e/**` | done |
 | T35.3 | **A11y requirements in builder types.** Accessible names and alternatives are required by the builders, not left to audits:<br>- an empty field, column or action label fails at boot, naming the resource and the field (T36.4 folds this into its single boot report);<br>- the rule for builders that later phases add: `Action::icon_button()` needs a label or tooltip (P8 T8.3), and `ImageColumn` (P24 T24.3) and `ImageEntry` (P33 T33.2) need either `alt(..)` or `decorative()`. This task decides whether the image rule is a typestate (a compile error) or a boot check, and documents it for those phases;<br>- optimistic rollbacks and undo or restore results are announced in a polite live region;<br>- focus returns to the trigger after a modal or slide-over closes, and moves to the next row or the caption after a delete. | `crates/halogen/src/panel.rs` (boot check), `packages/react/src/components/live-region.tsx` (new), `packages/react/src/components/ui/dialog.tsx` | done |
+| T35.4 | **Host translations and time zones (PNL-21, PNL-22).** Halogen's own catalog stays English (the 2026-12-04 decision); hosts register catalogs in their own namespace, and builders take typed keys resolved per request, with a boot check per registered locale; `Panel::timezone(..)` and `timezone_using(\|user\| ..)`, used by columns, entries, pickers and exports, with input parsed in it. Demo: the contributors' portal in Vietnamese (P16 T16.6); meetup times for staff in another zone. | `crates/halogen/src/i18n/**`, `crates/halogen/src/panel.rs`, `packages/react/src/lib/{format,i18n}.ts` | todo |
+| T35.5 | **Focus and announcements (PNL-23, PNL-24).** Dialog, AlertDialog and Sheet contain focus and make the outside inert, with an E2E test that tabs past the last control; the table's result summary is announced after a search, filter, tab or page change, debounced; a tab's accessible name separates its error count ("Search, 1 error", the Backlog row). Demo: the Publish and Change author modals; the Posts search; the Staff form's tabs after a failed save. | `packages/react/src/components/ui/{dialog,alert-dialog,sheet}.tsx`, `packages/react/src/components/{data-table,live-region,layouts/tabs}.tsx` | todo |
 
 **T35.1 notes**
 - **No framework module:** laravel-rust 0.1.2 to 0.1.4 (the latest on crates.io) and `0.x` still have none on 2026-12-02 (`grep -ri translat` hits only `head/` and the error renderer), so Halogen owns the catalog (`crates/halogen/src/i18n/`) and U7 stays open.
@@ -40,3 +43,8 @@
 - **Focus after a delete:** the row now at the deleted row's index takes the focus, or else the last row, or else the caption. A bulk delete focuses the caption. A delete that lands on another URL leaves the focus to the visit: today the delete handler redirects to the list without its search, filters and page, so the focus goes to the heading there.
 
 **Acceptance:** `rg` finds no hard-coded user-facing English string outside the `en` catalog (a lint script); a `vi` override changes the toast; axe reports no serious violations on login, index, create, edit and view; a field with an empty label fails at boot with a message naming the resource and the field; closing a modal returns focus to its trigger (E2E).
+
+**Acceptance of the v1 audit additions**
+- Tab from an action modal's last control stays inside it (E2E).
+- A search that finds 12 posts announces it once (E2E with the live region).
+- A date column renders in the panel's zone whatever the browser's (E2E with an emulated zone).

@@ -1,10 +1,11 @@
 # P43: Reference demo app
 
-- **Status:** done
-- **Effort:** about 14 d
+- **Status:** todo
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T43.9–T43.10, and the earlier tasks stay done.
+- **Effort:** about 14 d (+3 d for the v1 audit additions)
 - **Source:** the maintainer's request for a reference example that is designed, not patched together (2026-12-03); D23, D36; `AGENTS.md` (Conventions, Demo)
 
-- **Milestone:** M4
+- **Milestone:** M4; T43.9 in M5, T43.10 in M7
 - **Depends on:** M3; M4 row 1: P11, P13, P14
 - **Priority:** must-v1. P36 runs the demo's E2E in CI, P19 draws its docs from it, and every later phase lands its feature in it.
 - **Goal:** `examples/demo` becomes one coherent application, The Forge, in which every Halogen builder, option, page, widget and test helper sits where the domain needs it. Today the demo grew phase by phase: `Announcement` exists to show field conditions, `Post::sponsored` is always false to show `declined()`, `Post::starts_on` means nothing, the meetup has two agendas (a builder and a has-many repeater), personas are email suffixes such as `@ghostwriter.test`, and `KeyValueEntry`, `simple_paginate()` and about twenty options have no home. P43 replaces that with a designed domain, squashed migrations, a deterministic seed that serves the E2E scenarios, tests grouped by domain area, and a coverage map that every later feature updates.
@@ -490,6 +491,8 @@ Wave 1 is T43.1. Wave 2 is T43.2–T43.6, one lane each. Wave 3 is T43.7 ‖ T43
 | T43.6 | **Audience, settings and the calendar.** Subscribers, Issues (wizard, builder, Markdown intro, `SendTestIssue`), `UnsubscribeSelected`, `SettingsPage` with `PurgeCache`, `SendTestEmail` and `InviteStaff`, `CalendarPage`, and the dashboard and subscribers widgets, with their tests. | `src/admin/resources/{subscribers,issues}.rs`, `src/admin/actions/{send_test_issue,unsubscribe_selected}.rs`, `src/admin/pages/**`, `src/admin/dashboard.rs`, `public/build/halogen/calendar.js`, `resources/js/halogen/calendar.gen.ts`, `tests/{audience,pages}/**` | done |
 | T43.7 | **E2E on the seed.** Every scenario of the table above, with no SQL file, each passing alone and all in one run on one seed; axe on the new pages. | `examples/demo/e2e/**` | done |
 | T43.8 | **Docs and the coverage map.** `examples/demo/README.md`: the domain, the logins, the layout of `src/admin` and `tests`, and the coverage map, copied from this spec and updated with what the lanes changed. The root README's demo paragraph; a pointer from `docs/getting-started.md` to the demo; the testing-halogen skill's test layout and E2E list. | `examples/demo/README.md`, `README.md` (Contributing), `docs/getting-started.md`, `.agents/skills/testing-halogen/SKILL.md` | done |
+| T43.9 | **Demo corrections from the v1 audit (UX-09–UX-12, PF-13).** Every foreign key and every filter or sort column indexed in the migrations, with indexes named in the coverage map; the Calendar as a month grid of posts and meetups with typed props and links; Halogen's formatter in NextMeetup, the chart axes and the Calendar; the Redirects render hook moved to where it helps; one collapsibility rule for the navigation groups. | `examples/demo/database/migrations/**`, `examples/demo/src/admin/{mod.rs,pages/calendar.rs,widgets/next_meetup.rs}`, `examples/demo/public/build/halogen/**`, `examples/demo/README.md` | todo |
+| T43.10 | **Coverage at the gate.** After the last feature phase, every feature in the coverage map has its place, each "Not placed" row says why, and the seed serves every E2E scenario on all three databases. | `examples/demo/README.md`, `examples/demo/e2e/**`, `examples/demo/database/seeders/**` | todo |
 
 ## Acceptance
 
@@ -502,3 +505,7 @@ Wave 1 is T43.1. Wave 2 is T43.2–T43.6, one lane each. Wave 3 is T43.7 ‖ T43
 - axe reports no serious or critical violation on the pages the accessibility scenario visits, in light and dark mode.
 - The first load stays under T4.5's 150 KB gzip budget, measured on the demo with its asset module.
 - Each thing the magazine needs that Halogen can't do yet is recorded with its place in the demo, as AGENTS.md says: as a task of the phase that owns it, or under Backlog in `docs/roadmap/README.md`. None is faked or worked around in the demo.
+
+**Acceptance of the v1 audit additions**
+- The posts list at the 1M bench runs no sequential scan for its comment counts (`EXPLAIN`).
+- The coverage map has no row without a place or a reason.

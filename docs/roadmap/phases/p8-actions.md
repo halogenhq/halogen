@@ -1,9 +1,10 @@
 # P8: Actions and modals
 
-- **Milestone:** M3
-- **Status:** done
+- **Milestone:** M3; the v1 audit additions (T8.7–T8.12) in M6
+- **Status:** todo
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T8.7–T8.12, and the earlier tasks stay done.
 - **Depends on:** P7, R2, P22 (write events and typed URLs)
-- **Effort:** about 10 d
+- **Effort:** about 10 d (+14 d for the v1 audit additions)
 
 Builders target the R2 schema keys `record_actions`, `toolbar_actions` and `header_actions`, which use the Filament 6.x names (D10). The full source list is in `docs/research/filament-parity-2026-12-02.md`, section 5, and the typed shape in `docs/research/rust-first-differentiators-2026-12-02.md`, section 3.5.
 
@@ -17,6 +18,12 @@ Builders target the R2 schema keys `record_actions`, `toolbar_actions` and `head
 | T8.4 | Bulk actions:<br>- `BulkAction<R>` uses the same trait, with `Input: Serialize + DeserializeOwned` so P39 can queue it;<br>- each record is authorized by default;<br>- results come back as a `BulkOutcome` summary toast, and `BulkActionRan` is dispatched;<br>- records are processed in chunks;<br>- `deselect_records_after_completion()`;<br>- the schema carries the `queued` key (reserved in R2.1), which is false in v1. | done |
 | T8.5 | Built-in actions:<br>- `EditAction`, `ViewAction` (`in_modal()`), `DeleteAction` and `DeleteBulkAction` are types implementing the trait;<br>- `DeleteAction` is the default header action on the Edit page;<br>- per-record availability is sent as `recordActions: { [key]: ActionId[] }`. Built-in IDs are a ts-rs union. Host IDs are `string` on the wire, because the prebuilt bundle can't know them, but Rust can't produce an ID that doesn't exist. | done |
 | T8.6 | `.rate_limit(n)` through the framework limiter. `halogen::Color` moves up from `table::columns`. | done |
+| T8.7 | **Resource page actions (ACT-01).** `index_header_actions`, `create_header_actions`, `edit_header_actions` and `view_header_actions` take typed `Actions<Self>`, defaulting to today's (Delete on Edit, Edit on View) plus View on Edit when the resource has a View page. A record-less `ResourceAction<R>` (`authorize(user)`, `handle(user, input)`) runs at `/actions/{name}` without a key. Toolbar actions mix `Action` and `BulkAction`, and a bulk action shows disabled with a hint until rows are selected. `ExportAction` and `ImportAction` become built-in resource actions, placed like any other. Demo: Publish, Change author and Open original in the post's Edit and View headers; Import, Export and "Sync partner feed" on the Posts list; Send on the Issue View. | todo |
+| T8.8 | **Actions in forms (ACT-02).** `.hint_action::<A>()`, `.prefix_action::<A>()` and `.suffix_action::<A>()` on fields, and `Actions::new().add::<A>()` as a form component, where `A: FormAction<M>` receives the typed form state and returns typed changes through T7.4's patch. A client-only variant takes a typed transform, never a JavaScript string. Authorized per record as record actions are. Demo: Staff `api_token` Regenerate and copy; Venue "Locate on map"; Post `slug` "Generate from title"; Settings "Send test email" beside the mail address. | todo |
+| T8.9 | **Modal content and flow (ACT-03–ACT-05, ACT-15, ACT-16).** `fn fill(record, user) -> Input`, served when the modal opens as an optional prop authorized like the run; `content(Infolist<M>)`, `modal_heading_with` and `modal_description_with` evaluated per record; `steps([..])` with local step state (no query key) and Precognition on every action endpoint; unsaved-changes alerts on dirty modals, `close_modal_by_clicking_away`, slide-over position, icon color, sticky header and footer, alignment; typed `extra_footer_action::<A>()` whose input reads the parent's validated input, with stacked modals and focus returned. Demo: ChangeAuthor opens with the current author; Approve shows the comment; "Schedule a meetup" on the Venue View as a wizard; Publish's "Schedule instead". | todo |
+| T8.10 | **Results and bulk (ACT-08–ACT-11).** `ActionResult` gains a streamed download (the action declares `.downloads()`), `redirect_external` through `inertia::location` and `open_in_new_tab`, keeping the scheme allow-list; `BulkCollectionAction<R>` handles the authorized set once, under the same cap and P39's queueing; typed `Skip(reason)` and `Fail(reason)` grouped in the toast, notification titles and `.atomic()`; a built-in `ReplicateAction` through the form minus excluded columns, authorized by `create`, dispatching `RecordCreated` and redirecting to the copy. Demo: Staff "Download fee statement"; Subscribers "Email the selected subscribers"; PublishSelected's "3 were not ready"; Meetups "Duplicate as next month's meetup". | todo |
+| T8.11 | **Presentation (ACT-06, ACT-07, ACT-12–ACT-14, ACT-17, ACT-18).** Every `Color` maps to a button style through P44's tokens, solid or `.outlined()`, with a test per view; `label_with`, `icon_with` and `color_with` per record; nested, divided groups with placement, width and height, and `button_group()`; badge triggers, count badges, size, icon position and `labeled_from`; `authorization_notification()` and a fallback message; deep links (`?action=publish&record=12`) that open the modal after the page's own authorization and never run a modal-less action; `rate_limit_with(Limit)` and `rate_limited_notification`. Demo: Publish in success and Mark as spam in warning; Feature and Unfeature as one action on posts; "Pending" with a count in the Comments header; the reviewer's "Review now" notification opens Publish. | todo |
+| T8.12 | **Selection bar and row actions (ACT-19–ACT-23).** Two or three bulk actions as buttons with an overflow menu, in a bar that overlays the table (at the bottom on touch screens) and stays in view, with "Select all matching" merged in; row actions in stable slots, with one default (the row opens the record, secondary actions in a trailing menu, no inline destructive links); solid danger confirms that name what goes, action-specific copy, and focus on the heading or primary button unless a field opts in; disabled reasons linked by `aria-describedby` and shown on tap; `Table::selectable()` and `access_selected_records()` with typed keys. Demo: the Comments queue; Posts "Copy category to selected". | todo |
 
 **T8.1: the action trait**
 
@@ -73,3 +80,11 @@ Nothing that reaches the server is identified by a string: handlers are types, a
 - A rate-limited action returns 429 with a toast.
 - Running an action dispatches `ActionRan`, and a bulk action dispatches `BulkActionRan` (`assert_write_event`).
 - A test that calls `call_action::<Unpublish>()` for an action that doesn't exist fails to compile (trybuild).
+
+**Acceptance of the v1 audit additions**
+- A post's Edit header shows Publish to an editor and not to a writer whose post isn't ready, and a forged run gets 403 (feature test).
+- The Staff `api_token` suffix action regenerates it and the field shows the new value without a reload (E2E).
+- ChangeAuthor opens with the current author, and a half-filled modal warns before it closes (E2E).
+- A download action streams its file, and a `javascript:` redirect is refused (unit test).
+- On a 390 px phone the Comments selection bar stays in view while scrolling, and selecting a row doesn't move the rows (E2E).
+- `call_action::<ReplicateAction>()` creates a copy through the form and dispatches `RecordCreated` (`assert_write_event`).

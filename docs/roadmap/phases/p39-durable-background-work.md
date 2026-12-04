@@ -1,7 +1,7 @@
 # P39: Durable background work
 
 - **Status:** todo
-- **Effort:** 6.5 d
+- **Effort:** 6.5 d (+2 d for the v1 audit additions)
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
 - **Milestone:** M6
@@ -14,6 +14,7 @@
 | T39.1 | **Queued actions and bulk actions.** `Action::queued()` and `BulkAction::queued()` run as chunked, re-authorized queue batches with progress and cancel. See the notes below. | `crates/halogen-macros/src/{resource,action}.rs`, `crates/halogen/src/action/queued.rs` (new), `packages/react/src/components/action-progress.tsx` (new) | todo |
 | T39.2 | **Durable imports on a host-generated workflow.** P17's batch import becomes a resumable workflow. See the notes below. | `crates/halogen-macros/src/import.rs` (new), `crates/halogen/src/import/workflow.rs` (new) | todo |
 | T39.3 | **Fake assertions (D35).** `assert_action_queued::<Publish>()` and `assert_bulk_batch(n)` over `queue::fake()`, and `run_import_workflow(..)` over the workflow test helpers. | `crates/halogen/src/testing/queue.rs` (new) | todo |
+| T39.4 | **Queued export on key ranges (PF-17).** The export is planned as key ranges snapshotted at dispatch, each job keyset-paged within its range; jobs append parts that `finish` concatenates as streams, with a streaming XLSX writer (verified on crates.io); parts are cleaned up on failure and timeout; T38.2's bench asserts its memory. Demo: the Posts export above the 50k cap. | `crates/halogen/src/export/queued.rs`, `crates/halogen-macros/src/resource.rs` (export jobs) | todo |
 
 **T39.1 notes**
 - **Opt-in:** synchronous stays the default, capped by D12's processing caps.
@@ -39,3 +40,9 @@
 - **Queued action:** an issue's `Send` runs queued over its subscribers and notifies the sender when it finishes.
 - **Resumed import:** a subscribers import whose worker is killed mid-run resumes from the pending batch, not from row 1 (workflow test helper).
 - **Test kit:** each new path has its assertion helper.
+
+**v1 audit notes**
+- **T39.1 (PF-18):** until a selection is queued, an in-request bulk run checks a time budget between records and stops with a summary of what ran, rather than hitting the request timeout halfway.
+
+**Acceptance of the v1 audit additions**
+- A 1M-row queued export finishes within the bench's memory bound, and rows inserted during it are neither duplicated nor skipped.
