@@ -101,8 +101,8 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4 | M3 | done |
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4 | M3 | done |
 | [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4 | M3, P11, P13, P14 | done |
-| [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | review |
-| [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | review |
+| [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | done |
+| [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | done |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4 | P34, P35, P36 | todo |
 | [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M4 | P18 | todo |
 | P21 | Launch | Launch | gate | todo |

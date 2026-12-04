@@ -1,6 +1,6 @@
 # P17: Import and export
 
-- **Status:** review
+- **Status:** done
 - **Effort:** about 6 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P17); `docs/research/rust-first-differentiators-2026-12-02.md` (streamed export)
 

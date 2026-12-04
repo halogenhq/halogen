@@ -1,6 +1,6 @@
 # P36: Release hardening: docs, CI gates, frontend tests, generators
 
-- **Status:** review
+- **Status:** done
 - **Effort:** 7.5 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (strict CSP, T36.4)
 
