@@ -353,7 +353,7 @@ Every row names one place and why it belongs there. T43.8 copies this map into `
 | Bell, list, mark read, unread count | The shell, for every staff member | |
 | `Panel::password_reset()` | Staff log in | `InviteStaff` sends the reset link as the invitation. |
 | `Panel::email_verification().required()` | Staff log in | Replaces `view_panel`'s verified check; the seeded invitee is unverified. |
-| `Panel::profile()` with an extended form and a password change | Staff: `bio`, `locale` | The `avatar` waits on file uploads on schema pages (roadmap Backlog). |
+| `Panel::profile()` with an extended form and a password change | Staff: `bio`, `locale` | The `avatar` waits on file uploads on schema pages (P30 T30.4). |
 
 ### Planned phases
 

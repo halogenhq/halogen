@@ -428,7 +428,7 @@ Every row names one place and why it belongs there, and links the page of [Halog
 | `ChartWidget` line, `Trend::count(..).per(Interval::Day).last(30)`, `.cache(..)` | Dashboard: new subscribers per day | The count is expensive and changes slowly. | [Panel](../../crates/halogen/docs/panel.md#widgets) |
 | Doughnut chart | Dashboard: published posts by section | | [Panel](../../crates/halogen/docs/panel.md#widgets) |
 | `TableWidget` (`pending-comments[page]`), `filter`, `default_sort`, `.poll(..)` | Dashboard: pending comments, newest first, in the moderation queue's table | New comments arrive while the moderators work. | [Panel](../../crates/halogen/docs/panel.md#widgets) |
-| Dashboard filters (typed `Input`), `after_or_equal` | Dashboard: From and To, which the new subscribers' chart counts | A Category filter waits on relationship selects in dashboard filters (roadmap Backlog). | [Panel](../../crates/halogen/docs/panel.md#dashboard-filters) |
+| Dashboard filters (typed `Input`), `after_or_equal` | Dashboard: From and To, which the new subscribers' chart counts | A Category filter waits on relationship selects in dashboard filters (P11 T11.5). | [Panel](../../crates/halogen/docs/panel.md#dashboard-filters) |
 | `CustomWidget` | Dashboard: the next meetup, with its venue's map | Reuses the map component. | [Panel](../../crates/halogen/docs/panel.md#widgets) |
 | `header_widgets` with a bar chart | Posts index: posts published per week | | [Panel](../../crates/halogen/docs/panel.md#widgets) |
 | `header_widgets` with area and pie charts | Subscribers index: audience growth; subscribers by status | | [Panel](../../crates/halogen/docs/panel.md#widgets) |
@@ -436,9 +436,9 @@ Every row names one place and why it belongs there, and links the page of [Halog
 | Database notification, notification action URL, `mark_as_read` | Reviewer chosen on a post, `ChangeAuthor`'s new author, and `Publish` of another writer's post, which tells its author: "Open the post" | An editor publishes a contributor's posts. | [Panel](../../crates/halogen/docs/panel.md#database-notifications) |
 | `persistent` notification with an action | `Publish`'s toast, with "View post" | The editor opens what they published, or closes the toast. | [Actions](../../crates/halogen/docs/actions.md#results-and-notifications) |
 | Bell, list, mark read, unread count | The shell, for every staff member | | [Panel](../../crates/halogen/docs/panel.md#database-notifications) |
-| `Panel::password_reset()` | Staff log in | `InviteStaff`'s invitation links to the forgot-password page; a reset link of its own waits on `Passwords` outside a request (roadmap Backlog, U20). | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
+| `Panel::password_reset()` | Staff log in | `InviteStaff`'s invitation links to the forgot-password page; a reset link of its own waits on `Passwords` outside a request (P51 T51.6, U20). | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
 | `Panel::email_verification()` | Staff log in | The seeded invitee is unverified. | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
-| `Panel::profile::<ProfilePage>()` with an extended form and a password change | Staff: `bio`, `locale` | A new email needs the current password. The `avatar` waits on file uploads on schema pages (roadmap Backlog). | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
+| `Panel::profile::<ProfilePage>()` with an extended form and a password change | Staff: `bio`, `locale` | A new email needs the current password. The `avatar` waits on file uploads on schema pages (P30 T30.4). | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
 
 ### Planned phases
 
@@ -498,4 +498,4 @@ These have no honest place in the domain. Each is decided:
 - **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and [Resources](../../crates/halogen/docs/resources.md#defining-a-resource).
 - **Tenant billing hooks:** `Panel::tenant_billing_provider`, `requires_tenant_subscription` and the resource argument of the same name (P16 T16.8, D44). The Forge and The Anvil belong to one publisher, which doesn't bill itself. Crate tests with a provider fixture, and the docs.
 
-Three features have their place but aren't built there yet, and the roadmap's Backlog holds each: a save's toast from a write hook (the subscribers' `after_create`, "Confirmation email sent"), a relationship select among the dashboard's filters (Category), and a reset link that a page action sends (`InviteStaff`).
+Three features have their place but aren't built there yet, and a task of the phase that owns each lands it there: a save's toast from a write hook (the subscribers' `after_create`, "Confirmation email sent", P13 T13.6), a relationship select among the dashboard's filters (Category, P11 T11.5), and a reset link that a page action sends (`InviteStaff`, P51 T51.6).
