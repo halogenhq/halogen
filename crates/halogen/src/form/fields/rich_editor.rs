@@ -3,13 +3,13 @@ use std::marker::PhantomData;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use ammonia::Builder;
-use ammonia::url::{ParseError, Url};
 use serde_json::{Map, Value, json};
 
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
 use crate::form::{Field, field};
 use crate::model_column::{ModelColumn, RichContent};
 use crate::schema::{self, RichEditorTool};
+use crate::url::{SCHEMES, is_safe_url};
 
 /// The toolbar of a rich editor that sets none, as Filament's without its table.
 const DEFAULT_TOOLBAR: &[&[RichEditorTool]] = {
@@ -30,9 +30,6 @@ const MAX_SIZE_KB: u32 = 12_288;
 
 /// How deep a JSON document's nodes may nest, as Filament's limit: deeper nodes are dropped.
 const MAX_DEPTH: usize = 100;
-
-/// The schemes of the URLs that links and images may have. Relative URLs are allowed too.
-const URL_SCHEMES: [&str; 4] = ["http", "https", "mailto", "tel"];
 
 /// The alignments of a paragraph or a heading, as the editor's `text-align` styles them.
 const ALIGNMENTS: [&str; 4] = ["start", "center", "end", "justify"];
@@ -333,7 +330,7 @@ pub(crate) fn attach(
 static HTML: LazyLock<Builder<'static>> = LazyLock::new(html_builder);
 
 /// The allow-list of the editor's HTML: its elements, their attributes, `text-align` styles, and
-/// links and images whose URLs are relative or have one of [`URL_SCHEMES`]. A `<script>` or a
+/// links and images whose URLs are relative or have one of the panel's schemes (`crate::url`). A `<script>` or a
 /// `<style>` is dropped with its content, and links open without access to the page.
 fn html_builder() -> Builder<'static> {
     let aligned = || HashSet::from(["style"]);
@@ -355,7 +352,7 @@ fn html_builder() -> Builder<'static> {
             HashMap::from([("target", HashSet::from(["_blank"]))]),
         )]))
         .generic_attributes(HashSet::new())
-        .url_schemes(HashSet::from(URL_SCHEMES))
+        .url_schemes(HashSet::from(SCHEMES))
         .link_rel(Some("noopener noreferrer nofollow"))
         .filter_style_properties(HashSet::from(["text-align"]));
     builder
@@ -561,14 +558,6 @@ fn sanitize_mark(mark: &Value) -> Option<Value> {
         clean.insert("target".to_owned(), Value::String("_blank".to_owned()));
     }
     Some(json!({ "type": "link", "attrs": clean }))
-}
-
-/// Whether `url` is relative or has one of [`URL_SCHEMES`], as a browser parses it.
-fn is_safe_url(url: &str) -> bool {
-    match Url::parse(url) {
-        Ok(url) => URL_SCHEMES.contains(&url.scheme()),
-        Err(error) => error == ParseError::RelativeUrlWithoutBase,
-    }
 }
 
 /// Whether a document shows nothing: no text but spaces, no image and no rule.
@@ -826,29 +815,5 @@ mod tests {
                 { "type": "image", "attrs": {} },
             ])
         );
-    }
-
-    #[test]
-    fn safe_urls_are_relative_or_web_mail_and_phone() {
-        for url in [
-            "https://halogen.rs",
-            "http://x.test",
-            "/posts",
-            "posts/1",
-            "#top",
-            "mailto:a@b.c",
-            "tel:+1",
-        ] {
-            assert!(is_safe_url(url), "{url}");
-        }
-        for url in [
-            "javascript:alert(1)",
-            " javascript:x",
-            "java\tscript:x",
-            "data:text/html,x",
-            "vbscript:x",
-        ] {
-            assert!(!is_safe_url(url), "{url}");
-        }
     }
 }

@@ -32,8 +32,12 @@ mod admin {
 
 /// The files of a new application that the installer reads or edits, with `HalogenServiceProvider`
 /// added to `src/app.rs` as the README says.
-const SKELETON: [(&str, &str); 4] = [
+const SKELETON: [(&str, &str); 5] = [
     ("src/app.rs", include_str!("fixtures/skeleton/src/app.rs")),
+    (
+        "src/console/mod.rs",
+        include_str!("fixtures/skeleton/src/console/mod.rs"),
+    ),
     ("src/lib.rs", include_str!("fixtures/skeleton/src/lib.rs")),
     ("src/models/mod.rs", include_str!("fixtures/skeleton/src/models/mod.rs")),
     (
@@ -122,10 +126,24 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
     );
     assert!(app_rs.contains("use crate::admin;\n"), "{app_rs}");
 
-    app.command("make:halogen-resource User --generate")
+    // The application's own `make:halogen-user`, which the demo's `src/console/make_halogen_user.rs`
+    // runs with the staff member's role added.
+    assert_eq!(
+        skeleton.read("src/console/make_halogen_user.rs"),
+        include_str!("fixtures/installed/src/console/make_halogen_user.rs")
+    );
+    assert!(
+        skeleton
+            .read("src/console/mod.rs")
+            .starts_with("mod inspire;\nmod make_halogen_user;\n")
+    );
+
+    app.command("make:halogen-resource -G")
+        .expects_question("Which model is the resource for?", "User")
         .await
         .assert_successful()
-        .assert_error_output_contains("Created src/admin/resources/users.rs.");
+        .assert_error_output_contains("Created src/admin/resources/users.rs.")
+        .assert_error_output_contains("lets every panel user view, create, edit and delete every user");
     let resource = skeleton.read("src/admin/resources/users.rs");
     assert!(
         resource.contains("TextInput::new(User::email).email().required()"),

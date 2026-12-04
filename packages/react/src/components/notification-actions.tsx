@@ -5,19 +5,8 @@ import { isPanelUrl } from '@/components/actions/action-trigger';
 import { textColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
+import { isSafeUrl } from '@/lib/url';
 import type { Action } from '@/types';
-
-/** The schemes that a notification's action may open, as the server allows them: any other could run script. */
-const SCHEMES = ['http:', 'https:', 'mailto:', 'tel:'];
-
-/** Whether `url`, relative or absolute, opens with one of the allowed schemes, as the browser parses it. */
-export function isAllowedUrl(url: string) {
-    try {
-        return SCHEMES.includes(new URL(url, window.location.href).protocol);
-    } catch {
-        return false;
-    }
-}
 
 type NotificationActionsProps = {
     actions: Action[];
@@ -35,7 +24,7 @@ type NotificationActionsProps = {
  * notification whose action opens a URL outside the allowed schemes, and the renderer leaves such an action out too.
  */
 export function NotificationActions({ actions, panelPath, onAction }: NotificationActionsProps) {
-    const shown = actions.filter((action) => !action.url || isAllowedUrl(action.url));
+    const shown = actions.filter((action) => !action.url || isSafeUrl(action.url));
     if (shown.length === 0) return null;
     return (
         <div className="mt-2 flex flex-wrap items-center gap-3">

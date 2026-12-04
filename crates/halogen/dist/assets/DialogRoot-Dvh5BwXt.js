@@ -1,0 +1,1 @@
+import{qt as e}from"./action-trigger-CGJ8GPEa.js";import{i as t}from"./format-IYRVyKRF.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

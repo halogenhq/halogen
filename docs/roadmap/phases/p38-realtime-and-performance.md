@@ -27,6 +27,7 @@
 - **Override:** `Table::live_on::<E>()` stays for host events.
 - **Shared with P13:** P13's unread count reuses this transport, and a database notification can also broadcast to its recipient, as Filament's `broadcast($users)`, to show as a toast in each panel they have open. Its place in the demo is `Publish` of another writer's post: its author, whom the bell already tells, sees the "Published" toast with its "Open the post" action at once (`examples/demo/src/admin/actions/publish.rs`).
 - **Fallback:** without Reverb, `usePoll` with `background: false`.
+- **CSP:** `Panel::broadcasting()` adds the websocket origin to the panel's `connect-src` (`crates/halogen/src/csp.rs`, T36.3), which allows only the panel's own origin.
 - **Test kit (D35):** `halogen::testing::assert_record_broadcast::<PostResource>(key)` over the framework's broadcast fake.
 
 **Acceptance:** a second browser sees a new post without polling, behind the "N updated" pill; a record outside the second user's `query` scope never appears after a live refresh (E2E); a contributor with the panel open sees a toast as an editor publishes their post (E2E); the comments moderation list is live; a dirty post form shows the banner when another user saves the post; the benchmark numbers are committed in a report artifact.

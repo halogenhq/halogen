@@ -3,10 +3,11 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta property="csp-nonce" nonce="{{ csp_nonce() }}">
         {{ asset_modules }}
         <link rel="stylesheet" href="{{ vendor_asset("halogen", "app.css") }}">
         {{ branding }}
-        <script type="module" src="{{ vendor_asset("halogen", "app.js") }}"></script>
+        <script type="module" src="{{ vendor_asset("halogen", "app.js") }}" nonce="{{ csp_nonce() }}"></script>
         {{ inertia_head }}
     </head>
     <body class="h-full antialiased">

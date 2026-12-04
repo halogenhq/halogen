@@ -6,8 +6,9 @@ use laravel::time::Timestamp;
 use syn::{Fields, Item, Type};
 
 use super::edit;
-use super::make_resource::Note;
-use super::model::Model;
+use super::make_resource::{Note, rustfmt};
+use super::model::{Kind, Model};
+use super::stub::MANAGED;
 
 const PANEL: &str = "src/admin/mod.rs";
 const RESOURCES: &str = "src/admin/resources/mod.rs";
@@ -20,6 +21,8 @@ const MODELS: &str = "src/models/mod.rs";
 const NOTIFICATION_MODEL: &str = "src/models/database_notification.rs";
 const MIGRATIONS: &str = "database/migrations";
 const NOTIFICATIONS_MIGRATION: &str = "_create_notifications_table.rs";
+const CONSOLE: &str = "src/console/mod.rs";
+const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 
 const PANEL_STUB: &str = "pub mod resources;
 
@@ -35,7 +38,8 @@ pub fn panel() -> Panel<User> {
 
 const PROVIDER: &str = "providers.add(admin::panel());";
 
-/// Scaffold the admin panel and its policy, and register the panel in `src/app.rs`.
+/// Scaffold the admin panel, its policy and the `make:halogen-user` command, and register the panel
+/// in `src/app.rs`.
 #[command("halogen:install")]
 pub async fn install(
     /// Also write the model and the migration of the users' database notifications.
@@ -77,6 +81,7 @@ pub(crate) fn scaffold(base: &Path, notifications: bool) -> Result<Vec<Note>, St
     project.panel(&mut notes)?;
     project.declare_modules(&mut notes)?;
     project.register(&mut notes)?;
+    project.user_command(user.as_deref(), &mut notes)?;
     if notifications {
         project.notifications(user.as_deref(), &mut notes)?;
     }
@@ -85,7 +90,9 @@ pub(crate) fn scaffold(base: &Path, notifications: bool) -> Result<Vec<Note>, St
         notes.push(Note::Done("Halogen is already installed.".to_owned()));
     }
     notes.push(Note::Done(
-        "Add a resource with `make:halogen-resource User --generate`, then open /admin.".to_owned(),
+        "Add a resource with `make:halogen-resource User --generate`, create a user with `make:halogen-user`, then \
+         open /admin."
+            .to_owned(),
     ));
     Ok(notes)
 }
@@ -164,7 +171,7 @@ impl Project<'_> {
         let source = self.read(LIB).unwrap_or_default();
         let mut edited = source.clone();
         for module in ["admin", "policies"] {
-            match declare_module(&edited, module) {
+            match declare_module(&edited, module, true) {
                 Some(next) => edited = next,
                 None => notes.push(Note::Snippet(
                     format!("Declare the module in {LIB}"),
@@ -229,6 +236,63 @@ impl Project<'_> {
                  .database_notifications::<DatabaseNotification>()"
                     .to_owned(),
             ));
+        }
+        Ok(())
+    }
+
+    /// Writes `src/console/make_halogen_user.rs`, the application's own `make:halogen-user`, which
+    /// creates a `User` from its columns, so that Halogen needs no database driver. A `User` with a
+    /// required column that the command can't fill gets the code to finish instead.
+    fn user_command(&self, user: Option<&str>, notes: &mut Vec<Note>) -> Result<(), String> {
+        if self.exists(USER_COMMAND) {
+            return Ok(());
+        }
+        let user = match user.map(|source| Model::parse(source, "User")) {
+            Some(Ok(user)) => user,
+            _ => {
+                notes.push(Note::Warn(format!(
+                    "Can't read `User` in {USER_MODEL}, so there's no `make:halogen-user` command."
+                )));
+                return Ok(());
+            }
+        };
+        let code = match user_command(&user) {
+            Ok(code) => code,
+            Err(reason) => {
+                notes.push(Note::Warn(format!("There's no `make:halogen-user` command: {reason}")));
+                return Ok(());
+            }
+        };
+        let unset = unset_columns(&user);
+        let console = self
+            .read(CONSOLE)
+            .ok()
+            .and_then(|source| declare_module(&source, "make_halogen_user", false));
+        match console {
+            Some(console) if unset.is_empty() => {
+                self.write(USER_COMMAND, &code)?;
+                rustfmt(&self.base.join(USER_COMMAND));
+                self.write(CONSOLE, &console)?;
+                notes.push(Note::Done(format!(
+                    "Created {USER_COMMAND}: `make:halogen-user` creates a user who logs in to the panel."
+                )));
+            }
+            _ if unset.is_empty() => notes.push(Note::Snippet(
+                format!("Add `make:halogen-user` as {USER_COMMAND}, and declare `mod make_halogen_user;` in {CONSOLE}"),
+                code,
+            )),
+            _ => notes.push(Note::Snippet(
+                format!(
+                    "Add `make:halogen-user` as {USER_COMMAND} once it sets {}, which `User` requires, and declare \
+                     `mod make_halogen_user;` in {CONSOLE}",
+                    unset
+                        .iter()
+                        .map(|column| format!("`{column}`"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                ),
+                code,
+            )),
         }
         Ok(())
     }
@@ -362,6 +426,105 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
     )
 }
 
+/// The columns of `User` that `make:halogen-user` fills in.
+const USER_COLUMNS: [&str; 4] = ["name", "email", "password", "email_verified_at"];
+
+/// The source of `make:halogen-user` for `user`, or why there's none.
+fn user_command(user: &Model) -> Result<String, String> {
+    let has = |name: &str, kind: Kind| user.fields.iter().any(|f| f.name == name && f.kind == kind);
+    if !has("email", Kind::Text) || !has("password", Kind::PasswordHash) {
+        return Err(format!(
+            "`User` in {USER_MODEL} has no `email: String` or no `password: PasswordHash` to log in with."
+        ));
+    }
+    let (name, verified) = (has("name", Kind::Text), has("email_verified_at", Kind::Timestamp));
+    let mut out = String::from(
+        "use laravel::console::{Console, command};
+use laravel::model::create;
+
+use crate::models::User;
+
+/// Create a user who logs in to the admin panel.
+#[command(\"make:halogen-user\")]
+pub async fn make_halogen_user(
+",
+    );
+    if name {
+        out += "    /// The user's name.\n    #[arg(long)]\n    name: Option<String>,\n";
+    }
+    out += "    /// The email address that the user logs in with.
+    #[arg(long)]
+    email: Option<String>,
+    /// The user's password. Without it, the command asks for it and hides what you type.
+    #[arg(long)]
+    password: Option<String>,
+";
+    if verified {
+        out += "    /// Mark the user's email address as verified.\n    #[arg(long)]\n    verified: bool,\n";
+    }
+    out += "    console: &mut Console,
+) -> laravel::Result<u8> {
+";
+    if name {
+        out += "    let name = match name {
+        Some(name) => name,
+        None => console.ask(\"Name\").required(true).await?,
+    };
+";
+    }
+    out += "    let email = match email {
+        Some(email) => email,
+        None => console.ask(\"Email address\").required(true).validate(|email: &String| is_email(email)).await?,
+    };
+    if let Err(message) = is_email(&email) {
+        console.error(message);
+        return Ok(1);
+    }
+    if User::query().filter(User::email.eq(&email)).exists().await? {
+        console.error(format!(\"A user with the email address {email} already exists.\"));
+        return Ok(1);
+    }
+    let password = match password {
+        Some(password) => password,
+        None => console.password(\"Password\").required(true).await?,
+    };
+
+    create!(User {
+";
+    if name {
+        out += "        name: &name,\n";
+    }
+    out += "        email: &email,\n        password: &password,\n";
+    if verified {
+        out += "        email_verified_at: verified.then(laravel::now),\n";
+    }
+    out += "    })
+    .await?;
+    console.success(format!(\"Created {email}.\"));
+    Ok(0)
+}
+
+fn is_email(email: &str) -> Result<(), &'static str> {
+    match email.contains('@') {
+        true => Ok(()),
+        false => Err(\"Enter an email address.\"),
+    }
+}
+";
+    Ok(out)
+}
+
+/// The required columns of `user` that `make:halogen-user` leaves unset, which a `create!` can't
+/// leave out.
+fn unset_columns(user: &Model) -> Vec<&str> {
+    user.fields
+        .iter()
+        .filter(|f| !f.nullable && !f.has_default && f.relation.is_none())
+        .map(|f| f.name.as_str())
+        .filter(|name| !MANAGED.contains(name) && !USER_COLUMNS.contains(name))
+        .collect()
+}
+
 fn admin_policy(verified: bool) -> String {
     let (doc, method) = match verified {
         true => (
@@ -392,8 +555,9 @@ impl AdminPolicy {{
     )
 }
 
-/// Declares `pub mod module;` in order among the file's top-level modules, or `None` when it has none.
-fn declare_module(source: &str, module: &str) -> Option<String> {
+/// Declares `pub mod module;`, or `mod module;` unless `public`, in order among the file's top-level
+/// modules, or `None` when it has none.
+fn declare_module(source: &str, module: &str, public: bool) -> Option<String> {
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
     let modules: Vec<usize> = (0..lines.len()).filter(|&i| module_name(&lines[i]).is_some()).collect();
     if modules.iter().any(|&i| module_name(&lines[i]) == Some(module)) {
@@ -406,7 +570,8 @@ fn declare_module(source: &str, module: &str) -> Option<String> {
         Some(&next) => edit::attached_start(&lines, next),
         None => modules.last()? + 1,
     };
-    lines.insert(at, format!("pub mod {module};"));
+    let visibility = if public { "pub " } else { "" };
+    lines.insert(at, format!("{visibility}mod {module};"));
     Some(lines.join("\n") + "\n")
 }
 
@@ -528,6 +693,21 @@ pub mod testing;
 pub use app::{configure, create};
 ";
 
+    const USER_RS: &str = "#[model]
+pub struct User {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub email_verified_at: Option<Timestamp>,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+";
+
     /// A scratch project with the skeleton's layout.
     struct Scratch(PathBuf);
 
@@ -538,10 +718,8 @@ pub use app::{configure, create};
             let scratch = Self(dir);
             scratch.write("src/app.rs", APP_RS);
             scratch.write("src/lib.rs", LIB_RS);
-            scratch.write(
-                "src/models/user.rs",
-                "#[model]\npub struct User {\n    pub id: i64,\n    pub email_verified_at: Option<Timestamp>,\n}\n",
-            );
+            scratch.write("src/models/user.rs", USER_RS);
+            scratch.write(CONSOLE, "mod inspire;\n\nuse laravel::schedule::{self, Schedule};\n");
             scratch
         }
 
@@ -556,7 +734,7 @@ pub use app::{configure, create};
         }
 
         fn files(&self) -> Vec<(String, String)> {
-            [PANEL, RESOURCES, POLICY, POLICIES, LIB, APP]
+            [PANEL, RESOURCES, POLICY, POLICIES, LIB, APP, CONSOLE, USER_COMMAND]
                 .iter()
                 .map(|file| (file.to_string(), self.read(file)))
                 .collect()
@@ -581,6 +759,19 @@ pub use app::{configure, create};
         );
         assert_eq!(project.read(PANEL), PANEL_STUB);
         assert_eq!(project.read(RESOURCES), "");
+        assert_eq!(
+            project.read(CONSOLE),
+            "mod inspire;\nmod make_halogen_user;\n\nuse laravel::schedule::{self, Schedule};\n"
+        );
+        let command = project.read(USER_COMMAND);
+        assert!(command.contains("#[command(\"make:halogen-user\")]"), "{command}");
+        assert!(
+            command.contains(
+                "        name: &name,\n        email: &email,\n        password: &password,\n        \
+                 email_verified_at: verified.then(laravel::now),\n"
+            ),
+            "{command}"
+        );
         assert!(
             project
                 .read(POLICY)
@@ -669,6 +860,40 @@ pub use app::{configure, create};
         assert!(snippets.contains(&PANEL_STUB));
         assert!(snippets.contains(&"pub mod admin;"));
         assert!(snippets.contains(&"pub mod policies;"));
+    }
+
+    #[test]
+    fn the_user_command_fills_what_the_user_model_has() {
+        let user = |fields: &str| Model::parse(&format!("struct User {{ {fields} }}"), "User").unwrap();
+
+        let bare = user_command(&user("id: i64, email: String, password: PasswordHash")).unwrap();
+        assert!(!bare.contains("name") && !bare.contains("verified"), "{bare}");
+        assert!(user_command(&user("id: i64, username: String, password: PasswordHash")).is_err());
+
+        let staff = user(
+            "id: i64, name: String, email: String, password: PasswordHash, role: Role, \
+                          bio: Option<String>, #[default] locale: String, created_at: Timestamp",
+        );
+        assert_eq!(unset_columns(&staff), ["role"]);
+    }
+
+    #[test]
+    fn a_user_command_that_cannot_compile_is_printed_instead() {
+        let project = Scratch::new("user-command");
+        project.write(
+            USER_MODEL,
+            &USER_RS.replace("    pub created_at", "    pub role: Role,\n    pub created_at"),
+        );
+
+        let notes = scaffold(&project.0, false).unwrap();
+        assert!(!project.0.join(USER_COMMAND).exists());
+        assert!(
+            notes.iter().any(|note| matches!(
+                note,
+                Note::Snippet(title, code) if title.contains("once it sets `role`") && code.contains("make:halogen-user")
+            )),
+            "{notes:?}"
+        );
     }
 
     fn migrations(project: &Scratch) -> Vec<String> {
