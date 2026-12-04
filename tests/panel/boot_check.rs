@@ -1,14 +1,15 @@
 //! The boot check: The Forge's panel boots, and misuse that the domain must not model fails at boot
 //! with one report of every problem. Each fixture is a resource of this test: an empty label, a slug
 //! that the panel or another resource has, a nullable cursor sort, a modal relationship select that
-//! the form doesn't have, and a rule on a column that the form doesn't have.
+//! the form doesn't have, a rule on a column that the form doesn't have, and a relationship select of
+//! a column that no relation holds its key in.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use app::admin::actions::ClearMyDrafts;
 use app::admin::panel;
 use app::admin::resources::PostResource;
-use app::models::{Category, CategoryPolicy, User};
+use app::models::{Category, CategoryPolicy, Post, PostPolicy, User};
 use halogen::action::Actions;
 use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -95,6 +96,18 @@ impl RuledCategoryResource {
     }
 }
 
+/// Chooses a staff member for a post's fee, an amount rather than any relation's key.
+#[halogen::resource(model = Post, policy = PostPolicy, user = User, slug = "paid-posts")]
+impl PaidPostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((Select::relationship(Post::fee, User::name),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+}
+
 /// Assigns a category to a staff member, whose select the category form doesn't have.
 #[derive(Action)]
 pub struct AssignCategory;
@@ -151,6 +164,7 @@ fn every_misuse_fails_the_boot_in_one_report() {
         .resource(UploadsResource::new())
         .resource(CategoryTreeResource::new())
         .resource(RuledCategoryResource::new())
+        .resource(PaidPostResource::new())
         .resource(AssignedCategoryResource::new());
 
     assert_eq!(
@@ -162,9 +176,14 @@ fn every_misuse_fails_the_boot_in_one_report() {
          Remove `sortable()` or `cursor_paginate()`
 - RuledCategoryResource's `rules` checks `parent_id`, which the form has no field for, so the rule never sees a \
          value that the form writes: add the field, or remove the rule
+- PaidPostResource's relationship select of `fee` writes a related record's key in a column that no \
+         `#[belongs_to]` relation of Post holds its key in: choose the relation's foreign key, as in \
+         `Select::relationship(Post::user_id, User::name)`
 - AssignedCategoryResource's form has no relationship select of the same column and title as the action \
          `assign-category`'s `user_id`: an action's relationship select chooses among the records that the form's does
-- UploadsResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another"
+- UploadsResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another
+- the `paid-posts` resource's `fee` relates to a model that the panel has no resource for: add that model's \
+         resource, whose query scope and policy bound the records it offers and writes"
     );
 }
 
