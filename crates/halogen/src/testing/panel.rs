@@ -104,11 +104,14 @@ impl<'a, U> TestPanel<'a, U> {
         self.app.get(self.create_url::<R>())
     }
 
-    /// Exports the list, as its search, filters, tab and sort select it: a file the response
-    /// downloads, or a queued export.
+    /// Starts an export of the list, as its search, filters, tab and sort select it, as the list's
+    /// Export button does: a redirect to the one-time link of a file to download, which
+    /// `follow_redirects` takes, or a queued export.
     #[track_caller]
     pub fn export<R: Resource<U> + Default>(&self) -> TestRequest {
-        self.app.get(self.url::<R>("/export"))
+        self.app
+            .post(format!("{}/{}/exports", self.path, R::default().slug()))
+            .json(json!({ "query": self.query }))
     }
 
     /// Imports `csv`, the text of a CSV file, as the list's import dialog sends it: `mapping` names the

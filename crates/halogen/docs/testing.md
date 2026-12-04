@@ -14,6 +14,7 @@
 - [Relation managers](#relation-managers)
 - [Schema pages](#schema-pages)
 - [Write events](#write-events)
+- [Security events](#security-events)
 - [Database notifications](#database-notifications)
 - [Exports and imports](#exports-and-imports)
 - [Stale saves](#stale-saves)
@@ -616,6 +617,31 @@ async fn a_save_dispatches_its_changes(app: Application) -> laravel::Result<()> 
 
 Inside the panel's transaction, the fake records an event when the transaction commits, so a write that a hook rolled back records none.
 
+## Security events
+
+The logins, logouts, password resets, denials, export downloads and import starts dispatch the [security events](security.md#security-events) of `halogen::events`. Assert on them with `assert_security_event`:
+
+```rust,no_run,test_harness
+use app::models::User;
+use halogen::events::LoginFailed;
+use halogen::testing::prelude::*;
+use laravel::event;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_wrong_password_is_on_the_trail(app: Application) -> laravel::Result<()> {
+    let ann = User::factory().create().await?;
+
+    let events = event::fake();
+    app.post("/admin/login")
+        .json(json!({ "email": ann.email, "password": "wrong" }))
+        .await
+        .assert_unprocessable();
+    assert_security_event::<LoginFailed>(&events, |event| event.login == ann.email);
+    Ok(())
+}
+```
+
 ## Database notifications
 
 A notification sent with `send_to_database`, or a host notification with a `#[via(halogen::Database)]` method, goes through laravel-rust's notification channels, so its fake records it instead of storing it. Assert on what it would store with `assert_database_notification_sent`, typed by the notification sent, and on who got none with `assert_database_notification_not_sent`:
@@ -653,7 +679,7 @@ The closure gets the `halogen::schema::Notification` that the user's notificatio
 
 ## Exports and imports
 
-`export::<R>()` asks for the list's export, as the search, filters and sort set on the panel select it: a streamed CSV file comes back as the response, and a queued export redirects to the list. `import::<R>(csv, mapping)` sends the text of a CSV file as the import dialog does, with the file's header that each of the import's columns reads; a column that `mapping` leaves out reads the header that is its name or label. A queued export and an import run over a queue batch. With the queue fake, which holds the batch without running it, assert on it with `assert_export_queued` and `assert_import_queued`, and the number of its jobs:
+`export::<R>()` starts the list's export, as the search, filters and sort set on the panel select it: a streamed export redirects to its one-time link, which `follow_redirects()` downloads, and a queued export redirects to the list. `import::<R>(csv, mapping)` sends the text of a CSV file as the import dialog does, with the file's header that each of the import's columns reads; a column that `mapping` leaves out reads the header that is its name or label. A queued export and an import run over a queue batch. With the queue fake, which holds the batch without running it, assert on it with `assert_export_queued` and `assert_import_queued`, and the number of its jobs:
 
 ```rust,no_run,test_harness
 use app::admin::resources::SubscriberResource;
@@ -739,7 +765,7 @@ async fn a_stale_save_conflicts(app: Application) -> laravel::Result<()> {
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "all": true, "input": {...} }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 | `filter_options::<PostResource>(filter)` | `GET /admin/posts/filters/{filter}/options` |
-| `export::<PostResource>()` | `GET /admin/posts/export` |
+| `export::<PostResource>()` | `POST /admin/posts/exports`, the query string in the body |
 | `import::<PostResource>(csv, mapping)` | `POST /admin/posts/import`, a multipart form of `file` and `mapping[column]` |
 | `relation_manager::<StaffResource, PostsRelationManager>(key)` | A `TestRelationManager` of `/admin/staff/{key}/relations/posts`: `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable` and `options` |
 | `page::<SettingsPage>()` | `GET /admin/settings`, a schema page (`#[halogen::page]`) |
@@ -748,4 +774,4 @@ async fn a_stale_save_conflicts(app: Application) -> laravel::Result<()> {
 
 `search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the URLs of the pages, for `from` and `submitted_from`.
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude also brings `FormData`, `assert_write_event`, `assert_panel_boots` and `assert_plugin_conforms`.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude also brings `FormData`, `assert_write_event`, `assert_security_event`, `assert_panel_boots` and `assert_plugin_conforms`.

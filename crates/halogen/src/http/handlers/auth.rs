@@ -7,9 +7,11 @@ use laravel::validation::{InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
 use crate::Panel;
+use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
 use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
 
+/// Failed attempts at one login from one IP address.
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);
 
 #[laravel::input]
@@ -46,25 +48,61 @@ pub async fn login<U: PanelUser>(
     let credentials = credentials?;
     let login = input.get(U::LOGIN_FIELD).and_then(Value::as_str).unwrap_or_default();
 
-    let key = format!("halogen.login:{}|{}", login.to_lowercase(), request.ip());
-    rate_limit::check(&key, LOGIN_LIMIT).await??;
+    // One bucket for the login from the address, and one for the address whatever the login, so
+    // that an address can't try one password on many accounts.
+    let ip = request.ip().to_string();
+    let buckets = [
+        (format!("halogen.login:{}|{ip}", login.to_lowercase()), LOGIN_LIMIT),
+        (format!("halogen.login.ip:{ip}"), panel.login_rate_limit),
+    ];
+    let (path, typed) = (panel.path.to_owned(), login.to_owned());
+    for (key, limit) in &buckets {
+        if let Err(too_many) = rate_limit::check(key, *limit).await? {
+            dispatch_security(Lockout {
+                panel: path,
+                login: typed,
+                ip,
+            })
+            .await;
+            return Err(too_many.into());
+        }
+    }
     let user = match auth.validate(login, &credentials.password).await? {
         Some(user) if panel.access.check(&user).await?.allowed() => user,
         _ => {
-            rate_limit::hit(&key, LOGIN_LIMIT).await?;
+            for (key, limit) in &buckets {
+                rate_limit::hit(key, *limit).await?;
+            }
+            dispatch_security(LoginFailed {
+                panel: path,
+                login: typed,
+                ip,
+            })
+            .await;
             return Err(InvalidInput::new()
                 .with(U::LOGIN_FIELD, panel.trans("auth.login.failed", &[]))
                 .into());
         }
     };
-    rate_limit::clear(&key).await?;
+    rate_limit::clear(&buckets[0].0).await?;
 
     auth.login(&user).remember(credentials.remember).await?;
+    let actor = serde_json::to_value(user.auth_id())?;
+    dispatch_security(LoggedIn { panel: path, actor, ip }).await;
     Ok(Redirect::intended(dashboard::show::<U>, ()))
 }
 
-pub async fn logout<U: PanelUser>(panel: Inject<Panel<U>>, auth: Auth<U>) -> laravel::Result<Redirect> {
+pub async fn logout<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    auth: Auth<U>,
+    Authenticated(user): Authenticated<U>,
+) -> laravel::Result<Redirect> {
     auth.logout().await?;
+    dispatch_security(LoggedOut {
+        panel: panel.path.to_owned(),
+        actor: serde_json::to_value(user.auth_id())?,
+    })
+    .await;
     inertia::clear_history()?;
     Ok(Redirect::to(panel.login_url()))
 }

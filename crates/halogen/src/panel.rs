@@ -9,6 +9,7 @@ use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
 use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use laravel::mail::Address;
+use laravel::rate_limit::Limit;
 use laravel::routing::Router;
 use serde::Serialize;
 
@@ -29,6 +30,10 @@ use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, Icon};
 
 const ASSETS: Embedded = laravel::embed!("dist");
+
+/// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
+/// address to five a minute (`Login::authenticate`); a success doesn't count here.
+const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
 
 /// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
 const DATABASE_NOTIFICATIONS_POLLING_INTERVAL: Duration = Duration::from_secs(30);
@@ -70,6 +75,10 @@ pub struct Panel<U> {
     pub(crate) translator: Arc<Translator>,
     /// What the builder found wrong with what it added, which the panel's boot reports.
     pub(crate) checks: BootChecks,
+    /// Failed logins from one IP address, whatever the login, which [`login_rate_limit`](Self::login_rate_limit) sets.
+    pub(crate) login_rate_limit: Limit,
+    /// The bytes of the uploads that one user's saves haven't taken yet, at most.
+    pub(crate) max_pending_upload_bytes: Option<u64>,
 }
 
 /// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
@@ -127,6 +136,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             locale_resolver: None,
             translator: Arc::default(),
             checks: BootChecks::default(),
+            login_rate_limit: LOGIN_RATE_LIMIT,
+            max_pending_upload_bytes: None,
         }
     }
 
@@ -529,6 +540,25 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Throttles the failed logins from one IP address, whatever login they try, to `limit`, rather
+    /// than five a minute, as in `login_rate_limit(Limit::per_minute(10))`. Above it, every attempt
+    /// from the address, a right password's too, is a `429` until the limit lets one through. A
+    /// success doesn't count, so staff who share an office's address don't lock each other out.
+    /// The address is `request.ip()`: behind a load balancer, trust it with
+    /// `middleware.trust_proxies([..])`, or every user shares its address.
+    pub fn login_rate_limit(mut self, limit: Limit) -> Self {
+        self.login_rate_limit = limit;
+        self
+    }
+
+    /// Refuses an upload, with a `422` on the file, once the uploads that one user's saves haven't
+    /// taken yet would hold more than `bytes`. Without it, the per-user throttle of 60 uploads a
+    /// minute and each field's `max_size_kb` bound them.
+    pub fn max_pending_upload_bytes(mut self, bytes: u64) -> Self {
+        self.max_pending_upload_bytes = Some(bytes);
+        self
+    }
+
     /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
         i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
@@ -705,6 +735,8 @@ impl<U> Clone for Panel<U> {
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),
             checks: self.checks.clone(),
+            login_rate_limit: self.login_rate_limit,
+            max_pending_upload_bytes: self.max_pending_upload_bytes,
         }
     }
 }

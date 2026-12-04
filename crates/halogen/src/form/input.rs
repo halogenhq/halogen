@@ -350,6 +350,26 @@ impl<T: FormValue> List for Vec<T> {}
 impl<T: FormValue> List for Json<Vec<T>> {}
 impl<T: List> List for Option<T> {}
 
+impl<M: 'static> Form<M> {
+    /// Fails with a `422` on each list input, such as a multiple select's, that holds more values
+    /// than its field processes, before anything reads them, so that a huge list can't hold a
+    /// worker (see [`Select::max_items_for_processing`](crate::form::Select::max_items_for_processing)).
+    pub(crate) fn check_lists_for_processing(&self, input: &Map<String, Value>) -> laravel::Result<()> {
+        let mut errors = InvalidInput::new();
+        for field in self.fields() {
+            let (Some(max), Some(Value::Array(values))) = (field.max_items_for_processing(), input.get(field.name()))
+            else {
+                continue;
+            };
+            if values.len() > max {
+                let label = field.field_rules().attribute(&field.label());
+                errors.add(field.name(), format!("The {label} field has more than {max} items."));
+            }
+        }
+        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+    }
+}
+
 /// The input of one create or update: only the values the form lets the operation write, decoded
 /// field by field. A value that doesn't decode is a field error, reported by [`finish`](Self::finish)
 /// before anything is written.
@@ -453,7 +473,7 @@ impl FormInput {
     /// options are. `related` holds the resources of the related models, by field. A field without a
     /// resource in `related`, a null value, and on an update, the value that `record` already holds,
     /// aren't checked. A `#[belongs_to_many]` field's value is a list, whose keys that `record`
-    /// doesn't link yet are checked.
+    /// doesn't link yet are checked with one query.
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field.
@@ -482,14 +502,7 @@ impl FormInput {
                 Value::Array(_) => match attached(value, stored) {
                     Some(keys) if keys.is_empty() => true,
                     Some(keys) if resource.can_view_any(user).await? => {
-                        let mut found = true;
-                        for key in keys {
-                            found &= resource
-                                .record_option(user, &options, &Value::String(key))
-                                .await?
-                                .is_some();
-                        }
-                        found
+                        resource.can_choose(user, &options, &keys).await?
                     }
                     _ => false,
                 },

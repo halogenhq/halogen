@@ -88,4 +88,7 @@ pub fn panel() -> Panel<User> {
         // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node.
         .asset_module("/build/halogen-extensions.js")
         .plugin(plugins::Redirects)
+        // A writer's covers and content images that wait for a save, so that abandoned drafts can't
+        // fill the newsroom's disk.
+        .max_pending_upload_bytes(64 * 1024 * 1024)
 }

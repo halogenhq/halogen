@@ -52,6 +52,8 @@ import type { FieldProps, RichEditor, RichEditorTool } from '@/types';
 type Props = FieldProps<RichEditor> & {
     /** The slug of the resource whose form holds the field, which an attachment's upload names. */
     resource?: string;
+    /** The route key of the record that the edit page edits, which an attachment's upload names. */
+    record?: string;
     /** The URLs of the images that the record holds, by path. */
     urls?: Record<string, string>;
     /** Counts an upload as pending in the form store, until the returned function ends it. */
@@ -234,8 +236,20 @@ const previews = new Map<string, string>();
  * it uploads. An image the record holds shows from its URL in `urls`.
  */
 export function RichEditorField(props: Props) {
-    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled, resource, urls, trackUpload } =
-        props;
+    const {
+        component,
+        value,
+        onChange,
+        onBlur,
+        id,
+        ariaDescribedBy,
+        error,
+        disabled,
+        resource,
+        record,
+        urls,
+        trackUpload,
+    } = props;
     const { name, label, helperText, placeholder, readOnly, nullable, json, toolbarButtons } = component;
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -308,7 +322,7 @@ export function RichEditorField(props: Props) {
             const end = trackUpload?.();
             setUploading((count) => count + 1);
             try {
-                const token = await uploadFile({ panelPath: panel.path, resource, field: name, file });
+                const token = await uploadFile({ panelPath: panel.path, resource, record, field: name, file });
                 const preview = URL.createObjectURL(file);
                 previews.set(token, preview);
                 editor

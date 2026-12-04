@@ -9,14 +9,16 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::BoxFuture;
-use crate::form::{Field, Form, FormValue, List, Operation, RuleKind, field};
+use crate::form::{Field, Form, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
 use crate::schema::{self, OptionGroup, SelectOption};
 use crate::table::option_text;
 
 /// A choice among options, bound to a column of type `V` that a form can write (see [`FormValue`])
-/// and that serializes. On a list column, such as `Json<Vec<String>>`, it chooses several. A
+/// and that serializes. On a list column, such as `Json<Vec<String>>`, it chooses several, and a
+/// write that sends more than [`MAX_ITEMS_FOR_PROCESSING`] of them is a `422` before anything reads
+/// them (see [`max_items_for_processing`](Self::max_items_for_processing)). A
 /// [`relationship`](Self::relationship) select chooses a record of the related model `R` instead.
 ///
 /// ```ignore
@@ -288,6 +290,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         let mut field = Field::new(name, V::NULLABLE);
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
+            field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
         }
         Self {
             field,
@@ -371,6 +374,26 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         self.field
             .rules_mut()
             .add(RuleKind::MaxItems, Rule::max_items(count as usize));
+        self
+    }
+
+    /// Sets how many options a multiple select's input may hold, rather than
+    /// [`MAX_ITEMS_FOR_PROCESSING`]: a write that sends more is a `422` on the field before anything
+    /// reads them. It is separate from [`max_items`](Self::max_items), which validates the choice.
+    pub fn max_items_for_processing(mut self, items: usize) -> Self
+    where
+        V: List,
+    {
+        self.field.set_max_items_for_processing(Some(items));
+        self
+    }
+
+    /// Processes every option that a multiple select's input holds, however many there are.
+    pub fn without_max_items_for_processing(mut self) -> Self
+    where
+        V: List,
+    {
+        self.field.set_max_items_for_processing(None);
         self
     }
 }

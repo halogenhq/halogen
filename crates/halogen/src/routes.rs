@@ -1,6 +1,7 @@
 use laravel::cookie::EncryptCookies;
 use laravel::head::{Head, Robots};
 use laravel::http::MiddlewareGroup;
+use laravel::http::middleware::ValidateSignature;
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::session::StartSession;
@@ -85,7 +86,10 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 }
                 route.get("/{resource}", resources::index::<U>);
                 route.get("/{resource}/create", resources::create::<U>);
-                route.get("/{resource}/export", exports::show::<U>);
+                route.post("/{resource}/exports", exports::store::<U>);
+                route
+                    .get("/{resource}/exports/streams/{token}", exports::streams::show::<U>)
+                    .middleware(ValidateSignature);
                 route.get("/{resource}/exports/{file}", exports::files::show::<U>);
                 route.post("/{resource}/import", imports::store::<U>);
                 route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U>);

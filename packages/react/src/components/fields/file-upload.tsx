@@ -14,6 +14,8 @@ import type { FieldProps, FileUpload } from '@/types';
 type Props = FieldProps<FileUpload> & {
     /** The slug of the resource whose form holds the field, which the upload names. */
     resource?: string;
+    /** The route key of the record that the edit page edits, which the upload names. */
+    record?: string;
     /** The URLs of the files that the record holds, by path. */
     urls?: Record<string, string>;
     /** Counts an upload as pending in the form store, until the returned function ends it. */
@@ -39,8 +41,20 @@ let nextKey = 0;
  * buttons that move it. A file larger than `maxSize` doesn't upload. The form doesn't save while a file uploads.
  */
 export function FileUploadField(props: Props) {
-    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled, resource, urls, trackUpload } =
-        props;
+    const {
+        component,
+        value,
+        onChange,
+        onBlur,
+        id,
+        ariaDescribedBy,
+        error,
+        disabled,
+        resource,
+        record,
+        urls,
+        trackUpload,
+    } = props;
     const { name, helperText, readOnly, multiple, reorderable, image, acceptedFileTypes, maxSize } = component;
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -76,6 +90,7 @@ export function FileUploadField(props: Props) {
             const token = await uploadFile({
                 panelPath: panel.path,
                 resource,
+                record,
                 field: name,
                 file,
                 signal: controller.signal,

@@ -145,6 +145,7 @@
     "imports.file.empty": "The file has no rows to import.",
     "imports.file.too_many_rows": "The file has :rows rows, and an import holds at most :max.",
     "imports.mapping.required": "Choose the file's column for :column.",
+    "uploads.quota": "Your uploads that no save has taken yet are too large. Save or remove them, then try again.",
     "imports.dialog.heading": "Import :label",
     "imports.dialog.description": "Choose a CSV file, then the column of the file that each column reads. A file holds at most :max rows.",
     "imports.dialog.file": "CSV file",

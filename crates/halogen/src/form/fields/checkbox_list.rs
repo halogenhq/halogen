@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::select::as_text;
 use crate::RecordOptions;
 use crate::form::layouts::at_least_one;
-use crate::form::{Field, FormValue, List, field};
+use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, field};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, enum_options};
 use crate::schema::{self, Breakpoints, Relationship, SelectOption};
@@ -16,7 +16,9 @@ use crate::schema::{self, Breakpoints, Relationship, SelectOption};
 /// `Json<Vec<String>>`, that a form can write (see [`FormValue`]) and that serializes. It writes the
 /// checked options' values as the list. Unlike a multiple [`Select`](super::select::Select), it
 /// shows every option at once, so it suits a few of them. [`belongs_to_many`](Self::belongs_to_many)
-/// checks the records of a related model instead.
+/// checks the records of a related model instead. A write that sends more than
+/// [`MAX_ITEMS_FOR_PROCESSING`] values is a `422` before anything reads them (see
+/// [`max_items_for_processing`](Self::max_items_for_processing)).
 ///
 /// ```ignore
 /// CheckboxList::new(Meetup::audiences)
@@ -54,6 +56,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     fn with_field(name: &'static str) -> Self {
         let mut field = Field::new(name, V::NULLABLE);
         field.set_default(Value::Array(Vec::new()));
+        field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
         Self {
             field,
             options: Vec::new(),
@@ -152,6 +155,19 @@ impl<M, V> CheckboxList<M, V> {
     /// Offers to check or uncheck every option at once.
     pub fn bulk_toggleable(mut self) -> Self {
         self.bulk_toggleable = true;
+        self
+    }
+
+    /// Sets how many values the input may hold, rather than [`MAX_ITEMS_FOR_PROCESSING`]: a write
+    /// that sends more is a `422` on the field before anything reads them.
+    pub fn max_items_for_processing(mut self, items: usize) -> Self {
+        self.field.set_max_items_for_processing(Some(items));
+        self
+    }
+
+    /// Processes every value that the input holds, however many there are.
+    pub fn without_max_items_for_processing(mut self) -> Self {
+        self.field.set_max_items_for_processing(None);
         self
     }
 
@@ -270,5 +286,30 @@ mod tests {
         );
         assert_eq!(errors(tags(), json!("rust")).len(), 1);
         assert_eq!(errors(tags().required(), json!([])), ["The tags field is required."]);
+    }
+
+    #[test]
+    fn more_values_than_the_list_processes_are_a_422_before_any_is_read() {
+        let write = |list: CheckboxList<Post, Json<Vec<String>>>, count: usize| {
+            let form = Form::<Post>::new().components((list,));
+            let values = vec![json!("rust"); count];
+            form.dehydrate(
+                Operation::Edit,
+                Map::from_iter([("tags".to_owned(), json!(values))]),
+                None,
+            )
+        };
+        assert!(write(tags(), MAX_ITEMS_FOR_PROCESSING).is_ok());
+        let error = write(tags(), MAX_ITEMS_FOR_PROCESSING + 1).unwrap_err();
+        assert_eq!(error.status().as_u16(), 422);
+        assert_eq!(error.to_string(), "The tags field has more than 500 items.");
+        assert!(write(tags().max_items_for_processing(2), 3).is_err());
+        assert!(
+            write(
+                tags().max_items_for_processing(2).without_max_items_for_processing(),
+                600
+            )
+            .is_ok()
+        );
     }
 }

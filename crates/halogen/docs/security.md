@@ -13,6 +13,7 @@
 - [Processing caps](#processing-caps)
 - [File uploads and rich editor attachments](#file-uploads-and-rich-editor-attachments)
 - [Exports and imports](#exports-and-imports)
+- [Security events](#security-events)
 - [Content Security Policy](#content-security-policy)
 - [The boot check](#the-boot-check)
 - [Reporting a vulnerability](#reporting-a-vulnerability)
@@ -77,7 +78,8 @@ The Markdown editor stores the Markdown as written, which may hold raw HTML, as 
 ## Panel access
 
 - **Who may log in.** `Panel::new` takes the access rule. The `AdminPolicy::view_panel` that `halogen:install` writes lets users with a verified email address in, and only when `APP_ENV` is `local`, so a fresh install fails closed in production until you write your rule. `any_user` lets every logged-in user in and is for development only.
-- **Login.** A user the rule denies sees the message of a wrong password, so the login page doesn't tell who has an account. Failed attempts are throttled to five a minute for one login and IP address.
+- **Login.** A user the rule denies sees the message of a wrong password, so the login page doesn't tell who has an account. Failed attempts are throttled in two buckets: five a minute for one login from one IP address, and five a minute from one IP address whatever the login, so that an address can't try one password on many accounts. `Panel::login_rate_limit(Limit::per_minute(n))` changes the second. A success counts in neither, so staff who share an office's address don't lock each other out.
+- **The client's address.** The throttles that count by IP address read `request.ip()`. Behind a load balancer or a CDN, that is the proxy's address unless you trust it, and every user then shares one bucket. List your proxies' networks with `middleware.trust_proxies([..])` in `src/app.rs`, as [Laravel for Rust's middleware guide](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#trusting-proxies) explain; never trust `"*"` when more than one proxy forwards the request.
 - **Password reset.** `Panel::password_reset` gives every request the same answer, so it doesn't tell who has an account either, and throttles requests and resets to two a minute. A link works once, for 60 minutes, and a reset logs the user out of their other sessions.
 - **Email verification.** `Panel::email_verification` keeps a user whose email address isn't verified on the prompt, and a request that expects JSON gets a `403`.
 - **Search engines.** Every page of the panel carries `noindex, nofollow`.
@@ -100,14 +102,17 @@ Each record that the edit and View pages show carries a version: the integer col
 
 ## CSRF and throttling
 
-Every write of the panel passes Laravel for Rust's `PreventRequestForgery`. An expired token gets a toast that asks to try again, and keeps the form's values. The panel's cookies are encrypted, except `appearance`, which holds the theme that the browser sets.
+Every write of the panel passes Laravel for Rust's `PreventRequestForgery`, which lets every `GET` through, so nothing that writes or starts work answers a `GET`: starting an export is a `POST`, as every action is. An expired token gets a toast that asks to try again, and keeps the form's values. The panel's cookies are encrypted, except `appearance`, which holds the theme that the browser sets.
 
 | What | Limit |
 |---|---|
-| Login | 5 failed attempts a minute for one login and IP address |
+| Login | 5 failed attempts a minute for one login and IP address, and 5 a minute for one IP address, `Panel::login_rate_limit` |
 | Password reset | 2 requests and 2 resets a minute |
 | Live validation (Precognition) | 60 requests a minute |
 | An action with `rate_limit(n)` | `n` runs a minute for each user, on each record for a record action; above it a `429` with a toast, and the action doesn't run |
+| Export starts | 10 a minute for each user, across the panel's resources; above it a `429` with a toast |
+| Import starts | 5 a minute for each user, across the panel's resources; above it a `429` with a toast |
+| Uploads | 60 a minute for each user; above it a `429` |
 
 ## Processing caps
 
@@ -120,13 +125,14 @@ The panel caps what one request may ask it to process, so a crafted query string
 | A search | 1,000 characters, split into at most 50 words |
 | Values of one filter | 1,000 |
 | Items a repeater or builder processes, `max_items_for_processing` | 500 |
+| Values of a multiple select, a `belongs_to_many` select, a checkbox list or a tags input, `max_items_for_processing` | 500; more is a `422` on the field before any value is read. A `belongs_to_many` field's keys are de-duplicated with a set, and the new ones are checked with one `in (..)` query |
 | Items a repeatable entry processes | 1,000 |
 | Rows a streamed export writes, `ExportAction::max_rows` | 50,000 within 5 minutes, `timeout`; a larger list is queued, or without database notifications, refused |
 | Rows an import file holds, `ImportAction::max_rows` | 10,000; a larger file is refused before any row is written |
 
 ## File uploads and rich editor attachments
 
-A file field uploads its files before the save, to `{panel}/uploads`, which checks that the user may change the field and validates the file with the field's rules. The answer is a token, which the form submits in the file's place: the upload's path, the field and the session's CSRF token, encrypted with the application's key, valid for 24 hours. A save takes only a token of its own session for the same field, or a path that the record being edited already holds, so a user can't make a save store another user's upload or point a field at any file of the disk. A later upload deletes the uploads that no save took within a day.
+A file field uploads its files before the save, to `{panel}/uploads`, which validates the file with the field's rules once it checks that the user may write it: on the create page, that the policy's `create` allows them; on the edit page, which names its record, that the record is in their query scope and the policy's `update` allows them; and on either, that they may change the field. A user who may only view the records can't upload. Each user uploads at most 60 files a minute, and `Panel::max_pending_upload_bytes(bytes)` caps the bytes of a user's uploads that no save has taken yet, above which an upload is a `422`. The answer is a token, which the form submits in the file's place: the upload's path, the field and the session's CSRF token, encrypted with the application's key, valid for 24 hours. A save takes only a token of its own session for the same field, or a path that the record being edited already holds, so a user can't make a save store another user's upload or point a field at any file of the disk. A later upload deletes the uploads that no save took within a day.
 
 A file on a private disk is shown through a signed URL that lasts 30 minutes. The rich editor's images take the same tamper protection, which is always on: each image's `data-id` must be a token that this session uploaded for the field, or an image that the record already holds, or the save is a `422`.
 
@@ -134,9 +140,26 @@ A file on a private disk is shown through a signed URL that lasts 30 minutes. Th
 
 **Formula injection.** A spreadsheet runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. Every cell of a CSV export, and of an import's file of failed rows, that would start one gets a single quote before it, except a number with a sign, such as `-5`. An XLSX export writes text and numbers, never formulas. `ExportColumn::without_formula_injection_protection()` opts out one column that holds only trusted values.
 
-**Exports** select the records as the list does, through the resource's scope, its policy's `view_any` and its whitelisted search, filters and sort. The panel's access rule is checked again before the first byte of a streamed export, and by each job of a queued one. A queued export's file sits in a directory of its user's own for the resource it came from, so only their download through that resource reaches it, while its policy's `view_any` still lets them list the records, and only the notification sent to them links to it.
+**Exports** start with a `POST` to `{panel}/{resource}/exports`, with the list's query string in the body, and select the records as the list does, through the resource's scope, its policy's `view_any` and its whitelisted search, filters and sort. A streamed export answers with a signed link to `{panel}/{resource}/exports/streams/{token}`, which works once, within five minutes, for the user who started it: the records are read again there, and the panel's access rule is checked again before the first byte. Each job of a queued export checks it too. A queued export's file sits in a directory of its user's own for the resource it came from, so only their download through that resource reaches it, while its policy's `view_any` still lets them list the records, and only the notification sent to them links to it.
 
 **Imports** write each row through the resource's form, as the create and edit pages do: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. A row that fails any of them goes into the failures' file with its reason, and the other rows are written. Each job checks the panel's access rule again before it writes, and runs once at most, so a row is never written twice. The failures' file is kept as an export's file is.
+
+## Security events
+
+The panel dispatches an event from `halogen::events` at each edge that a security trail records, and logs it through `tracing` with the panel's path, the user's key or the login typed, and the address, but never a password or a record's values:
+
+| Event | When | Logged at |
+|---|---|---|
+| `LoginFailed` | A wrong password, a login that no account has, or a user whom the access rule denies | `warn` |
+| `Lockout` | A login over the throttle of its login or of its address | `warn` |
+| `LoggedIn`, `LoggedOut` | A login, a logout | `info` |
+| `PasswordResetRequested` | A request for a reset link, whether or not the login has an account | `info` |
+| `PasswordReset` | A new password set through a reset link | `info` |
+| `AuthorizationDenied` | A `403` to a logged-in user, with the request's method and path | `warn` |
+| `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | `info` |
+| `ImportStarted` | An import queued, with its rows | `info` |
+
+Listen to them as to any event, with `#[listener]`, to write an audit trail or alert on a burst of `LoginFailed`. A listener that fails is reported and the request goes on. Test them with [`assert_security_event`](testing.md#security-events). Laravel for Rust doesn't dispatch authentication events yet ([laravel/rust-framework#411](https://github.com/laravel/rust-framework/issues/411)); once it does, the panel reuses them for the logins and logouts.
 
 ## Content Security Policy
 

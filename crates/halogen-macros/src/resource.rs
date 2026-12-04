@@ -1977,6 +1977,28 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 query.first().await
             }
 
+            /// Whether `query` finds a record for each of `keys`, its model's keys as text, which one
+            /// `in (..)` query counts. A key that isn't one of the model's finds none.
+            async fn finds_every_key<M: ::laravel::model::Model>(
+                query: ::laravel::db::Builder<M>,
+                keys: &[::std::string::String],
+            ) -> ::laravel::Result<bool> {
+                let ::core::option::Option::Some(keys) = keys
+                    .iter()
+                    .map(|key| ::halogen::parse_key::<M::Key>(key).ok())
+                    .collect::<::core::option::Option<::std::collections::HashSet<M::Key>>>()
+                else {
+                    return ::core::result::Result::Ok(false);
+                };
+                if keys.is_empty() {
+                    return ::core::result::Result::Ok(true);
+                }
+                let count = keys.len() as u64;
+                let keys: ::std::vec::Vec<M::Key> = keys.into_iter().collect();
+                let found = query.filter(M::META.key.is_in(keys)).count().await?;
+                ::core::result::Result::Ok(found == count)
+            }
+
             /// The columns that a create must set.
             fn required() -> ::std::vec::Vec<&'static str> {
                 <ResourceModel as ::laravel::model::Model>::META
@@ -2389,6 +2411,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let record = first(offered(user, self.current_scope(), options)?.filter(column.eq(key))).await?;
                         let records: ::std::vec::Vec<ResourceModel> = record.into_iter().collect();
                         ::core::result::Result::Ok(record_options(&records, options)?.pop())
+                    })
+                }
+
+                fn can_choose<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    options: &'a ::halogen::RecordOptions,
+                    keys: &'a [::std::string::String],
+                ) -> ::halogen::BoxFuture<'a, bool> {
+                    ::std::boxed::Box::pin(async move {
+                        finds_every_key(offered(user, self.current_scope(), options)?, keys).await
                     })
                 }
 
@@ -3162,17 +3195,11 @@ fn links(resource: &Ident, many: &[ManyRelationship]) -> Links {
         }
     };
     let check_exists = each(&|name, ManyRelationship { related, .. }| {
-        let key = model_key(related);
         quote_spanned!(related.span()=>
             if !related.iter().any(|(field, _)| *field == #name) {
-                for key in input.attached(#name, stored.as_ref()).unwrap_or_default() {
-                    let exists = match ::halogen::parse_key::<#key>(&key) {
-                        ::core::result::Result::Ok(key) => #related::query().find(key).await?.is_some(),
-                        ::core::result::Result::Err(_) => false,
-                    };
-                    if !exists {
-                        return ::core::result::Result::Err(::halogen::form::invalid_choice(form, #name));
-                    }
+                let keys = input.attached(#name, stored.as_ref()).unwrap_or_default();
+                if !finds_every_key(#related::query(), &keys).await? {
+                    return ::core::result::Result::Err(::halogen::form::invalid_choice(form, #name));
                 }
             }
         )
