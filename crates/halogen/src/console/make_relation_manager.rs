@@ -11,7 +11,7 @@ use super::stub::RelationManager;
 /// Create a relation manager of a model's relation, under its resource's edit page.
 #[command("make:halogen-relation-manager")]
 pub async fn make_relation_manager(
-    /// The model that owns the relation, such as `User`, which `--model` may name instead.
+    /// The model that owns the relation, such as `User`. A `--model` must name the same.
     #[arg(value_name = "MODEL")]
     owner: String,
     /// The relation, such as `posts`.
