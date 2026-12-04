@@ -55,9 +55,16 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             brand_logo: self.0.branding.logo.map(Into::into),
             dark_mode_brand_logo: self.0.branding.dark_mode_logo.map(Into::into),
             brand_logo_height: self.0.branding.logo_height.map(Into::into),
+            brand_logo_collapsed: self.0.branding.logo_collapsed.map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
             locale,
             navigation,
+            // The browser writes the cookie, `false` once the user collapses the sidebar.
+            sidebar: self
+                .0
+                .shell
+                .sidebar
+                .to_schema(request.cookie(navigation::SIDEBAR_COOKIE).as_deref() == Some("false")),
             user_menu_items,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,

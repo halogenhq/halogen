@@ -22,7 +22,8 @@ struct Args {
     navigation_label: Option<LitStr>,
     /// An `Icon`, such as `Icon::Settings`.
     navigation_icon: Option<Expr>,
-    navigation_group: Option<LitStr>,
+    /// A value of the host's type of groups, such as `Desk::Newsroom`.
+    navigation_group: Option<Expr>,
     navigation_sort: Option<LitInt>,
     /// Whether the sidebar has an item for the page.
     navigation: bool,
@@ -30,14 +31,9 @@ struct Args {
 
 impl Args {
     fn parse(tokens: TokenStream) -> syn::Result<Self> {
-        let (mut policy, mut user, mut navigation_icon, mut navigation_sort, mut navigation) =
-            (None, None, None, None, None);
-        let mut strings: [(&str, Option<LitStr>); 4] = [
-            ("slug", None),
-            ("title", None),
-            ("navigation_label", None),
-            ("navigation_group", None),
-        ];
+        let (mut policy, mut user, mut navigation_icon, mut navigation_group, mut navigation_sort, mut navigation) =
+            (None, None, None, None, None, None);
+        let mut strings: [(&str, Option<LitStr>); 3] = [("slug", None), ("title", None), ("navigation_label", None)];
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             fn set<T: syn::parse::Parse>(slot: &mut Option<T>, meta: &ParseNestedMeta) -> syn::Result<()> {
                 if slot.is_some() {
@@ -59,6 +55,11 @@ impl Args {
                         meta.error("`navigation_icon` takes an `Icon`, such as `navigation_icon = Icon::Settings`")
                     );
                 }
+                return Ok(());
+            }
+            if meta.path.is_ident("navigation_group") {
+                set::<Expr>(&mut navigation_group, &meta)?;
+                navigation_group = navigation_group.take().map(crate::args::navigation_group).transpose()?;
                 return Ok(());
             }
             if meta.path.is_ident("navigation_sort") {
@@ -83,7 +84,7 @@ impl Args {
             ))
         });
         parser.parse2(tokens)?;
-        let [slug, title, navigation_label, navigation_group] = strings.map(|(_, value)| value);
+        let [slug, title, navigation_label] = strings.map(|(_, value)| value);
         Ok(Self {
             policy: policy.ok_or_else(|| syn::Error::new(Span::call_site(), format!("missing `policy`: {USAGE}")))?,
             user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
@@ -141,6 +142,21 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             }
         }
     });
+    // The badge may count records, so it may be `async`; the sidebar loads it after the page.
+    let navigation_badge = function("navigation_badge").map(|badge| {
+        let call = call(badge, quote!(user));
+        quote! {
+            fn navigation_badge(
+                user: &Self::User,
+            ) -> ::core::option::Option<
+                impl ::core::future::Future<
+                    Output = ::laravel::Result<::core::option::Option<::halogen::Badge>>,
+                > + ::core::marker::Send,
+            > {
+                ::core::option::Option::Some(async move { #call })
+            }
+        }
+    });
     let header_actions = function("header_actions").map(|actions| {
         let name = &actions.sig.ident;
         quote! {
@@ -178,7 +194,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         )
     });
     let navigation_group = args.navigation_group.map(|group| {
-        quote!(const NAVIGATION_GROUP: ::core::option::Option<&'static str> = ::core::option::Option::Some(#group);)
+        quote_spanned!(group.span()=>
+            const NAVIGATION_GROUP: ::core::option::Option<&'static (dyn ::halogen::HasLabel + ::core::marker::Sync)> =
+                ::core::option::Option::Some(&#group);
+        )
     });
     let navigation_sort = args
         .navigation_sort
@@ -217,6 +236,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             }
 
             #mount
+            #navigation_badge
             #header_actions
             #submit
         }

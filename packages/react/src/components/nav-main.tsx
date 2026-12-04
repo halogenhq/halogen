@@ -5,19 +5,36 @@ import { badgeColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
     SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { linkCacheTags } from '@/lib/cache-tags';
 import { useTranslator } from '@/lib/i18n';
 import { isWriting, useIsWriting } from '@/lib/writes';
 import type { NavigationBadge, NavigationGroup, NavigationItem } from '@/types';
 
-type NavLink = { url: string; label: string; icon: ReactNode; active: boolean; badge?: NavigationBadge };
+type NavLink = {
+    url: string;
+    label: string;
+    icon: ReactNode;
+    active: boolean;
+    badge?: NavigationBadge;
+    newTab?: boolean;
+};
 
 /** Whether `url` matches an item's `activePattern`, in which `*` matches any run of characters. */
 export function matches(pattern: string, url: string): boolean {
@@ -57,17 +74,49 @@ function useBadges(): Record<string, NavigationBadge> {
     return loaded ?? last ?? {};
 }
 
+/**
+ * The open groups of the panel at `path`, by label, which the browser keeps across visits and reloads (D22): a group
+ * the user hasn't toggled is open unless the server says it starts collapsed.
+ */
+function useGroupState(path: string): [(group: NavigationGroup) => boolean, (label: string, open: boolean) => void] {
+    const key = `halogen:${path}:navigation-groups`;
+    const [stored, setStored] = useState<Record<string, boolean>>(() => {
+        try {
+            return JSON.parse(window.localStorage.getItem(key) ?? '{}') as Record<string, boolean>;
+        } catch {
+            return {};
+        }
+    });
+    const isOpen = (group: NavigationGroup) => stored[group.label ?? ''] ?? !group.collapsed;
+    const setOpen = (label: string, open: boolean) =>
+        setStored((current) => {
+            const next = { ...current, [label]: open };
+            window.localStorage.setItem(key, JSON.stringify(next));
+            return next;
+        });
+    return [isOpen, setOpen];
+}
+
+/**
+ * The sidebar's links, in a navigation landmark: the dashboard and the items without a group, then each group. A group
+ * with an icon shows it beside its heading instead of its items' icons, and, in a sidebar collapsed to its icons, is
+ * one menu of its items, as Filament's are.
+ */
 export function NavMain() {
     const { url, props } = usePage();
     const { path, navigation } = props.panel;
+    const { state, isMobile } = useSidebar();
     const badges = useBadges();
+    const [isOpen, setOpen] = useGroupState(path);
     const t = useTranslator();
-    const link = (item: NavigationItem): NavLink => ({
+    const collapsed = state === 'collapsed' && !isMobile;
+    const link = (item: NavigationItem, withIcon: boolean): NavLink => ({
         url: item.url,
         label: item.label,
-        icon: item.icon ? <Icon name={item.icon} /> : <FileTextIcon />,
+        icon: withIcon ? item.icon ? <Icon name={item.icon} /> : <FileTextIcon /> : null,
         active: matches(item.activePattern, url),
         badge: badges[item.url],
+        newTab: item.shouldOpenUrlInNewTab,
     });
     const dashboard: NavLink = {
         url: path,
@@ -82,21 +131,52 @@ export function NavMain() {
     ];
 
     return (
-        <>
+        <nav aria-label={t('layout.navigation')}>
             <SidebarGroup>
-                <NavLinks path={path} links={[dashboard, ...ungrouped.flatMap((group) => group.items.map(link))]} />
+                <NavLinks
+                    path={path}
+                    links={[dashboard, ...ungrouped.flatMap((group) => group.items.map((item) => link(item, true)))]}
+                />
             </SidebarGroup>
-            {grouped.map((group) => (
-                <NavGroup key={group.label} group={group}>
-                    <NavLinks path={path} links={group.items.map(link)} />
-                </NavGroup>
-            ))}
-        </>
+            {grouped.map((group) =>
+                collapsed && group.icon ? (
+                    <NavGroupMenu
+                        key={group.label}
+                        group={group}
+                        path={path}
+                        links={group.items.map((item) => link(item, true))}
+                    />
+                ) : (
+                    <NavGroup
+                        key={group.label}
+                        group={group}
+                        open={collapsed || isOpen(group)}
+                        onOpenChange={(open) => setOpen(group.label ?? '', open)}
+                    >
+                        <NavLinks
+                            path={path}
+                            // Collapsed to its icons, each item shows its own.
+                            links={group.items.map((item) => link(item, collapsed || !group.icon))}
+                        />
+                    </NavGroup>
+                ),
+            )}
+        </nav>
     );
 }
 
 /** A labelled group, which a collapsible one opens and closes from its label. */
-function NavGroup({ group, children }: { group: NavigationGroup; children: ReactNode }) {
+function NavGroup({
+    group,
+    open,
+    onOpenChange,
+    children,
+}: {
+    group: NavigationGroup;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    children: ReactNode;
+}) {
     const label = (
         <>
             {group.icon && <Icon name={group.icon} />}
@@ -113,54 +193,130 @@ function NavGroup({ group, children }: { group: NavigationGroup; children: React
     }
 
     return (
-        <Collapsible defaultOpen render={<SidebarGroup />}>
+        <Collapsible open={open} onOpenChange={onOpenChange} render={<SidebarGroup />}>
             <SidebarGroupLabel
                 render={<CollapsibleTrigger />}
                 className="group/label w-full gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
                 {label}
-                <ChevronRightIcon className="ml-auto transition-transform group-data-panel-open/label:rotate-90" />
+                <ChevronRightIcon className="ml-auto transition-transform group-data-panel-open/label:rotate-90 rtl:rotate-180" />
             </SidebarGroupLabel>
             <CollapsibleContent>{children}</CollapsibleContent>
         </Collapsible>
     );
 }
 
-/** The links of a group. One into the panel is an Inertia link, prefetched; any other, such as to another site, isn't. */
+/**
+ * A group with an icon in a sidebar collapsed to its icons: one button, named by the group, that opens a menu of the
+ * group's items beside it. It is active when one of its items is, and a dot marks a badge among them.
+ */
+function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: string; links: NavLink[] }) {
+    const active = links.some((item) => item.active);
+    return (
+        <SidebarGroup>
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <DropdownMenu>
+                        <SidebarMenuButton
+                            isActive={active}
+                            tooltip={group.label ?? undefined}
+                            render={<DropdownMenuTrigger />}
+                        >
+                            {group.icon && <Icon name={group.icon} />}
+                            <span>{group.label}</span>
+                        </SidebarMenuButton>
+                        {links.some((item) => item.badge) && <BadgeDot />}
+                        <DropdownMenuContent side="right" align="start" className="min-w-48">
+                            <DropdownMenuGroup>
+                                <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+                                {links.map((item) => (
+                                    <DropdownMenuItem
+                                        key={item.url}
+                                        render={linkElement(path, item)}
+                                        aria-current={item.active ? 'page' : undefined}
+                                    >
+                                        {item.icon}
+                                        <span className="flex-1">{item.label}</span>
+                                        {item.badge && <Badge badge={item.badge} />}
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        </SidebarGroup>
+    );
+}
+
+/**
+ * The element of an item's link: an Inertia link into the panel, prefetched, or a plain one to anywhere else, such as
+ * another site, and to a new tab when the item says so.
+ */
+function linkElement(path: string, item: NavLink, describedBy?: string) {
+    const props = {
+        href: item.url,
+        'aria-describedby': describedBy,
+        'aria-current': item.active ? ('page' as const) : undefined,
+    };
+    if (item.newTab) return <a {...props} target="_blank" rel="noopener noreferrer" />;
+    const inPanel = item.url === path || item.url.startsWith(`${path}/`);
+    return inPanel ? <Link {...props} prefetch cacheTags={linkCacheTags(path, item.url)} /> : <a {...props} />;
+}
+
+/** The links of a group, each with its badge, or a dot for it in a sidebar collapsed to its icons. */
 function NavLinks({ path, links }: { path: string; links: NavLink[] }) {
     return (
         <SidebarMenu>
             {links.map((item) => {
                 const badge = item.badge && `nav-badge-${item.url}`;
-                const inPanel = item.url === path || item.url.startsWith(`${path}/`);
-                const props = { href: item.url, 'aria-describedby': badge };
                 return (
                     <SidebarMenuItem key={item.url}>
                         <SidebarMenuButton
                             isActive={item.active}
                             tooltip={item.label}
                             className={badge && 'pr-8'}
-                            render={
-                                inPanel ? (
-                                    <Link {...props} prefetch cacheTags={linkCacheTags(path, item.url)} />
-                                ) : (
-                                    <a {...props} />
-                                )
-                            }
+                            render={linkElement(path, item, badge)}
                         >
                             {item.icon}
                             <span>{item.label}</span>
                         </SidebarMenuButton>
                         {item.badge && (
-                            <SidebarMenuBadge id={badge}>
-                                <span className={`rounded-md px-1.5 ${badgeColor(item.badge.color ?? 'primary')}`}>
-                                    {item.badge.label}
-                                </span>
-                            </SidebarMenuBadge>
+                            <>
+                                <SidebarMenuBadge id={badge}>
+                                    <Badge badge={item.badge} />
+                                </SidebarMenuBadge>
+                                <BadgeDot />
+                            </>
                         )}
                     </SidebarMenuItem>
                 );
             })}
         </SidebarMenu>
+    );
+}
+
+/** An item's badge, with what it counts in a tooltip, which assistive technology reads with the item. */
+function Badge({ badge }: { badge: NavigationBadge }) {
+    const label = <span className={`rounded-md px-1.5 ${badgeColor(badge.color ?? 'primary')}`}>{badge.label}</span>;
+    if (!badge.tooltip) return label;
+    return (
+        <Tooltip>
+            <TooltipTrigger render={<span className="pointer-events-auto" />}>
+                {label}
+                <span className="sr-only">{badge.tooltip}</span>
+            </TooltipTrigger>
+            <TooltipContent side="right">{badge.tooltip}</TooltipContent>
+        </Tooltip>
+    );
+}
+
+/** The dot that marks a badge in a sidebar collapsed to its icons, where the badge has no room. */
+function BadgeDot() {
+    return (
+        <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 right-1 hidden size-2 rounded-full bg-primary group-data-[collapsible=icon]:block"
+        />
     );
 }

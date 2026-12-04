@@ -16,11 +16,12 @@ use crate::http::middleware::{
     RequireVerifiedEmail, SetLocale,
 };
 use crate::http::precognition::HandlePrecognitiveRequests;
+use crate::navigation::SIDEBAR_COOKIE;
 
 pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
-    // The browser writes the appearance cookie, which the server reads as it is.
+    // The browser writes the appearance and sidebar cookies, which the server reads as they are.
     let web = MiddlewareGroup::new()
-        .with(EncryptCookies::except([COOKIE]))
+        .with(EncryptCookies::except([COOKIE, SIDEBAR_COOKIE]))
         .with(StartSession)
         .with(SetLocale(panel.clone()))
         .with(HandleAppearance)

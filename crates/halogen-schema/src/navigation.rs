@@ -20,6 +20,9 @@ pub struct NavigationGroup {
     /// Whether the user can collapse the group.
     #[serde(default, skip_serializing_if = "is_false")]
     pub collapsible: bool,
+    /// Whether the group starts collapsed, until the user opens it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub collapsed: bool,
     /// The links in the group, in order.
     pub items: Vec<NavigationItem>,
 }
@@ -42,6 +45,9 @@ pub struct NavigationItem {
     /// The item's place in its group, lowest first. Items without one follow, in the panel's order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<i32>,
+    /// Whether the link opens in a new tab.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub should_open_url_in_new_tab: bool,
     /// Refreshes the badge as records change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<Live>,
@@ -58,6 +64,48 @@ pub struct NavigationBadge {
     /// The badge's color, `primary` when it has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
+    /// What the badge counts, which a tooltip shows and assistive technology reads with the item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<String>,
+}
+
+/// How the sidebar collapses on a wide screen. On a narrow one, it opens over the page.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum SidebarCollapsible {
+    /// To a strip of its icons, with a menu for each group that has an icon.
+    #[default]
+    Icon,
+    /// Out of the page entirely.
+    Offcanvas,
+    /// Never.
+    None,
+}
+
+/// The panel's sidebar: how it collapses, its widths, and whether it is collapsed for this user.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Sidebar {
+    /// How it collapses, to its icons unless set.
+    #[serde(default, skip_serializing_if = "SidebarCollapsible::is_icon")]
+    pub collapsible: SidebarCollapsible,
+    /// Its width, a CSS length such as `18rem`, or the renderer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<String>,
+    /// Its width collapsed to its icons, a CSS length, or the renderer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collapsed_width: Option<String>,
+    /// Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_collapsed: bool,
+}
+
+impl SidebarCollapsible {
+    fn is_icon(&self) -> bool {
+        *self == Self::Icon
+    }
 }
 
 /// A link of the user menu, such as to the user's profile.
@@ -87,6 +135,7 @@ mod tests {
             label: None,
             icon: None,
             collapsible: false,
+            collapsed: false,
             items: vec![NavigationItem {
                 label: "Posts".into(),
                 url: "/admin/posts".into(),
@@ -112,12 +161,16 @@ mod tests {
             label: Some("Shop".into()),
             icon: Some(Icon::ShoppingCart),
             collapsible: true,
+            collapsed: true,
             items: vec![NavigationItem {
                 sort: Some(2),
                 live: Some(Live { auto: true }),
+                should_open_url_in_new_tab: true,
                 ..NavigationItem::default()
             }],
         });
+        assert_eq!(group["collapsed"], json!(true));
+        assert_eq!(group["items"][0]["shouldOpenUrlInNewTab"], json!(true));
         assert_eq!(group["icon"], json!("shopping-cart"));
         assert_eq!(group["collapsible"], json!(true));
         assert_eq!(group["items"][0]["sort"], json!(2));
@@ -125,16 +178,35 @@ mod tests {
     }
 
     #[test]
+    fn the_sidebar_leaves_out_its_defaults() {
+        assert_eq!(round_trip(Sidebar::default()), json!({}));
+        let sidebar = Sidebar {
+            collapsible: SidebarCollapsible::Offcanvas,
+            width: Some("18rem".into()),
+            collapsed_width: Some("4rem".into()),
+            is_collapsed: true,
+        };
+        assert_eq!(
+            round_trip(sidebar),
+            json!({ "collapsible": "offcanvas", "width": "18rem", "collapsedWidth": "4rem", "isCollapsed": true })
+        );
+    }
+
+    #[test]
     fn a_badge_leaves_out_a_color_it_does_not_set() {
         let badge = NavigationBadge {
             label: "3".into(),
-            color: None,
+            ..NavigationBadge::default()
         };
         assert_eq!(round_trip(badge), json!({ "label": "3" }));
         let badge = NavigationBadge {
             label: "3".into(),
             color: Some(Color::Warning),
+            tooltip: Some("Meetups this week".into()),
         };
-        assert_eq!(round_trip(badge), json!({ "label": "3", "color": "warning" }));
+        assert_eq!(
+            round_trip(badge),
+            json!({ "label": "3", "color": "warning", "tooltip": "Meetups this week" })
+        );
     }
 }

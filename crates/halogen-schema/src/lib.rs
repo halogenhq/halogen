@@ -51,7 +51,7 @@ pub use components::*;
 pub use expr::Expr;
 pub use flash::{Conflict, Flash};
 pub use icon::Icon;
-pub use navigation::{MenuItem, NavigationBadge, NavigationGroup, NavigationItem};
+pub use navigation::{MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible};
 pub use notification::{DatabaseNotification, Notification, NotificationDuration, Status};
 pub use render_hook::{RenderHook, RenderHookComponent};
 
@@ -98,12 +98,18 @@ pub struct Panel {
     /// The logo's height, a CSS length such as `2rem`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brand_logo_height: Option<String>,
+    /// The logo that the sidebar shows collapsed to its icons, such as a square mark.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brand_logo_collapsed: Option<String>,
     /// The user attribute that the login form asks for, such as `email`.
     pub login_field: String,
     /// The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
     pub locale: String,
     /// The sidebar: the links to the resources the current user can view, in groups.
     pub navigation: Vec<NavigationGroup>,
+    /// How the sidebar collapses, and whether it is collapsed.
+    #[serde(default)]
+    pub sidebar: Sidebar,
     /// The links of the user menu that the current user may see.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub user_menu_items: Vec<MenuItem>,

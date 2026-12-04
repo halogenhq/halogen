@@ -27,6 +27,10 @@ darkModeBrandLogo?: string | null,
  */
 brandLogoHeight?: string | null,
 /**
+ * The logo that the sidebar shows collapsed to its icons, such as a square mark.
+ */
+brandLogoCollapsed?: string | null,
+/**
  * The user attribute that the login form asks for, such as `email`.
  */
 loginField: string,
@@ -38,6 +42,10 @@ locale: string,
  * The sidebar: the links to the resources the current user can view, in groups.
  */
 navigation: Array<NavigationGroup>,
+/**
+ * How the sidebar collapses, and whether it is collapsed.
+ */
+sidebar: Sidebar,
 /**
  * The links of the user menu that the current user may see.
  */
@@ -124,6 +132,10 @@ icon?: Icon | null,
  */
 collapsible?: boolean,
 /**
+ * Whether the group starts collapsed, until the user opens it.
+ */
+collapsed?: boolean,
+/**
  * The links in the group, in order.
  */
 items: Array<NavigationItem>, };
@@ -154,6 +166,10 @@ activePattern: string,
  */
 sort?: number | null,
 /**
+ * Whether the link opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
  * Refreshes the badge as records change.
  */
 live?: Live | null, };
@@ -170,7 +186,37 @@ label: string,
 /**
  * The badge's color, `primary` when it has none.
  */
-color?: Color | null, };
+color?: Color | null,
+/**
+ * What the badge counts, which a tooltip shows and assistive technology reads with the item.
+ */
+tooltip?: string | null, };
+
+/**
+ * The panel's sidebar: how it collapses, its widths, and whether it is collapsed for this user.
+ */
+export type Sidebar = {
+/**
+ * How it collapses, to its icons unless set.
+ */
+collapsible?: SidebarCollapsible,
+/**
+ * Its width, a CSS length such as `18rem`, or the renderer's.
+ */
+width?: string | null,
+/**
+ * Its width collapsed to its icons, a CSS length, or the renderer's.
+ */
+collapsedWidth?: string | null,
+/**
+ * Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
+ */
+isCollapsed?: boolean, };
+
+/**
+ * How the sidebar collapses on a wide screen. On a narrow one, it opens over the page.
+ */
+export type SidebarCollapsible = "icon" | "offcanvas" | "none";
 
 /**
  * A link of the user menu, such as to the user's profile.

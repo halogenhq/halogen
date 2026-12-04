@@ -3,6 +3,7 @@ use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction
 use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
+use crate::admin::navigation::Desk;
 use crate::models::{Category, CategoryPolicy};
 
 /// The magazine's sections, in a tree.
@@ -10,7 +11,7 @@ use crate::models::{Category, CategoryPolicy};
     model = Category,
     policy = CategoryPolicy,
     navigation_icon = Icon::Folder,
-    navigation_group = "Newsroom",
+    navigation_group = Desk::Newsroom,
     navigation_sort = 3,
     record_title_attribute = "name"
 )]

@@ -24,7 +24,8 @@ export function AppSidebarHeader({ title, breadcrumbs }: { title: string; breadc
 
     return (
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-            <SidebarTrigger className="-ml-1" />
+            {/* A sidebar that never collapses has its toggle only where it opens over the page. */}
+            <SidebarTrigger className={panel.sidebar?.collapsible === 'none' ? '-ml-1 md:hidden' : '-ml-1'} />
             <Separator orientation="vertical" className="mr-2 data-vertical:h-4" />
             {crumbs.length > 0 && (
                 <Breadcrumb>

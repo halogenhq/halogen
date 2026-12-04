@@ -13,18 +13,32 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarRail,
+    useSidebar,
 } from '@/components/ui/sidebar';
 
+/**
+ * The panel's sidebar: the brand, the navigation and the user menu. It collapses as the panel's `sidebar` says, and,
+ * collapsed to its icons, shows the `brandLogoCollapsed` instead of a logo it has no room for.
+ */
 export function AppSidebar() {
     const { panel } = usePage().props;
+    const { state, isMobile } = useSidebar();
+    const collapsible = panel.sidebar?.collapsible ?? 'icon';
+    const collapsed = state === 'collapsed' && !isMobile;
 
     return (
-        <Sidebar collapsible="icon" variant="inset">
+        <Sidebar collapsible={collapsible} variant="inset">
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" render={<Link href={panel.path} prefetch />}>
-                            {panel.brandLogo ? (
+                            {collapsed && panel.brandLogoCollapsed ? (
+                                <img
+                                    src={panel.brandLogoCollapsed}
+                                    alt={panel.brandName}
+                                    className="size-8 object-contain"
+                                />
+                            ) : panel.brandLogo ? (
                                 <BrandLogo panel={panel} className="max-w-full object-contain object-left" />
                             ) : (
                                 <>
@@ -48,7 +62,7 @@ export function AppSidebar() {
                 <NavUser />
                 <RenderHook hook="userMenuAfter" />
             </SidebarFooter>
-            <SidebarRail />
+            {collapsible !== 'none' && <SidebarRail />}
         </Sidebar>
     );
 }

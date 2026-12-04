@@ -59,7 +59,7 @@ pub trait Resource<U>: Send + Sync {
     /// The icon of the resource's sidebar item, if any.
     fn navigation_icon(&self) -> Option<Icon>;
     /// The label of the sidebar group the resource's item is in, if any.
-    fn navigation_group(&self) -> Option<&'static str>;
+    fn navigation_group(&self) -> Option<String>;
     /// The item's place in its group, lowest first.
     fn navigation_sort(&self) -> Option<i32>;
     /// Whether the sidebar has an item for the resource, which `navigation = false` leaves out.

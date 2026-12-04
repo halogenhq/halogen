@@ -23,12 +23,14 @@ A panel is a Laravel for Rust service provider that mounts its pages, its login 
 
 ```rust
 # use app::*;
-use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ThemeColor};
+use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor};
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
+use crate::admin::navigation::Desk;
+use crate::admin::resources::PostResource;
 use crate::admin::{dashboard, pages, plugins, profile, resources};
-use crate::models::{DatabaseNotification, User};
+use crate::models::{DatabaseNotification, PostPolicy, User};
 use crate::policies::AdminPolicy;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
@@ -49,16 +51,25 @@ pub fn panel() -> Panel<User> {
         .email_verification()
         .database_transactions()
         .navigation_groups([
-            NavigationGroup::new("Newsroom").icon(Icon::Newspaper),
-            NavigationGroup::new("Events").icon(Icon::CalendarDays),
-            NavigationGroup::new("Audience").icon(Icon::Mail).collapsible(),
-            NavigationGroup::new("Administration").icon(Icon::Settings).collapsible(),
+            NavigationGroup::new(Desk::Newsroom).icon(Icon::Newspaper),
+            NavigationGroup::new(Desk::Events).icon(Icon::CalendarDays),
+            NavigationGroup::new(Desk::Audience).icon(Icon::Mail).collapsible(),
+            NavigationGroup::new(Desk::Administration).icon(Icon::Settings).collapsed(),
         ])
+        .navigation_item(
+            NavigationItem::new("New post")
+                .url_using(|_| PostResource::url(ResourcePage::Create))
+                .icon(Icon::FilePlus)
+                .group(Desk::Newsroom)
+                .sort(1)
+                .visible(PostPolicy::create),
+        )
         .navigation_item(
             NavigationItem::new("Analytics")
                 .url("https://analytics.theforge.example")
+                .open_url_in_new_tab()
                 .icon(Icon::ChartLine)
-                .group("Administration")
+                .group(Desk::Administration)
                 .visible(AdminPolicy::view_analytics),
         )
         .user_menu_items([MenuItem::new("Style guide")
@@ -108,9 +119,11 @@ The user menu switches between the light, dark and system themes. The choice is 
 
 ## Navigation
 
-The sidebar lists the dashboard, then each resource and page in the panel's order, in the groups that their `navigation_group` names. `navigation_groups` orders the groups and gives them an icon, and `collapsible()` lets users fold one. A resource's or page's `navigation_sort` places it in its group, lowest first, and `navigation = false` leaves it out, its pages staying.
+The sidebar lists the dashboard, then each resource and page in the panel's order, in the groups that their `navigation_group` names. The groups are a type of your own, usually an enum that derives `halogen::HasLabel`, as The Forge's desks, `Desk::Newsroom` to `Desk::Administration`, so that a misspelt group doesn't compile. `navigation_groups` orders the groups and gives them an icon, `collapsible()` lets users fold one and `collapsed()` starts it folded; the browser keeps which groups each user folded. A group with an icon shows it beside its heading instead of its items' icons. A resource's or page's `navigation_sort` places it in its group, lowest first, and `navigation = false` leaves it out, its pages staying.
 
-`navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort` and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `user_menu_items` adds links to the user menu, above its theme choice and logout, each with its own `visible`. `user_name` names the logged-in user in the user menu, instead of the model's `name`, and `user_avatar` shows an image's URL instead of their initials. A resource's [navigation badge](resources.md#labels-urls-and-navigation) loads after the page.
+`navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort`, `open_url_in_new_tab()` and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `url_using(|user| ..)` gives its URL per user, or from a typed target such as `PostResource::url(ResourcePage::Create)`, as The Forge's "New post", and `badge(|user| async ..)` its badge. `user_menu_items` adds links to the user menu, above its theme choice and logout, each with its own `visible`. `user_name` names the logged-in user in the user menu, instead of the model's `name`, and `user_avatar` shows an image's URL instead of their initials. A resource's [navigation badge](resources.md#labels-urls-and-navigation), a page's `navigation_badge`, as the Calendar's count of the week's meetups, and an item's `badge` load after the page; `Badge::tooltip` says what one counts.
+
+The sidebar is a navigation landmark whose links mark the current page. Its toggle in the header, or `Ctrl`/`⌘`+`B`, collapses it to a strip of icons, where each group with an icon becomes one menu of its items, a badge becomes a dot and `brand_logo_collapsed` replaces the logo; it stays collapsed on the user's next visits. `sidebar(Sidebar::new().fully_collapsible())` collapses it out of the page instead, and `without_collapsing()` keeps it open; `width(..)` and `collapsed_width(..)` set its widths. On a narrow screen, it opens over the page with a close button.
 
 ## Languages
 
@@ -298,6 +311,7 @@ use halogen::form::{Form, Section, TextInput, Textarea, Toggle};
 use halogen::{ActionResult, Icon, Input};
 use serde::{Deserialize, Serialize};
 
+use crate::admin::navigation::Desk;
 use crate::models::{Setting, User};
 use crate::policies::AdminPolicy;
 
@@ -314,7 +328,7 @@ pub struct Settings {
 #[halogen::page(
     policy = AdminPolicy::view_settings,
     navigation_icon = Icon::Settings,
-    navigation_group = "Administration"
+    navigation_group = Desk::Administration
 )]
 impl SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
@@ -362,7 +376,7 @@ impl SettingsPage {
 # fn main() {}
 ```
 
-The page is at `{panel}/{slug}`, `settings` here, and has a sidebar item for the users whom its policy method allows; anyone else gets a `403`. `components` lays out its form, typed by its data's struct. `mount(user)`, optional and possibly `async`, gives the data the form starts from, or else the fields' defaults. `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules validated, after the values of the fields that the user may not change are taken from `mount`, and returns the toast, "Saved." unless set, and the page it leads to; without it, the page shows its form read-only. `header_actions` lists its [page actions](actions.md#page-actions). The macro takes `policy` (required), `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort` and `navigation = false`. `laravel make:halogen-page Settings` writes one.
+The page is at `{panel}/{slug}`, `settings` here, and has a sidebar item for the users whom its policy method allows; anyone else gets a `403`. `components` lays out its form, typed by its data's struct. `mount(user)`, optional and possibly `async`, gives the data the form starts from, or else the fields' defaults. `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules validated, after the values of the fields that the user may not change are taken from `mount`, and returns the toast, "Saved." unless set, and the page it leads to; without it, the page shows its form read-only. `header_actions` lists its [page actions](actions.md#page-actions). `navigation_badge(user)`, optional and possibly `async`, returns the badge of its sidebar item. The macro takes `policy` (required), `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort` and `navigation = false`. `laravel make:halogen-page Settings` writes one.
 
 A page that a form can't express, such as The Forge's calendar of the month's posts and meetups, is a [custom page](plugins.md#custom-pages) of your own React.
 
@@ -400,7 +414,7 @@ A notification stored inside a write's transaction is stored only when the write
 | `path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `favicon` | [Branding](#branding-and-theme). |
 | `colors`, `theme_stylesheet` | The [theme](#branding-and-theme). |
-| `navigation_groups`, `navigation_item`, `user_menu_items`, `user_name`, `user_avatar` | [Navigation](#navigation). |
+| `navigation_groups`, `navigation_item`, `sidebar`, `brand_logo_collapsed`, `user_menu_items`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |
 | `without_login`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
 | `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption` | [Requests and writes](#requests-and-writes). |

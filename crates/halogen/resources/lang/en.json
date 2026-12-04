@@ -2,6 +2,7 @@
     "layout.direction": "ltr",
     "layout.skip_to_content": "Skip to content",
     "layout.breadcrumbs": "Breadcrumb",
+    "layout.navigation": "Navigation",
     "layout.sidebar.heading": "Sidebar",
     "layout.sidebar.description": "Displays the mobile sidebar.",
     "layout.sidebar.toggle": "Toggle Sidebar",

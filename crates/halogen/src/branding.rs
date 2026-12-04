@@ -2,15 +2,28 @@ use std::fmt::Write;
 
 use laravel::view::Html;
 
+use crate::Panel;
+use crate::http::PanelUser;
+
 /// How a panel looks besides its name: its logos, favicon, colors and stylesheet.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Branding {
     pub(crate) logo: Option<&'static str>,
     pub(crate) dark_mode_logo: Option<&'static str>,
     pub(crate) logo_height: Option<&'static str>,
+    pub(crate) logo_collapsed: Option<&'static str>,
     pub(crate) favicon: Option<&'static str>,
     pub(crate) colors: Colors,
     pub(crate) theme_stylesheet: Option<&'static str>,
+}
+
+impl<U: PanelUser> Panel<U> {
+    /// Shows the logo at `url`, such as a square mark, in the sidebar collapsed to its icons, where the
+    /// [`brand_logo`](Self::brand_logo) has no room.
+    pub fn brand_logo_collapsed(mut self, url: &'static str) -> Self {
+        self.branding.logo_collapsed = Some(url);
+        self
+    }
 }
 
 impl Branding {
@@ -142,6 +155,16 @@ impl From<&'static str> for ThemeColor {
     fn from(color: &'static str) -> Self {
         Self::new(color)
     }
+}
+
+/// `length`, a CSS length such as `18rem`, which can't break out of the declaration it goes in.
+#[track_caller]
+pub(crate) fn css_length(length: &'static str) -> &'static str {
+    assert!(
+        !length.trim().is_empty() && !length.contains([';', '{', '}', '<', '>']),
+        "`{length}` isn't a CSS length: give one such as `18rem` or `280px`"
+    );
+    length
 }
 
 #[track_caller]

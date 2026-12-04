@@ -579,7 +579,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => quote!(::core::option::Option::None),
     };
     let navigation_group = match &args.navigation_group {
-        Some(group) => quote!(::core::option::Option::Some(#group)),
+        Some(group) => quote_spanned!(group.span()=> ::core::option::Option::Some(::halogen::HasLabel::label(&#group))),
         None => quote!(::core::option::Option::None),
     };
     let navigation_sort = match &args.navigation_sort {
@@ -2266,7 +2266,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     #navigation_icon
                 }
 
-                fn navigation_group(&self) -> ::core::option::Option<&'static str> {
+                fn navigation_group(&self) -> ::core::option::Option<::std::string::String> {
                     #navigation_group
                 }
 
@@ -2863,7 +2863,11 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         resource_items: quote! {
             /// The URL of one of the resource's pages, as in
             /// `PostResource::url(ResourcePage::Edit(&post.id))`.
-            pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
+            // The model's key by its own path: `RouteKey` goes through the expansion's private items, which a
+            // public signature can't name.
+            pub fn url(
+                page: ::halogen::ResourcePage<'_, <#model as ::laravel::routing::RouteModel>::Key>,
+            ) -> ::laravel::Result<::std::string::String> {
                 page.url::<#user>(&#labels.slug)
             }
         },

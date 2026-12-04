@@ -1,5 +1,6 @@
-//! The sidebar: the magazine's four desks with their sorted items, the panel's own item, the
-//! resources left out of it, and the items each role may see (T23.1).
+//! The sidebar: the magazine's four desks with their sorted items, the panel's own items, the
+//! resources left out of it, the items each role may see (T23.1), the Calendar's badge and the
+//! sidebar's collapsed state (T23.6).
 
 use app::admin::resources::TagResource;
 use app::models::Role;
@@ -36,7 +37,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     assert_eq!(
         sidebar(&page),
         json!([
-            ["Newsroom", ["Posts", "Comments", "Categories", "Calendar"]],
+            ["Newsroom", ["Posts", "New post", "Comments", "Categories", "Calendar"]],
             ["Events", ["Meetups", "Venues"]],
             ["Audience", ["Subscribers", "Issues"]],
             [
@@ -54,10 +55,16 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     );
     page.equals("panel.navigation.0.icon", "newspaper")
         .missing("panel.navigation.0.collapsible")
+        .equals("panel.navigation.2.collapsible", true)
+        .missing("panel.navigation.2.collapsed")
         .equals("panel.navigation.3.collapsible", true)
+        .equals("panel.navigation.3.collapsed", true)
         .equals("panel.navigation.0.items.0.sort", 1)
+        .equals("panel.navigation.0.items.1.url", "http://localhost/admin/posts/create")
+        .missing("panel.navigation.0.items.1.shouldOpenUrlInNewTab")
         .equals("panel.navigation.3.items.4.url", "https://analytics.theforge.example")
-        .equals("panel.navigation.3.items.4.icon", "chart-line");
+        .equals("panel.navigation.3.items.4.icon", "chart-line")
+        .equals("panel.navigation.3.items.4.shouldOpenUrlInNewTab", true);
     Ok(())
 }
 
@@ -68,7 +75,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Author,
             json!([
-                ["Newsroom", ["Posts", "Comments", "Categories", "Calendar"]],
+                ["Newsroom", ["Posts", "New post", "Comments", "Categories", "Calendar"]],
                 ["Events", ["Meetups", "Venues"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff"]],
@@ -77,7 +84,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Contributor,
             json!([
-                ["Newsroom", ["Posts", "Comments", "Calendar"]],
+                ["Newsroom", ["Posts", "New post", "Comments", "Calendar"]],
                 ["Events", ["Meetups", "Venues"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff"]],
@@ -113,5 +120,26 @@ async fn a_resource_without_navigation_is_still_reachable(app: Application) -> l
         .assert_halogen()
         .component("Halogen/Resources/Index")
         .resource("tags");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> laravel::Result<()> {
+    let masthead = Masthead::hire().await?;
+    // The browser writes the cookie in plain text, which the panel reads as it is.
+    app.get("/admin")
+        .acting_as(&masthead.editor)
+        .cookie("sidebar_state", "false")
+        .await
+        .assert_halogen()
+        .equals("panel.sidebar", json!({ "isCollapsed": true }));
+    for open in [Some("true"), None] {
+        let request = app.get("/admin").acting_as(&masthead.editor);
+        let request = match open {
+            Some(open) => request.cookie("sidebar_state", open),
+            None => request,
+        };
+        request.await.assert_halogen().equals("panel.sidebar", json!({}));
+    }
     Ok(())
 }

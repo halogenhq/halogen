@@ -1,5 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
-import { useRef, type ReactNode } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { LiveRegion } from '@/components/live-region';
@@ -31,7 +31,16 @@ export default function AppLayout({
     useRouteFocus(heading, pageTitle);
 
     return (
-        <SidebarProvider>
+        <SidebarProvider
+            // As the user left it on their last visit, which its cookie tells the server.
+            defaultOpen={!panel.sidebar?.isCollapsed}
+            style={
+                {
+                    ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
+                    ...(panel.sidebar?.collapsedWidth && { '--sidebar-width-icon': panel.sidebar.collapsedWidth }),
+                } as CSSProperties
+            }
+        >
             <Head title={pageTitle} />
             <RenderHook hook="headEnd" />
             <a

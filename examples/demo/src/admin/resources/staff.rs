@@ -11,6 +11,7 @@ use halogen::{HasOptions, Icon};
 use laravel::db::Builder;
 
 use crate::admin::actions::RegenerateApiToken;
+use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
 
@@ -25,7 +26,7 @@ use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
     navigation_label = "Staff",
     view = true,
     navigation_icon = Icon::Users,
-    navigation_group = "Administration",
+    navigation_group = Desk::Administration,
     record_title_attribute = "name"
 )]
 impl StaffResource {
