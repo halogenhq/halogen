@@ -519,7 +519,7 @@ impl PostResource {
     /// `notification` about `post`, with its title and a link to its edit page, where its writer and
     /// its reviewer work on it.
     pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result<Notification> {
-        let url = ResourcePage::Edit(&post.id).url::<User>("posts")?;
+        let url = Self::url(ResourcePage::Edit(&post.id))?;
         Ok(notification
             .body(post.title.clone())
             .status(Status::Info)
