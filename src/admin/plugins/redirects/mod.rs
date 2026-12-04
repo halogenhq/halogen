@@ -10,6 +10,7 @@ mod resource;
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::{AssetModule, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook};
 use laravel::config::Section;
+use laravel::embed::Embedded;
 use laravel::event::{Event, listener};
 use laravel::model::{create, update};
 use laravel::str::Str;
@@ -31,6 +32,10 @@ pub struct RedirectsConfig {
     #[env("REDIRECTS_SEARCH_CONSOLE_PROPERTY", default = "https://theforge.example/")]
     pub search_console_property: String,
 }
+
+/// The plugin's bundle, which it ships inside its code as a plugin crate does, so that the host needs
+/// no copy of it in `public`.
+const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/redirects/dist");
 
 /// Keeps the old links of renamed posts, with the `Redirect` resource, the Check a link page and a
 /// link to Search Console, where editors find the links that readers no longer reach.
@@ -64,7 +69,9 @@ impl Plugin<User> for Redirects {
                     post_path: config.post_path.clone(),
                 },
             )
-            .asset_module(AssetModule::new("/build/redirects.js").components([RedirectsNotice::COMPONENT]))
+            .asset_module(
+                AssetModule::embedded("redirects", BUNDLE, "redirects.js").components([RedirectsNotice::COMPONENT]),
+            )
     }
 }
 

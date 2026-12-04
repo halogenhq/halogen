@@ -147,7 +147,21 @@ async fn the_staff_read_the_redirects_notice_and_guests_get_none(app: Applicatio
     let modules = shell
         .prop("panel.assetModules")
         .expect("the panel loads its asset modules");
-    assert_eq!(modules, &json!(["/build/halogen-extensions.js", "/build/redirects.js"]));
+    let urls: Vec<&str> = modules
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(
+        matches!(
+            urls[..],
+            [extensions, redirects]
+                if extensions.starts_with("/build/halogen-extensions.js?id=")
+                    && redirects.starts_with("http://localhost/vendor/redirects/redirects.js?id=")
+        ),
+        "{urls:?}"
+    );
 
     // The sidebar's hooks are the staff's: the login page renders only the document's and the form's.
     app.get("/admin/login")
