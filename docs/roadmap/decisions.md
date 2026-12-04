@@ -179,7 +179,7 @@ A first public impression is set by completeness.
 
 ### D16: Must-v1 set
 
-Every phase listed in `docs/roadmap/README.md` gates publishing. On 2026-12-04 the maintainer decided that v1 ships complete and production ready rather than as a minimum: the former should-v1 phases (P12, P15, P16, P20, P26, P37–P42) moved into v1, and the set covers full Filament 6.x parity (5.x where 6.x changed), what Nova, React-Admin and Refine do better, a design system of Halogen's own, and Postgres, MySQL and SQLite as production targets. No hacks, workarounds or quick wins, and nothing slips to a later release. The Backlog holds only gaps that no phase owns. The parity research (`docs/research/filament-parity-2026-12-02.md`) defined the first set, the Rust-first research (`docs/research/rust-first-differentiators-2026-12-02.md`) amended it, and the v1 audit (`docs/research/v1-audit-2026-12-04.md`) completes it.
+Every phase listed in `docs/roadmap/README.md` gates publishing. On 2026-12-04 the maintainer decided that v1 ships complete and production ready rather than as a minimum: the former should-v1 phases (P12, P15, P16, P20, P26, P37–P42) moved into v1 (P20 was dropped the same day, D43), and the set covers full Filament 6.x parity (5.x where 6.x changed), what Nova, React-Admin and Refine do better, a design system of Halogen's own, and Postgres, MySQL and SQLite as production targets. No hacks, workarounds or quick wins, and nothing slips to a later release. The Backlog holds only gaps that no phase owns. The parity research (`docs/research/filament-parity-2026-12-02.md`) defined the first set, the Rust-first research (`docs/research/rust-first-differentiators-2026-12-02.md`) amended it, and the v1 audit (`docs/research/v1-audit-2026-12-04.md`) completes it.
 
 ### D34: Open-core boundary
 
@@ -250,6 +250,12 @@ A visual fix outside P44 lands in two parts:
 The defaults that shape every page belong to the design system and are chosen with its direction in P44 T44.2: the content width (PNL-02), the default form columns and width (LAY-01), and the breakpoint below which the sidebar goes off-canvas (PNL-03). The tasks that build them, P23 T23.4 and P29 T29.4, depend on T44.2.
 
 The maintainer decided this on 2026-12-04 (the v1 audit's open decisions 1, 5 and 6). Nothing is styled on interim values and then styled again, and no default is chosen twice.
+
+### D43: No eject registry
+
+Halogen ships no shadcn eject registry, and the planned P20 is dropped. Hosts change how the panel looks through P44's host theming (T44.5: the exported primitives, the Tailwind preset, the `data-halogen-*` hooks and `make:halogen-theme`), and add what it lacks through custom pages and components (P34) and plugins (P18). An ejected component is a fork that the host owns: it no longer takes Halogen's fixes, accessibility work or schema changes, so each upgrade becomes a merge by hand.
+
+The maintainer decided this on 2026-12-04 (the v1 audit's open decision 15).
 
 ## Framework gaps
 

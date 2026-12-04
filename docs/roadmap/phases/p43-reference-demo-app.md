@@ -367,7 +367,6 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P17 import and export | Posts: streamed CSV export, and a CSV import of syndicated posts that sets `canonical_url`. Subscribers: CSV import (upsert by email, `source = import`) and queued XLSX export. |
 | P18 plugins | A Redirects plugin: a `Redirect` resource for the old URLs of posts whose slug changed, a page, an Administration item and a render hook. |
 | P19 docs | Examples come from the demo, and the coverage map links each feature to its docs page. |
-| P20 eject | The asset module's components are the registry's test bed. |
 | P26 inline editing | `SelectColumn` on Comment `status`, `ToggleColumn` on Post `featured`, `CheckboxColumn` on Post `comments_enabled`, `TextInputColumn` on Post `reading_time`; `reorderable(Category::position)`, on a column P26 adds, orders the website's menu; a fee summary on the posts table for admins. |
 | P36 hardening | The demo panel passes `assert_panel_boots()`, runs under the strict CSP, and its E2E runs in CI. |
 | P37 soft deletes | Comments: moderators delete, editors restore, admins force-delete. |
