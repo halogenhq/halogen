@@ -1,0 +1,279 @@
+---
+name: halogen
+description: Builds Halogen admin panels for Laravel for Rust, and translates Filament PHP resources, forms, tables, actions and tests into Halogen's Rust. Use when adding or changing a resource, field, column, filter, action, relation manager, page, widget or panel test, or when porting a Filament panel.
+---
+
+# Halogen
+
+Halogen is an admin panel for Laravel for Rust in the spirit of Filament. Resources are Rust: fluent builders bound to the model's typed columns, under `#[halogen::resource]`. The panel checks them when it boots, and the compiler checks most mistakes before that.
+
+## 1. Read the installed docs first
+
+The `halogen` crate ships its Markdown docs for the exact version this project's `Cargo.lock` resolves. Never guess an API from Filament or from memory: read the page, then the rustdoc in the same crate source. Print the docs directory:
+
+```sh
+.agents/skills/halogen/scripts/docs-path.sh
+```
+
+| Topic | Page |
+|---|---|
+| Installing, `halogen:install` and the first resource | `installation.md` |
+| Resources: model, policy, pages, query scope, hooks, relation managers | `resources.md` |
+| Form fields and layouts | `fields.md` |
+| Table columns | `columns.md` |
+| Table filters | `filters.md` |
+| Actions and their modals | `actions.md` |
+| The View page's entries | `entries.md` |
+| The panel: path, brand, colors, navigation, auth pages | `panel.md` |
+| Who may do what, and what the panel guards | `security.md` |
+| Feature tests and the boot check | `testing.md` |
+| Deploying | `deployment.md` |
+| Upgrading Halogen | `upgrade.md` |
+| Supported Rust and Laravel for Rust versions | `version-support.md` |
+| Plugins | `plugins.md` |
+| How Halogen compares with Filament | `positioning.md` |
+| Contributing to Halogen itself | `contributing.md` |
+
+For the framework itself (models, queries, validation, policies, tests), load the `writing-laravel-rust-apps` skill and read the framework's docs.
+
+## 2. From Filament to Halogen
+
+Halogen reuses Filament's names, in Rust's form. Translate the concept, not the PHP:
+
+- **Columns are typed.** A field, column, filter or entry takes the model's column, such as `Post::title`, never a string. Each model with a resource needs `halogen::columns!(Post);` once, after its `#[model]` struct. A builder that doesn't fit the column's type, such as a `Toggle` on a `String`, fails to compile.
+- **Lists are tuples**, so that components of different types mix: `form.components((TextInput::new(Post::title), Toggle::new(Post::published)))`. A single component is `(component,)`.
+- **Actions are types**, not strings: an action implements `halogen::Action<PostResource>`, and lists and tests name it as `Publish`.
+- **The policy guards everything.** `policy` is required, and every page, write, option and action checks it: a resource's `canCreate()` and its kin are the policy's `create` and its kin.
+- **The server is the source of truth.** Conditions such as `visible_when` run in the browser and again on the server, which validates and writes only what the page shows.
+- **No `make()`, no `get` prefix, no closures over `$get`:** constructors are `new`, getters drop `get`, and conditions are typed expressions.
+
+| Filament 6 | Halogen |
+|---|---|
+| `TextInput::make('title')` | `TextInput::new(Post::title)` |
+| `->maxLength(255)`, `->hiddenOn(Operation::Edit)` | `.max_length(255)`, `.hidden_on(Operation::Edit)` |
+| `->components([...])`, `->schema([...])` | `.components((...))`, `.schema((...))`, with a tuple |
+| `protected static ?string $model = Post::class;`, `$recordTitleAttribute`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`, `$slug`, `$modelLabel` | `#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title", navigation_icon = Icon::Newspaper, navigation_group = "Newsroom", navigation_sort = 1, slug = "articles", model_label = "article")]` on `impl PostResource` |
+| `Heroicon::OutlinedNewspaper` | `Icon::Newspaper`, a [lucide](https://lucide.dev/icons) icon |
+| `public static function form(Schema $schema): Schema` | `fn form(form: Form<Post>) -> Form<Post>` |
+| `public static function table(Table $table): Table` | `fn table(table: Table<Post>) -> Table<Post>` |
+| `public static function infolist(Schema $schema): Schema` | `fn infolist(infolist: Infolist<Post>) -> Infolist<Post>`, with `TextEntry::new(Post::title)` |
+| `getEloquentQuery()` | `fn query(query: Builder<Post>, user: &User) -> Builder<Post>`, which scopes every read and write |
+| `getRelations()` | `fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>`, with `managers.add::<CommentsRelationManager>()` |
+| The create and edit pages' `beforeCreate()`, `afterCreate()`, `beforeSave()`, `afterSave()` | The resource's `before_create(user)`, `after_create(record, user)`, `before_save(record, user)`, `after_save(record, user)` |
+| `Select::make('user_id')->relationship('user', 'name')` | `Select::relationship(Post::user_id, User::name)` |
+| `Select::make('stage')->options(Stage::class)` | `Select::new(Post::stage).enum_options()`, on an enum that derives `halogen::HasLabel` and `halogen::HasOptions` |
+| `->visible(fn (Get $get): bool => $get('published'))` | `.visible_when(field(Post::published).is_true())` |
+| `TextColumn::make('user.name')` | `TextColumn::relationship(Post::user, User::name)` |
+| `SelectFilter::make('user')->relationship('user', 'name')` | `SelectFilter::relationship(Post::user, User::name)` |
+| `Filter::make('mine')->query(fn (Builder $query) => ...)` | `QueryFilter::new("mine")`, with a `#[filter("mine")] fn mine(query: Builder<Post>, user: &User, value: &FilterValue) -> Builder<Post>` in the resource |
+| `->recordActions([...])` (`->actions()` before Filament 6) | `fn record_actions(actions: Actions<Self>) -> Actions<Self>`, with `actions.add::<Publish>()` |
+| `->toolbarActions([...])` (`->bulkActions()` before Filament 6) | `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` |
+| `Action::make('publish')->schema([...])->action(fn (Post $record) => ...)` (`->form()` before Filament 6) | `#[derive(Action)] struct Publish;` and `impl Action<PostResource> for Publish`, with `definition`, `authorize` and `handle` |
+| `Notification::make()->title('Published.')->success()->send()` | `ActionResult { notification: Some(Notification::new("Published.").status(Status::Success)), .. }` |
+| `$panel->path('admin')->resources([...])` | `Panel::new(AdminPolicy::view_panel).path("/admin").resource(PostResource::new())` |
+| `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate` |
+| `livewire(ListPosts::class)->assertCanSeeTableRecords($posts)` | `app.halogen().index::<PostResource>().acting_as(&user).await.assert_halogen().assert_can_see_table_records([post.id])` |
+| `->searchTable('rust')`, `->sortTable('title', 'desc')`, `->filterTable('published')` | `.search("rust")`, `.sort("-title")`, `.filter("published", 1)`, before `.index::<PostResource>()` |
+| `->fillForm([...])->call('create')` | `.store::<PostResource>(FormData::new().set(Post::title, "Hello"))` |
+| `->callAction('publish')` | `.call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })` |
+| `->assertHasFormErrors(['title'])`, `->assertNotified()` | `.assert_has_form_errors(["title"])`, `.assert_notified(Status::Success, "Published.")` |
+
+A Filament feature that isn't in the table or the docs may not exist in Halogen yet. Say so rather than invent an API or work around it.
+
+## 3. A resource
+
+A resource is an `impl` block with `form` and `table`, in `src/admin/resources/`, registered on the panel in `src/admin/mod.rs`.
+
+```rust
+# // The samples compile against the demo app, The Forge, as if they were its own code.
+# mod models { pub use app::models::*; }
+# mod policies { pub use app::policies::*; }
+# mod admin { pub mod resources { pub use app::admin::resources::*; } }
+# fn main() {}
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::form::{DateTimePicker, Form, Operation, Section, Select, TextInput, Toggle, field};
+use halogen::table::{FilterValue, IconColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::{HasOptions, Icon, Panel};
+use laravel::db::Builder;
+
+use crate::admin::resources::StaffResource;
+use crate::models::{Post, PostPolicy, Stage, User};
+use crate::policies::AdminPolicy;
+
+#[halogen::resource(
+    model = Post,
+    policy = PostPolicy,
+    navigation_icon = Icon::Newspaper,
+    navigation_group = "Newsroom",
+    record_title_attribute = "title"
+)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            Select::relationship(Post::user_id, User::name)
+                .label("Author")
+                .required()
+                .hidden_on(Operation::Edit),
+            TextInput::new(Post::title).required().max_length(255),
+            Select::new(Post::stage).enum_options(),
+            Section::new("Publishing").schema((
+                Toggle::new(Post::published),
+                DateTimePicker::new(Post::published_at).visible_when(field(Post::published).is_true()),
+            )),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+            .columns((
+                TextColumn::new(Post::title).sortable().searchable(),
+                TextColumn::new(Post::stage).badge().labels(Stage::options()),
+                TextColumn::relationship(Post::user, User::name).label("Author"),
+                IconColumn::new(Post::published).boolean(),
+                TextColumn::new(Post::published_at).date_time().sortable(),
+            ))
+            .filters((
+                TernaryFilter::new(Post::published),
+                SelectFilter::new(Post::stage).options(Stage::options()),
+                SelectFilter::relationship(Post::user, User::name).label("Author"),
+                QueryFilter::new("mine").label("My posts").toggle(),
+            ))
+    }
+
+    /// Authors reach only their own posts.
+    fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
+        query.filter(Post::user_id.eq(user.id))
+    }
+
+    #[filter("mine")]
+    fn mine(query: Builder<Post>, user: &User, _value: &FilterValue) -> Builder<Post> {
+        query.filter(Post::user_id.eq(user.id))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<DeleteBulkAction>()
+    }
+}
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .resource(StaffResource::new())
+        .resource(PostResource::new())
+}
+```
+
+The author select and filter offer the users that the panel's resource for `User`, here `StaffResource`, shows the acting user, within its query scope and policy, so the panel fails to boot without that resource. Run the `panel_boots` test that `halogen:install` wrote after each change: it reports every problem of the panel's resources at once.
+
+## 4. An action
+
+An action is a type with its input, the modal that collects it, who may run it and what it does. It runs inside the panel's transaction when the panel has one.
+
+```rust
+# // The samples compile against the demo app, The Forge, as if they were its own code.
+# mod models { pub use app::models::*; }
+# mod policies { pub use app::policies::*; }
+# mod admin { pub mod resources { pub use app::admin::resources::*; } }
+# fn main() {}
+use halogen::form::DateTimePicker;
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use laravel::auth::Access;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use crate::admin::resources::PostResource;
+use crate::models::{Post, PostPolicy, User};
+
+/// Publishes a post, now or at the time its modal sets.
+#[derive(Action)]
+pub struct Publish;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct PublishInput {
+    pub published_at: Option<Timestamp>,
+}
+
+impl Action<PostResource> for Publish {
+    type Input = PublishInput;
+
+    fn definition(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
+        definition
+            .icon(Icon::Send)
+            .requires_confirmation()
+            .schema((DateTimePicker::new(PublishInput::published_at).label("Publish at"),))
+            .visible(|post| !post.published)
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::publish(user, post))
+    }
+
+    async fn handle(post: &mut Post, _user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
+        let published_at = input.published_at.unwrap_or_else(Timestamp::now);
+        post.update().published(true).published_at(published_at).await?;
+        Ok(ActionResult {
+            notification: Some(Notification::new("Published.").status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+```
+
+List it in the resource's `record_actions` with `actions.add::<Publish>()`. An action that isn't one of the resource's fails to compile wherever it's named.
+
+## 5. Tests
+
+Write feature tests in `tests/`, as the framework's tests do. `halogen::testing` adds request helpers named after the resource's pages and `assert_halogen()`, with Filament's assertion names in snake case:
+
+```rust
+# // The samples compile against the demo app, The Forge. A doctest leaves `#[test]` functions out.
+# macro_rules! compiled_test { (#[laravel::test] $($test:tt)*) => { $($test)* }; }
+# fn main() {}
+use app::admin::actions::{Publish, PublishInput};
+use app::admin::resources::PostResource;
+use app::models::{Post, User};
+use halogen::Status;
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+# compiled_test! {
+#[laravel::test]
+async fn an_author_writes_and_publishes_a_post(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+    let draft = create!(Post::factory() { user: &author }).await?;
+
+    app.halogen()
+        .index::<PostResource>()
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .assert_table_column_exists("title")
+        .assert_can_see_table_records([draft.id]);
+
+    app.halogen()
+        .store::<PostResource>(FormData::new().set(Post::user_id, author.id).set(Post::title, "Hello"))
+        .acting_as(&author)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Created.");
+
+    app.halogen()
+        .call_action::<PostResource, Publish>(draft.id, PublishInput { published_at: None })
+        .acting_as(&author)
+        .await
+        .assert_redirect();
+    assert!(Post::find_or_fail(draft.id).await?.published);
+    Ok(())
+}
+# }
+```
+
+## 6. Before you finish
+
+- `cargo clippy --all-targets -- -D warnings` and `cargo test`, which runs the `panel_boots` test.
+- Read each compile error to the end: Halogen's errors name the column type, the policy method or the builder that fits.

@@ -42,7 +42,7 @@ The demo is the reference app, The Forge (P43, `AGENTS.md`): its newsroom, event
 
 ## Feature-test gotchas
 
-- `assert_inertia().component("Halogen/…")` fails: it looks for the page file in the host's `resources/js/pages`. Use `halogen::testing` instead: `response.assert_halogen().component(…)`, and the request helpers such as `app.halogen().index::<PostResource>()` (see `docs/testing.md`).
+- `assert_inertia().component("Halogen/…")` fails: it looks for the page file in the host's `resources/js/pages`. Use `halogen::testing` instead: `response.assert_halogen().component(…)`, and the request helpers such as `app.halogen().index::<PostResource>()` (see `crates/halogen/docs/testing.md`).
 - An Inertia form submission in a test needs `.header("x-inertia", "true")`, `.header("accept", "text/html, application/xhtml+xml")` and `.from("/admin/…")`. Without these the framework answers with 422 JSON instead of redirecting back with the error bag. `.submitted_from(page)` from `halogen::testing` sets all three.
 - Factory emails are random and can match search terms. Set explicit emails when testing search.
 - The session driver is in-memory in tests. To carry a session across requests, use `.with_cookies_from(&response)`.

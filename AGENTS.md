@@ -29,7 +29,7 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
 
 - **Facts come from primary sources, never memory.**
   - Verify every external version, API or feature against registries, GitHub and the latest official docs.
-  - Read and grep `.claude/references/` before designing a feature: Filament 5.x, 6.x and `feat/inertia-pages`, laravel-rust-framework 0.x, the Laravel React starter kit, Inertia 3.x, shadcn/ui, TanStack Table, Refine and React-Admin. Refresh a clone with `git -C <dir> pull --depth 1`.
+  - Read and grep `.claude/references/` before designing a feature: Filament 5.x and 6.x, Filament's closed `feat/inertia-pages` experiment (filamentphp/filament#20504, unmerged), laravel-rust-framework 0.x, the Laravel React starter kit, Inertia 3.x, shadcn/ui, TanStack Table, Refine and React-Admin. Refresh a clone with `git -C <dir> pull --depth 1`.
   - Laravel for Rust docs for the resolved version come from `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh`. Its source and rustdoc live under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*/`.
 - **Don't use framework internals.** No `#[doc(hidden)]` or `__`-prefixed laravel-rust items.
 - **`laravel-rust` is a caret dependency.** CI tests the minimum version, the latest release and the `0.x` branch.
@@ -71,7 +71,7 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
     - as an upstream ask when laravel-rust is what's missing.
   - Personas are the `Role` enum in the policies, never email addresses. The seed is deterministic and serves every E2E scenario, with no SQL file.
 - **Repo:**
-  - Markdown file names are lowercase kebab-case, except `README`, `CHANGELOG`, `UPGRADE`, `LICENSE*`, `AGENTS`, `CLAUDE` and `SKILL`.
+  - Markdown file names are lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE` and `SKILL`.
   - Branch names are lowercase.
   - Commit subjects are imperative.
 

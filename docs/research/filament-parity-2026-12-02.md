@@ -56,7 +56,7 @@ The roadmap marks P6, P7 and P10 as "in progress". The integration branch `phase
 |---|---|---|---|
 | Filament 5.x | `520f707` (2026-12-01, "Merge branch '4.x' into 5.x"); `git describe --tags` = **v5.12.4** | `F5` | One report said the clone has no tags. Re-checked: the tag v5.12.4 is present. The release date beyond the commit date is unverified. |
 | Filament 6.x | `b49192b` (2026-11-30, "Merge branch '5.x' into 6.x"); **no tag** | `F6` | Requires PHP ^8.3 (`F6/composer.json:6`) and Laravel 12+ (`F6/docs/14-upgrade-guide.md:11`). Still a development branch. |
-| Filament feat/inertia-pages | `1efcefc` (2026-10-26) | `FIP` | Not merged into 5.x or 6.x. |
+| Filament feat/inertia-pages | `1efcefc` (2026-10-26) | `FIP` | Not merged into 5.x or 6.x. Update 2026-12-04: its PR closed unmerged and the branch is deleted; see the next section. |
 | laravel-rust (0.x branch) | `3693a2d` (2026-12-01); workspace version **0.1.3** (`LR/Cargo.toml:213`) | `LR` | The branch lags the registry. |
 | laravel-rust (registry) | 0.1.2, 0.1.3, **0.1.4** present | `REG/laravel-rust-0.1.{2,3,4}` | "crates.io latest is 0.1.4" is supported by the registry cache only; I did not query crates.io. |
 | laravel-rust used by Halogen | `Cargo.lock` = **0.1.2**; requirement `"0.1.2"` (caret) | `Cargo.lock`, `Cargo.toml` | Between 0.1.2 and 0.1.4 nothing Halogen uses changed (audit report). |
@@ -128,6 +128,7 @@ The roadmap marks P6, P7 and P10 as "in progress". The integration branch `phase
 - It requires unreleased Inertia `externalNavigation` APIs (`FIP/docs/06-navigation/02-custom-pages.md:45-47`), which are absent from Inertia 3.11.0.
 - It requires a full Node, Vite and adapter setup in the host (`:110-172`).
 - Partial reloads don't update the URL (`:330`).
+- **Update 2026-12-04:** the branch no longer exists upstream. Its pull request, [filamentphp/filament#20504](https://github.com/filamentphp/filament/pull/20504), closed unmerged on 2026-12-02, as did [inertiajs/inertia#3259](https://github.com/inertiajs/inertia/pull/3259), which it depended on. [Discussion #20644](https://github.com/filamentphp/filament/discussions/20644) says JavaScript custom fields, schema components and widgets ship in Filament's next minor release, independently of Inertia, and that JavaScript pages are undecided. `crates/halogen/docs/positioning.md` cites the current state.
 
 ### Implications for Halogen
 
