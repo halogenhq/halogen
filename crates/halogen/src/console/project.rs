@@ -56,6 +56,16 @@ pub(crate) struct Flags {
 }
 
 impl Flags {
+    /// `--generate` and `--force` as given, for a generator's tests.
+    #[cfg(test)]
+    pub(crate) fn with(generate: bool, force: bool) -> Self {
+        Self {
+            generate,
+            force,
+            ..Self::default()
+        }
+    }
+
     /// The model that `--model` or the command's own argument names, which must agree.
     pub(super) fn model_or(&self, argument: Option<&str>) -> Result<Option<String>, String> {
         match (argument, self.model.as_deref()) {

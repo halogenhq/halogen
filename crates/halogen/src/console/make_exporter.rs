@@ -4,7 +4,7 @@ use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::edit;
-use super::model::{Kind, Model};
+use super::model::{self, Crate, Kind, Model};
 use super::project::{Flags, Note, Project, report};
 use super::stub;
 
@@ -25,14 +25,14 @@ pub async fn make_exporter(
     let base = laravel::config().app.base_path.clone();
     let made = flags
         .model_required(name.as_deref())
-        .and_then(|model| make(&base, &model, flags.generate, xlsx, flags.force));
+        .and_then(|model| make(&base, &model, &flags, xlsx));
     report(console, made)
 }
 
 /// Adds `fn export` to `model`'s resource under the project at `base`.
-pub(crate) fn make(base: &Path, model: &str, generate: bool, xlsx: bool, force: bool) -> Result<Vec<Note>, String> {
-    let target = Target::read(base, model, "export", force)?;
-    let columns: Vec<&str> = match generate {
+pub(crate) fn make(base: &Path, model: &str, flags: &Flags, xlsx: bool) -> Result<Vec<Note>, String> {
+    let target = Target::read(base, model, flags, "export")?;
+    let columns: Vec<&str> = match flags.generate {
         true => {
             let table = edit::function_body(&target.source, "table").unwrap_or_default();
             target
@@ -76,21 +76,20 @@ pub(super) struct Target {
 }
 
 impl Target {
-    /// Reads `model` and its resource under the project at `base`, which gets the method `method`.
-    /// With `force`, an existing `method` is removed; without it, it is an error.
-    pub(super) fn read(base: &Path, model: &str, method: &'static str, force: bool) -> Result<Self, String> {
+    /// Reads `model`, in the module tree or the file that `--path` names, and its resource under the
+    /// project at `base`, which gets the method `method`. With `--force`, an existing `method` is
+    /// removed; without it, it is an error.
+    pub(super) fn read(base: &Path, model: &str, flags: &Flags, method: &'static str) -> Result<Self, String> {
         let name = model.studly();
         let project = Project { base };
-        let model_file = format!("src/models/{}.rs", name.snake());
-        let parsed =
-            Model::parse(&project.read(&model_file)?, &name).map_err(|error| format!("{model_file}: {error}"))?;
+        let parsed = model::find(base, &Crate::read(base), &name, flags.path.as_deref())?.model;
         let resource = format!("{name}Resource");
         let file = format!("src/admin/resources/{}.rs", name.plural().snake());
         let source = project
             .read(&file)
             .map_err(|error| format!("{error}. Create the resource first, with `make:halogen-resource {name}`."))?;
         let source = match edit::remove_method(&source, method) {
-            Some(_) if !force => {
+            Some(_) if !flags.force => {
                 return Err(format!(
                     "{resource} already has `fn {method}` in {file}. Pass --force to replace it."
                 ));
@@ -162,6 +161,12 @@ pub(super) mod tests {
             let dir = std::env::temp_dir().join(format!("halogen-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             let scratch = Self(dir);
+            // The modules that lead to the models, which the generators find them through.
+            scratch.write("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n");
+            scratch.write(
+                "src/models/mod.rs",
+                "mod post;\nmod tag;\nmod user;\n\npub use post::Post;\npub use tag::Tag;\npub use user::User;\n",
+            );
             scratch.write(
                 "src/models/post.rs",
                 "#[model]\npub struct Post {\n    pub id: i64,\n    pub category_id: Option<i64>,\n    pub title: \
@@ -204,7 +209,7 @@ pub(super) mod tests {
     fn exports_the_table_or_with_generate_the_models_other_columns() {
         let project = Scratch::new("make-exporter");
 
-        let notes = make(&project.0, "Post", false, false, false).unwrap();
+        let notes = make(&project.0, "Post", &Flags::with(false, false), false).unwrap();
         assert_eq!(
             notes,
             [Note::Done(
@@ -216,10 +221,10 @@ pub(super) mod tests {
         assert!(resource.contains("fn export(action: ExportAction<Post>) -> ExportAction<Post> {"));
 
         assert_eq!(
-            make(&project.0, "Post", true, true, false).unwrap_err(),
+            make(&project.0, "Post", &Flags::with(true, false), true).unwrap_err(),
             "PostResource already has `fn export` in src/admin/resources/posts.rs. Pass --force to replace it."
         );
-        let notes = make(&project.0, "Post", true, true, true).unwrap();
+        let notes = make(&project.0, "Post", &Flags::with(true, true), true).unwrap();
         assert!(matches!(&notes[1], Note::Warn(warning) if warning.contains("database_notifications")));
         let resource = project.read("src/admin/resources/posts.rs");
         assert_eq!(resource.matches("fn export(").count(), 1, "{resource}");
@@ -237,7 +242,7 @@ pub(super) mod tests {
     fn a_model_without_a_resource_is_an_error() {
         let project = Scratch::new("make-exporter-errors");
         project.write("src/models/tag.rs", "#[model]\npub struct Tag {\n    pub id: i64,\n}\n");
-        let error = make(&project.0, "Tag", false, false, false).unwrap_err();
+        let error = make(&project.0, "Tag", &Flags::with(false, false), false).unwrap_err();
         assert!(
             error.ends_with("Create the resource first, with `make:halogen-resource Tag`."),
             "{error}"

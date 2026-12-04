@@ -1,6 +1,6 @@
 //! The source of a generated resource, policy, export and import.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::str::Str;
 
@@ -12,6 +12,8 @@ use crate::model_column::label_for;
 pub struct Relation {
     pub column: String,
     pub model: String,
+    /// The module that imports the model, such as `crate::models`.
+    pub module: String,
     /// The related model's text column that labels its records.
     pub title: String,
 }
@@ -19,7 +21,9 @@ pub struct Relation {
 /// What the resource is generated from.
 pub struct Resource<'a> {
     pub model: &'a Model,
-    /// The module that exports the policy, such as `crate::models`.
+    /// The module that imports the model, such as `crate::models`.
+    pub module: &'a str,
+    /// The module that exports the policy, such as `crate::policies`.
     pub policy_module: &'a str,
     /// Whether to choose the fields and columns from the model's fields.
     pub generate: bool,
@@ -37,21 +41,11 @@ impl Resource<'_> {
     pub fn render(&self) -> String {
         let model = &self.model.name;
         let policy = format!("{model}Policy");
-        let mut body = Body::new(self.model, self.relations, self.generate, &[]);
+        let mut body = Body::new(self.model, self.module, self.relations, self.generate, &[]);
+        body.uses(self.policy_module, &policy);
 
         let mut out = body.imports();
-        if self.policy_module == "crate::models" {
-            body.models.insert(policy.clone());
-            out += &format!("use crate::models::{};\n\n", list(&body.models));
-        } else {
-            let mut uses = [
-                format!("use crate::models::{};\n", list(&body.models)),
-                format!("use {}::{policy};\n", self.policy_module),
-            ];
-            uses.sort();
-            out += &uses.concat();
-            out += "\n";
-        }
+        out += &body.crate_uses();
 
         let mut args = format!("model = {model}, policy = {policy}");
         if let Some(title) = self.record_title_attribute.or_else(|| self.model.title_column()) {
@@ -72,6 +66,9 @@ impl Resource<'_> {
 /// its related model.
 pub struct RelationManager<'a> {
     pub owner: &'a str,
+    /// The modules that import the owner and the related model, such as `crate::models`.
+    pub owner_module: &'a str,
+    pub related_module: &'a str,
     pub relation: &'a str,
     pub related: &'a Model,
     /// Whether the relation is a `#[belongs_to_many]`, whose records the manager attaches and detaches.
@@ -93,8 +90,8 @@ impl RelationManager<'_> {
     pub fn render(&self) -> String {
         let related = &self.related.name;
         let skip: Vec<&str> = self.foreign_key.into_iter().collect();
-        let mut body = Body::new(self.related, self.relations, self.generate, &skip);
-        body.models.insert(self.owner.to_owned());
+        let mut body = Body::new(self.related, self.related_module, self.relations, self.generate, &skip);
+        body.uses(self.owner_module, self.owner);
         let title = self.related.title_column();
         // Attaching searches the records by their title, so a model without one can't attach.
         let links = self.many && title.is_some();
@@ -108,7 +105,7 @@ impl RelationManager<'_> {
                 1,
             );
         }
-        out += &format!("use crate::models::{};\n\n", list(&body.models));
+        out += &body.crate_uses();
 
         let mut args = format!("relationship = {}::{}", self.owner, self.relation);
         if let Some(title) = title {
@@ -133,7 +130,8 @@ impl RelationManager<'_> {
 struct Body {
     form_imports: BTreeSet<&'static str>,
     table_imports: BTreeSet<&'static str>,
-    models: BTreeSet<String>,
+    /// The application's items that the code names, by the module that imports them.
+    crate_uses: BTreeMap<String, BTreeSet<String>>,
     fields: Vec<String>,
     columns: Vec<String>,
     filters: Vec<String>,
@@ -142,11 +140,11 @@ struct Body {
 impl Body {
     /// The fields, columns and filters of `model`'s fields, with `generate`, other than those `skip`
     /// names; without it, none.
-    fn new(model: &Model, relations: &[Relation], generate: bool, skip: &[&str]) -> Self {
+    fn new(model: &Model, module: &str, relations: &[Relation], generate: bool, skip: &[&str]) -> Self {
         let mut body = Self {
             form_imports: BTreeSet::from(["Form"]),
             table_imports: BTreeSet::from(["Table"]),
-            models: BTreeSet::from([model.name.clone()]),
+            crate_uses: BTreeMap::from([(module.to_owned(), BTreeSet::from([model.name.clone()]))]),
             fields: Vec::new(),
             columns: Vec::new(),
             filters: Vec::new(),
@@ -161,7 +159,7 @@ impl Body {
         let Self {
             form_imports,
             table_imports,
-            models,
+            crate_uses,
             fields,
             columns,
             filters,
@@ -195,7 +193,10 @@ impl Body {
                 let related = &relation.model;
                 let title = &relation.title;
                 let label = label_for(&related_snake(name));
-                models.insert(related.clone());
+                crate_uses
+                    .entry(relation.module.clone())
+                    .or_default()
+                    .insert(related.clone());
                 form_imports.insert("Select");
                 fields.push(format!(
                     "Select::relationship({column}, {related}::{title}).label(\"{label}\"){required}"
@@ -262,6 +263,24 @@ impl Body {
                 _ => {}
             }
         }
+    }
+
+    /// Imports `item` from `module`.
+    fn uses(&mut self, module: &str, item: &str) {
+        self.crate_uses
+            .entry(module.to_owned())
+            .or_default()
+            .insert(item.to_owned());
+    }
+
+    /// The `use` lines of the application's items, in order, and the blank line after them.
+    fn crate_uses(&self) -> String {
+        let lines: String = self
+            .crate_uses
+            .iter()
+            .map(|(module, items)| format!("use {module}::{};\n", list(items)))
+            .collect();
+        lines + "\n"
     }
 
     /// The `use` lines of the form's and the table's builders.
@@ -350,8 +369,14 @@ pub fn import_method(model: &str, columns: &[ImportedColumn]) -> String {
 }
 
 /// A policy that lets every panel user manage the model's records, and with `view`, view them.
-pub fn policy(model: &str, view: bool) -> String {
-    let models = list(&BTreeSet::from([model, "User"]));
+pub fn policy(model: &str, model_module: &str, user_module: &str, view: bool) -> String {
+    let mut crate_uses: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    crate_uses.entry(model_module).or_default().insert(model);
+    crate_uses.entry(user_module).or_default().insert("User");
+    let uses: String = crate_uses
+        .iter()
+        .map(|(module, items)| format!("use {module}::{};\n", list(items)))
+        .collect();
     let plural = label_for(&model.plural().snake()).to_lowercase();
     let view = if view {
         format!("\n{}", view_method(model))
@@ -361,8 +386,7 @@ pub fn policy(model: &str, view: bool) -> String {
     format!(
         "use laravel::auth::policy;
 
-use crate::models::{models};
-
+{uses}
 pub struct {model}Policy;
 
 /// Lets every user who may open the admin panel manage {plural}. Narrow it to your rules.
@@ -453,6 +477,7 @@ mod tests {
         vec![Relation {
             column: "user_id".into(),
             model: "User".into(),
+            module: "crate::models".into(),
             title: "name".into(),
         }]
     }
@@ -463,6 +488,7 @@ mod tests {
         let relations = relations();
         let resource = Resource {
             model: &model,
+            module: "crate::models",
             policy_module: "crate::models",
             generate: true,
             relations: &relations,
@@ -513,6 +539,7 @@ impl TagResource {
         let model = Model::parse("struct Tag { id: i64, user_id: i64 }", "Tag").unwrap();
         let resource = Resource {
             model: &model,
+            module: "crate::models",
             policy_module: "crate::models",
             generate: true,
             relations: &relations(),
@@ -529,6 +556,7 @@ impl TagResource {
         let model = Model::parse("struct Tag { id: i64, code: i64 }", "Tag").unwrap();
         let resource = Resource {
             model: &model,
+            module: "crate::models",
             policy_module: "crate::policies",
             generate: false,
             relations: &[],
@@ -561,6 +589,7 @@ impl TagResource {
         let model = Model::parse(&format!("struct Tag {{ {fields} }}"), "Tag").unwrap();
         let resource = Resource {
             model: &model,
+            module: "crate::models",
             policy_module: "crate::models",
             generate: true,
             relations: &[],
@@ -637,7 +666,7 @@ impl TagResource {
 
     #[test]
     fn the_policy_of_the_user_model_names_it_once() {
-        let policy = policy("User", false);
+        let policy = policy("User", "crate::models", "crate::models", false);
         assert!(policy.contains("use crate::models::User;\n"));
         assert!(policy.contains("manage users."));
         assert!(policy.contains("pub fn delete(_user: &User, _record: &User) -> bool"));
@@ -649,6 +678,7 @@ impl TagResource {
         let model = Model::parse("struct Tag { id: i64, name: String, code: String }", "Tag").unwrap();
         let resource = Resource {
             model: &model,
+            module: "crate::models",
             policy_module: "crate::models",
             generate: false,
             relations: &[],
@@ -659,7 +689,7 @@ impl TagResource {
             "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::code, view = true)]"
         ));
         assert!(
-            policy("Tag", true)
+            policy("Tag", "crate::models", "crate::models", true)
                 .ends_with("    }\n\n    pub fn view(_user: &User, _record: &Tag) -> bool {\n        true\n    }\n}\n")
         );
     }
