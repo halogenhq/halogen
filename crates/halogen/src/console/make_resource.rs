@@ -104,7 +104,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         record_title_attribute,
         view,
     }
-    .render();
+    .render(&project.stub("resource.rs.stub"));
     project.write(&resource_file, &code)?;
     notes.push(Note::Done(format!("Created {resource_file}.")));
     if generate {
@@ -200,7 +200,7 @@ impl Project<'_> {
         let snake = model.snake();
         let file = format!("src/policies/{snake}.rs");
         let user_module = krate.find("User").map_or("crate::models", |user| user.module.as_str());
-        let code = stub::policy(model, &found.module, user_module, view);
+        let code = stub::policy(&self.stub("policy.rs.stub"), model, &found.module, user_module, view);
         let policies = "crate::policies".to_owned();
         let Ok(mod_source) = self.read("src/policies/mod.rs") else {
             notes.push(Note::Snippet(

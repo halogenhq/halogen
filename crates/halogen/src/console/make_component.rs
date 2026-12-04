@@ -5,6 +5,7 @@ use laravel::str::Str;
 
 use super::edit;
 use super::project::{Flags, Note, Project, report};
+use super::stubs::render;
 
 /// The host's asset module, which registers its components and pages, and which the panel loads
 /// through `Panel::asset_module` once it is built.
@@ -46,17 +47,6 @@ pub(crate) enum Kind {
     Entry,
 }
 
-impl Kind {
-    /// The trait the component implements, and the props type of its React component.
-    fn names(self) -> (&'static str, &'static str) {
-        match self {
-            Kind::Field => ("CustomField", "CustomFieldProps"),
-            Kind::Column => ("CustomColumn", "CustomColumnProps"),
-            Kind::Entry => ("CustomEntry", "CustomEntryProps"),
-        }
-    }
-}
-
 /// Writes `src/admin/components/<name>.rs` and its React component under the project at `base`,
 /// and registers the component in the asset module.
 pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<Vec<Note>, String> {
@@ -70,8 +60,23 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<V
         }
     }
 
+    let (trait_name, what, react) = match kind {
+        Kind::Field => ("CustomField", "A form field whose control", "component.field.tsx.stub"),
+        Kind::Column => (
+            "CustomColumn",
+            "A table column whose cells",
+            "component.column.tsx.stub",
+        ),
+        Kind::Entry => ("CustomEntry", "An entry whose value", "component.entry.tsx.stub"),
+    };
+    let values = [
+        ("name", studly.as_str()),
+        ("kebab", &kebab),
+        ("trait", trait_name),
+        ("what", what),
+    ];
     let mut notes = Vec::new();
-    project.write(&file, &rust(&studly, &kebab, kind))?;
+    project.write(&file, &render(&project.stub("component.rs.stub"), &values))?;
     notes.push(Note::Done(format!("Created {file}.")));
     let components = "src/admin/components/mod.rs";
     let source = project.read(components).unwrap_or_default();
@@ -84,12 +89,11 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<V
         }
     }
 
-    project.write(&component, &react(&studly, &kebab, kind))?;
+    project.write(&component, &render(&project.stub(react), &values))?;
     notes.push(Note::Done(format!("Created {component}.")));
     let registration =
         format!("registerHalogenComponent('{studly}', lazy(() => import('./halogen/components/{kebab}')));");
     register_in_extensions(&project, "registerHalogenComponent", true, &registration, &mut notes)?;
-    let (trait_name, _) = kind.names();
     notes.push(Note::Warn(format!(
         "Run `cargo test` to export `{studly}Props` to resources/js/halogen/{kebab}.gen.ts, build {EXTENSIONS}, and use \
          the component as `{studly}::new(Model::column, {studly}Props {{}})`, with `{trait_name}` in scope."
@@ -187,73 +191,6 @@ export default defineConfig({
         },
     },
 });";
-
-fn rust(name: &str, kebab: &str, kind: Kind) -> String {
-    let (trait_name, _) = kind.names();
-    let what = match kind {
-        Kind::Field => "A form field whose control",
-        Kind::Column => "A table column whose cells",
-        Kind::Entry => "An entry whose value",
-    };
-    format!(
-        r#"use halogen::custom::{trait_name};
-use serde::Serialize;
-
-/// What the `{name}` component receives besides its own schema's props, which `cargo test` exports
-/// to `resources/js/halogen/{kebab}.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/{kebab}.gen.ts")]
-#[serde(rename_all = "camelCase")]
-pub struct {name}Props {{}}
-
-/// {what} the `{name}` component of the asset module renders.
-pub struct {name};
-
-impl {trait_name} for {name} {{
-    const COMPONENT: &'static str = "{name}";
-    type Props = {name}Props;
-}}
-"#
-    )
-}
-
-fn react(name: &str, kebab: &str, kind: Kind) -> String {
-    let (_, props) = kind.names();
-    let body = match kind {
-        Kind::Field => format!(
-            r#"/** The control of the `{name}` field, which the panel shows inside the field's label and error. */
-export default function {name}({{ value, onChange, onBlur, id, ariaDescribedBy, error, disabled }}: {props}<{name}Props>) {{
-    return (
-        <input
-            id={{id}}
-            value={{typeof value === 'string' ? value : ''}}
-            onChange={{(event) => onChange(event.target.value)}}
-            onBlur={{onBlur}}
-            aria-describedby={{ariaDescribedBy}}
-            aria-invalid={{!!error}}
-            disabled={{disabled}}
-            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
-        />
-    );
-}}"#
-        ),
-        Kind::Column => format!(
-            r#"/** A cell of the `{name}` column. */
-export default function {name}({{ value }}: {props}<{name}Props>) {{
-    return <span>{{String(value ?? '')}}</span>;
-}}"#
-        ),
-        Kind::Entry => format!(
-            r#"/** The value of the `{name}` entry, which the panel shows under the entry's label. */
-export default function {name}({{ value }}: {props}<{name}Props>) {{
-    return <p className="text-sm">{{String(value ?? '')}}</p>;
-}}"#
-        ),
-    };
-    format!(
-        "import type {{ {props} }} from '@halogenhq/react';\nimport type {{ {name}Props }} from '../{kebab}.gen';\n\n{body}\n"
-    )
-}
 
 #[cfg(test)]
 mod tests {

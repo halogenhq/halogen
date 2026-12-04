@@ -88,7 +88,7 @@ pub(crate) fn make(base: &Path, model: &str, relation: &str, flags: &Flags) -> R
         generate: flags.generate,
         relations: &relations,
     }
-    .render();
+    .render(&project.stub("relation-manager.rs.stub"));
     project.write(&file, &code)?;
     notes.push(Note::Done(format!("Created {file}.")));
     register(&project, &owner, &relation, &manager, &mut notes)?;

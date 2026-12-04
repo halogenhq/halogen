@@ -1,7 +1,5 @@
-//! The `halogen:install`, `make:halogen-resource`, `make:halogen-relation-manager`,
-//! `make:halogen-page`, `make:halogen-component`, `make:halogen-widget`, `make:halogen-exporter` and
-//! `make:halogen-importer` commands, which `HalogenServiceProvider` and the panel register, and
-//! `halogen:prune`, which needs the panel.
+//! The `halogen:install` and `halogen:stubs` commands and the `make:halogen-*` generators, which
+//! `HalogenServiceProvider` and the panel register, and `halogen:prune`, which needs the panel.
 
 mod edit;
 mod install;
@@ -16,5 +14,6 @@ mod model;
 mod project;
 mod prune;
 mod stub;
+mod stubs;
 
 pub(crate) use prune::PanelFiles;
