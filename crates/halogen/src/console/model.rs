@@ -40,13 +40,22 @@ pub struct Relation {
     pub foreign_key: Option<String>,
 }
 
+/// What a column holds, as far as a generated field or column cares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Text,
     Boolean,
     Timestamp,
+    /// A `civil::Date`: a calendar date without a time.
     Date,
+    /// A `civil::Time`: a time of day without a date.
+    Time,
+    /// An `i16`, `i32` or `i64`, the integers that a number input writes.
     Integer,
+    /// An `f32` or `f64`.
+    Float,
+    /// A list of text, as `Json<Vec<String>>`, which a tags input writes.
+    List,
     /// A `PasswordHash`, which a form writes as a password and never shows.
     PasswordHash,
     Other,
@@ -102,7 +111,10 @@ impl Field {
             "bool" => Kind::Boolean,
             "Timestamp" => Kind::Timestamp,
             "Date" => Kind::Date,
-            "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" => Kind::Integer,
+            "Time" => Kind::Time,
+            "i16" | "i32" | "i64" => Kind::Integer,
+            "f32" | "f64" => Kind::Float,
+            "Vec" | "Json" if is_text_list(ty) => Kind::List,
             "PasswordHash" => Kind::PasswordHash,
             _ => Kind::Other,
         };
@@ -369,9 +381,20 @@ fn is_model(attrs: &[Attribute]) -> bool {
 
 /// `T` in `Option<T>`.
 fn option_inner(ty: &Type) -> Option<&Type> {
+    generic_of(ty, "Option")
+}
+
+/// `Vec<String>` or `Json<Vec<String>>`.
+fn is_text_list(ty: &Type) -> bool {
+    let list = generic_of(ty, "Json").unwrap_or(ty);
+    generic_of(list, "Vec").is_some_and(|item| last_ident(item).as_deref() == Some("String"))
+}
+
+/// The type argument of `ty` when its last segment is `name`, as `T` in `Vec<T>`.
+fn generic_of<'a>(ty: &'a Type, name: &str) -> Option<&'a Type> {
     let Type::Path(path) = ty else { return None };
     let segment = path.path.segments.last()?;
-    if segment.ident != "Option" {
+    if segment.ident != name {
         return None;
     }
     let PathArguments::AngleBracketed(args) = &segment.arguments else {
@@ -467,6 +490,10 @@ mod tests {
             #[default]
             pub active: bool,
             pub tags: Json<Vec<String>>,
+            pub settings: Json<Settings>,
+            pub score: f64,
+            pub opens_at: Option<Time>,
+            pub rank: u8,
             #[belongs_to]
             pub team: BelongsTo<Team>,
         }
@@ -488,7 +515,12 @@ mod tests {
         assert_eq!((verified.kind, verified.nullable), (Kind::Timestamp, true));
         let active = field(&user, "active");
         assert_eq!((active.kind, active.has_default), (Kind::Boolean, true));
-        assert_eq!(field(&user, "tags").kind, Kind::Other);
+        assert_eq!(field(&user, "tags").kind, Kind::List);
+        assert_eq!(field(&user, "settings").kind, Kind::Other);
+        assert_eq!(field(&user, "score").kind, Kind::Float);
+        assert_eq!(field(&user, "opens_at").kind, Kind::Time);
+        // A number input writes no `u8`.
+        assert_eq!(field(&user, "rank").kind, Kind::Other);
         assert_eq!(
             field(&user, "team").relation,
             Some(Relation {

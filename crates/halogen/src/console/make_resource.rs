@@ -108,7 +108,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     project.write(&resource_file, &code)?;
     notes.push(Note::Done(format!("Created {resource_file}.")));
     if generate {
-        for field in skipped(parsed, &relations) {
+        for field in skipped(parsed) {
             notes.push(Note::Warn(format!(
                 "No form field for `{field}`: Halogen can't edit its type yet, so add one by hand if you need it."
             )));
@@ -257,16 +257,15 @@ impl Project<'_> {
 }
 
 /// The model's columns that a generated form has no field for.
-fn skipped<'a>(model: &'a Model, relations: &[Relation]) -> Vec<&'a str> {
+fn skipped(model: &Model) -> Vec<&str> {
     model
         .fields
         .iter()
         .filter(|f| !f.hidden && f.relation.is_none() && !MANAGED.contains(&f.name.as_str()))
         .filter(|f| match f.kind {
-            Kind::Integer => !relations.iter().any(|r| r.column == f.name),
             Kind::Boolean => f.nullable,
             Kind::Other => true,
-            Kind::Text | Kind::Timestamp | Kind::Date | Kind::PasswordHash => false,
+            _ => false,
         })
         .map(|f| f.name.as_str())
         .collect()

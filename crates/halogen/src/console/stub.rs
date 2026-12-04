@@ -256,9 +256,32 @@ impl Body {
                     table_imports.insert("TextColumn");
                     columns.push(format!("TextColumn::new({column}).label(\"ID\").sortable()"));
                 }
-                Kind::Integer => {
+                Kind::Integer | Kind::Float => {
+                    let decimal_places = if field.kind == Kind::Integer { 0 } else { 2 };
+                    if writable {
+                        form_imports.insert("TextInput");
+                        fields.push(format!("TextInput::new({column}){required}"));
+                    }
+                    table_imports.insert("TextColumn");
+                    columns.push(format!(
+                        "TextColumn::new({column}).numeric({decimal_places}).sortable()"
+                    ));
+                }
+                Kind::Time => {
+                    if writable {
+                        form_imports.insert("TimePicker");
+                        fields.push(format!("TimePicker::new({column}){required}"));
+                    }
                     table_imports.insert("TextColumn");
                     columns.push(format!("TextColumn::new({column}).sortable()"));
+                }
+                Kind::List => {
+                    if writable {
+                        form_imports.insert("TagsInput");
+                        fields.push(format!("TagsInput::new({column})"));
+                    }
+                    table_imports.insert("TextColumn");
+                    columns.push(format!("TextColumn::new({column}).badge()"));
                 }
                 _ => {}
             }
@@ -532,6 +555,41 @@ impl TagResource {
 }
 "#;
         assert_eq!(resource.render(), expected);
+    }
+
+    #[test]
+    fn numbers_times_and_lists_get_their_fields_and_columns() {
+        let model = Model::parse(
+            "struct Event { id: i64, seats: i32, price: Option<f64>, doors_open: Time, topics: Json<Vec<String>> }",
+            "Event",
+        )
+        .unwrap();
+        let resource = Resource {
+            model: &model,
+            module: "crate::models",
+            policy_module: "crate::models",
+            generate: true,
+            relations: &[],
+            record_title_attribute: None,
+            view: false,
+        };
+        let code = resource.render();
+        assert!(
+            code.contains("use halogen::form::{Form, TagsInput, TextInput, TimePicker};"),
+            "{code}"
+        );
+        for line in [
+            "TextInput::new(Event::seats).required(),",
+            "TextInput::new(Event::price),",
+            "TimePicker::new(Event::doors_open).required(),",
+            "TagsInput::new(Event::topics),",
+            "TextColumn::new(Event::seats).numeric(0).sortable(),",
+            "TextColumn::new(Event::price).numeric(2).sortable(),",
+            "TextColumn::new(Event::doors_open).sortable(),",
+            "TextColumn::new(Event::topics).badge(),",
+        ] {
+            assert!(code.contains(line), "{line} in {code}");
+        }
     }
 
     #[test]
