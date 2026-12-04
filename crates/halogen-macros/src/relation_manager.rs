@@ -384,12 +384,13 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
     });
     let dissociate_check = uses.dissociate.map(|_| {
         quote! {
-            ::core::assert!(
-                is_nullable_foreign_key(),
-                "{} can't dissociate a record: its foreign key holds no NULL. Make the column an `Option`, or remove \
-                 `DissociateAction`",
-                ::core::stringify!(#resource),
-            );
+            if !is_nullable_foreign_key() {
+                problems.push(::std::format!(
+                    "{} can't dissociate a record: its foreign key holds no NULL. Make the column an `Option`, or \
+                     remove `DissociateAction`",
+                    ::core::stringify!(#resource),
+                ));
+            }
         }
     });
     let has_links = uses.attach.is_some() || uses.associate.is_some();
@@ -590,6 +591,10 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
 
             fn related_model(&self) -> ::core::any::TypeId {
                 ::core::any::TypeId::of::<ResourceModel>()
+            }
+
+            fn problems(&self) -> &[::std::string::String] {
+                &self.problems
             }
 
             fn label(&self) -> &str {

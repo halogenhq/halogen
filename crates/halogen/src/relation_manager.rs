@@ -61,6 +61,9 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// The related model, whose resource in the panel scopes and authorizes the manager's records.
     fn related_model(&self) -> TypeId;
 
+    /// What keeps the manager from booting, each naming the manager: the panel reports them at boot.
+    fn problems(&self) -> &[String];
+
     /// The tab's label, which defaults to the relation's name in title case, such as "Posts".
     fn label(&self) -> &str;
 

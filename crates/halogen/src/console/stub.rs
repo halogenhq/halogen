@@ -1,4 +1,4 @@
-//! The source of a generated resource and policy.
+//! The source of a generated resource, policy, export and import.
 
 use std::collections::BTreeSet;
 
@@ -291,6 +291,64 @@ impl Body {
     }
 }
 
+/// A resource's `fn export` over `model`: the table's columns, and the model's `columns` that the
+/// table doesn't show, as a CSV file, or with `xlsx`, an Excel workbook.
+pub fn export_method(model: &str, columns: &[&str], xlsx: bool) -> String {
+    let (file, delivery) = match xlsx {
+        true => (
+            "an Excel workbook",
+            "which the queue writes and a notification links to",
+        ),
+        false => ("a CSV file", "streamed as it is written"),
+    };
+    let shown = match columns {
+        [] => "the table's columns",
+        _ => "the table's columns and the model's other columns",
+    };
+    let mut out = format!("    /// The list as {file} of {shown}, {delivery}.\n");
+    out += &format!("    fn export(action: ExportAction<{model}>) -> ExportAction<{model}> {{\n        action");
+    if !columns.is_empty() {
+        out += "\n            .columns([\n";
+        for column in columns {
+            out += &format!("                ExportColumn::new({model}::{column}),\n");
+        }
+        out += "            ])";
+    }
+    if xlsx {
+        out += "\n            .format(ExportFormat::Xlsx)";
+    }
+    out += "\n    }\n";
+    out
+}
+
+/// A column that an import writes through the form: its name, the related model's column that
+/// looks a relationship's record up, as `Category::name`, and whether a file must map it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ImportedColumn {
+    pub name: String,
+    pub related: Option<String>,
+    pub required: bool,
+}
+
+/// A resource's `fn import` over `model`, of `columns`.
+pub fn import_method(model: &str, columns: &[ImportedColumn]) -> String {
+    let mut out =
+        "    /// Rows of a CSV file, each written through the form as the create page writes it.\n".to_owned();
+    out += &format!(
+        "    fn import(action: ImportAction<{model}>) -> ImportAction<{model}> {{\n        action.columns([\n"
+    );
+    for column in columns {
+        let name = &column.name;
+        let required = if column.required { ".required_mapping()" } else { "" };
+        out += &match &column.related {
+            Some(related) => format!("            ImportColumn::relationship({model}::{name}, {related}){required},\n"),
+            None => format!("            ImportColumn::new({model}::{name}){required},\n"),
+        };
+    }
+    out += "        ])\n    }\n";
+    out
+}
+
 /// A policy that lets every panel user manage the model's records, and with `view`, view them.
 pub fn policy(model: &str, view: bool) -> String {
     let models = list(&BTreeSet::from([model, "User"]));
@@ -522,6 +580,59 @@ impl TagResource {
         let second = code[first + 1..].find(".columns((").unwrap() + first + 1;
         assert_eq!(code[first..second].matches("IconColumn::new").count(), MAX_TUPLE);
         assert!(code.contains("Toggle::new(Tag::flag_16),\n            ))"));
+    }
+
+    #[test]
+    fn an_export_adds_the_columns_the_table_doesnt_show() {
+        assert_eq!(
+            export_method("Post", &[], false),
+            "    /// The list as a CSV file of the table's columns, streamed as it is written.
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action
+    }
+"
+        );
+        assert_eq!(
+            export_method("Post", &["slug", "views"], true),
+            "    /// The list as an Excel workbook of the table's columns and the model's other columns, which the queue writes \
+             and a notification links to.
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action
+            .columns([
+                ExportColumn::new(Post::slug),
+                ExportColumn::new(Post::views),
+            ])
+            .format(ExportFormat::Xlsx)
+    }
+"
+        );
+    }
+
+    #[test]
+    fn an_import_maps_the_required_columns_and_looks_relationships_up() {
+        let columns = [
+            ImportedColumn {
+                name: "title".into(),
+                related: None,
+                required: true,
+            },
+            ImportedColumn {
+                name: "category_id".into(),
+                related: Some("Category::name".into()),
+                required: false,
+            },
+        ];
+        assert_eq!(
+            import_method("Post", &columns),
+            "    /// Rows of a CSV file, each written through the form as the create page writes it.
+    fn import(action: ImportAction<Post>) -> ImportAction<Post> {
+        action.columns([
+            ImportColumn::new(Post::title).required_mapping(),
+            ImportColumn::relationship(Post::category_id, Category::name),
+        ])
+    }
+"
+        );
     }
 
     #[test]

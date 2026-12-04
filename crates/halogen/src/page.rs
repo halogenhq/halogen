@@ -158,20 +158,22 @@ pub(crate) struct Registered<P: Page> {
 
 impl<P: Page> Registered<P> {
     /// Builds the page's form.
-    ///
-    /// # Panics
-    ///
-    /// When its fields' conditions read one another in a cycle, or a field needs what only a
-    /// resource has: a `unique` rule, which needs a table, or options or files that a resource's
-    /// routes serve, as a relationship select, a select whose options follow another field, or a
-    /// file upload.
     pub(crate) fn new() -> Self {
         let form = P::components(Form::new());
-        let name = std::any::type_name::<P>().rsplit("::").next().unwrap_or_default();
-        if let Err(error) = form.check(&[]) {
-            panic!("{name}'s form: {error}");
+        let actions = P::header_actions(PageActions::new());
+        Self { form, actions }
+    }
+
+    /// What keeps the page from booting, each naming the page `name`: its fields' conditions read one
+    /// another in a cycle, or a field needs what only a resource has: a `unique` rule, which needs a
+    /// table, or options or files that a resource's routes serve, as a relationship select, a select
+    /// whose options follow another field, or a file upload.
+    pub(crate) fn problems(&self, name: &str) -> Vec<String> {
+        let mut problems = Vec::new();
+        if let Err(error) = self.form.check(&[]) {
+            problems.push(format!("{name}'s form: {error}"));
         }
-        for field in form.fields() {
+        for field in self.form.fields() {
             let need = if field.is_unique() {
                 "a `unique` rule needs a table"
             } else if field.relationship().is_some() {
@@ -181,20 +183,22 @@ impl<P: Page> Registered<P> {
             } else {
                 continue;
             };
-            panic!("{name} can't show `{}`: {need}, which a page hasn't", field.name());
+            problems.push(format!(
+                "{name} can't show `{}`: {need}, which a page hasn't",
+                field.name()
+            ));
         }
-        let uploads = form
-            .to_schema()
+        let schema = self.form.to_schema();
+        for upload in schema
             .components
             .iter()
-            .find_map(|component| file_upload(&component.component, &component.props));
-        if let Some(upload) = uploads {
-            panic!(
+            .filter_map(|component| file_upload(&component.component, &component.props))
+        {
+            problems.push(format!(
                 "{name} can't show `{upload}`: a file upload needs a resource to store its files, which a page hasn't"
-            );
+            ));
         }
-        let actions = P::header_actions(PageActions::new());
-        Self { form, actions }
+        problems
     }
 
     pub(crate) fn form(&self) -> &Form<P::Data> {

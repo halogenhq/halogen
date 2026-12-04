@@ -11,8 +11,8 @@ use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use laravel::mail::Address;
 use laravel::routing::Router;
 use serde::Serialize;
-use serde_json::{Map, Value};
 
+use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors};
 use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
 use crate::custom::{CustomPage, RegisteredPage};
@@ -25,21 +25,9 @@ use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
 use crate::page::{AnyPage, Page, Registered};
 use crate::resource::{BoxAbility, Resource};
-use crate::schema::{self, ActionItem, Icon};
+use crate::schema::Icon;
 
 const ASSETS: Embedded = laravel::embed!("dist");
-
-/// The panel's own paths, which a resource's or a page's routes would collide with.
-const RESERVED_SLUGS: [&str; 8] = [
-    "login",
-    "logout",
-    "uploads",
-    "forgot-password",
-    "reset-password",
-    "verify-email",
-    "password",
-    "database-notifications",
-];
 
 /// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
 const DATABASE_NOTIFICATIONS_POLLING_INTERVAL: Duration = Duration::from_secs(30);
@@ -76,6 +64,8 @@ pub struct Panel<U> {
     pub(crate) locale: &'static str,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
+    /// What the builder found wrong with what it added, which the panel's boot reports.
+    pub(crate) checks: BootChecks,
 }
 
 /// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
@@ -130,6 +120,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             locale: i18n::FALLBACK,
             locale_resolver: None,
             translator: Arc::default(),
+            checks: BootChecks::default(),
         }
     }
 
@@ -277,48 +268,26 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// Halogen's `en` catalog to messages, such as `{ "resources.created": "Đã tạo." }`. A key
     /// that the object leaves out keeps its `en` message. Pass `en` to reword the English messages.
     ///
-    /// # Panics
-    ///
-    /// When `locale` isn't a language tag, or `json` isn't an object of strings, or names a key that
-    /// Halogen has no message for, so that a misspelt key fails at boot.
+    /// The panel fails to boot when `locale` isn't a language tag, or `json` isn't an object of
+    /// strings, or names a key that Halogen has no message for, as a misspelt key does.
     pub fn translations(mut self, locale: &str, json: &str) -> Self {
-        Arc::make_mut(&mut self.translator).add(locale, json);
+        if let Err(problem) = Arc::make_mut(&mut self.translator).add(locale, json) {
+            self.checks.problem(problem);
+        }
         self
     }
 
     /// Adds a resource.
     ///
-    /// # Panics
-    ///
-    /// When one of the resource's labels is empty, so that the panel fails to boot: its navigation
-    /// label, or the label of a form field or entry, a column, a filter or an action. Assistive
-    /// technology names a control by its label, so a control without one can't be told apart. And
-    /// when a relationship select of an action's modal has none of the same column and title in the
-    /// form, whose records it chooses among. And when its slug is another resource's or a page's, or
-    /// one of the panel's own paths, such as `login` or `verify-email`, whose routes would shadow it.
+    /// The panel fails to boot, with a report of every problem, when one of the resource's labels is
+    /// empty: its navigation label, or the label of a form field or entry, a column, a filter or an
+    /// action. Assistive technology names a control by its label, so a control without one can't be
+    /// told apart. And when a relationship select of an action's modal has none of the same column
+    /// and title in the form, whose records it chooses among; when its slug is another resource's or
+    /// a page's, or one of the panel's own paths, such as `login` or `verify-email`, whose routes
+    /// would shadow it; and when its `new` found a problem, such as a form field it can't save.
     pub fn resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
-        let schema = resource.schema();
-        let name = std::any::type_name::<R>().rsplit("::").next().unwrap_or_default();
-        let slug = resource.slug();
-        assert!(
-            self.is_free(slug),
-            "{name}'s slug `{slug}` is taken: give it another with `#[halogen::resource(slug = \"..\")]`"
-        );
-        let unlabeled = unlabeled(&schema);
-        if !unlabeled.is_empty() {
-            panic!(
-                "{name} has an empty label on {}: give each a label, as in `.label(\"Title\")`",
-                unlabeled.join(", "),
-            );
-        }
-        let unrelated = crate::action::unrelated_selects(&schema);
-        if !unrelated.is_empty() {
-            panic!(
-                "{name}'s form has no relationship select of the same column and title as {}: an action's \
-                 relationship select chooses among the records that the form's does",
-                unrelated.join(", "),
-            );
-        }
+        self.checks.resource(short_name::<R>(), &resource);
         self.resources.push(Arc::new(resource));
         self
     }
@@ -326,34 +295,13 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// Adds the schema page `P`, which `#[halogen::page]` declares, at its slug under the panel, with
     /// an item in the sidebar unless it opts out.
     ///
-    /// # Panics
-    ///
-    /// When its title or the label of a field or entry of its form, or of a header action or its
-    /// modal's fields, is empty, when its form can't be submitted (see [`Page`]), and when its slug is a resource's or another page's, or one of the
-    /// panel's own paths, such as `login` or `verify-email`.
+    /// The panel fails to boot when its title or the label of a field or entry of its form, or of a
+    /// header action or its modal's fields, is empty, when its form can't be submitted (see
+    /// [`Page`]), and when its slug is a resource's or another page's, or one of the panel's own
+    /// paths, such as `login` or `verify-email`.
     pub fn page<P: Page<User = U>>(mut self) -> Self {
         let page = Registered::<P>::new();
-        let name = std::any::type_name::<P>().rsplit("::").next().unwrap_or_default();
-        assert!(
-            self.is_free(P::SLUG),
-            "{name}'s slug `{}` is taken: give it another with `#[halogen::page(slug = \"..\")]`",
-            P::SLUG,
-        );
-        let schema = page.schema();
-        let mut unlabeled = Vec::new();
-        if is_blank(&schema.title) {
-            unlabeled.push("its title".to_owned());
-        }
-        for component in &schema.form.components {
-            unlabeled_fields(&component.component, &component.props, "the form", &mut unlabeled);
-        }
-        unlabeled_actions(&schema.header_actions, &mut unlabeled);
-        if !unlabeled.is_empty() {
-            panic!(
-                "{name} has an empty label on {}: give each a label, as in `.label(\"Title\")`",
-                unlabeled.join(", "),
-            );
-        }
+        self.checks.page(&page);
         self.pages.push(Arc::new(page));
         self
     }
@@ -368,9 +316,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// With [`email_verification`](Self::email_verification), a save that leaves the user's email
     /// unverified, such as a new address, sends the address a link at once and leads to the prompt.
     ///
-    /// # Panics
-    ///
-    /// As [`page`](Self::page) does.
+    /// The panel fails to boot as with [`page`](Self::page).
     pub fn profile<P: Page<User = U>>(mut self) -> Self {
         self = self.page::<P>();
         self.profile = Some(Profile {
@@ -384,44 +330,27 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// Adds the custom page `P`, which a page component of an [`asset_module`](Self::asset_module)
     /// renders, at its slug under the panel, with an item in the sidebar unless it opts out.
     ///
-    /// # Panics
-    ///
-    /// When its title or component is empty, when its component is in Halogen's own `Halogen/`
-    /// namespace, and when its slug is a resource's or another page's, or one of the panel's own
-    /// paths, such as `login` or `verify-email`.
+    /// The panel fails to boot when its title or component is empty, when its component is in
+    /// Halogen's own `Halogen/` namespace, and when its slug is a resource's or another page's, or
+    /// one of the panel's own paths, such as `login` or `verify-email`.
     pub fn custom_page<P: CustomPage<User = U>>(mut self) -> Self {
-        let page = RegisteredPage::<P>::new();
-        let name = std::any::type_name::<P>().rsplit("::").next().unwrap_or_default();
-        assert!(
-            self.is_free(P::SLUG),
-            "{name}'s slug `{}` is taken: give it another `SLUG`",
-            P::SLUG,
-        );
-        assert!(!is_blank(P::TITLE), "{name} has an empty title: give it a `TITLE`");
-        self.pages.push(Arc::new(page));
+        self.checks.custom_page::<P>();
+        self.pages.push(Arc::new(RegisteredPage::<P>::new()));
         self
     }
 
     /// Shows the dashboard `D`, its widgets and their filters, on the panel's home page, rather than
     /// links to its pages.
     ///
+    /// The panel fails to boot when the label of a field of its filters is empty, or its filters'
+    /// form can't be validated (see [`Dashboard`]).
+    ///
     /// # Panics
     ///
-    /// When the label of a field of its filters is empty, or its filters' form can't be validated
-    /// (see [`Dashboard`]), or it lists a widget twice.
+    /// When it lists a widget twice.
     pub fn dashboard<D: Dashboard<User = U>>(mut self) -> Self {
         let dashboard = RegisteredDashboard::<D>::new();
-        let name = std::any::type_name::<D>().rsplit("::").next().unwrap_or_default();
-        let mut unlabeled = Vec::new();
-        for component in dashboard.schema().filters.iter().flat_map(|form| &form.components) {
-            unlabeled_fields(&component.component, &component.props, "the filters", &mut unlabeled);
-        }
-        if !unlabeled.is_empty() {
-            panic!(
-                "{name} has an empty label on {}: give each a label, as in `.label(\"From\")`",
-                unlabeled.join(", "),
-            );
-        }
+        self.checks.dashboard(&dashboard);
         self.dashboard = Some(Arc::new(dashboard));
         self
     }
@@ -447,13 +376,6 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Whether no resource, page or route of the panel's own takes `slug`.
-    fn is_free(&self, slug: &str) -> bool {
-        !RESERVED_SLUGS.contains(&slug)
-            && self.resources.iter().all(|other| other.slug() != slug)
-            && self.pages.iter().all(|other| other.slug() != slug)
-    }
-
     /// Orders the sidebar's groups, and gives them their icons and whether they collapse. A group that
     /// a resource or item names but this leaves out follows these, with neither.
     pub fn navigation_groups(mut self, groups: impl IntoIterator<Item = NavigationGroup>) -> Self {
@@ -461,31 +383,29 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Adds a link to the sidebar besides the resources', such as to a page of the application.
-    ///
-    /// # Panics
-    ///
-    /// When the item has no [`url`](NavigationItem::url), so that the panel fails to boot.
+    /// Adds a link to the sidebar besides the resources', such as to a page of the application. The
+    /// panel fails to boot when the item has no [`url`](NavigationItem::url).
     pub fn navigation_item(mut self, item: NavigationItem<U>) -> Self {
-        assert!(
-            item.has_url(),
-            "a navigation item has no URL: give it one, as in `NavigationItem::new(\"Reports\").url(\"/reports\")`"
-        );
+        if !item.has_url() {
+            self.checks.problem(
+                "a navigation item has no URL: give it one, as in `NavigationItem::new(\"Reports\").url(\"/reports\")`"
+                    .to_owned(),
+            );
+        }
         self.navigation_items.push(item);
         self
     }
 
-    /// Adds links to the user menu, such as to the user's profile, above its appearance choice.
-    ///
-    /// # Panics
-    ///
-    /// When an item has no [`url`](MenuItem::url), so that the panel fails to boot.
+    /// Adds links to the user menu, such as to the user's profile, above its appearance choice. The
+    /// panel fails to boot when an item has no [`url`](MenuItem::url).
     pub fn user_menu_items(mut self, items: impl IntoIterator<Item = MenuItem<U>>) -> Self {
         for item in items {
-            assert!(
-                item.has_url(),
-                "a user menu item has no URL: give it one, as in `MenuItem::new(\"Profile\").url(\"/profile\")`"
-            );
+            if !item.has_url() {
+                self.checks.problem(
+                    "a user menu item has no URL: give it one, as in `MenuItem::new(\"Profile\").url(\"/profile\")`"
+                        .to_owned(),
+                );
+            }
             self.user_menu_items.push(item);
         }
         self
@@ -537,17 +457,13 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     }
 
     /// How often the bell reloads the unread count of the users'
-    /// [`database_notifications`](Self::database_notifications). It defaults to 30 seconds.
-    ///
-    /// # Panics
-    ///
-    /// When `interval` is shorter than a millisecond.
-    #[track_caller]
+    /// [`database_notifications`](Self::database_notifications). It defaults to 30 seconds. The panel
+    /// fails to boot when `interval` is shorter than a millisecond.
     pub fn database_notifications_polling_interval(mut self, interval: Duration) -> Self {
-        assert!(
-            interval.as_millis() > 0,
-            "the database notifications can't poll more often than every millisecond"
-        );
+        if interval.as_millis() == 0 {
+            self.checks
+                .problem("the database notifications can't poll more often than every millisecond".to_owned());
+        }
         self.database_notifications_polling_interval = Some(interval);
         self
     }
@@ -690,6 +606,11 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
             store.register(app);
         }
 
+        // A panel that can't boot registers no routes, which could collide, so that its boot reports
+        // every problem at once.
+        if self.check().is_err() {
+            return;
+        }
         // The policy's nonce comes first in the host's middleware, which may read it.
         let mut panel = self.clone();
         panel.middleware = MiddlewareGroup::new()
@@ -698,42 +619,15 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         app.routing().routes(move |route| crate::routes::routes(route, &panel));
     }
 
-    /// Fails, naming the resource and the relation, when a relation manager manages a model that the
-    /// panel has no resource for, since that resource scopes and authorizes the manager's records, and
-    /// likewise when a has-many repeater writes such a model's records, which it authorizes.
+    /// Fails with a report of every problem that keeps the panel from booting (see
+    /// [`assert_panel_boots`](crate::testing::assert_panel_boots)).
     async fn boot(&self, _app: &Container) -> laravel::Result<()> {
-        for resource in &self.resources {
-            for field in resource.form_fields() {
-                let has_many = field.items().and_then(|items| items.has_many());
-                if has_many.is_some_and(|has_many| self.resource_of(has_many.related_model()).is_none()) {
-                    return Err(laravel::Error::msg(format!(
-                        "the `{}` resource's `{}` repeater writes records of a model that the panel has no resource \
-                         for: add that model's resource, whose policy authorizes each of the repeater's writes",
-                        resource.slug(),
-                        field.name(),
-                    )));
-                }
-            }
-            for manager in resource.relation_managers() {
-                let manager = manager.manager();
-                if self.resource_of(manager.related_model()).is_none() {
-                    return Err(laravel::Error::msg(format!(
-                        "the `{}` resource's relation manager of `{}` manages records of a model that the panel has \
-                         no resource for: add that model's resource, whose query scope and policy the manager's \
-                         records keep to",
-                        resource.slug(),
-                        manager.relationship(),
-                    )));
-                }
-            }
-        }
-        self.translator.panel_locale(self.locale).map(drop)
+        self.check().map_err(|error| laravel::Error::msg(error.to_string()))
     }
 }
 
-/// Registers Halogen's commands, `halogen:install`, `make:halogen-resource`,
-/// `make:halogen-relation-manager`, `make:halogen-page` and `make:halogen-component`, without a panel. Add it to a new application's providers to
-/// run `halogen:install`, which scaffolds the panel. The panel registers the same commands, so this
+/// Registers Halogen's commands, `halogen:install` and the `make:halogen-*` generators, without a
+/// panel. Add it to a new application's providers to run `halogen:install`, which scaffolds the panel. The panel registers the same commands, so this
 /// provider is optional once the panel is registered.
 pub struct HalogenServiceProvider;
 
@@ -774,72 +668,9 @@ impl<U> Clone for Panel<U> {
             locale: self.locale,
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),
+            checks: self.checks.clone(),
         }
     }
-}
-
-/// What has an empty label in a resource's schema, such as "the form field `title` (TextInput)".
-fn unlabeled(schema: &schema::Resource) -> Vec<String> {
-    let mut unlabeled = Vec::new();
-    if is_blank(&schema.navigation_label) {
-        unlabeled.push("its navigation label".to_owned());
-    }
-    for component in &schema.form.components {
-        unlabeled_fields(&component.component, &component.props, "the form", &mut unlabeled);
-    }
-    let table = &schema.table;
-    for column in table.columns.iter().filter(|column| is_blank(&column.label)) {
-        unlabeled.push(format!("the column `{}`", column.name));
-    }
-    for filter in table.filters.iter().filter(|filter| is_blank(&filter.label)) {
-        unlabeled.push(format!("the filter `{}`", filter.name));
-    }
-    for items in [&table.record_actions, &table.toolbar_actions, &table.header_actions] {
-        unlabeled_actions(items, &mut unlabeled);
-    }
-    unlabeled
-}
-
-/// Adds the actions of `items` with an empty label to `unlabeled`, and the fields of their modals.
-fn unlabeled_actions(items: &[ActionItem], unlabeled: &mut Vec<String>) {
-    let actions = items.iter().flat_map(|item| match item {
-        ActionItem::Action(action) => std::slice::from_ref(&**action),
-        ActionItem::Group(group) => &group.group[..],
-    });
-    for action in actions {
-        let owner = format!("the action `{}`", action.name);
-        for component in action.schema.iter().flatten() {
-            unlabeled_fields(
-                &component.component,
-                &component.props,
-                &format!("{owner}'s modal"),
-                unlabeled,
-            );
-        }
-        if is_blank(&action.label) {
-            unlabeled.push(owner);
-        }
-    }
-}
-
-/// Adds a form component to `unlabeled` when it is a field or entry with an empty label, and its
-/// children when it is a layout. A `Hidden` field shows nothing, so it needs no label.
-fn unlabeled_fields(component: &str, props: &Map<String, Value>, owner: &str, unlabeled: &mut Vec<String>) {
-    if let (Some(Value::String(name)), Some(Value::String(label))) = (props.get("name"), props.get("label"))
-        && component != "Hidden"
-        && is_blank(label)
-    {
-        unlabeled.push(format!("{owner}'s `{name}` ({component})"));
-    }
-    for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
-        if let (Some(Value::String(component)), Some(props)) = (child.get("component"), child.as_object()) {
-            unlabeled_fields(component, props, owner, unlabeled);
-        }
-    }
-}
-
-fn is_blank(label: &str) -> bool {
-    label.trim().is_empty()
 }
 
 /// A panel access rule that lets in every logged-in user, for development only.
@@ -849,87 +680,4 @@ fn is_blank(label: &str) -> bool {
 /// `AdminPolicy::view_panel` checking an `is_admin` column.
 pub fn any_user<U>(_user: &U) -> bool {
     true
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::entries::TextEntry;
-    use crate::form::{Form, Hidden, Section, TextInput};
-    use crate::model_column::fixtures::Post;
-    use crate::schema::{Action, ActionGroup, Component};
-    use crate::table::{Table, TernaryFilter, TextColumn};
-
-    fn resource(form: Form<Post>, table: Table<Post>) -> schema::Resource {
-        schema::Resource {
-            navigation_label: "Posts".into(),
-            form: form.to_schema(),
-            table: table.to_schema(),
-            ..schema::Resource::default()
-        }
-    }
-
-    fn action(name: &str, label: &str) -> Action {
-        Action {
-            name: name.into(),
-            label: label.into(),
-            ..Action::default()
-        }
-    }
-
-    #[test]
-    fn labels_default_to_the_column_names() {
-        let form = Form::<Post>::new().components((
-            TextInput::new(Post::TITLE),
-            Section::new("Details").schema((TextEntry::new(Post::CREATED_AT),)),
-        ));
-        let table = Table::<Post>::new()
-            .columns((TextColumn::new(Post::TITLE),))
-            .filters((TernaryFilter::new(Post::PUBLISHED),));
-        assert!(unlabeled(&resource(form, table)).is_empty());
-    }
-
-    #[test]
-    fn empty_labels_are_named_wherever_they_are() {
-        let form = Form::<Post>::new().components((
-            TextInput::new(Post::TITLE).label(""),
-            Hidden::new(Post::VIEWS).label(""),
-            Section::new("Details").schema((TextEntry::new(Post::CREATED_AT).label("  "),)),
-        ));
-        let table = Table::<Post>::new()
-            .columns((TextColumn::new(Post::TITLE).label(""),))
-            .filters((TernaryFilter::new(Post::PUBLISHED).label(""),));
-        let mut schema = resource(form, table);
-        schema.navigation_label = String::new();
-        let input = Component {
-            component: "TextInput".into(),
-            props: [("name".into(), "reason".into()), ("label".into(), "".into())]
-                .into_iter()
-                .collect(),
-        };
-        schema.table.record_actions = vec![
-            Action {
-                schema: Some(vec![input]),
-                ..action("publish", "Publish")
-            }
-            .into(),
-            ActionItem::Group(ActionGroup {
-                group: vec![action("archive", "")],
-                ..ActionGroup::default()
-            }),
-        ];
-
-        assert_eq!(
-            unlabeled(&schema),
-            [
-                "its navigation label",
-                "the form's `title` (TextInput)",
-                "the form's `created_at` (TextEntry)",
-                "the column `title`",
-                "the filter `published`",
-                "the action `publish`'s modal's `reason` (TextInput)",
-                "the action `archive`",
-            ]
-        );
-    }
 }

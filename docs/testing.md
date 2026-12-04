@@ -6,6 +6,7 @@ Halogen's pages are ordinary Inertia responses, so you test a panel with the fea
 - `assert_halogen()`, which reads a Halogen page and asserts on the resource it shows: its table's records, columns and filters, what the user may do to its records, its form's fields and errors, and the notification it shows. The assertions take Filament's names, in snake case: `assert_can_see_table_records`, `assert_notified`.
 
 - [Setting up](#setting-up)
+- [The boot check](#the-boot-check)
 - [Visiting pages](#visiting-pages)
 - [Asserting on pages](#asserting-on-pages)
 - [Writing records](#writing-records)
@@ -29,6 +30,25 @@ use laravel::testing::prelude::*;
 ```
 
 Each `#[laravel::test]` gets its own application and, with `refresh_database()` in `src/testing.rs`, its own database. See the [Laravel for Rust testing guide](https://github.com/laravel/rust-framework/blob/0.x/docs/testing.md) for factories, `acting_as` and the database assertions this page uses.
+
+## The boot check
+
+The panel checks its resources and pages when the application boots, and fails it once with a list of every problem: two resources or pages with one slug, a slug that the panel's own routes take, such as `login`, an empty label, a relationship field, filter or relation manager whose related model has no resource in the panel, and what each resource's `new` found, such as a form field whose column isn't written as `Post::title`, a create that could leave a required column out, an invalid `regex`, or a cursor-paginated table sorted by a nullable column:
+
+```text
+the panel at `/admin` can't boot:
+- PostResource and ArticleResource share the slug `posts`, so only the first would be reachable: give each its own
+- the `posts` resource's `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers and writes
+```
+
+`assert_panel_boots` runs the same checks in a test, and panics with the same list. `halogen:install` writes it as `tests/panel_boots.rs`, so `cargo test` catches the mistake before a deploy does:
+
+```rust
+#[test]
+fn panel_boots() {
+    halogen::testing::assert_panel_boots(&app::admin::panel());
+}
+```
 
 ## Visiting pages
 
@@ -497,4 +517,4 @@ app.halogen()
 
 `assert_halogen()` returns an `AssertableHalogenPage`, whose assertions are listed in [Asserting on pages](#asserting-on-pages).
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude also brings `FormData` and `assert_write_event`.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude also brings `FormData`, `assert_write_event` and `assert_panel_boots`.

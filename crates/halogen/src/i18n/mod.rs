@@ -39,7 +39,9 @@ impl Default for Translator {
             catalogs: BTreeMap::new(),
             version: 0,
         };
-        translator.add(FALLBACK, include_str!("../../resources/lang/en.json"));
+        translator
+            .add(FALLBACK, include_str!("../../resources/lang/en.json"))
+            .expect("Halogen's own messages are a catalog");
         translator
     }
 }
@@ -51,28 +53,29 @@ impl Translator {
     ///
     /// When `locale` isn't a language tag, when `json` isn't an object of strings, or when it names
     /// a key that Halogen has no message for, such as a misspelt one.
-    pub(crate) fn add(&mut self, locale: &str, json: &str) {
+    pub(crate) fn add(&mut self, locale: &str, json: &str) -> Result<(), String> {
         let tag = locale.replace('_', "-");
-        assert!(
-            !tag.is_empty()
-                && tag
-                    .split('-')
-                    .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric())),
-            "`{locale}` isn't a language tag, such as `vi` or `pt-BR`",
-        );
+        let is_tag = !tag.is_empty()
+            && tag
+                .split('-')
+                .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric()));
+        if !is_tag {
+            return Err(format!("`{locale}` isn't a language tag, such as `vi` or `pt-BR`"));
+        }
         let messages: BTreeMap<String, String> = serde_json::from_str(json)
-            .unwrap_or_else(|error| panic!("the `{tag}` translations aren't a JSON object of messages: {error}"));
+            .map_err(|error| format!("the `{tag}` translations aren't a JSON object of messages: {error}"))?;
         if let Some(fallback) = self.catalogs.get(FALLBACK) {
             let unknown: Vec<_> = messages
                 .keys()
                 .filter(|key| !is_known(fallback, key))
                 .map(|key| format!("`{key}`"))
                 .collect();
-            assert!(
-                unknown.is_empty(),
-                "the `{tag}` translations name messages that Halogen doesn't have: {}",
-                unknown.join(", "),
-            );
+            if !unknown.is_empty() {
+                return Err(format!(
+                    "the `{tag}` translations name messages that Halogen doesn't have: {}",
+                    unknown.join(", "),
+                ));
+            }
         }
         let tag = self.find(&tag).map_or(tag, str::to_owned);
         self.catalogs.entry(tag).or_default().extend(messages);
@@ -80,6 +83,7 @@ impl Translator {
         let mut hasher = DefaultHasher::new();
         self.catalogs.hash(&mut hasher);
         self.version = hasher.finish();
+        Ok(())
     }
 
     /// The tag of the catalog for `requested`, such as `vi` for `vi-VN`: the catalog of the same tag,
@@ -90,13 +94,13 @@ impl Translator {
             .or_else(|| self.find(requested.split('-').next()?))
     }
 
-    /// The tag of the catalog for the panel's [`locale`](crate::Panel::locale), or an error, which
-    /// stops the application from booting, when the locale has no messages.
-    pub(crate) fn panel_locale(&self, locale: &str) -> laravel::Result<&str> {
+    /// The tag of the catalog for the panel's [`locale`](crate::Panel::locale), or the problem, which
+    /// keeps the panel from booting, when the locale has no messages.
+    pub(crate) fn panel_locale(&self, locale: &str) -> Result<&str, String> {
         self.negotiate(locale).ok_or_else(|| {
-            laravel::Error::msg(format!(
+            format!(
                 "the panel's locale `{locale}` has no messages: add them with `Panel::translations(\"{locale}\", ..)`"
-            ))
+            )
         })
     }
 
@@ -182,10 +186,12 @@ mod tests {
 
     fn translator() -> Translator {
         let mut translator = Translator::default();
-        translator.add(
-            "vi",
-            r#"{ "resources.created": "Đã tạo.", "table.pagination.results.other": ":count" }"#,
-        );
+        translator
+            .add(
+                "vi",
+                r#"{ "resources.created": "Đã tạo.", "table.pagination.results.other": ":count" }"#,
+            )
+            .unwrap();
         translator
     }
 
@@ -202,7 +208,7 @@ mod tests {
     fn overrides_english_and_changes_the_version() {
         let mut translator = Translator::default();
         let version = translator.version();
-        translator.add("en", r#"{ "resources.created": "Added." }"#);
+        translator.add("en", r#"{ "resources.created": "Added." }"#).unwrap();
         assert_eq!(translator.message("en", "resources.created"), "Added.");
         assert_ne!(translator.version(), version);
     }
@@ -210,7 +216,7 @@ mod tests {
     #[test]
     fn negotiates_a_tag_or_its_language() {
         let mut translator = translator();
-        translator.add("pt_BR", "{}");
+        translator.add("pt_BR", "{}").unwrap();
         assert_eq!(translator.negotiate("vi-VN"), Some("vi"));
         assert_eq!(translator.negotiate("VI"), Some("vi"));
         assert_eq!(translator.negotiate("pt-br"), Some("pt-BR"));
@@ -239,29 +245,35 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the `vi` translations name messages that Halogen doesn't have: `resources.creatd`")]
     fn rejects_a_misspelt_key() {
-        Translator::default().add("vi", r#"{ "resources.creatd": "Đã tạo." }"#);
-    }
-
-    #[test]
-    fn accepts_every_plural_form_of_a_plural_message() {
-        Translator::default().add(
-            "ar",
-            r#"{ "table.pagination.results.few": ":count", "layout.direction": "rtl" }"#,
+        assert_eq!(
+            Translator::default().add("vi", r#"{ "resources.creatd": "Đã tạo." }"#),
+            Err("the `vi` translations name messages that Halogen doesn't have: `resources.creatd`".to_owned())
         );
     }
 
     #[test]
-    #[should_panic(expected = "aren't a JSON object of messages")]
-    fn rejects_a_catalog_that_isnt_an_object_of_strings() {
-        Translator::default().add("vi", r#"{ "resources.created": 1 }"#);
+    fn accepts_every_plural_form_of_a_plural_message() {
+        Translator::default()
+            .add(
+                "ar",
+                r#"{ "table.pagination.results.few": ":count", "layout.direction": "rtl" }"#,
+            )
+            .unwrap();
     }
 
     #[test]
-    #[should_panic(expected = "`v i` isn't a language tag")]
+    fn rejects_a_catalog_that_isnt_an_object_of_strings() {
+        let error = Translator::default()
+            .add("vi", r#"{ "resources.created": 1 }"#)
+            .unwrap_err();
+        assert!(error.contains("aren't a JSON object of messages"), "{error}");
+    }
+
+    #[test]
     fn rejects_a_tag_that_isnt_one() {
-        Translator::default().add("v i", "{}");
+        let error = Translator::default().add("v i", "{}").unwrap_err();
+        assert!(error.starts_with("`v i` isn't a language tag"), "{error}");
     }
 
     #[test]
