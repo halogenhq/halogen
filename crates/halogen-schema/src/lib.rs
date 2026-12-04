@@ -44,8 +44,9 @@ mod notification;
 mod render_hook;
 #[cfg(test)]
 mod typescript;
+mod width;
 
-pub use action::{Action, ActionGroup, ActionItem, ActionView, BuiltinActionName, ModalWidth, RecordActionState};
+pub use action::{Action, ActionGroup, ActionItem, ActionView, BuiltinActionName, RecordActionState};
 pub use color::Color;
 pub use components::*;
 pub use expr::Expr;
@@ -57,6 +58,7 @@ pub use navigation::{
 };
 pub use notification::{DatabaseNotification, Notification, NotificationDuration, Status};
 pub use render_hook::{RenderHook, RenderHookComponent};
+pub use width::Width;
 
 /// The schema version carried by every [`Resource`] and [`Page`] as `v`. Version 1 is frozen, as
 /// the [crate documentation](crate#versions) describes.

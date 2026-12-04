@@ -1,6 +1,6 @@
 use super::ActionDefinition;
-use crate::Icon;
-use crate::schema::{self, ModalWidth};
+use crate::schema;
+use crate::{Icon, Width};
 
 /// The modal that an action opens before it runs, when it asks for confirmation or has fields.
 #[derive(Default)]
@@ -9,7 +9,7 @@ pub(super) struct Modal {
     description: Option<String>,
     submit_action_label: Option<String>,
     icon: Option<Icon>,
-    width: Option<ModalWidth>,
+    width: Option<Width>,
     slide_over: bool,
 }
 
@@ -52,9 +52,9 @@ impl<M, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// How wide the modal is at most, which defaults to [`ModalWidth::Medium`] for a confirmation or
-    /// a slide-over, and to [`ModalWidth::TwoExtraLarge`] for a modal with fields.
-    pub fn modal_width(mut self, width: ModalWidth) -> Self {
+    /// How wide the modal is at most, which defaults to [`Width::Medium`] for a confirmation or
+    /// a slide-over, and to [`Width::TwoExtraLarge`] for a modal with fields.
+    pub fn modal_width(mut self, width: Width) -> Self {
         self.modal.width = Some(width);
         self
     }
@@ -81,7 +81,7 @@ mod tests {
             .modal_description("Readers see it at once.")
             .modal_submit_action_label("Publish")
             .modal_icon(Icon::Send)
-            .modal_width(ModalWidth::Large)
+            .modal_width(Width::Large)
             .slide_over();
         let schema = serde_json::to_value(definition.to_schema("publish")).unwrap();
         assert_eq!(schema["modalHeading"], json!("Publish the post?"));

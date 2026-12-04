@@ -167,7 +167,7 @@ fn generate() -> String {
         Action,
         ActionView,
         BuiltinActionName,
-        ModalWidth,
+        Width,
         ActionGroup,
         ActionItem,
         RecordActionState,

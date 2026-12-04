@@ -46,7 +46,7 @@ pub use halogen_macros::{
     Action, Blocks, HasLabel, HasOptions, Input, database_notification, page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
-pub use halogen_schema::{Color, Icon, Status, ThemeMode, UserMenuPosition};
+pub use halogen_schema::{Color, Icon, Status, ThemeMode, UserMenuPosition, Width};
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
     Boolean, DateTime, FilePath, HasKey, HasQuery, HasRelation, HasUniqueRule, KeyOf, ModelColumn, Numeric,

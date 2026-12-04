@@ -4892,7 +4892,7 @@ modalIcon?: Icon | null,
  * How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
  * fields.
  */
-modalWidth?: ModalWidth | null,
+modalWidth?: Width | null,
 /**
  * Whether the modal slides over from the side of the page, rather than opening in its middle.
  */
@@ -4932,9 +4932,10 @@ export type ActionView = "button" | "link" | "iconButton";
 export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate";
 
 /**
- * How wide a modal is at most, by Tailwind's names for the sizes, as Filament's `Width` names them.
+ * How wide something is at most, such as a modal, by Tailwind's names for the sizes, as Filament's
+ * `Width` names them.
  */
-export type ModalWidth = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | "6xl" | "7xl" | "full";
+export type Width = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | "6xl" | "7xl" | "full";
 
 /**
  * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
