@@ -9,15 +9,15 @@
 
 ## Introduction
 
-Halogen is "Filament, but type-safe and a real SPA", for applications written in Laravel for Rust. This page compares it with the admin panel crate that already exists for Laravel for Rust, and with Filament itself, which Halogen takes its vocabulary from. Every claim about another project cites its source, pinned to the version it was read at on 2026-12-04: `laravel-rust-admin` 0.1.1, the latest release on crates.io; Filament's `6.x` branch at commit `b49192b`, which has no release yet; and Filament's `feat/inertia-pages` branch at commit `1efcefc`, its pull request's last commit.
+Halogen is "Filament, but type-safe and a real SPA", for applications written in Laravel for Rust. This page compares it with the other admin panel crate for Laravel for Rust, and with Filament, whose vocabulary Halogen takes. Every claim about another project cites its source, pinned to the version read on 2026-12-04: `laravel-rust-admin` 0.1.1, the latest release on crates.io; Filament's `6.x` branch at commit `b49192b`, which has no release yet; and Filament's `feat/inertia-pages` branch at commit `1efcefc`, the last commit of its pull request.
 
 ## laravel-rust-admin
 
-[`laravel-rust-admin`](https://github.com/n7olkachev/laravel-rust-admin) 0.1.1 is an admin panel for Laravel for Rust, published on crates.io on 2026-12-02. Nobody has audited it, so the comparison below rests on its README and source as published, which say themselves that "this is early work, and the API will change" ([README:56][lra-readme]).
+[`laravel-rust-admin`](https://github.com/n7olkachev/laravel-rust-admin) 0.1.1 is an admin panel for Laravel for Rust, published on crates.io on 2026-12-02. The comparison rests on its README and source as published, which call it "early work, and the API will change" ([README:56][lra-readme]).
 
 | | laravel-rust-admin 0.1.1 | Halogen |
 |---|---|---|
-| Laravel for Rust | `laravel-rust` 0.1 ([Cargo.toml:63-66][lra-cargo]), "only run on SQLite so far" ([README:56][lra-readme]) | 0.2.0 or later, below 0.3, tested on PostgreSQL ([Version support](version-support.md)) |
+| Laravel for Rust | `laravel-rust` 0.1 ([Cargo.toml:63-66][lra-cargo]), "only run on SQLite so far" ([README:56][lra-readme]) | 0.2.0 or later, below 0.3, tested on PostgreSQL, MySQL, MariaDB and SQLite ([Installation](installation.md#requirements)) |
 | Framework API | Calls `laravel::model::__query` and `__delete`, which Laravel for Rust exports but doesn't document ([src/model.rs][lra-model], [README:290][lra-readme]) | Documented API only; the macros generate typed code in your crate ([Resources](resources.md)) |
 | Columns and fields | Named by strings, as `Column::text("number")` and `Field::select("status")` ([README:187, 213][lra-readme]) | Typed columns, as `TextColumn::new(Post::title)`: a wrong column or type fails to compile ([Fields](fields.md)) |
 | What a save may write | The `#[laravel::input]` structs that a resource names ([README:117][lra-readme]) | The form's fields, validated and written through the model's setters ([Fields](fields.md#validation)) |
@@ -26,14 +26,14 @@ Halogen is "Filament, but type-safe and a real SPA", for applications written in
 | Frontend types | The app's types "mirror the Rust types in `src/protocol.rs` by hand" ([README:286][lra-readme]) | Generated from the schema's Rust types, and from ts-rs for your components ([Plugins](plugins.md)) |
 | Relationships | "A form can't choose a related record" ([README:319][lra-readme]) | Relationship selects, relationship columns, filters and entries, and relation managers |
 | Files | "No file uploads" ([README:320][lra-readme]) | `FileUpload` and the rich editor's images, with signed private files ([Fields](fields.md#files-and-rich-content)) |
-| Languages | "English only" ([README:324][lra-readme]) | Any locale's messages, per request ([Panel configuration](panel.md#languages)) |
+| Languages | "English only" ([README:324][lra-readme]) | English built in; your application adds any locale's messages, chosen per request ([Panel configuration](panel.md#languages)) |
 | Selection | "the rows on the current page, not every row that matches" ([README:322][lra-readme]) | The page, or every record the list matches, capped ([Columns](columns.md#rows-and-selection)) |
 
-Both embed a prebuilt frontend in the crate, so neither needs Node in the host ([README:12][lra-readme]). laravel-rust-admin derives a resource from a model's fields with `#[derive(AdminResource)]`; Halogen generates a starting resource with `make:halogen-resource --generate`, which you then edit as code.
+Both embed a prebuilt frontend in the crate, so neither needs Node in the host ([README:12][lra-readme]). laravel-rust-admin derives a resource from a model's fields with `#[derive(AdminResource)]`, while Halogen generates a starting resource with `make:halogen-resource --generate`, which you then edit as code.
 
 ## Filament 6
 
-Filament 6 is a hardening release of Filament on Livewire 4, not yet released: its `6.x` branch requires PHP 8.3 and Livewire 4.4.9 or later ([composer.json:6, 20][f6-composer]) and Laravel 12 or later ([upgrade guide:11][f6-upgrade]). Halogen reuses its names for the concepts the two share, written in Rust's form.
+Filament 6 is an unreleased hardening release of Filament on Livewire 4: its `6.x` branch requires PHP 8.3 and Livewire 4.4.9 or later ([composer.json:6, 20][f6-composer]) and Laravel 12 or later ([upgrade guide:11][f6-upgrade]). Halogen reuses its names for the concepts the two share, written in Rust's form.
 
 | | Filament 6 | Halogen |
 |---|---|---|
@@ -47,7 +47,7 @@ Filament 6 is a hardening release of Filament on Livewire 4, not yet released: i
 | Custom components | Custom fields in JavaScript, React, Vue or Svelte, whose "PHP signatures are not automatically translated into TypeScript" ([custom fields:702][f6-custom]) | React components whose props are a Rust struct that ts-rs exports, so the server and the component share one type ([Plugins](plugins.md#custom-fields-columns-and-entries)) |
 | Deployment | `filament:optimize` caches the components and Blade icons, and `filament:upgrade` in `post-autoload-dump` keeps the assets current ([deployment:27-30, 77][f6-deploy]) | One binary: no asset step and nothing to cache ([Deployment](deployment.md)) |
 | Tests | Livewire component tests, as `livewire(ListUsers::class)` ([testing:9][f6-testing]) | HTTP feature tests through the panel's routes, with typed requests and input ([Testing](testing.md)) |
-| Coding agents | An Agent Skill for Laravel Boost ([AI-assisted development:9][f6-ai]) | Version-matched docs inside the crate, these pages |
+| Coding agents | An Agent Skill for Laravel Boost ([AI-assisted development:9][f6-ai]) | An agent skill that `halogen:install --agents` writes, which reads these pages as they ship with your version ([Installation](installation.md#coding-agents)) |
 
 ## Filament's Inertia pages
 
@@ -59,11 +59,16 @@ Filament's Inertia work is the closest it has come to a single-page panel. The `
 
 Its pull request, [filamentphp/filament#20504][fip-pr], was closed without being merged on 2026-12-02, as was the Inertia change it waited on, [inertiajs/inertia#3259][inertia-pr]. The discussion that the pull request links says that custom fields, schema components and widgets in JavaScript ship in Filament's next minor release, independently of Inertia, and that whether JavaScript pages ship "or what shape the integration will take" isn't decided ([discussion #20644][fip-discussion]).
 
-Halogen's whole panel is one Inertia app, including the resources' list, create, edit and View pages, the auth pages and your [custom pages](plugins.md#custom-pages), and a panel without custom components needs no Node in the host.
+Halogen's whole panel is one Inertia app: the resources' list, create, edit and View pages, the auth pages and your [custom pages](plugins.md#custom-pages). A panel without custom components needs no Node in the host.
 
 ## What Halogen doesn't have yet
 
-Filament has years of features, plugins and users that Halogen doesn't. Among the features that Halogen plans after its first release are global search, multi-factor authentication, several panels and tenancy, inline-editable and reorderable columns, soft deletes, and realtime updates; the [roadmap](https://github.com/halogenhq/halogen/blob/main/docs/roadmap/README.md) lists each one's phase. Halogen has no release yet, and until its first one any change may break your code.
+Filament has years of features, plugins and users behind it. Halogen has no release yet, and until its first one any change may break your code. That release waits for the whole [roadmap](https://github.com/halogenhq/halogen/blob/main/docs/roadmap/README.md), which still has to build, among others:
+
+- global search, multi-factor authentication, several panels and tenancy;
+- inline editing in tables, reorderable records, soft deletes and undo;
+- realtime updates, saved table views and an activity log of every write;
+- Halogen's own design system, in the Precision direction.
 
 ## Sources
 

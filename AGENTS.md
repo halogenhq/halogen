@@ -62,6 +62,11 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
   - Components, layouts, hooks and lib files are kebab-case with named exports; pages and layouts are default exports.
   - Types live in `types/`, with `global.d.ts` and the generated `schema.gen.ts`.
   - Flash messages use `inertia::flash("toast", ..)`.
+- **User docs and skills:**
+  - This covers `crates/halogen/docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `crates/halogen/resources/agents/**`.
+  - A change that touches one of these pages rewrites the whole page. Re-read it and write it top to bottom as one coherent text that describes the current state, as if it were written for the first time.
+  - Never patch: no appended sections or paragraphs bolted on beside the old text, no "Update:" or dated notes, and no "now", "new", "no longer" or "previously" wording.
+  - History lives in git and `CHANGELOG.md`.
 - **Demo:**
   - `examples/demo` is the reference app, The Forge: a software magazine and its community (P43). A feature lands where the magazine needs it, never as a model, field, column or resource that exists only to show or test it.
   - The coverage map in `examples/demo/README.md` names each feature's place and why it belongs there. A change that adds, moves or removes a feature updates the map in the same commit, and a feature with no honest place goes in its "Not placed" list.

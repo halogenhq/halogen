@@ -1,60 +1,74 @@
 ---
 name: halogen-components
-description: Adds or changes Halogen form fields, table columns, filters and resources end to end — typed Rust builder bound to model columns, schema output, validation rules, React component, demo usage and tests. Use for any roadmap lane that adds a field, column, filter, action or resource feature (P3, P4, P6–P9).
+description: Adds or changes Halogen form fields, layouts, table columns, filters, entries, actions and resource features end to end — the typed Rust builder bound to model columns, the schema it emits, its validation, the React renderer, its place in the demo, its tests and its docs. Use for any roadmap lane that adds or changes one of them.
 ---
 
-# Building Halogen Components
+# Building Halogen components
 
-A component exists in four places. Every one must change together.
+A component is one feature across five layers: the Rust builder, the schema it emits, the React renderer, its place in the reference app and its tests and docs. A change to one layer changes the others in the same commit.
 
-| Layer | Location | Notes |
-|---|---|---|
-| Rust builder | `crates/halogen/src/form/fields/<name>.rs`, `table/columns/<name>.rs`, `table/filters/<name>.rs` | Filament-style API with Rust casing: `TextInput::new(Post::title).required().max_length(255)` |
-| Schema | `crates/halogen-schema/src/components/<name>.rs`: one module per built-in, with its typed props, `builtin!(Name);` (`builtin_column!(Name);` for a column) and its round-trip tests. Add the `mod`/`pub use` lines and the `BuiltinComponent` or `BuiltinColumn` variant in `components/mod.rs`, and the types to `declare!` in `typescript.rs`. A field or column builds its typed built-in (`schema::TextInput`, `schema::TextColumn`) and converts it into the open `Component` or `Column`; filters return a `Filter` | camelCase keys with Filament's names (`AGENTS.md`). Adding an optional key is fine. Renaming or removing one is a breaking change to schema `v`. |
-| React | `packages/react/src/components/{fields,columns,filters}/<kebab-name>.tsx` | Named exports only. A field exports `<Name>Field`, a controlled component over `FieldProps` (`value`, `onChange`, `onBlur`, `id`, `ariaDescribedBy`, `error`, `disabled`), which writes the JSON value the server receives; `initialValue` in `lib/form-store.ts` gives the value it starts with, and its Vitest spec in `fields/fields.test.tsx` covers `value`/`onChange`. `form-renderer.tsx` and `columns/column-cell.tsx` narrow with `isBuiltin` and switch on `component`, so `tsc` flags a new built-in until it has a case there |
-| Demo and tests | `examples/demo/src/admin/**`, the demo's tests for the domain area, `crates/halogen/tests/ui/*.rs` (trybuild) | The feature goes where the demo's domain needs it (below). Lines in shared `mod.rs` and panel files are append-only |
+## Where a component lives
 
-## Rust builder rules
+| Layer | Location |
+|---|---|
+| Rust builder | `crates/halogen/src/form/fields/<name>.rs`, `form/layouts/`, `table/columns/`, `table/filters/`, `entries/` and `action/` |
+| Schema | `crates/halogen-schema/src/components/<name>.rs` for a field, layout, entry or column; `Filter` in `lib.rs` and the actions in `action.rs` |
+| TypeScript types | `packages/react/src/types/schema.gen.ts`, which `cargo test -p halogen-schema` writes from the schema |
+| React renderer | `packages/react/src/components/{fields,layouts,columns,filters,entries,actions}/<kebab-name>.tsx` |
+| Messages | `crates/halogen/resources/lang/en.json`, for every text the builder or the renderer shows |
+| Schema corpus | `crates/halogen/tests/corpus.rs`, which renders every built-in from the real builders (D31) |
+| Reference app | `examples/demo/src/admin/**`, its tests in the domain area, and the coverage map in `examples/demo/README.md` |
+| Compile-fail tests | `crates/halogen/tests/ui/*.rs` and `crates/halogen-macros/tests/ui/*.rs` |
+| User docs | The page of `crates/halogen/docs/` that the feature belongs to |
 
-- **Bind fields to typed columns**, not strings: `new<C: ModelColumn<M>>(column: C)`, with a bound on `C::Value` that encodes what the field accepts, such as `Text`, `Boolean`, `DateTime` or `Numeric` in `crates/halogen/src/model_column.rs`. `halogen` can't name `laravel::model::Column` (it builds without a database driver), so the host's `halogen::columns!(Post);` line implements `ModelColumn` for the model's columns. A mismatch must fail to compile with a readable message. Use `#[diagnostic::on_unimplemented]` on the bound trait.
-- **Modifiers take `self` and return `Self`.**
-  - Names follow Filament: `label`, `placeholder`, `helper_text`, `required`, `hidden_on`, `visible_when`, `column_span`, `searchable`, `sortable`, `toggleable`.
-  - Predicates are named `is_*`. Opt-outs are named `without_*`.
-- **Validation:** the field contributes `laravel::validation::Rule`s for its column, plus client hints (`required`, `maxLength`, …) in the schema. The server is the source of truth; hints are UX only.
-- **Writing:** the input decodes through `FormValue` (`crates/halogen/src/form/input.rs`), which maps the column type to the type its JSON decodes into, and encodes that type back for `halogen::testing::FormData`. A column type without an impl fails to compile at the field.
-- **No string-typed escape hatches** for things the type system can express. No `#[doc(hidden)]` framework APIs (see `writing-laravel-rust-packages`).
+## The Rust builder
 
-## React component rules
+- **Bind to typed columns, never strings.** A constructor takes `C: ModelColumn<M>` and bounds `C::Value` by what the component accepts: `Text`, `Boolean`, `DateTime`, `Numeric` and the other traits of `crates/halogen/src/model_column.rs`. `halogen` builds without a database driver, so it can't name `laravel::model::Column`; the host's `halogen::columns!(Post);` line implements `ModelColumn` for the model's columns. Put `#[diagnostic::on_unimplemented]` on a new bound trait, so that a mismatch fails to compile with a message that names the fix.
+- **Relations are typed too (D21).** A read goes through the relation, as in `TextColumn::relationship(Post::user, User::name)`; a written foreign key keeps the column, as in `Select::relationship(Post::user_id, User::name)`.
+- **Modifiers take `self` and return `Self`,** with Filament 6.x names in Rust form (`AGENTS.md`, Names): `label`, `helper_text`, `required`, `hidden_on(Operation::Edit)`, `visible_when`, `searchable`, `sortable`.
+- **Validation:** a field contributes `laravel::validation::Rule`s for its column, and client hints (`required`, `maxLength`) in the schema. The server is the source of truth; the hints are UX only.
+- **Writing:** a field's input decodes through `FormValue` (`crates/halogen/src/form/input.rs`), which maps the column's type to the JSON it reads and encodes it back for `halogen::testing::FormData`. A column type without an impl fails to compile at the field.
+- **Labels can't be empty.** The panel's boot check rejects an empty label, naming the resource and the control (D37).
+- **No string-typed escape hatch** for what the type system can express, and no framework internals (`writing-laravel-rust-packages`).
 
-- Props are the generated schema type for that component (from `src/types/schema.gen.ts`). Never hand-write a duplicate type.
-- Build from shadcn primitives in `src/components/ui`.
-  - They use Base UI, so composition goes through the `render` prop (`<Button render={<Link href=… />} />`), not `asChild`.
-  - Add missing primitives with `npx shadcn@4.23.1 add <name>`.
-- Use `Field`, `FieldLabel`, `FieldError` and `FieldDescription`. Show `errors[name]` from the Inertia `<Form>` render props.
-- Support dark mode (use the CSS variables, no hard-coded colors) and keyboard access. Label every control.
-- Wire values are JSON. Dates are ISO strings. Booleans are real booleans; transform checkbox `"on"` values.
+## The schema
 
-## Placing a feature in the demo
+- A built-in has its own module in `crates/halogen-schema/src/components/`, with its typed props, `builtin!(Name);` (`builtin_column!(Name);` for a column) and its round-trip tests. Add its `mod` and `pub use` lines and its `BuiltinComponent` or `BuiltinColumn` variant in `components/mod.rs`, and its types to `declare!` in `typescript.rs`.
+- A builder builds its typed built-in (`schema::TextInput`, `schema::TextColumn`) and converts it into the open `Component` or `Column`. A filter returns a `Filter`, whose `component` names its renderer.
+- Keys are camelCase with Filament's names. Add the new built-in's cases to `crates/halogen/tests/corpus.rs`. The corpus of a released schema version is frozen (`crates/halogen-schema/src/corpus.rs`), so renaming or removing a key breaks it, while an optional key adds cases in a new file.
 
-The demo is the reference app, The Forge: a software magazine with its newsroom, events and audience (P43). A feature lands in it the way a real app would use it.
+## The React renderer
 
-1. Read the coverage map in `examples/demo/README.md`. A planned feature already has its row; otherwise find the model whose job needs it: a moderation queue for a tab with counts, a venue for a map, a subscriber list for a large table.
-2. Use an existing column when it fits. Add a column only when the domain needs it, with a doc comment that says what it means to the magazine, and add it to its table's `create` migration, its factory and the seed. The migrations are one per table and stay so until launch: nothing is published, so no `add_*` migration is needed (D36).
-3. A denial comes from a role in `Role` and its policy, or from a rule on the record, never from an email address.
-4. Write the phase spec's acceptance and demo lines against that place, and update the map's row (feature, place, why) in the same commit.
-5. If no place is honest, say so in the map's "Not placed" list and cover the feature with crate tests. Never add a model, field, column or resource only to show it.
+- Props are the generated schema type (`src/types/schema.gen.ts`), never a hand-written duplicate.
+- A field exports `<Name>Field`, a controlled component over `FieldProps` (`component`, `value`, `onChange`, `onBlur`, `id`, `ariaDescribedBy`, `error`, `disabled`) that writes the JSON value the server receives. It renders `Field`, `FieldHeading` (`fields/field-label.tsx`), `FieldDescription` and `FieldError`, with the `error` that the form store passes it. `initialValue` in `lib/form-store.ts` gives the value it starts with, and `fields/fields.test.tsx` covers its `value` and `onChange`.
+- `form-renderer.tsx`, `columns/column-cell.tsx` and `infolist-renderer.tsx` narrow with `isBuiltin` and switch on `component`, so `tsc` flags a new built-in until it has its case. A filter's `component` is a plain string, so a new filter needs its case in `filters/table-filters.tsx` by hand: an unknown one renders nothing.
+- Build from the shadcn primitives in `src/components/ui`, label every control, keep it keyboard-accessible, and use the theme's CSS variables in light and dark mode. `halogen-frontend` has the stack, the Base UI composition rules and the build.
 
-## Tests (each lane)
+## Placing the feature in the demo
 
-1. A feature test in the demo, in the tests of the domain area where the feature lives. Create and update through the panel route, and assert the database and the error bag.
-2. A `trybuild` compile-fail case for the type bound.
-3. `npm --prefix packages/react run types:check && npm --prefix packages/react run build`, then commit `crates/halogen/dist`.
-4. If behaviour is visual, an E2E step in the demo on port 8001+ (see `testing-halogen`).
+The demo is The Forge, the reference app (`AGENTS.md`, Demo). A feature lands where the magazine needs it.
+
+1. Read the coverage map in `examples/demo/README.md`. A planned feature already has its row; otherwise find the model whose job needs it: a moderation queue for tabs with counts, a venue for a map, a subscriber list for a large table.
+2. Use an existing column when it fits. Add one only when the domain needs it, with a doc comment that says what it means to the magazine, in its table's `create` migration, its factory and the seed. The migrations stay one per table until launch, so a column needs no `add_*` migration (D36).
+3. A denial comes from a role in `Role` and its policy, or from a rule on the record.
+4. Write the phase spec's acceptance and demo lines against that place, and update the map's row (feature, place, why, docs link) in the same commit.
+5. When no place is honest, list the feature under the map's "Not placed" and cover it with crate tests.
+
+Shared `mod.rs` and panel files take appended lines only, so that parallel lanes merge cleanly.
 
 ## Resources
 
-- Resources are an `impl` block with `form`, `table` and an optional `rules`, under `#[halogen::resource(model = …, policy = …)]` (see `examples/demo/src/admin/resources/*.rs`). The macro, in `crates/halogen-macros/src/resource.rs`, generates the `halogen::Resource<U>` impl and the typed write path: one call of the model's setter per form column, so hooks and events run.
-- Every read and write checks the policy: `view_any`, `create`, `update` or `delete`, called as a `laravel::auth::Ability`.
-- Sort, search and filter column names are whitelisted from the builder, never taken from the request as-is.
-- Records reach the browser projected to the route key, the title attribute and the table's columns or the form's fields, without password values (D11). Opt out with `without_projection`.
-- Keys are parsed as the model's route key type (`RouteModel::Key`). A bad key is a 404.
+- A resource is an `impl` block under `#[halogen::resource(model = …, policy = …, record_title_attribute = …)]`, with `form`, `table` and optional functions such as `query`, `rules`, `infolist`, `record_actions` and `relation_managers` (`examples/demo/src/admin/resources/*.rs`). The macro, in `crates/halogen-macros/src/resource.rs`, generates the `halogen::Resource<U>` impl and the typed write path: one call of the model's setter per form column, so the model's hooks and events run.
+- Every read and write checks the policy's `view_any`, `view`, `create`, `update` or `delete`, called as a `laravel::auth::Ability`, within the resource's `query` scope.
+- Sort, search and filter names come from the builders' whitelist, never from the request as is.
+- Records reach the browser projected to the route key, the title attribute and the table's columns or the form's fields, without password values (D11). `without_projection` opts out.
+- Keys parse as the model's route key type (`RouteModel::Key`), and a bad key is a 404.
+
+## Lane checklist
+
+1. A feature test in the demo, in the tests of the domain area where the coverage map places the feature: write through the panel's routes and assert the database and the error bag (`testing-halogen`).
+2. A `trybuild` compile-fail case for each type bound.
+3. `cargo test -p halogen-schema` and `cargo test -p halogen --test corpus`, then commit the regenerated `schema.gen.ts` and corpus files.
+4. `npm --prefix packages/react run check`, `types:check`, `test` and `build`, then commit `crates/halogen/dist`.
+5. An E2E step in the demo when the behaviour is visual (`testing-halogen`).
+6. Docs: rewrite the user docs page(s) the feature belongs to, whole, per AGENTS.md (User docs and skills).

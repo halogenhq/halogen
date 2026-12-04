@@ -22,16 +22,17 @@
 
 ## Introduction
 
-Halogen's pages are ordinary Inertia responses, so you test a panel with the feature tests you already write for Laravel for Rust: send a request, then assert on the response. `halogen::testing` adds two things on top:
+Halogen's pages are ordinary Inertia responses, so a panel is tested with the feature tests you already write for Laravel for Rust: send a request, then assert on the response. `halogen::testing` adds what a panel needs on top:
 
-- Request helpers named after a resource's actions, such as `app.halogen().edit::<PostResource>(post.id)`, so that tests don't spell out the panel's URLs, and `FormData`, the input of a create or an update typed by the model's columns.
-- `assert_halogen()`, which reads a Halogen page and asserts on the resource it shows: its table's records, columns and filters, what the user may do to its records, its form's fields and errors, and the notification it shows. The assertions take Filament's names, in snake case: `assert_can_see_table_records`, `assert_notified`.
+- Request helpers named after a resource's handlers, such as `app.halogen().edit::<PostResource>(post.id)`, so tests don't spell out the panel's URLs, and `FormData`, the input of a create or an update, typed by the model's columns.
+- `assert_halogen()`, which reads a Halogen page and asserts on what it shows: its table's records, columns and filters, what the user may do to its records, its form's fields and errors, and its notification. The assertions take Filament's names in snake case, such as `assert_can_see_table_records` and `assert_notified`.
+- Checks of the panel's boot and of a plugin, and assertions on write events, database notifications and queued exports and imports, over the framework's fakes.
 
 Test authorization end to end, with a user of each role, through the panel's routes, as The Forge's feature tests do.
 
 ## Setting up
 
-The helpers need nothing besides the `halogen` dependency you already have. Import their prelude next to the framework's, in a test of `tests/`:
+The helpers need nothing besides the `halogen` dependency. Import their prelude next to the framework's, in a test under `tests/`:
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -58,7 +59,7 @@ Each `#[laravel::test]` gets its own application and, with `refresh_database()` 
 
 ## The boot check
 
-The panel checks its resources and pages when the application boots, and fails it once with a list of every problem: two resources or pages with one slug, a slug that the panel's own routes take, such as `login`, an empty label, a relationship field, filter or relation manager whose related model has no resource in the panel, and what each resource's `new` found, such as a form field whose column isn't written as `Post::title`, a create that could leave a required column out, an invalid `regex`, or a cursor-paginated table sorted by a nullable column:
+The panel checks its resources, pages and plugins when the application boots, and fails the boot once, with a list of every problem: two resources or pages with one slug, a slug that the panel's own routes take, such as `login`, an empty label, a relationship field, filter or relation manager whose related model has no resource in the panel, and what each resource's `new` found, such as a form field whose column isn't written as `Post::title`, a create that could leave a required column out, an invalid `regex`, or a cursor-paginated table sorted by a nullable column:
 
 ```text
 the panel at `/admin` can't boot:
@@ -66,7 +67,7 @@ the panel at `/admin` can't boot:
 - the `posts` resource's `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers and writes
 ```
 
-`assert_panel_boots` runs the same checks in a test, and panics with the same list. `halogen:install` writes it as `tests/panel_boots.rs`, so `cargo test` catches the mistake before a deploy does. A panel's plugins register as the panel does, each with its default config section, and their problems name them. `assert_plugin_conforms` checks one plugin on its own, in a panel of its own: that it was built for this Halogen's schema version, that it boots, with every component that it renders listed, and that its resources' and render hooks' schema reads back as the schema types that the renderer is generated from:
+`assert_panel_boots` runs the same checks in a test and panics with the same list, registering the panel's plugins with their default config sections. `halogen:install` writes it as `tests/panel_boots.rs`, so `cargo test` catches a mistake before a deploy does. `assert_plugin_conforms` checks one plugin on its own, in a panel of its own: that it was built for this Halogen's schema version, that it boots with every component it renders listed, and that its resources' and render hooks' schema reads back as the schema types that the renderer is generated from:
 
 ```rust,no_run,test_harness
 #[test]
@@ -82,7 +83,7 @@ fn the_redirects_plugin_conforms() {
 
 ## Visiting pages
 
-`app.halogen()` is the panel mounted at `/admin`. Each request helper takes the resource as a type parameter and returns the framework's `TestRequest`, which you authenticate and send as usual. Search, sort and filter the table as its controls do with `search`, `sort` and `filter`, Filament's `searchTable`, `sortTable` and `filterTable`: they add `search=rust`, `sort=-title` and `filter[published]=1` to the query string, and `sort` takes the column as the query string spells it.
+`app.halogen()` is the panel mounted at `/admin`. Each request helper takes the resource as a type parameter and returns the framework's `TestRequest`, which you authenticate and send as usual. `search`, `sort` and `filter`, Filament's `searchTable`, `sortTable` and `filterTable`, set the table's state as its controls do: they add `search=rust`, `sort=-title` and `filter[published]=1` to the query string, and `sort` takes the column as the query string spells it.
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -133,11 +134,11 @@ async fn authors_see_their_posts(app: Application) -> laravel::Result<()> {
 }
 ```
 
-Add any other query string with `query`, which encodes each pair, brackets included: `.query([("per_page", 25), ("page", 2)])`. A panel mounted elsewhere with `Panel::path("/backoffice")` needs the same path: `app.halogen().path("/backoffice")`.
+`query` adds any other pairs to the query string, encoding each one, brackets included: `.query([("per_page", 25), ("page", 2)])`. A panel mounted elsewhere with `Panel::path("/backoffice")` takes the same path in tests: `app.halogen().path("/backoffice")`.
 
 ## Asserting on pages
 
-`response.assert_halogen()` reads the response's Inertia page, as `assert_inertia()` does, and returns an `AssertableHalogenPage`. Use it rather than `assert_inertia().component("Halogen/…")`: the framework's `component` assertion looks for a page file in your application's `resources/js/pages`, and Halogen's pages live in its own bundle instead.
+`response.assert_halogen()` reads the response's Inertia page, as `assert_inertia()` does, and returns an `AssertableHalogenPage`. Use it rather than `assert_inertia().component("Halogen/…")`: the framework's `component` assertion looks for a page file in your application's `resources/js/pages`, and Halogen's pages live in its own bundle.
 
 | Assertion | Checks |
 |---|---|
@@ -154,10 +155,10 @@ Add any other query string with `query`, which encodes each pair, brackets inclu
 | `form_field("title")` | Returns the field's props, to assert on: `form_field("title")["maxLength"]`. |
 | `assert_has_form_errors(["title"])`, `assert_has_no_form_errors()` | The page shows validation errors on those fields, or none (see [Validation errors](#validation-errors)). |
 | `assert_record_allowed(RecordAbility::Update, key)`, `assert_record_forbidden(RecordAbility::Delete, key)` | The list lets the user view, update or delete the record, or doesn't, as its policy decides. |
-| `assert_record_action_visible::<Publish>(key)`, `assert_record_action_hidden::<DeleteAction>(key)` | The record shows the action, enabled or not, or hides it: a row of the list, or the record of an edit or View page, whose header shows its actions. |
+| `assert_record_action_visible::<Publish>(key)`, `assert_record_action_hidden::<DeleteAction>(key)` | The record shows the action, enabled or not, or hides it: a row of the list, or the record of an edit or View page, in the page's header. |
 | `assert_notified(Status::Success, "Saved.")` | The notification the page shows as a toast: its status, `Success` or `Danger` for Halogen's own, and its title. |
 
-The page also has `equals`, `has`, `has_count` and `missing` from the framework's `AssertablePage`, and they chain with Halogen's assertions: assert on an edit page's record with `equals("record.title", ..)`. The page dereferences to `AssertablePage` for the rest, such as `prop` and `flash`.
+The page has the framework's `equals`, `has`, `has_count` and `missing`, which chain with Halogen's assertions, as `equals("record.title", ..)` on an edit page's record. It dereferences to the framework's `AssertablePage` for the rest, such as `prop` and `flash`.
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -184,7 +185,7 @@ async fn the_title_is_required_and_short(app: Application) -> laravel::Result<()
 
 ### Field states
 
-The field assertions read the page as the browser starts it. `hidden_on` and `visible_on` hide a field, or a layout around it, on the page's operation: the create page's, the edit page's or the View page's, and the list carries the form as the create page shows it. `visible_when`, `hidden_when` and `disabled_when` are evaluated over the values the form starts with, the record's on the edit and View pages and the fields' defaults on the create page, as the browser evaluates them: a field that is hidden, disabled or read-only submits nothing, so it reads as `null` in the others' conditions.
+The field assertions read the page as the browser starts it. `hidden_on` and `visible_on` hide a field, or a layout around it, on the page's operation: create, edit or View; the list carries the form as the create page shows it. `visible_when`, `hidden_when` and `disabled_when` are evaluated over the values the form starts with, the record's on the edit and View pages and the fields' defaults on the create page, as the browser evaluates them: a field that is hidden, disabled or read-only submits nothing, so it reads as `null` in the other fields' conditions.
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -218,7 +219,7 @@ async fn the_publication_date_follows_the_toggle(app: Application) -> laravel::R
 
 ### Abilities and record actions
 
-The list tells the table what the user may do to each row, by the resource's policy. Assert on it with `assert_record_allowed` and `assert_record_forbidden`, and on the actions each row shows with `assert_record_action_visible` and `assert_record_action_hidden`, typed by the action. On an edit or View page, the record action assertions read the actions of the page's header for its record.
+The list tells the table what the user may do to each row, as the resource's policy decides. `assert_record_allowed` and `assert_record_forbidden` assert on it, and `assert_record_action_visible` and `assert_record_action_hidden`, typed by the action, on the actions each row shows. On an edit or View page, the action assertions read the page's header.
 
 ```rust,no_run,test_harness
 use app::admin::actions::Publish;
@@ -231,7 +232,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn a_published_post_is_no_longer_deleted(app: Application) -> laravel::Result<()> {
+async fn a_published_post_stays(app: Application) -> laravel::Result<()> {
     let author = User::factory().author().create().await?;
     let draft = create!(Post::factory() { user: &author }).await?;
     let published = create!(Post::factory().published() { user: &author }).await?;
@@ -252,7 +253,7 @@ async fn a_published_post_is_no_longer_deleted(app: Application) -> laravel::Res
 
 ## Writing records
 
-`store` and `update` send what the panel's forms send: the form's input as JSON, which `FormData` builds (see [Form input](#form-input)). A successful create or save redirects to the record's edit page, or when the policy no longer lets the user update the record, to its View page if they may view it and to the list page otherwise. A delete runs the built-in `DeleteAction` (see [Actions](#actions)), and redirects to the list page, with the search, filters and page it had when the request comes from it (`.from("/admin/posts?page=2")`):
+`store` and `update` send what the panel's forms send: the form's input as JSON, which `FormData` builds (see [Form input](#form-input)). A successful create or save redirects to the record's edit page; when the policy doesn't let the user update the saved record, it redirects to its View page if they may view it, and to the list otherwise. A delete runs the built-in `DeleteAction` (see [Actions](#actions)) and redirects to the list, with the search, filters and page the list had when the request comes from it (`.from("/admin/posts?page=2")`):
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -313,13 +314,13 @@ pub fn tagged(title: &str, tags: &[Tag]) -> FormData<Post> {
 # fn main() {}
 ```
 
-`set_relationship` sets the field of a `#[belongs_to_many]` relation to the keys of the records it links. `set_virtual` sets a field that no column holds, such as the `password_confirmation` of `TextInput::virtual_field`, and `version` sends the record's version that the edit page opened with (see [Stale saves](#stale-saves)). `store` and `update` infer the model from the resource, so `FormData::new()` needs no type there.
+`set_relationship` sets the field of a `#[belongs_to_many]` relation to the keys of the records it links, `set_virtual` sets a field that no column holds, such as the `password_confirmation` of `TextInput::virtual_field`, and `version` sends the record's version that the edit page opened with (see [Stale saves](#stale-saves)). `store` and `update` infer the model from the resource, so `FormData::new()` needs no type there.
 
-A value of the wrong type, such as `.set(Post::published, "yes")`, or a column of another model fails to compile. To send what the form never sends, a value its column can't take or a key the form doesn't have, use `store_raw` and `update_raw`, which take any JSON.
+A value of the wrong type, such as `.set(Post::published, "yes")`, or a column of another model fails to compile. `store_raw` and `update_raw` take any JSON, to send what the form never sends: a value its column can't take, or a key the form doesn't have.
 
 ## Validation errors
 
-Sent as JSON, invalid input answers `422` with the errors. The panel's forms submit as Inertia, and then a validation error redirects back to the form with the error bag; `submitted_from(page)` sends the request that way, with the headers that the panel's forms send:
+Sent as JSON, invalid input answers `422` with the errors. The panel's forms submit as Inertia, where a validation error redirects back to the form with the error bag; `submitted_from(page)` sends a request that way, with the headers that the panel's forms send:
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -368,7 +369,7 @@ A write that succeeds redirects to a page without errors, which `assert_has_no_f
 
 ## Notifications and denied writes
 
-A write flashes a notification, shown as a toast, for the page it redirects to: "Created.", "Saved." or "Deleted." on success, and the policy's message when the policy denies the write. A denied write redirects back rather than showing an error page, so send it `from` the page it came from, and follow the redirect to assert on the notification, or send the next request with the cookies of the first to assert on the redirect too:
+A write flashes a notification, shown as a toast on the page it redirects to: "Created.", "Saved." or "Deleted." on success, and the policy's message when the policy denies the write. A denied write redirects back rather than showing an error page, so send it `from` the page it came from. Follow the redirect to assert on the notification, or send the next request with the cookies of the first to assert on the redirect too:
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -414,7 +415,7 @@ The policy denies The Forge's viewers every write. A record outside the resource
 
 ## Actions
 
-`call_action` runs a record action, typed by the resource and the action, with the input its modal collects. The built-in `EditAction`, `ViewAction` and `DeleteAction` run as any other. A record that doesn't offer the action, because its `visible` closure or its policy says so, answers `403`, since the page never sends that request. `call_bulk_action` runs a bulk action on the records with the given route keys, as the table's selection does, and `call_bulk_action_on_matching` on every record the list matches, as "select all" does, scoped by `search` and `filter`. The run skips the records that the action doesn't allow, and its toast sums up what it did:
+`call_action` runs a record action, typed by the resource and the action, with the input its modal collects; the built-in `EditAction`, `ViewAction` and `DeleteAction` run as any other. A record that doesn't offer the action, because its `visible` closure or its policy says so, answers `403`, since the page never sends that request. `call_bulk_action` runs a bulk action on the records with the given route keys, as the table's selection does, and `call_bulk_action_on_matching` on every record that the list matches with its `search` and `filter`, as "select all" does. A bulk run skips the records that the action doesn't allow, and its toast sums up what it did:
 
 ```rust,no_run,test_harness
 use app::admin::actions::{Publish, PublishInput, PublishSelected};
@@ -500,7 +501,7 @@ async fn the_reviewer_is_found_by_name(app: Application) -> laravel::Result<()> 
 
 ## Relation managers
 
-`relation_manager::<StaffResource, PostsRelationManager>(key)` sends requests to a manager on the edit page of the record whose route key is `key`. `page()` visits the edit page with the manager's tab open, which sends its table with the page, under the prop that `prop()` names; `reload(version)` asks for that prop alone, as the tab's `<WhenVisible>` does. `search`, `sort`, `filter` and `query` set the table's state under the relation's name, as `posts[search]`:
+`relation_manager::<StaffResource, PostsRelationManager>(key)` sends requests to a [relation manager](resources.md#relation-managers) on the edit page of the record whose route key is `key`. `page()` visits the edit page with the manager's tab open, which sends its table with the page, under the prop that `prop()` names; `reload(version)` asks for that prop alone, as the tab's `<WhenVisible>` does. `search`, `sort`, `filter` and `query` set the table's state under the relation's name, as `posts[search]`:
 
 ```rust,no_run,test_harness
 use app::admin::relation_managers::{PostsRelationManager, TagsRelationManager};
@@ -586,7 +587,7 @@ async fn editors_keep_the_settings(app: Application) -> laravel::Result<()> {
 
 ## Write events
 
-Each create, update and delete dispatches `RecordCreated`, `RecordUpdated` or `RecordDeleted` from `halogen::events`, each run of an action `ActionRan`, and each record that a bulk action runs on `BulkActionRan`. Record them with the framework's event fake, and assert on them with `assert_write_event`:
+The framework's event fake records the panel's [write events](resources.md#transactions-and-write-events), and `assert_write_event` asserts that one of a type was dispatched that matches a closure:
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -619,7 +620,7 @@ Inside the panel's transaction, the fake records an event when the transaction c
 
 ## Security events
 
-The logins, logouts, password resets, denials, export downloads and import starts dispatch the [security events](security.md#security-events) of `halogen::events`. Assert on them with `assert_security_event`:
+Logins, logouts, password resets, denials, export downloads and import starts dispatch the panel's [security events](security.md#security-events), and `assert_security_event` asserts on them as `assert_write_event` does on writes:
 
 ```rust,no_run,test_harness
 use app::models::User;
@@ -644,7 +645,7 @@ async fn a_wrong_password_is_on_the_trail(app: Application) -> laravel::Result<(
 
 ## Database notifications
 
-A notification sent with `send_to_database`, or a host notification with a `#[via(halogen::Database)]` method, goes through laravel-rust's notification channels, so its fake records it instead of storing it. Assert on what it would store with `assert_database_notification_sent`, typed by the notification sent, and on who got none with `assert_database_notification_not_sent`:
+A [database notification](panel.md#database-notifications), sent with `send_to_database` or by a notification of your own with a `#[via(halogen::Database)]` method, goes through laravel-rust's notification channels, so the framework's notification fake records it instead of storing it. `assert_database_notification_sent`, typed by the notification sent, asserts on what it would store, and `assert_database_notification_not_sent` on who got none:
 
 ```rust,no_run,test_harness
 use app::admin::actions::{Publish, PublishInput};
@@ -675,11 +676,11 @@ async fn publishing_tells_the_contributor(app: Application) -> laravel::Result<(
 }
 ```
 
-The closure gets the `halogen::schema::Notification` that the user's notifications would show: its `title`, `body`, `status`, `icon` and `actions`. A notification queued with `notification::to(&users).queue(..)` counts as soon as the transaction around it commits, and one queued in a transaction that rolls back never does. Without the fake, the notification lands in the user's drawer: every page carries the unread count as `unreadDatabaseNotificationsCount`, and the drawer asks for `databaseNotifications` alone, which `reload_only(&["databaseNotifications"])` fetches.
+The closure gets the `halogen::schema::Notification` that the user's drawer would show: its `title`, `body`, `status`, `icon` and `actions`. A notification queued with `notification::to(&users).queue(..)` counts once the transaction around it commits, and one queued in a transaction that rolls back never does. Without the fake, the notification lands in the user's drawer: every page carries the unread count as `unreadDatabaseNotificationsCount`, and the drawer asks for the `databaseNotifications` prop alone, which `reload_only(&["databaseNotifications"])` fetches.
 
 ## Exports and imports
 
-`export::<R>()` starts the list's export, as the search, filters and sort set on the panel select it: a streamed export redirects to its one-time link, which `follow_redirects()` downloads, and a queued export redirects to the list. `import::<R>(csv, mapping)` sends the text of a CSV file as the import dialog does, with the file's header that each of the import's columns reads; a column that `mapping` leaves out reads the header that is its name or label. A queued export and an import run over a queue batch. With the queue fake, which holds the batch without running it, assert on it with `assert_export_queued` and `assert_import_queued`, and the number of its jobs:
+`export::<R>()` starts the list's [export](resources.md#exports-and-imports), as the search, filters and sort set on the panel select it: a streamed export redirects to its one-time link, which `follow_redirects()` downloads, and a queued export redirects to the list. `import::<R>(csv, mapping)` sends the text of a CSV file as the import dialog does, with the file's header that each of the import's columns reads; a column that `mapping` leaves out reads the header that is its name or label. A queued export and an import run over a queue batch, which the framework's queue fake holds without running: `assert_export_queued` and `assert_import_queued` assert on it and the number of its jobs:
 
 ```rust,no_run,test_harness
 use app::admin::resources::SubscriberResource;
@@ -704,11 +705,11 @@ async fn a_sign_up_sheet_is_imported(app: Application) -> laravel::Result<()> {
 }
 ```
 
-Without the fake, the tests' `sync` queue runs the jobs and the callback during the request, so the test asserts on the records written, then on the notification that links the initiator to the file, with the notification fake.
+Without the queue fake, the tests' `sync` queue runs the jobs and their callback during the request, so a test asserts on the records written, and with the notification fake, on the notification that links the initiator to the file.
 
 ## Stale saves
 
-The edit page's record carries its version, `record.version`, which `FormData::version` sends back. An update that sends a version the record has moved past writes nothing and goes back with a `conflict` flash:
+The edit page's record carries its [version](resources.md#stale-saves) as `record.version`, which `FormData::version` sends back. An update that sends a version the record has moved past writes nothing, and goes back with a `conflict` flash of the record's current values:
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -765,13 +766,13 @@ async fn a_stale_save_conflicts(app: Application) -> laravel::Result<()> {
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "all": true, "input": {...} }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 | `filter_options::<PostResource>(filter)` | `GET /admin/posts/filters/{filter}/options` |
-| `export::<PostResource>()` | `POST /admin/posts/exports`, the query string in the body |
+| `export::<PostResource>()` | `POST /admin/posts/exports`, with the query string in the body |
 | `import::<PostResource>(csv, mapping)` | `POST /admin/posts/import`, a multipart form of `file` and `mapping[column]` |
 | `relation_manager::<StaffResource, PostsRelationManager>(key)` | A `TestRelationManager` of `/admin/staff/{key}/relations/posts`: `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable` and `options` |
 | `page::<SettingsPage>()` | `GET /admin/settings`, a schema page (`#[halogen::page]`) |
 | `submit::<SettingsPage>(input)` | `PATCH /admin/settings` with `input`, a `FormData` of the page's data, as JSON |
 | `call_page_action::<SettingsPage, SendTestEmail>(input)` | `POST /admin/settings/actions/send-test-email` with `input` as JSON |
 
-`search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add a query string to each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the URLs of the pages, for `from` and `submitted_from`.
+`search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add to the query string of each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the URLs of the pages, for `from` and `submitted_from`.
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude also brings `FormData`, `assert_write_event`, `assert_security_event`, `assert_panel_boots` and `assert_plugin_conforms`.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude brings them with `FormData`, `assert_write_event`, `assert_security_event`, `assert_panel_boots` and `assert_plugin_conforms`.

@@ -1,104 +1,94 @@
 ---
 name: writing-laravel-rust-packages
-description: Writes Laravel for Rust package code for the halogen crates — ServiceProvider, Registrar, panel route groups and middleware stacks, embedded views and assets, container services, config sections, console commands and migrations — using APIs verified against laravel-rust 0.2.x. Use when editing crates/halogen (panel.rs, routes.rs, http/**), adding package-level features, or when a framework API behaves unexpectedly.
+description: Writes Laravel for Rust package code for the halogen crates — ServiceProvider, Registrar, panel route groups and middleware stacks, Inertia from a package, embedded views and assets, container services, config sections, console commands and published migrations — using APIs verified against laravel-rust 0.2.x. Use when editing crates/halogen (panel.rs, routes.rs, http/**, console/**), adding package-level features, or when a framework API behaves unexpectedly.
 ---
 
-# Writing Laravel for Rust Packages (Halogen)
+# Writing Laravel for Rust packages (Halogen)
 
-Read the framework docs first: `packages.md`, `routing.md`, `middleware.md`, `inertia.md`, `container.md`. Get the docs path from `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh`. When the docs are silent, read the source and rustdoc under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-<version>/`. Cite `file:line` when you rely on source.
+Read the framework's docs first: `packages.md`, `routing.md`, `middleware.md`, `inertia.md` and `container.md`, in the directory that `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh` prints. When the docs are silent, read the source and rustdoc under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-<version>/`, and cite `file:line` when you rely on them.
 
-## Hard rules
+## The rules in practice
 
-- **Never use `#[doc(hidden)]` items or `__`-prefixed items.** Examples are `Embedded::__new`, `CreateBuilder`, `Builder::__query`, and the `INTENDED` constant (write the `"url.intended"` session key instead).
-- **The `halogen` crate must compile without a database driver.** Driver-free `sqlx` types (such as `sqlx::types::Json`, laravel-rust's JSON column type, on laravel-rust's `sqlx` version) are fine. The `database` feature without `database-postgres`/`mysql`/`sqlite` does not compile. Database code belongs in macro-generated code inside the host crate.
-- **Keep the dependency named `laravel`.** `laravel::embed!` expands to `::laravel::…`, so never rename the dependency.
-- **`laravel-rust` is a caret requirement** (`"0.2.0"`). Never pin it with `=`: that blocks hosts from upgrading.
+`AGENTS.md` (Rules) sets the hard rules: no framework internals, a `halogen` crate that builds without a database driver, and a caret requirement on `laravel-rust`. In package code they mean:
 
-## Provider and registration
+- **Internals** are any `#[doc(hidden)]` or `__`-prefixed item, such as `Embedded::__new`, `CreateBuilder`, `Builder::__query` and `laravel::auth::unauthenticated`, and anything crate-private, such as the `INTENDED` constant: write the `"url.intended"` session key instead.
+- **No driver:** the `database` feature without `database-postgres`, `database-mysql` or `database-sqlite` doesn't compile, so database code lives in what `#[halogen::resource]` and the other macros generate in the host crate. Rules that need the database, such as `Rule::unique(Post::slug).ignore(post.id)` through `laravel::validation::DatabaseRules`, are generated there too.
+- **Keep the dependency named `laravel`:** `laravel::embed!` expands to `::laravel::…`.
+
+## The provider
+
+`Panel<U>` is the service provider. Its `register` (`crates/halogen/src/panel.rs`):
 
 ```rust
-impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
-    fn register(&self, app: &mut Registrar) {
-        app.discover(env!("CARGO_CRATE_NAME"));                             // #[command] functions
-        app.views().namespace("halogen", laravel::embed!("resources/views")); // view "halogen::app"
-        app.routing().assets("halogen", ASSETS);                            // served at /vendor/halogen/*
-        app.instance(self.clone());                                         // handlers take Inject<Panel<U>>
-        let panel = self.clone();
-        app.routing().routes(move |route| crate::routes::routes(route, &panel));
-    }
+fn register(&self, app: &mut Registrar) {
+    let panel = self.with_plugins(Some(app.config()));                       // plugins, with their config sections
+    app.discover(env!("CARGO_CRATE_NAME"));                                  // #[command] functions
+    app.views().namespace("halogen", laravel::embed!("resources/views"));    // view "halogen::app"
+    app.routing().assets("halogen", ASSETS);                                 // embed!("dist") at /vendor/halogen/*
+    app.instance(panel.clone());                                             // handlers take Inject<Panel<U>>
+    app.instance(PanelFiles::of(&panel));                                    // the disks that `halogen:prune` cleans
+    // … the database notifications' store; then, unless the panel fails its boot check, each plugin's
+    // embedded asset module at /vendor/{namespace}/* and the routes
+    app.routing().routes(move |route| crate::routes::routes(route, &routed));
 }
 ```
 
-- The host adds the provider with `.with_providers(|p| { p.add(panel()); })`. The app's own callbacks run after providers, so the app can override anything a provider registers.
-- `boot(&self, &Container)` may return an error, which stops startup. Use it for drift checks.
-- **Packages cannot register auth guards or mark auth pages.** `Registrar::auth` is `pub(crate)`. Use the host's session guard through `Auth<U>`, `Authenticated<U>` and `request.user::<U>()`.
+- The host adds it with `.with_providers(|providers| { providers.add(panel()); })`. The application's own callbacks run after the providers', so the application can override what a provider registers.
+- `boot(&self, &Container)` may return an error, which stops startup. The panel's boot check runs there and reports every problem at once; a panel that fails it registers no routes.
+- `HalogenServiceProvider` registers only the commands, so a new application can run `halogen:install` before it has a panel.
+- **A package can't register auth guards or mark auth pages:** the `Registrar`'s auth configuration is crate-private. Halogen uses the host's session guard through `Auth<U>`, `Authenticated<U>` and `request.user::<U>()`, and the session and guard are global, so logging in to the panel also logs in to the host.
 
 ## Panel routes: `routes()`, never `web()`
 
-Under `web()`, panel routes inherit the host's Inertia middleware. Its version check then returns 409 on every visit, which turns into a reload loop. Instead, build the panel's own stack, in this exact order:
+Under `web()`, the panel's routes would inherit the host's Inertia middleware, whose version check answers 409 on every visit and loops. The panel builds its own stack instead, in this order (`crates/halogen/src/routes.rs`):
 
 ```rust
 MiddlewareGroup::new()
     .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE])) // the browser writes these in plain text
-    .with(StartSession)                     // must run before Inertia: Inertia reads the session
+    .with(StartSession)                     // before Inertia, which reads the session
     .with(SetLocale(panel.clone()))         // after the session, which holds the user; before anything that shows text
-    .with(HandleAppearance(panel.branding.theme)) // the theme of the first page's `<html>`, from the cookie (D30)
+    .with(HandleAppearance(panel.branding.theme)) // the first page's theme, from the cookies (D30)
     .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
     .with(PageExpired(panel.clone()))       // wraps `PreventRequestForgery`; inside Inertia, which flashes its toast
-    .with(panel.middleware.clone())         // the host's `Panel::middleware`
+    .with(panel.middleware.clone())         // `SendContentSecurityPolicy`, then the host's `Panel::middleware`
 ```
 
-- Apply it with `route.prefix(path).middleware(stack).with_head(head).group(..)`. Nested groups add `Authenticate`, followed by the host's `Panel::auth_middleware`, and `RedirectIfAuthenticated`.
-- The session and guard are global, so logging in on the panel also logs in on the host.
+- Apply it with `route.prefix(panel.path).middleware(web).with_head(head).group(..)`. Nested groups add `RedirectIfAuthenticated` for guests, and `Authenticate` with the host's `Panel::auth_middleware`, then `RequireVerifiedEmail` for the panel's pages.
+- `POST {panel}/csp-reports`, when the policy reports to the panel, sits outside the stack, with only a throttle and a body limit: browsers send reports without the page's cookies or CSRF token.
 - `route.fallback(..)` inside the prefix group keeps unknown `/admin/*` paths out of the host's fallback.
-- Register handlers as named fn items, not closures, so they appear in `route:list` and work with `route!()` and `Redirect::intended(handler, ())`. Generic handlers work: `resources::index::<U>`.
+- Register handlers as named fn items, not closures, so that they show in `route:list` and work with `route!()` and `Redirect::intended(handler, ())`. Generic handlers work: `resources::index::<U>`.
 - Registering the same method and path twice is a startup error.
 
 ## Inertia from a package
 
-- `inertia::Middleware` for the panel:
-  - `root_view` → `page.view("halogen::app").render()`;
-  - `version` → `Some(laravel::url::vendor_asset("halogen", "app.js"))`. Never leave it `None`: the default is the host's Vite hash.
-  - `share` → `props! { panel, auth => … }`: the typed `schema::Panel` with the navigation the user may see, and `auth.user` as the typed `schema::PanelUser`, never the serialized model;
-  - `configure` → `config.encrypt_history(..)`, on unless `Panel::without_history_encryption()`; `auth::logout` calls `inertia::clear_history()`;
-  - `error_page` → `Some("Halogen/Error")`.
-- Call `.without_ssr()` on every `inertia::render`: SSR belongs to the host.
-- Flash a toast with `inertia::flash("toast", json!({ "type": "success" | "error", "message": … }))?`, then redirect.
-- Validation errors from `?` are rendered by the framework:
-  - an Inertia visit gets a redirect back with the error bag;
-  - a request with `Accept: application/json` gets 422 `{ message, errors }`.
+`HandleInertiaRequests` (`crates/halogen/src/http/middleware/handle_inertia_requests.rs`) implements `inertia::Middleware`:
 
-## Assets, views, head
+- `root_view` renders `halogen::app` with the theme's class, the branding and the asset modules' import map.
+- `version` hashes the content hashes of the bundle's `app.js` and `app.css`, which `laravel::url::vendor_asset` puts in their URLs, with the version of each asset module, so a deploy that changes any of them reloads open pages. Never leave it `None`: the default is the host's Vite hash.
+- `share` gives `panel` (the typed `schema::Panel`, with the navigation the user may see), `translations` (lazy, cached once per locale and catalog) and `auth.user` (the typed `schema::PanelUser`, never the serialized model), and the badges and database notifications when the panel has them.
+- `configure` encrypts history unless `Panel::without_history_encryption()`; `auth::logout` calls `inertia::clear_history()`.
+- `error_page` is `Some("Halogen/Error")`.
 
-- `embed!("dist")` reads files at compile time.
-  - In debug builds with `APP_DEBUG`, it reads them from disk, so `vite build --watch` needs no Rust rebuild.
-  - Dotfiles are skipped.
-  - A missing directory is a compile error, which is why `dist/` is committed.
-- `vendor_asset(ns, path)` appends `?id=<hash>`, which makes the response immutable-cacheable.
-- A host file at `public/vendor/halogen/*` overrides the embedded one.
-- Head: `Head::new().exact_title(brand).title_template("%s · Brand").robots([Robots::NoIndex, Robots::NoFollow])` with `RouteGroup::with_head`.
+Call `.without_ssr()` on every `inertia::render`: SSR belongs to the host. Flash a toast with `inertia::flash("toast", ..)`, then redirect. A validation error from `?` redirects an Inertia visit back with the error bag, and answers a request that accepts JSON with 422 `{ message, errors }`.
 
-## Requests, auth, validation (gotchas found in the spike)
+## Assets, views and the head
 
-- **`Json<T>`** requires `#[laravel::input]` on `T`. `Json<serde_json::Map<String, Value>>` works for runtime-shaped input.
-- **Typed body plus `Request`:** call `request.load_input().await?`, then `request.parse::<T>()`. Parse the typed struct with `Password` fields *first*, so passwords are scrubbed from the old input flashed back on errors.
-- **Query strings:**
-  - `Query<T>` needs a `#[laravel::query]` struct;
-  - `request.uri().query()` gives the raw string, as used by `TableQuery::parse`.
-- **Runtime validation:** `Rules::new().field(name, [Rule::…]).validate(&map).await?`.
-  - `Rule::unique_in` needs `use laravel::validation::DatabaseRules` and `.ignore(Some(id))` on update.
-  - `.sometimes(field)` is for partial updates.
-- **`laravel::db::Value::from(x)`** triggers E0275. Use `let v: Value<'static> = x.into();` or pass `x` directly.
-- **Login:**
-  - `auth.validate(login, &password)` returns `Option<U>`; the field name comes from `U::LOGIN_FIELD`.
-  - Check access, then `auth.login(&user).remember(r)`.
-  - Throttle with `rate_limit::check/hit/clear(key, Limit::per_minute(5))`.
-  - Return `InvalidInput::new().with(field, msg)` with `.into()`.
-- **Policies are function items** that implement `laravel::auth::Ability`, sync or async. The resource macro calls them directly; the panel's access rule is erased into the crate-private `BoxAbility`. Call `.check(Some(user), record).await?.authorize()?` (403 with the policy's message) or `.allowed()`.
-- **Guests on JSON or app-login routes:** delegate to `laravel::auth::Authenticate.handle(request, next)`. `auth::unauthenticated()` is not public.
+- `embed!` reads files at compile time and skips dotfiles. With `APP_DEBUG` on, it reads them from disk while the directory exists, so `vite build --watch` needs no Rust rebuild. A missing directory is a compile error, which is one reason `dist/` is committed.
+- `vendor_asset(namespace, path)` appends `?id=<hash>`, so the URL may be cached indefinitely. A host file at `public/vendor/halogen/*` takes the place of the embedded one.
+- The head is `Head::new().exact_title(brand).title_template("%s · Brand").robots([Robots::NoIndex, Robots::NoFollow])`, set with `RouteGroup::with_head`.
 
-## Config, commands, migrations
+## Requests, validation and auth
 
-- **Config:** `#[derive(Section)]` with `#[env("HALOGEN_…", default = …)]`. Load it in `ServiceProvider::config` with `config.discover(env!("CARGO_CRATE_NAME"), env)`.
-- **Commands:** `#[laravel::console::command("make:halogen-resource")]` functions, plus `app.discover(env!("CARGO_CRATE_NAME"))`. There is no stub API, so write files with `std::fs` and never overwrite without `--force`.
-- **Migrations:** `laravel::db::migrations!(fn migrations = "database/migrations");` at module level, then `app.migrations().add(migrations())`, requires the `database` feature. Avoid it in `halogen`; prefer an install command that publishes migrations into the host.
+- **Bodies:** `Json<T>` needs `#[laravel::input]` on `T`; `Json<Map<String, Value>>` takes runtime-shaped input. To read a typed body and the `Request` both, call `request.load_input().await?`, then `request.parse::<T>()`. Parse a struct with `Password` fields first, so that the passwords are scrubbed from the old input flashed back on an error.
+- **Query strings:** `Query<T>` needs a `#[laravel::query]` struct; `request.uri().query()` gives the raw string for runtime-shaped queries, such as a table's.
+- **Runtime validation:** `Rules::new().field(name, [Rule::…]).validate(&map).await?`, with `.sometimes(name)` for a partial update and `InvalidInput::new().with(field, message)` for an error of your own.
+- **`laravel::db::Value::from(x)`** hits E0275. Write `let value: Value<'static> = x.into();` or pass `x` directly.
+- **Login** (`http/handlers/auth.rs`): `auth.validate(login, &password)` returns `Option<U>`, with the field name from `U::LOGIN_FIELD`; check the panel's access, then `auth.login(&user).remember(remember)`. Throttle with `rate_limit::check`, `hit` and `clear` against a `Limit`.
+- **Policies are function items** that implement `laravel::auth::Ability`, sync or async. The resource macro calls them directly, and the panel's access rule is erased into the crate-private `BoxAbility`. Call `.check(Some(user), record).await?` and then `.authorize()?` (403 with the policy's message) or `.allowed()`.
+- **Guests** on JSON routes, or in an application without a login page, are rejected by delegating to `laravel::auth::Authenticate.handle(request, next)`.
+
+## Config, commands and migrations
+
+- **Config:** a section is a struct that derives `laravel::config::Section`, with `#[env("…", default = …)]` fields, loaded with `config.discover(env!("CARGO_CRATE_NAME"), env)`. A plugin's `Config` is one (`crates/halogen/docs/plugins.md`).
+- **Commands:** `#[laravel::console::command("make:halogen-resource")]` functions, found by `app.discover(env!("CARGO_CRATE_NAME"))`. There is no stub API, so write files with `std::fs`, never overwrite without `--force`, and format generated Rust with rustfmt.
+- **Migrations:** `laravel::db::migrations!` needs the `database` feature, so `halogen` registers none. A table the panel needs is written into the host as a migration of its own, as `halogen:install --notifications` does for the notifications table.
