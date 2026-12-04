@@ -7,6 +7,7 @@ use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon, Status};
 
 use crate::admin::actions::SendTestIssue;
+use crate::admin::navigation::Desk;
 use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, SponsorBlock, StoryBlock, User};
 
 /// The newsletter's issues, which the editors compose step by step.
@@ -14,7 +15,7 @@ use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus,
     model = Issue,
     policy = IssuePolicy,
     navigation_icon = Icon::Send,
-    navigation_group = "Audience",
+    navigation_group = Desk::Audience,
     navigation_sort = 2,
     record_title_attribute = "subject"
 )]

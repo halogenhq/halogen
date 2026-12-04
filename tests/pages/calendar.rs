@@ -129,3 +129,25 @@ async fn a_guest_is_sent_to_log_in(app: Application) -> laravel::Result<()> {
     app.get("/admin/calendar").await.assert_redirect_to("/admin/login");
     Ok(())
 }
+
+#[laravel::test]
+async fn the_calendar_counts_the_meetups_of_the_week_in_its_badge(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let now = Timestamp::now();
+    create!(Meetup::factory() { title: "Rust Hanoi", starts_at: now }).await?;
+    create!(Meetup::factory() { title: "Async Saigon", starts_at: now + 48.hours() }).await?;
+    create!(Meetup::factory() { title: "Next month", starts_at: now + (30 * 24).hours() }).await?;
+
+    app.get("/admin")
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals("panel.hasNavigationBadges", true)
+        .reload_only(&["navigationBadges"])
+        .await
+        .equals(
+            "navigationBadges./admin/calendar",
+            json!({ "label": "2", "tooltip": "Meetups this week" }),
+        );
+    Ok(())
+}
