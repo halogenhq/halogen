@@ -36,7 +36,12 @@
         "component": "Grid",
         "children": [
           {
-            "component": "Select",
+            "component": "ToggleButtons",
+            "grouped": true,
+            "name": "stage",
+            "label": "Stage",
+            "required": false,
+            "default": "draft",
             "options": [
               {
                 "value": "pitch",
@@ -55,10 +60,18 @@
                 "label": "Ready"
               }
             ],
-            "name": "stage",
-            "label": "Stage",
-            "required": false,
-            "default": "draft"
+            "colors": {
+              "draft": "gray",
+              "in_review": "warning",
+              "pitch": "gray",
+              "ready": "success"
+            },
+            "icons": {
+              "draft": "pencil-line",
+              "in_review": "scan-eye",
+              "pitch": "lightbulb",
+              "ready": "circle-check"
+            }
           },
           {
             "component": "Select",
@@ -407,6 +420,10 @@
             "color": "gray"
           },
           {
+            "value": "draft",
+            "color": "gray"
+          },
+          {
             "value": "in_review",
             "color": "warning"
           },
@@ -624,6 +641,10 @@
         "colors": [
           {
             "value": "pitch",
+            "color": "gray"
+          },
+          {
+            "value": "draft",
             "color": "gray"
           },
           {
