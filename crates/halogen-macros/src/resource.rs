@@ -3909,18 +3909,21 @@ fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) -> TokenStr
         let name = name(relation);
         quote_spanned!(relation.span()=>
             if infolist.shows_relation(ResourceModel::#relation, section) {
-                let models = ::core::slice::from_mut(&mut *model);
                 match related.iter().find(|(relation, _)| *relation == #name) {
                     ::core::option::Option::Some((_, resource)) => {
                         if resource.can_view_any(user).await? {
                             let scoped = ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
                                 resource.scope(user, ::halogen::relation_manager::ModelQuery::new(query)).downcast()
                             });
-                            ::laravel::model::ModelList::load(models, scoped).await?;
+                            ::laravel::model::ModelList::load(::core::slice::from_mut(&mut *model), scoped).await?;
+                        } else {
+                            // The resource's own query may have loaded the relation already.
+                            model.#relation = ::core::default::Default::default();
                         }
                     }
                     ::core::option::Option::None => {
-                        ::laravel::model::ModelList::load(models, ResourceModel::#relation).await?;
+                        ::laravel::model::ModelList::load(::core::slice::from_mut(&mut *model), ResourceModel::#relation)
+                            .await?;
                     }
                 }
             }
