@@ -12,6 +12,7 @@ use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
+use laravel::time::{Timestamp, ToSpan};
 use serde_json::{Value, json};
 
 use crate::support::staff;
@@ -515,5 +516,33 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
         .acting_as(&author)
         .await
         .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_issues_that_no_one_scheduled_come_first_either_way(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let now = Timestamp::now();
+    create!(Issue::factory() { subject: "Sooner", status: IssueStatus::Scheduled, send_at: now + 24.hours() }).await?;
+    create!(Issue::factory() { subject: "Later", status: IssueStatus::Scheduled, send_at: now + 48.hours() }).await?;
+    create!(Issue::factory() { subject: "Unscheduled" }).await?;
+
+    let subjects = async |sort: &str| -> Vec<String> {
+        let page = app
+            .halogen()
+            .sort(sort)
+            .index::<IssueResource>()
+            .acting_as(&editor)
+            .await
+            .assert_halogen();
+        page.prop("records.data")
+            .and_then(Value::as_array)
+            .expect("the listed issues")
+            .iter()
+            .map(|issue| issue["subject"].as_str().expect("a subject").to_owned())
+            .collect()
+    };
+    assert_eq!(subjects("send_at").await, ["Unscheduled", "Sooner", "Later"]);
+    assert_eq!(subjects("-send_at").await, ["Unscheduled", "Later", "Sooner"]);
     Ok(())
 }

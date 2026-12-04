@@ -139,7 +139,7 @@ E2E_PORT=8002 npx playwright test      # on another port
 
 Every row names one place and why it belongs there, and links the page of [Halogen's docs](../../crates/halogen/docs/README.md) that documents the feature. This is the living copy of the map in the P43 spec (`docs/roadmap/phases/p43-reference-demo-app.md`), updated with what was built: a change that adds, moves or removes a feature updates its row in the same commit.
 
-**Runs on:** PostgreSQL 15 to 19, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3 and SQLite, each with one command under [Running the tests](#running-the-tests) and a preset in `.env.example`; CI runs the whole feature suite and an E2E smoke on each (`databases` in `.github/workflows/tests.yml`). On SQLite, the smoke's `posts-table` waits for P45 T45.5's sort collation and `conflict-merge` for T45.4.
+**Runs on:** PostgreSQL 15 to 19, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3 and SQLite, each with one command under [Running the tests](#running-the-tests) and a preset in `.env.example`; CI runs the whole feature suite and an E2E smoke on each (`databases` in `.github/workflows/tests.yml`). On SQLite, the smoke leaves out `conflict-merge`, whose merged save loses its toast now and then with database sessions until U19.
 
 ### Panel (`src/admin/mod.rs`)
 
@@ -364,6 +364,11 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `max_selectable_records(500)` | Comments | Bulk moderation is capped. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
 | `without_record_url` | Comments | Moderation happens in the row's actions. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
 | `Table::searchable([Post::id, Post::slug])` | Posts | Find a post by its ID or its URL. | [Columns](../../crates/halogen/docs/columns.md#search) |
+| A search that ignores case and accents on every engine (D41), with Postgres's `unaccent` from `0001_01_01_000018_create_unaccent_extension` | Posts by title and author; Subscribers by name | Vietnamese titles and names, typed with or without accents: "pho" finds "Phở", "huong tran" finds Trần Hương. SQLite folds ASCII case only until U23. | [Columns](../../crates/halogen/docs/columns.md#search) |
+| `without_search_folding`, `sort_collation(Collation::Binary)` | Redirects: Old link and Leads to | A path tells case and accents apart, so the links are searched and sorted as written; the columns are `utf8mb4_bin` on MySQL and MariaDB. | [Columns](../../crates/halogen/docs/columns.md#search) |
+| NULLs last in both directions, and text sorted with upper and lower case together, on every engine (D41) | Posts by Published at and by Title | Drafts have no publication date and follow the published posts either way; titles sort alike on SQLite. | [Columns](../../crates/halogen/docs/columns.md#sorting) |
+| `sort_nulls(Nulls::First)` | Issues by Sends | The issues no one has scheduled yet come first, either way. | [Columns](../../crates/halogen/docs/columns.md#sorting) |
+| A write transaction that takes SQLite's write lock before its check | The post form's conflict dialog | Two saves at once end in one save and one conflict on SQLite too. | [Resources](../../crates/halogen/docs/resources.md#stale-saves) |
 | Number pages (default) | Posts, Comments, and the rest | Tabs count by number. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
 | `cursor_paginate` | Subscribers; the Reviews relation manager | No count on a large list. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
 | `select_current_page_only` | Subscribers | Cursor pages have no total to select across. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
