@@ -1,10 +1,11 @@
 # P18: Plugin API and schema v1 freeze
 
-- **Status:** done
-- **Effort:** about 7 d (estimate)
+- **Status:** todo
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T18.4–T18.6, and the earlier tasks stay done.
+- **Effort:** about 7 d (estimate) (+6 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P18); `docs/research/rust-first-differentiators-2026-12-02.md` (typed plugins, corpus, frozen contract)
 
-- **Milestone:** M4
+- **Milestone:** M4; T18.4–T18.5 in M6, and T18.6 in M7 at the gate
 - **Depends on:** P34, P35, P36
 - **Freeze precondition:** P18 can't start until every item that fixes a wire key or an API shape is merged: stale-write protection (T22.4), write events (T22.5), typed actions (P8), the S5 spike and the relation-typed overloads (P24, P25, P32, P33), typed row projection (R2.4) and the reserved schema keys (R2.1).
 - **Priority:** must-v1
@@ -15,6 +16,9 @@
 | T18.1 | **Typed plugin API (D32).** See the notes below. | `crates/halogen/src/plugin.rs` (new), `crates/halogen/src/render_hook.rs` (new), `crates/halogen/src/panel.rs`, `crates/halogen/src/testing/plugin.rs` (new), `packages/react/src/components/render-hook.tsx` (new) | done |
 | T18.2 | **Schema corpus and the N-1 gate (D31).** See the notes below. | `crates/halogen-schema/fixtures/components/**`, `crates/halogen-schema/src/corpus.rs` (new, test-only), `packages/react/src/corpus.test.tsx` (new) | done |
 | T18.3 | **Schema v1 freeze and deprecation policy.**<br>- Schema version 1 is declared and frozen. The frozen contract includes the T22.5 write events and the reserved `live`, `queued`, `keyBindings`, `version` and `conflict` keys (R2.1).<br>- The renderer accepts schema N-1, as T18.2 proves.<br>- Renames go through `#[deprecated(since, note)]` aliases for one minor, and each minor gets an `UPGRADE.md` section. | `crates/halogen-schema/src/lib.rs`, `UPGRADE.md` (new), `docs/version-support-policy.md` | done |
+| T18.4 | **Extension points (PNL-25–PNL-29).** `Panel::stylesheet(url)` and `AssetModule::stylesheets([..])`, ordered after Halogen's CSS and checked against the CSP; `Panel::routes(..)` and `authenticated_routes(..)` mounted under the panel's own middleware stack; render hooks for auth pages, the page header, widgets, list tabs and table, managers, sub-navigation, topbar, tenant menu and global search, scoped by resource and page type; per-visit async hook props with a visibility ability; `Plugin::boot` and `Panel::boot_using`. Demo: the Redirects plugin's stylesheet and endpoint, a notice with the user's broken-link count, a banner on post edit pages only. | `crates/halogen/src/{plugin,render_hook,panel,routes}.rs`, `crates/halogen-schema/src/render_hook.rs`, `packages/react/src/components/render-hook.tsx` | todo |
+| T18.5 | **Boot checks that match the real boot (PNL-30–PNL-32).** `assert_panel_boots` fails on the same missing config section as the application's boot, and a plugin without settings needs no section; `SCHEMA` describes the plugin's prebuilt bundle and is checked against its asset manifest, so a mismatch can occur and fail; the host's `asset_module` carries a mandatory manifest checked at boot (the Backlog row); dashboard widgets join the schema corpus as a fourth page kind (the Backlog row). Demo: `public/build/halogen-extensions.js` lists `MapPicker`, `LocationColumn`, `LocationEntry`, `NextMeetup` and `Calendar`. | `crates/halogen/src/{plugin,custom}.rs`, `crates/halogen/src/testing/plugin.rs`, `crates/halogen/tests/corpus.rs`, `packages/react/src/corpus.test.tsx` | todo |
+| T18.6 | **Schema v1 re-frozen at the gate.** Schema v1 stays open until the gate: the phases after T18.3 extend the v1 corpus rather than versioning it, because nothing is published (D8, D36). After the last feature phase, regenerate the corpus, declare v1 frozen again and update `UPGRADE.md` and the version-support policy. | `crates/halogen-schema/src/lib.rs`, `crates/halogen-schema/fixtures/components/**`, `UPGRADE.md`, `docs/version-support-policy.md` | todo |
 
 **T18.1 notes**
 - **The trait:**
@@ -65,3 +69,8 @@
 - Deleting a renderer, or renaming a schema key without an alias, fails Vitest on the corpus.
 - The corpus renders with no axe violations.
 - The `v1/` corpus is read-only in CI (a checksum test).
+
+**Acceptance of the v1 audit additions**
+- A plugin stylesheet outside the CSP's sources fails at boot, and a plugin route runs behind the panel's auth (feature test).
+- A plugin with an unset section fails `assert_panel_boots` as the real boot does.
+- The frozen corpus at the gate renders every component of M5 and M6 under axe.

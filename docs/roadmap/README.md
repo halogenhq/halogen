@@ -3,12 +3,14 @@
 Status legend: `todo` · `in progress` · `review` · `done` · `blocked`
 
 **Release gate (D8, D16):**
-- Nothing is published to crates.io or npm until every must-v1 phase below is complete and verified.
-- The repository stays private until launch, and all work lands through pull requests. Should-v1 phases ship in 1.x minors. The local `v0.1.0` tag marks milestone M1 and is not a release.
+- Nothing is published to crates.io or npm until every phase below is complete and verified.
+- **v1 is complete, not a minimum.** On 2026-12-04 the maintainer decided that v1 ships complete and production ready: every former 1.x phase is in v1, with full Filament 6.x parity (5.x where 6.x changed), what Nova, React-Admin and Refine do better, a design system of Halogen's own, and Postgres, MySQL and SQLite as production targets, in English only. No hacks, workarounds or quick wins. So the gate now follows M5, M6 and M7.
+- The repository stays private until launch, and all work lands through pull requests. The local `v0.1.0` tag marks milestone M1 and is not a release.
 
-Two research documents shape the roadmap:
-- The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defines the must-v1 set, the redo phases (R1–R4), the new phases (P22–P38), and the scope additions for P6–P21.
-- The Rust-first research (D23) is in [`docs/research/rust-first-differentiators-2026-12-02.md`](../research/rust-first-differentiators-2026-12-02.md). It amends the parity set with what Halogen's stack does better: the S5 typed-relations spike, stale-write protection and typed write events (P22), typed actions (P8), typed plugins and a schema corpus (P18), and the 1.x phases P39–P42. Decisions D24–D35 record it.
+Three research documents shape the roadmap:
+- The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defined the first must-v1 set, the redo phases (R1–R4), the phases P22–P38, and the scope additions for P6–P21.
+- The Rust-first research (D23) is in [`docs/research/rust-first-differentiators-2026-12-02.md`](../research/rust-first-differentiators-2026-12-02.md). It amends the parity set with what Halogen's stack does better: the S5 typed-relations spike, stale-write protection and typed write events (P22), typed actions (P8), typed plugins and a schema corpus (P18), and the phases P39–P42. Decisions D24–D35 record it.
+- The v1 audit is in [`docs/research/v1-audit-2026-12-04.md`](../research/v1-audit-2026-12-04.md). Nine audits of parity, UI/UX, DX and production found 428 gaps. Each is a task in the phase that owns it (reopening done phases where needed) or in one of the new phases P44–P52, and its section 8 lists the product decisions still open.
 
 Specs not yet written (P20, P21) must include their additions from section 5 of the parity research, and land their demo usage where P43's coverage map places it. P13 and P14 run before P43, which moves their demo usage there.
 
@@ -18,10 +20,14 @@ Specs not yet written (P20, P21) must include their additions from section 5 of 
 |---|---|---|---|
 | **M1** | Typed schema, builders, `#[halogen::resource]`, core fields, table, generator, installer, docs | P0–P5 | done (2026-12-02) |
 | **M2** | Redo: security defaults, schema contract, Filament 6.x vocabulary, controlled form state, typed-relations spike | R1–R4, S5, plus merging P6/P7/P10 | done (2026-12-02) |
-| **M3** | Parity core: resource scoping and View page, fields, layouts, actions, relation managers, table breadth, files, rich text, repeaters, infolists, custom pages, i18n and a11y, navigation | P6–P10, P22–P25, P27–P35 | done (2026-12-03) |
-| **M4** | Platform and release: widgets, notifications, auth pages, the reference demo app, import/export, hardening, plugin API and schema v1 freeze, docs | P11, P13, P14, P43, P17, P18, P19, P36 | in progress |
+| **M3** | Parity core: resource scoping and View page, fields, layouts, actions, relation managers, table breadth, files, rich text, repeaters, infolists, custom pages, i18n and a11y, navigation | P6–P10, P22–P25, P27–P35 | done (2026-12-03); the v1 audit reopens these phases for its additions in M5 and M6 |
+| **M4** | Platform: widgets, notifications, auth pages, the reference demo app, import/export, hardening, plugin API and the schema corpus | P11, P13, P14, P43, P17, P18, P36 | done (2026-12-04); P19 moves to M7 |
+| **M5** | Production foundations: the design directions, multiple databases, security and reliability, request efficiency, a shell that holds at every width, type coverage and diagnostics, the benchmark and operability | P44 (T44.1–T44.2), P45, P46, P47, P52, P23 (T23.4–T23.7), P38 (T38.2, T38.4), P41, P43 (T43.9) | todo |
+| **M6** | Complete v1: the design system, the reopened parity phases, the former 1.x phases and the new parity phases | P44 (T44.3–T44.6), P6–P11, P12–P17, P18 (T18.4–T18.5), P20, P22, P24–P35, P37, P38 (T38.1, T38.3), P39, P40, P42, P48–P51 | todo |
+| **M7** | Release candidate: the demo's full coverage, the docs, the schema v1 re-freeze | P43 (T43.10), P19, P18 (T18.6) | todo |
 | **Launch** | Publish after the gate | P21 | todo |
-| **1.x** | Should-v1 | P12, P15, P16, P20, P26, P37, P38, P39, P40, P41, P42 | todo |
+
+**Why the gate moved.** Until 2026-12-04 the gate followed M4, and P12, P15, P16, P20, P26 and P37–P42 were should-v1 work for 1.x minors. The maintainer's decision of 2026-12-04 made v1 complete and production ready, so those phases, the v1 audit's additions to done phases and the new phases P44–P52 all come before the gate. Schema v1 stays open until then: phases after P18 extend the v1 corpus, and T18.6 freezes it again at the gate.
 
 ## Order
 
@@ -36,32 +42,48 @@ D   P9 relation managers ‖ P25 filters and pagination ‖ P28 relationship inp
 E   P30 file upload ‖ P33 infolists ‖ P23 navigation and shell ‖ P10 additions
 F   P31 rich text ‖ P32 repeater and builder ‖ P34 custom pages and extensions
 M4  P11 widgets ‖ P13 notifications ‖ P14 auth pages ─▶ P43 reference demo app
-    ─▶ P17 import/export ‖ P36 hardening
-    ─▶ P18 plugin API, schema freeze ─▶ P19 docs and agent skill
+    ─▶ P17 import/export ‖ P36 hardening ─▶ P18 plugin API and schema corpus            (done)
+M5  G  P44 T44.1–T44.2 design directions ‖ P45 multiple databases ‖ P46 security and reliability
+       ‖ P23 T23.4–T23.7 shell and navigation ‖ P43 T43.9 demo corrections
+    H  P52 types and diagnostics ‖ P47 request efficiency ‖ P38 T38.2, T38.4 bench and budgets
+       ‖ P41 operability and developer kit
+M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zones, focus, announcements
+       ‖ P10 test helpers
+    J  P8 actions ‖ P22 write lifecycle ‖ P42 SPA speed and power-user UX
+    K  P27 field behaviour ‖ P9 relation managers ‖ P13 notifications ‖ P14 auth pages ‖ P24 columns
+    L  P6 fields ‖ P28 choice inputs ‖ P29 layouts ‖ P48 table layouts ‖ P33 infolists
+    M  P30 uploads ‖ P31 editors ‖ P17 import/export ‖ P11 widgets ‖ P25 filter UX
+    N  P32 repeater and builder ‖ P49 table query power
+    O  P50 resource structure ‖ P34 pages and extensions ‖ P26 inline editing ‖ P37 soft deletes
+       ‖ P40 search and counts
+    P  P38 T38.1, T38.3 realtime ‖ P39 durable work ‖ P12 global search ‖ P15 MFA
+       ‖ P18 T18.4–T18.5 extension points ‖ P20 eject
+    Q  P51 accounts
+    R  P16 panels and tenancy
+M7  S  P43 T43.10 coverage ─▶ P19 docs and agent skill ─▶ P18 T18.6 schema v1 re-freeze
     ══ gate ══ ─▶ P21 launch
-1.x P38 realtime ‖ P42 SPA UX ─▶ P40 search and counts ‖ P26 inline editing ─▶ P39 durable work ‖ P20 eject
-    ─▶ P41 operability ‖ P12 global search ‖ P15 MFA ‖ P37 soft deletes ─▶ P16 panels and tenancy
 ```
 
 Phases in one row own disjoint files and run together in one workflow call.
 
 **Scheduling notes:**
-- `crates/halogen-macros/src/resource.rs` is shared by P22, P24, P25 and P28, so those run in different rows. In 1.x, P38, P39, P40 and P41 also touch it, each from a different row; P26 shares P40's row, and P12 and P37 share P41's, so give that file to one lane in those runs.
-- In P41's row, P12 and P15 both add to `crates/halogen/src/panel.rs` (options and reserved slugs), `crates/halogen/src/routes.rs` (a route group each), `handle_inertia_requests.rs`, `en.json` and `packages/react/package.json`; give each of those files to one lane.
-- P16 runs alone after that row: T16.1 makes every handler and middleware generic over the panel type, and T16.2 moves the logged-in routes, P12's and P15's included, under the tenant. T16.1 lands before the other P16 tasks.
-- S5 runs alongside R3 and R4, because it touches only `docs/spike/**`. It must finish before wave C, where P24 is the first relation-typed consumer.
-- P22 is the longest phase on the critical path (11.5 d). If wave B is too large for one run, run T22.1–T22.3 in one call and T22.4–T22.5 in a second, still before wave C.
-- In M4, P13 and P14 both add to `crates/halogen/src/panel.rs` (a builder each), `crates/halogen/src/routes.rs` (a route group each), `crates/halogen/resources/lang/en.json` (`notifications.*` and `auth.*`) and the demo's `src/admin/mod.rs`. Their specs scope each file to its part; give each of those files to one lane in that run.
-- P17's streamed export (T17.1) doesn't need P13 or P30, so it can move up to wave E if lanes are free. The queued path keeps its M4 slot.
-- P43 rewrites `examples/demo/**`, so it runs alone in its row: after P11, P13 and P14, whose demo usage it moves into its domain, and before every phase that lands a feature in the demo.
-- **Contract freeze:** P18 can't start until stale-write protection (T22.4), write events (T22.5), typed actions (P8), S5 with the relation-typed overloads, typed row projection (R2.4) and the reserved schema keys (R2.1) are merged, because they fix wire keys or API shapes.
+- **Done waves.** R0 to F and M4 are done; their notes are in git history. The waves from G on are the v1 audit's plan (`docs/research/v1-audit-2026-12-04.md`, section 7).
+- **The design choice gates P44's build, not the plan.** T44.1 presents three directions in wave G, and the maintainer chooses in T44.2. P44's build (T44.3–T44.6) runs in wave I once the choice is made. If the choice comes later, waves I to K run without it and P8 T8.11's color mapping waits for it, and P44 must still land before wave L, because P48 and P11's palette use its tokens.
+- **Why this order.** M5 fixes what every later phase stands on: one semantics on three databases (P45), the security edges (P46), lean requests (P47), a shell that doesn't overflow (P23) and types that cover the skeleton (P52), with the bench (P38 T38.2) proving it. In M6, P7's live patch comes before P8's form actions (T8.8), P8 before every phase that places actions (P9, P11, P13, P29, P33, P48, P50), P30's upload route before P32's item uploads, P27 before P6 (both change `text_input.rs`), P6's picker before P25's date filter, P48 before P49, P49's `TableSource` and `search_using` before P34's page tables and P40's modes, P15 before P51's step-up confirmation, and P51 before P16, which moves every logged-in route under the tenant.
+- **Shared files.** Phases in one row own disjoint files except these, each given to one lane in its run:
+  - `crates/halogen-macros/src/resource.rs`: P45 in G; P52 and P47 in H; P8 and P22 in J; P27 and P9 in K; P17 in M; P49 in N; P50, P26, P37 and P40 in O;
+  - `crates/halogen/src/panel.rs` and `crates/halogen/src/routes.rs`: P46 and P23 in G; P52 and P41 in H; P7 and P35 in I; P8 in J; P14 in K; P50 and P34 in O; P15 and P18 in P;
+  - `packages/react/vite.config.ts`: P47, P38 and P41 in H;
+  - `packages/react/src/components/ui/**`: P44 in I, which also takes P35 T35.5's dialog focus changes;
+  - `packages/react/src/components/data-table.tsx`: P8 and P42 in J; P24 in K; P48 in L; P49 in N;
+  - `crates/halogen/src/page.rs` and `crates/halogen/src/custom.rs`: P50 and P34 in O; P18 in P;
+  - the demo's `src/admin/mod.rs` and `README.md` (the coverage map): every phase that lands a feature edits them, so each row gives them to one lane.
+- **Cross-phase hooks.** P22 T22.6 adds `fill_on_create` to P52 T52.2's required-column check. P17 T17.8's retention is pruned by P46 T46.3's `halogen:prune`. P13 T13.6's typed notification actions carry P37 T37.2's Restore. P42 T42.5's pinning sits on top of P48 T48.1's default pinning.
+- **Schema v1 stays open until the gate.** Every phase from wave G adds to the v1 corpus (D31); P18 T18.6 regenerates and freezes it after wave R. Nothing is published before then, so there are no compatibility aliases (D36).
+- **P16 runs alone** in wave R: T16.1 makes every handler and middleware generic over the panel type, and T16.2 moves the logged-in routes, those of P12, P15 and P51 included, under the tenant. T16.1 lands before the other P16 tasks.
+- **P43 T43.10 and P19 run last**, so the coverage map and the docs describe what ships.
 
-**Must-v1 set:**
-- R1–R4 and S5;
-- P6, P7, P8, P9, P10, P11, P13, P14, P17, P18, P19, P43;
-- P22, P23, P24, P25, P27, P28, P29, P30, P31, P32, P33, P34, P35, P36.
-
-If the gate slips, these cheap must-v1 differentiators may move to should-v1: boot-time panel validation (T36.4), the agent skill (T19.2), cache tags (R2.3), the strict CSP (T36.3), a11y requirements in builder types (T35.3) and the cookie theme (T23.3). The freeze-critical items listed above can't move.
+**Must-v1 set:** every phase in the table below except P21, the launch itself. Under the 2026-12-04 decision nothing slips to a later release: the earlier list of differentiators that could move to should-v1 is withdrawn, and a gap found later becomes a task in the phase that owns it.
 
 ## Phases
 
@@ -79,44 +101,53 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [R4](phases/r4-form-state-and-vocabulary.md) | Controlled form store, `TextInput` on numeric columns, `TextEntry`, page defaults | M2 | R2 | done |
 | [R5](phases/r5-clean-tree-sweep.md) | Clean-tree sweep: dead, redundant, incorrect or superseded code, deps and docs (D36) | M2 | R1 | done |
 | [S5](phases/s5-typed-relations-spike.md) | Typed relations spike: decides the relationship form (D21) | M2 | R2 | done |
-| [P6](phases/p6-more-fields.md) | Remaining fields and layout | M3 | P5, R4 | done |
-| [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3 | P5, R4 (T7.3) | done |
-| [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3 | P7, R2, P22 | done |
-| [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3 | P8, P22 | done |
-| [P10](phases/p10-test-helpers.md) | Test helpers | M3 | P5, R3 | done |
-| [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3 | R1, R2, R4 | done |
-| [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3 | R2, R4 | done |
-| [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3 | R3, P22, S5 | done |
-| [P25](phases/p25-table-filters-and-pagination.md) | Table filters, pagination and list states | M3 | R3 | done |
-| [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3 | R4 | done |
-| [P28](phases/p28-relationship-and-choice-inputs.md) | Relationship and choice inputs | M3 | R4, P22 | done |
-| [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3 | R4, P27 | done |
-| [P30](phases/p30-file-upload.md) | FileUpload | M3 | R4, P22 | done |
-| [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3 | R4 | done |
-| [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3 | R4, P22, S5 | done |
-| [P33](phases/p33-infolists.md) | Infolists and View entries | M3 | P22, R4 | done |
-| [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3 | R2, R4 | done |
-| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3 | R2 | done |
-| [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4 | M3 | done |
-| [P13](phases/p13-database-notifications.md) | Database notifications | M4 | M3 | done |
-| [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4 | M3 | done |
-| [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4 | M3, P11, P13, P14 | done |
-| [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | done |
+| [P6](phases/p6-more-fields.md) | Remaining fields and layout | M3, M6 | P5, R4 | todo |
+| [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3, M6 | P5, R4 (T7.3) | todo |
+| [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3, M6 | P7, R2, P22 | todo |
+| [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3, M6 | P8, P22 | todo |
+| [P10](phases/p10-test-helpers.md) | Test helpers | M3, M6 | P5, R3 | todo |
+| [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3, M6 | R1, R2, R4 | todo |
+| [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3, M5 | R2, R4 | todo |
+| [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3, M6 | R3, P22, S5 | todo |
+| [P25](phases/p25-table-filters-and-pagination.md) | Table filters, pagination and list states | M3, M6 | R3 | todo |
+| [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3, M6 | R4 | todo |
+| [P28](phases/p28-relationship-and-choice-inputs.md) | Relationship and choice inputs | M3, M6 | R4, P22 | todo |
+| [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3, M6 | R4, P27 | todo |
+| [P30](phases/p30-file-upload.md) | FileUpload | M3, M6 | R4, P22 | todo |
+| [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3, M6 | R4 | todo |
+| [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | todo |
+| [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | todo |
+| [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | todo |
+| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3, M6 | R2 | todo |
+| [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | todo |
+| [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | todo |
+| [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | todo |
+| [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | todo |
+| [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4, M6 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | todo |
 | [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | done |
-| [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4 | P34, P35, P36 | done |
-| [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M4 | P18 | done |
+| [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4, M6, M7 | P34, P35, P36 | todo |
+| [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | todo |
+| [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | M6 | P14, P34, P27, P35 | todo |
+| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership | M6 | P22, P23, P34, P27, P11, P14; after P12, P15 and P51 | todo |
+| P20 | shadcn eject registry | M6 | P34 | todo |
+| [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | M6 | P24, P8, P22 | todo |
+| [P37](phases/p37-soft-deletes.md) | Soft deletes | M6 | P22 | todo |
+| [P38](phases/p38-realtime-and-performance.md) | Realtime, collaboration and performance evidence | M5, M6 | P25, P13, P22 | todo |
+| [P39](phases/p39-durable-background-work.md) | Durable background work: queued actions, workflow imports | M6 | P8, P13, P17 | todo |
+| [P40](phases/p40-large-table-search-and-counts.md) | Large-table search and counts | M6 | P24, P25, P22, P49 | todo |
+| [P41](phases/p41-operability-and-developer-kit.md) | Operability and developer kit: doctor, spans, snapshots, smoke tests | M5 | P36, P18 | todo |
+| [P42](phases/p42-spa-speed-and-power-user-ux.md) | SPA speed and power-user UX: drafts, instant create, key bindings, command palette, column manager | M6 | R4, P22, P23, P8, P24, P35 | todo |
+| [P44](phases/p44-design-system.md) | Design system: three directions for the maintainer to choose, then tokens, components and host theming | M5, M6 | the maintainer's choice (T44.2); P23 and P35 for the build | todo |
+| [P45](phases/p45-multiple-databases.md) | Multiple databases: MySQL and SQLite as first-class targets, the full suite and E2E on every engine | M5 | P43, P36, P22 | todo |
+| [P46](phases/p46-production-security-and-reliability.md) | Production security and reliability: input caps, edge throttles and authorization, private files, security events, versioned assets, strict CSP | M5 | P17, P30, P14, P36, P18 | todo |
+| [P47](phases/p47-request-efficiency.md) | Request efficiency: lazy props, lean queries, keyset exports, a static icon set | M5 | P22, P25, P11, P13 | todo |
+| [P48](phases/p48-table-layouts-and-presentation.md) | Table layouts and presentation: sticky chrome, pinned columns, cards on phones, Split and Stack, column options | M6 | P23, P24, P44, P8 | todo |
+| [P49](phases/p49-table-query-power-and-custom-data.md) | Table query power and custom data: grouping, query builder, custom and deferred filters, per-column search, multi-sort, `TableSource`, lenses | M6 | P25, P48, P8 | todo |
+| [P50](phases/p50-resource-structure-and-navigation.md) | Resource structure and navigation: sub-navigation, relation pages, clusters, nested, simple and configurable resources, record pages | M6 | P8, P9, P22, P23, P34 | todo |
+| [P51](phases/p51-accounts.md) | Accounts: registration, email change verification, step-up confirmation, social login, impersonation, guest panels | M6 | P14, P15, P34, P27 | todo |
+| [P52](phases/p52-type-coverage-and-diagnostics.md) | Type coverage, diagnostics and API ergonomics: every column type, typed rules and relations, boot checks, diagnostics | M5 | P2, P22, P10 | todo |
+| [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M7 | P18; runs after the last M6 phase | todo |
 | P21 | Launch | Launch | gate | todo |
-| [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | 1.x | P22, P24, P8, P42 | todo |
-| [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | 1.x | P14, P34, P27, P35 | todo |
-| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership | 1.x | P22, P23, P34, P27, P11, P14; after P12 and P15 | todo |
-| P20 | shadcn eject registry | 1.x | P34 | todo |
-| [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | 1.x | P24, P8, P22 | todo |
-| [P37](phases/p37-soft-deletes.md) | Soft deletes | 1.x | P22 | todo |
-| [P38](phases/p38-realtime-and-performance.md) | Realtime, collaboration and performance evidence | 1.x | P25, P13, P22 | todo |
-| [P39](phases/p39-durable-background-work.md) | Durable background work: queued actions, workflow imports | 1.x | P8, P13, P17 | todo |
-| [P40](phases/p40-large-table-search-and-counts.md) | Large-table search and counts | 1.x | P24, P25, P22 | todo |
-| [P41](phases/p41-operability-and-developer-kit.md) | Operability and developer kit: doctor, spans, snapshots, smoke tests | 1.x | P36, P18 | todo |
-| [P42](phases/p42-spa-speed-and-power-user-ux.md) | SPA speed and power-user UX: drafts, instant create, key bindings, command palette, column manager | 1.x | R4, P22, P23, P8, P24, P35 | todo |
 
 ## Backlog
 
@@ -124,20 +155,16 @@ What the demo needs that Halogen can't do yet, and that no phase owns. A gap tha
 
 | Gap | Place in the demo | Found in |
 |---|---|---|
-| A `FileUpload` on a schema page, which stores its file through the page rather than a resource: `Page::new` refuses one today (`crates/halogen/src/page.rs`) | The profile's `avatar` (`src/admin/profile.rs`), which staff change themselves; until then an editor sets it on the Staff form | P43 T43.2 |
-| A dashboard filter that offers a relationship or `options_from` select: `RegisteredDashboard::new` panics on one today, as its options need a resource's routes to serve them (`crates/halogen/src/dashboard.rs`) | The dashboard's Category filter beside From and To, which the activity chart and the latest posts' table would read (`src/admin/dashboard.rs`) | P43 T43.6 |
-| A save's toast that a resource's write hook sets, as Filament's `Notification::make()->send()` in a page hook: the built-in "Created."/"Saved." flash overwrites any flash that `after_create` or `after_save` writes | The subscribers' `after_create`, to say "Confirmation email sent" beside the double opt-in mail it queues (`src/admin/resources/subscribers.rs`) | P43 T43.6 |
-| A strict `style-src-elem 'self' 'nonce-…'` in the panel's CSP: sonner 2.0.8 injects its stylesheet with no nonce (`__insertCSS`), so it needs bundling into `app.css`, and shadcn's chart `<style>` and TipTap's `injectNonce` need the nonce. `style-src-attr` keeps `'unsafe-inline'`. The measurement is in P36's T36.3 notes | Every page of the demo's panel: the toasts after each save, the dashboard's and the lists' charts, and the post's rich editor | P36 T36.3 |
-| A reset link that a page action sends: `InviteStaff` can't reach `Passwords<U>`, which laravel-rust builds only as a request extractor (U20), so its invitation links to the panel's forgot-password page instead | `InviteStaff` on Settings, whose invitation should open the reset page with the invitee's own token (`src/admin/pages/settings.rs`) | P43 T43.6 |
-| The boot's renderer check for the host's own custom components, as a plugin's: the host's `asset_module(url)` keeps an empty manifest, so a custom field, column, entry, widget or page of the host whose module registers no renderer boots and shows an unknown component. Checking it makes a manifest mandatory for every host's module | The demo's `public/build/halogen-extensions.js`, which would list `MapPicker`, `LocationColumn`, `LocationEntry` and `NextMeetup`, and the `Calendar` page (`src/admin/mod.rs`) | P18 T18.1 |
-| Dashboard widgets in the schema corpus: the stats overview, the chart and the table widget, which the Dashboard page renders rather than `FormRenderer`, `DataTable` or the entries, need a fourth page kind in `crates/halogen/tests/corpus.rs` and `corpus.test.tsx` | The dashboard's widgets (`src/admin/dashboard.rs`), whose renderers the corpus doesn't guard yet | P18 T18.2 |
-| A tab's accessible name with its error count: the count follows the label with no space, as "Search1 error" (`packages/react/src/components/layouts/tabs.tsx`; axe doesn't flag it) | The Staff form's tabs after a failed save (`src/admin/resources/staff.rs`) | P18 T18.2 |
+| Named saved views in core: per-user named list queries (React-Admin ships them free), against D22 and D34, which keep them in the paid plugin. Waits on the maintainer's decision | Comments "My spam sweep"; Posts "This week's tutorials" | v1 audit TBL-64 |
+| A core audit trail of panel writes and actions (Nova ships an action log), against D34, which keeps the timeline paid. Waits on the maintainer's decision; the write events already carry the data | A record's Activity section on its View page, replacing the demo's hand-written `AuditEntry` display (`src/listeners.rs`) | v1 audit ACT-27 |
+| Tenant billing: a `BillingProvider` trait and a subscription middleware (Filament's Spark integration). Waits on the maintainer's decision | none yet; The Forge and The Anvil if publications become paid | v1 audit AUTH-20 |
+| Undo for bulk updates other than deletes, through server-issued inverse patches (`docs/research/rust-first-differentiators-2026-12-02.md`, section 2.10). Waits on the maintainer's decision | Comments: undo a bulk approve | v1 audit NTF-03 |
 
 ## Upstream (laravel-rust)
 
 Issues and pull requests for the framework. Each one removes a workaround in Halogen. Before opening one, check that it doesn't already exist, then follow the repository's templates.
 
-None of U9–U15 blocks a must-v1 item. Package channel registration is already supported (`REG/laravel-rust-http-0.1.4/src/broadcast/channels.rs:77-84`, where `REG` is the local cargo registry `~/.cargo/registry/src/index.crates.io-*`), and no planned work needs a programmatic command runner or pausing queues, so those aren't asked for.
+Since the 2026-12-04 decision, some asks gate v1 work: U6 (P37), U14 (P14 T14.8), U15, U19, U20 (P51 T51.6) and U22–U29. Whether v1 waits for an ask that doesn't land, or ships its own implementation where one is possible, is open decision 14 in the v1 audit. Package channel registration is already supported (`REG/laravel-rust-http-0.1.4/src/broadcast/channels.rs:77-84`, where `REG` is the local cargo registry `~/.cargo/registry/src/index.crates.io-*`), and no planned work needs a programmatic command runner or pausing queues, so those aren't asked for.
 
 | ID | Ask | Unblocks | Status |
 |---|---|---|---|
@@ -162,6 +189,14 @@ None of U9–U15 blocks a must-v1 item. Package channel registration is already 
 | U19 | Session blocking for concurrent requests, as Laravel's `Route::block()`: `StartSession` writes the whole session back at the end of each request, so an overlapping request loses or repeats a save's flash, or undoes a logout | Toasts across saves and background reloads (Halogen holds its background reloads while a save is in flight, `lib/writes`) | filed upstream: [#676](https://github.com/laravel/rust-framework/issues/676), with the PR [#684](https://github.com/laravel/rust-framework/pull/684) (`Route::block`, `SESSION_BLOCK`); once it lands, the panel's routes block their session and `lib/writes` goes |
 | U20 | `Passwords<U>` outside a request extractor, from the container, as Laravel's `Password::broker()`: it implements only `FromRequestParts` in 0.1.2 and on `0.x` (v0.1.5) on 2026-12-03 (`LR/src/auth/passwords.rs:108-127`), so an action, a job or a command can't send a reset link. No upstream issue or PR asks for it (searched 2026-12-03; [#559](https://github.com/laravel/rust-framework/pull/559) adds only `delete_token`, and [#703](https://github.com/laravel/rust-framework/issues/703) is about the token store). | `InviteStaff`'s invitation as a reset link (Backlog) | todo |
 | U21 | A `config::Section` trait with `from_env`, which `#[derive(Section)]` implements, so that a package can bound a type by it and discover one type's section generically. In 0.1.2 to 0.1.4 and on `0.x` (v0.1.5) on 2026-12-04, `Section<T>` is a request extractor struct, and the derive generates `Default` and an inherent `from_env` (`LR/crates/core/src/config/section.rs:51`). No upstream issue or PR asks for it (searched 2026-12-04). | P18: D32's `type Config: Section` bound, and a panel that discovers each plugin's section itself, so that a plugin crate needs no service provider of its own for it | filed upstream: [#831](https://github.com/laravel/rust-framework/issues/831), as a `FromEnv` trait that `#[derive(Section)]` implements and `Config::set_from_env::<T>()`. The implementation is on the fork's `config-section-trait` branch; GitHub refused to open its PR from the fork on 2026-12-04 |
+| U22 | A public NULLS FIRST/LAST order on the query builder, emulated where an engine lacks it; today only distance ordering emits `nulls last` (`REG/laravel-rust-database-0.2.0/src/db/builder/compile.rs:287-292`) | P45 T45.5: one NULL order on every engine | todo (search for an existing issue first) |
+| U23 | Case-insensitive Unicode matching on SQLite: a registered Unicode `lower()` or folding, since SQLite's `LIKE` folds ASCII only (`compile.rs:532-566`) | P45 T45.3: one search semantics | todo (search first) |
+| U24 | A transaction behaviour option (`IMMEDIATE`) on SQLite, which drops `FOR UPDATE` (`compile.rs:318-321`) | P45 T45.4, if the portable guard isn't enough | todo (search first) |
+| U25 | Authentication events (login, failed login, lockout, logout, password reset), which laravel-rust 0.2 doesn't dispatch | P46 T46.4 reuses them instead of its own | todo (search first) |
+| U26 | Maintenance mode with a bypass secret and `Retry-After`; laravel-rust has only a doc example (`LR/crates/http/src/http/mod.rs:72-94`) | A panel 503 page (v1 audit OPS-04) | todo (search first) |
+| U27 | Immutable caching for assets a manifest lists, not only those requested with `?id=` (`REG/laravel-rust-http-0.2.0/src/routing/assets.rs:82-91`) | P41 T41.6 without a Halogen asset route | todo (search first) |
+| U28 | A CSP nonce for the debug error page, so it works under a strict `script-src` | P46 T46.6 | verify first, then ask |
+| U29 | Pivot columns on `belongs_to_many`, morph relations and `HasOne`, if laravel-rust lacks them | P9 T9.5, P28 T28.4 (`MorphToSelect`), P32 T32.6 (has-one layouts) | verify first, then ask |
 
 ## Running a phase
 

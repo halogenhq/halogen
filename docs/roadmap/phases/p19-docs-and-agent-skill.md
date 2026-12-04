@@ -1,18 +1,19 @@
 # P19: Docs and agent skill
 
-- **Status:** done
-- **Effort:** about 6 d (estimate)
+- **Status:** todo
+- **Effort:** about 6 d (estimate) (+3 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P19); `docs/research/rust-first-differentiators-2026-12-02.md` (agent skill, version-matched docs)
 
-- **Milestone:** M4
+- **Milestone:** M7, after every feature phase
 - **Depends on:** P18
-- **Priority:** must-v1. T19.2 may slip to should-v1 if the gate slips.
+- **Priority:** must-v1. T19.2 no longer slips: under the 2026-12-04 decision nothing does.
 - **Goal:** complete docs whose examples compile, shipped inside the crate so every installed version has matching docs, and a bundled agent skill that lets coding agents translate Filament PHP into Halogen Rust.
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T19.1 | **Docs.** The docs are Markdown in `crates/halogen/docs/`, absorbing today's `docs/getting-started.md` and `docs/testing.md`. Pages:<br>- installation, resources, and one page each for fields, columns, filters, actions and entries;<br>- panel configuration, security (from T36.1), testing, deployment (no asset step, nothing to cache), upgrade, version support, contributing and plugins;<br>- a positioning page against Filament 6 and its inertia-pages branch, with citations. It first compares the unaudited `laravel-rust-admin` 0.1.1 crate. P38's benchmark numbers are added when T38.2 lands.<br>Every example compiles as a doctest or under `examples/`. | `crates/halogen/docs/**`, `docs/getting-started.md`, `docs/testing.md` | done |
 | T19.2 | **Agent skill and version-matched docs.** See the notes below. | `crates/halogen/Cargo.toml` (`include`), `crates/halogen/resources/agents/halogen/**` (new), `crates/halogen/src/console/install.rs` | done |
+| T19.3 | **The v1 audit's corrections (DX-03, DX-04, DX-07–DX-09, OPS-03).** Every docs sample compiles against the current `laravel/rust` skeleton in CI, its `u64` user id included (after P52); the README and the crate README are rewritten from the current API, with the field, column and filter tables generated from the builders; a crate-level rustdoc with a quick start and a module map; the CHANGELOG entry regenerated from the done phases; the guide teaches a `HasOptions` enum; the deployment page becomes a production checklist (TrustProxies, TrustHosts, HTTPS and Secure cookies, a queue worker and the scheduler, a private files disk, `APP_DEBUG=false`) that `halogen:doctor` cross-checks; a "Building a plugin" guide over `make:halogen-plugin`. | `README.md`, `crates/halogen/README.md`, `crates/halogen/src/lib.rs`, `CHANGELOG.md`, `crates/halogen/docs/**` | todo |
 
 **T19.2 notes**
 - **Bundled docs:** the halogen crate ships its Markdown docs (`include = ["/docs"]`).
@@ -38,3 +39,9 @@
 - The examples come from the demo's domain, and each row of the coverage map in `examples/demo/README.md` links its docs page.
 - The skill's doctests pass, and `halogen:install --agents` writes the skill and a `docs-path.sh` that finds the bundled docs.
 - The positioning page cites its sources for every claim about Filament.
+
+**v1 audit notes**
+- **Scope:** T19.1 now documents every extension point that M5 and M6 add (DX-05), and T19.2's samples are compiled (DX-06). P19 runs after the last feature phase, so the docs describe what ships.
+
+**Acceptance of the v1 audit additions**
+- The getting-started guide, pasted into a fresh skeleton, builds and passes its tests in CI.

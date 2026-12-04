@@ -1,17 +1,21 @@
 # P31: RichEditor and MarkdownEditor
 
-- **Status:** done
-- **Effort:** 4 d
+- **Status:** todo
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T31.3–T31.5, and the earlier tasks stay done.
+- **Effort:** 4 d (+7 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
-- **Milestone:** M3
+- **Milestone:** M3; the v1 audit additions (T31.3–T31.5) in M6
 - **Depends on:** P30
-- **Priority:** must-v1 (RichEditor); should-v1 (MarkdownEditor)
+- **Priority:** must-v1 (the maintainer's decision of 2026-12-04 moved every should-v1 item into v1)
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T31.1 | `RichEditor::new(Post::body)` stores HTML, or TipTap JSON on `Json<Value>`. The server sanitizes with an allow-list at dehydrate time, so stored content is safe whatever the client sends; the sanitizer crate is to be chosen and verified (unverified). Attachments go through the P30 pipeline, with attachment-ID tamper protection always on. Toolbar configuration. | `crates/halogen/src/form/fields/rich_editor.rs`, `packages/react/src/components/fields/rich-editor.tsx` | done |
 | T31.2 | `MarkdownEditor::new(col)`: a textarea, toolbar and preview; sanitized only when rendered (`F5/packages/forms/docs/11-markdown-editor.md:17`). | `crates/halogen/src/form/fields/markdown_editor.rs`, `packages/react/src/components/fields/markdown-editor.tsx` | done |
+| T31.3 | **Toolbar and editing (EDT-01, EDT-04, EDT-07).** Tables, H4–H6, highlight, typed text colors, lead, small, details and grid tools, grouped with an overflow menu and dropdowns, with the ammonia and TipTap JSON allow-lists extended to match; a sticky toolbar by default, `floating_toolbars`, `min_height`, `max_height`, `resizable_images` and `link_protocols`; a typed plugin trait that adds TipTap extensions with matching sanitizer rules; 16 px text surfaces below `md`, the tags input's included. Demo: Post `content` with a benchmark table and an FAQ in details. | `crates/halogen/src/form/fields/rich_editor.rs`, `crates/halogen-schema/src/components/rich_editor.rs`, `packages/react/src/components/fields/rich-editor/**`, `packages/react/src/components/fields/tags-input.tsx` | todo |
+| T31.4 | **Blocks, mentions, merge tags and rendering (EDT-02, EDT-03, EDT-05).** Typed `.custom_block::<B>()` with a `halogen::Input` form, an editor preview and a server render, which the sanitizers accept only when declared; policy-scoped `mentions(..)`, searched on the server; typed `merge_tags([..])`; `halogen::rich_content::render(&Json<Value>)` with blocks, mentions and merge tags. Demo: a meetup card block in Post `content`; staff @-mentions; Issue `intro` as a RichEditor with subscriber merge tags; the demo's website preview rendering a post. | `crates/halogen/src/rich_content/**` (new), `crates/halogen/src/form/fields/rich_editor.rs`, `packages/react/src/components/fields/rich-editor/**` | todo |
+| T31.5 | **Markdown attachments (EDT-06).** An attach-files tool over the upload pipeline, with the same tamper protection, and `min_height` and `max_height`. Demo: the coverage map places it on a Markdown field that needs images, or lists it as "Not placed". | `crates/halogen/src/form/fields/markdown_editor.rs`, `packages/react/src/components/fields/markdown-editor.tsx` | todo |
 
 **Acceptance:** a `<script>` or `onerror=` payload posted directly is stored stripped (feature test); a foreign attachment ID is rejected.
 
@@ -22,3 +26,7 @@
 - **Attachments are P30 uploads.** The toolbar's image button uploads through `POST {panel}/uploads` and inserts the image with the upload's token in `data-id` and a local preview in `src`. The save resolves each `data-id` as P30 resolves a token or a stored path, so an ID that is neither an upload of this field and session nor an image the record already holds is a `422`, as P30 rejects a foreign path. A resolved image stores its path in `data-id`, and its public URL in `src` on a public disk; on a private disk it stores no `src`, which would expire, and the editor shows it through the signed URLs in `fileUrls`. A last ammonia pass keeps only the `data-id`s that the save resolved. Images the content drops are deleted after the commit, as P30 deletes a replaced file. The attachment rules default to Filament's: PNG, JPEG, GIF and WebP up to 12 MB.
 - **Lazy editors.** TipTap 3 loads in a chunk of its own when a form shows a rich editor, and marked with DOMPurify when it shows a Markdown editor, so the first load stays in its budget.
 - **Markdown is stored as written.** As in Filament, a `MarkdownEditor` sanitizes only where it renders: its preview renders with [marked](https://www.npmjs.com/package/marked) 18 (GitHub-flavoured) and sanitizes with [DOMPurify](https://www.npmjs.com/package/dompurify) 3. The toolbar edits the textarea through `insertText`, so the browser's own undo stack holds each change and the undo and redo buttons run it; Ctrl or Cmd with B, I and K run bold, italic and link. Filament's `attachFiles` is left out of v1: the toolbar has its other buttons, with its default groups.
+
+**Acceptance of the v1 audit additions**
+- An undeclared custom block posted directly is stripped (feature test).
+- The Rust renderer's HTML for a post equals what the editor shows, blocks included (snapshot test).

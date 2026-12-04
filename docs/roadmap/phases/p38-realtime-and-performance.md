@@ -1,12 +1,12 @@
 # P38: Realtime, collaboration and performance evidence
 
 - **Status:** todo
-- **Effort:** 9 d
+- **Effort:** 9 d (+2 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T38.1 transport, T38.3)
 
-- **Milestone:** 1.x
+- **Milestone:** M5 (T38.2, T38.4) and M6 (T38.1, T38.3)
 - **Depends on:** P25, P13, P22
-- **Priority:** should-v1
+- **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 - **Goal:** realtime tables and records with no app code (D28), where every refresh re-runs each user's policy-scoped query, plus published performance numbers. Filament 6 can only poll (`F6/packages/tables/docs/01-overview.md:629-637`).
 
 | Task | Scope | Owns | Status |
@@ -14,6 +14,7 @@
 | T38.1 | **Realtime foundation (D28)**, with broadcast toasts. See the notes below. | `crates/halogen/src/database_notifications/**`, `crates/halogen/src/table/mod.rs`, `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/broadcast.rs` (new), `crates/halogen/src/routes.rs`, `crates/halogen/src/testing/broadcast.rs` (new), `packages/react/src/lib/realtime.ts` (new), `packages/react/src/components/data-table.tsx`, `packages/react/package.json` | todo |
 | T38.2 | A benchmark harness in `examples/demo`: p50/p99 latency and memory for the subscribers index at 10k and 1M rows (search, sort, filter), store and bulk delete, plus bundle size and payload per visit. Runs in CI as non-blocking. The numbers go in a benchmark section of `crates/halogen/docs/positioning.md`, which P19 left out until they exist. | `examples/demo/benches/**`, `.github/workflows/bench.yml`, `crates/halogen/docs/positioning.md` | todo |
 | T38.3 | **Presence and the "someone else saved" banner.** The presence channel `halogen.{panel}.{slug}.{key}` is authorized by `view`, and its member data is `{ id, name, avatarUrl }` from `PanelUser`. When `RecordsChanged` arrives for a dirty form, a banner reads "Bob saved this · Review changes" and opens the T22.4 merge dialog. Record locks are later work. | `crates/halogen/src/broadcast.rs`, `packages/react/src/components/{presence-avatars,record-changed-banner}.tsx` (new), `packages/react/src/components/resource-form.tsx` | todo |
+| T38.4 | **A bundle budget gate (PF-01).** A per-page gzip budget, computed from the Vite manifest, fails `assets.yml`; the action modal and form code leave the shell chunk and load when a modal or filter opens; the field registry splits so a list doesn't load every field. Demo: the posts list is the reference page. | `.github/workflows/assets.yml`, `packages/react/vite.config.ts`, `packages/react/src/components/{actions/action-trigger,form-renderer}.tsx`, `packages/react/scripts/size-budget.mjs` (new) | todo |
 
 **T38.1 notes**
 - **Opt-in:** `Panel::broadcasting()`.
@@ -31,3 +32,9 @@
 - **Test kit (D35):** `halogen::testing::assert_record_broadcast::<PostResource>(key)` over the framework's broadcast fake.
 
 **Acceptance:** a second browser sees a new post without polling, behind the "N updated" pill; a record outside the second user's `query` scope never appears after a live refresh (E2E); a contributor with the panel open sees a toast as an editor publishes their post (E2E); the comments moderation list is live; a dirty post form shows the banner when another user saves the post; the benchmark numbers are committed in a report artifact.
+
+**v1 audit notes**
+- **T38.2 is blocking in v1 (PF-25):** it runs on Postgres, MySQL and SQLite at 1M rows and covers list, search, sort, filter, count, export, bulk and global search, plus each page's bundle size and Web Vitals under mobile throttling. CI fails on a regression beyond a tolerance. The audit's baseline is in `docs/research/v1-audit-2026-12-04.md` section 6.1.
+
+**Acceptance of the v1 audit additions**
+- The posts list's initial JavaScript is under T4.5's 150 KB gzip budget, and a larger chunk fails CI.

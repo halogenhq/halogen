@@ -1,7 +1,9 @@
 # P9: Relation managers
 
-- **Milestone:** M3
-- **Status:** done
+- **Milestone:** M3; the v1 audit additions (T9.4–T9.6) in M6
+- **Status:** todo
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T9.4–T9.6, and the earlier tasks stay done.
+- **Effort:** +7 d for the v1 audit additions
 - **Depends on:** P8, P22
 
 | Task | Scope | Status |
@@ -9,6 +11,9 @@
 | T9.1 | `#[halogen::relation_manager(relationship = User::posts)]`:<br>- `table()` and `form()` scoped to the owner record, with the owner key filled in automatically;<br>- the owner is authorized (`update` on edit, `view` on View), the related resource's policies and `query` scope apply;<br>- `AttachAction`, `DetachAction`, `AssociateAction` and `DissociateAction`;<br>- the `relationship = User::posts` argument is the relation-typed form (D21);<br>- **lazy by default (D33):** manager tables are sent as `inertia::optional(..)` (`REG/inertia-laravel-rust-0.1.1/src/props/mod.rs:317`) and rendered in `<WhenVisible>` with a Skeleton fallback (`LR/docs/inertia.md:301-320`). Every partial reload re-checks the owner's authorization, the related resource's authorization and the `query` scope. `RelationManager::eager()` opts out, and a deep link to a manager tab forces the load | done |
 | T9.2 | React:<br>- tabs under the edit form, each with an embedded data table and a create/edit modal;<br>- table state lives in a namespaced query string (`posts[page]`) through a namespaced `TableQuery::parse`, which P11 table widgets reuse;<br>- managers are read-only on the View page | done |
 | T9.3 | `make:halogen-relation-manager User posts --generate` | done |
+| T9.4 | **Manager actions (RM-01, RM-05, RM-06).** A manager's `record_actions`, `header_actions` and `toolbar_actions` take the typed `Actions<M>` and `BulkActions<M>` that resources take, so `impl Action<PostsRelationManager> for Publish` works, with built-in `ViewAction` (in a modal), `DetachBulkAction`, `DissociateBulkAction` and `DeleteBulkAction`; each run is authorized by the owner's ability plus the related resource's policy and scope. The manager's modals take the action modal options (slide-over, width, steps) and "create another", and its create button says "New {label}". Demo: Publish in Staff → Posts; detaching several tags in Post → Tags; Cancel meetup in Venue → Meetups, in a slide-over. | todo |
+| T9.5 | **Pivots and pickers (RM-02, RM-03).** A typed pivot column set on `belongs_to_many` (an upstream ask first if laravel-rust has no pivot columns: verify), `AttachAction::schema(..)` over pivot columns, a pivot-aware EditAction and pivot columns in the manager's table; attach pickers with `preload`, `search_columns`, `options_scope`, `allow_duplicates` and `pick_from_table`. Demo: Staff → Beats with "lead editor" and "since"; Post → Tags searched by handle or name. | todo |
+| T9.6 | **Manager tabs (RM-04).** A lazy `badge(\|owner\| ..)`, `RelationGroup`, `visible(\|owner\| ..)` and `combine_with_form_tabs()`; a single manager renders as a section under a heading; the heading and header actions share one row, and search and Columns the next. Demo: Posts (12) and Reviews (3) on the Staff edit page; Post → Tags as a section. | todo |
 
 ## Acceptance
 
@@ -16,3 +21,8 @@
 - An owner the user can't update gets 403.
 - A related record outside the related resource's scope is invisible.
 - A manager's table is absent from the first response and loads when its tab becomes visible. A partial reload by a user who has lost access to the owner gets 403.
+
+**Acceptance of the v1 audit additions**
+- A host action in a manager is refused when the owner's ability or the related policy denies (feature test).
+- Attaching a tag with pivot data writes it in the sync's transaction, and a failure rolls both back.
+- A manager tab's badge is absent from the first response and loads with the tab.

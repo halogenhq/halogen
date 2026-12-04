@@ -1,10 +1,11 @@
 # P11: Dashboard widgets
 
-- **Status:** done
-- **Effort:** about 7 d (estimate)
+- **Status:** todo
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T11.5–T11.7, and the earlier tasks stay done.
+- **Effort:** about 7 d (estimate) (+8 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P11); `docs/research/rust-first-differentiators-2026-12-02.md` (typed aggregates, cache)
 
-- **Milestone:** M4
+- **Milestone:** M4; the v1 audit additions (T11.5–T11.7) in M6
 - **Depends on:** P34 (schema pages and the host registry), P9 (namespaced `TableQuery::parse`), P8 (`halogen::Input`), P22 (query scope)
 - **Priority:** must-v1
 - **Goal:** stat, chart and table widgets on the dashboard and on resource pages, authorized before any query runs, with aggregates typed by column so a wrong aggregate fails `cargo check`. Charts use shadcn `chart.tsx` on Recharts (D18), not Chart.js.
@@ -15,6 +16,9 @@
 | T11.2 | **Typed stats and charts.**<br>- Typed aggregates: `Trend::count(Post::query(), Post::created_at).per(Interval::Day).last(30)` and `Stat::sum(Order::total)`, bounded on the column's value type, so a `sum` of a `String` column fails to compile;<br>- date bucketing is checked on Postgres, MySQL and SQLite in CI;<br>- `StatsOverviewWidget` with labelled stats and descriptions;<br>- `ChartWidget` with the must-v1 types line, bar, area, pie and doughnut, on vendored shadcn `chart.tsx`;<br>- every chart has an accessible data-table alternative and an empty state. | `crates/halogen/src/widgets/{stats,chart,aggregate}.rs` (new), `packages/react/src/components/ui/chart.tsx` (vendored), `packages/react/src/components/widgets/{stats-overview,chart}.tsx` (new), `packages/react/package.json` (Recharts) | done |
 | T11.3 | **Table widgets and dashboard filters.**<br>- `TableWidget` reuses the resource table with a namespaced query (`orders[page]`) through P9's namespaced `TableQuery::parse`;<br>- dashboard filters are a typed `halogen::Input` struct carried in the query string and always validated (D12). | `crates/halogen/src/widgets/table.rs` (new), `crates/halogen/src/widgets/filters.rs` (new), `packages/react/src/components/widgets/{table,dashboard-filters}.tsx` (new) | done |
 | T11.4 | **Generator.** `make:halogen-widget --stats\|--chart\|--table`. | `crates/halogen/src/console/make_widget.rs` (new), `crates/halogen/src/console/stub.rs` | done |
+| T11.5 | **Placement (WID-01–WID-03).** Header and footer widgets scoped per resource page (`on(ResourcePage::Index)`, checked at boot) with `visible_from(Breakpoint)`, and charts rendered in `<WhenVisible>`; dashboards as page kinds, several per panel, each with a slug, navigation, policy and `header_actions`, and `Panel::home_url`; dashboard filters remembered (`persist_filters()`, the query string wins), `filters_in_modal()`, and relationship and `options_from` filters served by the dashboard's own option routes (the Backlog row). Demo: the Posts weekly chart on the list only; "Meetups held" on the Venue View; an "Audience" dashboard for moderators; the dashboard's Category filter beside From and To. | `crates/halogen/src/{dashboard,panel}.rs`, `crates/halogen/src/widgets/widget.rs`, `crates/halogen/src/http/handlers/{dashboard,resources}.rs`, `packages/react/src/pages/Dashboard.tsx`, `packages/react/src/components/widgets/dashboard-filters.tsx` | todo |
+| T11.6 | **Charts and aggregates (WID-04–WID-07, WID-11).** Radar, polar area, scatter and bubble charts; `stacked()`, `horizontal()`, `y_axis(NumberFormat)`, `max_height`, `collapsible` and a typed chart filter; `Interval::{Week, Hour, Minute}` with a configurable week start, checked on all three databases; `Partition::count(query, Post::category).labels(Category::name)` and typed `sum`, `avg`, `min` and `max` as one `GROUP BY`; locale bucket labels, a `curve` option (linear for counts) and the current partial bucket marked; P44's categorical palette; stat labels from the model's labels, not `type_name`. Demo: PostsPerWeek moves to `per(Interval::Week)` and drops its day-summing workaround; PostsByCategory becomes a `Partition`; posts per week stacked by section. | `crates/halogen/src/widgets/{aggregate,chart}.rs`, `crates/halogen-schema/src/components/widget.rs`, `packages/react/src/components/widgets/{chart,chart-color}.tsx`, `examples/demo/src/admin/widgets/{posts_per_week,posts_by_category}.rs` | todo |
+| T11.7 | **Stats, table widgets and states (WID-08–WID-10, WID-12).** `Stat::url(..)` typed to a resource list with a filter or tab, `icon`, `description_color`, `chart_color`, `compare_previous(range)` and `fn heading(context)`; table widgets with `with_actions()`, `columns([..])`, `query(\|q, ctx\| ..)` inside the resource's scope, `without_pagination()`, `limit(n)` and a heading; `empty_state(..)` with a typed action and `placeholder_height`; the installer writes a dashboard, and `make:halogen-widget` registers the widget in it and scaffolds `Stat::count` or `Trend::count` for a model. Demo: Pending comments links to the Pending tab; Approve inside the dashboard's Pending comments; "+12% vs the previous 30 days" on subscribers. | `crates/halogen/src/widgets/{stats,table}.rs`, `crates/halogen/src/console/{make_widget,install}.rs`, `packages/react/src/components/widgets/{stats-overview,table}.tsx` | todo |
 
 **Acceptance**
 - A widget the user can't view is not computed: its prop is absent and its query never runs, including on a forced partial reload (feature test).
@@ -25,3 +29,9 @@
 - An invalid dashboard filter value is rejected, not passed to the query (feature test).
 - The demo dashboard shows a stats overview, a line chart and a table widget over the demo's posts and comments, and axe reports no violations on it. P43 then moves the demo's widgets to the places its coverage map names.
 - Each `make:halogen-widget` variant generates code that compiles.
+
+**Acceptance of the v1 audit additions**
+- The posts list's chart is absent from a post's edit props, and its chunk isn't loaded there (feature test, E2E).
+- A weekly trend returns the same buckets on Postgres, MySQL and SQLite.
+- PostsByCategory runs one query (query listener).
+- Approving from the dashboard widget is authorized as the row action is.

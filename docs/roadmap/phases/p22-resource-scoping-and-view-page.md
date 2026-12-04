@@ -1,10 +1,11 @@
 # P22: Resource scoping, View page and write lifecycle
 
-- **Status:** done
-- **Effort:** 11.5 d
+- **Status:** todo
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T22.6–T22.7, and the earlier tasks stay done.
+- **Effort:** 11.5 d (+4 d for the v1 audit additions)
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T22.4, T22.5)
 
-- **Milestone:** M3
+- **Milestone:** M3; the v1 audit additions (T22.6–T22.7) in M6
 - **Depends on:** R1, R2, R4 (T22.4's merge dialog uses the R4.1 form store)
 - **Priority:** must-v1. T22.4 and T22.5 are freeze-critical: they fix wire keys and the event contract before P18.
 - **Goal:** the resource boundary Filament calls `getEloquentQuery` (`F5/docs/03-resources/01-overview.md:537-548, 666`), a read-only record page behind a `view` policy, transactional writes with hooks, stale-write protection and typed write events (D24, D25).
@@ -16,6 +17,8 @@
 | T22.3 | **Table defaults.**<br>- `Table::default_sort(Post::created_at, SortDirection::Desc)`, echoed in `query` so the header shows the arrow (`F5/packages/tables/docs/02-columns/01-overview.md:255-292`).<br>- Record URLs: rows are an Inertia `<Link>` to edit (or view) when allowed, with `Table::record_url(\|post\| ..)` (relative or http(s) only) and `without_record_url()`.<br>- Row links prefetch with the cache tags `halogen:{slug}` and `halogen:{slug}:{key}` (R2.3), with `prefetch="click"` when `per_page > 50`. Handlers skip side effects when `request.prefetch()` is set (`REG/laravel-rust-http-0.1.4/src/http/request.rs:596`).<br>- Typed URL helpers `PostResource::url(ResourcePage::Edit(&key))`.<br>- "Create & create another" (`_another=1`), opted out with `without_create_another()`. | `crates/halogen/src/table/mod.rs`, `crates/halogen/src/resource_url.rs` (new), `packages/react/src/components/{data-table,resource-form}.tsx` | done |
 | T22.4 | **Stale-write protection (D24).** Edits carry a version token, and `update` rejects a stale save with a per-field merge instead of silently keeping the last write. See the notes below. Runs after T22.1, because it needs the transaction. | `crates/halogen-macros/src/{resource,args}.rs`, `crates/halogen/src/http/handlers/resources.rs`, `crates/halogen-schema/src/components/conflict.rs` (new), `packages/react/src/components/{resource-form,conflict-dialog}.tsx` (dialog new) | done |
 | T22.5 | **Write events and the actor (D25).** Typed events dispatched inside the write transaction, and the actor in the request context. See the notes below. Runs after T22.1, because it needs the transaction. | `crates/halogen/src/events.rs` (new), `crates/halogen/src/lib.rs`, `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/http/middleware/authenticate.rs`, `crates/halogen/src/testing/events.rs` (new) | done |
+| T22.6 | **Form data and delete hooks (RES-13).** Typed `mutate_before_fill`, `mutate_before_create(data: &mut FormData<M>, user)` and `mutate_before_save`, with typed get and set, run after validation and before the typed setters; `Hidden::fill_on_create(col, \|user\| ..)`, which the server sets and never reads from input; `before_delete` and `after_delete`, bulk deletes included. Demo: a post's author is set to the creating writer with no field, replacing the visible select and the string rule (`src/admin/resources/posts.rs:95-99,296-300`). | `crates/halogen-macros/src/{lib,resource}.rs`, `crates/halogen/src/form/fields/hidden.rs` | todo |
+| T22.7 | **Create, redirect and save details (RES-14–RES-16, NTF-07).** `?fill[post_id]=12` on the create page, limited to writable fields the user sees and validated as a default, with a typed `create_url_with(..)`; `Panel::resource_create_page_redirect(..)` and `resource_edit_page_redirect(..)`, and a per-resource hook returning a typed page; `Section::footer_actions([SaveSectionAction])` saving that section alone under the same policy and version check; default toasts that name the model and the record with a View link, replaced by `created_notification` and `saved_notification(record) -> Option<Notification>`. Demo: "Add comment" on the Post View opens the comment form with the post chosen; Subscribers return to the list after a create; the Staff "Security" section saves alone. | `crates/halogen/src/http/handlers/resources.rs`, `crates/halogen/src/{panel,resource_url}.rs`, `crates/halogen/src/form/layouts/section.rs`, `crates/halogen/resources/lang/en.json` | todo |
 
 **T22.1 notes**
 - **Finding: hooks and events inside `db::transaction`** (verified on laravel-rust 0.1.2, which the lock resolves):
@@ -86,3 +89,7 @@
 - **Hash fallback:** a model without `updated_at` uses the projection hash (unit test).
 - **Rollback:** a demo `at_dispatch` listener writes an audit row, and a failing `after_save` rolls back both the write and the row.
 - **Masking and context:** a password change is masked in `changes`. A job dispatched from `after_save` sees `halogen.actor` in its context.
+
+**Acceptance of the v1 audit additions**
+- A post created by a writer has that writer as author with no author field in the form, and a forged `user_id` is ignored (feature test).
+- A `fill` key for a field the user can't see or write is ignored (feature test).

@@ -4,9 +4,9 @@
 - **Effort:** about 5 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P12); `F6/docs/03-resources/10-global-search.md`; `F6/packages/panels/src/Resources/Resource/Concerns/HasGlobalSearch.php`; `F6/packages/panels/src/GlobalSearch/Providers/DefaultGlobalSearchProvider.php`
 
-- **Milestone:** 1.x
+- **Milestone:** M6
 - **Depends on:** P22 (query scope), P24 (search terms), P8 (`UrlAction`), P42 (command palette, `KeyBinding`). P40's search modes apply when present.
-- **Priority:** should-v1
+- **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 - **Goal:** one search box that finds records across the panel's resources from any page, inside P42's command palette. A result is a record that the resource's `query` scope returns and its policy lets the user `view` or `update`, so the search shows nothing the list and the record pages wouldn't. Searchable columns are typed, so a misspelled column fails `cargo check`.
 
 | Task | Scope | Owns | Status |
@@ -38,4 +38,8 @@
 - **Actions are URLs.** Filament's result actions open a URL or dispatch a Livewire event (`10-global-search.md:90-132`); an SPA has no Livewire event, and running a typed action (D26) from a result would need its modal outside its page, which is later work.
 - **No sidebar position.** Filament's `GlobalSearchPosition::Sidebar` moves an inline field; Halogen's search lives in the palette dialog, opened from the header trigger or the key binding.
 - **Tenancy comes free.** P16's tenant scope is part of each resource's scope, so a tenant panel's search never crosses tenants; P16's isolation suite covers the endpoint.
-- **Shared wiring.** `panel.rs`, `routes.rs`, `handle_inertia_requests.rs`, `en.json` and `crates/halogen-macros/src/resource.rs` are also touched by P15, P37 and P41 in the same row; the README's scheduling notes give each to one lane.
+- **Shared wiring.** `panel.rs`, `routes.rs`, `handle_inertia_requests.rs`, `en.json` and `crates/halogen-macros/src/resource.rs` are also touched by P15, P18 and P38 in wave P; the README's scheduling notes give each to one lane.
+
+**v1 audit notes**
+- **The top bar (UX-08):** a search field in the top bar opens P42's palette, so search is visible, not only a shortcut.
+- **Scale (PF-26):** each resource reuses P40's search modes, is capped at N results with no count, and resources run concurrently under a total time budget; the palette debounces. T38.2's bench includes global search at 1M rows.

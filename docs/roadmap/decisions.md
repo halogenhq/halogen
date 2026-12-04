@@ -177,7 +177,7 @@ A first public impression is set by completeness.
 
 ### D16: Must-v1 set
 
-The must-v1 phases listed in `docs/roadmap/README.md` gate publishing. should-v1 work ships in 1.x minors, and "later" items go to the backlog. The parity research (`docs/research/filament-parity-2026-12-02.md`) defines the set, and the Rust-first research (`docs/research/rust-first-differentiators-2026-12-02.md`) amends it.
+Every phase listed in `docs/roadmap/README.md` gates publishing. On 2026-12-04 the maintainer decided that v1 ships complete and production ready rather than as a minimum: the former should-v1 phases (P12, P15, P16, P20, P26, P37–P42) moved into v1, and the set covers full Filament 6.x parity (5.x where 6.x changed), what Nova, React-Admin and Refine do better, a design system of Halogen's own, and Postgres, MySQL and SQLite as production targets. No hacks, workarounds or quick wins, and nothing slips to a later release. The Backlog holds only gaps that no phase owns. The parity research (`docs/research/filament-parity-2026-12-02.md`) defined the first set, the Rust-first research (`docs/research/rust-first-differentiators-2026-12-02.md`) amended it, and the v1 audit (`docs/research/v1-audit-2026-12-04.md`) completes it.
 
 ### D34: Open-core boundary
 
@@ -241,7 +241,7 @@ Accessible names and alternatives are required where they are declared, not left
 
 ### D17: Localization
 
-Halogen owns a message-key contract: an embedded `en` catalog, host overrides, and a locale resolved per request. Other locales and RTL come in 1.x. laravel-rust has no translation module; one is requested upstream as U7.
+Halogen owns a message-key contract: an embedded `en` catalog, host overrides, and a locale resolved per request. Halogen ships English only (the maintainer's decision of 2026-12-04): it bundles no other catalog and no RTL support. Hosts translate Halogen's messages through overrides and their own labels through catalogs of their own (P35 T35.4). laravel-rust has no translation module; one is requested upstream as U7.
 
 ### D19: Soft deletes
 
