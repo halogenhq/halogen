@@ -768,6 +768,120 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         Some(name) => quote!(::core::option::Option::Some(Self::#name(::halogen::export::ExportAction::new()))),
         None => quote!(::core::option::Option::None),
     };
+    // A notification of a queue batch's callback, sent to a user who receives the panel's database
+    // notifications. The panel's export and import ask for them before they dispatch the batch, so a
+    // user who doesn't receive them never gets here.
+    let notify = quote! {
+        struct Notifies<'a, T>(&'a T);
+
+        trait Sends {
+            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()>;
+        }
+
+        impl<T: ::laravel::notification::Receives<::halogen::Database> + Sync> Sends for Notifies<'_, T> {
+            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()> {
+                notification.send_to_database(self.0).await
+            }
+        }
+
+        trait CannotSend {
+            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()>;
+        }
+
+        impl<T> CannotSend for &Notifies<'_, T> {
+            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()> {
+                let _ = notification;
+                ::core::result::Result::Err(::laravel::Error::msg(
+                    "the panel's user doesn't receive database notifications: add `#[halogen::database_notification]`",
+                ))
+            }
+        }
+    };
+    let notify = export.is_some().then_some(notify);
+    let export_chunk = format_ident!("{resource}ExportChunk");
+    let export_finished = format_ident!("{resource}ExportFinished");
+    let export_items = export.as_ref().map(|_| {
+        quote! {
+            /// A job of a queued export, which writes the rows of one chunk of the records.
+            #[derive(::laravel::queue::Queueable)]
+            struct #export_chunk {
+                user: #user,
+                export: ::halogen::export::QueuedExport,
+                chunk: u64,
+            }
+
+            #[::laravel::queue::job]
+            impl #export_chunk {
+                async fn handle(self) -> ::laravel::Result<()> {
+                    #resource::new().export_chunk(&self.user, &self.export, self.chunk).await
+                }
+            }
+
+            /// The callback of a queued export's batch, which writes the file and notifies the user who
+            /// asked for it.
+            #[derive(::laravel::queue::Queueable)]
+            struct #export_finished {
+                user: #user,
+                export: ::halogen::export::QueuedExport,
+            }
+
+            #[::laravel::queue::callback]
+            impl #export_finished {
+                async fn then(self) -> ::laravel::Result<()> {
+                    let notification = self.export.finish::<#user>().await?;
+                    (&Notifies(&self.user)).send(notification).await
+                }
+
+                async fn catch(self, error: &::laravel::Error) -> ::laravel::Result<()> {
+                    let _ = error;
+                    let notification = self.export.fail::<#user>().await?;
+                    (&Notifies(&self.user)).send(notification).await
+                }
+            }
+
+            impl #resource {
+                /// Writes the rows of the queued export's job `chunk`, once the panel's access rule
+                /// and the policy's `view_any` still let `user` in, with the columns they see.
+                async fn export_chunk(
+                    &self,
+                    user: &#user,
+                    export: &::halogen::export::QueuedExport,
+                    chunk: u64,
+                ) -> ::laravel::Result<()> {
+                    export.authorize(user).await?;
+                    let ::core::option::Option::Some(action) = &self.export else {
+                        return ::core::result::Result::Err(::laravel::abort(404));
+                    };
+                    let scope = self.current_scope();
+                    #authorize_view_any
+                    let table = self.table.visible_to(user).await?;
+                    let sheet = action.sheet(&table);
+                    let shown = sheet.names();
+                    let (offset, limit) = export.records_of(chunk);
+                    let models = match limit {
+                        0 => ::std::vec::Vec::new(),
+                        limit => {
+                            let matching = filtered(&table, export.query(), user, scope);
+                            eager(sorted(matching, &table, export.query()), &shown)
+                                .offset(offset)
+                                .limit(limit)
+                                .get()
+                                .await?
+                        }
+                    };
+                    export
+                        .write_chunk(chunk, &sheet, &models, |model: &ResourceModel| {
+                            let mut record = to_json(model)?;
+                            if let Value::Object(attributes) = &mut record {
+                                attributes.extend(relation_values(model, &shown)?);
+                            }
+                            ::core::result::Result::Ok(record)
+                        })
+                        .await
+                }
+            }
+        }
+    });
     let export_method = export.as_ref().map(|_| {
         quote! {
             fn export<'a>(
@@ -789,7 +903,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     // Pages rather than a cursor, which reads no relation and holds its connection
                     // until it ends, so that the relation columns load with each page.
                     let pages = eager(sorted(matching, &table, &query), &shown).chunk(::halogen::export::CHUNK_SIZE);
-                    let export = action.prepare(sheet, rows, pages, move |model: &ResourceModel| {
+                    let export = action.prepare(sheet, rows, query, pages, move |model: &ResourceModel| {
                         let mut record = to_json(model)?;
                         if let Value::Object(attributes) = &mut record {
                             attributes.extend(relation_values(model, &shown)?);
@@ -797,6 +911,32 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         ::core::result::Result::Ok(record)
                     });
                     ::core::result::Result::Ok(::core::option::Option::Some(export))
+                })
+            }
+
+            fn queue_export<'a>(
+                &'a self,
+                user: &'a #user,
+                export: ::halogen::export::QueuedExport,
+            ) -> ::halogen::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let jobs: ::std::vec::Vec<#export_chunk> = (0..export.chunks())
+                        .map(|chunk| #export_chunk {
+                            user: ::core::clone::Clone::clone(user),
+                            export: ::core::clone::Clone::clone(&export),
+                            chunk,
+                        })
+                        .collect();
+                    let finished = || #export_finished {
+                        user: ::core::clone::Clone::clone(user),
+                        export: ::core::clone::Clone::clone(&export),
+                    };
+                    ::laravel::queue::batch(jobs)
+                        .name(export.batch_name())
+                        .then(finished())
+                        .catch(finished())
+                        .await?;
+                    ::core::result::Result::Ok(())
                 })
             }
         }
@@ -945,6 +1085,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             #mode_items
 
             #row_impls
+
+            #notify
+
+            #export_items
 
             /// The schema of the resource's pages, with every field, column and action.
             fn resource_schema(resource: &#resource) -> ::halogen::schema::Resource {

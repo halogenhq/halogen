@@ -86,6 +86,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route.get("/{resource}", resources::index::<U>);
                 route.get("/{resource}/create", resources::create::<U>);
                 route.get("/{resource}/export", exports::show::<U>);
+                route.get("/{resource}/exports/{file}", exports::files::show::<U>);
                 route
                     .post("/{resource}", resources::store::<U>)
                     .middleware(HandlePrecognitiveRequests);

@@ -37,6 +37,7 @@
 //! }
 //! ```
 
+mod batches;
 mod database_notifications;
 mod events;
 mod form_data;
@@ -46,6 +47,7 @@ mod panel;
 use laravel::Application;
 use laravel::testing::{TestRequest, TestResponse};
 
+pub use self::batches::BatchAssertions;
 pub use self::database_notifications::DatabaseNotificationAssertions;
 pub use self::events::assert_write_event;
 pub use self::form_data::{FormData, IntoInput};
@@ -56,8 +58,8 @@ pub use self::panel::{TestPanel, TestRelationManager};
 /// their Halogen methods, the forms' typed input and the assertion of write events.
 pub mod prelude {
     pub use super::{
-        AssertableHalogenPage, AssertsHalogenPages, DatabaseNotificationAssertions, FormData, InteractsWithHalogen,
-        SubmitsHalogenForms, TestPanel, TestRelationManager, assert_write_event,
+        AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, DatabaseNotificationAssertions, FormData,
+        InteractsWithHalogen, SubmitsHalogenForms, TestPanel, TestRelationManager, assert_write_event,
     };
 }
 

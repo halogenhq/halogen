@@ -9,12 +9,12 @@ use std::sync::Arc;
 use laravel::auth::{Ability, Access};
 use laravel::str::Str;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, BulkOutcome};
-use crate::export::Export;
+use crate::export::{Export, QueuedExport};
 use crate::form::{Field, FieldAccess};
 use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
@@ -166,6 +166,14 @@ pub trait Resource<U>: Send + Sync {
     fn export<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Option<Export>> {
         let _ = (user, query);
         Box::pin(async { Ok(None) })
+    }
+
+    /// Dispatches `export` as a queue batch: one job for each [`CHUNK_SIZE`](crate::export::CHUNK_SIZE)
+    /// records, which checks the panel's access rule and `view_any` again, then a callback that
+    /// writes the file and notifies `user`. A `404` for a resource without `export`.
+    fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()> {
+        let _ = (user, export);
+        Box::pin(async { Err(laravel::abort(404)) })
     }
 
     /// The record of the View page, which shows the infolist, or else the form read-only.
@@ -703,7 +711,7 @@ pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
 
 /// A table's search, sort, filters, tab and page, read from a query string such as
 /// `?search=ann&sort=-name&filter[verified]=1&filter[status][]=draft&filter[status][]=review&tab=mine&page=2`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableQuery {
     /// The search, `?search=..`.

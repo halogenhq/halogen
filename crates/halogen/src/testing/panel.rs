@@ -103,6 +103,13 @@ impl<'a, U> TestPanel<'a, U> {
         self.app.get(self.create_url::<R>())
     }
 
+    /// Exports the list, as its search, filters, tab and sort select it: a file the response
+    /// downloads, or a queued export.
+    #[track_caller]
+    pub fn export<R: Resource<U> + Default>(&self) -> TestRequest {
+        self.app.get(self.url::<R>("/export"))
+    }
+
     /// Creates a record from the form's `input`, as JSON.
     #[track_caller]
     pub fn store<R>(&self, input: FormData<R::Model>) -> TestRequest
