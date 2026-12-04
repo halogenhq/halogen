@@ -1,7 +1,7 @@
 //! The panel's shell (P23): the theme that the first page paints, the toast of an expired page, the
 //! user menu, the panel's middleware and its Content Security Policy.
 
-use app::admin::resources::CategoryResource;
+use app::admin::resources::{CategoryResource, PostResource};
 use app::models::{Category, Role, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
@@ -9,7 +9,7 @@ use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
-use crate::support::staff;
+use crate::support::{draft, staff};
 
 /// The `class` of the page's `<html>` element.
 fn html_class(response: &TestResponse) -> String {
@@ -211,5 +211,59 @@ async fn every_page_runs_only_the_scripts_that_carry_its_nonce(app: Application)
     let missing = app.get("/admin/missing").acting_as(&editor).await;
     missing.assert_not_found();
     script_nonce(&missing);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_members_error_page_keeps_the_shell_and_a_guests_offers_the_login(app: Application) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let author = staff(Role::Author).await?;
+    let post = draft(&author, "Not for viewers").await?;
+
+    // A viewer reads posts but edits none: the edit page is the policy's 403, which the panel's layout
+    // shows with the sidebar that the member's navigation fills.
+    let denied = app.halogen().edit::<PostResource>(post.id).acting_as(&viewer).await;
+    denied.assert_forbidden();
+    denied
+        .assert_halogen()
+        .component("Halogen/Error")
+        .equals("error.status", 403)
+        .has("panel.navigation.0.items")
+        .missing("panel.loginUrl");
+
+    // A record key that doesn't exist is the same page's 404.
+    let missing = app.halogen().edit::<PostResource>(424_242).acting_as(&viewer).await;
+    missing.assert_not_found();
+    missing
+        .assert_halogen()
+        .component("Halogen/Error")
+        .equals("error.status", 404)
+        .has("panel.navigation.0.items");
+
+    // A guest has no navigation, and their pages carry where to log in.
+    app.get("/admin/login")
+        .await
+        .assert_halogen()
+        .equals("panel.navigation", json!([]))
+        .has("panel.loginUrl");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_panel_words_the_toast_of_a_body_too_large(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    app.get("/admin")
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals(
+            "panel.errorNotifications.413",
+            json!({
+                "title": "Too large to save",
+                "body": "Images must be under 16 MB: export a smaller one and try again.",
+            }),
+        )
+        .missing("panel.withoutErrorNotifications")
+        .missing("panel.withoutBreadcrumbs");
     Ok(())
 }

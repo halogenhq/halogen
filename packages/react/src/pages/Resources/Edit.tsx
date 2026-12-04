@@ -3,7 +3,7 @@ import { RelationManagers } from '@/components/relation-managers/relation-manage
 import { ResourceForm } from '@/components/resource-form';
 import { Widgets } from '@/components/widgets/widget';
 import { translator } from '@/lib/i18n';
-import { recordTitle } from '@/lib/record';
+import { recordTitle, recordUrl } from '@/lib/record';
 import type {
     ActionItem,
     FileUrls,
@@ -28,6 +28,8 @@ type Props = {
     /** The header's actions, the built-in Delete, and what each is on the record. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;
+    /** Whether the user may open the record's View page, which its breadcrumb then links to. */
+    canView: boolean;
     /** The tabs of the record's relation managers, under the form. */
     relationManagers: RelationManagerTab[];
     /** The widgets above and below the form, which read the record's key. */
@@ -64,14 +66,15 @@ export default function Edit({
 }
 
 Edit.layout = (props: Props & SharedData): LayoutProps => {
-    const { resource, record, panel, headerActions, actionStates } = props;
+    const { resource, record, panel, headerActions, actionStates, canView } = props;
     const t = translator(props);
     const name = recordTitle(resource, record);
+    const list = `${panel.path}/${resource.slug}`;
     return {
         title: t('resources.pages.edit.title', { title: name }),
         breadcrumbs: [
-            { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
-            { title: name },
+            { title: resource.navigationLabel, href: list },
+            { title: name, href: canView ? recordUrl(list, resource, record) : undefined },
             { title: t('resources.pages.edit.breadcrumb') },
         ],
         actions: <HeaderActions resource={resource} record={record} actions={headerActions} states={actionStates} />,

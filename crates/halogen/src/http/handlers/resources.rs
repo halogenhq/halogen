@@ -233,6 +233,7 @@ async fn record_page<U: PanelUser>(
         .with("entryUrls", entry_urls)
         .with("headerActions", header_actions)
         .with("actionStates", action_states)
+        .with("canView", can_view)
         .with("relationManagers", tabs);
     Ok(inertia::render(
         component,
@@ -394,8 +395,10 @@ fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) ->
 /// fails goes back to the previous page with an error toast rather than replacing it with an error
 /// page, so that its form keeps what the user typed: a write that the policy denies, or that a
 /// resource hook halts with a client error such as `laravel::abort_with(409, "..")`, with the error's
-/// message; a missing record, or a server error, which is reported, with the panel's own. Invalid
-/// input stays a `422` with the fields' errors.
+/// message; a missing record, or a server error, which is reported, with the panel's own. A status
+/// that the panel words with [`error_notification`](Panel::error_notification) takes its wording,
+/// and a panel [`without_error_notifications`](Panel::without_error_notifications) renders the
+/// error page. Invalid input stays a `422` with the fields' errors.
 pub(super) fn respond<U: PanelUser, T>(
     panel: &Panel<U>,
     result: laravel::Result<T>,
@@ -410,14 +413,17 @@ pub(super) fn respond<U: PanelUser, T>(
         Err(error) if error.status() == StatusCode::UNPROCESSABLE_ENTITY => return Err(error),
         Err(error) => error,
     };
-    let message = match error.status() {
+    let status = error.status();
+    let Some(toast) = panel.error_notifications.toast(status, || match status {
         StatusCode::NOT_FOUND => panel.trans("resources.missing", &[]),
-        status if status.is_server_error() => {
-            laravel::report(error);
-            panel.trans("resources.failed", &[])
-        }
+        status if status.is_server_error() => panel.trans("resources.failed", &[]),
         _ => error.to_string(),
+    }) else {
+        return Err(error);
     };
-    Notification::new(message).status(Status::Danger).send()?;
+    if status.is_server_error() {
+        laravel::report(error);
+    }
+    toast.send()?;
     Ok(Redirect::back().into_response())
 }

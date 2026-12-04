@@ -1,5 +1,5 @@
 //! The panel's sidebar, with its groups, the resources' and pages' items and the panel's own, and the
-//! resources' badges, and the user menu's items.
+//! resources' badges, the user menu's items, and the breadcrumbs.
 
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -10,6 +10,20 @@ use crate::http::PanelUser;
 use crate::resource::BoxAbility;
 use crate::schema::{self, Color, Icon};
 use crate::{Panel, Resource};
+
+/// How the panel's shell shows around its pages, besides its branding.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Shell {
+    pub(crate) without_breadcrumbs: bool,
+}
+
+impl<U: PanelUser> Panel<U> {
+    /// Leaves out the breadcrumbs above the pages' headings, as Filament's `breadcrumbs(false)` does.
+    pub fn without_breadcrumbs(mut self) -> Self {
+        self.shell.without_breadcrumbs = true;
+        self
+    }
+}
 
 /// A group of the sidebar, which a resource joins with `#[halogen::resource(navigation_group = "Shop")]`
 /// and a [`NavigationItem`] with [`group`](NavigationItem::group). The groups that

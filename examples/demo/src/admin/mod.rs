@@ -9,6 +9,7 @@ pub mod resources;
 pub mod widgets;
 
 use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ThemeColor};
+use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
 use crate::models::{DatabaseNotification, User};
@@ -56,6 +57,12 @@ pub fn panel() -> Panel<User> {
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
         .user_avatar(User::avatar_url)
         .unsaved_changes_alerts()
+        // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.
+        .error_notification(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Too large to save",
+            "Images must be under 16 MB: export a smaller one and try again.",
+        )
         .database_notifications::<DatabaseNotification>()
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.

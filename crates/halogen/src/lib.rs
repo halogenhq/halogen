@@ -14,6 +14,7 @@ pub mod custom;
 mod dashboard;
 mod database_notifications;
 pub mod entries;
+mod errors;
 pub mod events;
 pub mod export;
 pub mod form;

@@ -56,6 +56,7 @@ fn generate() -> String {
     declare!(
         Panel,
         DatabaseNotifications,
+        ErrorNotification,
         NavigationGroup,
         NavigationItem,
         NavigationBadge,

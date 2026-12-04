@@ -47,7 +47,7 @@ export default function AppLayout({
             </a>
             <AppSidebar />
             <SidebarInset>
-                <AppSidebarHeader breadcrumbs={breadcrumbs.length ? breadcrumbs : [{ title }]} />
+                <AppSidebarHeader title={title} breadcrumbs={breadcrumbs.length ? breadcrumbs : [{ title }]} />
                 <div className="flex flex-1 flex-col gap-6 p-6">
                     <RenderHook hook="contentBefore" />
                     <div className="flex items-center justify-between gap-4">

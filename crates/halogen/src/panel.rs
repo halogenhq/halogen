@@ -19,10 +19,11 @@ use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
+use crate::errors::ErrorNotifications;
 use crate::http::handlers::password_resets;
 use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
-use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
+use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, Registered};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin};
 use crate::resource::{BoxAbility, Resource};
@@ -59,6 +60,8 @@ pub struct Panel<U> {
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
+    pub(crate) shell: Shell,
+    pub(crate) error_notifications: ErrorNotifications,
     /// The store of the users' notifications, which [`database_notifications`](Self::database_notifications) chose.
     pub(crate) database_notifications: Option<Arc<dyn UserNotifications<U>>>,
     pub(crate) database_notifications_polling_interval: Option<Duration>,
@@ -118,6 +121,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             user_name: None,
             user_avatar: None,
             unsaved_changes_alerts: false,
+            shell: Shell::default(),
+            error_notifications: ErrorNotifications::default(),
             database_notifications: None,
             database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
             middleware: MiddlewareGroup::new(),
@@ -696,6 +701,8 @@ impl<U> Clone for Panel<U> {
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),
             unsaved_changes_alerts: self.unsaved_changes_alerts,
+            shell: self.shell.clone(),
+            error_notifications: self.error_notifications.clone(),
             database_notifications: self.database_notifications.clone(),
             database_notifications_polling_interval: self.database_notifications_polling_interval,
             middleware: self.middleware.clone(),

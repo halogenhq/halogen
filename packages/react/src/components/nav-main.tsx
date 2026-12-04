@@ -20,7 +20,7 @@ import type { NavigationBadge, NavigationGroup, NavigationItem } from '@/types';
 type NavLink = { url: string; label: string; icon: ReactNode; active: boolean; badge?: NavigationBadge };
 
 /** Whether `url` matches an item's `activePattern`, in which `*` matches any run of characters. */
-function matches(pattern: string, url: string): boolean {
+export function matches(pattern: string, url: string): boolean {
     const source = pattern
         .split('*')
         .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))

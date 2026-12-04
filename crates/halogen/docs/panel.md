@@ -24,6 +24,7 @@ A panel is a Laravel for Rust service provider that mounts its pages, its login 
 ```rust
 # use app::*;
 use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ThemeColor};
+use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
 use crate::admin::{dashboard, pages, plugins, profile, resources};
@@ -67,6 +68,11 @@ pub fn panel() -> Panel<User> {
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
         .user_avatar(User::avatar_url)
         .unsaved_changes_alerts()
+        .error_notification(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Too large to save",
+            "Images must be under 16 MB: export a smaller one and try again.",
+        )
         .database_notifications::<DatabaseNotification>()
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
@@ -130,6 +136,14 @@ The panel has its own login page at `{panel}/login`, which logs a user in when t
 - `content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))` adds sources to the panel's strict Content Security Policy (see [Security](security.md#content-security-policy)).
 - `without_history_encryption()` keeps the pages unencrypted in the browser's history, for a panel served over plain HTTP (see [Security](security.md#history-encryption)).
 - `path("/backoffice")` mounts the panel somewhere other than `/admin`.
+
+## Errors and breadcrumbs
+
+A page that fails, such as a record that doesn't exist (`404`) or an edit page that the policy denies (`403`), renders inside the panel's layout for its members, with the sidebar, breadcrumbs to the sidebar's item that the URL belongs to, a message for the status (a `403` shows the policy's), and links back and to the dashboard. Anyone else gets a page of its own, which offers a guest the login.
+
+A failed save stays on its form with a toast rather than an error page, and so does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog: a method the route doesn't take (`405`), a body over the limit (`413`) or a timeout (`503`). `error_notification(StatusCode::PAYLOAD_TOO_LARGE, "Too large to save", "..")` words the toast of a status, as The Forge tells its writers how large an image may be, and `without_error_notifications()` turns the toasts off: a failed save then renders the error page, an expired page the framework's `419`, and a refused request Inertia's dialog.
+
+Each page shows breadcrumbs above its heading, as a list whose last crumb is the current page. An edit page's record crumb leads to the record's View page when the user may view it, and a lone crumb that only repeats the heading is left out. `without_breadcrumbs()` leaves them all out.
 
 ## The dashboard
 
@@ -390,6 +404,7 @@ A notification stored inside a write's transaction is stored only when the write
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |
 | `without_login`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
 | `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption` | [Requests and writes](#requests-and-writes). |
+| `error_notification`, `without_error_notifications`, `without_breadcrumbs` | [Errors and breadcrumbs](#errors-and-breadcrumbs). |
 | `dashboard` | The [dashboard](#the-dashboard). |
 | `resource` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |

@@ -65,7 +65,25 @@ renderHooks?: Array<RenderHookComponent>,
  * `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
  * scroll prop `databaseNotifications`.
  */
-databaseNotifications?: DatabaseNotifications | null, };
+databaseNotifications?: DatabaseNotifications | null,
+/**
+ * Where a guest logs in, which the error page links to. Only a guest receives it.
+ */
+loginUrl?: string | null,
+/**
+ * Whether the pages leave out their breadcrumbs.
+ */
+withoutBreadcrumbs?: boolean,
+/**
+ * The panel's own wording of the toast of a request that failed outside a page, by status, such
+ * as a save that the server refused with a `413` before the panel saw it. The renderer words the
+ * statuses this leaves out.
+ */
+errorNotifications?: { [key in number]: ErrorNotification },
+/**
+ * Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.
+ */
+withoutErrorNotifications?: boolean, };
 
 /**
  * How the panel shows the users' notifications.
@@ -75,6 +93,19 @@ export type DatabaseNotifications = {
  * How often the bell reloads the unread count, in milliseconds, or never without one.
  */
 pollingInterval?: number | null, };
+
+/**
+ * The wording of the toast of a failed request.
+ */
+export type ErrorNotification = {
+/**
+ * The toast's heading.
+ */
+title: string,
+/**
+ * The text under the heading.
+ */
+body?: string | null, };
 
 /**
  * A group of the panel's sidebar. The items without a group form one group without a label.

@@ -1,34 +1,53 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Fragment } from 'react';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
+import {
+    Breadcrumb,
+    BreadcrumbItem,
+    BreadcrumbLink,
+    BreadcrumbList,
+    BreadcrumbPage,
+    BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { useTranslator } from '@/lib/i18n';
-import type { BreadcrumbItem } from '@/types';
+import type { BreadcrumbItem as Crumb } from '@/types';
 
-export function AppSidebarHeader({ breadcrumbs }: { breadcrumbs: BreadcrumbItem[] }) {
-    const t = useTranslator();
+/**
+ * The bar above a page: the sidebar's toggle, the page's breadcrumbs and the bell. The last crumb is the current page.
+ * A lone crumb that only repeats the page's heading is left out, as are all of them in a panel without breadcrumbs.
+ */
+export function AppSidebarHeader({ title, breadcrumbs }: { title: string; breadcrumbs: Crumb[] }) {
+    const { panel } = usePage().props;
+    const crumbs =
+        panel.withoutBreadcrumbs || (breadcrumbs.length === 1 && breadcrumbs[0].title === title) ? [] : breadcrumbs;
+
     return (
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 data-vertical:h-4" />
-            <nav
-                aria-label={t('layout.breadcrumbs')}
-                className="flex items-center gap-1.5 text-sm text-muted-foreground"
-            >
-                {breadcrumbs.map((item, index) => (
-                    <Fragment key={index}>
-                        {index > 0 && <span>/</span>}
-                        {item.href ? (
-                            <Link href={item.href} className="hover:text-foreground">
-                                {item.title}
-                            </Link>
-                        ) : (
-                            <span className="text-foreground">{item.title}</span>
-                        )}
-                    </Fragment>
-                ))}
-            </nav>
+            {crumbs.length > 0 && (
+                <Breadcrumb>
+                    <BreadcrumbList>
+                        {crumbs.map((crumb, index) => (
+                            <Fragment key={index}>
+                                {index > 0 && <BreadcrumbSeparator />}
+                                <BreadcrumbItem>
+                                    {index === crumbs.length - 1 ? (
+                                        <BreadcrumbPage>{crumb.title}</BreadcrumbPage>
+                                    ) : crumb.href ? (
+                                        <BreadcrumbLink render={<Link href={crumb.href} />}>
+                                            {crumb.title}
+                                        </BreadcrumbLink>
+                                    ) : (
+                                        <span>{crumb.title}</span>
+                                    )}
+                                </BreadcrumbItem>
+                            </Fragment>
+                        ))}
+                    </BreadcrumbList>
+                </Breadcrumb>
+            )}
             <div className="ml-auto">
                 <DatabaseNotificationsTrigger />
             </div>

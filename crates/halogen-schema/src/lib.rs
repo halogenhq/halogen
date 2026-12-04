@@ -24,6 +24,8 @@
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
 use serde_json::{Map, Value};
 
 #[cfg(test)]
@@ -124,6 +126,32 @@ pub struct Panel {
     /// scroll prop `databaseNotifications`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database_notifications: Option<DatabaseNotifications>,
+    /// Where a guest logs in, which the error page links to. Only a guest receives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_url: Option<String>,
+    /// Whether the pages leave out their breadcrumbs.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_breadcrumbs: bool,
+    /// The panel's own wording of the toast of a request that failed outside a page, by status, such
+    /// as a save that the server refused with a `413` before the panel saw it. The renderer words the
+    /// statuses this leaves out.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub error_notifications: BTreeMap<u16, ErrorNotification>,
+    /// Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_error_notifications: bool,
+}
+
+/// The wording of the toast of a failed request.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorNotification {
+    /// The toast's heading.
+    pub title: String,
+    /// The text under the heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
 }
 
 /// How the panel shows the users' notifications.
@@ -709,6 +737,29 @@ mod tests {
         );
         assert_eq!(panel(None)["databaseNotifications"], json!({}));
         assert!(round_trip(Panel::default()).get("databaseNotifications").is_none());
+    }
+
+    #[test]
+    fn the_panel_shares_its_error_notifications_by_status_and_its_opt_outs() {
+        let panel = round_trip(Panel {
+            login_url: Some("/admin/login".into()),
+            error_notifications: BTreeMap::from([(
+                413,
+                ErrorNotification {
+                    title: "Too large".into(),
+                    body: None,
+                },
+            )]),
+            without_breadcrumbs: true,
+            without_error_notifications: true,
+            ..Panel::default()
+        });
+        assert_eq!(panel["loginUrl"], json!("/admin/login"));
+        assert_eq!(panel["errorNotifications"], json!({ "413": { "title": "Too large" } }));
+        assert_eq!(panel["withoutBreadcrumbs"], json!(true));
+        assert_eq!(panel["withoutErrorNotifications"], json!(true));
+        let default = round_trip(Panel::default());
+        assert!(default.get("errorNotifications").is_none() && default.get("withoutBreadcrumbs").is_none());
     }
 
     #[test]
