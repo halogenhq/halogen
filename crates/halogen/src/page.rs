@@ -81,7 +81,7 @@ pub trait Page: Send + Sync + 'static {
     const NAVIGATION_ICON: Option<Icon> = None;
 
     /// The [`NavigationGroup`](crate::NavigationGroup) of its item, such as `Some(&Desk::Newsroom)`, a
-    /// value of the host's type of groups, which [`HasLabel`](crate::HasLabel) names.
+    /// value of the host's type of groups, which [`HasLabel`] names.
     const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = None;
 
     /// Its item's place in its group, lowest first.

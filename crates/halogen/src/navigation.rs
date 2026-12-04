@@ -535,8 +535,8 @@ impl<U: PanelUser> Panel<U> {
     /// of its own, which a divider parts from the others. The panel fails to boot when a link has no
     /// [`url`](MenuItem::url), or two actions share a name.
     pub fn user_menu_items(mut self, items: impl IntoIterator<Item = MenuItem<U>>) -> Self {
-        let items: Vec<MenuItem<U>> = items.into_iter().collect();
-        for item in &items {
+        self.user_menu_groups.push(Vec::new());
+        for item in items {
             if !item.has_target() {
                 self.checks.problem(
                     "a user menu item has no URL: give it one, as in `MenuItem::new(\"Billing\").url(\"/billing\")`"
@@ -549,8 +549,10 @@ impl<U: PanelUser> Panel<U> {
                 self.checks
                     .problem(format!("the user menu has the action `{}` twice", action.name()));
             }
+            if let Some(group) = self.user_menu_groups.last_mut() {
+                group.push(item);
+            }
         }
-        self.user_menu_groups.push(items);
         self
     }
 

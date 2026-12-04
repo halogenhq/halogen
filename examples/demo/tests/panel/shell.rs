@@ -285,7 +285,7 @@ async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> la
 
     let cleared = app
         .post("/admin/user-menu/actions/clear-my-drafts")
-        .json(&json!({}))
+        .json(json!({}))
         .acting_as(&author)
         .submitted_from("/admin")
         .await;
@@ -310,13 +310,13 @@ async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> la
         .assert_halogen()
         .missing("panel.userMenu.groups.1");
     app.post("/admin/user-menu/actions/clear-my-drafts")
-        .json(&json!({}))
+        .json(json!({}))
         .acting_as(&editor)
         .submitted_from("/admin")
         .await
         .assert_forbidden();
     app.post("/admin/user-menu/actions/nope")
-        .json(&json!({}))
+        .json(json!({}))
         .acting_as(&author)
         .submitted_from("/admin")
         .await
