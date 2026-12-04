@@ -130,4 +130,7 @@ pub fn panel() -> Panel<User> {
         // Licensed covers that wait for a save and the subscribers' workbooks stay on the private disk,
         // which the deploy points at a private bucket.
         .files_disk("local")
+        // The deploy sends traffic to a release once its tables, its disk and its queue pass the
+        // checks of `halogen:doctor`.
+        .readiness_route()
 }
