@@ -400,11 +400,12 @@ A page that a form can't express, such as The Forge's calendar of the month's po
 # use app::*;
 use halogen::{Icon, Notification, NotificationAction, ResourcePage, Status};
 
+use crate::admin::resources::PostResource;
 use crate::models::{Post, User};
 
 /// Tells `author` that an editor published their post.
 pub async fn tell_author(author: &User, post: &Post) -> laravel::Result<()> {
-    let url = ResourcePage::Edit(&post.id).url::<User>("posts")?;
+    let url = PostResource::url(ResourcePage::Edit(&post.id))?;
     Notification::new("Published")
         .body(post.title.clone())
         .status(Status::Success)

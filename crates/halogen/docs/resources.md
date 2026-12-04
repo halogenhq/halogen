@@ -543,11 +543,12 @@ The files of queued exports and imports wait on the panel's files disk, or on th
 # use app::*;
 use halogen::{Icon, Notification, NotificationAction, ResourcePage, Status};
 
-use crate::models::{Post, User};
+use crate::admin::resources::PostResource;
+use crate::models::Post;
 
 /// `notification` about `post`, with a link to its edit page, where its writer and reviewer work.
 pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result<Notification> {
-    let url = ResourcePage::Edit(&post.id).url::<User>("posts")?;
+    let url = PostResource::url(ResourcePage::Edit(&post.id))?;
     Ok(notification
         .body(post.title.clone())
         .status(Status::Info)
