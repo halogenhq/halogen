@@ -1,6 +1,7 @@
 {
     "layout.skip_to_content": "Bỏ qua đến nội dung",
     "layout.breadcrumbs": "Đường dẫn",
+    "layout.back": "Quay lại :title",
     "layout.navigation": "Điều hướng",
     "layout.sidebar.heading": "Thanh bên",
     "layout.sidebar.description": "Hiển thị thanh bên trên thiết bị di động.",
