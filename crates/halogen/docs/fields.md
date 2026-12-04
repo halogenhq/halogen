@@ -33,7 +33,7 @@ The same fields build an [action's modal](actions.md#modals-and-input), a [schem
 | `TextInput::virtual_field("password_confirmation")` | None: the form validates it and never writes it | as `TextInput` on a `String` |
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, the text rules |
 | `Select` | Any column a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `disable_option_when`, `options_from`, `default`, `default_for`, `searchable`; on a list, `multiple`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean` |
-| `Select::relationship(Post::user_id, User::name)` | A foreign key | `searchable`, `preload`, `modify_query`, `searchable_columns`, `option_label`, `ignore_record` |
+| `Select::relationship(Post::user_id, User::name)` | A foreign key, of the related model's key type | `searchable`, `preload`, `modify_query`, `searchable_columns`, `option_label`, `ignore_record` |
 | `Select::belongs_to_many(Post::tags, Tag::name)` | None: a `#[belongs_to_many]` relation | as `Select::relationship`, and `min_items`, `max_items`, `max_items_for_processing` |
 | `CheckboxList` | A list | `options`, `enum_options`, `default`, `columns`, `bulk_toggleable`, `max_items_for_processing` |
 | `CheckboxList::belongs_to_many(User::categories, Category::name)` | None: a `#[belongs_to_many]` relation | `columns`, `bulk_toggleable`, `max_items_for_processing` |
@@ -185,7 +185,7 @@ impl MeetupResource {
 
 ## Relationships
 
-`Select::relationship(Post::user_id, User::name)` chooses a related record for a foreign key, labelled by the related model's text column. Its options come from the panel's resource of the related model, which the panel fails to boot without: only the records of that resource's `query` scope, and only for a user whom its `view_any` allows. A write that chooses any other record is a field error. `Select::belongs_to_many(Post::tags, Tag::name)` and `CheckboxList::belongs_to_many(User::categories, Category::name)` choose several records of a `#[belongs_to_many]` relation, which the save syncs in its transaction; the checkbox list shows the first 50 records by title. Their writes take the 500-value cap of the other list inputs, drop repeated keys, and check the new keys with one query.
+`Select::relationship(Post::user_id, User::name)` chooses a related record for a foreign key, labelled by the related model's text column. The column holds the related model's key, or an `Option` of it, so a column of another type, such as `Post::title`, doesn't compile, and in a resource's form the panel fails to boot when no `#[belongs_to]` relation of the model holds its key in the column. An action's input, which has no relations, chooses a record for any column of the key's type. Its options come from the panel's resource of the related model, which the panel fails to boot without: only the records of that resource's `query` scope, and only for a user whom its `view_any` allows. A write that chooses any other record is a field error. `Select::belongs_to_many(Post::tags, Tag::name)` and `CheckboxList::belongs_to_many(User::categories, Category::name)` choose several records of a `#[belongs_to_many]` relation, which the save syncs in its transaction; the checkbox list shows the first 50 records by title. Their writes take the 500-value cap of the other list inputs, drop repeated keys, and check the new keys with one query.
 
 ```rust
 # use app::*;

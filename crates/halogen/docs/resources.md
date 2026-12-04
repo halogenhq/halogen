@@ -115,7 +115,7 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-`#[halogen::resource]` declares `pub struct CategoryResource` and implements `halogen::Resource<User>` for it, and the panel registers it with `.resource(CategoryResource::new())`. `new` builds the form and the table once, when the panel boots, and the boot fails with a list of every problem it finds, such as a field whose column isn't written as `Category::name`.
+`#[halogen::resource]` declares `pub struct CategoryResource` and implements `halogen::Resource<User>` for it, and the panel registers it with `.resource(CategoryResource::new())`. `new` builds the form and the table once, when the panel boots, and the boot fails with a list of every problem it finds, such as a field whose column isn't written as `Category::name`. The macro reads the `impl`'s functions by name, `form`, `table`, `query`, `rules`, the hooks and the lists of actions, relation managers and widgets that the sections below describe: a function whose name is a typo of one of theirs, such as `fn rule`, is a compile error that names the function it means, and any other function is the resource's own.
 
 Each page receives only what it shows. The macro declares a struct beside the resource for each page's records, which holds the record's route key, its `record_title_attribute`, and the table's columns or the form's fields, without password values. A column that the resource doesn't declare can't reach a page, and neither can a model field marked `#[serde(skip)]`. `without_projection` sends whole records instead, as the model serializes them (see [Security](security.md#model-attribute-exposure)).
 

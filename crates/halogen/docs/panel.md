@@ -37,10 +37,10 @@ use crate::admin::{dashboard, pages, plugins, profile, resources};
 use crate::models::{DatabaseNotification, PostPolicy, User};
 use crate::policies::AdminPolicy;
 
-/// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
+/// The Forge's panel, where the magazine's staff run its newsroom, events and audience. It takes the
+/// magazine's name, "The Forge", from `APP_NAME`.
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
-        .brand_name("The Forge")
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
@@ -117,11 +117,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The sections below take its options in turn, and [the reference](#reference) lists them all.
+The sections below take its options in turn, and [the reference](#reference) lists them all. Each option that a deployment may set, such as the path, the brand name, a logo's or a stylesheet's URL, the locale, a navigation item's or a user menu item's label and URL, the sidebar's widths and an asset module's URL, takes a `&'static str` or an owned `String`, so its value can come from the configuration or the environment.
 
 ## Branding and theme
 
-`brand_name` names the panel in the sidebar and the page titles, "Admin" by default. `brand_logo` shows a logo in its place, on the login page too, `dark_mode_brand_logo` another one in dark mode, and `brand_logo_height` sets their height, `1.5rem` by default; the brand name stays the logo's text alternative. `brand_logo_collapsed` shows a smaller mark in the [collapsed sidebar](#navigation). `favicon` sets the icon of the panel's browser tabs.
+`brand_name` names the panel in the sidebar and the page titles. Without it, the panel takes the application's name, `APP_NAME`, which it reads from the configuration when it registers, as The Forge's does. `brand_logo` shows a logo in its place, on the login page too, `dark_mode_brand_logo` another one in dark mode, and `brand_logo_height` sets their height, `1.5rem` by default; the brand name stays the logo's text alternative. `brand_logo_collapsed` shows a smaller mark in the [collapsed sidebar](#navigation). `favicon` sets the icon of the panel's browser tabs.
 
 `touch_icon("/apple-touch-icon.png")` gives phones the panel's icon for their home screens, and `theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))` colors the browser's chrome around the page in the theme that the page shows. `manifest()` serves a web app manifest at `{panel}/manifest.webmanifest`, made of the brand name, the touch icon and the theme color, so that the panel installs as an app of its own.
 
