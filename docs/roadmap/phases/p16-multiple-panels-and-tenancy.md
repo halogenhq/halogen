@@ -4,9 +4,9 @@
 - **Effort:** about 11 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P16); `F6/docs/05-panel-configuration.md:9-60`; `F6/docs/07-users/03-tenancy.md`; `F6/packages/panels/src/Panel/Concerns/HasTenancy.php`; `F6/packages/panels/src/Http/Middleware/IdentifyTenant.php`; `LR/docs/{context,routing}.md`
 
-- **Milestone:** 1.x
+- **Milestone:** M6
 - **Depends on:** P22 (query scope, relationship write checks), P23 (user menu, sidebar), P34 (schema pages), P27 (`unique_where`), P11 (widget cache keys), P14 (profile page). Runs after P12 and P15, whose routes it moves under the tenant (see the README's order).
-- **Priority:** should-v1
+- **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 - **Goal:** several panels in one app, each a distinct type, and Filament-style tenancy in which a user belongs to many tenants and switches between them. Every panel query of a tenant-owned resource carries the tenant's condition in generated code, before the host's `query` hook, and a resource that hasn't declared its ownership doesn't boot, so a record of another tenant can't be read or written through the panel.
 
 | Task | Scope | Owns | Status |

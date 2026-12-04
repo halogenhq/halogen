@@ -4,9 +4,9 @@
 - **Effort:** about 5 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P12); `F6/docs/03-resources/10-global-search.md`; `F6/packages/panels/src/Resources/Resource/Concerns/HasGlobalSearch.php`; `F6/packages/panels/src/GlobalSearch/Providers/DefaultGlobalSearchProvider.php`
 
-- **Milestone:** 1.x
+- **Milestone:** M6
 - **Depends on:** P22 (query scope), P24 (search terms), P8 (`UrlAction`), P42 (command palette, `KeyBinding`). P40's search modes apply when present.
-- **Priority:** should-v1
+- **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 - **Goal:** one search box that finds records across the panel's resources from any page, inside P42's command palette. A result is a record that the resource's `query` scope returns and its policy lets the user `view` or `update`, so the search shows nothing the list and the record pages wouldn't. Searchable columns are typed, so a misspelled column fails `cargo check`.
 
 | Task | Scope | Owns | Status |

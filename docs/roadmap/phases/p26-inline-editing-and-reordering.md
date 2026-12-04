@@ -4,9 +4,9 @@
 - **Effort:** 5 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`
 
-- **Milestone:** M3
+- **Milestone:** M6
 - **Depends on:** P24, P8, P22 (the T22.4 version token)
-- **Priority:** should-v1
+- **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|

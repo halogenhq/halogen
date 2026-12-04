@@ -4,9 +4,9 @@
 - **Effort:** about 8 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P15); `F6/docs/07-users/02-multi-factor-authentication.md`; `F6/packages/panels/src/Auth/MultiFactor/**`; `F6/packages/panels/src/Auth/Pages/Login.php:72-200`; `LR/docs/{authentication,encryption,hashing,rate-limiting,cache}.md`
 
-- **Milestone:** 1.x
+- **Milestone:** M6
 - **Depends on:** P14 (profile page, the auth pages' layout and throttling toasts), P34 (schema pages), P27 (virtual fields), P35 (catalog). U16 would let Halogen delegate TOTP and recovery codes to the framework.
-- **Priority:** should-v1
+- **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 - **Goal:** Filament's app authentication (TOTP) with recovery codes, and email codes, as panel builders whose bounds are traits derived on the host's user model, so a user type without the columns fails `cargo check`. The second factor is checked before the panel logs anyone in, every code is rate-limited and accepted once, secrets are encrypted and recovery codes hashed, and a session that logged in anywhere else still meets the challenge before it reaches the panel.
 
 | Task | Scope | Owns | Status |

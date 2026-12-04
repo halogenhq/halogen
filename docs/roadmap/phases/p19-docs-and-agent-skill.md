@@ -4,9 +4,9 @@
 - **Effort:** about 6 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P19); `docs/research/rust-first-differentiators-2026-12-02.md` (agent skill, version-matched docs)
 
-- **Milestone:** M4
+- **Milestone:** M7, after every feature phase
 - **Depends on:** P18
-- **Priority:** must-v1. T19.2 may slip to should-v1 if the gate slips.
+- **Priority:** must-v1. T19.2 no longer slips: under the 2026-12-04 decision nothing does.
 - **Goal:** complete docs whose examples compile, shipped inside the crate so every installed version has matching docs, and a bundled agent skill that lets coding agents translate Filament PHP into Halogen Rust.
 
 | Task | Scope | Owns | Status |

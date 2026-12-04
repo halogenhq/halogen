@@ -4,9 +4,9 @@
 - **Effort:** 9 d
 - **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T38.1 transport, T38.3)
 
-- **Milestone:** 1.x
+- **Milestone:** M5 (T38.2, T38.4) and M6 (T38.1, T38.3)
 - **Depends on:** P25, P13, P22
-- **Priority:** should-v1
+- **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 - **Goal:** realtime tables and records with no app code (D28), where every refresh re-runs each user's policy-scoped query, plus published performance numbers. Filament 6 can only poll (`F6/packages/tables/docs/01-overview.md:629-637`).
 
 | Task | Scope | Owns | Status |

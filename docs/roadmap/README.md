@@ -3,12 +3,14 @@
 Status legend: `todo` · `in progress` · `review` · `done` · `blocked`
 
 **Release gate (D8, D16):**
-- Nothing is published to crates.io or npm until every must-v1 phase below is complete and verified.
-- The repository stays private until launch, and all work lands through pull requests. Should-v1 phases ship in 1.x minors. The local `v0.1.0` tag marks milestone M1 and is not a release.
+- Nothing is published to crates.io or npm until every phase below is complete and verified.
+- **v1 is complete, not a minimum.** On 2026-12-04 the maintainer decided that v1 ships complete and production ready: every former 1.x phase is in v1, with full Filament 6.x parity (5.x where 6.x changed), what Nova, React-Admin and Refine do better, a design system of Halogen's own, and Postgres, MySQL and SQLite as production targets, in English only. No hacks, workarounds or quick wins. So the gate now follows M5, M6 and M7.
+- The repository stays private until launch, and all work lands through pull requests. The local `v0.1.0` tag marks milestone M1 and is not a release.
 
-Two research documents shape the roadmap:
-- The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defines the must-v1 set, the redo phases (R1–R4), the new phases (P22–P38), and the scope additions for P6–P21.
-- The Rust-first research (D23) is in [`docs/research/rust-first-differentiators-2026-12-02.md`](../research/rust-first-differentiators-2026-12-02.md). It amends the parity set with what Halogen's stack does better: the S5 typed-relations spike, stale-write protection and typed write events (P22), typed actions (P8), typed plugins and a schema corpus (P18), and the 1.x phases P39–P42. Decisions D24–D35 record it.
+Three research documents shape the roadmap:
+- The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defined the first must-v1 set, the redo phases (R1–R4), the phases P22–P38, and the scope additions for P6–P21.
+- The Rust-first research (D23) is in [`docs/research/rust-first-differentiators-2026-12-02.md`](../research/rust-first-differentiators-2026-12-02.md). It amends the parity set with what Halogen's stack does better: the S5 typed-relations spike, stale-write protection and typed write events (P22), typed actions (P8), typed plugins and a schema corpus (P18), and the phases P39–P42. Decisions D24–D35 record it.
+- The v1 audit is in [`docs/research/v1-audit-2026-12-04.md`](../research/v1-audit-2026-12-04.md). Nine audits of parity, UI/UX, DX and production found 428 gaps. Each is a task in the phase that owns it (reopening done phases where needed) or in one of the new phases P44–P52, and its section 8 lists the product decisions still open.
 
 Specs not yet written (P20, P21) must include their additions from section 5 of the parity research, and land their demo usage where P43's coverage map places it. P13 and P14 run before P43, which moves their demo usage there.
 
@@ -18,10 +20,14 @@ Specs not yet written (P20, P21) must include their additions from section 5 of 
 |---|---|---|---|
 | **M1** | Typed schema, builders, `#[halogen::resource]`, core fields, table, generator, installer, docs | P0–P5 | done (2026-12-02) |
 | **M2** | Redo: security defaults, schema contract, Filament 6.x vocabulary, controlled form state, typed-relations spike | R1–R4, S5, plus merging P6/P7/P10 | done (2026-12-02) |
-| **M3** | Parity core: resource scoping and View page, fields, layouts, actions, relation managers, table breadth, files, rich text, repeaters, infolists, custom pages, i18n and a11y, navigation | P6–P10, P22–P25, P27–P35 | done (2026-12-03) |
-| **M4** | Platform and release: widgets, notifications, auth pages, the reference demo app, import/export, hardening, plugin API and schema v1 freeze, docs | P11, P13, P14, P43, P17, P18, P19, P36 | in progress |
+| **M3** | Parity core: resource scoping and View page, fields, layouts, actions, relation managers, table breadth, files, rich text, repeaters, infolists, custom pages, i18n and a11y, navigation | P6–P10, P22–P25, P27–P35 | done (2026-12-03); the v1 audit reopens these phases for its additions in M5 and M6 |
+| **M4** | Platform: widgets, notifications, auth pages, the reference demo app, import/export, hardening, plugin API and the schema corpus | P11, P13, P14, P43, P17, P18, P36 | done (2026-12-04); P19 moves to M7 |
+| **M5** | Production foundations: the design directions, multiple databases, security and reliability, request efficiency, a shell that holds at every width, type coverage and diagnostics, the benchmark and operability | P44 (T44.1–T44.2), P45, P46, P47, P52, P23 (T23.4–T23.7), P38 (T38.2, T38.4), P41, P43 (T43.9) | todo |
+| **M6** | Complete v1: the design system, the reopened parity phases, the former 1.x phases and the new parity phases | P44 (T44.3–T44.6), P6–P11, P12–P17, P18 (T18.4–T18.5), P20, P22, P24–P35, P37, P38 (T38.1, T38.3), P39, P40, P42, P48–P51 | todo |
+| **M7** | Release candidate: the demo's full coverage, the docs, the schema v1 re-freeze | P43 (T43.10), P19, P18 (T18.6) | todo |
 | **Launch** | Publish after the gate | P21 | todo |
-| **1.x** | Should-v1 | P12, P15, P16, P20, P26, P37, P38, P39, P40, P41, P42 | todo |
+
+**Why the gate moved.** Until 2026-12-04 the gate followed M4, and P12, P15, P16, P20, P26 and P37–P42 were should-v1 work for 1.x minors. The maintainer's decision of 2026-12-04 made v1 complete and production ready, so those phases, the v1 audit's additions to done phases and the new phases P44–P52 all come before the gate. Schema v1 stays open until then: phases after P18 extend the v1 corpus, and T18.6 freezes it again at the gate.
 
 ## Order
 
@@ -56,12 +62,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 - P43 rewrites `examples/demo/**`, so it runs alone in its row: after P11, P13 and P14, whose demo usage it moves into its domain, and before every phase that lands a feature in the demo.
 - **Contract freeze:** P18 can't start until stale-write protection (T22.4), write events (T22.5), typed actions (P8), S5 with the relation-typed overloads, typed row projection (R2.4) and the reserved schema keys (R2.1) are merged, because they fix wire keys or API shapes.
 
-**Must-v1 set:**
-- R1–R4 and S5;
-- P6, P7, P8, P9, P10, P11, P13, P14, P17, P18, P19, P43;
-- P22, P23, P24, P25, P27, P28, P29, P30, P31, P32, P33, P34, P35, P36.
-
-If the gate slips, these cheap must-v1 differentiators may move to should-v1: boot-time panel validation (T36.4), the agent skill (T19.2), cache tags (R2.3), the strict CSP (T36.3), a11y requirements in builder types (T35.3) and the cookie theme (T23.3). The freeze-critical items listed above can't move.
+**Must-v1 set:** every phase in the table below except P21, the launch itself. Under the 2026-12-04 decision nothing slips to a later release: the earlier list of differentiators that could move to should-v1 is withdrawn, and a gap found later becomes a task in the phase that owns it.
 
 ## Phases
 
@@ -104,19 +105,19 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | done |
 | [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | done |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4 | P34, P35, P36 | done |
-| [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M4 | P18 | todo |
+| [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M7 | P18, after the last M6 phase | todo |
 | P21 | Launch | Launch | gate | todo |
-| [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | 1.x | P22, P24, P8, P42 | todo |
-| [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | 1.x | P14, P34, P27, P35 | todo |
-| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership | 1.x | P22, P23, P34, P27, P11, P14; after P12 and P15 | todo |
-| P20 | shadcn eject registry | 1.x | P34 | todo |
-| [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | 1.x | P24, P8, P22 | todo |
-| [P37](phases/p37-soft-deletes.md) | Soft deletes | 1.x | P22 | todo |
-| [P38](phases/p38-realtime-and-performance.md) | Realtime, collaboration and performance evidence | 1.x | P25, P13, P22 | todo |
-| [P39](phases/p39-durable-background-work.md) | Durable background work: queued actions, workflow imports | 1.x | P8, P13, P17 | todo |
-| [P40](phases/p40-large-table-search-and-counts.md) | Large-table search and counts | 1.x | P24, P25, P22 | todo |
-| [P41](phases/p41-operability-and-developer-kit.md) | Operability and developer kit: doctor, spans, snapshots, smoke tests | 1.x | P36, P18 | todo |
-| [P42](phases/p42-spa-speed-and-power-user-ux.md) | SPA speed and power-user UX: drafts, instant create, key bindings, command palette, column manager | 1.x | R4, P22, P23, P8, P24, P35 | todo |
+| [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | todo |
+| [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | M6 | P14, P34, P27, P35 | todo |
+| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership | M6 | P22, P23, P34, P27, P11, P14; after P12 and P15 | todo |
+| P20 | shadcn eject registry | M6 | P34 | todo |
+| [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | M6 | P24, P8, P22 | todo |
+| [P37](phases/p37-soft-deletes.md) | Soft deletes | M6 | P22 | todo |
+| [P38](phases/p38-realtime-and-performance.md) | Realtime, collaboration and performance evidence | M5, M6 | P25, P13, P22 | todo |
+| [P39](phases/p39-durable-background-work.md) | Durable background work: queued actions, workflow imports | M6 | P8, P13, P17 | todo |
+| [P40](phases/p40-large-table-search-and-counts.md) | Large-table search and counts | M6 | P24, P25, P22 | todo |
+| [P41](phases/p41-operability-and-developer-kit.md) | Operability and developer kit: doctor, spans, snapshots, smoke tests | M5 | P36, P18 | todo |
+| [P42](phases/p42-spa-speed-and-power-user-ux.md) | SPA speed and power-user UX: drafts, instant create, key bindings, command palette, column manager | M6 | R4, P22, P23, P8, P24, P35 | todo |
 
 ## Backlog
 

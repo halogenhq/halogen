@@ -4,9 +4,9 @@
 - **Effort:** 6.5 d
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
-- **Milestone:** 1.x
+- **Milestone:** M6
 - **Depends on:** P8 (typed actions), P13, P17. P38 T38.1 is optional: it pushes progress over a live prop, and `usePoll` is the fallback.
-- **Priority:** should-v1
+- **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 - **Goal:** long bulk actions and imports run off the request, authorize every record, and survive worker restarts, using public framework APIs only. Queued and durable paths are generated per resource in the host crate, so the `halogen` crate stays driver-free.
 
 | Task | Scope | Owns | Status |

@@ -4,9 +4,9 @@
 - **Effort:** 8 d
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
-- **Milestone:** 1.x
+- **Milestone:** M6
 - **Depends on:** R4, P22, P23, P8, P24, P35
-- **Priority:** should-v1
+- **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 - **Goal:** fast navigation, no lost drafts, and keyboard-first triage, built on Inertia 3 primitives (D33). The phase is React-only apart from `key_binding.rs`.
 
 | Task | Scope | Owns | Status |

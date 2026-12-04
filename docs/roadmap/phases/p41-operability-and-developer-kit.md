@@ -4,9 +4,9 @@
 - **Effort:** 9.5 d
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
-- **Milestone:** 1.x
+- **Milestone:** M5
 - **Depends on:** P36, P18
-- **Priority:** should-v1
+- **Priority:** must-v1 (moved into v1 by the maintainer's decision of 2026-12-04)
 - **Goal:** catch the panel that works at 10k rows and times out at 5M, let operators explain latency and 403s, and give every resource test coverage from day one.
 
 | Task | Scope | Owns | Status |
