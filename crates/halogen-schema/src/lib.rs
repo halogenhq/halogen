@@ -280,10 +280,13 @@ pub struct Table {
     /// search input.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub searchable: bool,
-    /// Whether the list offers its records as a CSV file, as its search, filters, tab and sort
-    /// select them.
+    /// Whether the list offers its records as a file, as its search, filters, tab and sort select
+    /// them.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub exportable: bool,
+    /// The import that writes the list's records from a CSV file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub importer: Option<Importer>,
     /// The page sizes that the per-page selector offers, the only ones a request may ask for.
     #[serde(default)]
     pub pagination_page_options: Vec<u64>,
@@ -317,6 +320,32 @@ pub struct Table {
     /// How often the list reloads its records, in milliseconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
+}
+
+/// An import of a list's records from a CSV file, whose dialog maps the file's columns to the
+/// importer's.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Importer {
+    /// The columns that the import writes, in the dialog's order.
+    pub columns: Vec<ImportColumn>,
+    /// The most rows that a file may hold.
+    pub max_rows: u64,
+}
+
+/// A column that an import writes, which the dialog maps to a column of the file.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ImportColumn {
+    /// The record attribute that the column writes, the key of the request's `mapping`.
+    pub name: String,
+    /// The column's label, which the dialog matches the file's headers with.
+    pub label: String,
+    /// Whether the import needs a column of the file for it.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub is_mapping_required: bool,
 }
 
 /// A tab above a list, which keeps the records that its filters match.
@@ -512,6 +541,14 @@ mod tests {
                 create_another: true,
                 searchable: true,
                 exportable: true,
+                importer: Some(Importer {
+                    columns: vec![ImportColumn {
+                        name: "email".into(),
+                        label: "Email".into(),
+                        is_mapping_required: true,
+                    }],
+                    max_rows: 10_000,
+                }),
                 pagination_page_options: vec![10, 25, 50],
                 default_pagination_page_option: 25,
                 max_selectable_records: 1000,
@@ -554,6 +591,10 @@ mod tests {
         );
         assert_eq!(json["table"]["createAnother"], json!(true));
         assert_eq!(json["table"]["searchable"], json!(true));
+        assert_eq!(
+            json["table"]["importer"],
+            json!({ "columns": [{ "name": "email", "label": "Email", "isMappingRequired": true }], "maxRows": 10_000 })
+        );
         assert_eq!(json["table"]["paginationPageOptions"], json!([10, 25, 50]));
         assert_eq!(json["table"]["defaultPaginationPageOption"], json!(25));
         assert_eq!(json["table"]["maxSelectableRecords"], json!(1000));

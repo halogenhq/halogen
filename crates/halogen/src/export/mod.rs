@@ -1,35 +1,76 @@
-//! A resource's records as a CSV file, streamed as it is written.
+//! A resource's records as a CSV file, streamed as it is written, or as a file that a queue batch
+//! writes and the panel's notifications link to.
 //!
 //! A resource that has `fn export(action: ExportAction<Post>) -> ExportAction<Post>` offers its list's
 //! records for download, as the list's search, filters, tab and sort select them, among those of its
 //! `query` scope that the policy's `view_any` lets the user list. The rows are read a page at a time
 //! and sent as they are written, so the export needs no queue worker, no table of its own and no
 //! notification, and never holds the whole file in memory.
+//!
+//! An export above the row cap, an export that is [`queued`](ExportAction::queued) and an XLSX export
+//! run over a queue batch instead, when the panel has database notifications: the file waits on the
+//! default disk, and a notification links its initiator, and only them, to it (see [`QueuedExport`]).
 
 mod column;
-mod csv;
+pub(crate) mod csv;
+mod queued;
+mod xlsx;
 
 use std::time::{Duration, Instant};
 
 use laravel::http::Download;
 use laravel::stream::{BoxStream, TryStreamExt, try_stream};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub use column::{ExportColumn, Sheet};
+pub use queued::QueuedExport;
+pub(crate) use queued::{file_path, owner, plural, work_directory};
 
+use crate::TableQuery;
 use crate::table::Table;
 
-/// The most rows an export downloads, unless [`ExportAction::max_rows`] sets another.
+/// The most rows an export streams, unless [`ExportAction::max_rows`] sets another.
 pub const MAX_ROWS: u64 = 50_000;
 
-/// How long an export may take, unless [`ExportAction::timeout`] sets another.
+/// How long a streamed export may take, unless [`ExportAction::timeout`] sets another.
 pub const TIMEOUT: Duration = Duration::from_secs(300);
 
 /// How many records an export reads with each query, which loads the relations that its columns show
-/// with them.
+/// with them, and how many each job of a queued export writes.
 pub const CHUNK_SIZE: u64 = 500;
 
-/// The CSV export of a resource's list, which its `fn export` configures.
+/// The kind of file that an export writes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormat {
+    /// A CSV file in UTF-8, with a byte order mark for Excel.
+    #[default]
+    Csv,
+    /// An Excel workbook, whose cells hold text and numbers, never formulas. A workbook is a zip
+    /// archive, which can't be sent as it is written, so an XLSX export is always queued.
+    Xlsx,
+}
+
+impl ExportFormat {
+    /// The file's extension.
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Csv => "csv",
+            Self::Xlsx => "xlsx",
+        }
+    }
+
+    /// The file's media type.
+    pub fn content_type(self) -> &'static str {
+        match self {
+            Self::Csv => "text/csv; charset=utf-8",
+            Self::Xlsx => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }
+    }
+}
+
+/// The export of a resource's list, which its `fn export` configures.
 ///
 /// ```ignore
 /// fn export(action: ExportAction<Post>) -> ExportAction<Post> {
@@ -40,21 +81,26 @@ pub const CHUNK_SIZE: u64 = 500;
 /// ```
 ///
 /// The file has the table's columns as the user sees them, with what [`ExportColumn`]s change, and a
-/// header row. Every cell that a spreadsheet would run as a formula starts with a single quote, unless
-/// its column opts out (D12).
+/// header row. Every cell of a CSV file that a spreadsheet would run as a formula starts with a single
+/// quote, unless its column opts out (D12).
 pub struct ExportAction<M> {
     columns: Vec<ExportColumn<M>>,
     max_rows: u64,
     timeout: Duration,
+    is_queued: bool,
+    format: ExportFormat,
 }
 
 impl<M: Send + Sync + 'static> ExportAction<M> {
-    /// An export of the table's columns as the user sees them, capped at [`MAX_ROWS`] rows and [`TIMEOUT`].
+    /// A CSV export of the table's columns as the user sees them, streamed up to [`MAX_ROWS`] rows
+    /// within [`TIMEOUT`], and queued above.
     pub fn new() -> Self {
         Self {
             columns: Vec::new(),
             max_rows: MAX_ROWS,
             timeout: TIMEOUT,
+            is_queued: false,
+            format: ExportFormat::Csv,
         }
     }
 
@@ -65,8 +111,9 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         self
     }
 
-    /// Sets the most rows the export downloads, [`MAX_ROWS`] by default. A list that matches more
-    /// isn't exported: the user narrows it first.
+    /// Sets the most rows that the export streams during the request, [`MAX_ROWS`] by default. A list
+    /// that matches more is exported over a queue batch, when the panel has database notifications to
+    /// send its link with; without them, the user narrows it first.
     ///
     /// # Panics
     ///
@@ -78,16 +125,35 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         self
     }
 
-    /// Sets how long the export may take, [`TIMEOUT`] by default. The download stops when it runs
-    /// out, and the browser marks it as failed rather than saving a file that looks complete.
+    /// Sets how long a streamed export may take, [`TIMEOUT`] by default. The download stops when it
+    /// runs out, and the browser marks it as failed rather than saving a file that looks complete.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
 
-    /// The most rows the export downloads.
+    /// Exports over a queue batch whatever the list's size: the list opens again at once, and a
+    /// database notification links the user to the file once it is written. The panel needs
+    /// database notifications (`Panel::database_notifications`).
+    pub fn queued(mut self) -> Self {
+        self.is_queued = true;
+        self
+    }
+
+    /// Sets the kind of file, [`ExportFormat::Csv`] by default. An XLSX export is queued.
+    pub fn format(mut self, format: ExportFormat) -> Self {
+        self.format = format;
+        self
+    }
+
+    /// The most rows the export streams.
     pub fn row_cap(&self) -> u64 {
         self.max_rows
+    }
+
+    /// Whether every export is queued: the action is [`queued`](Self::queued), or writes XLSX.
+    pub fn is_queued(&self) -> bool {
+        self.is_queued || self.format == ExportFormat::Xlsx
     }
 
     /// The columns that the export writes from `table`, the table that the user sees.
@@ -95,14 +161,15 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         Sheet::new(table, &self.columns)
     }
 
-    /// The export of the `rows` records of `pages`, which reads them [`CHUNK_SIZE`] at a time, with
-    /// the relations that the sheet's columns show, and of at most [`row_cap`](Self::row_cap) of them.
-    /// `record` gives each record's JSON with the values of those relation columns.
-    /// `#[halogen::resource]` calls it.
+    /// The export of the `rows` records that `query` selects, whose `pages` it reads [`CHUNK_SIZE`] at a
+    /// time, with the relations that the sheet's columns show, and of at most
+    /// [`row_cap`](Self::row_cap) of them when it streams. `record` gives each record's JSON with the
+    /// values of those relation columns. `#[halogen::resource]` calls it.
     pub fn prepare<F>(
         &self,
         sheet: Sheet<M>,
         rows: u64,
+        query: TableQuery,
         mut pages: BoxStream<'static, laravel::Result<Vec<M>>>,
         record: F,
     ) -> Export
@@ -110,6 +177,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         F: Fn(&M) -> laravel::Result<Value> + Send + 'static,
     {
         let (max_rows, timeout) = (self.max_rows, self.timeout);
+        let columns = sheet.queued_columns();
         let deadline = Instant::now() + timeout;
         let remaining = move || match deadline.saturating_duration_since(Instant::now()) {
             Duration::ZERO => Err(laravel::abort_with(
@@ -137,6 +205,10 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         Export {
             rows,
             max_rows,
+            is_queued: self.is_queued(),
+            format: self.format,
+            query,
+            columns,
             body: Box::pin(body),
         }
     }
@@ -148,11 +220,15 @@ impl<M: Send + Sync + 'static> Default for ExportAction<M> {
     }
 }
 
-/// An export ready to stream, which [`Resource::export`](crate::Resource::export) prepares once the
-/// user may list the records.
+/// An export ready to stream or to queue, which [`Resource::export`](crate::Resource::export)
+/// prepares once the user may list the records.
 pub struct Export {
     rows: u64,
     max_rows: u64,
+    is_queued: bool,
+    format: ExportFormat,
+    query: TableQuery,
+    columns: Vec<queued::QueuedColumn>,
     body: BoxStream<'static, laravel::Result<String>>,
 }
 
@@ -162,19 +238,35 @@ impl Export {
         self.rows
     }
 
-    /// The most rows the export downloads.
+    /// The most rows the export streams.
     pub fn row_cap(&self) -> u64 {
         self.max_rows
     }
 
-    /// Whether the list matches more records than the export downloads.
+    /// Whether the list matches more records than the export streams.
     pub fn is_above_row_cap(&self) -> bool {
         self.rows > self.max_rows
     }
 
-    /// The download of the file, named `name`, whose rows are read and sent as the browser takes them.
+    /// Whether the action queues every export, whatever the list's size.
+    pub fn is_always_queued(&self) -> bool {
+        self.is_queued
+    }
+
+    /// Whether the export runs over a queue batch: it always does, or the list is above the row cap.
+    pub fn is_queued(&self) -> bool {
+        self.is_queued || self.is_above_row_cap()
+    }
+
+    /// The download of the CSV file, named `name`, whose rows are read and sent as the browser takes
+    /// them.
     pub fn download(self, name: impl Into<String>) -> Download {
-        Download::try_stream(name, self.body).content_type("text/csv; charset=utf-8")
+        Download::try_stream(name, self.body).content_type(ExportFormat::Csv.content_type())
+    }
+
+    /// The export as the jobs of the resource `resource` write it for `user`, into a file of their own.
+    pub fn into_queued<U: laravel::auth::Authenticatable>(self, resource: &str, user: &U) -> QueuedExport {
+        QueuedExport::new(resource, user, self.query, self.columns, self.format, self.rows)
     }
 }
 
@@ -189,14 +281,21 @@ mod tests {
     use crate::model_column::fixtures::Post;
     use crate::table::TextColumn;
 
+    fn prepare(action: &ExportAction<Post>, table: &Table<Post>, rows: u64) -> Export {
+        action.prepare(
+            action.sheet(table),
+            rows,
+            TableQuery::default(),
+            Box::pin(stream::iter([Ok(vec![Post])])),
+            |_| Ok(json!({ "title": "Hello" })),
+        )
+    }
+
     #[test]
     fn an_export_that_runs_out_of_time_fails_after_its_header() {
         let action = ExportAction::<Post>::new().timeout(Duration::ZERO);
         let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
-        let pages: BoxStream<'static, laravel::Result<Vec<Post>>> = Box::pin(stream::iter([Ok(vec![Post])]));
-        let mut body = action
-            .prepare(action.sheet(&table), 1, pages, |_| Ok(json!({ "title": "Hello" })))
-            .body;
+        let mut body = prepare(&action, &table, 1).body;
         let mut context = Context::from_waker(Waker::noop());
         match body.as_mut().poll_next(&mut context) {
             Poll::Ready(Some(Ok(header))) => assert_eq!(header, "\u{feff}Title\r\n"),
@@ -209,12 +308,23 @@ mod tests {
     }
 
     #[test]
-    fn an_export_above_its_row_cap_says_so() {
+    fn an_export_above_its_row_cap_is_queued() {
         let action = ExportAction::<Post>::new().max_rows(2);
         let table = Table::<Post>::new();
-        let export = |rows| action.prepare(action.sheet(&table), rows, Box::pin(stream::empty()), |_| Ok(json!({})));
-        assert!(!export(2).is_above_row_cap());
-        assert!(export(3).is_above_row_cap());
+        assert!(!prepare(&action, &table, 2).is_above_row_cap());
+        assert!(!prepare(&action, &table, 2).is_queued());
+        assert!(prepare(&action, &table, 3).is_above_row_cap());
+        assert!(prepare(&action, &table, 3).is_queued());
         assert_eq!(ExportAction::<Post>::new().row_cap(), MAX_ROWS);
+    }
+
+    #[test]
+    fn a_queued_or_xlsx_export_is_queued_whatever_its_size() {
+        let table = Table::<Post>::new();
+        let queued = ExportAction::<Post>::new().queued();
+        assert!(queued.is_queued() && prepare(&queued, &table, 1).is_queued());
+        let xlsx = ExportAction::<Post>::new().format(ExportFormat::Xlsx);
+        assert!(xlsx.is_queued() && prepare(&xlsx, &table, 0).is_always_queued());
+        assert!(!ExportAction::<Post>::new().is_queued());
     }
 }

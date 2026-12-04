@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::model_column::label_for;
@@ -77,7 +77,7 @@ pub const MAX_FILTER_VALUES: usize = 1000;
 
 /// A filter's value in the query string: `filter[name]=value` holds one, and a repeated
 /// `filter[name][]=value` a list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum FilterValue {
     /// One value, from `filter[name]=value`.

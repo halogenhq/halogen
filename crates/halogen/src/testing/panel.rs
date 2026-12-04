@@ -2,6 +2,7 @@ use std::fmt::Display;
 use std::marker::PhantomData;
 
 use laravel::Application;
+use laravel::http::client::Attachment;
 use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -101,6 +102,32 @@ impl<'a, U> TestPanel<'a, U> {
     #[track_caller]
     pub fn create<R: Resource<U> + Default>(&self) -> TestRequest {
         self.app.get(self.create_url::<R>())
+    }
+
+    /// Exports the list, as its search, filters, tab and sort select it: a file the response
+    /// downloads, or a queued export.
+    #[track_caller]
+    pub fn export<R: Resource<U> + Default>(&self) -> TestRequest {
+        self.app.get(self.url::<R>("/export"))
+    }
+
+    /// Imports `csv`, the text of a CSV file, as the list's import dialog sends it: `mapping` names the
+    /// file's header that each of the import's columns reads, an empty one leaves the column out, and
+    /// a column that it doesn't name reads the header that is its name or label.
+    #[track_caller]
+    pub fn import<'m, R: Resource<U> + Default>(
+        &self,
+        csv: &str,
+        mapping: impl IntoIterator<Item = (&'m str, &'m str)>,
+    ) -> TestRequest {
+        let mapping: Vec<(String, &str)> = mapping
+            .into_iter()
+            .map(|(column, header)| (format!("mapping[{column}]"), header))
+            .collect();
+        self.app
+            .post(self.url::<R>("/import"))
+            .form(mapping)
+            .attach("file", Attachment::from_data(csv.to_owned(), "import.csv"))
     }
 
     /// Creates a record from the form's `input`, as JSON.

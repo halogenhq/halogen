@@ -323,6 +323,10 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `without_create_another` | Issues | Issues are numbered one at a time. |
 | `fn export`, `ExportAction`, streamed CSV with the default row cap (50,000) and timeout | Posts | Editors plan the week in a spreadsheet and send syndication partners the list, as the search and filters narrow it, with no worker. |
 | `ExportColumn::new(Post::canonical_url)`, `label` | Posts: "Original URL" | Partners need the original of a syndicated post, which the list doesn't show. |
+| Queued export over `queue::batch` above the row cap, with the download notification to its initiator alone | Posts, above 50,000 rows | The whole archive, for a partner's audit, can't stream within a request. |
+| `ExportAction::format(ExportFormat::Xlsx)`, always queued | Subscribers | The newsletter's mailing service and the sponsors' reports take a workbook. |
+| `fn import`, `ImportAction`, `ImportColumn::new`, `label`, `required_mapping`, `ImportColumn::relationship`, `resolve_record`, the failed rows' CSV | Posts: title, "Original URL", excerpt and Category by name, resolved by `canonical_url` | Partners' feeds are syndicated, and importing a feed again updates its posts rather than filing them twice. |
+| `resolve_record` as an upsert, `fill_on_create`, the default `max_rows` (10,000) and `chunk_size` (100) | Subscribers: email, names, editions and language, resolved by email, `source = import` | The meetups' sign-up sheets and partner newsletters' lists; a reader already on the list is updated by their address. |
 
 ### Entries (View pages)
 
@@ -423,7 +427,6 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P12 global search | Posts (title, excerpt), Staff (name, email), Subscribers (email, name), Meetups and Venues; contributors' results never link to a post's View page. |
 | P15 MFA | Required for admins and editors; each staff member sets it up on their profile, with recovery codes; the Staff form's Security tab shows whether a colleague has it, with an admin's reset. |
 | P16 panels and tenancy | The contributors' portal at `/write` (`path`, `locale("vi")`, `without_login`); a `Publication` tenant (The Forge and its sister title, The Anvil) owns posts, taxonomy, issues and subscribers, and comments through their post; staff and events are shared. |
-| P17 import and export | Posts: a queued export above the streamed export's row cap, and a CSV import of syndicated posts that sets `canonical_url`. Subscribers: CSV import (upsert by email, `source = import`) and queued XLSX export. |
 | P18 plugins | A Redirects plugin: a `Redirect` resource for the old URLs of posts whose slug changed, a page, an Administration item and a render hook. |
 | P19 docs | Examples come from the demo, and the coverage map links each feature to its docs page. |
 | P20 eject | The asset module's components are the registry's test bed. |
@@ -457,6 +460,7 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 | `assert_record_allowed`, `assert_record_forbidden` | `tests/posts` (roles) |
 | `assert_write_event` | `tests/posts` (writes and actions) |
 | `assert_database_notification_sent` (P13) | `tests/posts` (reviewer chosen) |
+| `export`, `import`, `assert_export_queued`, `assert_import_queued` | `tests/posts`, `tests/audience` |
 
 ### Not placed
 
@@ -464,7 +468,7 @@ These have no honest place in the domain. Each is decided:
 
 - **Sibling rules whose placed sibling shares their code path:** `gt`, `gte` and `lt` (beside `lte`), `before` (beside `after`, `after_or_equal` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::color` (beside `colors`), `format_state` (beside `dehydrate_state`). Crate unit tests cover their rules and schema; README documents them.
 - **Rules no field of a magazine needs:** `declined`, `same`, `prohibited`, `prohibits`, `hex_color` (the `ColorPicker` validates its own value) and `uuid`. Crate unit tests and README.
-- **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), and `TableWidget::per_page` (the moderation queue keeps the comments table's own size). README and crate tests.
+- **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), `TableWidget::per_page` (the moderation queue keeps the comments table's own size), `ExportAction::max_rows` and `timeout`, `ImportAction::max_rows` and `chunk_size` (the posts and subscribers keep the defaults, which their tests reach), and `ExportAction::queued` (the posts stream below the row cap and the subscribers' workbook is always queued, over the same batch). README and crate tests.
 - **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`, `ExportColumn::without_formula_injection_protection`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them.
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
 - **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and README.

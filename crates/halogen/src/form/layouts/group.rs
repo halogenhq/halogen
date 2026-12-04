@@ -308,7 +308,7 @@ mod tests {
         ));
         let resolve = |input| {
             let (_, written) = form
-                .resolve(Operation::Create, object(input), None, &FieldAccess::default())
+                .resolve(Operation::Create, object(input), None, &FieldAccess::default(), &[])
                 .unwrap();
             Value::Object(written)
         };

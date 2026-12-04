@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde_json::{Number, Value};
 
 use super::csv;
+use super::queued::QueuedColumn;
 use crate::ModelColumn;
 use crate::model_column::label_for;
 use crate::schema::{self, BuiltinColumn};
@@ -123,11 +124,52 @@ impl<M: 'static> Sheet<M> {
 
     /// The line of `model`, whose JSON, with the values of its relation columns, is `record`.
     pub(crate) fn row(&self, model: &M, record: &Value) -> String {
-        csv::line(self.columns.iter().map(|column| {
-            let computed = column.computed.as_ref().and_then(|computed| computed.state(model));
-            let value = computed.as_ref().unwrap_or(&record[column.name]);
-            (Cow::Owned(column.format.text(value)), column.is_protected)
-        }))
+        let cells = self.cells(model, record);
+        csv::line(
+            cells
+                .iter()
+                .zip(&self.columns)
+                .map(|(cell, column)| (Cow::Owned(cell_text(cell)), column.is_protected)),
+        )
+    }
+
+    /// The cells of `model`'s row, whose JSON, with the values of its relation columns, is `record`:
+    /// a number that its column writes as it is stays a number, which a workbook keeps as one, and
+    /// any other cell is its text.
+    pub(crate) fn cells(&self, model: &M, record: &Value) -> Vec<Value> {
+        self.columns
+            .iter()
+            .map(|column| {
+                let computed = column.computed.as_ref().and_then(|computed| computed.state(model));
+                let value = computed.as_ref().unwrap_or(&record[column.name]);
+                let text = column.format.text(value);
+                match value {
+                    Value::Number(number) if number.to_string() == text => Value::Number(number.clone()),
+                    _ => Value::String(text),
+                }
+            })
+            .collect()
+    }
+
+    /// The columns as a queued export keeps them until it writes its file.
+    pub(crate) fn queued_columns(&self) -> Vec<QueuedColumn> {
+        self.columns
+            .iter()
+            .map(|column| QueuedColumn {
+                name: column.name.to_owned(),
+                label: column.label.clone(),
+                is_protected: column.is_protected,
+            })
+            .collect()
+    }
+}
+
+/// A cell's text, as a CSV file writes it.
+pub(crate) fn cell_text(cell: &Value) -> String {
+    match cell {
+        Value::String(text) => text.clone(),
+        Value::Null => String::new(),
+        cell => cell.to_string(),
     }
 }
 

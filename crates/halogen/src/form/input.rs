@@ -386,7 +386,10 @@ impl FormInput {
     /// [`Repeater`](crate::form::Repeater)). `unique` builds the `unique` rule of a column, such as
     /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the resource can, because
     /// `halogen` builds without a database. On create, a field whose column is in
-    /// `required_on_create` is also required, because the insert would fail without it. Once they
+    /// `required_on_create` is also required, because the insert would fail without it. A row of an
+    /// import names in `imported` the columns it writes, even those that the page shows disabled or
+    /// read-only, and on edit only those (see [`ImportAction`](crate::import::ImportAction)); the
+    /// pages pass none. Once they
     /// pass, a select whose options depend on another field must choose among those of that field's
     /// value (see [`Select::options_from`](crate::form::Select::options_from)). The errors
     /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
@@ -403,10 +406,11 @@ impl FormInput {
         record: Option<&Map<String, Value>>,
         rules: Rules,
         required_on_create: &[&str],
+        imported: &[&str],
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Self> {
         let access = form.access(user).await?;
-        let (states, mut input) = form.resolve(operation, input, record, &access)?;
+        let (states, mut input) = form.resolve(operation, input, record, &access, imported)?;
         let rules = form
             .fields()
             .filter(|field| {
@@ -429,7 +433,13 @@ impl FormInput {
                 .await,
         )?;
         only(form.check_dependent_options(operation, &input, record).await)?;
-        let mut input = Self::new(input, &form.writable(operation));
+        let mut writable: Vec<&str> = form.writable(operation);
+        for name in imported {
+            if !writable.contains(name) {
+                writable.push(name);
+            }
+        }
+        let mut input = Self::new(input, &writable);
         if let Some(precognition) = precognition {
             input.values.retain(|field, _| precognition.validates(field));
         }

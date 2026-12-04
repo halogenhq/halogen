@@ -64,7 +64,18 @@ async fn decode<F: Input, U: Send + Sync + 'static>(
     input: Map<String, Value>,
 ) -> laravel::Result<(F, Map<String, Value>)> {
     let unique = |_| -> Rule { unreachable!("a dashboard's filters form has no unique field") };
-    let validated = FormInput::validate(form, Operation::Create, user, input, None, Rules::new(), &[], unique).await?;
+    let validated = FormInput::validate(
+        form,
+        Operation::Create,
+        user,
+        input,
+        None,
+        Rules::new(),
+        &[],
+        &[],
+        unique,
+    )
+    .await?;
     let values = validated.into_values();
     Ok((F::decode(values.clone())?, values))
 }

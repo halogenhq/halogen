@@ -416,6 +416,32 @@ page.equals("unreadDatabaseNotificationsCount", 1)
     .equals("databaseNotifications.data.0.notification.title", "Published");
 ```
 
+## Exports and imports
+
+`export::<R>()` asks for the list's export, as the search, filters and sort set on the panel select it: a streamed CSV file comes back as the response, and a queued export redirects to the list. `import::<R>(csv, mapping)` sends the text of a CSV file as the import dialog does, with the file's header that each of the import's columns reads (a column that `mapping` leaves out reads the header that is its name or label).
+
+A queued export and an import run over a queue batch. With the queue fake, which holds the batch without running it, assert on it with `assert_export_queued` and `assert_import_queued`, and the number of its jobs:
+
+```rust
+use laravel::queue;
+
+let queue = queue::fake();
+app.halogen()
+    .import::<SubscriberResource>(&sheet, [("first_name", "Name")])
+    .acting_as(&moderator)
+    .await
+    .assert_redirect();
+queue.assert_import_queued::<SubscriberResource, _>(3);
+```
+
+Without it, the tests' `sync` queue runs the jobs and the callback during the request, so the test asserts on the records written, then on the notification that links the initiator to the file, with the notification fake:
+
+```rust
+notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+    notification.title == "Import finished" && notification.body.as_deref() == Some("2 rows imported. 1 row failed.")
+});
+```
+
 ## Stale saves
 
 The edit page's record carries its version, `record.version`, which `FormData::version` sends back. An update that sends a version the record has moved past writes nothing and goes back with a `conflict` flash:
@@ -460,6 +486,8 @@ app.halogen()
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "all": true, "input": {...} }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 | `filter_options::<PostResource>(filter)` | `GET /admin/posts/filters/{filter}/options` |
+| `export::<PostResource>()` | `GET /admin/posts/export` |
+| `import::<PostResource>(csv, mapping)` | `POST /admin/posts/import`, a multipart form of `file` and `mapping[column]` |
 | `relation_manager::<UserResource, PostsRelationManager>(key)` | A `TestRelationManager` of `/admin/users/{key}/relations/posts`: `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable` and `options` |
 | `page::<SettingsPage>()` | `GET /admin/settings`, a schema page (`#[halogen::page]`) |
 | `submit::<SettingsPage>(input)` | `PATCH /admin/settings` with `input`, a `FormData` of the page's data, as JSON |
@@ -469,4 +497,4 @@ app.halogen()
 
 `assert_halogen()` returns an `AssertableHalogenPage`, whose assertions are listed in [Asserting on pages](#asserting-on-pages).
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`) and `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake). The prelude also brings `FormData` and `assert_write_event`.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude also brings `FormData` and `assert_write_event`.

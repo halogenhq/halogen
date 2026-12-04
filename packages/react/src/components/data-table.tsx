@@ -21,6 +21,7 @@ import {
     Columns3Icon,
     DownloadIcon,
     SearchIcon,
+    UploadIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
@@ -30,6 +31,7 @@ import { DataTableEmpty } from '@/components/data-table-empty';
 import { DataTablePagination, isCursorPaginator, recordsTotal } from '@/components/data-table-pagination';
 import { DataTableTabs } from '@/components/data-table-tabs';
 import { FilterIndicators } from '@/components/filters/filter-indicators';
+import { ImportDialog } from '@/components/import-dialog';
 import { TableFilters } from '@/components/filters/table-filters';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { DataTableBulkBar, SelectPageCheckbox, SelectRowCheckbox } from '@/components/data-table-bulk-bar';
@@ -414,6 +416,8 @@ export function DataTable({
         resource.table.exportable && !embedded
             ? `${base}/export?${queryString(listParams({ page: undefined, per_page: undefined }))}`
             : undefined;
+    const importer = embedded ? undefined : (resource.table.importer ?? undefined);
+    const [importing, setImporting] = useState(false);
 
     return (
         <div className="flex flex-col gap-4">
@@ -449,16 +453,39 @@ export function DataTable({
                     onChange={changeFilter}
                     onReset={reset}
                 />
+                {importer && (
+                    <Button variant="outline" className="ml-auto" onClick={() => setImporting(true)}>
+                        <UploadIcon />
+                        {t('table.import')}
+                    </Button>
+                )}
                 {exportUrl && (
                     // A plain link: the browser saves the file and stays on the list, or follows the redirect
-                    // back to it with a toast when the export is refused.
-                    <Button variant="outline" className="ml-auto" nativeButton={false} render={<a href={exportUrl} />}>
+                    // back to it with a toast when the export is queued or refused.
+                    <Button
+                        variant="outline"
+                        className={cn(!importer && 'ml-auto')}
+                        nativeButton={false}
+                        render={<a href={exportUrl} />}
+                    >
                         <DownloadIcon />
                         {t('table.export')}
                     </Button>
                 )}
+                {importer && (
+                    <ImportDialog
+                        importer={importer}
+                        url={`${base}/import`}
+                        slug={resource.slug}
+                        label={resource.pluralModelLabel}
+                        open={importing}
+                        onOpenChange={setImporting}
+                    />
+                )}
                 <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button variant="outline" className={cn(!exportUrl && 'ml-auto')} />}>
+                    <DropdownMenuTrigger
+                        render={<Button variant="outline" className={cn(!exportUrl && !importer && 'ml-auto')} />}
+                    >
                         <Columns3Icon />
                         {t('table.columns')}
                     </DropdownMenuTrigger>

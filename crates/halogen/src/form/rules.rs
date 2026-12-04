@@ -616,7 +616,7 @@ impl<M: 'static> Form<M> {
         record: Option<&Map<String, Value>>,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
-        let (states, mut input) = self.resolve(operation, input, record, &FieldAccess::default())?;
+        let (states, mut input) = self.resolve(operation, input, record, &FieldAccess::default(), &[])?;
         self.validate_resolved(operation, &states, &mut input, Rules::new(), unique)
             .await?;
         Ok(input)
@@ -651,6 +651,10 @@ impl<M: 'static> Form<M> {
     /// leaves out: on create, their `default`, which the create also writes, and on edit, their
     /// value in `record`, which the edit doesn't write back. A field that the page shows disabled
     /// or read-only, or that the user's `access` locks, submits nothing, whatever the input holds.
+    /// `imported` is empty, except for a row of an import, which names the columns it writes: an
+    /// import writes them even when the page shows them disabled or read-only, as a column that only
+    /// an import sets, and its update writes nothing else, so that the record keeps what the file
+    /// lacks.
     /// Fails with a `422` on the fields whose conditions never settle, and before anything, with a
     /// `413` when a repeater's input holds more items than it processes.
     pub(crate) fn resolve(
@@ -659,6 +663,7 @@ impl<M: 'static> Form<M> {
         input: Map<String, Value>,
         record: Option<&Map<String, Value>>,
         access: &FieldAccess,
+        imported: &[&str],
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
         self.check_items_for_processing(&input)?;
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
@@ -672,7 +677,12 @@ impl<M: 'static> Form<M> {
                 values.entry(field.name()).or_insert_with(|| start.clone());
             }
         }
-        let locked = |field: &Field| !field.is_writable_on(operation) || access.is_locked(field.name());
+        let locked = |field: &Field| {
+            let is_imported = imported.contains(&field.name());
+            (!field.is_writable_on(operation) && !is_imported)
+                || (operation == Operation::Edit && !imported.is_empty() && !is_imported)
+                || access.is_locked(field.name())
+        };
         let states = FieldStates::resolve(&fields, &values, locked).map_err(|unsettled| {
             let mut errors = InvalidInput::new();
             for name in unsettled {
