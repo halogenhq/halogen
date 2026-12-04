@@ -136,6 +136,7 @@ The macro's arguments:
 | `version` | `updated_at`. An integer column that versions the records, as `version = Post::lock_version` (see [Stale saves](#stale-saves)). |
 | `database_transactions` | The panel's [`database_transactions()`](#transactions-and-write-events). `true` or `false` overrides it for this resource. |
 | `without_projection`, `without_version_check` | Off. Security opt-outs, which [Security](security.md) describes. |
+| `max_content_width` | The panel's [content width](panel.md#layout). A `halogen::Width` for the resource's pages, as `max_content_width = Width::Full` lets The Forge's posts, its widest list, fill the window. |
 
 The `impl` block holds `form` and `table`, which are required, and any of these optional functions:
 

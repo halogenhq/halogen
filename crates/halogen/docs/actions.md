@@ -139,7 +139,7 @@ impl Action<PostResource> for ChangeAuthor {
 # fn main() {}
 ```
 
-`modal_heading`, which defaults to the action's label, `modal_description`, `modal_submit_action_label`, which defaults to "Confirm" or "Submit", `modal_icon` and `modal_width` shape the modal. `modal_width` takes a `halogen::Width`, by Tailwind's names for the sizes, from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`, and unless set, a confirmation or a slide-over is `Width::Medium` and a modal with fields `Width::TwoExtraLarge`. `slide_over()` opens it as a panel that slides over from the side of the page, which leaves room for a long form, such as The Forge's `Repeater` of speakers.
+`modal_heading`, which defaults to the action's label, `modal_description`, `modal_submit_action_label`, which defaults to "Confirm" or "Submit", `modal_icon` and `modal_width` shape the modal. `modal_width` takes a `halogen::Width`, the sizes that the panel's [content width](panel.md#layout) takes too, from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`, and unless set, a confirmation or a slide-over is `Width::Medium` and a modal with fields `Width::TwoExtraLarge`. `slide_over()` opens it as a panel that slides over from the side of the page, which leaves room for a long form, such as The Forge's `Repeater` of speakers.
 
 ## How an action shows
 

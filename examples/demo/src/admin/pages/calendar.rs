@@ -1,7 +1,7 @@
 use std::future::Future;
 
 use halogen::custom::CustomPage;
-use halogen::{Badge, HasLabel, Icon, ResourcePage};
+use halogen::{Badge, HasLabel, Icon, ResourcePage, Width};
 use laravel::auth::{Ability, Access};
 use laravel::time::tz::TimeZone;
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
@@ -90,6 +90,8 @@ impl CustomPage for CalendarPage {
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::Calendar);
     const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Newsroom);
     const NAVIGATION_SORT: Option<i32> = Some(4);
+    // A month grid reads better the wider it is.
+    const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(AdminPolicy::view_panel, Some(user), ())

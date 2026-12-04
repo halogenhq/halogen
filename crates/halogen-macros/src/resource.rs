@@ -638,6 +638,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
         None => quote!(::core::option::Option::None),
     };
+    let max_content_width = match &args.max_content_width {
+        Some(width) => quote_spanned!(width.span()=> ::core::option::Option::Some::<::halogen::Width>(#width)),
+        None => quote!(::core::option::Option::None),
+    };
 
     // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
     // struct that isn't a `#[model]` fails the first check. The model is then named `ResourceModel`
@@ -1453,6 +1457,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         importer: resource.import.as_ref().map(|import| import.to_schema(&resource.form)),
                         ..resource.table.to_schema()
                     },
+                    max_content_width: #max_content_width,
                 }
             }
 

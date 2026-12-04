@@ -13,7 +13,7 @@ use halogen::table::{
     TernaryFilter, TextColumn,
 };
 use halogen::widgets::Widgets;
-use halogen::{Color, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status};
+use halogen::{Color, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status, Width};
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
 use laravel::time::civil;
@@ -27,7 +27,8 @@ use crate::jobs::ReindexPost;
 use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, Tag, User, Visibility};
 
 /// The magazine's articles, from pitch to publication. Writers reach only their own; an editor and the
-/// writer co-edit a post, so each save counts in `lock_version`.
+/// writer co-edit a post, so each save counts in `lock_version`. Its list is the widest, so its pages
+/// take the window's whole width.
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
@@ -36,7 +37,8 @@ use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, 
     navigation_icon = Icon::Newspaper,
     navigation_group = Desk::Newsroom,
     navigation_sort = 1,
-    record_title_attribute = Post::title
+    record_title_attribute = Post::title,
+    max_content_width = Width::Full
 )]
 impl PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them. The

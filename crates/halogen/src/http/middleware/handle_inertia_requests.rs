@@ -95,6 +95,8 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
                 }),
             login_url: user.is_none().then(|| self.0.login_url()),
             without_breadcrumbs: self.0.shell.without_breadcrumbs,
+            max_content_width: self.0.max_content_width,
+            simple_page_max_content_width: self.0.simple_page_max_content_width,
             error_notifications: self.0.error_notifications.statuses().clone(),
             without_error_notifications: !self.0.error_notifications.is_enabled(),
         };

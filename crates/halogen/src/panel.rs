@@ -30,7 +30,7 @@ use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, Registered};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::resource::{BoxAbility, Resource};
-use crate::schema::{self, Icon};
+use crate::schema::{self, Icon, Width};
 
 const ASSETS: Embedded = laravel::embed!("dist");
 
@@ -70,6 +70,11 @@ pub struct Panel<U> {
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
     pub(crate) shell: Shell,
+    /// How wide the pages' content is at most, which [`max_content_width`](Self::max_content_width) sets.
+    pub(crate) max_content_width: Option<Width>,
+    /// How wide the login pages' content is at most, which
+    /// [`simple_page_max_content_width`](Self::simple_page_max_content_width) sets.
+    pub(crate) simple_page_max_content_width: Option<Width>,
     pub(crate) error_notifications: ErrorNotifications,
     /// The store of the users' notifications, which [`database_notifications`](Self::database_notifications) chose.
     pub(crate) database_notifications: Option<Arc<dyn UserNotifications<U>>>,
@@ -141,6 +146,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             user_avatar: None,
             unsaved_changes_alerts: false,
             shell: Shell::default(),
+            max_content_width: None,
+            simple_page_max_content_width: None,
             error_notifications: ErrorNotifications::default(),
             database_notifications: None,
             database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
@@ -484,6 +491,24 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// How wide the pages' content is at most, as in `max_content_width(Width::Full)` for no bound.
+    /// It defaults to 80rem, 1280 px ([`Width::SevenExtraLarge`]): on a wider screen the content keeps
+    /// to the middle, while the top bar spans the window. A resource sets its own with
+    /// `#[halogen::resource(max_content_width = Width::Full)]`, a schema page with the same argument
+    /// of `#[halogen::page]`, and a custom page with
+    /// [`CustomPage::MAX_CONTENT_WIDTH`](crate::custom::CustomPage::MAX_CONTENT_WIDTH).
+    pub fn max_content_width(mut self, width: Width) -> Self {
+        self.max_content_width = Some(width);
+        self
+    }
+
+    /// How wide the login pages' content is at most: the login, the password reset and the email
+    /// verification prompt. It defaults to 24rem ([`Width::Small`]).
+    pub fn simple_page_max_content_width(mut self, width: Width) -> Self {
+        self.simple_page_max_content_width = Some(width);
+        self
+    }
+
     /// Keeps each user's notifications in the table of the model `S`, which
     /// `#[halogen::database_notification]` declares and `halogen:install --notifications` writes,
     /// and shows them in a drawer that a bell in the header opens, with the unread count:
@@ -795,6 +820,8 @@ impl<U> Clone for Panel<U> {
             user_avatar: self.user_avatar.clone(),
             unsaved_changes_alerts: self.unsaved_changes_alerts,
             shell: self.shell.clone(),
+            max_content_width: self.max_content_width,
+            simple_page_max_content_width: self.simple_page_max_content_width,
             error_notifications: self.error_notifications.clone(),
             database_notifications: self.database_notifications.clone(),
             database_notifications_polling_interval: self.database_notifications_polling_interval,

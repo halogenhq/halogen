@@ -21,5 +21,6 @@ Create.layout = (props: Props & SharedData): LayoutProps => {
             { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
             { title: t('resources.pages.create.breadcrumb') },
         ],
+        maxContentWidth: resource.maxContentWidth,
     };
 };

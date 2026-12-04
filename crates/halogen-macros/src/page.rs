@@ -27,12 +27,15 @@ struct Args {
     navigation_sort: Option<LitInt>,
     /// Whether the sidebar has an item for the page.
     navigation: bool,
+    /// A `Width`, such as `Width::Full`, that bounds the page's content.
+    max_content_width: Option<Expr>,
 }
 
 impl Args {
     fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut policy, mut user, mut navigation_icon, mut navigation_group, mut navigation_sort, mut navigation) =
             (None, None, None, None, None, None);
+        let mut max_content_width = None;
         let mut strings: [(&str, Option<LitStr>); 3] = [("slug", None), ("title", None), ("navigation_label", None)];
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             fn set<T: syn::parse::Parse>(slot: &mut Option<T>, meta: &ParseNestedMeta) -> syn::Result<()> {
@@ -69,6 +72,9 @@ impl Args {
                     .as_ref()
                     .map_or(Ok(()), |sort| sort.base10_parse::<i32>().map(drop));
             }
+            if meta.path.is_ident("max_content_width") {
+                return set::<Expr>(&mut max_content_width, &meta);
+            }
             if meta.path.is_ident("navigation") {
                 return set::<LitBool>(&mut navigation, &meta)
                     .map_err(|_| meta.error("`navigation` takes `true` or `false`"));
@@ -80,7 +86,7 @@ impl Args {
             }
             Err(meta.error(
                 "unknown argument; expected `policy`, `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, \
-                 `navigation_group`, `navigation_sort` or `navigation`",
+                 `navigation_group`, `navigation_sort`, `navigation` or `max_content_width`",
             ))
         });
         parser.parse2(tokens)?;
@@ -95,6 +101,7 @@ impl Args {
             navigation_group,
             navigation_sort,
             navigation: navigation.is_none_or(|navigation| navigation.value),
+            max_content_width,
         })
     }
 }
@@ -202,6 +209,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     let navigation_sort = args
         .navigation_sort
         .map(|sort| quote!(const NAVIGATION_SORT: ::core::option::Option<i32> = ::core::option::Option::Some(#sort);));
+    let max_content_width = args.max_content_width.map(|width| {
+        quote_spanned!(width.span()=>
+            const MAX_CONTENT_WIDTH: ::core::option::Option<::halogen::Width> = ::core::option::Option::Some(#width);
+        )
+    });
     let should_register_navigation = args.navigation;
     let (policy, user) = (&args.policy, &args.user);
     let authorize = quote_spanned! {policy.span()=>
@@ -228,6 +240,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             #navigation_icon
             #navigation_group
             #navigation_sort
+            #max_content_width
 
             #authorize
 
@@ -309,6 +322,25 @@ mod tests {
         assert!(tokens.contains("type Data = Settings"), "{tokens}");
         assert!(tokens.contains("const HAS_SUBMIT : bool = true"), "{tokens}");
         assert!(!tokens.contains("fn mount"), "{tokens}");
+        assert!(!tokens.contains("MAX_CONTENT_WIDTH"), "{tokens}");
+    }
+
+    #[test]
+    fn the_page_sets_its_content_width() {
+        let tokens = expand(
+            quote!(policy = SettingsPolicy::view, max_content_width = Width::Full),
+            quote!(
+                impl SettingsPage {
+                    fn components(form: Form<Settings>) -> Form<Settings> {
+                        form
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        assert!(tokens.contains("const MAX_CONTENT_WIDTH"), "{tokens}");
+        assert!(tokens.contains("Some (Width :: Full)"), "{tokens}");
     }
 
     #[test]

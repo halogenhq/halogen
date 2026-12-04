@@ -149,6 +149,13 @@ pub struct Panel {
     /// Whether the pages leave out their breadcrumbs.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_breadcrumbs: bool,
+    /// How wide the pages' content is at most, unless a resource or a page sets its own, or the
+    /// renderer's width, `7xl`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_content_width: Option<Width>,
+    /// How wide the login pages' content is at most, or the renderer's width, `sm`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simple_page_max_content_width: Option<Width>,
     /// The panel's own wording of the toast of a request that failed outside a page, by status, such
     /// as a save that the server refused with a `413` before the panel saw it. The renderer words the
     /// statuses this leaves out.
@@ -210,6 +217,9 @@ pub struct Resource {
     pub infolist: Option<Infolist>,
     /// The list page's table.
     pub table: Table,
+    /// How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_content_width: Option<Width>,
 }
 
 /// A page of the panel besides the resources', such as its settings: a form of fields, entries and
@@ -233,6 +243,9 @@ pub struct Page {
     /// The actions in the page's header, which run on no record.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub header_actions: Vec<ActionItem>,
+    /// How wide the page's content is at most, or the panel's `maxContentWidth`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_content_width: Option<Width>,
 }
 
 /// The create and edit form of a resource.
@@ -634,6 +647,7 @@ mod tests {
                 empty_state_icon: Some(Icon::Users),
                 polling_interval: Some(5000),
             },
+            max_content_width: Some(Width::Full),
         }
     }
 
@@ -677,6 +691,7 @@ mod tests {
         assert!(json["table"].get("emptyStateDescription").is_none());
         assert_eq!(json["table"]["emptyStateIcon"], json!("users"));
         assert_eq!(json["table"]["pollingInterval"], json!(5000));
+        assert_eq!(json["maxContentWidth"], json!("full"));
         assert!(
             serde_json::to_value(Table::default())
                 .unwrap()
@@ -789,6 +804,19 @@ mod tests {
         assert_eq!(panel["withoutErrorNotifications"], json!(true));
         let default = round_trip(Panel::default());
         assert!(default.get("errorNotifications").is_none() && default.get("withoutBreadcrumbs").is_none());
+    }
+
+    #[test]
+    fn the_panel_shares_its_content_widths_by_tailwind_size() {
+        let panel = round_trip(Panel {
+            max_content_width: Some(Width::Full),
+            simple_page_max_content_width: Some(Width::Large),
+            ..Panel::default()
+        });
+        assert_eq!(panel["maxContentWidth"], json!("full"));
+        assert_eq!(panel["simplePageMaxContentWidth"], json!("lg"));
+        let default = round_trip(Panel::default());
+        assert!(default.get("maxContentWidth").is_none() && default.get("simplePageMaxContentWidth").is_none());
     }
 
     #[test]

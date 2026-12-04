@@ -59,6 +59,7 @@ View.layout = (props: Props & SharedData): LayoutProps => {
     const name = recordTitle(resource, record);
     return {
         title: t('resources.pages.view.title', { title: name }),
+        maxContentWidth: resource.maxContentWidth,
         breadcrumbs: [
             { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
             { title: name },

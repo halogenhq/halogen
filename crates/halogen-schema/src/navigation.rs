@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Action, Color, Icon, Live};
+use crate::{Action, Breakpoint, Color, Icon, Live};
 
 /// A group of the panel's sidebar. The items without a group form one group without a label.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -69,7 +69,8 @@ pub struct NavigationBadge {
     pub tooltip: Option<String>,
 }
 
-/// How the sidebar collapses on a wide screen. On a narrow one, it opens over the page.
+/// How the sidebar collapses on a wide screen. On a narrow one, below its breakpoint, it opens over
+/// the page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
@@ -83,7 +84,8 @@ pub enum SidebarCollapsible {
     None,
 }
 
-/// The panel's sidebar: how it collapses, its widths, and whether it is collapsed for this user.
+/// The panel's sidebar: how it collapses, its widths and breakpoint, and whether it is collapsed for
+/// this user.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -100,6 +102,9 @@ pub struct Sidebar {
     /// Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
     #[serde(default, skip_serializing_if = "is_false")]
     pub is_collapsed: bool,
+    /// The breakpoint below which it opens over the page, or the renderer's, `lg`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breakpoint: Option<Breakpoint>,
 }
 
 impl SidebarCollapsible {
@@ -248,10 +253,17 @@ mod tests {
             width: Some("18rem".into()),
             collapsed_width: Some("4rem".into()),
             is_collapsed: true,
+            breakpoint: Some(Breakpoint::Md),
         };
         assert_eq!(
             round_trip(sidebar),
-            json!({ "collapsible": "offcanvas", "width": "18rem", "collapsedWidth": "4rem", "isCollapsed": true })
+            json!({
+                "collapsible": "offcanvas",
+                "width": "18rem",
+                "collapsedWidth": "4rem",
+                "isCollapsed": true,
+                "breakpoint": "md",
+            })
         );
     }
 

@@ -13,7 +13,7 @@ use crate::action::{MenuAction, UserMenuAction};
 use crate::branding::css_length;
 use crate::http::PanelUser;
 use crate::resource::{BoxAbility, BoxFuture};
-use crate::schema::{self, Color, Icon, SidebarCollapsible, UserMenuPosition};
+use crate::schema::{self, Breakpoint, Color, Icon, SidebarCollapsible, UserMenuPosition};
 use crate::{HasLabel, Panel, Resource};
 
 /// The cookie that keeps whether the user collapsed the sidebar, `true` while it is open, which the
@@ -50,12 +50,13 @@ impl<U: PanelUser> Panel<U> {
 /// The sidebar of [`Panel::sidebar`]: by default, it collapses to a strip of its icons, where each
 /// group with an icon is one menu of its items, as Filament's `sidebarCollapsibleOnDesktop()`. The
 /// toggle in the header and `Ctrl`/`⌘`+`B` collapse it, and it stays collapsed across the user's
-/// visits. On a narrow screen, it opens over the page.
+/// visits. On a screen narrower than its [`breakpoint`](Self::breakpoint), it opens over the page.
 #[derive(Debug, Clone, Default)]
 pub struct Sidebar {
     collapsible: SidebarCollapsible,
     width: Option<Cow<'static, str>>,
     collapsed_width: Option<Cow<'static, str>>,
+    breakpoint: Option<Breakpoint>,
 }
 
 impl Sidebar {
@@ -99,6 +100,15 @@ impl Sidebar {
         self
     }
 
+    /// The breakpoint below which the sidebar opens over the page, from its toggle, rather than beside
+    /// it, as in `breakpoint(Breakpoint::Md)` with [`halogen::table::Breakpoint`](crate::table::Breakpoint).
+    /// It defaults to [`Breakpoint::Lg`], 64rem (1024 px), which leaves a portrait tablet the whole
+    /// width for the page.
+    pub fn breakpoint(mut self, breakpoint: Breakpoint) -> Self {
+        self.breakpoint = Some(breakpoint);
+        self
+    }
+
     /// The sidebar as the user's page receives it, collapsed when its cookie says so.
     pub(crate) fn to_schema(&self, is_collapsed: bool) -> schema::Sidebar {
         schema::Sidebar {
@@ -106,6 +116,7 @@ impl Sidebar {
             width: self.width.as_deref().map(Into::into),
             collapsed_width: self.collapsed_width.as_deref().map(Into::into),
             is_collapsed: is_collapsed && self.collapsible != SidebarCollapsible::None,
+            breakpoint: self.breakpoint,
         }
     }
 }
@@ -899,6 +910,15 @@ mod tests {
         );
         let fixed = Sidebar::new().without_collapsing().to_schema(true);
         assert!(!fixed.is_collapsed, "a sidebar that never collapses ignores the cookie");
+    }
+
+    #[test]
+    fn the_sidebar_opens_over_the_page_below_the_renderers_breakpoint_unless_set() {
+        assert_eq!(Sidebar::new().to_schema(false).breakpoint, None);
+        assert_eq!(
+            Sidebar::new().breakpoint(Breakpoint::Md).to_schema(false).breakpoint,
+            Some(Breakpoint::Md)
+        );
     }
 
     #[test]

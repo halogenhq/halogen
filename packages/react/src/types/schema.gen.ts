@@ -91,6 +91,15 @@ loginUrl?: string | null,
  */
 withoutBreadcrumbs?: boolean,
 /**
+ * How wide the pages' content is at most, unless a resource or a page sets its own, or the
+ * renderer's width, `7xl`.
+ */
+maxContentWidth?: Width | null,
+/**
+ * How wide the login pages' content is at most, or the renderer's width, `sm`.
+ */
+simplePageMaxContentWidth?: Width | null,
+/**
  * The panel's own wording of the toast of a request that failed outside a page, by status, such
  * as a save that the server refused with a `413` before the panel saw it. The renderer words the
  * statuses this leaves out.
@@ -201,7 +210,8 @@ color?: Color | null,
 tooltip?: string | null, };
 
 /**
- * The panel's sidebar: how it collapses, its widths, and whether it is collapsed for this user.
+ * The panel's sidebar: how it collapses, its widths and breakpoint, and whether it is collapsed for
+ * this user.
  */
 export type Sidebar = {
 /**
@@ -219,10 +229,15 @@ collapsedWidth?: string | null,
 /**
  * Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
  */
-isCollapsed?: boolean, };
+isCollapsed?: boolean,
+/**
+ * The breakpoint below which it opens over the page, or the renderer's, `lg`.
+ */
+breakpoint?: Breakpoint | null, };
 
 /**
- * How the sidebar collapses on a wide screen. On a narrow one, it opens over the page.
+ * How the sidebar collapses on a wide screen. On a narrow one, below its breakpoint, it opens over
+ * the page.
  */
 export type SidebarCollapsible = "icon" | "offcanvas" | "none";
 
@@ -471,7 +486,11 @@ infolist?: Infolist | null,
 /**
  * The list page's table.
  */
-table: Table, };
+table: Table,
+/**
+ * How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`.
+ */
+maxContentWidth?: Width | null, };
 
 /**
  * A page of the panel besides the resources', such as its settings: a form of fields, entries and
@@ -501,7 +520,11 @@ hasSubmit?: boolean,
 /**
  * The actions in the page's header, which run on no record.
  */
-headerActions?: Array<ActionItem>, };
+headerActions?: Array<ActionItem>,
+/**
+ * How wide the page's content is at most, or the panel's `maxContentWidth`.
+ */
+maxContentWidth?: Width | null, };
 
 /**
  * The panel's dashboard: its widgets, and the form of the filters that they read, which the
@@ -4932,8 +4955,8 @@ export type ActionView = "button" | "link" | "iconButton";
 export type BuiltinActionName = "edit" | "view" | "delete" | "create" | "attach" | "detach" | "associate" | "dissociate";
 
 /**
- * How wide something is at most, such as a modal, by Tailwind's names for the sizes, as Filament's
- * `Width` names them.
+ * How wide something is at most, a modal or a page's content, by Tailwind's names for the sizes, as
+ * Filament's `Width` names them.
  */
 export type Width = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | "6xl" | "7xl" | "full";
 

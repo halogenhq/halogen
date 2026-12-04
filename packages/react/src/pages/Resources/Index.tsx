@@ -71,6 +71,7 @@ Index.layout = (props: Props & SharedData): LayoutProps => {
     const { resource, canCreate, panel } = props;
     return {
         title: resource.navigationLabel,
+        maxContentWidth: resource.maxContentWidth,
         actions: canCreate && (
             <Button render={<Link href={`${panel.path}/${resource.slug}/create`} />}>
                 <PlusIcon />

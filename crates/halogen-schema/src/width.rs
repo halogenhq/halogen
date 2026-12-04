@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-/// How wide something is at most, such as a modal, by Tailwind's names for the sizes, as Filament's
-/// `Width` names them.
+/// How wide something is at most, a modal or a page's content, by Tailwind's names for the sizes, as
+/// Filament's `Width` names them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub enum Width {

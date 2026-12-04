@@ -1,0 +1,143 @@
+// The panel's layout at every width: no page of The Forge is wider than the window at 1280, 1024, 834 and 390 px,
+// so only a table's own box scrolls sideways, the top bar keeps the bell and the user menu on screen, and the sidebar
+// opens over the page below 1024 px. It walks the dashboard, every list, a record's create, edit and View pages, the
+// schema and custom pages and the profile, as the admin, who sees them all. On a phone, the top bar sticks as the page
+// scrolls, "Back to Posts" stands for the breadcrumbs, and the settings' header actions fold into one menu. It changes
+// nothing.
+import type { Page } from '@playwright/test';
+
+import { expect, logIn, test } from './support';
+
+const WIDTHS = [1280, 1024, 834, 390];
+/** Reports every page that overflows, rather than the first. */
+const soft = expect.configure({ soft: true, timeout: 2_000 });
+
+type Shared = {
+    panel: {
+        navigation: { items: { url: string }[] }[];
+        userMenu?: { groups?: { url?: string }[][] };
+    };
+};
+
+/** The panel's own pages that the first page links to: the sidebar's items and the user menu's links. */
+async function panelPages(page: Page): Promise<string[]> {
+    const { panel } = await page.evaluate(
+        () => JSON.parse(document.querySelector('script[data-page]')!.textContent!).props as Shared,
+    );
+    const urls = [
+        ...panel.navigation.flatMap((group) => group.items.map((item) => item.url)),
+        ...(panel.userMenu?.groups ?? []).flat().flatMap((item) => (item.url ? [item.url] : [])),
+    ];
+    return [...new Set(urls.map((url) => new URL(url, page.url())))]
+        .filter((url) => url.origin === new URL(page.url()).origin && url.pathname.startsWith('/admin'))
+        .map((url) => url.pathname + url.search);
+}
+
+/** The pages of a list's first record and its create page, which the list links to. */
+async function recordPages(page: Page, list: string): Promise<string[]> {
+    const base = new URL(list, page.url()).pathname;
+    const hrefs = await page
+        .locator(`main a[href^="${base}/"], main a[href^="${new URL(base, page.url()).href}/"]`)
+        .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).pathname));
+    const create = hrefs.filter((href) => href === `${base}/create`);
+    const record = hrefs.find((href) => href !== `${base}/create` && !href.slice(base.length + 1).includes('?'));
+    if (!record) return create;
+    const key = record.slice(base.length + 1).split('/')[0];
+    return [...create, `${base}/${key}`, `${base}/${key}/edit`];
+}
+
+/** How far the page reaches past the window's right edge, and the top bar's controls that end past it. */
+function overflow(page: Page) {
+    return page.evaluate(() => {
+        const root = document.scrollingElement!;
+        const offscreen = [...document.querySelectorAll('header button, header a')]
+            .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)
+            .map((element) => element.getAttribute('aria-label') ?? element.textContent);
+        return { past: root.scrollWidth - root.clientWidth, offscreen };
+    });
+}
+
+test('no page is wider than the window at any width', async ({ page }) => {
+    test.setTimeout(600_000);
+    await logIn(page);
+    // The page's own data, which a visit after the login rewrites, holds the member's sidebar.
+    await page.reload();
+    const pages = ['/admin', ...(await panelPages(page))];
+    for (const list of [...pages]) {
+        await page.goto(list);
+        await page.waitForLoadState('networkidle');
+        for (const record of await recordPages(page, list)) if (!pages.includes(record)) pages.push(record);
+    }
+    expect(pages, 'every list, form and page of the panel').toEqual(
+        expect.arrayContaining(['/admin/posts', '/admin/posts/create', '/admin/meetups', '/admin/settings']),
+    );
+
+    for (const url of pages) {
+        await page.setViewportSize({ width: WIDTHS[0], height: 900 });
+        const response = await page.goto(url);
+        expect(response?.status(), url).toBe(200);
+        await page.waitForLoadState('networkidle');
+        for (const width of WIDTHS) {
+            await page.setViewportSize({ width, height: 900 });
+            await soft
+                .poll(() => overflow(page), { message: `${url} at ${width}px stays within the window` })
+                .toEqual({ past: 0, offscreen: [] });
+        }
+    }
+});
+
+test('the sidebar opens over the page below 1024 px', async ({ page }) => {
+    await logIn(page);
+    const sidebar = page.locator('[data-slot="sidebar"]');
+    const toggle = page.locator('header').getByRole('button', { name: 'Toggle Sidebar' });
+
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await expect(sidebar.getByRole('navigation', { name: 'Navigation' }), 'docked from lg up').toBeVisible();
+
+    await page.setViewportSize({ width: 1023, height: 900 });
+    await expect(sidebar, 'off-canvas below lg').toHaveCount(0);
+    await toggle.click();
+    await expect(page.getByRole('dialog').getByRole('navigation', { name: 'Navigation' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the top bar stays on screen and the header folds on a phone', async ({ page }) => {
+    await logIn(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/admin/posts');
+    const post = await page.locator('tbody a[href*="/admin/posts/"]').first().getAttribute('href');
+    await page.goto(new URL(post!, page.url()).pathname);
+
+    // Below `sm` a link back to the list stands for the breadcrumbs.
+    const header = page.locator('header');
+    await expect(header.getByRole('link', { name: 'Back to Posts' })).toBeVisible();
+    await expect(header.getByRole('navigation', { name: 'Breadcrumb' })).toBeHidden();
+
+    await page.mouse.wheel(0, 2000);
+    await expect
+        .poll(() => header.evaluate((element) => element.getBoundingClientRect().top), {
+            message: 'the top bar sticks to the top as the page scrolls',
+        })
+        .toBe(0);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(header.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+    await expect(header.getByRole('link', { name: 'Back to Posts' })).toBeHidden();
+
+    // The settings' three tools: on a phone the first stays a button and the others fold into one menu.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/admin/settings');
+    const actions = page.locator('[data-slot="page-header-actions"]');
+    await expect(actions.getByRole('button', { name: "Purge the website's cache" })).toBeVisible();
+    await expect(actions.getByRole('button', { name: 'Send a test email' })).toHaveCount(0);
+    await actions.getByRole('button', { name: 'Open actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Send a test email' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Invite staff' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(actions.getByRole('button', { name: 'Send a test email' })).toBeVisible();
+    await expect(actions.getByRole('button', { name: 'Invite staff' })).toBeVisible();
+    await expect(actions.getByRole('button', { name: 'Open actions' })).toHaveCount(0);
+});
