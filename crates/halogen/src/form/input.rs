@@ -273,7 +273,8 @@ pub(crate) fn is_date(text: &str) -> bool {
         })
 }
 
-/// A time of day, sent as `HH:MM` or `HH:MM:SS`. No time zone applies to it.
+/// A time of day, sent as `HH:MM` or `HH:MM:SS`, with a stored time's fraction of a second kept.
+/// No time zone applies to it.
 impl FormValue for civil::Time {
     type Input = civil::Time;
 
@@ -290,8 +291,8 @@ impl FormValue for civil::Time {
     }
 }
 
-/// A date and a time of day, sent as `YYYY-MM-DDTHH:MM` or `YYYY-MM-DDTHH:MM:SS`, which no time
-/// zone shifts: the wall time as it was picked.
+/// A date and a time of day, sent as `YYYY-MM-DDTHH:MM` or `YYYY-MM-DDTHH:MM:SS`, with a stored
+/// time's fraction of a second kept, which no time zone shifts: the wall time as it was picked.
 impl FormValue for civil::DateTime {
     type Input = civil::DateTime;
 
@@ -314,10 +315,19 @@ impl FormValue for civil::DateTime {
     }
 }
 
-/// Whether `text` is a time of day as `HH:MM` or `HH:MM:SS`, with nothing after it.
+/// Whether `text` is a time of day as `HH:MM`, `HH:MM:SS` or `HH:MM:SS.fffffffff`, with nothing
+/// after it. The fraction is what a stored time with sub-second precision serializes to, which a
+/// picker sends back unchanged until the user edits it.
 fn is_time(text: &str) -> bool {
-    let bytes = text.as_bytes();
+    let (time, fraction) = text
+        .split_once('.')
+        .map_or((text, None), |(time, fraction)| (time, Some(fraction)));
+    let bytes = time.as_bytes();
+    let fraction_fits = fraction.is_none_or(|fraction| {
+        bytes.len() == 8 && (1..=9).contains(&fraction.len()) && fraction.bytes().all(|byte| byte.is_ascii_digit())
+    });
     matches!(bytes.len(), 5 | 8)
+        && fraction_fits
         && bytes.iter().enumerate().all(|(i, byte)| {
             if i == 2 || i == 5 {
                 *byte == b':'
@@ -837,7 +847,11 @@ mod tests {
         assert_eq!(civil::DateTime::decode(json!("2026-12-04T18:30")), Some(at));
         assert_eq!(civil::DateTime::decode(json!("2026-12-04T18:30:00")), Some(at));
         assert_eq!(civil::DateTime::encode(at), json!("2026-12-04T18:30:00"));
+        let stored = civil::date(2026, 12, 4).at(18, 30, 0, 123_456_000);
+        assert_eq!(civil::DateTime::decode(json!(stored.to_string())), Some(stored));
         for invalid in [
+            json!("2026-12-04T18:30:00."),
+            json!("2026-12-04T18:30.5"),
             json!("2026-12-04T18:30:00Z"),
             json!("2026-12-04T18:30:00+07:00"),
             json!("2026-12-04 18:30"),
@@ -918,9 +932,15 @@ mod tests {
     fn a_time_is_only_a_time_of_day() {
         assert_eq!(civil::Time::decode(json!("14:30")), Some(civil::time(14, 30, 0, 0)));
         assert_eq!(civil::Time::decode(json!("09:05:07")), Some(civil::time(9, 5, 7, 0)));
+        assert_eq!(
+            civil::Time::decode(json!("09:05:07.5")),
+            Some(civil::time(9, 5, 7, 500_000_000))
+        );
         for invalid in [
             json!("9:05"),
-            json!("14:30:00.5"),
+            json!("14:30:00."),
+            json!("14:30:00.1234567891"),
+            json!("14:30:00.5Z"),
             json!("24:00"),
             json!("2026-12-02T14:30:00"),
             json!(1430),
