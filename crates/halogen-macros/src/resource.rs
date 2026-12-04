@@ -64,6 +64,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let filter_signature =
         format!("(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>");
     let filter_methods = filter_methods(&mut block.items, &filter_signature)?;
+    check_hook_names(&block.items, &filter_methods)?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -3964,6 +3965,81 @@ fn filter_ident(name: &LitStr) -> String {
         .collect()
 }
 
+/// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
+/// by name.
+const HOOKS: [&str; 18] = [
+    "form",
+    "table",
+    "infolist",
+    "query",
+    "rules",
+    "export",
+    "import",
+    "record_actions",
+    "toolbar_actions",
+    "header_actions",
+    "relation_managers",
+    "header_widgets",
+    "footer_widgets",
+    "navigation_badge",
+    "before_create",
+    "after_create",
+    "before_save",
+    "after_save",
+];
+
+/// Rejects a function whose name is a typo of a hook's, such as `fn rule`, which the macro would
+/// otherwise leave uncalled: a misspelt `query` or `rules` silently drops a scope or a rule. The
+/// filter methods, which `#[filter]` names, are left alone.
+fn check_hook_names(items: &[ImplItem], filters: &[FilterMethod]) -> syn::Result<()> {
+    for item in items {
+        let ImplItem::Fn(function) = item else {
+            continue;
+        };
+        let ident = &function.sig.ident;
+        let name = ident.unraw().to_string();
+        if HOOKS.contains(&name.as_str()) || filters.iter().any(|filter| filter.method == *ident) {
+            continue;
+        }
+        let closest = HOOKS
+            .iter()
+            .map(|hook| (edit_distance(&name, hook), hook))
+            .filter(|(distance, hook)| *distance <= if hook.len() <= 5 { 1 } else { 2 })
+            .min_by_key(|(distance, _)| *distance);
+        if let Some((_, hook)) = closest {
+            return Err(syn::Error::new_spanned(
+                ident,
+                format!("`{name}` isn't a function that the resource reads: did you mean `{hook}`?"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The optimal string alignment distance between `a` and `b`: the insertions, deletions,
+/// substitutions and swaps of adjacent characters that turn one into the other.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut rows = vec![vec![0; b.len() + 1]; a.len() + 1];
+    for (i, row) in rows.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    rows[0] = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut distance = (rows[i - 1][j] + 1)
+                .min(rows[i][j - 1] + 1)
+                .min(rows[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                distance = distance.min(rows[i - 2][j - 2] + 1);
+            }
+            rows[i][j] = distance;
+        }
+    }
+    rows[a.len()][b.len()]
+}
+
 /// A has-many repeater of `form()`, as in
 /// `Repeater::has_many(Post::comments).schema(|item| ..).order_column(Comment::position)`.
 struct HasManyRepeater {
@@ -4761,5 +4837,56 @@ fn option(value: &Option<LitStr>) -> TokenStream {
     match value {
         Some(value) => quote!(::core::option::Option::Some(::std::string::String::from(#value))),
         None => quote!(::core::option::Option::None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edits_count_each_insertion_deletion_substitution_and_swap() {
+        assert_eq!(edit_distance("rules", "rules"), 0);
+        assert_eq!(edit_distance("rule", "rules"), 1);
+        assert_eq!(edit_distance("qeury", "query"), 1);
+        assert_eq!(edit_distance("befor_saves", "before_save"), 2);
+        assert_eq!(edit_distance("label", "table"), 2);
+        assert_eq!(edit_distance("mine", "form"), 4);
+    }
+
+    #[test]
+    fn a_typo_of_a_hook_suggests_it_and_a_helper_expands() {
+        let resource = |extra: TokenStream| {
+            quote!(
+                impl PostResource {
+                    fn form(form: Form<Post>) -> Form<Post> {
+                        form
+                    }
+
+                    fn table(table: Table<Post>) -> Table<Post> {
+                        table
+                    }
+
+                    #extra
+                }
+            )
+        };
+        let typo = resource(quote!(
+            fn after_saev(post: &Post, user: &User) -> laravel::Result<()> {
+                Ok(())
+            }
+        ));
+        let error = expand(quote!(model = Post, policy = PostPolicy), typo).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "`after_saev` isn't a function that the resource reads: did you mean `after_save`?"
+        );
+
+        let helper = resource(quote!(
+            fn word_count(post: &Post) -> usize {
+                0
+            }
+        ));
+        assert!(expand(quote!(model = Post, policy = PostPolicy), helper).is_ok());
     }
 }

@@ -188,6 +188,10 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// form's fields. `user` is the acting user, and `record` the record being edited, or `None` on
 /// create. The policy sees the record as it was before the write, so check the values a user may
 /// write here, such as the owner of a post.
+///
+/// The macro reads these functions by name. One whose name is a typo of theirs, such as `fn rule`
+/// or `fn qeury`, is a compile error that names the function it means, since the macro would never
+/// call it; any other function of the `impl` is the resource's own.
 #[proc_macro_attribute]
 pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
     resource::expand(args.into(), item.into())
