@@ -76,6 +76,7 @@ async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
         stage["colors"],
         json!([
             { "value": "pitch", "color": "gray" },
+            { "value": "draft", "color": "gray" },
             { "value": "in_review", "color": "warning" },
             { "value": "ready", "color": "success" },
         ])

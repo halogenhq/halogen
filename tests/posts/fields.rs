@@ -146,7 +146,7 @@ async fn the_stage_is_one_of_the_workflows(app: Application) -> laravel::Result<
 
     let page = create_page(&app, &author).await;
     let stage = page.form_field("stage");
-    assert_eq!(stage["component"], "Select");
+    assert_eq!(stage["component"], "ToggleButtons");
     assert_eq!(
         stage["options"],
         json!([
@@ -155,6 +155,15 @@ async fn the_stage_is_one_of_the_workflows(app: Application) -> laravel::Result<
             { "value": "in_review", "label": "In review" },
             { "value": "ready", "label": "Ready" },
         ])
+    );
+    // One enum gives the buttons their labels, colors and icons, as it gives the list's badges.
+    assert_eq!(
+        stage["colors"],
+        json!({ "pitch": "gray", "draft": "gray", "in_review": "warning", "ready": "success" })
+    );
+    assert_eq!(
+        stage["icons"],
+        json!({ "pitch": "lightbulb", "draft": "pencil-line", "in_review": "scan-eye", "ready": "circle-check" })
     );
     assert_eq!(stage["default"], "draft");
     assert!(stage.get("multiple").is_none() && stage.get("nullable").is_none());

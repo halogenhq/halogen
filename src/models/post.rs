@@ -8,30 +8,70 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Category, Comment, Role, Tag, User};
 
-/// Where a post is in the editorial workflow, before it's published.
+/// Where a post is in the editorial workflow, before it's published. Its label, color and icon are
+/// the same in the form's buttons, the list's badges and the View page's.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasColor,
+    halogen::HasIcon,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Stage {
     /// An idea the writer proposes, which an editor commissions or turns down.
+    #[color(Gray)]
+    #[icon(Lightbulb)]
     Pitch,
+    #[color(Gray)]
+    #[icon(PencilLine)]
     Draft,
+    #[color(Warning)]
+    #[icon(ScanEye)]
     InReview,
     /// Reviewed and ready to publish.
+    #[color(Success)]
+    #[icon(CircleCheck)]
     Ready,
 }
 
-/// Who may read a published post on the website.
+/// Who may read a published post on the website, which the form's radio describes and the View page
+/// shows as an icon.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasColor,
+    halogen::HasIcon,
+    halogen::HasDescription,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Visibility {
+    #[color(Success)]
+    #[icon(Globe)]
+    #[description("Anyone on the website.")]
     Public,
-    /// Readers who are signed in.
+    #[color(Info)]
+    #[icon(Users)]
+    #[description("Readers who are signed in.")]
     Members,
-    /// Only the staff.
+    #[color(Gray)]
+    #[icon(Lock)]
+    #[description("Only the staff.")]
     Private,
 }
 

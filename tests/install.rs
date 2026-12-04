@@ -158,7 +158,7 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
     );
     assert!(resource.contains("use crate::policies::UserPolicy;"), "{resource}");
     let panel = skeleton.read("src/admin/mod.rs");
-    assert!(panel.contains(".resource(resources::UserResource::new())"), "{panel}");
+    assert!(panel.contains(".resource::<resources::UserResource>()"), "{panel}");
     assert!(skeleton.read("src/models/user.rs").contains("halogen::columns!(User);"));
 
     let installed = skeleton.read("src/app.rs");

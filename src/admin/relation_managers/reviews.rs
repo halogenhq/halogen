@@ -29,11 +29,11 @@ impl ReviewsRelationManager {
             .cursor_paginate()
     }
 
-    fn header_actions(actions: HeaderActions) -> HeaderActions {
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         actions.add::<AssociateAction>()
     }
 
-    fn record_actions(actions: RecordActions) -> RecordActions {
+    fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self> {
         actions.add::<DissociateAction>()
     }
 }

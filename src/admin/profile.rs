@@ -1,6 +1,6 @@
 use halogen::form::{Form, Radio, Section, TextInput, Textarea};
 use halogen::json::{Map, Value};
-use halogen::{ActionResult, Input, Notification, Status};
+use halogen::{ActionResult, Input};
 use laravel::time::Timestamp;
 use laravel::validation::{DatabaseRules, Rule, Rules};
 use serde::{Deserialize, Serialize};
@@ -86,9 +86,6 @@ impl ProfilePage {
             update = update.email_verified_at(None::<Timestamp>);
         }
         update.await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Profile saved.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Profile saved."))
     }
 }

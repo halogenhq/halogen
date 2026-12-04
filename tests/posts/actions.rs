@@ -433,7 +433,7 @@ impl HandedPostResource {
 
 async fn hand_over(post: &mut Post, input: HandOverInput) -> laravel::Result<ActionResult> {
     post.update().user_id(input.user_id).await?;
-    Ok(ActionResult::default())
+    Ok(ActionResult::none())
 }
 
 impl Action<HandedPostResource> for HandOverByDefault {
@@ -565,7 +565,7 @@ impl Action<ContestedPostResource> for PublishContested {
 
     async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         post.update().published(true).await?;
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 
