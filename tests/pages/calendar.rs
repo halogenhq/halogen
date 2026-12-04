@@ -33,12 +33,7 @@ async fn the_panel_loads_the_asset_module_with_its_shared_modules(app: Applicati
     ] {
         assert!(html.contains(specifier), "the import map maps {specifier}: {html}");
     }
-    assert!(html.contains(r#"<link rel="modulepreload" href="/build/halogen-extensions.js" nonce=""#));
-
-    app.get("/admin").acting_as(&editor).await.assert_halogen().equals(
-        "panel.assetModules",
-        ["/build/halogen-extensions.js", "/build/redirects.js"],
-    );
+    assert!(html.contains(r#"<link rel="modulepreload" href="/build/halogen-extensions.js?id="#));
     Ok(())
 }
 

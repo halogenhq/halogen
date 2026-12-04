@@ -110,7 +110,12 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     let admin = staff(Role::Admin).await?;
     let first = app.get("/admin").acting_as(&admin).await;
     let version = first.assert_inertia().page().version.clone();
-    assert!(version.contains("/vendor/halogen/app.js?id="));
+    // The content hashes of Halogen's bundle and of the asset modules alone, with no origin, so that
+    // every host name of the magazine agrees on it.
+    assert!(
+        version.len() == 16 && version.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "{version}"
+    );
 
     let visit = app
         .halogen()
@@ -131,12 +136,48 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     assert_eq!(page.form_field("name")["component"], "TextInput");
     assert_eq!(page.form_field("password")["type"], "password");
 
+    // A page opened before a deploy that changed a module's hash carries the earlier version, and
+    // reloads in full.
     app.get("/admin")
         .acting_as(&admin)
         .header("x-inertia", "true")
-        .header("x-inertia-version", "stale")
+        .header("x-inertia-version", "0123456789abcdef")
         .await
-        .assert_status(409);
+        .assert_status(409)
+        .assert_header("x-inertia-location", "http://localhost/admin");
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_asset_module_loads_at_its_content_hash(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let page = app.get("/admin").acting_as(&editor).await;
+    let modules = page
+        .assert_halogen()
+        .prop("panel.assetModules")
+        .cloned()
+        .unwrap_or_default();
+    let [extensions, redirects] = [&modules[0], &modules[1]].map(|url| url.as_str().unwrap_or_default().to_owned());
+    // The demo's own module, from `public`, whose bytes the panel hashes.
+    assert!(
+        extensions.starts_with("/build/halogen-extensions.js?id="),
+        "{extensions}"
+    );
+    // The Redirects plugin's, which it embeds and the panel serves as its vendor assets, immutable at its hash.
+    assert!(
+        redirects.starts_with("http://localhost/vendor/redirects/redirects.js?id="),
+        "{redirects}"
+    );
+    app.get(redirects.as_str())
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "javascript")
+        .assert_header_contains("cache-control", "immutable");
+    app.get("/vendor/redirects/redirects-notice.js").await.assert_ok();
+    assert!(
+        page.text()
+            .contains(&format!(r#"<link rel="modulepreload" href="{extensions}""#))
+    );
     Ok(())
 }
 
