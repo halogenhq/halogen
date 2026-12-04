@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Color, Icon, Live};
+use crate::{Action, Color, Icon, Live};
 
 /// A group of the panel's sidebar. The items without a group form one group without a label.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -20,6 +20,9 @@ pub struct NavigationGroup {
     /// Whether the user can collapse the group.
     #[serde(default, skip_serializing_if = "is_false")]
     pub collapsible: bool,
+    /// Whether the group starts collapsed, until the user opens it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub collapsed: bool,
     /// The links in the group, in order.
     pub items: Vec<NavigationItem>,
 }
@@ -42,6 +45,9 @@ pub struct NavigationItem {
     /// The item's place in its group, lowest first. Items without one follow, in the panel's order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<i32>,
+    /// Whether the link opens in a new tab.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub should_open_url_in_new_tab: bool,
     /// Refreshes the badge as records change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<Live>,
@@ -58,20 +64,125 @@ pub struct NavigationBadge {
     /// The badge's color, `primary` when it has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
+    /// What the badge counts, which a tooltip shows and assistive technology reads with the item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<String>,
 }
 
-/// A link of the user menu, such as to the user's profile.
+/// How the sidebar collapses on a wide screen. On a narrow one, it opens over the page.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum SidebarCollapsible {
+    /// To a strip of its icons, with a menu for each group that has an icon.
+    #[default]
+    Icon,
+    /// Out of the page entirely.
+    Offcanvas,
+    /// Never.
+    None,
+}
+
+/// The panel's sidebar: how it collapses, its widths, and whether it is collapsed for this user.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Sidebar {
+    /// How it collapses, to its icons unless set.
+    #[serde(default, skip_serializing_if = "SidebarCollapsible::is_icon")]
+    pub collapsible: SidebarCollapsible,
+    /// Its width, a CSS length such as `18rem`, or the renderer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<String>,
+    /// Its width collapsed to its icons, a CSS length, or the renderer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collapsed_width: Option<String>,
+    /// Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_collapsed: bool,
+}
+
+impl SidebarCollapsible {
+    fn is_icon(&self) -> bool {
+        *self == Self::Icon
+    }
+}
+
+/// The user menu of the logged-in user: where it shows, and its items in groups, which its theme
+/// choice and logout follow.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct UserMenu {
+    /// Where the menu shows, at the sidebar's foot unless set.
+    #[serde(default, skip_serializing_if = "UserMenuPosition::is_sidebar")]
+    pub position: UserMenuPosition,
+    /// The items that the user may see, in groups that dividers part.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Vec<MenuItem>>,
+}
+
+/// Where the user menu shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum UserMenuPosition {
+    /// At the foot of the sidebar.
+    #[default]
+    Sidebar,
+    /// At the end of the bar above the page.
+    Topbar,
+}
+
+impl UserMenuPosition {
+    fn is_sidebar(&self) -> bool {
+        *self == Self::Sidebar
+    }
+}
+
+/// An item of the user menu: a link, such as to the user's profile, or an action that runs for the
+/// user, such as clearing their drafts, which posts to `{panel}/user-menu/actions/{name}`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MenuItem {
-    /// The link's text.
+    /// The item's text.
     pub label: String,
-    /// Where the link leads.
-    pub url: String,
-    /// The icon before the link's text.
+    /// Where the link leads, for a link.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// Whether the link opens in a new tab.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub should_open_url_in_new_tab: bool,
+    /// The action that the item runs, for an action, with its modal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<Action>,
+    /// The icon before the item's text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
+    /// The item's color, such as `danger` for one that deletes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+}
+
+/// The theme of the panel's pages, which the user menu's theme choice picks among.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    /// Light.
+    Light,
+    /// Dark.
+    Dark,
+    /// The system's color scheme.
+    #[default]
+    System,
+}
+
+impl ThemeMode {
+    pub(crate) fn is_system(&self) -> bool {
+        *self == Self::System
+    }
 }
 
 #[cfg(test)]
@@ -87,6 +198,7 @@ mod tests {
             label: None,
             icon: None,
             collapsible: false,
+            collapsed: false,
             items: vec![NavigationItem {
                 label: "Posts".into(),
                 url: "/admin/posts".into(),
@@ -112,12 +224,16 @@ mod tests {
             label: Some("Shop".into()),
             icon: Some(Icon::ShoppingCart),
             collapsible: true,
+            collapsed: true,
             items: vec![NavigationItem {
                 sort: Some(2),
                 live: Some(Live { auto: true }),
+                should_open_url_in_new_tab: true,
                 ..NavigationItem::default()
             }],
         });
+        assert_eq!(group["collapsed"], json!(true));
+        assert_eq!(group["items"][0]["shouldOpenUrlInNewTab"], json!(true));
         assert_eq!(group["icon"], json!("shopping-cart"));
         assert_eq!(group["collapsible"], json!(true));
         assert_eq!(group["items"][0]["sort"], json!(2));
@@ -125,16 +241,35 @@ mod tests {
     }
 
     #[test]
+    fn the_sidebar_leaves_out_its_defaults() {
+        assert_eq!(round_trip(Sidebar::default()), json!({}));
+        let sidebar = Sidebar {
+            collapsible: SidebarCollapsible::Offcanvas,
+            width: Some("18rem".into()),
+            collapsed_width: Some("4rem".into()),
+            is_collapsed: true,
+        };
+        assert_eq!(
+            round_trip(sidebar),
+            json!({ "collapsible": "offcanvas", "width": "18rem", "collapsedWidth": "4rem", "isCollapsed": true })
+        );
+    }
+
+    #[test]
     fn a_badge_leaves_out_a_color_it_does_not_set() {
         let badge = NavigationBadge {
             label: "3".into(),
-            color: None,
+            ..NavigationBadge::default()
         };
         assert_eq!(round_trip(badge), json!({ "label": "3" }));
         let badge = NavigationBadge {
             label: "3".into(),
             color: Some(Color::Warning),
+            tooltip: Some("Meetups this week".into()),
         };
-        assert_eq!(round_trip(badge), json!({ "label": "3", "color": "warning" }));
+        assert_eq!(
+            round_trip(badge),
+            json!({ "label": "3", "color": "warning", "tooltip": "Meetups this week" })
+        );
     }
 }

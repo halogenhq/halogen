@@ -135,6 +135,8 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// - `slug`, `model_label`, `plural_model_label` and `navigation_label`: they are derived from the
 ///   model's name (`posts`, "post", "posts", "Posts") unless given.
 /// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`.
+/// - `navigation_group`, a value of the panel's type of groups such as `Desk::Newsroom`, which
+///   `halogen::HasLabel` names, `navigation_sort`, and `navigation = false`.
 /// - `without_projection`: sends the pages whole records, as the model serializes them.
 /// - `view = true`: the policy has a `view(user, record)` method, which authorizes the View page.
 /// - `database_transactions = false` (or `true`): overrides the panel's
@@ -237,6 +239,8 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 /// - `header_actions(actions: PageActions<Self>) -> PageActions<Self>`, optional, lists the actions
 ///   in the page's header, as `actions.add::<RegenerateApiToken>()`, where `RegenerateApiToken`
 ///   implements `halogen::action::PageAction<ProfilePage>`.
+/// - `navigation_badge(user)`, optional and possibly `async`, returns the
+///   `laravel::Result<Option<Badge>>` of the page's sidebar item, which loads after the page.
 ///
 /// Arguments:
 ///
@@ -244,8 +248,9 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 /// - `user`: the panel's user model, `crate::models::User` by default.
 /// - `slug` and `title`, derived from the type's name without `Page` (`profile`, "Profile") unless
 ///   given, and `navigation_label`, the title unless given.
-/// - `navigation_icon`, an `Icon`, `navigation_group`, `navigation_sort`, and `navigation = false`,
-///   which leaves the page out of the sidebar.
+/// - `navigation_icon`, an `Icon`, `navigation_group`, a value of the panel's type of groups such as
+///   `Desk::Administration`, `navigation_sort`, and `navigation = false`, which leaves the page out of
+///   the sidebar.
 #[proc_macro_attribute]
 pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
     page::expand(args.into(), item.into())

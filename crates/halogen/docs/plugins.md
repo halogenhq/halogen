@@ -108,12 +108,13 @@ A custom page is a page of the panel that a component of your asset module rende
 # use app::*;
 use std::future::Future;
 
-use halogen::Icon;
 use halogen::custom::CustomPage;
+use halogen::{HasLabel, Icon};
 use laravel::auth::{Ability, Access};
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
 use serde::Serialize;
 
+use crate::admin::navigation::Desk;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, User};
 use crate::policies::AdminPolicy;
@@ -139,7 +140,7 @@ impl CustomPage for CalendarPage {
     const SLUG: &'static str = "calendar";
     const TITLE: &'static str = "Calendar";
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::Calendar);
-    const NAVIGATION_GROUP: Option<&'static str> = Some("Newsroom");
+    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Newsroom);
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(AdminPolicy::view_panel, Some(user), ())
@@ -193,6 +194,7 @@ use halogen::{AssetModule, HookComponent, Icon, NavigationItem, Panel, Plugin, R
 use laravel::config::Section;
 use serde::Serialize;
 
+use crate::admin::navigation::Desk;
 use crate::admin::plugins::redirects::{CheckLinkPage, RedirectResource};
 use crate::models::{RedirectPolicy, User};
 
@@ -233,8 +235,9 @@ impl Plugin<User> for Redirects {
             .navigation_item(
                 NavigationItem::new("Search Console")
                     .url("https://search.google.com/search-console")
+                    .open_url_in_new_tab()
                     .icon(Icon::SearchCheck)
-                    .group("Administration")
+                    .group(Desk::Administration)
                     .visible(RedirectPolicy::create),
             )
             .render_hook::<RedirectsNotice>(

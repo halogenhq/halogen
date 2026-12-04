@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
-use crate::http::middleware::is_dark;
+use crate::http::middleware::{appearance, is_dark};
 use crate::{Panel, i18n, navigation, render_hook, schema};
 
 pub struct HandleInertiaRequests<U>(pub Panel<U>);
@@ -18,7 +18,8 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         page.view("halogen::app")
             .with_html("class", Html::raw(class))
-            .with_html("branding", self.0.branding.head())
+            .with_html("branding", self.0.branding.head(self.0.path, is_dark()))
+            .with_html("appearance", Html::raw(appearance()))
             .with_html("asset_modules", crate::custom::head(&self.0.asset_modules))
             .render()
     }
@@ -35,12 +36,12 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             Some(user) if self.may_use_panel(user).await? => Some(user.clone()),
             _ => None,
         };
-        let (navigation, user_menu_items) = match &member {
+        let (navigation, user_menu) = match &member {
             Some(user) => (
                 navigation::navigation(&self.0, user).await?,
                 navigation::user_menu(&self.0, user).await?,
             ),
-            None => (Vec::new(), Vec::new()),
+            None => (Vec::new(), None),
         };
         let locale = i18n::locale();
         // The browser keeps the catalog until the locale or a message changes.
@@ -55,10 +56,19 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             brand_logo: self.0.branding.logo.map(Into::into),
             dark_mode_brand_logo: self.0.branding.dark_mode_logo.map(Into::into),
             brand_logo_height: self.0.branding.logo_height.map(Into::into),
+            brand_logo_collapsed: self.0.branding.logo_collapsed.map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
             locale,
             navigation,
-            user_menu_items,
+            // The browser writes the cookie, `false` once the user collapses the sidebar.
+            sidebar: self
+                .0
+                .shell
+                .sidebar
+                .to_schema(request.cookie(navigation::SIDEBAR_COOKIE).as_deref() == Some("false")),
+            user_menu,
+            default_theme_mode: self.0.branding.theme.default_mode,
+            without_theme_switcher: !self.0.branding.theme.has_switcher,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
             asset_modules: self.0.asset_modules.iter().map(|&url| url.into()).collect(),
@@ -73,6 +83,10 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
                         .database_notifications_polling_interval
                         .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
                 }),
+            login_url: user.is_none().then(|| self.0.login_url()),
+            without_breadcrumbs: self.0.shell.without_breadcrumbs,
+            error_notifications: self.0.error_notifications.statuses().clone(),
+            without_error_notifications: !self.0.error_notifications.is_enabled(),
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.

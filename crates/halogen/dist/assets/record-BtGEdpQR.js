@@ -1,0 +1,1 @@
+function e(e,t){return String(t[e.recordRouteKeyName])}function t(t,n,r){return`${t}/${encodeURIComponent(e(n,r))}`}function n(e,t){return String(t[e.recordTitleAttribute??e.recordRouteKeyName]??``)}export{n,t as r,e as t};

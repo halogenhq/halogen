@@ -579,7 +579,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => quote!(::core::option::Option::None),
     };
     let navigation_group = match &args.navigation_group {
-        Some(group) => quote!(::core::option::Option::Some(#group)),
+        Some(group) => quote_spanned!(group.span()=> ::core::option::Option::Some(::halogen::HasLabel::label(&#group))),
         None => quote!(::core::option::Option::None),
     };
     let navigation_sort = match &args.navigation_sort {
@@ -1115,7 +1115,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         const _: () = {
             use ::halogen::json::{Map, Value};
 
-            trait CreateOutput {
+            // Public, though unnameable outside this block, so that `url`'s public signature may name the
+            // record's key through it.
+            pub trait CreateOutput {
                 type Model;
             }
 
@@ -2288,7 +2290,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     #navigation_icon
                 }
 
-                fn navigation_group(&self) -> ::core::option::Option<&'static str> {
+                fn navigation_group(&self) -> ::core::option::Option<::std::string::String> {
                     #navigation_group
                 }
 

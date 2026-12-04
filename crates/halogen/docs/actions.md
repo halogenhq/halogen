@@ -434,6 +434,59 @@ impl PageAction<SettingsPage> for SendTestEmail {
 # fn main() {}
 ```
 
+### User menu actions
+
+A user menu action runs from the [user menu](panel.md#navigation) for the logged-in user, on no record. It implements `UserMenuAction<User>`, as a page action implements `PageAction<P>`, and the panel adds it with `user_menu_items([MenuItem::action::<ClearMyDrafts>()])`. A user whom its `authorize` denies doesn't see it. The Forge's writers clear their drafts, after they confirm:
+
+```rust
+# use app::*;
+use halogen::action::UserMenuAction;
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification, Status};
+use laravel::auth::Access;
+
+use crate::models::{Post, PostPolicy, User};
+
+#[derive(Action)]
+pub struct ClearMyDrafts;
+
+impl UserMenuAction<User> for ClearMyDrafts {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+            .label("Clear my drafts")
+            .icon(Icon::Trash)
+            .color(Color::Danger)
+            .requires_confirmation()
+            .modal_description("Your unpublished posts are deleted. Your published posts stay.")
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(match user.role.is_writer() {
+            true => Access::allow(),
+            false => Access::deny("Only writers keep drafts here."),
+        })
+    }
+
+    async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        let drafts = Post::query()
+            .filter(Post::user_id.eq(user.id) & Post::published.eq(false))
+            .get()
+            .await?;
+        let count = drafts.len();
+        for draft in drafts {
+            PostPolicy::delete(user, &draft).authorize()?;
+            draft.delete().await?;
+        }
+        Ok(ActionResult {
+            notification: Some(Notification::new(format!("Deleted {count} drafts.")).status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+# fn main() {}
+```
+
 ## Built-in actions
 
 | Action | Where | Does |

@@ -65,6 +65,7 @@ use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction
 use halogen::form::{ColorPicker, Derive, Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
+use crate::admin::navigation::Desk;
 use crate::models::{Category, CategoryPolicy};
 
 /// The magazine's sections, in a tree.
@@ -72,7 +73,7 @@ use crate::models::{Category, CategoryPolicy};
     model = Category,
     policy = CategoryPolicy,
     navigation_icon = Icon::Folder,
-    navigation_group = "Newsroom",
+    navigation_group = Desk::Newsroom,
     navigation_sort = 3,
     record_title_attribute = "name"
 )]
@@ -127,7 +128,7 @@ The macro takes these arguments:
 | `slug` | The plural of the model's name in kebab-case, as `categories` or `agenda-items`: the resource's URL segment. |
 | `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "category", "categories", "Categories". |
 | `navigation_icon` | None. Any [lucide icon](https://lucide.dev/icons), as `Icon::Folder`. |
-| `navigation_group` | None. The label of the sidebar group the resource is in, such as `"Newsroom"`. |
+| `navigation_group` | None. The sidebar group the resource is in, a value of the panel's type of groups such as `Desk::Newsroom`, which `halogen::HasLabel` names. |
 | `navigation_sort` | None. The resource's place in its group, lowest first; the resources without one follow, in the panel's order. |
 | `navigation` | `true`. `navigation = false` leaves the resource out of the sidebar; its pages stay. |
 | `record_title_attribute` | None. The column that names a record in titles, messages and searches, such as `name`. |
@@ -180,6 +181,7 @@ use halogen::Icon;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 
+use crate::admin::navigation::Desk;
 use crate::models::{User, UserPolicy};
 
 #[halogen::resource(
@@ -190,7 +192,7 @@ use crate::models::{User, UserPolicy};
     plural_model_label = "staff",
     navigation_label = "Staff",
     navigation_icon = Icon::Users,
-    navigation_group = "Administration",
+    navigation_group = Desk::Administration,
     record_title_attribute = "name"
 )]
 impl StaffResource {

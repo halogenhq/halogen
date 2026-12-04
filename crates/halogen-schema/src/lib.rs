@@ -24,6 +24,8 @@
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
 use serde_json::{Map, Value};
 
 #[cfg(test)]
@@ -49,7 +51,10 @@ pub use components::*;
 pub use expr::Expr;
 pub use flash::{Conflict, Flash};
 pub use icon::Icon;
-pub use navigation::{MenuItem, NavigationBadge, NavigationGroup, NavigationItem};
+pub use navigation::{
+    MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible, ThemeMode, UserMenu,
+    UserMenuPosition,
+};
 pub use notification::{DatabaseNotification, Notification, NotificationDuration, Status};
 pub use render_hook::{RenderHook, RenderHookComponent};
 
@@ -96,15 +101,27 @@ pub struct Panel {
     /// The logo's height, a CSS length such as `2rem`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brand_logo_height: Option<String>,
+    /// The logo that the sidebar shows collapsed to its icons, such as a square mark.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brand_logo_collapsed: Option<String>,
     /// The user attribute that the login form asks for, such as `email`.
     pub login_field: String,
     /// The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
     pub locale: String,
     /// The sidebar: the links to the resources the current user can view, in groups.
     pub navigation: Vec<NavigationGroup>,
-    /// The links of the user menu that the current user may see.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub user_menu_items: Vec<MenuItem>,
+    /// How the sidebar collapses, and whether it is collapsed.
+    #[serde(default)]
+    pub sidebar: Sidebar,
+    /// The user menu of a logged-in member, or none when the panel has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_menu: Option<UserMenu>,
+    /// The theme of a user who hasn't chosen one, the system's unless set.
+    #[serde(default, skip_serializing_if = "ThemeMode::is_system")]
+    pub default_theme_mode: ThemeMode,
+    /// Whether the user menu leaves out the theme choice, so that every page has the default theme.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_theme_switcher: bool,
     /// Whether leaving a form with unsaved changes asks first.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub unsaved_changes_alerts: bool,
@@ -124,6 +141,32 @@ pub struct Panel {
     /// scroll prop `databaseNotifications`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database_notifications: Option<DatabaseNotifications>,
+    /// Where a guest logs in, which the error page links to. Only a guest receives it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_url: Option<String>,
+    /// Whether the pages leave out their breadcrumbs.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_breadcrumbs: bool,
+    /// The panel's own wording of the toast of a request that failed outside a page, by status, such
+    /// as a save that the server refused with a `413` before the panel saw it. The renderer words the
+    /// statuses this leaves out.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub error_notifications: BTreeMap<u16, ErrorNotification>,
+    /// Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_error_notifications: bool,
+}
+
+/// The wording of the toast of a failed request.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorNotification {
+    /// The toast's heading.
+    pub title: String,
+    /// The text under the heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
 }
 
 /// How the panel shows the users' notifications.
@@ -673,25 +716,37 @@ mod tests {
         assert_eq!(panel["loginField"], json!("email"));
         assert_eq!(panel["locale"], json!("pt-BR"));
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
-        assert!(panel.get("userMenuItems").is_none() && panel.get("unsavedChangesAlerts").is_none());
+        assert!(panel.get("userMenu").is_none() && panel.get("unsavedChangesAlerts").is_none());
+        assert!(panel.get("defaultThemeMode").is_none() && panel.get("withoutThemeSwitcher").is_none());
         assert!(panel.get("hasNavigationBadges").is_none());
     }
 
     #[test]
     fn the_panel_shares_its_user_menu_and_its_unsaved_changes_alerts() {
         let panel = round_trip(Panel {
-            user_menu_items: vec![MenuItem {
-                label: "Profile".into(),
-                url: "/profile".into(),
-                icon: Some(Icon::User),
-            }],
+            user_menu: Some(UserMenu {
+                position: UserMenuPosition::Topbar,
+                groups: vec![vec![MenuItem {
+                    label: "Profile".into(),
+                    url: Some("/profile".into()),
+                    icon: Some(Icon::User),
+                    ..MenuItem::default()
+                }]],
+            }),
+            default_theme_mode: ThemeMode::Dark,
+            without_theme_switcher: true,
             unsaved_changes_alerts: true,
             ..Panel::default()
         });
         assert_eq!(
-            panel["userMenuItems"],
-            json!([{ "label": "Profile", "url": "/profile", "icon": "user" }])
+            panel["userMenu"],
+            json!({
+                "position": "topbar",
+                "groups": [[{ "label": "Profile", "url": "/profile", "icon": "user" }]],
+            })
         );
+        assert_eq!(panel["defaultThemeMode"], json!("dark"));
+        assert_eq!(panel["withoutThemeSwitcher"], json!(true));
         assert_eq!(panel["unsavedChangesAlerts"], json!(true));
     }
 
@@ -709,6 +764,29 @@ mod tests {
         );
         assert_eq!(panel(None)["databaseNotifications"], json!({}));
         assert!(round_trip(Panel::default()).get("databaseNotifications").is_none());
+    }
+
+    #[test]
+    fn the_panel_shares_its_error_notifications_by_status_and_its_opt_outs() {
+        let panel = round_trip(Panel {
+            login_url: Some("/admin/login".into()),
+            error_notifications: BTreeMap::from([(
+                413,
+                ErrorNotification {
+                    title: "Too large".into(),
+                    body: None,
+                },
+            )]),
+            without_breadcrumbs: true,
+            without_error_notifications: true,
+            ..Panel::default()
+        });
+        assert_eq!(panel["loginUrl"], json!("/admin/login"));
+        assert_eq!(panel["errorNotifications"], json!({ "413": { "title": "Too large" } }));
+        assert_eq!(panel["withoutBreadcrumbs"], json!(true));
+        assert_eq!(panel["withoutErrorNotifications"], json!(true));
+        let default = round_trip(Panel::default());
+        assert!(default.get("errorNotifications").is_none() && default.get("withoutBreadcrumbs").is_none());
     }
 
     #[test]

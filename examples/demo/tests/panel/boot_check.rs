@@ -5,6 +5,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use app::admin::actions::ClearMyDrafts;
 use app::admin::panel;
 use app::admin::resources::PostResource;
 use app::models::{Category, CategoryPolicy, User};
@@ -12,7 +13,7 @@ use halogen::action::Actions;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_panel_boots;
-use halogen::{Action, ActionDefinition, ActionResult, Input, Panel, any_user};
+use halogen::{Action, ActionDefinition, ActionResult, Input, MenuItem, Panel, any_user};
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
@@ -183,4 +184,15 @@ fn a_relationship_whose_model_has_no_resource_fails_the_boot() {
             "{report}"
         );
     }
+}
+
+#[test]
+fn a_user_menu_action_added_twice_fails_the_boot() {
+    let menu = [MenuItem::action::<ClearMyDrafts>(), MenuItem::new("Nowhere")];
+    assert_eq!(
+        boot_report(&panel().user_menu_items(menu)),
+        "the panel at `/admin` can't boot:
+- the user menu has the action `clear-my-drafts` twice
+- a user menu item has no URL: give it one, as in `MenuItem::new(\"Billing\").url(\"/billing\")`"
+    );
 }

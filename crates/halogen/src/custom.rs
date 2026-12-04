@@ -25,6 +25,8 @@ use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
 use crate::form::{Field, FormValue, field};
 use crate::http::PanelUser;
 use crate::model_column::ModelColumn;
+use crate::navigation::Badge;
+use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation};
 use crate::resource::BoxFuture;
 use crate::schema::{self, Custom, Icon};
@@ -306,8 +308,9 @@ pub trait CustomPage: Send + Sync + 'static {
     /// The icon of its sidebar item, if any.
     const NAVIGATION_ICON: Option<Icon> = None;
 
-    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, by label.
-    const NAVIGATION_GROUP: Option<&'static str> = None;
+    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, such as `Some(&Desk::Newsroom)`, a
+    /// value of the host's type of groups, which [`HasLabel`] names.
+    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = None;
 
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
@@ -321,6 +324,19 @@ pub trait CustomPage: Send + Sync + 'static {
 
     /// What the page component receives for `user`.
     fn props(user: &Self::User) -> impl Future<Output = laravel::Result<Self::Props>> + Send;
+
+    /// The badge of its item for `user`, such as a count, which loads after the page: `None`, by
+    /// default, for no badge, or a future of the badge, which may still find none:
+    ///
+    /// ```ignore
+    /// fn navigation_badge(user: &User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
+    ///     Some(async move { Ok(Some(Badge::new(count(user).await?))) })
+    /// }
+    /// ```
+    fn navigation_badge(user: &Self::User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
+        let _ = user;
+        None::<std::future::Ready<laravel::Result<Option<Badge>>>>
+    }
 }
 
 /// The custom page `P`, which [`Panel::custom_page`](crate::Panel::custom_page) registered.
@@ -352,6 +368,10 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
             group: P::NAVIGATION_GROUP,
             sort: P::NAVIGATION_SORT,
         })
+    }
+
+    fn navigation_badge<'a>(&'a self, user: &'a P::User) -> Option<BoxFuture<'a, Option<Badge>>> {
+        P::navigation_badge(user).map(|badge| Box::pin(badge) as BoxFuture<'a, Option<Badge>>)
     }
 
     fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {

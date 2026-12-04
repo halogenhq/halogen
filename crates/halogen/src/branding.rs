@@ -1,26 +1,135 @@
 use std::fmt::Write;
 
 use laravel::view::Html;
+use serde_json::{Value, json};
 
-/// How a panel looks besides its name: its logos, favicon, colors and stylesheet.
+use crate::Panel;
+use crate::http::PanelUser;
+use crate::schema::ThemeMode;
+
+/// How a panel looks besides its name: its logos, icons, theme, colors and stylesheet.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Branding {
     pub(crate) logo: Option<&'static str>,
     pub(crate) dark_mode_logo: Option<&'static str>,
     pub(crate) logo_height: Option<&'static str>,
+    pub(crate) logo_collapsed: Option<&'static str>,
     pub(crate) favicon: Option<&'static str>,
+    pub(crate) touch_icon: Option<&'static str>,
+    pub(crate) has_manifest: bool,
+    pub(crate) theme: Theme,
     pub(crate) colors: Colors,
     pub(crate) theme_stylesheet: Option<&'static str>,
 }
 
+/// The panel's theme: the mode of a user who hasn't chosen one, whether the user menu lets them
+/// choose, and the color of the browser's chrome around the page.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Theme {
+    pub(crate) default_mode: ThemeMode,
+    pub(crate) has_switcher: bool,
+    pub(crate) color: Option<ThemeColor>,
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self {
+            default_mode: ThemeMode::System,
+            has_switcher: true,
+            color: None,
+        }
+    }
+}
+
+impl<U: PanelUser> Panel<U> {
+    /// Shows the logo at `url`, such as a square mark, in the sidebar collapsed to its icons, where the
+    /// [`brand_logo`](Self::brand_logo) has no room.
+    pub fn brand_logo_collapsed(mut self, url: &'static str) -> Self {
+        self.branding.logo_collapsed = Some(url);
+        self
+    }
+
+    /// The icon that a phone shows for the panel on its home screen, at `url`, such as
+    /// `/apple-touch-icon.png`, a 180 px square PNG.
+    pub fn touch_icon(mut self, url: &'static str) -> Self {
+        self.branding.touch_icon = Some(url);
+        self
+    }
+
+    /// Serves a web app manifest at `{panel}/manifest.webmanifest`, of the brand name, the panel's
+    /// path, the [`touch_icon`](Self::touch_icon) and the [`theme_color`](Self::theme_color), so that
+    /// the panel installs as an app of its own.
+    pub fn manifest(mut self) -> Self {
+        self.branding.has_manifest = true;
+        self
+    }
+
+    /// The color of the browser's chrome around the panel, such as a phone's status bar, in light and
+    /// dark mode: `ThemeColor::new("#ffffff").dark("#0a0a0a")`.
+    pub fn theme_color(mut self, color: impl Into<ThemeColor>) -> Self {
+        self.branding.theme.color = Some(color.into());
+        self
+    }
+
+    /// The theme of a user who hasn't chosen one in the user menu: [`ThemeMode::System`], which
+    /// follows the system's color scheme, unless set, as Filament's `defaultThemeMode`.
+    pub fn default_theme_mode(mut self, mode: ThemeMode) -> Self {
+        self.branding.theme.default_mode = mode;
+        self
+    }
+
+    /// Shows every page light, without the user menu's theme choice, as Filament's `darkMode(false)`.
+    pub fn without_dark_mode(mut self) -> Self {
+        self.branding.theme.default_mode = ThemeMode::Light;
+        self.branding.theme.has_switcher = false;
+        self
+    }
+
+    /// Shows every page dark, without the user menu's theme choice, as Filament's
+    /// `darkMode(isForced: true)`.
+    pub fn force_dark_mode(mut self) -> Self {
+        self.branding.theme.default_mode = ThemeMode::Dark;
+        self.branding.theme.has_switcher = false;
+        self
+    }
+
+    /// Leaves the theme choice out of the user menu, so that every page has the
+    /// [`default_theme_mode`](Self::default_theme_mode), whatever a user chose before.
+    pub fn without_theme_switcher(mut self) -> Self {
+        self.branding.theme.has_switcher = false;
+        self
+    }
+}
+
 impl Branding {
     /// The tags that the first page's `<head>` adds after Halogen's stylesheet, so that the theme
-    /// stylesheet and the colors override its tokens. They stay outside Inertia's head, whose
-    /// client-side updates would remove them.
-    pub(crate) fn head(&self) -> Html {
+    /// stylesheet and the colors override its tokens, and the page's icons and theme color in the mode
+    /// it paints in, `dark` or not. They stay outside Inertia's head, whose client-side updates would
+    /// remove them.
+    pub(crate) fn head(&self, path: &str, dark: bool) -> Html {
         let mut head = String::new();
         if let Some(favicon) = self.favicon {
             let _ = write!(head, r#"<link rel="icon" href="{}">"#, attribute(favicon));
+        }
+        if let Some(icon) = self.touch_icon {
+            let _ = write!(head, r#"<link rel="apple-touch-icon" href="{}">"#, attribute(icon));
+        }
+        if self.has_manifest {
+            let _ = write!(
+                head,
+                r#"<link rel="manifest" href="{}">"#,
+                attribute(&format!("{path}/manifest.webmanifest"))
+            );
+        }
+        // The bundle switches the color with the theme, from the two that the tag carries.
+        if let Some(color) = self.theme.color {
+            let _ = write!(
+                head,
+                r#"<meta name="theme-color" content="{}" data-light="{}" data-dark="{}">"#,
+                attribute(if dark { color.dark } else { color.light }),
+                attribute(color.light),
+                attribute(color.dark),
+            );
         }
         if let Some(stylesheet) = self.theme_stylesheet {
             let _ = write!(head, r#"<link rel="stylesheet" href="{}">"#, attribute(stylesheet));
@@ -144,6 +253,16 @@ impl From<&'static str> for ThemeColor {
     }
 }
 
+/// `length`, a CSS length such as `18rem`, which can't break out of the declaration it goes in.
+#[track_caller]
+pub(crate) fn css_length(length: &'static str) -> &'static str {
+    assert!(
+        !length.trim().is_empty() && !length.contains([';', '{', '}', '<', '>']),
+        "`{length}` isn't a CSS length: give one such as `18rem` or `280px`"
+    );
+    length
+}
+
 #[track_caller]
 fn css_color(color: &'static str) -> &'static str {
     assert!(
@@ -151,6 +270,26 @@ fn css_color(color: &'static str) -> &'static str {
         "`{color}` isn't a CSS color: give one such as `oklch(0.488 0.243 264.376)` or `#2563eb`"
     );
     color
+}
+
+impl Branding {
+    /// The web app manifest of the panel at `path`, named `name`.
+    pub(crate) fn manifest(&self, name: &str, path: &str) -> Value {
+        let mut manifest = json!({
+            "name": name,
+            "short_name": name,
+            "start_url": path,
+            "scope": format!("{path}/"),
+            "display": "standalone",
+        });
+        if let Some(icon) = self.touch_icon {
+            manifest["icons"] = json!([{ "src": icon, "sizes": "180x180" }]);
+        }
+        if let Some(color) = self.theme.color {
+            manifest["theme_color"] = json!(color.light);
+        }
+        manifest
+    }
 }
 
 /// `value` escaped for a double-quoted HTML attribute.

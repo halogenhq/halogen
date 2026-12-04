@@ -13,6 +13,8 @@ use crate::form::{Form, FormInput, Operation};
 use crate::http::PanelUser;
 use crate::http::handlers::{page_action_runs, pages};
 use crate::http::precognition::{HandlePrecognitiveRequests, Precognition};
+use crate::navigation::Badge;
+use crate::options::HasLabel;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Icon, Version};
 
@@ -78,8 +80,9 @@ pub trait Page: Send + Sync + 'static {
     /// The icon of its sidebar item, if any.
     const NAVIGATION_ICON: Option<Icon> = None;
 
-    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, by label.
-    const NAVIGATION_GROUP: Option<&'static str> = None;
+    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, such as `Some(&Desk::Newsroom)`, a
+    /// value of the host's type of groups, which [`HasLabel`] names.
+    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = None;
 
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
@@ -102,6 +105,19 @@ pub trait Page: Send + Sync + 'static {
     fn mount(user: &Self::User) -> impl Future<Output = laravel::Result<Option<Self::Data>>> + Send {
         let _ = user;
         async { Ok(None) }
+    }
+
+    /// The badge of its item for `user`, such as a count, which loads after the page: `None`, by
+    /// default, for no badge, or a future of the badge, which may still find none:
+    ///
+    /// ```ignore
+    /// fn navigation_badge(user: &User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
+    ///     Some(async move { Ok(Some(Badge::new(count(user).await?))) })
+    /// }
+    /// ```
+    fn navigation_badge(user: &Self::User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
+        let _ = user;
+        None::<std::future::Ready<laravel::Result<Option<Badge>>>>
     }
 
     /// The actions in the page's header, built on `actions`: `actions.add::<RegenerateApiToken>()`,
@@ -135,6 +151,9 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     /// Its sidebar item, when it has one, before its group and visibility.
     fn navigation(&self) -> Option<Navigation>;
 
+    /// The badge of its sidebar item for `user`, when the page has one.
+    fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
+
     /// Whether `user` may open the page.
     fn can_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
 
@@ -146,7 +165,7 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 pub(crate) struct Navigation {
     pub label: &'static str,
     pub icon: Option<Icon>,
-    pub group: Option<&'static str>,
+    pub group: Option<&'static (dyn HasLabel + Sync)>,
     pub sort: Option<i32>,
 }
 
@@ -284,6 +303,10 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
             group: P::NAVIGATION_GROUP,
             sort: P::NAVIGATION_SORT,
         })
+    }
+
+    fn navigation_badge<'a>(&'a self, user: &'a P::User) -> Option<BoxFuture<'a, Option<Badge>>> {
+        P::navigation_badge(user).map(|badge| Box::pin(badge) as BoxFuture<'a, Option<Badge>>)
     }
 
     fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {

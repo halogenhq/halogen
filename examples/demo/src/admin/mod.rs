@@ -1,6 +1,7 @@
 pub mod actions;
 pub mod components;
 pub mod dashboard;
+pub mod navigation;
 pub mod pages;
 pub mod plugins;
 pub mod profile;
@@ -8,10 +9,14 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
-use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ThemeColor};
+use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor};
+use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
-use crate::models::{DatabaseNotification, User};
+use self::actions::ClearMyDrafts;
+use self::navigation::Desk;
+use self::resources::PostResource;
+use crate::models::{DatabaseNotification, PostPolicy, User};
 use crate::policies::AdminPolicy;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
@@ -21,7 +26,13 @@ pub fn panel() -> Panel<User> {
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
+        // The anvil alone, where the sidebar collapsed to its icons has no room for the wordmark.
+        .brand_logo_collapsed("/logo-mark.svg")
         .favicon("/favicon.ico")
+        // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
+        .touch_icon("/apple-touch-icon.png")
+        .manifest()
+        .theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))
         // Tailwind's blue-700 and blue-400, which keep 4.5:1 against their foregrounds and the page.
         .colors(
             Colors::new()
@@ -34,28 +45,48 @@ pub fn panel() -> Panel<User> {
         .password_reset()
         .email_verification()
         .database_transactions()
+        // Most staff work at the first desks, so Administration starts collapsed.
         .navigation_groups([
-            NavigationGroup::new("Newsroom").icon(Icon::Newspaper),
-            NavigationGroup::new("Events").icon(Icon::CalendarDays),
-            NavigationGroup::new("Audience").icon(Icon::Mail).collapsible(),
-            NavigationGroup::new("Administration")
+            NavigationGroup::new(Desk::Newsroom).icon(Icon::Newspaper),
+            NavigationGroup::new(Desk::Events).icon(Icon::CalendarDays),
+            NavigationGroup::new(Desk::Audience).icon(Icon::Mail).collapsible(),
+            NavigationGroup::new(Desk::Administration)
                 .icon(Icon::Settings)
-                .collapsible(),
+                .collapsed(),
         ])
+        // Writers start a post from the sidebar, wherever they are.
+        .navigation_item(
+            NavigationItem::new("New post")
+                .url_using(|_| PostResource::url(ResourcePage::Create))
+                .icon(Icon::FilePlus)
+                .group(Desk::Newsroom)
+                .sort(1)
+                .visible(PostPolicy::create),
+        )
         .navigation_item(
             NavigationItem::new("Analytics")
                 .url("https://analytics.theforge.example")
+                .open_url_in_new_tab()
                 .icon(Icon::ChartLine)
-                .group("Administration")
+                .group(Desk::Administration)
                 .visible(AdminPolicy::view_analytics),
         )
         .user_menu_items([MenuItem::new("Style guide")
             .url("https://theforge.example/style-guide")
+            .open_url_in_new_tab()
             .icon(Icon::BookOpen)
             .visible(AdminPolicy::view_style_guide)])
+        // Writers start their pitches over, apart from the links above.
+        .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
         .user_avatar(User::avatar_url)
         .unsaved_changes_alerts()
+        // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.
+        .error_notification(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Too large to save",
+            "Images must be under 16 MB: export a smaller one and try again.",
+        )
         .database_notifications::<DatabaseNotification>()
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
