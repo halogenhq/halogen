@@ -53,7 +53,7 @@ pub struct UploadToken {
 /// Uploads a file for a file field: `POST {panel}/uploads`, a multipart form of `resource`, the
 /// resource's slug, `field`, the field's name, `record`, the route key of the record that the edit
 /// page edits, and `file`, answers `{ "token" }` (see [`FileUpload`](crate::form::FileUpload)). The
-/// field's rules validate the file, which waits on the default disk until a save of this session
+/// field's rules validate the file, which waits on the panel's files disk until a save of this session
 /// stores it.
 ///
 /// The upload is for a create, which the policy's `create` must allow, or with `record`, for an
@@ -95,11 +95,18 @@ pub async fn store<U: PanelUser>(
     laravel::context::add_hidden(FILE_RULES, rules);
     let upload: StoreUpload = request.validate().await?;
     if let Some(max) = panel.max_pending_upload_bytes
-        && pending_upload_bytes(&owner).await? + upload.file.size() > max
+        && pending_upload_bytes(panel.files_disk.as_deref(), &owner).await? + upload.file.size() > max
     {
         let message = panel.trans("uploads.quota", &[]);
         return Err(InvalidInput::new().with("file", message).into());
     }
-    let token = keep_upload(&owner, resource.slug(), field.name(), &upload.file).await?;
+    let token = keep_upload(
+        panel.files_disk.as_deref(),
+        &owner,
+        resource.slug(),
+        field.name(),
+        &upload.file,
+    )
+    .await?;
     Ok(Json(UploadToken { token }))
 }

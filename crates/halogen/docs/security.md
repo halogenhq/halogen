@@ -132,7 +132,7 @@ The panel caps what one request may ask it to process, so a crafted query string
 
 ## File uploads and rich editor attachments
 
-A file field uploads its files before the save, to `{panel}/uploads`, which validates the file with the field's rules once it checks that the user may write it: on the create page, that the policy's `create` allows them; on the edit page, which names its record, that the record is in their query scope and the policy's `update` allows them; and on either, that they may change the field. A user who may only view the records can't upload. Each user uploads at most 60 files a minute, and `Panel::max_pending_upload_bytes(bytes)` caps the bytes of a user's uploads that no save has taken yet, above which an upload is a `422`. The answer is a token, which the form submits in the file's place: the upload's path, the field and the session's CSRF token, encrypted with the application's key, valid for 24 hours. A save takes only a token of its own session for the same field, or a path that the record being edited already holds, so a user can't make a save store another user's upload or point a field at any file of the disk. A later upload deletes the uploads that no save took within a day.
+A file field uploads its files before the save, to `{panel}/uploads`, which validates the file with the field's rules once it checks that the user may write it: on the create page, that the policy's `create` allows them; on the edit page, which names its record, that the record is in their query scope and the policy's `update` allows them; and on either, that they may change the field. A user who may only view the records can't upload. Each user uploads at most 60 files a minute, and `Panel::max_pending_upload_bytes(bytes)` caps the bytes of a user's uploads that no save has taken yet, above which an upload is a `422`. The answer is a token, which the form submits in the file's place: the upload's path, the field and the session's CSRF token, encrypted with the application's key, valid for 24 hours. A save takes only a token of its own session for the same field, or a path that the record being edited already holds, so a user can't make a save store another user's upload or point a field at any file of the disk. The uploads wait on the panel's files disk, and the scheduled `halogen:prune` deletes those that no save took within a day.
 
 A file on a private disk is shown through a signed URL that lasts 30 minutes. The rich editor's images take the same tamper protection, which is always on: each image's `data-id` must be a token that this session uploaded for the field, or an image that the record already holds, or the save is a `422`.
 
@@ -143,6 +143,8 @@ A file on a private disk is shown through a signed URL that lasts 30 minutes. Th
 **Exports** start with a `POST` to `{panel}/{resource}/exports`, with the list's query string in the body, and select the records as the list does, through the resource's scope, its policy's `view_any` and its whitelisted search, filters and sort. A streamed export answers with a signed link to `{panel}/{resource}/exports/streams/{token}`, which works once, within five minutes, for the user who started it: the records are read again there, and the panel's access rule is checked again before the first byte. Each job of a queued export checks it too. A queued export's file sits in a directory of its user's own for the resource it came from, so only their download through that resource reaches it, while its policy's `view_any` still lets them list the records, and only the notification sent to them links to it.
 
 **Imports** write each row through the resource's form, as the create and edit pages do: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. A row that fails any of them goes into the failures' file with its reason, and the other rows are written. Each job checks the panel's access rule again before it writes, and runs once at most, so a row is never written twice. The failures' file is kept as an export's file is.
+
+**Private files.** The uploads that wait for a save, a queued export's file and an import's rows and failures live on the panel's files disk, `Panel::files_disk("local")`, which defaults to the default disk, or on the disk that an export's or import's `file_disk(..)` names. The panel serves them only through its own authorized downloads, so it fails to boot when one of these disks isn't configured or is public: the `public` disk, a local disk marked `public()`, a public Laravel Cloud bucket, or a read-through disk over one of them. `Panel::allow_public_files_disk()` opts out. An S3 bucket's policy, which the panel can't read, decides for its files, so keep that bucket private. Schedule `halogen:prune`, as in `schedule.command("halogen:prune").hourly()`: it deletes the uploads that no save took within a day and the export and import files older than a week, reports each file it can't delete, and exits with a failure then, so that a delete error never fails a user's upload.
 
 ## Security events
 
@@ -166,14 +168,17 @@ Listen to them as to any event, with `#[listener]`, to write an audit trail or a
 Every response of the panel carries a strict Content Security Policy, with a nonce that changes with each request:
 
 ```text
-default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none';
-form-action 'self'; frame-ancestors 'self'
+default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…';
+style-src-elem 'self' 'nonce-…'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:;
+font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self';
+frame-ancestors 'self'
 ```
 
 Scripts run only with the request's nonce, and the scripts that those load, through `'strict-dynamic'`, so an asset module needs no source of its own. The policy has no `'unsafe-eval'`: the panel evaluates its forms' conditions with an interpreter, never as code. The nonce reaches the bundle's `<script>`, the import map, the module preloads, the colors' `<style>` and a `csp-nonce` meta tag. `Panel::middleware` runs after the policy's middleware, so your middleware can read the nonce with `laravel::view::csp_nonce()` and give it to a script of its own.
 
-`style-src` keeps `'unsafe-inline'`, as measured across the reference app: the chart's styles, the rich editor's injected CSS and the toasts' stylesheet are injected without a nonce. Inline `style` attributes set through React don't need it.
+Style elements need the nonce too: the stylesheets come from the panel's origin, and the `<style>` elements that the components add, the chart's colors, the rich editor's, Base UI's and the progress bar's, carry the nonce that the page's `csp-nonce` meta tag holds for the whole document. The toasts' stylesheet is part of `app.css`. Only `style` attributes keep `'unsafe-inline'`, in `style-src-attr`, since the components place and size what they show with them. A component of your asset module that adds a `<style>` element gives it the same nonce, `document.querySelector('meta[property="csp-nonce"]').nonce`, or it is refused.
+
+In debug mode, the framework's error page of a server error goes without the policy: its inline script and styles carry no nonce, which Halogen asks of laravel-rust (U28 in the roadmap). A server error inside a visit still shows in Inertia's error dialog, which takes the page's policy, so read its details in the log or on a full load.
 
 Add the sources that your own content needs, such as the CDN of your users' avatars:
 
@@ -192,7 +197,33 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`add` panics on a source that holds whitespace, `;` or `,`, and on `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` or `*` in `script-src`. The panel's end-to-end tests fail on any violation that the browser reports.
+`add` panics on a source that holds whitespace, `;` or `,`, on `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` or `*` in `script-src`, and on `'unsafe-inline'` in `style-src`. A `Directive::StyleSrc` source applies to `style-src` and `style-src-elem`. The panel's end-to-end tests fail on any violation that the browser reports.
+
+### Violation reports
+
+`report_to_panel()` asks browsers to report each violation to the panel's own `POST {panel}/csp-reports`, which logs it at the `warn` level with the page's path, the directive, the refused source and where it happened, never the page's query or a sample of the refused code. The route takes no session or CSRF token, as browsers send reports without them, and each address sends at most 60 reports a minute, of at most 64 KB. `report_to("https://reports.example.com/csp")` sends them to a reporting service instead. Either way the policy names the endpoint in `report-to`, which the `Reporting-Endpoints` header defines, and in the older `report-uri`, which browsers without the Reporting API read.
+
+### Rolling out a stricter policy
+
+Before a change that could refuse what the panel shows, such as an asset module that adds `<style>` elements or a source you mean to drop, roll it out in report-only mode:
+
+1. Send the policy with `report_only()`, as `Content-Security-Policy-Report-Only`, and its reports with `report_to_panel()` or `report_to(..)`. Browsers refuse nothing and report what they would.
+2. Use every page for a while, as your staff do, and read the reports: each names the directive and the source that it would refuse.
+3. Fix each source, by giving its `<style>` the nonce or adding its origin with `add`, until the reports are quiet.
+4. Remove `report_only()`, and keep the reports on to see what a later change breaks.
+
+```rust
+# use app::*;
+use halogen::Panel;
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel).content_security_policy(|csp| csp.report_only().report_to_panel())
+}
+# fn main() {}
+```
 
 ## The boot check
 

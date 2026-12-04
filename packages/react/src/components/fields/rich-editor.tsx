@@ -43,6 +43,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cspNonce } from '@/lib/csp';
 import { descriptionId, errorId } from '@/lib/form-store';
 import { useTranslator, type MessageKey } from '@/lib/i18n';
 import { proseClass } from '@/lib/prose';
@@ -277,6 +278,8 @@ export function RichEditorField(props: Props) {
     );
     const editor = useEditor({
         extensions,
+        // TipTap's own stylesheet, which the panel's `style-src-elem` takes only with its nonce.
+        injectNonce: cspNonce,
         content: toContent(value, urls),
         editable: !locked,
         editorProps: {

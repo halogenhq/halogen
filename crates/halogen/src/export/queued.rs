@@ -4,25 +4,26 @@
 //! A `Queueable` can't be generic, so `#[halogen::resource]` generates the batch's job and callback
 //! for each resource in the host crate, which keeps `halogen` free of a database driver. Each job
 //! checks the panel's access rule and the policy's `view_any` again before it reads its records, and
-//! keeps its rows on the default disk until the callback writes the file there. The file sits in a
+//! keeps its rows on the export's files disk until the callback writes the file there. The file sits in a
 //! directory of its user's own for the resource it came from, which only their download through that
 //! resource reaches: the notification that links to it is theirs alone, and a user who may no longer
 //! list the resource's records can't reach it through another resource's URL.
 
 use laravel::auth::Authenticatable;
-use laravel::storage::{self, Disk};
+use laravel::storage::Disk;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::column::cell_text;
 use super::{CHUNK_SIZE, ExportFormat, Sheet, csv, xlsx};
+use crate::form::disk;
 use crate::http::PanelUser;
 use crate::schema::Status;
 use crate::{Notification, NotificationAction, Panel, TableQuery};
 
-/// The directory of the default disk that holds the users' exported files and the failed rows of
-/// their imports, one directory for each user and resource.
-const DIRECTORY: &str = "halogen-files";
+/// The directory of a files disk that holds the users' exported files and the failed rows of their
+/// imports, one directory for each user and resource.
+pub(crate) const DIRECTORY: &str = "halogen-files";
 
 /// A column of a queued export, as its jobs and its callback agree on it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +44,8 @@ pub struct QueuedExport {
     columns: Vec<QueuedColumn>,
     format: ExportFormat,
     rows: u64,
+    /// The disk that holds the rows and the file, or the default disk.
+    disk: Option<String>,
 }
 
 impl QueuedExport {
@@ -53,6 +56,7 @@ impl QueuedExport {
         columns: Vec<QueuedColumn>,
         format: ExportFormat,
         rows: u64,
+        disk: Option<String>,
     ) -> Self {
         Self {
             id: laravel::str::ulid().to_string(),
@@ -62,6 +66,7 @@ impl QueuedExport {
             columns,
             format,
             rows,
+            disk,
         }
     }
 
@@ -115,7 +120,7 @@ impl QueuedExport {
             .iter()
             .map(|model| Ok(sheet.cells(model, &record(model)?)))
             .collect::<laravel::Result<Vec<_>>>()?;
-        storage::default_disk()?
+        self.disk()?
             .put(&self.chunk_path(chunk), serde_json::to_vec(&rows)?)
             .await
     }
@@ -124,7 +129,7 @@ impl QueuedExport {
     /// the user who asked for the export to the file.
     pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
-        let disk = storage::default_disk()?;
+        let disk = self.disk()?;
         let mut rows = Vec::new();
         for chunk in 0..self.chunks() {
             let chunk: Vec<Vec<Value>> = disk.json(&self.chunk_path(chunk)).await?;
@@ -156,7 +161,7 @@ impl QueuedExport {
     /// asked for the export that it failed.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
-        self.clean_up(&storage::default_disk()?).await?;
+        self.clean_up(&self.disk()?).await?;
         Ok(Notification::new(panel.trans("exports.failed.title", &[]))
             .body(panel.trans("exports.failed.body", &[]))
             .status(Status::Danger))
@@ -179,6 +184,10 @@ impl QueuedExport {
         file
     }
 
+    fn disk(&self) -> laravel::Result<Disk> {
+        disk(self.disk.as_deref())
+    }
+
     fn chunk_path(&self, chunk: u64) -> String {
         format!(
             "{}/{chunk:06}.json",
@@ -199,13 +208,13 @@ pub(crate) fn owner<U: Authenticatable>(user: &U) -> String {
 }
 
 /// The path of the file `name` that `owner` exported or imported through the resource `resource`, on
-/// the default disk. The resource's own directory keeps a download through another resource's URL,
+/// its files disk. The resource's own directory keeps a download through another resource's URL,
 /// whose records the user may still list, from reaching it.
 pub(crate) fn file_path(owner: &str, resource: &str, name: &str) -> String {
     format!("{DIRECTORY}/{owner}/{}/{name}", hex(resource))
 }
 
-/// The directory of the default disk where the jobs of `owner`'s export or import `id` through the
+/// The directory of the files disk where the jobs of `owner`'s export or import `id` through the
 /// resource `resource` keep their rows until its callback writes the file.
 pub(crate) fn work_directory(owner: &str, resource: &str, id: &str) -> String {
     file_path(owner, resource, id)
@@ -240,6 +249,7 @@ mod tests {
             ],
             format: ExportFormat::Csv,
             rows,
+            disk: None,
         }
     }
 

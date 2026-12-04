@@ -159,6 +159,7 @@ The panel has its own login page at `{panel}/login`, which logs a user in when t
 - `content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))` adds sources to the panel's strict Content Security Policy (see [Security](security.md#content-security-policy)).
 - `without_history_encryption()` keeps the pages unencrypted in the browser's history, for a panel served over plain HTTP (see [Security](security.md#history-encryption)).
 - `max_pending_upload_bytes(64 * 1024 * 1024)` caps the bytes of the uploads that one user's saves haven't taken yet (see [Security](security.md#file-uploads-and-rich-editor-attachments)).
+- `files_disk("local")` keeps the panel's own files, the uploads that wait for a save and the exports' and imports' files, on a private disk other than the default one, and `allow_public_files_disk()` lets that disk be public (see [Security](security.md#exports-and-imports)).
 - `path("/backoffice")` mounts the panel somewhere other than `/admin`.
 
 ## Errors and breadcrumbs
@@ -428,7 +429,7 @@ A notification stored inside a write's transaction is stored only when the write
 | `navigation_groups`, `navigation_item`, `sidebar`, `brand_logo_collapsed`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |
 | `without_login`, `login_rate_limit`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
-| `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes` | [Requests and writes](#requests-and-writes). |
+| `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
 | `error_notification`, `without_error_notifications`, `without_breadcrumbs` | [Errors and breadcrumbs](#errors-and-breadcrumbs). |
 | `dashboard` | The [dashboard](#the-dashboard). |
 | `resource` | Adds a [resource](resources.md), in the order the sidebar lists them. |

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { cn } from 'cn';
 import * as RechartsPrimitive from 'recharts';
 import type { TooltipValueType } from 'recharts';
+import { cspNonce } from '@/lib/csp';
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: '', dark: '.dark' } as const;
@@ -80,6 +81,8 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
 
     return (
         <style
+            // The panel's `style-src-elem` takes only style elements with its nonce.
+            nonce={cspNonce}
             dangerouslySetInnerHTML={{
                 __html: Object.entries(THEMES)
                     .map(

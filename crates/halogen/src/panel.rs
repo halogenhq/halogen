@@ -15,6 +15,7 @@ use serde::Serialize;
 
 use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors};
+use crate::console::PanelFiles;
 use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
@@ -26,7 +27,7 @@ use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
 use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, Registered};
-use crate::plugin::{AnyPlugin, AssetModule, Plugin};
+use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, Icon};
 
@@ -55,7 +56,7 @@ pub struct Panel<U> {
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
-    pub(crate) asset_modules: Vec<&'static str>,
+    pub(crate) asset_modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<schema::RenderHookComponent>,
     /// The plugins that the panel registers as it registers itself.
     pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U>>>,
@@ -83,6 +84,12 @@ pub struct Panel<U> {
     pub(crate) login_rate_limit: Limit,
     /// The bytes of the uploads that one user's saves haven't taken yet, at most.
     pub(crate) max_pending_upload_bytes: Option<u64>,
+    /// The disk of the panel's own files, which [`files_disk`](Self::files_disk) names, or else the
+    /// default disk.
+    pub(crate) files_disk: Option<String>,
+    /// Whether the disks of the panel's files may be public, as
+    /// [`allow_public_files_disk`](Self::allow_public_files_disk) lets them.
+    pub(crate) allows_public_files_disk: bool,
 }
 
 /// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
@@ -144,6 +151,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             checks: BootChecks::default(),
             login_rate_limit: LOGIN_RATE_LIMIT,
             max_pending_upload_bytes: None,
+            files_disk: None,
+            allows_public_files_disk: false,
         }
     }
 
@@ -395,12 +404,20 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// map, so the host builds the module with those left external, and its components share the
     /// panel's React, Inertia and form state.
     ///
-    /// A [`Plugin`]'s module lists what it registers, which its boot checks:
-    /// `AssetModule::new("/build/redirects.js").components(["RedirectsNotice"])`.
+    /// `url` is a file of the application's `public` directory, whose content hash the page loads it
+    /// with, as `?id=`, and which a deploy that changes it reloads the open pages for. A [`Plugin`]
+    /// embeds its bundle with [`AssetModule::embedded`] instead, and lists what its module registers,
+    /// which its boot checks:
+    /// `AssetModule::embedded("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])`.
+    ///
+    /// The panel fails to boot when the module's file isn't in the public directory or the bundle.
     pub fn asset_module(mut self, module: impl Into<AssetModule>) -> Self {
         let module = module.into();
         self.checks.asset_module(&module);
-        self.asset_modules.push(module.url);
+        for problem in module.problems() {
+            self.checks.problem(problem);
+        }
+        self.asset_modules.push(module);
         self
     }
 
@@ -550,6 +567,30 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Keeps the panel's own files on the disk named `disk`, as `config/filesystems` configures it,
+    /// rather than on the default disk: the uploads that wait for a save, and the files of the exports
+    /// and imports whose `file_disk` names no other. The panel serves them only through its own
+    /// authorized downloads, so the disk must be private: the panel fails to boot when it isn't
+    /// configured, or when anyone may download its files, as from the `public` disk, a local disk
+    /// marked `public()` or a public Laravel Cloud bucket, unless
+    /// [`allow_public_files_disk`](Self::allow_public_files_disk). An S3 bucket's policy, which the
+    /// panel can't read, decides whether its files are public.
+    ///
+    /// `halogen:prune`, which the application schedules, deletes the stale files.
+    pub fn files_disk(mut self, disk: impl Into<String>) -> Self {
+        self.files_disk = Some(disk.into());
+        self
+    }
+
+    /// Lets the panel's [`files_disk`](Self::files_disk), and an export's or import's `file_disk`,
+    /// be a public disk, whose files anyone with their URL downloads: the users' uploads, exports of
+    /// the records they may list and the rows their imports failed on. Only for a disk whose public
+    /// URLs nobody can guess or list.
+    pub fn allow_public_files_disk(mut self) -> Self {
+        self.allows_public_files_disk = true;
+        self
+    }
+
     /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
         i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
@@ -656,6 +697,7 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.routing().assets("halogen", ASSETS);
         app.instance(panel.clone());
+        app.instance(PanelFiles::of(&panel));
         if let Some(store) = &panel.database_notifications {
             store.register(app);
         }
@@ -665,19 +707,30 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         if panel.check().is_err() {
             return;
         }
+        for module in &panel.asset_modules {
+            if let Source::Embedded { namespace, files, .. } = module.source {
+                app.routing().assets(namespace, files);
+            }
+        }
         // The policy's nonce comes first in the host's middleware, which may read it.
         let mut routed = panel.clone();
         routed.middleware = MiddlewareGroup::new()
-            .with(SendContentSecurityPolicy(Arc::clone(&panel.content_security_policy)))
+            .with(SendContentSecurityPolicy(
+                Arc::clone(&panel.content_security_policy),
+                panel.path,
+            ))
             .with(panel.middleware.clone());
         app.routing().routes(move |route| crate::routes::routes(route, &routed));
     }
 
     /// Fails with a report of every problem that keeps the panel, with its plugins, from booting
-    /// (see [`assert_panel_boots`](crate::testing::assert_panel_boots)).
+    /// (see [`assert_panel_boots`](crate::testing::assert_panel_boots)), and of its files disks, which
+    /// the final configuration names.
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         let panel = app.resolve::<Self>().await?;
-        panel.check().map_err(|error| laravel::Error::msg(error.to_string()))
+        panel
+            .check_with(Some(app.config()))
+            .map_err(|error| laravel::Error::msg(error.to_string()))
     }
 }
 
@@ -730,6 +783,8 @@ impl<U> Clone for Panel<U> {
             checks: self.checks.clone(),
             login_rate_limit: self.login_rate_limit,
             max_pending_upload_bytes: self.max_pending_upload_bytes,
+            files_disk: self.files_disk.clone(),
+            allows_public_files_disk: self.allows_public_files_disk,
         }
     }
 }

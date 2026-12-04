@@ -30,7 +30,7 @@ pub struct StoreImport {
 /// of `file` and `mapping` (see [`crate::import`]). The file is read and checked during the request:
 /// one that isn't UTF-8 CSV, that has no rows, that has more than the import's `max_rows`, or that
 /// lacks a column that the import requires is a `422`, before any row is written. Its rows then wait
-/// on the default disk for the queue batch that writes them, and the list opens again with a toast.
+/// on the files disk for the queue batch that writes them, and the list opens again with a toast.
 ///
 /// The user must be allowed to list the records: each row is then authorized as the create or the
 /// update that it is. Each user starts at most five imports a minute.
@@ -88,7 +88,8 @@ pub async fn store<U: PanelUser>(
             laravel::Error::from(errors)
         })?;
     let count = rows.len();
-    let import = QueuedImport::store(&slug, &user, importer, headers, mapping, rows).await?;
+    let files_disk = panel.files_disk.as_deref();
+    let import = QueuedImport::store(&slug, &user, importer, files_disk, headers, mapping, rows).await?;
     resource.queue_import(&user, import).await?;
     dispatch_security(ImportStarted {
         panel: panel.path.to_owned(),
@@ -124,11 +125,15 @@ pub mod failures {
         Params((slug, import)): Params<(String, String)>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
-        if !is_id(&import) || resource.importer().is_none() || !resource.can_view_any(&user).await? {
+        let Some(importer) = resource.importer() else {
+            return Err(laravel::abort(404));
+        };
+        if !is_id(&import) || !resource.can_view_any(&user).await? {
             return Err(laravel::abort(404));
         }
         let path = file_path(&owner(&user), resource.slug(), &failures_name(&import));
-        download(&path, format!("{slug}-failures.csv"))
+        let files_disk = importer.file_disk().or(panel.files_disk.as_deref());
+        download(files_disk, &path, format!("{slug}-failures.csv"))
             .await
             .map(|download| download.content_type(ExportFormat::Csv.content_type()).into_response())
     }

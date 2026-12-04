@@ -406,8 +406,8 @@ const SHARED_MODULES: [(&str, &str); 6] = [
 /// What the first page's `<head>` adds before Halogen's script for a panel with asset `modules`:
 /// the import map of the [`SHARED_MODULES`], which must precede every module script, and a
 /// `modulepreload` of each module, which the renderer imports before the first page of the
-/// panel's layout. Nothing without modules.
-pub(crate) fn head(modules: &[&str]) -> Html {
+/// panel's layout, at its versioned URL. Nothing without modules.
+pub(crate) fn head(modules: &[String]) -> Html {
     if modules.is_empty() {
         return Html::raw("");
     }

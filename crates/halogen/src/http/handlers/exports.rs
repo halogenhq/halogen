@@ -82,7 +82,8 @@ pub async fn store<U: PanelUser>(
         return Ok(Redirect::to(panel.url(&list)).into_response());
     }
     panel.access.check(&user).await?.authorize()?;
-    resource.queue_export(&user, export.into_queued(&slug, &user)).await?;
+    let queued = export.into_queued(&slug, &user, panel.files_disk.as_deref());
+    resource.queue_export(&user, queued).await?;
     Notification::new(panel.trans("exports.queued.title", &[]))
         .body(panel.trans("exports.queued.body", &[]))
         .status(Status::Info)
@@ -145,11 +146,11 @@ pub mod streams {
 pub mod files {
     use laravel::http::Download;
     use laravel::prelude::*;
-    use laravel::storage;
 
     use crate::Panel;
     use crate::events::{ExportDownloaded, dispatch_security};
     use crate::export::{ExportFormat, file_path, owner};
+    use crate::form::disk;
     use crate::http::PanelUser;
 
     /// Downloads a file that a queued export wrote: `GET {panel}/{resource}/exports/{file}`, the link
@@ -171,6 +172,7 @@ pub mod files {
             return Err(laravel::abort(404));
         }
         let download = download(
+            resource.export_file_disk().or(panel.files_disk.as_deref()),
             &file_path(&owner(&user), resource.slug(), &file),
             format!("{slug}.{}", format.extension()),
         )
@@ -190,9 +192,10 @@ pub mod files {
         id.len() == 26 && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
     }
 
-    /// The download of the default disk's file at `path`, named `name`. A `404` when there is none.
-    pub(crate) async fn download(path: &str, name: String) -> laravel::Result<Download> {
-        let disk = storage::default_disk()?;
+    /// The download of the file at `path` of the files disk `files`, named `name`. A `404` when there
+    /// is none.
+    pub(crate) async fn download(files: Option<&str>, path: &str, name: String) -> laravel::Result<Download> {
+        let disk = disk(files)?;
         if !disk.exists(path).await? {
             return Err(laravel::abort(404));
         }

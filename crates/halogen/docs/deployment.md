@@ -63,7 +63,19 @@ A worker runs the code it was compiled with, so restart it on every deploy, as y
 
 ## Uploads and files
 
-A `FileUpload` keeps each upload on the default disk for a day before a save copies it to the field's disk, and a later upload deletes those that no save took. The files then live on the disks your fields name: a local `storage/` directory belongs to one server, and many hosts erase it on every deploy, so keep uploads on an S3-compatible disk in production. A private disk's files show through signed URLs that last 30 minutes, and only the disk named `public`, or a field marked `visibility(FileVisibility::Public)`, serves public URLs. Queued exports and import failures are files on a disk too, in a directory of the user who asked for them.
+A `FileUpload` keeps each upload on the panel's files disk, `Panel::files_disk(..)` or else the default disk, for a day before a save copies it to the field's disk. The files then live on the disks your fields name: a local `storage/` directory belongs to one server, and many hosts erase it on every deploy, so keep uploads on an S3-compatible disk in production. A private disk's files show through signed URLs that last 30 minutes, and only the disk named `public`, or a field marked `visibility(FileVisibility::Public)`, serves public URLs. Queued exports and import failures are files on the files disk too, in a directory of the user who asked for them. The panel fails to boot when its files disk is public (see [Security](security.md#exports-and-imports)).
+
+Run the scheduler, as the deployment guide describes, and schedule `halogen:prune`, which deletes the uploads that no save took within a day and the export and import files older than a week:
+
+```rust
+use laravel::schedule::{self, Schedule};
+
+#[schedule::tasks]
+fn schedule(schedule: &mut Schedule) {
+    schedule.command("halogen:prune").hourly();
+}
+# fn main() {}
+```
 
 ## Database notifications
 

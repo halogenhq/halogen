@@ -1,6 +1,6 @@
 //! The mailing list as a workbook, for the newsletter's mailing service: a workbook can't stream, so
 //! the export runs over a queue batch, and the file reaches only the member of the team who asked for
-//! it.
+//! it, on the panel's private disk, until the schedule's prune deletes it.
 
 use std::sync::Mutex;
 
@@ -10,8 +10,9 @@ use halogen::Notification;
 use halogen::events::ExportDownloaded;
 use halogen::testing::prelude::*;
 use laravel::model::create;
+use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
-use laravel::{event, notification, queue};
+use laravel::{event, notification, queue, storage};
 
 use crate::support::staff;
 
@@ -115,5 +116,41 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
         .acting_as(&moderator)
         .await
         .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_workbook_leaves_the_private_disk_after_a_week(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .export::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let link = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        true
+    });
+    let link = link.into_inner().unwrap();
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    assert_eq!(
+        files.len(),
+        1,
+        "the workbook alone, once the batch deleted its rows: {files:?}"
+    );
+
+    app.travel(6.days());
+    app.command("halogen:prune").await.assert_successful();
+    app.get(link.as_str()).acting_as(&moderator).await.assert_ok();
+
+    app.travel(8.days());
+    app.command("halogen:prune").await.assert_successful();
+    local.assert_missing(&files[0]).await;
+    app.get(link.as_str()).acting_as(&moderator).await.assert_not_found();
     Ok(())
 }
