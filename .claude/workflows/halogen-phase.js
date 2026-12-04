@@ -1,7 +1,7 @@
 export const meta = {
   name: 'halogen-phase',
   description: 'Run Halogen roadmap phases: plan lanes, implement them in parallel worktrees, integrate, Codex review, fix and record',
-  whenToUse: 'When asked to run roadmap phases, e.g. args { "phase": "P8" } or { "phase": ["P6", "P7"] }, optionally { "tasks": ["T8.1"], "base": "main" }',
+  whenToUse: 'When asked to run roadmap phases, e.g. args { "phase": "P8" } or { "phase": ["P6", "P7"] }, optionally { "tasks": ["T8.1"], "base": "main", "notes": "extra rules for every agent" }',
   phases: [
     { title: 'Plan', detail: 'read the specs, pack open tasks into balanced lanes, warm the build seed' },
     { title: 'Implement', detail: 'one agent per lane in its own worktree, targeted checks' },
@@ -33,8 +33,9 @@ Follow AGENTS.md. In particular:
 - Verify external APIs from primary sources (.claude/references, the laravel-rust docs, registries), never from memory.
 - examples/demo is the reference app (AGENTS.md): put a feature where it belongs in the demo's domain, update the coverage map, and never add a resource, column or field that exists only to exercise it.
 - When the demo needs something Halogen (or laravel-rust) can't do yet, never fake it or work around it: leave that row unplaced and report it in gaps, with the place in the demo that needs it.
+- When a change touches a user docs page or a skill (AGENTS.md, User docs and skills), rewrite that whole page as one coherent text for the current state. Never append or patch.
 - If packages/react changes, run npm ci when node_modules is missing, npm run build, and commit crates/halogen/dist.
-- Finish with \`git switch --detach\` so the branch is free for the next agent.`
+- Finish with \`git switch --detach\` so the branch is free for the next agent.${args && args.notes ? `\n- ${args.notes}` : ''}`
 
 const LANE_PLAN = {
   type: 'object',
