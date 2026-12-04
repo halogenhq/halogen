@@ -1465,6 +1465,28 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 form.take::<T>(column.name())
             }
 
+            /// Hands `builder` back typed through `column`, whose setter is called on it next. A
+            /// column that doesn't resolve, such as `Post::titel`, leaves the type unknown, so that
+            /// the setter named after it is no error of its own beside the column's.
+            fn through<C: Through<B>, B>(column: &C, builder: B) -> C::Builder {
+                let _ = column;
+                C::through(builder)
+            }
+
+            trait Through<B> {
+                type Builder;
+
+                fn through(builder: B) -> Self::Builder;
+            }
+
+            impl<N, T, B> Through<B> for ::laravel::model::Column<N, T> {
+                type Builder = B;
+
+                fn through(builder: B) -> B {
+                    builder
+                }
+            }
+
             /// The records of the user's scope that a table's search and filters match: each term of
             /// the search matches one of the searchable columns. The table is the one the user sees,
             /// whose search and filters leave out the columns withheld from them.
@@ -4434,12 +4456,14 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
             let columns = repeater.columns.iter().map(|column| {
                 quote_spanned!(column.span()=>
                     if let ::core::option::Option::Some(value) = take_child(&mut item, #related::#column) {
-                        #builder = #builder.#column(value);
+                        #builder = through(&#related::#column, #builder).#column(value);
                     }
                 )
             });
             let order = repeater.order_column.as_ref().map(|column| {
-                quote_spanned!(column.span()=> #builder = #builder.#column(position(#related::#column, &item)?);)
+                quote_spanned!(column.span()=>
+                    #builder = through(&#related::#column, #builder).#column(position(#related::#column, &item)?);
+                )
             });
             quote!(#(#columns)* #order)
         };
@@ -4655,7 +4679,7 @@ fn write(kind: TokenStream, builder: TokenStream, columns: &[syn::Ident]) -> Tok
         let #mutable #kind = #builder;
         #(
             if let ::core::option::Option::Some(value) = take(&mut form, ResourceModel::#columns) {
-                #kind = #kind.#columns(value);
+                #kind = through(&ResourceModel::#columns, #kind).#columns(value);
             }
         )*
         form.finish()?;
