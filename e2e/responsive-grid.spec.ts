@@ -5,11 +5,16 @@ import type { Page } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
 
-/** The boxes of the grid items that hold the fields labelled `labels`, at the current width. */
+/**
+ * The boxes of the grid items that hold the fields labelled `labels`, at the current width. A field of buttons, such
+ * as the stage's, is named by its fieldset's legend rather than a label.
+ */
 function boxes(page: Page, ...labels: string[]) {
     return page.evaluate((labels) => {
         return labels.map((text) => {
-            const label = [...document.querySelectorAll('form label')].find((label) => label.textContent === text);
+            const label = [...document.querySelectorAll('form label, form legend')].find(
+                (label) => label.textContent === text,
+            );
             const item = label?.closest('[data-slot="grid"] > *');
             if (!item) throw new Error(`No grid item holds the field ${text}`);
             const { left, top, width } = item.getBoundingClientRect();
