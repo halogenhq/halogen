@@ -1,7 +1,14 @@
-//! Reads a model's fields from its source file, so that the generator knows each column's exact
-//! Rust type without a database connection.
+//! Reads the host's models from their source, so that a generator knows each column's exact Rust
+//! type without compiling the host or connecting to its database. The models are the `#[model]`
+//! structs of the crate's module tree, from `src/lib.rs` down through its `mod` declarations, which
+//! also leads to its resources and pages.
 
-use syn::{Attribute, Fields, GenericArgument, Item, PathArguments, Type};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use syn::punctuated::Punctuated;
+use syn::{Attribute, Expr, Fields, GenericArgument, Item, Meta, MetaNameValue, PathArguments, Token, Type};
 
 /// A `#[model]` struct as its source file declares it.
 #[derive(Debug)]
@@ -35,13 +42,22 @@ pub struct Relation {
     pub foreign_key: Option<String>,
 }
 
+/// What a column holds, as far as a generated field or column cares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Text,
     Boolean,
     Timestamp,
+    /// A `civil::Date`: a calendar date without a time.
     Date,
+    /// A `civil::Time`: a time of day without a date.
+    Time,
+    /// An `i16`, `i32` or `i64`, the integers that a number input writes.
     Integer,
+    /// An `f32` or `f64`.
+    Float,
+    /// A list of text, as `Json<Vec<String>>`, which a tags input writes.
+    List,
     /// A `PasswordHash`, which a form writes as a password and never shows.
     PasswordHash,
     Other,
@@ -97,7 +113,10 @@ impl Field {
             "bool" => Kind::Boolean,
             "Timestamp" => Kind::Timestamp,
             "Date" => Kind::Date,
-            "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" => Kind::Integer,
+            "Time" => Kind::Time,
+            "i16" | "i32" | "i64" => Kind::Integer,
+            "f32" | "f64" => Kind::Float,
+            "Vec" | "Json" if is_text_list(ty) => Kind::List,
             "PasswordHash" => Kind::PasswordHash,
             _ => Kind::Other,
         };
@@ -113,11 +132,327 @@ impl Field {
     }
 }
 
+/// A struct of the crate, or a resource or page that its attribute declares: the file that declares
+/// it, relative to the project, and the module that imports it, such as `crate::models` for a model
+/// that `src/models/mod.rs` re-exports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Declared {
+    pub file: String,
+    pub module: String,
+    /// Whether the struct is a `#[model]`.
+    pub is_model: bool,
+    /// The paths that the `#[halogen::resource(..)]` or `#[halogen::page(..)]` of a resource or a page
+    /// names, by argument, such as `model` → `Post` and `policy` → `AdminPolicy::view_panel`.
+    pub arguments: BTreeMap<String, String>,
+}
+
+impl Declared {
+    /// The last segment of the path that the argument `name` names, such as `Post` for
+    /// `model = crate::models::Post`.
+    pub fn argument(&self, name: &str) -> Option<&str> {
+        let path = self.arguments.get(name)?;
+        Some(path.rsplit("::").next().unwrap_or(path))
+    }
+}
+
+/// The structs, resources and pages of the crate under `base`, by name, found through its module tree.
+#[derive(Debug, Default)]
+pub struct Crate {
+    structs: BTreeMap<String, Declared>,
+}
+
+impl Crate {
+    /// Walks the module tree from `src/lib.rs`, or `src/main.rs`, through each `mod` declaration.
+    pub fn read(base: &Path) -> Self {
+        let mut modules = Vec::new();
+        let root = ["src/lib.rs", "src/main.rs"]
+            .into_iter()
+            .find(|root| base.join(root).exists());
+        if let Some(root) = root {
+            walk(base, Path::new(root), "crate", &mut modules);
+        }
+        let mut structs = BTreeMap::new();
+        for module in &modules {
+            for (name, is_model, arguments) in &module.structs {
+                let path = exported_from(&modules, &module.path, name);
+                structs.entry(name.clone()).or_insert_with(|| Declared {
+                    file: module.file.clone(),
+                    module: path,
+                    is_model: *is_model,
+                    arguments: arguments.clone(),
+                });
+            }
+        }
+        Self { structs }
+    }
+
+    /// Where the crate declares `struct name`, or the resource or page `name`.
+    pub fn find(&self, name: &str) -> Option<&Declared> {
+        self.structs.get(name)
+    }
+
+    /// The names of the crate's models.
+    pub fn models(&self) -> Vec<String> {
+        self.structs
+            .iter()
+            .filter(|(_, declared)| declared.is_model)
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+}
+
+/// A model, read from its file: found through the crate's module tree, or, with `path`, from that
+/// file, which the generated code imports from its parent module.
+#[derive(Debug)]
+pub struct Found {
+    pub model: Model,
+    pub file: String,
+    pub source: String,
+    pub module: String,
+}
+
+/// Finds and parses the model `name` of the project at `base`, in `path` when it is given.
+pub fn find(base: &Path, krate: &Crate, name: &str, path: Option<&Path>) -> Result<Found, String> {
+    let (file, module) = match path {
+        Some(path) => {
+            let file = path.to_string_lossy().into_owned();
+            let module = krate
+                .find(name)
+                .filter(|declared| Path::new(&declared.file) == path)
+                .map_or_else(|| module_of_file(path), |declared| declared.module.clone());
+            (file, module)
+        }
+        None => {
+            let declared = krate.find(name).filter(|declared| declared.is_model).ok_or_else(|| {
+                format!("There's no `#[model] struct {name}` in the modules of src/lib.rs. Pass its file with --path.")
+            })?;
+            (declared.file.clone(), declared.module.clone())
+        }
+    };
+    let source = fs::read_to_string(base.join(&file)).map_err(|error| format!("Can't read {file}: {error}"))?;
+    let model = Model::parse(&source, name).map_err(|error| format!("{file}: {error}"))?;
+    Ok(Found {
+        model,
+        file,
+        source,
+        module,
+    })
+}
+
+/// A module of the crate: its path, such as `crate::models`, the file that holds it, its structs,
+/// with whether each is a `#[model]`, its resources and pages, with their attribute's paths, and what
+/// it re-exports.
+struct Module {
+    path: String,
+    file: String,
+    structs: Vec<(String, bool, BTreeMap<String, String>)>,
+    exports: Vec<syn::UseTree>,
+}
+
+/// Reads the module in `file`, at `path`, and the modules it declares, into `modules`.
+fn walk(base: &Path, file: &Path, path: &str, modules: &mut Vec<Module>) {
+    let Ok(source) = fs::read_to_string(base.join(file)) else {
+        return;
+    };
+    let Ok(parsed) = syn::parse_file(&source) else {
+        return;
+    };
+    // A `mod.rs`, `lib.rs` or `main.rs` holds its children beside it; another file, in a directory
+    // of its own name.
+    let stem = file
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let parent = file.parent().unwrap_or(Path::new(""));
+    let children = match stem.as_str() {
+        "mod" | "lib" | "main" => parent.to_path_buf(),
+        _ => parent.join(&stem),
+    };
+    module_items(base, file, &children, path, &parsed.items, modules);
+}
+
+fn module_items(base: &Path, file: &Path, children: &Path, path: &str, items: &[Item], modules: &mut Vec<Module>) {
+    let mut module = Module {
+        path: path.to_owned(),
+        file: file.to_string_lossy().into_owned(),
+        structs: Vec::new(),
+        exports: Vec::new(),
+    };
+    for item in items {
+        match item {
+            Item::Struct(item) => {
+                module
+                    .structs
+                    .push((item.ident.to_string(), is_model(&item.attrs), BTreeMap::new()));
+            }
+            Item::Impl(item) => {
+                if let Some(declared) = declared_by_attribute(item) {
+                    module.structs.push(declared);
+                }
+            }
+            Item::Use(item) if matches!(item.vis, syn::Visibility::Public(_)) => module.exports.push(item.tree.clone()),
+            Item::Mod(item) => {
+                let child = format!("{path}::{}", item.ident);
+                match &item.content {
+                    Some((_, inline)) => {
+                        module_items(
+                            base,
+                            file,
+                            &children.join(item.ident.to_string()),
+                            &child,
+                            inline,
+                            modules,
+                        );
+                    }
+                    None => {
+                        let at = path_attribute(&item.attrs)
+                            .map(|relative| file.parent().unwrap_or(Path::new("")).join(relative))
+                            .or_else(|| {
+                                let name = item.ident.to_string();
+                                [children.join(format!("{name}.rs")), children.join(&name).join("mod.rs")]
+                                    .into_iter()
+                                    .find(|candidate| base.join(candidate).exists())
+                            });
+                        if let Some(at) = at {
+                            walk(base, &at, &child, modules);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    modules.push(module);
+}
+
+/// The module that imports `name`, declared in the module at `path`: the furthest ancestor that
+/// re-exports it, as `crate::models` re-exports `crate::models::user::User` with `pub use user::User`.
+fn exported_from(modules: &[Module], path: &str, name: &str) -> String {
+    let mut at = path.to_owned();
+    while let Some((parent, child)) = at.rsplit_once("::") {
+        let reexports = modules
+            .iter()
+            .find(|module| module.path == parent)
+            .is_some_and(|module| module.exports.iter().any(|tree| reexports(tree, child, name)));
+        if !reexports {
+            break;
+        }
+        at = parent.to_owned();
+    }
+    at
+}
+
+/// Whether `tree`, a `pub use` of the parent module, exports `name` from its child module `child`.
+fn reexports(tree: &syn::UseTree, child: &str, name: &str) -> bool {
+    let syn::UseTree::Path(path) = tree else {
+        return false;
+    };
+    if path.ident != child && path.ident != "self" {
+        return false;
+    }
+    if path.ident == "self" {
+        return reexports(&path.tree, child, name);
+    }
+    names(&path.tree, name)
+}
+
+fn names(tree: &syn::UseTree, name: &str) -> bool {
+    match tree {
+        syn::UseTree::Name(item) => item.ident == name,
+        syn::UseTree::Glob(_) => true,
+        syn::UseTree::Group(group) => group.items.iter().any(|item| names(item, name)),
+        syn::UseTree::Rename(_) | syn::UseTree::Path(_) => false,
+    }
+}
+
+/// `crate::models` for `src/models/user.rs` or `src/models.rs`: the parent module of a file that the
+/// module tree doesn't reach, which is where a model's module usually re-exports it.
+fn module_of_file(path: &Path) -> String {
+    let relative = path.strip_prefix("src").unwrap_or(path);
+    let segments: Vec<String> = relative
+        .parent()
+        .into_iter()
+        .flat_map(|parent| parent.components())
+        .map(|component| component.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    std::iter::once("crate".to_owned())
+        .chain(segments)
+        .collect::<Vec<_>>()
+        .join("::")
+}
+
+/// `#[path = ".."]` on a `mod` declaration.
+fn path_attribute(attrs: &[Attribute]) -> Option<PathBuf> {
+    attrs.iter().find_map(|attr| match &attr.meta {
+        syn::Meta::NameValue(pair) if pair.path.is_ident("path") => match &pair.value {
+            syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Str(path),
+                ..
+            }) => Some(PathBuf::from(path.value())),
+            _ => None,
+        },
+        _ => None,
+    })
+}
+
+/// `#[model]` or `#[laravel::model::model(..)]`.
+fn is_model(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|attr| {
+        attr.path()
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == "model")
+    })
+}
+
+/// The resource or page that `#[halogen::resource(..)]` or `#[halogen::page(..)]` declares on `item`,
+/// with the paths its arguments name.
+fn declared_by_attribute(item: &syn::ItemImpl) -> Option<(String, bool, BTreeMap<String, String>)> {
+    let attr = item.attrs.iter().find(|attr| {
+        attr.path()
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == "resource" || segment.ident == "page")
+    })?;
+    let Type::Path(ty) = &*item.self_ty else {
+        return None;
+    };
+    let name = ty.path.get_ident()?.to_string();
+    let arguments = attr
+        .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|meta| match meta {
+            Meta::NameValue(MetaNameValue {
+                path,
+                value: Expr::Path(value),
+                ..
+            }) => {
+                let segments: Vec<String> = value.path.segments.iter().map(|s| s.ident.to_string()).collect();
+                Some((path.get_ident()?.to_string(), segments.join("::")))
+            }
+            _ => None,
+        })
+        .collect();
+    Some((name, false, arguments))
+}
+
 /// `T` in `Option<T>`.
 fn option_inner(ty: &Type) -> Option<&Type> {
+    generic_of(ty, "Option")
+}
+
+/// `Vec<String>` or `Json<Vec<String>>`.
+fn is_text_list(ty: &Type) -> bool {
+    let list = generic_of(ty, "Json").unwrap_or(ty);
+    generic_of(list, "Vec").is_some_and(|item| last_ident(item).as_deref() == Some("String"))
+}
+
+/// The type argument of `ty` when its last segment is `name`, as `T` in `Vec<T>`.
+fn generic_of<'a>(ty: &'a Type, name: &str) -> Option<&'a Type> {
     let Type::Path(path) = ty else { return None };
     let segment = path.path.segments.last()?;
-    if segment.ident != "Option" {
+    if segment.ident != name {
         return None;
     }
     let PathArguments::AngleBracketed(args) = &segment.arguments else {
@@ -213,6 +548,10 @@ mod tests {
             #[default]
             pub active: bool,
             pub tags: Json<Vec<String>>,
+            pub settings: Json<Settings>,
+            pub score: f64,
+            pub opens_at: Option<Time>,
+            pub rank: u8,
             #[belongs_to]
             pub team: BelongsTo<Team>,
         }
@@ -234,7 +573,12 @@ mod tests {
         assert_eq!((verified.kind, verified.nullable), (Kind::Timestamp, true));
         let active = field(&user, "active");
         assert_eq!((active.kind, active.has_default), (Kind::Boolean, true));
-        assert_eq!(field(&user, "tags").kind, Kind::Other);
+        assert_eq!(field(&user, "tags").kind, Kind::List);
+        assert_eq!(field(&user, "settings").kind, Kind::Other);
+        assert_eq!(field(&user, "score").kind, Kind::Float);
+        assert_eq!(field(&user, "opens_at").kind, Kind::Time);
+        // A number input writes no `u8`.
+        assert_eq!(field(&user, "rank").kind, Kind::Other);
         assert_eq!(
             field(&user, "team").relation,
             Some(Relation {
@@ -273,5 +617,114 @@ mod tests {
         let tag = Model::parse("struct Tag { id: i64 }\ncolumns!(Other);", "Tag").unwrap();
         assert!(!tag.has_columns);
         assert!(Model::parse("struct Other { id: i64 }", "Tag").is_err());
+    }
+
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(name: &str, files: &[(&str, &str)]) -> Self {
+            let dir = std::env::temp_dir().join(format!("halogen-model-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            for (file, contents) in files {
+                let path = dir.join(file);
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(path, contents).unwrap();
+            }
+            Self(dir)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn models_are_found_through_the_module_tree() {
+        let project = Scratch::new(
+            "tree",
+            &[
+                (
+                    "src/lib.rs",
+                    "pub mod admin;\npub mod models;\npub mod policies;\n#[path = \"../domain/blog.rs\"]\npub mod blog;\n",
+                ),
+                (
+                    "src/models/mod.rs",
+                    "mod user;\npub mod shop;\n\npub use user::{User, UserFactory};\n",
+                ),
+                (
+                    "src/models/user.rs",
+                    "#[model]\npub struct User { pub id: i64 }\npub struct UserFactory;\n",
+                ),
+                ("src/models/shop/mod.rs", "mod order;\n\npub use order::*;\n"),
+                (
+                    "src/models/shop/order.rs",
+                    "#[model]\npub struct Order { pub id: i64 }\n",
+                ),
+                ("src/policies/mod.rs", "mod post;\n\npub use post::PostPolicy;\n"),
+                ("src/policies/post.rs", "pub struct PostPolicy;\n"),
+                ("src/admin/mod.rs", "pub mod pages;\npub mod resources;\n"),
+                (
+                    "src/admin/resources/mod.rs",
+                    "mod orders;\n\npub use orders::OrderResource;\n",
+                ),
+                (
+                    "src/admin/resources/orders.rs",
+                    "#[halogen::resource(model = Order, policy = crate::policies::OrderPolicy, navigation_sort = 2)]\n\
+                     impl OrderResource {}\n",
+                ),
+                (
+                    "src/admin/pages/mod.rs",
+                    "mod settings;\n\npub use settings::SettingsPage;\n",
+                ),
+                (
+                    "src/admin/pages/settings.rs",
+                    "#[halogen::page(policy = AdminPolicy::view_settings)]\nimpl SettingsPage {}\n",
+                ),
+                (
+                    "domain/blog.rs",
+                    "pub mod inline {\n    #[model]\n    pub struct Post { pub id: i64 }\n}\n",
+                ),
+                // Not in the module tree.
+                ("src/models/stray.rs", "#[model]\npub struct Stray { pub id: i64 }\n"),
+            ],
+        );
+        let krate = Crate::read(&project.0);
+        assert_eq!(krate.models(), ["Order", "Post", "User"]);
+        let declared = |name: &str| krate.find(name).map(|d| (d.file.as_str(), d.module.as_str()));
+        assert_eq!(declared("User"), Some(("src/models/user.rs", "crate::models")));
+        assert_eq!(
+            declared("Order"),
+            Some(("src/models/shop/order.rs", "crate::models::shop"))
+        );
+        assert_eq!(
+            declared("PostPolicy"),
+            Some(("src/policies/post.rs", "crate::policies"))
+        );
+        assert_eq!(declared("Post"), Some(("src/../domain/blog.rs", "crate::blog::inline")));
+        let resource = krate.find("OrderResource").unwrap();
+        assert_eq!(resource.module, "crate::admin::resources");
+        assert_eq!(
+            (resource.argument("model"), resource.argument("policy")),
+            (Some("Order"), Some("OrderPolicy"))
+        );
+        assert!(!resource.arguments.contains_key("navigation_sort"));
+        let page = krate.find("SettingsPage").unwrap();
+        assert_eq!(page.module, "crate::admin::pages");
+        assert_eq!(
+            page.arguments.get("policy").map(String::as_str),
+            Some("AdminPolicy::view_settings")
+        );
+
+        let user = find(&project.0, &krate, "User", None).unwrap();
+        assert_eq!(
+            (user.model.name.as_str(), user.module.as_str()),
+            ("User", "crate::models")
+        );
+        let error = find(&project.0, &krate, "Stray", None).unwrap_err();
+        assert!(error.contains("Pass its file with --path"), "{error}");
+        let stray = find(&project.0, &krate, "Stray", Some(Path::new("src/models/stray.rs"))).unwrap();
+        assert_eq!(stray.module, "crate::models");
     }
 }

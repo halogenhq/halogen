@@ -5,7 +5,8 @@ use laravel::str::Str;
 
 use super::edit;
 use super::make_component::{EXTENSIONS, register_in_extensions};
-use super::make_resource::{Note, Project, rustfmt};
+use super::project::{Flags, Note, Project, report};
+use super::stubs::render;
 
 /// What `make:halogen-page` writes.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -29,9 +30,7 @@ pub async fn make_page(
     /// Make the page the user's profile, which edits their name and email and leads the user menu.
     #[arg(long)]
     profile: bool,
-    /// Overwrite the page if it exists.
-    #[arg(long)]
-    force: bool,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
@@ -40,22 +39,10 @@ pub async fn make_page(
         (_, true) => Kind::Profile,
         _ => Kind::Schema,
     };
-    match make(&base, &name, kind, force) {
-        Ok(notes) => {
-            for note in notes {
-                match note {
-                    Note::Done(message) => console.success(message),
-                    Note::Warn(message) => console.warn(message),
-                    Note::Snippet(title, code) => console.note(title, code),
-                }
-            }
-            0
-        }
-        Err(error) => {
-            console.error(error);
-            1
-        }
-    }
+    let made = flags
+        .without_model("make:halogen-page")
+        .and_then(|()| make(&base, &name, kind, flags.force));
+    report(console, made)
 }
 
 /// Writes `src/admin/pages/<name>.rs` under the project at `base`, with its React component for a
@@ -78,13 +65,19 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<V
     }
 
     let mut notes = Vec::new();
+    let title = base_name.headline();
+    let values = [
+        ("page", page.as_str()),
+        ("name", base_name),
+        ("kebab", &kebab),
+        ("title", &title),
+    ];
     let code = match kind {
-        Kind::Schema => schema_page(&page),
-        Kind::React => react_page(base_name, &page, &kebab),
-        Kind::Profile => profile_page(&page),
+        Kind::Schema => render(&project.stub("page.rs.stub"), &values),
+        Kind::React => render(&project.stub("page.react.rs.stub"), &values),
+        Kind::Profile => render(&project.stub("page.profile.rs.stub"), &values),
     };
     project.write(&file, &code)?;
-    rustfmt(&project.path(&file));
     notes.push(Note::Done(format!("Created {file}.")));
 
     let pages = "src/admin/pages/mod.rs";
@@ -99,7 +92,7 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<V
     match project.read(admin) {
         Ok(source) => {
             let declared = edit::add_public_module(&source, "pages");
-            match add_page(&declared, &call) {
+            match edit::add_to_panel(&declared, &call) {
                 Some(edited) => {
                     project.write(admin, &edited)?;
                     notes.push(Note::Done(format!("Added {page} to the panel in {admin}.")));
@@ -114,7 +107,7 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<V
     }
 
     if react {
-        project.write(&component, &page_component(base_name, &kebab))?;
+        project.write(&component, &render(&project.stub("page.react.tsx.stub"), &values))?;
         notes.push(Note::Done(format!("Created {component}.")));
         let registration = format!("registerHalogenPage('{base_name}', () => import('./halogen/pages/{kebab}'));");
         register_in_extensions(&project, "registerHalogenPage", false, &registration, &mut notes)?;
@@ -123,189 +116,6 @@ pub(crate) fn make(base: &Path, name: &str, kind: Kind, force: bool) -> Result<V
         )));
     }
     Ok(notes)
-}
-
-/// Adds `call` to the panel: after its last `.resource(..)`, `.page::<..>()`, `.custom_page::<..>()` or
-/// `.profile::<..>()`, or else after `Panel::new(..)`. The source as it is when the panel has the page already, and none
-/// when there is no panel to add it to.
-fn add_page(source: &str, call: &str) -> Option<String> {
-    if source.contains(call) {
-        return Some(source.to_owned());
-    }
-    let lines: Vec<&str> = source.lines().collect();
-    let indent = |line: &str| line[..line.len() - line.trim_start().len()].to_owned();
-    let is_registration = |line: &&str| {
-        let line = line.trim_start();
-        [".resource(", ".page::<", ".custom_page::<", ".profile::<"]
-            .iter()
-            .any(|start| line.starts_with(start))
-            && line.trim_end().trim_end_matches(';').ends_with(')')
-    };
-    let (at, indent) = lines
-        .iter()
-        .rposition(is_registration)
-        .map(|i| (i, indent(lines[i])))
-        .or_else(|| {
-            lines
-                .iter()
-                .rposition(|line| line.contains("Panel::new(") && line.trim_end().ends_with(')'))
-                .map(|i| (i, indent(lines[i]) + "    "))
-        })?;
-    let anchor = lines[at].trim_end();
-    let (anchor, semicolon) = match anchor.strip_suffix(';') {
-        Some(anchor) => (anchor, ";"),
-        None => (anchor, ""),
-    };
-    let mut out: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
-    out[at] = anchor.to_owned();
-    out.insert(at + 1, format!("{indent}{call}{semicolon}"));
-    Some(out.join("\n") + "\n")
-}
-
-fn schema_page(page: &str) -> String {
-    format!(
-        r#"use halogen::form::Form;
-
-use crate::policies::AdminPolicy;
-
-/// A schema page of the panel, which needs no Node: its form lays out fields, entries and layouts.
-#[halogen::page(policy = AdminPolicy::view_panel)]
-impl {page} {{
-    fn components(form: Form<()>) -> Form<()> {{
-        form
-    }}
-}}
-"#
-    )
-}
-
-/// The user's profile, which edits the name and the email of the skeleton's `User`. A new email needs
-/// the current password, isn't another user's, and is unverified until the user opens the link that
-/// the panel's `email_verification` sends it.
-fn profile_page(page: &str) -> String {
-    format!(
-        r#"use halogen::form::{{Form, TextInput}};
-use halogen::json::{{Map, Value}};
-use halogen::{{ActionResult, Input}};
-use laravel::time::Timestamp;
-use laravel::validation::{{DatabaseRules, InvalidInput, Rule, Rules}};
-use serde::{{Deserialize, Serialize}};
-
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-/// What the profile edits of the logged-in user.
-#[derive(Input, Serialize, Deserialize)]
-pub struct Profile {{
-    pub name: String,
-    pub email: String,
-    /// The current password, which a new email needs, and which the page never shows.
-    #[serde(default, skip_serializing)]
-    pub current_password: Option<String>,
-}}
-
-/// The logged-in user's profile, which leads the user menu, with the form that changes their password
-/// below it. Add any other column of the user to `Profile`, the form and the update.
-#[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]
-impl {page} {{
-    fn components(form: Form<Profile>) -> Form<Profile> {{
-        form.components((
-            TextInput::new(Profile::name).required().max_length(255),
-            TextInput::new(Profile::email).email().required().max_length(255),
-            TextInput::new(Profile::current_password)
-                .label("Current password")
-                .password()
-                .hint("Needed to change your email address."),
-        ))
-    }}
-
-    fn mount(user: &User) -> laravel::Result<Profile> {{
-        Ok(Profile {{
-            name: user.name.clone(),
-            email: user.email.clone(),
-            current_password: None,
-        }})
-    }}
-
-    async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {{
-        let is_new_email = profile.email != user.email;
-        if is_new_email {{
-            // Counts against the budget of guesses that the panel's password update shares.
-            halogen::check_current_password(user, &profile.current_password.unwrap_or_default()).await?;
-            let input = Map::from_iter([("email".to_owned(), Value::from(profile.email.as_str()))]);
-            Rules::new()
-                .field("email", [Rule::unique(User::email).ignore(user.id)])
-                .validate(&input)
-                .await?;
-        }}
-
-        let mut user = user.clone();
-        let mut update = user.update().name(profile.name).email(profile.email);
-        // A new address is unverified until its owner opens the link that the panel sends it.
-        if is_new_email {{
-            update = update.email_verified_at(None::<Timestamp>);
-        }}
-        update.await?;
-        Ok(ActionResult::default())
-    }}
-}}
-"#
-    )
-}
-
-fn react_page(base: &str, page: &str, kebab: &str) -> String {
-    let title = base.headline();
-    format!(
-        r#"use std::future::Future;
-
-use halogen::custom::CustomPage;
-use laravel::auth::{{Ability, Access}};
-use serde::Serialize;
-
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-/// What the `{base}` page component receives as `props`, which `cargo test` exports to
-/// `resources/js/halogen/{kebab}.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/{kebab}.gen.ts")]
-#[serde(rename_all = "camelCase")]
-pub struct {base}Props {{}}
-
-/// A page of the panel that the `{base}` component of the asset module renders.
-pub struct {page};
-
-impl CustomPage for {page} {{
-    type User = User;
-    type Props = {base}Props;
-
-    const COMPONENT: &'static str = "{base}";
-    const SLUG: &'static str = "{kebab}";
-    const TITLE: &'static str = "{title}";
-
-    fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {{
-        Ability::check(AdminPolicy::view_panel, Some(user), ())
-    }}
-
-    async fn props(_user: &User) -> laravel::Result<{base}Props> {{
-        Ok({base}Props {{}})
-    }}
-}}
-"#
-    )
-}
-
-fn page_component(base: &str, kebab: &str) -> String {
-    format!(
-        r#"import type {{ CustomPageProps }} from '@halogenhq/react';
-import type {{ {base}Props }} from '../{kebab}.gen';
-
-/** The `{base}` page, inside the panel's layout, which shows its title. */
-export default function {base}({{ props }}: CustomPageProps<{base}Props>) {{
-    return <div className="rounded-lg border bg-card p-6">{{JSON.stringify(props)}}</div>;
-}}
-"#
-    )
 }
 
 #[cfg(test)]

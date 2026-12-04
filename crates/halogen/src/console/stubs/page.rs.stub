@@ -1,0 +1,11 @@
+use halogen::form::Form;
+
+use crate::policies::AdminPolicy;
+
+/// A schema page of the panel, which needs no Node: its form lays out fields, entries and layouts.
+#[halogen::page(policy = AdminPolicy::view_panel)]
+impl {{ page }} {
+    fn components(form: Form<()>) -> Form<()> {
+        form
+    }
+}

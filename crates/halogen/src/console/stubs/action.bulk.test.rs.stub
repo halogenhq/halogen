@@ -1,0 +1,17 @@
+//! `{{ action }}` runs on the {{ plural }} selected in the table of `{{ resource }}`.
+
+{{ uses }}
+
+#[laravel::test]
+async fn {{ snake }}_runs_on_the_selected_records(app: Application) -> laravel::Result<()> {
+    let user = {{ user }}::factory().create().await?;
+    let {{ records }} = {{ model }}::factory().count(2).create().await?;
+
+    app.halogen()
+        .call_bulk_action::<{{ resource }}, {{ action }}>({{ records }}.iter().map(|{{ record }}| {{ record }}.id), {{ test_input }})
+        .acting_as(&user)
+        .from(&app.halogen().index_url::<{{ resource }}>())
+        .await
+        .assert_redirect_back();
+    Ok(())
+}

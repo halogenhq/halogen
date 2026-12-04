@@ -1,0 +1,19 @@
+use halogen::widgets::{Context, TableWidget, Widget};
+
+use crate::admin::resources::{{ resource }};
+use crate::models::User;
+
+/// The records of `{{ resource }}` in its own table, read-only, for the users it lets list them.
+pub struct {{ widget }};
+
+impl Widget for {{ widget }} {
+    type User = User;
+    type Filters = ();
+    type Content = TableWidget<{{ resource }}>;
+
+    const HEADING: Option<&'static str> = Some("{{ label }}");
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<TableWidget<{{ resource }}>> {
+        Ok(TableWidget::new())
+    }
+}

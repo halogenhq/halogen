@@ -3,9 +3,9 @@ use std::path::Path;
 use laravel::console::{Console, command};
 
 use super::edit;
-use super::make_exporter::{Target, named_at, report};
-use super::make_resource::Note;
+use super::make_exporter::{Target, named_at};
 use super::model::Kind;
+use super::project::{Flags, Note, report};
 use super::stub::{self, ImportedColumn, MANAGED};
 
 /// Let a model's resource import records from a CSV file, written through its form over a queue
@@ -13,20 +13,29 @@ use super::stub::{self, ImportedColumn, MANAGED};
 #[command("make:halogen-importer")]
 pub async fn make_importer(
     /// The model whose resource imports, such as `Post`.
-    model: String,
-    /// Replace the resource's `fn import` if it has one.
-    #[arg(short = 'F', long)]
-    force: bool,
+    #[arg(value_name = "MODEL")]
+    name: Option<String>,
+    #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    report(console, make(&base, &model, force))
+    let made = match flags.generate {
+        true => Err(
+            "An import writes each row through the resource's form, so its columns are the form's: \
+                     `make:halogen-importer` takes no --generate."
+                .to_owned(),
+        ),
+        false => flags
+            .model_required(name.as_deref())
+            .and_then(|model| make(&base, &model, &flags)),
+    };
+    report(console, made)
 }
 
 /// Adds `fn import` to `model`'s resource under the project at `base`, with a column for each of
 /// the model's columns that a field of the form writes: an import writes each row through the form.
-pub(crate) fn make(base: &Path, model: &str, force: bool) -> Result<Vec<Note>, String> {
-    let target = Target::read(base, model, "import", force)?;
+pub(crate) fn make(base: &Path, model: &str, flags: &Flags) -> Result<Vec<Note>, String> {
+    let target = Target::read(base, model, flags, "import")?;
     let name = &target.model.name;
     let form = edit::function_body(&target.source, "form").unwrap_or_default();
     let mut columns: Vec<(usize, ImportedColumn)> = target
@@ -98,7 +107,7 @@ mod tests {
     fn imports_the_columns_that_the_form_writes() {
         let project = Scratch::new("make-importer");
 
-        let notes = make(&project.0, "Post", false).unwrap();
+        let notes = make(&project.0, "Post", &Flags::with(false, false)).unwrap();
         assert_eq!(
             notes,
             [Note::Done(
@@ -130,11 +139,11 @@ mod tests {
         );
 
         assert!(
-            make(&project.0, "Post", false)
+            make(&project.0, "Post", &Flags::with(false, false))
                 .unwrap_err()
                 .contains("Pass --force to replace it.")
         );
-        make(&project.0, "Post", true).unwrap();
+        make(&project.0, "Post", &Flags::with(false, true)).unwrap();
         assert_eq!(
             project
                 .read("src/admin/resources/posts.rs")
@@ -152,7 +161,7 @@ mod tests {
             "impl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n}\n",
         );
         assert_eq!(
-            make(&project.0, "Post", false).unwrap_err(),
+            make(&project.0, "Post", &Flags::with(false, false)).unwrap_err(),
             "PostResource's form writes none of Post's columns, which an import writes each row through: add its \
              fields first."
         );

@@ -1,0 +1,12 @@
+{{ uses }}
+
+#[halogen::relation_manager({{ arguments }})]
+impl {{ manager }} {
+    fn form(form: Form<{{ model }}>) -> Form<{{ model }}> {
+        {{ form }}
+    }
+
+    fn table(table: Table<{{ model }}>) -> Table<{{ model }}> {
+        {{ table }}
+    }
+{{ actions }}}

@@ -15,7 +15,7 @@ A panel deploys with the application it is part of. Laravel for Rust's [deployme
 
 ## Before you deploy
 
-- **Write who may enter.** The `AdminPolicy::view_panel` that `halogen:install` writes lets users in only while `APP_ENV` is `local`, so a fresh install lets nobody into a production panel until you write your own rule (see [Installation](installation.md#who-may-enter-the-panel)). `halogen::any_user` is for development only.
+- **Write who may enter.** The `AdminPolicy::view_panel` that `halogen:install` writes lets users in only while `APP_ENV` is `local` or `testing`, so a fresh install lets nobody into a production panel until you write your own rule (see [Installation](installation.md#who-may-enter-the-panel)). `halogen::any_user` is for development only.
 - **Run the boot check in CI.** The panel checks its resources, pages and plugins when the application starts, and refuses to start with a list of every problem. The `panel_boots` test runs the same check in `cargo test`, so a mistake fails your CI rather than your deploy (see [Testing](testing.md#the-boot-check)).
 - **Serve the panel over HTTPS.** The browser encrypts the panel's history only in a secure context (see [Security](security.md#history-encryption)). Trust your load balancer, so that the URLs the panel signs and links to start with `https://`.
 
@@ -48,7 +48,7 @@ The panel reads the environment that your application already sets:
 |---|---|
 | `APP_KEY` | Encrypts the panel's cookies and the upload tokens, and signs the private files' URLs. Changing it logs users out and voids the uploads that no save has taken yet. |
 | `APP_URL` | Builds the links in the password reset and verification emails, and in queued exports' notifications. |
-| `APP_ENV`, `APP_DEBUG` | `production` and `false`. The installed access rule lets nobody in outside `local`. |
+| `APP_ENV`, `APP_DEBUG` | `production` and `false`. The installed access rule lets nobody in outside `local` and `testing`. |
 | A plugin's config section, such as `REDIRECTS_POST_PATH` | A panel whose plugin's section isn't set refuses to start. |
 
 ## Queue workers

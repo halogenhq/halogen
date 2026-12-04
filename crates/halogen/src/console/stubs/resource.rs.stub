@@ -1,0 +1,12 @@
+{{ uses }}
+
+#[halogen::resource({{ arguments }})]
+impl {{ resource }} {
+    fn form(form: Form<{{ model }}>) -> Form<{{ model }}> {
+        {{ form }}
+    }
+
+    fn table(table: Table<{{ model }}>) -> Table<{{ model }}> {
+        {{ table }}
+    }
+}

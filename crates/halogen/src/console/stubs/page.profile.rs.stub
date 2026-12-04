@@ -1,0 +1,65 @@
+use halogen::form::{Form, TextInput};
+use halogen::json::{Map, Value};
+use halogen::{ActionResult, Input};
+use laravel::time::Timestamp;
+use laravel::validation::{DatabaseRules, Rule, Rules};
+use serde::{Deserialize, Serialize};
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+/// What the profile edits of the logged-in user.
+#[derive(Input, Serialize, Deserialize)]
+pub struct Profile {
+    pub name: String,
+    pub email: String,
+    /// The current password, which a new email needs, and which the page never shows.
+    #[serde(default, skip_serializing)]
+    pub current_password: Option<String>,
+}
+
+/// The logged-in user's profile, which leads the user menu, with the form that changes their password
+/// below it. Add any other column of the user to `Profile`, the form and the update.
+#[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]
+impl {{ page }} {
+    fn components(form: Form<Profile>) -> Form<Profile> {
+        form.components((
+            TextInput::new(Profile::name).required().max_length(255),
+            TextInput::new(Profile::email).email().required().max_length(255),
+            TextInput::new(Profile::current_password)
+                .label("Current password")
+                .password()
+                .hint("Needed to change your email address."),
+        ))
+    }
+
+    fn mount(user: &User) -> laravel::Result<Profile> {
+        Ok(Profile {
+            name: user.name.clone(),
+            email: user.email.clone(),
+            current_password: None,
+        })
+    }
+
+    async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
+        let is_new_email = profile.email != user.email;
+        if is_new_email {
+            // Counts against the budget of guesses that the panel's password update shares.
+            halogen::check_current_password(user, &profile.current_password.unwrap_or_default()).await?;
+            let input = Map::from_iter([("email".to_owned(), Value::from(profile.email.as_str()))]);
+            Rules::new()
+                .field("email", [Rule::unique(User::email).ignore(user.id)])
+                .validate(&input)
+                .await?;
+        }
+
+        let mut user = user.clone();
+        let mut update = user.update().name(profile.name).email(profile.email);
+        // A new address is unverified until its owner opens the link that the panel sends it.
+        if is_new_email {
+            update = update.email_verified_at(None::<Timestamp>);
+        }
+        update.await?;
+        Ok(ActionResult::default())
+    }
+}
