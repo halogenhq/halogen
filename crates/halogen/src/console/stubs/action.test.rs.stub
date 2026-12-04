@@ -1,0 +1,19 @@
+//! `{{ action }}` runs on one {{ words }} from its row in the table of `{{ resource }}`.
+
+{{ uses }}
+
+#[laravel::test]
+async fn {{ snake }}_runs_on_a_record(app: Application) -> laravel::Result<()> {
+    let user = {{ user }}::factory().create().await?;
+    let {{ record }} = {{ model }}::factory().create().await?;
+
+    app.halogen()
+        .call_action::<{{ resource }}, {{ action }}>({{ record }}.id, {{ test_input }})
+        .acting_as(&user)
+        .from(&app.halogen().index_url::<{{ resource }}>())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Done.");
+    Ok(())
+}

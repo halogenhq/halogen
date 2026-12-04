@@ -1,0 +1,18 @@
+//! `{{ action }}` runs from the header of `{{ page }}`.
+
+{{ uses }}
+
+#[laravel::test]
+async fn {{ snake }}_runs_from_its_page(app: Application) -> laravel::Result<()> {
+    let user = {{ user }}::factory().create().await?;
+
+    app.halogen()
+        .call_page_action::<{{ page }}, {{ action }}>({{ test_input }})
+        .acting_as(&user)
+        .from(&app.halogen().page_url::<{{ page }}>())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Done.");
+    Ok(())
+}

@@ -1,0 +1,24 @@
+{{ uses }}
+
+{{ input }}/// Runs from the header of `{{ page }}`, for the users whom the page's policy lets in.
+#[derive(Action)]
+pub struct {{ action }};
+
+impl PageAction<{{ page }}> for {{ action }} {
+    type Input = {{ input_type }};
+
+    fn definition(definition: {{ definition }}) -> {{ definition }} {
+        definition{{ schema }}
+    }
+
+    async fn authorize(user: &{{ user }}) -> laravel::Result<Access> {
+        Ability::check({{ ability }}, Some(user), ()).await
+    }
+
+    async fn handle(_user: &{{ user }}, _input: {{ input_type }}) -> laravel::Result<ActionResult> {
+        Ok(ActionResult {
+            notification: Some(Notification::new("Done.").status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}

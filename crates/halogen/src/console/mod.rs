@@ -3,6 +3,7 @@
 
 mod edit;
 mod install;
+mod make_action;
 mod make_component;
 mod make_exporter;
 mod make_importer;

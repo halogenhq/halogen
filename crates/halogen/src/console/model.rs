@@ -1,12 +1,14 @@
 //! Reads the host's models from their source, so that a generator knows each column's exact Rust
 //! type without compiling the host or connecting to its database. The models are the `#[model]`
-//! structs of the crate's module tree, from `src/lib.rs` down through its `mod` declarations.
+//! structs of the crate's module tree, from `src/lib.rs` down through its `mod` declarations, which
+//! also leads to its resources and pages.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use syn::{Attribute, Fields, GenericArgument, Item, PathArguments, Type};
+use syn::punctuated::Punctuated;
+use syn::{Attribute, Expr, Fields, GenericArgument, Item, Meta, MetaNameValue, PathArguments, Token, Type};
 
 /// A `#[model]` struct as its source file declares it.
 #[derive(Debug)]
@@ -130,17 +132,30 @@ impl Field {
     }
 }
 
-/// A struct of the crate: the file that declares it, relative to the project, and the module that
-/// imports it, such as `crate::models` for a model that `src/models/mod.rs` re-exports.
+/// A struct of the crate, or a resource or page that its attribute declares: the file that declares
+/// it, relative to the project, and the module that imports it, such as `crate::models` for a model
+/// that `src/models/mod.rs` re-exports.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declared {
     pub file: String,
     pub module: String,
     /// Whether the struct is a `#[model]`.
     pub is_model: bool,
+    /// The paths that the `#[halogen::resource(..)]` or `#[halogen::page(..)]` of a resource or a page
+    /// names, by argument, such as `model` → `Post` and `policy` → `AdminPolicy::view_panel`.
+    pub arguments: BTreeMap<String, String>,
 }
 
-/// The structs of the crate under `base`, by name, found through its module tree.
+impl Declared {
+    /// The last segment of the path that the argument `name` names, such as `Post` for
+    /// `model = crate::models::Post`.
+    pub fn argument(&self, name: &str) -> Option<&str> {
+        let path = self.arguments.get(name)?;
+        Some(path.rsplit("::").next().unwrap_or(path))
+    }
+}
+
+/// The structs, resources and pages of the crate under `base`, by name, found through its module tree.
 #[derive(Debug, Default)]
 pub struct Crate {
     structs: BTreeMap<String, Declared>,
@@ -158,19 +173,20 @@ impl Crate {
         }
         let mut structs = BTreeMap::new();
         for module in &modules {
-            for (name, is_model) in &module.structs {
+            for (name, is_model, arguments) in &module.structs {
                 let path = exported_from(&modules, &module.path, name);
                 structs.entry(name.clone()).or_insert_with(|| Declared {
                     file: module.file.clone(),
                     module: path,
                     is_model: *is_model,
+                    arguments: arguments.clone(),
                 });
             }
         }
         Self { structs }
     }
 
-    /// Where the crate declares `struct name`.
+    /// Where the crate declares `struct name`, or the resource or page `name`.
     pub fn find(&self, name: &str) -> Option<&Declared> {
         self.structs.get(name)
     }
@@ -224,11 +240,12 @@ pub fn find(base: &Path, krate: &Crate, name: &str, path: Option<&Path>) -> Resu
 }
 
 /// A module of the crate: its path, such as `crate::models`, the file that holds it, its structs,
-/// with whether each is a `#[model]`, and what it re-exports.
+/// with whether each is a `#[model]`, its resources and pages, with their attribute's paths, and what
+/// it re-exports.
 struct Module {
     path: String,
     file: String,
-    structs: Vec<(String, bool)>,
+    structs: Vec<(String, bool, BTreeMap<String, String>)>,
     exports: Vec<syn::UseTree>,
 }
 
@@ -263,7 +280,16 @@ fn module_items(base: &Path, file: &Path, children: &Path, path: &str, items: &[
     };
     for item in items {
         match item {
-            Item::Struct(item) => module.structs.push((item.ident.to_string(), is_model(&item.attrs))),
+            Item::Struct(item) => {
+                module
+                    .structs
+                    .push((item.ident.to_string(), is_model(&item.attrs), BTreeMap::new()));
+            }
+            Item::Impl(item) => {
+                if let Some(declared) = declared_by_attribute(item) {
+                    module.structs.push(declared);
+                }
+            }
             Item::Use(item) if matches!(item.vis, syn::Visibility::Public(_)) => module.exports.push(item.tree.clone()),
             Item::Mod(item) => {
                 let child = format!("{path}::{}", item.ident);
@@ -377,6 +403,38 @@ fn is_model(attrs: &[Attribute]) -> bool {
             .last()
             .is_some_and(|segment| segment.ident == "model")
     })
+}
+
+/// The resource or page that `#[halogen::resource(..)]` or `#[halogen::page(..)]` declares on `item`,
+/// with the paths its arguments name.
+fn declared_by_attribute(item: &syn::ItemImpl) -> Option<(String, bool, BTreeMap<String, String>)> {
+    let attr = item.attrs.iter().find(|attr| {
+        attr.path()
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == "resource" || segment.ident == "page")
+    })?;
+    let Type::Path(ty) = &*item.self_ty else {
+        return None;
+    };
+    let name = ty.path.get_ident()?.to_string();
+    let arguments = attr
+        .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|meta| match meta {
+            Meta::NameValue(MetaNameValue {
+                path,
+                value: Expr::Path(value),
+                ..
+            }) => {
+                let segments: Vec<String> = value.path.segments.iter().map(|s| s.ident.to_string()).collect();
+                Some((path.get_ident()?.to_string(), segments.join("::")))
+            }
+            _ => None,
+        })
+        .collect();
+    Some((name, false, arguments))
 }
 
 /// `T` in `Option<T>`.
@@ -589,7 +647,7 @@ mod tests {
             &[
                 (
                     "src/lib.rs",
-                    "pub mod models;\npub mod policies;\n#[path = \"../domain/blog.rs\"]\npub mod blog;\n",
+                    "pub mod admin;\npub mod models;\npub mod policies;\n#[path = \"../domain/blog.rs\"]\npub mod blog;\n",
                 ),
                 (
                     "src/models/mod.rs",
@@ -606,6 +664,24 @@ mod tests {
                 ),
                 ("src/policies/mod.rs", "mod post;\n\npub use post::PostPolicy;\n"),
                 ("src/policies/post.rs", "pub struct PostPolicy;\n"),
+                ("src/admin/mod.rs", "pub mod pages;\npub mod resources;\n"),
+                (
+                    "src/admin/resources/mod.rs",
+                    "mod orders;\n\npub use orders::OrderResource;\n",
+                ),
+                (
+                    "src/admin/resources/orders.rs",
+                    "#[halogen::resource(model = Order, policy = crate::policies::OrderPolicy, navigation_sort = 2)]\n\
+                     impl OrderResource {}\n",
+                ),
+                (
+                    "src/admin/pages/mod.rs",
+                    "mod settings;\n\npub use settings::SettingsPage;\n",
+                ),
+                (
+                    "src/admin/pages/settings.rs",
+                    "#[halogen::page(policy = AdminPolicy::view_settings)]\nimpl SettingsPage {}\n",
+                ),
                 (
                     "domain/blog.rs",
                     "pub mod inline {\n    #[model]\n    pub struct Post { pub id: i64 }\n}\n",
@@ -627,6 +703,19 @@ mod tests {
             Some(("src/policies/post.rs", "crate::policies"))
         );
         assert_eq!(declared("Post"), Some(("src/../domain/blog.rs", "crate::blog::inline")));
+        let resource = krate.find("OrderResource").unwrap();
+        assert_eq!(resource.module, "crate::admin::resources");
+        assert_eq!(
+            (resource.argument("model"), resource.argument("policy")),
+            (Some("Order"), Some("OrderPolicy"))
+        );
+        assert!(!resource.arguments.contains_key("navigation_sort"));
+        let page = krate.find("SettingsPage").unwrap();
+        assert_eq!(page.module, "crate::admin::pages");
+        assert_eq!(
+            page.arguments.get("policy").map(String::as_str),
+            Some("AdminPolicy::view_settings")
+        );
 
         let user = find(&project.0, &krate, "User", None).unwrap();
         assert_eq!(

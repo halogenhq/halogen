@@ -9,7 +9,19 @@ use super::project::{Note, Project, report};
 pub(super) const DIRECTORY: &str = "stubs/halogen";
 
 /// Halogen's own templates, by name. A `{{ key }}` is a value that the generator fills in.
-const STUBS: [(&str, &str); 14] = [
+const STUBS: [(&str, &str); 20] = [
+    ("action.bulk.rs.stub", include_str!("stubs/action.bulk.rs.stub")),
+    (
+        "action.bulk.test.rs.stub",
+        include_str!("stubs/action.bulk.test.rs.stub"),
+    ),
+    ("action.page.rs.stub", include_str!("stubs/action.page.rs.stub")),
+    (
+        "action.page.test.rs.stub",
+        include_str!("stubs/action.page.test.rs.stub"),
+    ),
+    ("action.rs.stub", include_str!("stubs/action.rs.stub")),
+    ("action.test.rs.stub", include_str!("stubs/action.test.rs.stub")),
     (
         "component.column.tsx.stub",
         include_str!("stubs/component.column.tsx.stub"),
@@ -124,7 +136,7 @@ mod tests {
         assert_eq!(
             notes,
             [Note::Done(
-                "Copied 14 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+                "Copied 20 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
             )]
         );
         let copy = format!("{DIRECTORY}/page.rs.stub");

@@ -1,0 +1,24 @@
+{{ uses }}
+
+{{ input }}/// Runs on the {{ words }} of its row, for the users whom its policy lets edit it.
+#[derive(Action)]
+pub struct {{ action }};
+
+impl Action<{{ resource }}> for {{ action }} {
+    type Input = {{ input_type }};
+
+    fn definition(definition: {{ definition }}) -> {{ definition }} {
+        definition{{ schema }}
+    }
+
+    async fn authorize(user: &{{ user }}, {{ record }}: &{{ model }}) -> laravel::Result<Access> {
+        Ability::check({{ ability }}, Some(user), {{ record }}).await
+    }
+
+    async fn handle(_{{ record }}: &mut {{ model }}, _user: &{{ user }}, _input: {{ input_type }}) -> laravel::Result<ActionResult> {
+        Ok(ActionResult {
+            notification: Some(Notification::new("Done.").status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
