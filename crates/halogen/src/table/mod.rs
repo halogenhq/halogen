@@ -1038,7 +1038,10 @@ mod tests {
         let options = (0..=OPTIONS_LIMIT).map(|key| option(&key.to_string(), "Ann")).collect();
         table.fill_relationship_options(&mut schema, "user", options);
         let filter = &schema.filters[0].props;
-        assert_eq!(filter["options"].as_object().map(Map::len), Some(OPTIONS_LIMIT as usize));
+        assert_eq!(
+            filter["options"].as_object().map(Map::len),
+            Some(OPTIONS_LIMIT as usize)
+        );
         assert_eq!(filter["searchable"], json!(true));
     }
 
