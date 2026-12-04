@@ -558,6 +558,23 @@ pub enum RecordAbility {
     Delete,
 }
 
+/// The bound that `#[halogen::resource]` puts on a policy that lacks one of the methods a resource
+/// authorizes with, so that the missing method is one error that names them all. No type
+/// implements it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` lacks a method that `#[halogen::resource]` authorizes with",
+    label = "this policy needs `view_any`, `create`, `update` and `delete`",
+    note = "a resource's policy has `pub fn view_any(user: &User)`, `pub fn create(user: &User)`, \
+            `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and with \
+            `view = true`, `pub fn view(user: &User, record: &Post)`",
+    note = "each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `async`"
+)]
+pub trait ResourcePolicy: sealed::Sealed {}
+
+mod sealed {
+    pub trait Sealed {}
+}
+
 /// A page of one record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecordPage {

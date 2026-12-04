@@ -3010,11 +3010,33 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         .policy
         .as_ref()
         .expect("`Args::parse` requires a resource's policy");
-    let [view_any, create_ability, update_ability, delete_ability, view_ability] =
-        ["view_any", "create", "update", "delete", "view"].map(|method| {
-            let method = format_ident!("{method}", span = policy.span());
-            quote_spanned!(policy.span()=> #policy::#method)
-        });
+    // A method that the policy lacks resolves to its namesake in `PolicyFallback`, since the
+    // policy's own methods come first, and that one's bound fails with a message that names them
+    // all, rather than a list of unrelated traits that have a method of the name. The trait is in
+    // scope in these paths alone, so that it never stands in for another type's function.
+    // The checks share the policy's span too, so that the bound that a missing method fails is one
+    // error at the policy rather than another at each check.
+    let [view_any, create_ability, update_ability, delete_ability, view_ability] = [
+        ("view_any", false),
+        ("create", false),
+        ("update", true),
+        ("delete", true),
+        ("view", true),
+    ]
+    .map(|(method, takes_record)| {
+        let method = format_ident!("{method}", span = policy.span());
+        let check = if takes_record {
+            quote_spanned!(policy.span()=> check_record)
+        } else {
+            quote_spanned!(policy.span()=> check)
+        };
+        let record = takes_record.then(|| quote!(, record));
+        quote_spanned!(policy.span()=> #check({
+                    #[allow(unused_imports)]
+                    use policy_fallback::PolicyFallback as _;
+                    #policy::#method
+                }, user #record))
+    });
     // Without `view = true`, the View page falls back to `update`.
     let (view_ability, can_view) = if args.view {
         let can_view = quote!(
@@ -3059,6 +3081,48 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             }
         }
 
+        mod policy_fallback {
+            #[allow(dead_code)]
+            pub trait PolicyFallback<U, R> {
+                fn view_any(_: &U) -> bool
+                where
+                    Self: ::halogen::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn create(_: &U) -> bool
+                where
+                    Self: ::halogen::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn view(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn update(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn delete(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::ResourcePolicy,
+                {
+                    false
+                }
+            }
+        }
+
+        impl<U, R> policy_fallback::PolicyFallback<U, R> for #policy {}
+
         // The policy checks return a named type, so that a missing policy method is one error
         // rather than one more for each use of its result.
 
@@ -3088,9 +3152,9 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         ) -> ::laravel::Result<::laravel::auth::Access> {
             let _ = scope;
             match ability {
-                ::halogen::RecordAbility::View => check_record(#view_ability, user, record).await,
-                ::halogen::RecordAbility::Update => check_record(#update_ability, user, record).await,
-                ::halogen::RecordAbility::Delete => check_record(#delete_ability, user, record).await,
+                ::halogen::RecordAbility::View => #view_ability.await,
+                ::halogen::RecordAbility::Update => #update_ability.await,
+                ::halogen::RecordAbility::Delete => #delete_ability.await,
             }
         }
 
@@ -3233,14 +3297,14 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         },
         can_view_any: quote!({
             let _ = scope;
-            ::core::result::Result::Ok(check(#view_any, user).await?.allowed())
+            ::core::result::Result::Ok(#view_any.await?.allowed())
         }),
         can_create: quote!({
             let _ = scope;
-            ::core::result::Result::Ok(check(#create_ability, user).await?.allowed())
+            ::core::result::Result::Ok(#create_ability.await?.allowed())
         }),
-        authorize_view_any: quote!(check(#view_any, user).await?.authorize()?;),
-        authorize_create: quote!(check(#create_ability, user).await?.authorize()?;),
+        authorize_view_any: quote!(#view_any.await?.authorize()?;),
+        authorize_create: quote!(#create_ability.await?.authorize()?;),
         run_bulk_action: quote! {
             let bulk_action = self.toolbar_actions.find(action)?;
             bulk_action.throttle(user, &self.labels.slug).await?;

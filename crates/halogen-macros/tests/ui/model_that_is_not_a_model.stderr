@@ -101,6 +101,30 @@ help: the following other types implement trait `Model`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `support::Category`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
+error[E0277]: the trait bound `Draft: Model` is not satisfied
+  --> tests/ui/model_that_is_not_a_model.rs:11:45
+   |
+11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
+   |                                             ^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Model` is not implemented for `Draft`
+  --> tests/ui/model_that_is_not_a_model.rs:7:1
+   |
+ 7 | pub struct Draft {
+   | ^^^^^^^^^^^^^^^^
+help: the following other types implement trait `Model`
+  --> tests/ui/support/mod.rs
+   |
+   | #[model]
+   | ^^^^^^^^ `support::User`
+...
+   | #[model]
+   | ^^^^^^^^ `Post`
+...
+   | #[model(route_key = "slug")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `support::Category`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
 error[E0034]: multiple applicable items in scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1
    |
@@ -148,6 +172,7 @@ error[E0599]: no associated function or constant named `create` found for type `
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `_`
    |
    = help: items from traits can only be used if the trait is in scope
+   = help: trait `crate::_::policy_fallback::PolicyFallback` which provides `create` is implemented but not reachable
    = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: the following traits which provide `create` are implemented but not in scope; perhaps you want to import one of them
    |
