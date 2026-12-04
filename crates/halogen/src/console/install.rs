@@ -24,6 +24,13 @@ const NOTIFICATIONS_MIGRATION: &str = "_create_notifications_table.rs";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
+const SKILL: &str = ".agents/skills/halogen/SKILL.md";
+const DOCS_PATH: &str = ".agents/skills/halogen/scripts/docs-path.sh";
+
+/// The agent skill, whose samples compile as doctests of the demo app (`examples/demo/src/lib.rs`),
+/// and the script that finds the docs it reads.
+const SKILL_SOURCE: &str = include_str!("../../resources/agents/halogen/SKILL.md");
+const DOCS_PATH_SCRIPT: &str = include_str!("../../resources/agents/halogen/scripts/docs-path.sh");
 
 const PANEL_STUB: &str = "pub mod resources;
 
@@ -58,10 +65,14 @@ pub async fn install(
     /// Also write the model and the migration of the users' database notifications.
     #[arg(long)]
     notifications: bool,
+    /// Also write the `halogen` agent skill to `.agents/skills/halogen`, with the script that finds
+    /// the docs of the installed Halogen.
+    #[arg(long)]
+    agents: bool,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    match scaffold(&base, notifications) {
+    match scaffold(&base, Options { notifications, agents }) {
         Ok(notes) => {
             for note in notes {
                 match note {
@@ -79,9 +90,18 @@ pub async fn install(
     }
 }
 
-/// Scaffolds the panel under the project at `base`, and with `notifications`, the table of the users'
-/// database notifications. Leaves what exists as it is, so it can run again.
-pub(crate) fn scaffold(base: &Path, notifications: bool) -> Result<Vec<Note>, String> {
+/// What `halogen:install` writes besides the panel.
+#[derive(Default)]
+pub(crate) struct Options {
+    /// The table of the users' database notifications.
+    pub(crate) notifications: bool,
+    /// The agent skill.
+    pub(crate) agents: bool,
+}
+
+/// Scaffolds the panel under the project at `base`, with what `options` adds. Leaves what exists as
+/// it is, so it can run again.
+pub(crate) fn scaffold(base: &Path, options: Options) -> Result<Vec<Note>, String> {
     let project = Project { base };
     let mut notes = Vec::new();
 
@@ -96,8 +116,11 @@ pub(crate) fn scaffold(base: &Path, notifications: bool) -> Result<Vec<Note>, St
     project.declare_modules(&mut notes)?;
     project.register(&mut notes)?;
     project.user_command(user.as_deref(), &mut notes)?;
-    if notifications {
+    if options.notifications {
         project.notifications(user.as_deref(), &mut notes)?;
+    }
+    if options.agents {
+        project.agents(&mut notes)?;
     }
 
     if notes.is_empty() {
@@ -263,6 +286,38 @@ impl Project<'_> {
             ));
         }
         Ok(())
+    }
+
+    /// Writes the agent skill and its `docs-path.sh`. A file that differs from this Halogen's, which
+    /// the application may have edited, stays as it is.
+    fn agents(&self, notes: &mut Vec<Note>) -> Result<(), String> {
+        let skill = agent_skill();
+        let files = [
+            (
+                SKILL,
+                skill.as_str(),
+                "the skill that teaches coding agents Halogen and its translation from Filament",
+            ),
+            (
+                DOCS_PATH,
+                DOCS_PATH_SCRIPT,
+                "which prints the directory of the installed Halogen's docs",
+            ),
+        ];
+        for (file, contents, what) in files {
+            match self.read(file) {
+                Ok(existing) if existing == contents => {}
+                Ok(_) => notes.push(Note::Warn(format!(
+                    "Left {file} as it is, which differs from this Halogen's. Delete it and run `halogen:install \
+                     --agents` again to replace it."
+                ))),
+                Err(_) => {
+                    self.write(file, contents)?;
+                    notes.push(Note::Done(format!("Created {file}, {what}.")));
+                }
+            }
+        }
+        executable(&self.base.join(DOCS_PATH))
     }
 
     /// Writes `src/console/make_halogen_user.rs`, the application's own `make:halogen-user`, which
@@ -676,6 +731,42 @@ fn add_import(lines: &mut Vec<String>, import: &str) -> Option<()> {
     Some(())
 }
 
+/// The skill as an agent reads it.
+fn agent_skill() -> String {
+    without_hidden_lines(SKILL_SOURCE)
+}
+
+/// `markdown` without the hidden lines of its Rust samples, which compile them as doctests and which
+/// only `rustdoc` hides.
+fn without_hidden_lines(markdown: &str) -> String {
+    let mut sample = None;
+    let mut skill = String::new();
+    for line in markdown.lines() {
+        match (sample, line.strip_prefix("```")) {
+            (None, Some(info)) => sample = Some(info.split(',').next() == Some("rust")),
+            (Some(_), Some(_)) => sample = None,
+            (Some(true), None) if line.trim_start() == "#" || line.trim_start().starts_with("# ") => continue,
+            _ => {}
+        }
+        skill += line;
+        skill.push('\n');
+    }
+    skill
+}
+
+#[cfg(unix)]
+fn executable(script: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+
+    fs::set_permissions(script, fs::Permissions::from_mode(0o755))
+        .map_err(|error| format!("Can't make {} executable: {error}", script.display()))
+}
+
+#[cfg(not(unix))]
+fn executable(_script: &Path) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -776,7 +867,7 @@ pub struct User {
     fn scaffolds_the_panel_and_runs_again_without_changes() {
         let project = Scratch::new("fresh");
 
-        let notes = scaffold(&project.0, false).unwrap();
+        let notes = scaffold(&project.0, Options::default()).unwrap();
         let warnings: Vec<&Note> = notes.iter().filter(|note| !matches!(note, Note::Done(_))).collect();
         assert!(
             matches!(warnings[..], [Note::Warn(warning)] if warning.contains("Edit `view_panel` in src/policies/admin.rs")),
@@ -823,7 +914,7 @@ pub struct User {
         ));
 
         let installed = project.files();
-        let notes = scaffold(&project.0, false).unwrap();
+        let notes = scaffold(&project.0, Options::default()).unwrap();
         assert_eq!(project.files(), installed);
         assert_eq!(notes[0], Note::Done("Halogen is already installed.".to_owned()));
     }
@@ -844,7 +935,7 @@ pub struct User {
             "#[model]\npub struct User {\n    pub id: i64,\n}\n",
         );
 
-        let notes = scaffold(&project.0, false).unwrap();
+        let notes = scaffold(&project.0, Options::default()).unwrap();
         assert!(project.read(APP).contains(
             "        .with_providers(|p| {\n            p.add(admin::panel());\n            p.add(Other);\n"
         ));
@@ -871,7 +962,7 @@ pub struct User {
         project.write(LIB, "");
         project.write(PANEL, "// mine\n");
 
-        let notes = scaffold(&project.0, false).unwrap();
+        let notes = scaffold(&project.0, Options::default()).unwrap();
         assert_eq!(project.read(APP), "pub fn create() -> Application {\n    build()\n}\n");
         assert_eq!(project.read(LIB), "");
         assert_eq!(project.read(PANEL), "// mine\n");
@@ -911,7 +1002,7 @@ pub struct User {
             &USER_RS.replace("    pub created_at", "    pub role: Role,\n    pub created_at"),
         );
 
-        let notes = scaffold(&project.0, false).unwrap();
+        let notes = scaffold(&project.0, Options::default()).unwrap();
         assert!(!project.0.join(USER_COMMAND).exists());
         assert!(
             notes.iter().any(|note| matches!(
@@ -921,6 +1012,16 @@ pub struct User {
             "{notes:?}"
         );
     }
+
+    const NOTIFICATIONS: Options = Options {
+        notifications: true,
+        agents: false,
+    };
+
+    const AGENTS: Options = Options {
+        notifications: false,
+        agents: true,
+    };
 
     fn migrations(project: &Scratch) -> Vec<String> {
         let mut files: Vec<String> = fs::read_dir(project.0.join(MIGRATIONS))
@@ -936,7 +1037,7 @@ pub struct User {
         let project = Scratch::new("notifications");
         project.write(MODELS, "mod user;\n\npub use user::User;\n");
 
-        let notes = scaffold(&project.0, true).unwrap();
+        let notes = scaffold(&project.0, NOTIFICATIONS).unwrap();
         let model = project.read(NOTIFICATION_MODEL);
         assert!(model.contains("#[halogen::database_notification(user = User)]\npub struct DatabaseNotification {"));
         assert!(model.contains("    pub user_id: i64,\n"));
@@ -962,7 +1063,7 @@ pub struct User {
         );
 
         let installed = migrations(&project);
-        let notes = scaffold(&project.0, true).unwrap();
+        let notes = scaffold(&project.0, NOTIFICATIONS).unwrap();
         assert_eq!(migrations(&project), installed);
         assert_eq!(project.read(NOTIFICATION_MODEL), model);
         assert!(
@@ -993,5 +1094,84 @@ pub struct User {
         let error = UserKey::of(&user("UserId")).unwrap_err();
         assert!(error.contains("Can't tell the column of `User::id`"), "{error}");
         assert!(UserKey::of("pub struct Team {}").is_err());
+    }
+
+    #[test]
+    fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
+        let project = Scratch::new("agents");
+
+        let notes = scaffold(&project.0, AGENTS).unwrap();
+        let skill = project.read(SKILL);
+        assert!(skill.starts_with("---\nname: halogen\ndescription: "), "{skill}");
+        assert!(skill.contains("#[halogen::resource(\n"), "{skill}");
+        assert!(
+            !skill.contains("app::models::*") && !skill.contains("compiled_test!"),
+            "{skill}"
+        );
+        assert_eq!(project.read(DOCS_PATH), DOCS_PATH_SCRIPT);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(project.0.join(DOCS_PATH)).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o755);
+        }
+        for file in [SKILL, DOCS_PATH] {
+            assert!(
+                notes
+                    .iter()
+                    .any(|note| matches!(note, Note::Done(done) if done.starts_with(&format!("Created {file},")))),
+                "{notes:?}"
+            );
+        }
+
+        let notes = scaffold(&project.0, AGENTS).unwrap();
+        assert_eq!(notes[0], Note::Done("Halogen is already installed.".to_owned()));
+        assert_eq!(project.read(SKILL), skill);
+
+        let edited = format!("{skill}\n## Our conventions\n\nPosts are articles.\n");
+        project.write(SKILL, &edited);
+        let notes = scaffold(&project.0, AGENTS).unwrap();
+        assert_eq!(project.read(SKILL), edited);
+        assert!(
+            matches!(&notes[..], [Note::Warn(warning), _] if warning.starts_with(&format!("Left {SKILL} as it is"))),
+            "{notes:?}"
+        );
+    }
+
+    #[test]
+    fn the_installed_skill_leaves_out_the_hidden_lines_of_its_rust_samples() {
+        let markdown = "# Halogen\n\n```sh\n# a comment\nls\n```\n\n```rust\n# fn main() {}\n#\n#[derive(Debug)]\n\
+                        struct Post;\n    # let hidden = 1;\n```\n\n```rust,no_run\n# hidden\nshown();\n```\n";
+        assert_eq!(
+            without_hidden_lines(markdown),
+            "# Halogen\n\n```sh\n# a comment\nls\n```\n\n```rust\n#[derive(Debug)]\nstruct Post;\n```\n\n\
+             ```rust,no_run\nshown();\n```\n"
+        );
+    }
+
+    /// The installed `docs-path.sh` finds the docs of the halogen that a host depends on, here by path.
+    #[cfg(unix)]
+    #[test]
+    fn the_docs_path_script_finds_the_docs_of_the_resolved_halogen() {
+        let project = Scratch::new("docs-path");
+        let halogen = env!("CARGO_MANIFEST_DIR");
+        project.write(
+            "Cargo.toml",
+            &format!(
+                "[package]\nname = \"host\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[dependencies]\n\
+                 halogen = {{ path = {halogen:?} }}\n\n[workspace]\n"
+            ),
+        );
+        scaffold(&project.0, AGENTS).unwrap();
+
+        let output = std::process::Command::new(project.0.join(DOCS_PATH))
+            .current_dir(&project.0)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap().trim_end(),
+            Path::new(halogen).join("docs").display().to_string()
+        );
     }
 }

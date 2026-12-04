@@ -5,12 +5,15 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 You declare resources in Rust with fluent builders bound to your models' typed columns. The builders produce a versioned JSON schema, sent as Inertia props, and a prebuilt React bundle embedded in this crate renders it. Your application needs no Node and no frontend code for the panel.
 
 ```rust
+# use app::*;
 use halogen::form::{Form, TextInput, Toggle};
 use halogen::table::{IconColumn, Table, TextColumn};
+use halogen::Panel;
 
-use crate::models::{Post, PostPolicy};
+use crate::models::{Post, PostPolicy, User};
+use crate::policies::AdminPolicy;
 
-#[halogen::resource(model = Post, policy = PostPolicy)]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
@@ -26,25 +29,23 @@ impl PostResource {
         ))
     }
 }
+
+/// The panel, a service provider that `src/app.rs` adds with `providers.add(admin::panel())`.
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel).resource(PostResource::new())
+}
+# fn main() {}
 ```
 
-Mount it with a panel, registered as a service provider in `src/app.rs`:
+Halogen has typed fields, layouts and conditions, tables with search, sort, filters, tabs and pagination, typed actions, View pages, relation managers, imports and exports, a dashboard of widgets, schema and custom pages, notifications, auth pages, plugins and test helpers, all authorized by your policies.
 
-```rust
-Application::configure()
-    // ..
-    .with_providers(|providers| {
-        providers.add(Panel::new(AdminPolicy::view_panel).resource(PostResource::new()));
-    })
-```
+## Documentation
 
-Halogen has text, number, choice, toggle, date and hidden fields, sections and grids, fields that show, hide, require or disable themselves on the form's values, tables with search, sort, filters, pagination and bulk delete, a login page and test helpers, all authorized by your policies.
-
-The [README on GitHub](https://github.com/halogenhq/halogen#readme) walks through installation, the panel and its policy, your first resource, what Halogen can't do yet, and the versioning policy. [Getting started](https://github.com/halogenhq/halogen/blob/main/docs/getting-started.md) goes further, and [Testing](https://github.com/halogenhq/halogen/blob/main/docs/testing.md) shows how to test a panel.
+The documentation ships inside this crate, in its `docs/` directory, so the copy in your Cargo registry matches the version you compile against. Start with [Installation](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/installation.md), or read [the guide's index](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/README.md).
 
 ## Versioning
 
-Halogen will follow Semantic Versioning from its first release, and a 0.x minor release may break your code. It depends on `laravel-rust` with a caret requirement from 0.2.0, and its schema carries its own version, `v`, which changes only when the schema's shape breaks.
+Halogen will follow Semantic Versioning from its first release, and a 0.x minor release may break your code. It depends on `laravel-rust` with a caret requirement from 0.2.0, and its schema carries its own version, `v`, which changes only when the schema's shape breaks. The [version support policy](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/version-support.md) has the details.
 
 ## License
 

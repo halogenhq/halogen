@@ -4,7 +4,7 @@ The procedural macros of [Halogen](https://crates.io/crates/halogen), an admin p
 
 Don't depend on this crate directly. Add `halogen` and use the macros through it, as `#[halogen::resource]`. The generated code names `halogen`'s items, and this crate is released with `halogen` under the same version.
 
-`#[halogen::resource(model = Post, policy = PostPolicy)]` turns an `impl` block with `form` and `table` functions into a panel resource: the list, create, edit and delete endpoints, authorized by the policy, with typed writes through the model's own setters. The [Halogen README](https://github.com/halogenhq/halogen#readme) shows how to use it.
+`#[halogen::resource(model = Post, policy = PostPolicy)]` turns an `impl` block with `form` and `table` functions into a panel resource: the list, create, edit and delete endpoints, authorized by the policy, with typed writes through the model's own setters. The [resources guide](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/resources.md) shows how to use it.
 
 ## License
 

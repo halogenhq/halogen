@@ -1,6 +1,6 @@
 # Security policy
 
-Halogen has no release yet. The [version support policy](docs/version-support-policy.md) says which versions get security fixes once it does, and the [security guide](docs/security.md) says what the panel protects by default and what stays your application's job.
+Halogen has no release yet. The [version support policy](crates/halogen/docs/version-support.md) says which versions get security fixes once it does, and the [security guide](crates/halogen/docs/security.md) says what the panel protects by default and what stays your application's job.
 
 ## Reporting a vulnerability
 

@@ -21,7 +21,7 @@
 
 This page is an overview of what Halogen protects by default and what stays your application's job. Each feature's own documentation has more on it.
 
-Halogen's defaults are stricter than Filament's, and its typed builders let it enforce many of them when your code compiles or when the panel boots, rather than when a user hits them (D12). What you pass to the builders, such as a URL action's closure, a custom component's props or a color, is your application's configuration, which Halogen trusts: validate any part of it that a user controls before it reaches Halogen.
+Halogen's defaults are stricter than Filament's, and its typed builders let it enforce many of them when your code compiles or when the panel boots, rather than when a user hits them. What you pass to the builders, such as a URL action's closure, a custom component's props or a color, is your application's configuration, which Halogen trusts: validate any part of it that a user controls before it reaches Halogen.
 
 ## Authorization
 
@@ -86,7 +86,7 @@ The session and its guard are your application's, so logging in on the panel log
 
 ## Model attribute exposure
 
-Records reach the browser projected (D11): each page receives a struct that `#[halogen::resource]` generates with only the route key, the record title and the columns that its table or form shows. A column the resource doesn't declare has no field in the struct, so it can't reach a page, and a field that the built table or form doesn't show, such as one that `visible_to` denies the user, is left out at run time. Password fields are never sent, and the model's own `#[serde(skip)]` fields never reach the struct. The user that every page shares is a typed `PanelUser`, never the serialized model.
+Records reach the browser projected: each page receives a struct that `#[halogen::resource]` generates with only the route key, the record title and the columns that its table or form shows. A column the resource doesn't declare has no field in the struct, so it can't reach a page, and a field that the built table or form doesn't show, such as one that `visible_to` denies the user, is left out at run time. Password fields are never sent, and the model's own `#[serde(skip)]` fields never reach the struct. The user that every page shares is a typed `PanelUser`, never the serialized model.
 
 `without_projection` sends a resource's pages whole records, as the model serializes them. Keep secrets out of the model's JSON before you use it.
 
@@ -96,7 +96,7 @@ The browser keeps each Inertia page, with its props, in its history. The panel e
 
 ## Stale writes
 
-Each record that the edit and View pages show carries a version: the integer column that `version = Post::lock_version` names, or else `updated_at`, or else a hash of the edit page's record. A save sends it back, and the update locks the row and compares: when another save changed the record since, it writes nothing, and the edit page merges the record's current values into the form (D24). It protects users from overwriting each other's work, not the record from a client that leaves the version out, which isn't checked. `without_version_check` turns it off for a resource.
+Each record that the edit and View pages show carries a version: the integer column that `version = Post::lock_version` names, or else `updated_at`, or else a hash of the edit page's record. A save sends it back, and the update locks the row and compares: when another save changed the record since, it writes nothing, and the edit page merges the record's current values into the form. It protects users from overwriting each other's work, not the record from a client that leaves the version out, which isn't checked. `without_version_check` turns it off for a resource.
 
 ## CSRF and throttling
 
@@ -140,7 +140,7 @@ A file on a private disk is shown through a signed URL that lasts 30 minutes. Th
 
 ## Content Security Policy
 
-Every response of the panel carries a strict Content Security Policy, with a nonce that changes with each request (D30):
+Every response of the panel carries a strict Content Security Policy, with a nonce that changes with each request:
 
 ```text
 default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'unsafe-inline';
@@ -155,10 +155,18 @@ Scripts run only with the request's nonce, and the scripts that those load, thro
 Add the sources that your own content needs, such as the CDN of your users' avatars:
 
 ```rust
+# use app::*;
+use halogen::Panel;
 use halogen::csp::Directive;
 
-Panel::new(AdminPolicy::view_panel)
-    .content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))
+}
+# fn main() {}
 ```
 
 `add` panics on a source that holds whitespace, `;` or `,`, and on `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` or `*` in `script-src`. The panel's end-to-end tests fail on any violation that the browser reports.
@@ -169,4 +177,4 @@ The panel checks its resources and pages when the application boots, and fails i
 
 ## Reporting a vulnerability
 
-Report a vulnerability privately, as [`SECURITY.md`](../SECURITY.md) says.
+Report a vulnerability privately, as [`SECURITY.md`](https://github.com/halogenhq/halogen/blob/main/SECURITY.md) says.
