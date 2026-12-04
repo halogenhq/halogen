@@ -54,7 +54,7 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     L  P6 fields ‖ P28 choice inputs ‖ P29 layouts ‖ P48 table layouts ‖ P33 infolists
     M  P30 uploads ‖ P31 editors ‖ P17 import/export ‖ P11 widgets ‖ P25 filter UX
     N  P32 repeater and builder ‖ P49 table query power
-    O  P50 resource structure ‖ P34 pages and extensions ‖ P26 inline editing ‖ P37 soft deletes
+    O  P50 resource structure ‖ P34 pages and extensions ‖ P26 inline editing ‖ P37 soft deletes and undo
        ‖ P40 search and counts
     P  P38 T38.1, T38.3 realtime ‖ P39 durable work ‖ P12 global search ‖ P15 MFA
        ‖ P18 T18.4–T18.5 extension points ‖ P53 activity log
