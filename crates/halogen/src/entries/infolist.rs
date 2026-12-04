@@ -105,8 +105,8 @@ impl<M: 'static> Infolist<M> {
         }
     }
 
-    /// Adds components after the ones the infolist already has. Pass a tuple to mix component
-    /// types, or an array or `Vec` of one type.
+    /// Adds components after the ones the infolist already has. Pass a tuple of up to 32 to mix
+    /// component types, or an array or `Vec` of one type.
     ///
     /// # Panics
     ///

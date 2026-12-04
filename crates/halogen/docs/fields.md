@@ -630,7 +630,7 @@ impl SubscriberResource {
 
 ## Layouts
 
-A layout arranges the components it holds and writes nothing itself: its fields are validated and written as the form's, and a layout that a page or a condition hides hides its fields too. `form.components((..))`, and a layout's `schema((..))`, take a tuple of up to 16 components, or an array or `Vec` of one type; call it again to add more, as The Forge's long post form does.
+A layout arranges the components it holds and writes nothing itself: its fields are validated and written as the form's, and a layout that a page or a condition hides hides its fields too. `form.components((..))`, and a layout's `schema((..))`, take a tuple of up to 32 components, or an array or `Vec` of one type; call it again to add more, as The Forge's long post form does. Each component is checked on its own, so a field bound to another model's column is an error at that field.
 
 | Layout | Arranges |
 |---|---|

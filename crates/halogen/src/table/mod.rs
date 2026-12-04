@@ -246,8 +246,8 @@ impl<M: 'static> Table<M> {
         }
     }
 
-    /// Adds columns after the ones the table already has. Pass a tuple to mix column types, or an
-    /// array or `Vec` of one type.
+    /// Adds columns after the ones the table already has. Pass a tuple of up to 32 to mix column
+    /// types, or an array or `Vec` of one type.
     ///
     /// # Panics
     ///
@@ -268,8 +268,8 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Adds filters after the ones the table already has. Pass a tuple to mix filter types, or an
-    /// array or `Vec` of one type.
+    /// Adds filters after the ones the table already has. Pass a tuple of up to 32 to mix filter
+    /// types, or an array or `Vec` of one type.
     ///
     /// # Panics
     ///
@@ -371,8 +371,8 @@ impl<M: 'static> Table<M> {
     /// Adds model columns to the search, whether or not the table shows them, as in
     /// `searchable((Post::id, Post::slug))`. A text column matches the words it contains, as a
     /// searchable column does. Any other column matches a word that decodes as its type and equals
-    /// its value: `42` finds the post whose `id` is 42, and `abc` none. Pass a tuple to mix column
-    /// types, or an array or `Vec` of one type.
+    /// its value: `42` finds the post whose `id` is 42, and `abc` none. Pass a tuple of up to 32 to
+    /// mix column types, or an array or `Vec` of one type.
     pub fn searchable(mut self, columns: impl IntoSearchColumns<M>) -> Self {
         for name in columns.into_names() {
             if !self.searched_columns.contains(&name) {
@@ -712,7 +712,7 @@ impl<M: 'static> Default for Table<M> {
     }
 }
 
-/// Columns that [`Table::columns`] accepts: a tuple of columns, or an array or `Vec` of one
+/// Columns that [`Table::columns`] accepts: a tuple of up to 32 columns, or an array or `Vec` of one
 /// column type. Each shape has an implementation of its own, as
 /// [`IntoComponents`](crate::form::IntoComponents) does, so that a column of another model is an
 /// error at that column.
@@ -720,6 +720,7 @@ impl<M: 'static> Default for Table<M> {
     message = "`{Self}` isn't a list of table columns for this model",
     label = "expected a tuple, array or `Vec` of columns bound to this table's model",
     note = "write the columns as a tuple to mix types: `(TextColumn::new(Post::title), IconColumn::new(Post::published).boolean())`",
+    note = "a tuple holds up to 32 columns: call `.columns(..)` again with the rest",
     note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description"
 )]
 pub trait IntoColumns<M> {
@@ -727,24 +728,26 @@ pub trait IntoColumns<M> {
     fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>>;
 }
 
-/// Model columns that [`Table::searchable`] accepts: a tuple of columns, or an array or `Vec` of
-/// one column type.
+/// Model columns that [`Table::searchable`] accepts: a tuple of up to 32 columns, or an array or
+/// `Vec` of one column type.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of columns of this table's model",
     label = "expected a tuple, array or `Vec` of this table's model's columns",
-    note = "write the columns as a tuple to mix types: `searchable((Post::id, Post::slug))`"
+    note = "write the columns as a tuple to mix types: `searchable((Post::id, Post::slug))`",
+    note = "a tuple holds up to 32 columns: call `.searchable(..)` again with the rest"
 )]
 pub trait IntoSearchColumns<M> {
     /// The columns' names.
     fn into_names(self) -> Vec<&'static str>;
 }
 
-/// Filters that [`Table::filters`] accepts: a tuple of filters, or an array or `Vec` of one
+/// Filters that [`Table::filters`] accepts: a tuple of up to 32 filters, or an array or `Vec` of one
 /// filter type.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a list of table filters for this model",
     label = "expected a tuple, array or `Vec` of filters bound to this table's model",
-    note = "write the filters as a tuple to mix types: `(TernaryFilter::new(Post::published), SelectFilter::new(Post::status))`"
+    note = "write the filters as a tuple to mix types: `(TernaryFilter::new(Post::published), SelectFilter::new(Post::status))`",
+    note = "a tuple holds up to 32 filters: call `.filters(..)` again with the rest"
 )]
 pub trait IntoFilters<M> {
     /// The filters, boxed.

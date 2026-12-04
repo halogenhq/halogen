@@ -61,16 +61,16 @@ impl<M, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// The fields of the modal that collects the action's input before it runs, bound to the
-    /// input's typed keys, as in `TextInput::new(PublishInput::note)`. Pass a tuple to mix field
-    /// types. The input is validated by the fields' rules, as a create form's.
+    /// Adds fields to the modal that collects the action's input before it runs, bound to the
+    /// input's typed keys, as in `TextInput::new(PublishInput::note)`. Pass a tuple of up to 32 to
+    /// mix field types. The input is validated by the fields' rules, as a create form's.
     ///
     /// A relationship select, such as `Select::relationship(ChangeAuthorInput::user_id, User::name)`,
     /// chooses among the records that the resource's form offers on the column of the same name and
     /// title, so that the related resource's query scope and policy bound both alike. The panel
     /// fails to boot when the form has no such select.
     pub fn schema(mut self, components: impl IntoComponents<dyn FormComponent<I>>) -> Self {
-        self.form = Some(Form::new().components(components));
+        self.form = Some(self.form.take().unwrap_or_default().components(components));
         self
     }
 
