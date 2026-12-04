@@ -409,6 +409,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         many,
         ..
     } = bound_columns(model, form);
+    let relationship_keys: Vec<&Ident> = relationships.iter().map(|relationship| &relationship.key).collect();
     let BoundColumns {
         columns: table_columns,
         filters: relation_filters,
@@ -1185,6 +1186,24 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 "{}'s `rules` checks `{column}`, which the form has no field for, so the rule never \
                                  sees a value that the form writes: add the field, or remove the rule",
                                 ::core::stringify!(#resource),
+                            ));
+                        }
+                    }
+                    // A relationship select writes the related record's key, so its column is a
+                    // `#[belongs_to]` relation's foreign key.
+                    let foreign_keys: &[&str] = &[#(::laravel::model::Column::name(&ResourceModel::#relationship_keys)),*];
+                    for column in foreign_keys {
+                        let is_foreign_key = <ResourceModel as ::laravel::model::Model>::META
+                            .columns
+                            .iter()
+                            .any(|field| field.name == *column && !field.relations.is_empty());
+                        if !is_foreign_key {
+                            problems.push(::std::format!(
+                                "{}'s relationship select of `{column}` writes a related record's key in a column \
+                                 that no `#[belongs_to]` relation of {} holds its key in: choose the relation's \
+                                 foreign key, as in `Select::relationship(Post::user_id, User::name)`",
+                                ::core::stringify!(#resource),
+                                ::core::stringify!(#model_name),
                             ));
                         }
                     }

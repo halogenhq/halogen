@@ -49,8 +49,8 @@ pub use halogen_schema as schema;
 pub use halogen_schema::{Color, Icon, Status, ThemeMode, UserMenuPosition};
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
-    Boolean, DateTime, FilePath, HasQuery, HasRelation, HasUniqueRule, ModelColumn, Numeric, RichContent, Searchable,
-    Ternary, Text, TextInputValue, TextList, TextMap, Time,
+    Boolean, DateTime, FilePath, HasKey, HasQuery, HasRelation, HasUniqueRule, KeyOf, ModelColumn, Numeric,
+    RichContent, Searchable, Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};
