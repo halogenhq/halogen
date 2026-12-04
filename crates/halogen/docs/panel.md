@@ -4,6 +4,7 @@
 - [The Forge's panel](#the-forges-panel)
 - [Branding and theme](#branding-and-theme)
 - [Navigation](#navigation)
+- [Layout](#layout)
 - [Languages](#languages)
 - [Authentication pages](#authentication-pages)
 - [Requests and writes](#requests-and-writes)
@@ -137,9 +138,15 @@ The sidebar lists the dashboard, then each resource and page in the order the pa
 
 `navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort`, `open_url_in_new_tab()` and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `url_using(|user| ..)` gives its URL per user, or from a typed target, as The Forge's "New post" item links to `PostResource::url(ResourcePage::Create)`; an item without a URL fails the boot. `badge(|user| async ..)` gives it a badge. A resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema page's `navigation_badge` and an item's `badge` load after the page, and `Badge::tooltip` says what one counts.
 
-The sidebar is a navigation landmark whose links mark the current page. Its toggle in the header, or `Ctrl`/`⌘`+`B`, collapses it to a strip of icons, where each group with an icon becomes one menu of its items, a badge becomes a dot and `brand_logo_collapsed` replaces the logo; it stays collapsed on the user's next visits. `sidebar(Sidebar::new().fully_collapsible())` collapses it out of the page instead, `without_collapsing()` keeps it open, and `width(..)` and `collapsed_width(..)` set its widths. On a narrow screen, it opens over the page with a close button.
+The sidebar is a navigation landmark whose links mark the current page. Its toggle in the header, or `Ctrl`/`⌘`+`B`, collapses it to a strip of icons, where each group with an icon becomes one menu of its items, a badge becomes a dot and `brand_logo_collapsed` replaces the logo; it stays collapsed on the user's next visits. `sidebar(Sidebar::new().fully_collapsible())` collapses it out of the page instead, `without_collapsing()` keeps it open, and `width(..)` and `collapsed_width(..)` set its widths. Below its [breakpoint](#layout), it opens over the page with a close button.
 
 The user menu sits at the foot of the sidebar. `user_menu_items` adds a group of items to it, above its theme choice and logout, each call a group of its own. An item is a link, with an `icon`, a `color`, `open_url_in_new_tab()` and its own `visible`, or `MenuItem::action::<ClearMyDrafts>()`, a typed `UserMenuAction` that runs for the user at `{panel}/user-menu/actions/{name}`, after its confirmation or modal when it has one, as The Forge's writers clear their drafts (see [User menu actions](actions.md#user-menu-actions)). The profile's item takes its page's navigation label, and the theme choice and logout take their words from the [translations](#languages). `user_name` names the logged-in user in the menu, in place of the model's `name`, and `user_avatar` gives the URL of their image, in place of their initials. `user_menu_position(UserMenuPosition::Topbar)` moves the menu to the bar above the page, and `without_user_menu()` leaves it out.
+
+## Layout
+
+A page's content keeps to the middle of the window, at most 1280 px wide, while the bar above it spans the window. `max_content_width` takes a `halogen::Width`, the sizes that modals take too, from `Width::Small` (24rem) to `Width::SevenExtraLarge` (80rem, the default), or `Width::Full`, which lets the content fill the window. A resource sets its own width with `#[halogen::resource(max_content_width = Width::Full)]`, a schema page with the same argument of `#[halogen::page]`, and a [custom page](plugins.md#custom-pages) with `const MAX_CONTENT_WIDTH`: The Forge's posts and meetups, its widest lists, and its calendar, a month grid, take the window's whole width. `simple_page_max_content_width(Width::Medium)` widens the login, password reset and email verification pages, which are `Width::Small` by default.
+
+The layout holds at every width down to a phone, and a wide table scrolls sideways in its own box rather than widening the page. Below the `lg` breakpoint (1024 px), the sidebar opens over the page from its toggle, which gives a portrait tablet the whole width; `sidebar(Sidebar::new().breakpoint(Breakpoint::Md))`, with `halogen::table::Breakpoint`, moves that point, even for a sidebar `without_collapsing()`. The bar above the page sticks to the top as the page scrolls. A long heading wraps, with the page's header actions under it when they don't fit beside it, and the [breadcrumbs](#errors-and-breadcrumbs) truncate rather than wrap. Below `sm` (640 px), a link back to the first crumb that links somewhere, such as "Back to Posts", stands for the breadcrumbs, and a page header with three actions or more keeps the first as a button and folds the others into one menu.
 
 ## Languages
 
@@ -176,7 +183,7 @@ A page that fails, such as a record that doesn't exist (`404`) or an edit page t
 
 A failed save stays on its form with a toast rather than an error page. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog: a method that the route doesn't take (`405`), a body over the limit (`413`) or a timeout (`503`). `error_notification(StatusCode::PAYLOAD_TOO_LARGE, "Too large to save", "..")` words the toast of a status, as The Forge tells its writers how large an image may be; an error with a message of its own, such as a policy's denial, keeps its message. `without_error_notifications()` turns the toasts off: a failed save then renders the error page, an expired page the framework's `419`, and a refused request Inertia's dialog.
 
-Each page shows breadcrumbs above its heading, as a list whose last crumb is the current page. An edit page's record crumb leads to the record's View page when the user may view it, and a lone crumb that only repeats the heading is left out. `without_breadcrumbs()` leaves them all out.
+Each page shows breadcrumbs in the bar above it, as a list whose last crumb is the current page, and a phone shows a link back to the first of them instead (see [Layout](#layout)). An edit page's record crumb leads to the record's View page when the user may view it, and a lone crumb that only repeats the heading is left out. `without_breadcrumbs()` leaves them all out.
 
 ## The dashboard
 
@@ -402,7 +409,7 @@ The page is at `{panel}/{slug}`, `settings` here, with a sidebar item for the us
 - `header_actions` lists its [page actions](actions.md#page-actions).
 - `navigation_badge(user)`, optional and possibly `async`, returns the badge of its sidebar item.
 
-The macro takes `policy` (required), `user`, `slug` and `title`, derived from the type's name without `Page`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort` and `navigation = false`. `laravel make:halogen-page Settings` writes one.
+The macro takes `policy` (required), `user`, `slug` and `title`, derived from the type's name without `Page`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation = false` and `max_content_width` (see [Layout](#layout)). `laravel make:halogen-page Settings` writes one.
 
 A page that a form can't express, such as The Forge's calendar of the month's posts and meetups, is a [custom page](plugins.md#custom-pages) in React.
 
@@ -442,6 +449,7 @@ A notification sent inside a write's transaction is stored only when the write c
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon`, `touch_icon`, `theme_color`, `manifest` | [Branding](#branding-and-theme). |
 | `colors`, `theme_stylesheet`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme). |
 | `navigation_groups`, `navigation_item`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
+| `max_content_width`, `simple_page_max_content_width` | The [layout](#layout). |
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |
 | `without_login`, `login_rate_limit`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
 | `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |

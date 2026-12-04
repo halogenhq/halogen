@@ -1,4 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
 import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
@@ -7,6 +8,7 @@ import { RenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useRouteFocus } from '@/hooks/use-route-focus';
 import { useTranslator } from '@/lib/i18n';
+import { MAX_WIDTHS } from '@/lib/width';
 import type { LayoutProps } from '@/types';
 
 /** The id of the page's content, which the skip link leads to. Field ids are column names, so it is prefixed. */
@@ -14,14 +16,19 @@ const CONTENT_ID = 'halogen-content';
 
 /**
  * The persistent layout of the panel's pages: the sidebar stays mounted across visits. Each page passes its title,
- * breadcrumbs and header actions through its `layout` property. A skip link leads past the sidebar and the header to
- * the page's heading, where the focus also lands after a visit. The render hooks of the document and the content render
- * here, and those of the sidebar in `AppSidebar`.
+ * breadcrumbs, header actions and its own content width through its `layout` property. A skip link leads past the
+ * sidebar and the header to the page's heading, where the focus also lands after a visit. The render hooks of the
+ * document and the content render here, and those of the sidebar in `AppSidebar`.
+ *
+ * The content keeps to the middle, no wider than the page's width or the panel's (1280 px unless set, D45), while the
+ * top bar spans the window. Every flex column down to the content is `min-w-0`, so that a wide table scrolls in its own
+ * box rather than widening the page, and the heading wraps, with the header's actions under it when they don't fit.
  */
 export default function AppLayout({
     title,
     breadcrumbs = [],
     actions,
+    maxContentWidth,
     children,
 }: LayoutProps & { children: ReactNode }) {
     const { panel } = usePage().props;
@@ -34,6 +41,7 @@ export default function AppLayout({
         <SidebarProvider
             // As the user left it on their last visit, which its cookie tells the server.
             defaultOpen={!panel.sidebar?.isCollapsed}
+            breakpoint={panel.sidebar?.breakpoint ?? undefined}
             style={
                 {
                     ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
@@ -57,18 +65,27 @@ export default function AppLayout({
             <AppSidebar />
             <SidebarInset>
                 <AppSidebarHeader title={title} breadcrumbs={breadcrumbs.length ? breadcrumbs : [{ title }]} />
-                <div className="flex flex-1 flex-col gap-6 p-6">
+                <div
+                    className={cn(
+                        'mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 p-6',
+                        MAX_WIDTHS[maxContentWidth ?? panel.maxContentWidth ?? '7xl'],
+                    )}
+                >
                     <RenderHook hook="contentBefore" />
-                    <div className="flex items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
                         <h1
                             id={CONTENT_ID}
                             ref={heading}
                             tabIndex={-1}
-                            className="text-2xl font-semibold tracking-tight outline-none"
+                            className="min-w-0 text-2xl font-semibold tracking-tight wrap-break-word outline-none"
                         >
                             {title}
                         </h1>
-                        {actions}
+                        {actions && (
+                            <div data-slot="page-header-actions" className="min-w-0">
+                                {actions}
+                            </div>
+                        )}
                     </div>
                     {children}
                     <RenderHook hook="contentAfter" />

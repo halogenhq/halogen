@@ -4,11 +4,12 @@ import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/brand-logo';
 import { RenderHook } from '@/components/render-hook';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { MAX_WIDTHS } from '@/lib/width';
 import type { LayoutProps } from '@/types';
 
 /**
- * The persistent layout of the login pages, which pass their title and description through `layout`, with the render
- * hooks of the document.
+ * The persistent layout of the login pages, which pass their title and description through `layout`, as wide as the
+ * panel's `simplePageMaxContentWidth` (`sm` unless set), with the render hooks of the document.
  */
 export default function AuthLayout({ title, description, children }: LayoutProps & { children: ReactNode }) {
     const { panel } = usePage().props;
@@ -27,7 +28,7 @@ export default function AuthLayout({ title, description, children }: LayoutProps
                     {panel.brandName}
                 </div>
             )}
-            <Card className="w-full max-w-sm">
+            <Card className={`w-full ${MAX_WIDTHS[panel.simplePageMaxContentWidth ?? 'sm']}`}>
                 <CardHeader className="text-center">
                     <CardTitle className="text-xl">
                         <h1>{title}</h1>

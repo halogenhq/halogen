@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, DetachAction, DissociateAction,
-    EditAction, ModalWidth, UrlAction, ViewAction,
+    EditAction, UrlAction, ViewAction,
 };
 use halogen::entries::{EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::{
@@ -34,7 +34,7 @@ use halogen::table::{
 };
 use halogen::{
     ActionDefinition, ActionResult, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, RecordPage,
-    Status,
+    Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
@@ -274,7 +274,7 @@ action!(Publish, PublishInput, |definition| definition
 action!(HandOver, HandOverInput, |definition| definition
     .label("Hand over")
     .slide_over()
-    .modal_width(ModalWidth::Large)
+    .modal_width(Width::Large)
     .schema((TextInput::new(HandOverInput::reason).required(),)));
 action!(Unpublish, (), |definition| definition
     .label("Unpublish")

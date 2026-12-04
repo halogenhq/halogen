@@ -30,7 +30,7 @@ use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation};
 use crate::plugin::Versioned;
 use crate::resource::BoxFuture;
-use crate::schema::{self, Custom, Icon};
+use crate::schema::{self, Custom, Icon, Width};
 use crate::table::{Column, TableColumn, column};
 
 /// A form field whose control is a component of the host's asset module, such as a map that picks
@@ -319,6 +319,10 @@ pub trait CustomPage: Send + Sync + 'static {
     /// Whether the sidebar has an item for the page.
     const SHOULD_REGISTER_NAVIGATION: bool = true;
 
+    /// How wide the page's content is at most, or the panel's
+    /// [`max_content_width`](crate::Panel::max_content_width).
+    const MAX_CONTENT_WIDTH: Option<Width> = None;
+
     /// Whether `user` may open the page, usually through a policy method. A user it denies neither
     /// sees the page's item nor may open the page, which is a `403` with the denial's message.
     fn authorize(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
@@ -384,12 +388,16 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     }
 }
 
-/// A custom page, `GET {panel}/{slug}`, under the page's policy: its component with its title and
-/// the props that the page gives the user.
+/// A custom page, `GET {panel}/{slug}`, under the page's policy: its component with its title, its
+/// content's width and the props that the page gives the user.
 pub async fn show<P: CustomPage>(Authenticated(user): Authenticated<P::User>) -> laravel::Result<inertia::Page> {
     P::authorize(&user).await?.authorize()?;
     let props = P::props(&user).await?;
-    Ok(inertia::render(P::COMPONENT, props! { title => P::TITLE, props => props }).without_ssr())
+    Ok(inertia::render(
+        P::COMPONENT,
+        props! { title => P::TITLE, maxContentWidth => P::MAX_CONTENT_WIDTH, props => props },
+    )
+    .without_ssr())
 }
 
 /// The bare specifiers that a host's asset module imports, and the panel's own module of each in

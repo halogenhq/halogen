@@ -239,6 +239,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         database_transactions,
         version,
         without_version_check,
+        max_content_width: None,
     };
     Ok((
         args,

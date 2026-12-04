@@ -171,7 +171,7 @@ impl CustomPage for CalendarPage {
 # fn main() {}
 ```
 
-The page joins the sidebar's group of The Forge's `Desk::Newsroom`, a [navigation group](panel.md#navigation) typed as an enum. A user whom `authorize` denies doesn't see the page's sidebar item, and opening the page is a `403` with the denial's message. The component receives `props` beside the page's `title`, and the layout shows the `TITLE` as the heading. A visit to the page swaps only the content, so the sidebar stays mounted, as between Halogen's own pages. A component name in Halogen's own `Halogen/` namespace fails the boot.
+The page joins the sidebar's group of The Forge's `Desk::Newsroom`, a [navigation group](panel.md#navigation) typed as an enum. A user whom `authorize` denies doesn't see the page's sidebar item, and opening the page is a `403` with the denial's message. The component receives `props` beside the page's `title`, and the layout shows the `TITLE` as the heading, in content as wide as `MAX_CONTENT_WIDTH` sets, or else the panel's [content width](panel.md#layout); The Forge's calendar, a month grid, sets `Some(Width::Full)` to fill the window. A visit to the page swaps only the content, so the sidebar stays mounted, as between Halogen's own pages. A component name in Halogen's own `Halogen/` namespace fails the boot.
 
 ## Render hooks
 

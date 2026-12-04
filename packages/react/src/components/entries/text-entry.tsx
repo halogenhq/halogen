@@ -74,7 +74,7 @@ export function TextEntryContent({ component, value }: { component: TextEntry; v
     );
 
     return (
-        <div className="flex items-start gap-1.5 text-sm text-muted-foreground">
+        <div className="flex min-w-0 items-start gap-1.5 text-sm text-muted-foreground">
             {component.icon && <Icon name={component.icon} className="mt-0.5 size-4 shrink-0" aria-hidden />}
             {values}
         </div>

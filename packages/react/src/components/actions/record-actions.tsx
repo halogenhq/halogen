@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -18,6 +19,8 @@ type Props = {
     runner: ActionRunner;
     /** How an action's trigger shows when the action doesn't say. */
     view: ActionView;
+    /** Classes beside the row's own, such as `flex-wrap` in a page's header. */
+    className?: string;
 };
 
 /**
@@ -25,7 +28,7 @@ type Props = {
  * runs at once, spinning its trigger; one that asks for confirmation or has fields opens its modal first. The built-in
  * Edit and View are links to the record's pages, and the built-in Delete asks to confirm the record's deletion.
  */
-export function RecordActions({ items, states, resource, record, recordUrl, runner, view }: Props) {
+export function RecordActions({ items, states, resource, record, recordUrl, runner, view, className }: Props) {
     const t = useTranslator();
     // An action that shows its page in a modal opens the page's URL; any other runs at its endpoint.
     const url = (action: Action) =>
@@ -37,7 +40,7 @@ export function RecordActions({ items, states, resource, record, recordUrl, runn
         .find((action) => runner.running === url(action))?.name;
 
     return (
-        <div className="flex items-center justify-end gap-3">
+        <div className={cn('flex items-center justify-end gap-3', className)}>
             {items.map((item, index) =>
                 'group' in item ? (
                     <ActionGroupMenu

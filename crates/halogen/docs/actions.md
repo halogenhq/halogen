@@ -91,9 +91,8 @@ Handing a post to another writer chooses among the staff that the post form's au
 
 ```rust
 # use app::*;
-use halogen::action::ModalWidth;
 use halogen::form::Select;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status, Width};
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
@@ -121,7 +120,7 @@ impl Action<PostResource> for ChangeAuthor {
             .modal_description("The new author can edit, publish and delete it.")
             .modal_submit_action_label("Change author")
             .modal_icon(Icon::UserPen)
-            .modal_width(ModalWidth::Medium)
+            .modal_width(Width::Medium)
             .rate_limit(5)
     }
 
@@ -140,7 +139,7 @@ impl Action<PostResource> for ChangeAuthor {
 # fn main() {}
 ```
 
-`modal_heading`, which defaults to the action's label, `modal_description`, `modal_submit_action_label`, which defaults to "Confirm" or "Submit", `modal_icon` and `modal_width` shape the modal. `slide_over()` opens it as a panel that slides over from the side of the page, which leaves room for a long form, such as The Forge's `Repeater` of speakers.
+`modal_heading`, which defaults to the action's label, `modal_description`, `modal_submit_action_label`, which defaults to "Confirm" or "Submit", `modal_icon` and `modal_width` shape the modal. `modal_width` takes a `halogen::Width`, the sizes that the panel's [content width](panel.md#layout) takes too, from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`, and unless set, a confirmation or a slide-over is `Width::Medium` and a modal with fields `Width::TwoExtraLarge`. `slide_over()` opens it as a panel that slides over from the side of the page, which leaves room for a long form, such as The Forge's `Repeater` of speakers.
 
 ## How an action shows
 

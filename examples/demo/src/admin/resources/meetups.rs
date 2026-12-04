@@ -4,7 +4,7 @@ use halogen::form::{
     RichEditorTool, Select, TagsInput, TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{FilterValue, IconColumn, QueryFilter, SortDirection, Table, TextColumn};
-use halogen::{Color, HasOptions, Icon, Status};
+use halogen::{Color, HasOptions, Icon, Status, Width};
 use laravel::db::Builder;
 use laravel::time::Timestamp;
 use laravel::validation::Rule;
@@ -27,13 +27,15 @@ const LANGUAGES: [(&str, &str); 6] = [
 
 /// The magazine's talks, workshops and socials, at a venue or online. Moderators run their
 /// logistics; the agenda is the editors' programme, which `AgendaItemPolicy` guards slot by slot.
+/// Its list is one of the widest, so its pages take the window's whole width.
 #[halogen::resource(
     model = Meetup,
     policy = MeetupPolicy,
     navigation_icon = Icon::CalendarDays,
     navigation_group = Desk::Events,
     navigation_sort = 1,
-    record_title_attribute = Meetup::title
+    record_title_attribute = Meetup::title,
+    max_content_width = Width::Full
 )]
 impl MeetupResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {

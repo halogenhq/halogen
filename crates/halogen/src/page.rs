@@ -16,7 +16,7 @@ use crate::http::precognition::{HandlePrecognitiveRequests, Precognition};
 use crate::navigation::Badge;
 use crate::options::HasLabel;
 use crate::resource::BoxFuture;
-use crate::schema::{self, Icon, Version};
+use crate::schema::{self, Icon, Version, Width};
 
 /// A schema page: a page of the panel besides the resources', such as its settings, built from the
 /// same fields, entries and layouts as a resource's form, which needs no Node in the host.
@@ -92,6 +92,10 @@ pub trait Page: Send + Sync + 'static {
 
     /// Whether the page submits its form, to [`submit`](Self::submit).
     const HAS_SUBMIT: bool = false;
+
+    /// How wide the page's content is at most, as in `max_content_width = Width::Full` on
+    /// `#[halogen::page]`, or the panel's [`max_content_width`](crate::Panel::max_content_width).
+    const MAX_CONTENT_WIDTH: Option<Width> = None;
 
     /// Whether `user` may open the page, usually through a policy method. A user it denies neither
     /// sees the page's item nor may open or submit the page, which is a `403` with the denial's message.
@@ -237,6 +241,7 @@ impl<P: Page> Registered<P> {
             form: self.form.to_schema(),
             has_submit: P::HAS_SUBMIT,
             header_actions: self.actions.to_schema(),
+            max_content_width: P::MAX_CONTENT_WIDTH,
         }
     }
 

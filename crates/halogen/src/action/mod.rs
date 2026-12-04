@@ -110,7 +110,6 @@ use crate::form::{Form, Operation};
 use crate::http::PanelUser;
 pub use crate::relation_manager::{AssociateAction, AttachAction, CreateAction, DetachAction, DissociateAction};
 use crate::resource::{BoxFuture, ModelResource};
-pub use crate::schema::ModalWidth;
 use crate::{Notification, Panel, schema};
 
 /// The definition of the action `A` of the resource `R`.

@@ -35,6 +35,8 @@ pub struct Args {
     pub version: Option<Path>,
     /// Saves without checking that the record is still at the version the edit page showed.
     pub without_version_check: bool,
+    /// A `Width`, such as `Width::Full`, that bounds the content of the resource's pages.
+    pub max_content_width: Option<Expr>,
 }
 
 const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPolicy)]`";
@@ -42,7 +44,7 @@ const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPo
 impl Args {
     pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut model, mut policy, mut user, mut version) = (None, None, None, None);
-        let mut record_title_attribute: Option<Expr> = None;
+        let (mut record_title_attribute, mut max_content_width): (Option<Expr>, Option<Expr>) = (None, None);
         let (mut without_projection, mut without_version_check) = (false, false);
         let (mut navigation_icon, mut navigation_group, mut navigation_sort) = (None, None, None);
         let mut strings: [(&str, Option<LitStr>); 4] = [
@@ -107,6 +109,13 @@ impl Args {
             if meta.path.is_ident("version") {
                 return set(&mut version, &meta);
             }
+            if meta.path.is_ident("max_content_width") {
+                if max_content_width.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                max_content_width = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
             if meta.path.is_ident("record_title_attribute") {
                 if record_title_attribute.is_some() {
                     return Err(meta.error("duplicate argument"));
@@ -154,8 +163,8 @@ impl Args {
             Err(meta.error(
                 "unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, \
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
-                 `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version` or \
-                 `without_version_check`",
+                 `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
+                 `without_version_check` or `max_content_width`",
             ))
         });
         parser.parse2(tokens)?;
@@ -192,6 +201,7 @@ impl Args {
             database_transactions,
             version,
             without_version_check,
+            max_content_width,
         })
     }
 }

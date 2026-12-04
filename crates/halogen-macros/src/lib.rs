@@ -146,6 +146,8 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 ///   save increments. Without it, `updated_at` versions them, or for a model without one, a hash of
 ///   the edit page's record, which misses changes to the columns the form doesn't show.
 /// - `without_version_check`: saves without checking the record's version.
+/// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the content of the
+///   resource's pages, the panel's `Panel::max_content_width` unless given.
 ///
 /// The edit and View pages' record carries its version as `version`, and the edit form sends it
 /// back. The update locks the row, inside the write's transaction when the panel has one, and when
@@ -260,6 +262,8 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 /// - `navigation_icon`, an `Icon`, `navigation_group`, a value of the panel's type of groups such as
 ///   `Desk::Administration`, `navigation_sort`, and `navigation = false`, which leaves the page out of
 ///   the sidebar.
+/// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the page's content, the
+///   panel's `Panel::max_content_width` unless given.
 #[proc_macro_attribute]
 pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
     let item = proc_macro2::TokenStream::from(item);

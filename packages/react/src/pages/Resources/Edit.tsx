@@ -72,6 +72,7 @@ Edit.layout = (props: Props & SharedData): LayoutProps => {
     const list = `${panel.path}/${resource.slug}`;
     return {
         title: t('resources.pages.edit.title', { title: name }),
+        maxContentWidth: resource.maxContentWidth,
         breadcrumbs: [
             { title: resource.navigationLabel, href: list },
             { title: name, href: canView ? recordUrl(list, resource, record) : undefined },

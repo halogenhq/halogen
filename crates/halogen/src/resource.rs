@@ -987,6 +987,7 @@ mod tests {
             form: form.to_schema(),
             infolist: None,
             table: table.to_schema(),
+            max_content_width: None,
         }
     }
 

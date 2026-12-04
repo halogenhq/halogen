@@ -30,10 +30,10 @@ import { resourceCacheTag } from '@/lib/cache-tags';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator, type Translator } from '@/lib/i18n';
 import { failed } from '@/lib/writes';
-import type { Action, Component, ModalWidth } from '@/types';
+import type { Action, Component, Width } from '@/types';
 
 /** The classes of each modal width, which override the dialog's and the sheet's own from the `sm` breakpoint up. */
-const WIDTHS: Record<ModalWidth, string> = {
+const WIDTHS: Record<Width, string> = {
     sm: 'sm:max-w-sm!',
     md: 'sm:max-w-md!',
     lg: 'sm:max-w-lg!',
