@@ -166,7 +166,7 @@ impl SubscriberResource {
 
 `TextEntry::relationship(Post::user, User::name)` shows a column of the record that a relation relates, and `TextEntry::relationship(Post::tags, Tag::handle)` the column of each record that a relation of many relates, as a list that `limit_list` cuts. `RepeatableEntry::relationship(Venue::meetups)` repeats its `schema` of entries for each record that a relation of many relates: `columns(2)` lays out each item's entries in two columns, and `grid(2)` lays out the items themselves. An entry of more than 1,000 related records fails the View page with a `413` rather than showing some of them, unless `max_items_for_processing` raises the limit or `without_max_items_for_processing` lifts it.
 
-The View page loads each relation that its entries show with one query, through the model's relation as it is declared, not through the related model's resource: its `query` scope and policy don't narrow what the entries show. Show through a relation only what every user who may view the record may see. A venue's page lists its meetups:
+The View page loads each relation that its entries show with one query, through the related model's resource, as a relationship select or filter offers that resource's records: an entry shows only the related records of its `query` scope, and none to a user whom its policy doesn't allow to `view_any`, for whom the entry shows its placeholder. A relation whose related model has no resource in the panel shows all of its records. The Forge's moderators, who have no staff list, see a post's tags and comments on its View page but not its author. A venue's page lists its meetups:
 
 ```rust
 # use app::*;

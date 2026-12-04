@@ -278,7 +278,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-The scope bounds the relationships to the resource's model too. A relationship select or filter of another resource offers only the records in this scope, and a write that chooses any other is a field error. A relation manager's records keep to the scope of its related model's resource, and a widget counts within it through [`Context::scope`](panel.md#widgets). Code of your own, such as a custom page, reuses a `pub` scope as `PostResource::query(Post::query(), user)`.
+The scope bounds the relationships to the resource's model too. A relationship select or filter of another resource offers only the records in this scope, a write that chooses any other is a field error, and a relationship entry of another resource's View page shows only them. A relation manager's records keep to the scope of its related model's resource, and a widget counts within it through [`Context::scope`](panel.md#widgets). Code of your own, such as a custom page, reuses a `pub` scope as `PostResource::query(Post::query(), user)`.
 
 ## Rules that need the user
 

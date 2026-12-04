@@ -113,7 +113,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
         None => quote!(::core::option::Option::None),
     };
-    let load_entry_relations = load_entry_relations(&infolist_relations);
+    let load_entry_relations = load_entry_relations(user, &infolist_relations);
     // The list's export and import (P17), which a relation manager's table doesn't offer.
     let list_action = |name: &str, action: &str| match function(name) {
         Some(function) if manager.is_some() => Err(syn::Error::new_spanned(
@@ -2562,6 +2562,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::std::vec![#(#relationship_types,)* #(#link_types,)* #(#child_types,)*]
                 }
 
+                fn entry_relations(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
+                    entry_relations()
+                }
+
                 fn relationship_options<'a>(
                     &'a self,
                     user: &'a #user,
@@ -2751,13 +2755,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     key: &'a str,
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                 ) -> ::halogen::BoxFuture<'a, ::halogen::FormRecord> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         let mut model = find(user, key, scope).await?;
                         allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
                         if let ::core::option::Option::Some(infolist) = &self.infolist {
-                            load_entry_relations(&mut model, infolist, ::core::option::Option::None).await?;
+                            load_entry_relations(&mut model, infolist, ::core::option::Option::None, user, related).await?;
                         }
                         form_record(self, user, &model, ::halogen::form::Operation::View, true).await
                     })
@@ -2768,6 +2773,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     user: &'a #user,
                     key: &'a str,
                     section: &'a str,
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                 ) -> ::halogen::BoxFuture<'a, ::halogen::schema::EntryStates> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
@@ -2776,7 +2782,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let ::core::option::Option::Some(infolist) = &self.infolist else {
                             return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                         };
-                        load_entry_relations(&mut model, infolist, ::core::option::Option::Some(section)).await?;
+                        load_entry_relations(&mut model, infolist, ::core::option::Option::Some(section), user, related)
+                            .await?;
                         let Value::Object(attributes) = to_json(&model)? else {
                             return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                         };
@@ -3478,32 +3485,70 @@ fn entry_relation(entry: &EntryRelation) -> TokenStream {
 }
 
 /// `load_entry_relations`, which loads the relations that the infolist's relationship entries show
-/// into the record of the View page, one query each, when the page shows them.
-fn load_entry_relations(entries: &[EntryRelation]) -> TokenStream {
+/// into the record of the View page, one query each, when the page shows them, and `entry_relations`,
+/// which names them with their related models. A relation whose related model has a resource in the
+/// panel loads through it, as a relationship column or select does: only the records of its `query`
+/// scope, and none for a user whom its policy doesn't allow to `view_any`.
+fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
     let mut relations: Vec<&Ident> = Vec::new();
     for entry in entries {
         if !relations.contains(&&entry.relation) {
             relations.push(&entry.relation);
         }
     }
+    let name = |relation: &Ident| LitStr::new(&relation.unraw().to_string(), relation.span());
     let loads = relations.iter().map(|relation| {
+        let name = name(relation);
         quote_spanned!(relation.span()=>
             if infolist.shows_relation(ResourceModel::#relation, section) {
-                ::laravel::model::ModelList::load(::core::slice::from_mut(model), ResourceModel::#relation).await?;
+                let models = ::core::slice::from_mut(&mut *model);
+                match related.iter().find(|(relation, _)| *relation == #name) {
+                    ::core::option::Option::Some((_, resource)) => {
+                        if resource.can_view_any(user).await? {
+                            let scoped = ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
+                                resource.scope(user, ::halogen::relation_manager::ModelQuery::new(query)).downcast()
+                            });
+                            ::laravel::model::ModelList::load(models, scoped).await?;
+                        }
+                    }
+                    ::core::option::Option::None => {
+                        ::laravel::model::ModelList::load(models, ResourceModel::#relation).await?;
+                    }
+                }
             }
         )
     });
+    let types = relations.iter().map(|relation| {
+        let name = name(relation);
+        quote_spanned!(relation.span()=> (#name, related_model(ResourceModel::#relation)))
+    });
+    let related_model = (!relations.is_empty()).then(|| {
+        quote! {
+            fn related_model<R: ::laravel::model::Relation<ResourceModel>>(_: R) -> ::core::any::TypeId {
+                ::core::any::TypeId::of::<R::Related>()
+            }
+        }
+    });
     quote! {
         /// Loads into the record the relations that the infolist's relationship entries show with the
-        /// record, or with the lazy section whose key is `section`.
+        /// record, or with the lazy section whose key is `section`, through their related models'
+        /// resources in `related`.
         async fn load_entry_relations(
             model: &mut ResourceModel,
             infolist: &::halogen::entries::Infolist<ResourceModel>,
             section: ::core::option::Option<&str>,
+            user: &#user,
+            related: &[(&str, &dyn ::halogen::Resource<#user>)],
         ) -> ::laravel::Result<()> {
-            let _ = (&model, infolist, section);
+            let _ = (&model, infolist, section, user, related);
             #(#loads)*
             ::core::result::Result::Ok(())
+        }
+
+        /// The relations of the infolist's relationship entries, with their related models.
+        fn entry_relations() -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
+            #related_model
+            ::std::vec![#(#types),*]
         }
     }
 }

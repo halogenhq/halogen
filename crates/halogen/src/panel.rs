@@ -677,6 +677,19 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .collect()
     }
 
+    /// The resources of the related models of `resource`'s entry relations that the panel has, by
+    /// relation, whose query scopes and policies bound the related records that the View page shows.
+    pub(crate) fn entry_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
+        resource
+            .entry_relations()
+            .into_iter()
+            .filter_map(|(relation, model)| {
+                let related = self.resources.iter().find(|r| r.model() == model)?;
+                Some((relation, &**related))
+            })
+            .collect()
+    }
+
     /// The resource of the related model of `resource`'s relationship on `field`, when the panel
     /// has one whose policy allows `user` to `view_any`. None otherwise, and when `field` isn't a
     /// relationship of `resource`.

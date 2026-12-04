@@ -151,7 +151,7 @@ Every row names one place in the domain and why the feature belongs there, and l
 | Feature | Place | Why there | Docs |
 |---|---|---|---|
 | `Panel::new(AdminPolicy::view_panel)`, `email_verification()` | The panel | Staff enter once their email is verified; the seeded invitee waits on the prompt. | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
-| `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `favicon` | The panel | "The Forge" wordmark in both themes; the name titles pages and is the logo's text alternative. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
+| The brand name from `APP_NAME`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `favicon` | The panel, named in `.env` | "The Forge" wordmark in both themes; the name, which a deployment sets, titles pages and is the logo's text alternative. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
 | `brand_logo_collapsed` | The panel, `/logo-mark.svg` | The anvil alone, where the collapsed sidebar has no room for the wordmark. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
 | `colors` | The panel | The magazine's blue, at a checked 4.5:1 contrast. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
 | `touch_icon`, `manifest`, `theme_color` | The panel, `/apple-touch-icon.png` | Staff add the panel to their phones' home screens, where it opens as an app in the page's colors. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
@@ -202,7 +202,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 
 | Feature | Place | Why there | Docs |
 |---|---|---|---|
-| `model`, `policy`, `record_title_attribute`, `navigation_icon` | Every resource | | [Resources](../../crates/halogen/docs/resources.md#defining-a-resource) |
+| `model`, `policy`, `record_title_attribute` as a typed column, `navigation_icon` | Every resource | | [Resources](../../crates/halogen/docs/resources.md#defining-a-resource) |
 | `slug`, `model_label`, `plural_model_label`, `navigation_label` | Staff: `slug = "staff"`, "staff member", "staff", "Staff" | Users of the panel are the magazine's staff. | [Resources](../../crates/halogen/docs/resources.md#labels-urls-and-navigation) |
 | `navigation_group`, `navigation_sort` | Newsroom resources | Posts, then the moderation queue, then the taxonomy. | [Resources](../../crates/halogen/docs/resources.md#labels-urls-and-navigation) |
 | `navigation = false` | Tags, AgendaItems | Tags are curated from a post, agenda items written by the meetup form. | [Resources](../../crates/halogen/docs/resources.md#labels-urls-and-navigation) |
@@ -218,7 +218,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `before_save` | Posts | Authors can't change a published post. | [Resources](../../crates/halogen/docs/resources.md#hooks) |
 | `after_create`, `after_save` | Posts | The hook-derived slug must be unique; a save dispatches `ReindexPost`. | [Resources](../../crates/halogen/docs/resources.md#hooks) |
 | `#[filter]` with `QueryFilter` | Posts `mine`; Meetups `upcoming` | A writer's own posts; organisers plan ahead. | [Filters](../../crates/halogen/docs/filters.md#query-filters) |
-| `rules` | Posts | A new post's author is its creator. | [Resources](../../crates/halogen/docs/resources.md#rules-that-need-the-user) |
+| `rules`, `Rules::field` on a typed column, `Rule::one_of` with the column's values | Posts: `Post::user_id` among the creator's own id | A new post's author is its creator. | [Resources](../../crates/halogen/docs/resources.md#rules-that-need-the-user) |
 | `infolist`, `record_actions`, `toolbar_actions`, `relation_managers` | See the sections below | | [Resources](../../crates/halogen/docs/resources.md#defining-a-resource) |
 
 ### Form fields
@@ -251,7 +251,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `enum_options` | Post `stage`, Staff `role` | | [Fields](../../crates/halogen/docs/fields.md#choices) |
 | `boolean` | Meetup `paid` ("Entry") | | [Fields](../../crates/halogen/docs/fields.md#choices) |
 | `options_from` | Post `subcategory_id`, from `category_id` | A subcategory is a child of the chosen category. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
-| `Select::relationship`, `hidden_on(Operation::Edit)`, `default_for` | Post `user_id` ("Author") | The author is set once, and a new post starts with its writer as the author. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| `Select::relationship` on a foreign key typed by the related key, `hidden_on(Operation::Edit)`, `default_for` | Post `user_id` ("Author") | The author is set once, and a new post starts with its writer as the author. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
 | `modify_query`, `searchable_columns`, `option_label`, `editable_by` | Post `reviewer_id` | Verified staff only, found by name or email, shown with their email; editors choose. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
 | `preload`, `ignore_record` | Category `parent_id` | Few categories; none is its own parent. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
 | `preload`, `option_label` | Meetup `venue_id` | Few venues, named with their city. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
@@ -394,7 +394,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 
 | Feature | Place | Why there | Docs |
 |---|---|---|---|
-| `TextEntry::relationship` with `badge`, `prefix("#")`, `limit_list(5)`, `placeholder` | Post: author, tags by `handle` | | [Entries](../../crates/halogen/docs/entries.md#relationships-and-lists) |
+| `TextEntry::relationship` with `badge`, `prefix("#")`, `limit_list(5)`, `placeholder`, through the related resources' scopes and policies | Post: author, tags by `handle` | Moderators, who have no staff list, see the tags but not the author. | [Entries](../../crates/halogen/docs/entries.md#relationships-and-lists) |
 | `limit` | Post `seo_title`, `limit(60)` | What search engines show. | [Entries](../../crates/halogen/docs/entries.md#text-entries) |
 | `badge`, `labels`, `colors` | Post `stage`; Subscriber `status` | | [Entries](../../crates/halogen/docs/entries.md#text-entries) |
 | `url`, `open_url_in_new_tab`, `copyable` | Post `canonical_url` | | [Entries](../../crates/halogen/docs/entries.md#text-entries) |
