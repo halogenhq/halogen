@@ -100,7 +100,9 @@ Written columns keep the foreign-key form `Select::relationship(Post::user_id, U
 
 ### D22: Table state
 
-Shareable state lives in the URL: search, sort, filters, page and tab. Per-viewer conveniences live in `localStorage`: the column layout (visibility, order, pinning, sizing and density) and the last list query. There is no server-side persistence in v1, and named saved views are not in core (D34).
+Shareable state lives in the URL: search, sort, filters, page and tab. Per-viewer conveniences live in `localStorage`: the column layout (visibility, order, pinning, sizing and density) and the last list query. Named saved views live on the server (P49 T49.6): a view is a named table state, private to its owner or shared with the team, and applying one writes its query to the URL, so the URL stays the one source of shareable state.
+
+On 2026-12-04 the maintainer put saved views in core, free, both per-user named views and views shared with a team through the server (the v1 audit's TBL-64; React-Admin ships them free, `RA/docs/SavedQueriesList.md`). Until then this entry kept no server-side state in v1 and left named views to a paid plugin (D34).
 
 ### D24: Stale-write protection is on by default
 
@@ -181,7 +183,9 @@ Every phase listed in `docs/roadmap/README.md` gates publishing. On 2026-12-04 t
 
 ### D34: Open-core boundary
 
-Core ships complete contracts: write events (D25), `Resource<U>` and per-viewer table layout (D22). The paid plugins planned in `commercial.md` ship storage and UI on top of them: the audit timeline, named saved views and per-user layouts, and the AI assistant. An MCP gateway is not in v1, because it exposes real permissions to prompt-injected agents and needs its own token and scope design. Whether it ships in core or in the paid AI plugin is still open; the research recommends the plugin.
+Core ships complete contracts and the features users reach for daily, free: write events (D25), `Resource<U>`, per-viewer table layout and saved views, private or shared through the server (D22). The paid plugins planned in `commercial.md` build on core's contracts: the audit timeline and the AI assistant. An MCP gateway is not in v1, because it exposes real permissions to prompt-injected agents and needs its own token and scope design. Whether it ships in core or in the paid AI plugin is still open; the research recommends the plugin.
+
+On 2026-12-04 the maintainer moved named saved views and per-user layouts into core (D22, P49 T49.6); they had been planned as a paid plugin.
 
 ### D5: v0.1.0 date
 

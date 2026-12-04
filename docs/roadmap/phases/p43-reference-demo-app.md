@@ -376,6 +376,7 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P40 search and counts | Full-text search on posts; `Count::Capped` on subscribers. |
 | P41 operability | `halogen:doctor` on the demo's schema; snapshots per role (`posts.admin.json`, `posts.contributor.json`); smoke tests per resource. |
 | P42 SPA UX | Drafts on the post form, never the staff password; key bindings on `Publish` and `Approve`; the column manager on posts. |
+| P49 saved views | Comments: a moderator's private "My spam sweep"; Posts: "This week's tutorials", which an editor shares with the newsroom. |
 
 ### Test helpers
 
