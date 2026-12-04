@@ -14,6 +14,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("to_path").length(512).index();
             table.string("status").default("moved_permanently");
             table.timestamps();
+
+            // A post's old links, and the list's default sort.
+            table.index(["post_id"]);
+            table.index(["created_at"]);
         })
         .await
 }
