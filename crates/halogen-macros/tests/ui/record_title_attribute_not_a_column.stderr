@@ -1,0 +1,28 @@
+error: `record_title_attribute` takes a column of `Post`, such as `record_title_attribute = Post::title`
+ --> tests/ui/record_title_attribute_not_a_column.rs:8:94
+  |
+8 | #[halogen::resource(model = Post, policy = PostPolicy, user = User, record_title_attribute = "title")]
+  |                                                                                              ^^^^^^^
+
+error: `record_title_attribute` takes a column of `Post`, such as `record_title_attribute = Post::title`
+  --> tests/ui/record_title_attribute_not_a_column.rs:19:94
+   |
+19 | #[halogen::resource(model = Post, policy = PostPolicy, user = User, record_title_attribute = User::name)]
+   |                                                                                              ^^^^^^^^^^
+
+error[E0599]: no associated function or constant named `titel` found for struct `Post` in the current scope
+  --> tests/ui/record_title_attribute_not_a_column.rs:30:100
+   |
+30 | #[halogen::resource(model = Post, policy = PostPolicy, user = User, record_title_attribute = Post::titel)]
+   |                                                                                                    ^^^^^ associated function or constant not found in `Post`
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | pub struct Post {
+   | --------------- associated function or constant `titel` not found for this struct
+   |
+help: there is an associated constant `title` with a similar name
+   |
+30 - #[halogen::resource(model = Post, policy = PostPolicy, user = User, record_title_attribute = Post::titel)]
+30 + #[halogen::resource(model = Post, policy = PostPolicy, user = User, record_title_attribute = Post::title)]
+   |
