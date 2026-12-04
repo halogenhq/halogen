@@ -41,7 +41,7 @@ impl Default for Translator {
         };
         translator
             .add(FALLBACK, include_str!("../../resources/lang/en.json"))
-            .expect("Halogen's own messages are a catalog");
+            .expect("the `en` messages are a catalog");
         translator
     }
 }
@@ -49,7 +49,7 @@ impl Default for Translator {
 impl Translator {
     /// Adds `locale`'s messages, or replaces the messages of the keys they name.
     ///
-    /// # Panics
+    /// # Errors
     ///
     /// When `locale` isn't a language tag, when `json` isn't an object of strings, or when it names
     /// a key that Halogen has no message for, such as a misspelt one.
