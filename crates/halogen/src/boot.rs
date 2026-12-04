@@ -4,7 +4,8 @@
 //! that the panel's own routes take, empty labels, relationships whose related model has no
 //! resource, and what each resource's `new` found, such as a field it can't save or a cursor sort by
 //! a nullable column. A [`Plugin`](crate::Plugin)'s problems name the plugin, and so do those of its
-//! ID, its schema version and the components it renders that its asset modules don't list.
+//! ID, its schema version and the components it renders, in its custom fields, columns, entries,
+//! widgets, pages and render hooks, that its asset modules don't list.
 //! [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the same checks in a test.
 
 use std::fmt;
@@ -20,6 +21,7 @@ use crate::page::{Page, Registered};
 use crate::plugin::AssetModule;
 use crate::resource::Resource;
 use crate::schema::{self, ActionItem};
+use crate::widgets::WidgetConfiguration;
 
 /// The panel's own paths, which a resource's or a page's routes would collide with.
 const RESERVED_SLUGS: [&str; 8] = [
@@ -67,6 +69,8 @@ impl BootChecks {
         self.problems.extend_from_slice(resource.problems());
         let schema = resource.schema();
         self.custom_components(name, &schema);
+        self.custom_widgets(name, resource.header_widgets());
+        self.custom_widgets(name, resource.footer_widgets());
         self.unlabeled(name, &unlabeled(&schema), "Title");
         let unrelated = crate::action::unrelated_selects(&schema);
         if !unrelated.is_empty() {
@@ -119,9 +123,11 @@ impl BootChecks {
         }
     }
 
-    /// Notes the dashboard `D`: its filters' empty labels and what they need that a dashboard hasn't.
+    /// Notes the dashboard `D`: its custom widgets, its filters' empty labels and what they need that a
+    /// dashboard hasn't.
     pub(crate) fn dashboard<D: Dashboard>(&mut self, dashboard: &RegisteredDashboard<D>) {
         let name = short_name::<D>();
+        self.custom_widgets(name, dashboard.widgets());
         let mut unlabeled = Vec::new();
         for component in dashboard.schema().filters.iter().flat_map(|form| &form.components) {
             unlabeled_fields(&component.component, &component.props, "the filters", &mut unlabeled);
@@ -225,6 +231,21 @@ impl BootChecks {
             plugin
                 .renders
                 .extend(found.into_iter().map(|component| (name.to_owned(), component, false)));
+        }
+    }
+
+    /// Notes the components of the custom widgets of `widgets`, which `name` shows, when a plugin adds
+    /// it.
+    fn custom_widgets<U, F>(&mut self, name: &str, widgets: &[WidgetConfiguration<U, F>]) {
+        if let Some(plugin) = &mut self.plugin {
+            plugin.renders.extend(widgets.iter().filter_map(|widget| {
+                let component = widget.custom_component()?;
+                Some((
+                    format!("{name}'s widget `{}`", widget.name()),
+                    component.to_owned(),
+                    false,
+                ))
+            }));
         }
     }
 
