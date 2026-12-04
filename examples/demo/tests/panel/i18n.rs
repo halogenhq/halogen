@@ -1,12 +1,13 @@
 //! A Hanoi newsroom: the panel speaks the staff member's language, or else the browser's, with the
 //! demo's Vietnamese messages (`src/admin/mod.rs`, `resources/lang/halogen/vi.json`).
 
-use app::admin::resources::{CategoryResource, CommentResource, StaffResource};
+use app::admin::resources::{CategoryResource, CommentResource, StaffResource, SubscriberResource};
 use app::models::{Category, Comment, Role, User};
-use halogen::Status;
 use halogen::action::DeleteBulkAction;
 use halogen::testing::prelude::*;
+use halogen::{Notification, Status};
 use laravel::model::create;
+use laravel::notification;
 use laravel::testing::prelude::*;
 
 use crate::support::{draft, pending_comment, staff};
@@ -117,5 +118,28 @@ async fn a_guest_gets_the_browsers_language(app: Application) -> laravel::Result
         response.json()["errors"]["email"][0],
         "Thông tin đăng nhập không khớp với dữ liệu của chúng tôi."
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) -> laravel::Result<()> {
+    let moderator = create!(User::factory().moderator() { locale: "vi" }).await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .import::<SubscriberResource>("Email,First name\r\nlan@example.com,Lan\r\n", [])
+        .acting_as(&moderator)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("toast.title", "Đã bắt đầu nhập")
+        .flash(
+            "toast.body",
+            "Đang nhập 1 dòng. Bạn sẽ nhận được thông báo khi hoàn tất.",
+        );
+    // Vietnamese has no plural, so one row reads as any other count does.
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.title == "Đã nhập xong" && notification.body.as_deref() == Some("Đã nhập 1 dòng.")
+    });
     Ok(())
 }
