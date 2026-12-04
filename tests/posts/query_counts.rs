@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 
 use app::admin::resources::PostResource;
-use app::models::{Post, User};
+use app::models::{Post, Tag, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -90,6 +90,44 @@ async fn the_weekly_chart_counts_only_its_posts(app: Application) -> laravel::Re
         .await
         .has("widget:posts-per-week");
     log.assert_read(&["posts"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_tags_are_labelled_with_one_query(app: Application) -> laravel::Result<()> {
+    let (editor, post, _) = list(&app).await?;
+    let mut tags = Vec::new();
+    for (name, handle) in [("Rust", "rust"), ("Laravel", "laravel"), ("React", "react")] {
+        tags.push(
+            create!(Tag {
+                name: name,
+                handle: handle
+            })
+            .await?,
+        );
+    }
+    post.tags()
+        .attach(tags.iter().map(|tag| tag.id).collect::<Vec<_>>())
+        .await?;
+    let edit = app
+        .halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+
+    let log = Log::start();
+    edit.reload_only(&["optionLabels"])
+        .await
+        .has_count("optionLabels.tags", 3);
+    // The edit page reads the linked tags through the join table; their labels, one `in (..)` query.
+    let labels: Vec<String> = log
+        .take()
+        .into_iter()
+        .filter(|sql| names(sql, "tags") && !names(sql, "post_tag"))
+        .collect();
+    assert_eq!(labels.len(), 1, "{labels:#?}");
+    assert!(labels[0].contains(" in ("), "{labels:#?}");
     Ok(())
 }
 
