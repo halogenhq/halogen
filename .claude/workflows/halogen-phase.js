@@ -33,6 +33,7 @@ Follow AGENTS.md. In particular:
 - Verify external APIs from primary sources (.claude/references, the laravel-rust docs, registries), never from memory.
 - examples/demo is the reference app (AGENTS.md): put a feature where it belongs in the demo's domain, update the coverage map, and never add a resource, column or field that exists only to exercise it.
 - When the demo needs something Halogen (or laravel-rust) can't do yet, never fake it or work around it: leave that row unplaced and report it in gaps, with the place in the demo that needs it.
+- Standard over custom (AGENTS.md): use documented framework and library APIs and established tooling; no hand-rolled build plugins, generated maps, homegrown scripts or other custom machinery, even to save bytes. Optimize only through standard mechanisms.
 - When a change touches a user docs page or a skill (AGENTS.md, User docs and skills), rewrite that whole page as one coherent text for the current state. Never append or patch.
 - If packages/react changes, run npm ci when node_modules is missing, npm run build, and commit crates/halogen/dist.
 - Finish with \`git switch --detach\` so the branch is free for the next agent.${args && args.notes ? `\n- ${args.notes}` : ''}`
