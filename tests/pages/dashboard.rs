@@ -3,9 +3,6 @@
 //! new subscribers is cached, the pending comments poll, and the filters are validated before any
 //! widget reads them.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 use app::models::{Category, Comment, CommentStatus, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue};
 use halogen::testing::prelude::*;
 use halogen::widgets::{Interval, Stat, Trend};
@@ -16,7 +13,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan, civil};
 use serde_json::{Value, json};
 
-use crate::support::staff;
+use crate::support::{Queries, names, staff};
 
 const WIDGETS: [&str; 6] = [
     "audience-overview",
@@ -52,15 +49,8 @@ async fn reload(app: &Application, user: &User, query: &str, props: &str) -> Tes
 }
 
 /// Counts the queries that add up the writers' fees from now on.
-fn fee_queries() -> Arc<AtomicUsize> {
-    let counts = Arc::new(AtomicUsize::new(0));
-    let seen = Arc::clone(&counts);
-    laravel::db::listen(move |query| {
-        if query.sql.contains("\"fee\"") {
-            seen.fetch_add(1, Ordering::SeqCst);
-        }
-    });
-    counts
+fn fee_queries() -> Queries {
+    Queries::matching(|sql| names(sql, "fee"))
 }
 
 fn widget_names(page: &AssertableHalogenPage) -> Vec<String> {
@@ -146,7 +136,7 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
         .assert_halogen()
         .missing("widget:writer-fees")
         .missing("widget:new-subscribers");
-    assert_eq!(queries.load(Ordering::SeqCst), 0);
+    assert_eq!(queries.count(), 0);
 
     reload(&app, &admin, "", "widget:writer-fees")
         .await
@@ -155,7 +145,7 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
         .equals("widget:writer-fees.stats.0.value", 3_500_000)
         .equals("widget:writer-fees.stats.0.numeric.currency", "VND")
         .equals("widget:writer-fees.stats.1.value", 2_000_000);
-    assert!(queries.load(Ordering::SeqCst) > 0);
+    assert!(queries.count() > 0);
     Ok(())
 }
 
@@ -312,9 +302,8 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
     Ok(())
 }
 
-// CI runs this test on PostgreSQL, MySQL and SQLite, which bucket the same rows alike.
 #[laravel::test]
-async fn a_trend_buckets_rows_by_their_calendar_date_on_every_database(_app: Application) -> laravel::Result<()> {
+async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> laravel::Result<()> {
     for time in [
         "2026-11-29T08:00:00Z",
         "2026-11-30T23:59:59Z",
@@ -364,7 +353,7 @@ async fn a_trend_buckets_rows_by_their_calendar_date_on_every_database(_app: App
 }
 
 #[laravel::test]
-async fn a_stat_adds_up_a_column_on_every_database(_app: Application) -> laravel::Result<()> {
+async fn a_stat_adds_up_a_column(_app: Application) -> laravel::Result<()> {
     for (fee, reading_time) in [(Some(1_050_000), Some(4)), (Some(200_000), Some(7)), (None, None)] {
         create!(Post::factory() { fee: fee, reading_time: reading_time }).await?;
     }

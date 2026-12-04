@@ -21,6 +21,7 @@ use laravel::validation::{Rule, Rules};
 use serde_json::Value;
 
 use crate::admin::actions::{ChangeAuthor, Publish, PublishSelected, open_original};
+use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::TagsRelationManager;
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
@@ -34,7 +35,7 @@ use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, 
     view = true,
     version = Post::lock_version,
     navigation_icon = Icon::Newspaper,
-    navigation_group = "Newsroom",
+    navigation_group = Desk::Newsroom,
     navigation_sort = 1,
     record_title_attribute = "title"
 )]
@@ -518,7 +519,7 @@ impl PostResource {
     /// `notification` about `post`, with its title and a link to its edit page, where its writer and
     /// its reviewer work on it.
     pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result<Notification> {
-        let url = ResourcePage::Edit(&post.id).url::<User>("posts")?;
+        let url = Self::url(ResourcePage::Edit(&post.id))?;
         Ok(notification
             .body(post.title.clone())
             .status(Status::Info)

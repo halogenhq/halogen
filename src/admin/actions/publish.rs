@@ -55,7 +55,7 @@ impl Action<PostResource> for Publish {
                 .await?;
         }
         // The toast stays until the user closes it or follows its link.
-        let url = ResourcePage::View(&post.id).url::<User>("posts")?;
+        let url = PostResource::url(ResourcePage::View(&post.id))?;
         Ok(ActionResult {
             notification: Some(
                 Notification::new("Published.")

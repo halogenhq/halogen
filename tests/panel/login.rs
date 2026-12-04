@@ -3,8 +3,10 @@
 
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
+use halogen::events::LoginFailed;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
+use laravel::{event, task};
 
 use crate::support::staff;
 
@@ -58,6 +60,55 @@ async fn logins_are_throttled(app: Application) -> laravel::Result<()> {
         .json(json!({ "email": editor.email, "password": "password" }))
         .await
         .assert_status(429);
+    Ok(())
+}
+
+#[laravel::test]
+async fn one_address_that_tries_many_accounts_is_throttled_after_the_fifth(app: Application) -> laravel::Result<()> {
+    // The whole newsroom logs in from the office's one address: a success doesn't count.
+    for _ in 0..6 {
+        let member = staff(Role::Author).await?;
+        app.post("/admin/login")
+            .json(json!({ "email": member.email, "password": "password" }))
+            .await
+            .assert_redirect_to("/admin");
+    }
+
+    // A password tried on 30 accounts, a bcrypt each, stops after the fifth, whatever the account.
+    let editor = staff(Role::Editor).await?;
+    for attempt in 0..30 {
+        let response = app
+            .post("/admin/login")
+            .json(json!({ "email": format!("staff{attempt}@theforge.example"), "password": "password" }))
+            .await;
+        match attempt {
+            0..5 => response.assert_unprocessable(),
+            _ => response.assert_status(429),
+        };
+    }
+    app.post("/admin/login")
+        .json(json!({ "email": editor.email, "password": "password" }))
+        .await
+        .assert_status(429);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_spray_sent_at_once_checks_no_password_past_the_fifth(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
+    // Twelve accounts tried at once from one address: each attempt passes the address's bucket only
+    // once the failures before it count.
+    let attempts = (0..12).map(|attempt| {
+        app.post("/admin/login")
+            .json(json!({ "email": format!("staff{attempt}@theforge.example"), "password": "password" }))
+            .with_ip([10, 0, 4, 1])
+            .into_future()
+    });
+    let responses = task::map(attempts, 12, async |attempt| Ok::<_, laravel::Error>(attempt.await)).await?;
+    let checked = responses.iter().filter(|response| response.status() == 422).count();
+    let refused = responses.iter().filter(|response| response.status() == 429).count();
+    assert_eq!((checked, refused), (5, 7));
+    events.assert_dispatched_times::<LoginFailed>(5);
     Ok(())
 }
 

@@ -1,15 +1,17 @@
 //! The panel's shell (P23): the theme that the first page paints, the toast of an expired page, the
 //! user menu, the panel's middleware and its Content Security Policy.
 
-use app::admin::resources::CategoryResource;
-use app::models::{Category, Role, User};
+use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput};
+use app::admin::resources::{CategoryResource, PostResource};
+use app::models::{Category, Post, Role, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::model::create;
+use laravel::task;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
-use crate::support::staff;
+use crate::support::{draft, staff};
 
 /// The `class` of the page's `<html>` element.
 fn html_class(response: &TestResponse) -> String {
@@ -128,25 +130,32 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
         .acting_as(&admin)
         .await
         .assert_halogen()
-        .equals("panel.userMenuItems", json!([profile]))
+        .equals("panel.userMenu", json!({ "groups": [[profile]] }))
         .equals("panel.unsavedChangesAlerts", true)
         .equals("auth.user.name", "Linh Tran (Admin)")
         .equals("auth.user.avatarUrl", "/storage/avatars/linh-tran.png");
 
-    // Writers follow the house style.
-    app.get("/admin")
-        .acting_as(&author)
-        .await
-        .assert_halogen()
-        .equals(
-            "panel.userMenuItems",
-            json!([
-                profile,
-                { "label": "Style guide", "url": "https://theforge.example/style-guide", "icon": "book-open" },
-            ]),
-        )
-        .equals("auth.user.name", "An Pham (Author)")
-        .equals("auth.user.avatarUrl", serde_json::Value::Null);
+    // Writers follow the house style, and start their pitches over in a group of its own.
+    let page = app.get("/admin").acting_as(&author).await;
+    let page = page.assert_halogen();
+    page.equals(
+        "panel.userMenu.groups.0",
+        json!([
+            profile,
+            {
+                "label": "Style guide",
+                "url": "https://theforge.example/style-guide",
+                "shouldOpenUrlInNewTab": true,
+                "icon": "book-open",
+            },
+        ]),
+    )
+    .equals("panel.userMenu.groups.1.0.label", "Clear my drafts")
+    .equals("panel.userMenu.groups.1.0.color", "danger")
+    .equals("panel.userMenu.groups.1.0.action.name", "clear-my-drafts")
+    .equals("panel.userMenu.groups.1.0.action.requiresConfirmation", true)
+    .equals("auth.user.name", "An Pham (Author)")
+    .equals("auth.user.avatarUrl", serde_json::Value::Null);
     Ok(())
 }
 
@@ -211,5 +220,201 @@ async fn every_page_runs_only_the_scripts_that_carry_its_nonce(app: Application)
     let missing = app.get("/admin/missing").acting_as(&editor).await;
     missing.assert_not_found();
     script_nonce(&missing);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_members_error_page_keeps_the_shell_and_a_guests_offers_the_login(app: Application) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let author = staff(Role::Author).await?;
+    let post = draft(&author, "Not for viewers").await?;
+
+    // A viewer reads posts but edits none: the edit page is the policy's 403, which the panel's layout
+    // shows with the sidebar that the member's navigation fills.
+    let denied = app.halogen().edit::<PostResource>(post.id).acting_as(&viewer).await;
+    denied.assert_forbidden();
+    denied
+        .assert_halogen()
+        .component("Halogen/Error")
+        .equals("error.status", 403)
+        .has("panel.navigation.0.items")
+        .missing("panel.loginUrl");
+
+    // A record key that doesn't exist is the same page's 404.
+    let missing = app.halogen().edit::<PostResource>(424_242).acting_as(&viewer).await;
+    missing.assert_not_found();
+    missing
+        .assert_halogen()
+        .component("Halogen/Error")
+        .equals("error.status", 404)
+        .has("panel.navigation.0.items");
+
+    // A guest has no navigation, and their pages carry where to log in.
+    app.get("/admin/login")
+        .await
+        .assert_halogen()
+        .equals("panel.navigation", json!([]))
+        .has("panel.loginUrl");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_panel_words_the_toast_of_a_body_too_large(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    app.get("/admin")
+        .acting_as(&author)
+        .await
+        .assert_halogen()
+        .equals(
+            "panel.errorNotifications.413",
+            json!({
+                "title": "Too large to save",
+                "body": "Images must be under 16 MB: export a smaller one and try again.",
+            }),
+        )
+        .missing("panel.withoutErrorNotifications")
+        .missing("panel.withoutBreadcrumbs");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let colleague = staff(Role::Author).await?;
+    let mine = [draft(&author, "Pitch one").await?, draft(&author, "Pitch two").await?];
+    let published = create!(Post::factory().published() { user: &author, title: "Out" }).await?;
+    let theirs = draft(&colleague, "Their pitch").await?;
+
+    let cleared = app
+        .post("/admin/user-menu/actions/clear-my-drafts")
+        .json(json!({}))
+        .acting_as(&author)
+        .submitted_from("/admin")
+        .await;
+    cleared.assert_redirect_to("/admin");
+    app.get("/admin")
+        .acting_as(&author)
+        .with_cookies_from(&cleared)
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Deleted 2 drafts.");
+    for draft in &mine {
+        app.assert_database_missing("posts", json!({ "id": draft.id })).await;
+    }
+    app.assert_database_has("posts", json!({ "id": published.id })).await;
+    app.assert_database_has("posts", json!({ "id": theirs.id })).await;
+
+    // An editor keeps no drafts of their own here, so the menu doesn't offer it, and a run is denied.
+    let editor = staff(Role::Editor).await?;
+    app.get("/admin")
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .missing("panel.userMenu.groups.1");
+    app.post("/admin/user-menu/actions/clear-my-drafts")
+        .json(json!({}))
+        .acting_as(&editor)
+        .submitted_from("/admin")
+        .await
+        .assert_forbidden();
+    app.post("/admin/user-menu/actions/nope")
+        .json(json!({}))
+        .acting_as(&author)
+        .submitted_from("/admin")
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_an_editor_publishes_or_hands_over_meanwhile_is_never_cleared(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let colleague = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let [publishing, handing_over] = [draft(&author, "Pitch one").await?, draft(&author, "Pitch two").await?];
+
+    let (cleared, published, handed_over) = task::join!(
+        app.post("/admin/user-menu/actions/clear-my-drafts")
+            .json(json!({}))
+            .acting_as(&author)
+            .submitted_from("/admin")
+            .into_future(),
+        app.halogen()
+            .call_action::<PostResource, Publish>(publishing.id, PublishInput { published_at: None })
+            .acting_as(&editor)
+            .into_future(),
+        app.halogen()
+            .call_action::<PostResource, ChangeAuthor>(handing_over.id, ChangeAuthorInput { user_id: colleague.id })
+            .acting_as(&editor)
+            .into_future(),
+    );
+    cleared.assert_redirect_to("/admin");
+    // In whichever order the writes land, the clear deletes a post only while it is still the
+    // author's draft: the editor's action then finds no post, or else the post stays with its change.
+    match Post::find(publishing.id).await? {
+        Some(post) => assert!(post.published, "the published post stays published"),
+        None => {
+            published.assert_not_found();
+        }
+    };
+    match Post::find(handing_over.id).await? {
+        Some(post) => assert_eq!(post.user_id, colleague.id, "the handed-over post stays the colleague's"),
+        None => {
+            handed_over.assert_not_found();
+        }
+    };
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_panel_carries_its_icons_theme_color_and_manifest(app: Application) -> laravel::Result<()> {
+    let html = app.get("/admin/login").cookie("appearance", "dark").await.text();
+    assert!(
+        html.contains(r#"<link rel="apple-touch-icon" href="/apple-touch-icon.png">"#),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"<link rel="manifest" href="/admin/manifest.webmanifest">"#),
+        "{html}"
+    );
+    assert!(
+        html.contains(r##"<meta name="theme-color" content="#0a0a0a" data-light="#ffffff" data-dark="#0a0a0a">"##),
+        "the dark page's chrome is dark: {html}"
+    );
+    assert!(
+        html.contains(r#"data-appearance="dark""#),
+        "the bundle starts from the choice: {html}"
+    );
+
+    // The browser fetches the manifest without cookies.
+    let manifest = app.get("/admin/manifest.webmanifest").await;
+    manifest
+        .assert_ok()
+        .assert_header("content-type", "application/manifest+json");
+    assert_eq!(
+        manifest.json(),
+        json!({
+            "name": "The Forge",
+            "short_name": "The Forge",
+            "start_url": "/admin",
+            "scope": "/admin/",
+            "display": "standalone",
+            "icons": [{ "src": "/apple-touch-icon.png", "sizes": "180x180" }],
+            "theme_color": "#ffffff",
+        })
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_system_theme_follows_the_scheme_the_bundle_found_without_a_hint(app: Application) -> laravel::Result<()> {
+    // Firefox and Safari send no client hint: the bundle keeps the system's scheme for the next page.
+    let page = app
+        .get("/admin/login")
+        .cookie("appearance", "system")
+        .cookie("prefers_color_scheme", "dark")
+        .await;
+    assert_eq!(html_class(&page), "h-full dark");
+    assert_eq!(html_class(&app.get("/admin/login").await), "h-full");
     Ok(())
 }

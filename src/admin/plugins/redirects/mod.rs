@@ -10,6 +10,7 @@ mod resource;
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::{AssetModule, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook};
 use laravel::config::Section;
+use laravel::embed::Embedded;
 use laravel::event::{Event, listener};
 use laravel::model::{create, update};
 use laravel::str::Str;
@@ -17,6 +18,7 @@ use serde::Serialize;
 
 pub use self::page::{CheckLink, CheckLinkInput, CheckLinkPage};
 pub use self::resource::RedirectResource;
+use crate::admin::navigation::Desk;
 use crate::models::{Redirect, RedirectPolicy, RedirectStatus, User};
 
 /// The plugin's settings, which the deploy sets.
@@ -25,7 +27,15 @@ pub struct RedirectsConfig {
     /// Where the website serves a post, before its slug.
     #[env("REDIRECTS_POST_PATH", default = "/posts/")]
     pub post_path: String,
+    /// The website's Search Console property, whose crawl errors list the links that readers no longer
+    /// reach.
+    #[env("REDIRECTS_SEARCH_CONSOLE_PROPERTY", default = "https://theforge.example/")]
+    pub search_console_property: String,
 }
+
+/// The plugin's bundle, which it ships inside its code as a plugin crate does, so that the host needs
+/// no copy of it in `public`.
+const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/redirects/dist");
 
 /// Keeps the old links of renamed posts, with the `Redirect` resource, the Check a link page and a
 /// link to Search Console, where editors find the links that readers no longer reach.
@@ -37,14 +47,20 @@ impl Plugin<User> for Redirects {
     type Config = RedirectsConfig;
 
     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
+        let property = config.search_console_property.clone();
         panel
             .resource(RedirectResource::new())
             .page::<CheckLinkPage>()
             .navigation_item(
                 NavigationItem::new("Search Console")
-                    .url("https://search.google.com/search-console")
+                    .url_using(move |_| {
+                        Ok(format!(
+                            "https://search.google.com/search-console/index?resource_id={property}"
+                        ))
+                    })
+                    .open_url_in_new_tab()
                     .icon(Icon::SearchCheck)
-                    .group("Administration")
+                    .group(Desk::Administration)
                     .visible(RedirectPolicy::create),
             )
             .render_hook::<RedirectsNotice>(
@@ -53,7 +69,9 @@ impl Plugin<User> for Redirects {
                     post_path: config.post_path.clone(),
                 },
             )
-            .asset_module(AssetModule::new("/build/redirects.js").components([RedirectsNotice::COMPONENT]))
+            .asset_module(
+                AssetModule::embedded("redirects", BUNDLE, "redirects.js").components([RedirectsNotice::COMPONENT]),
+            )
     }
 }
 

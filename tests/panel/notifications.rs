@@ -2,13 +2,12 @@
 //! that mark, remove and clear their notifications. Who gets which notification is tested where the
 //! notification is sent.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 use app::models::{DatabaseNotification, User};
 use halogen::Notification;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
+
+use crate::support::{Queries, names};
 
 async fn notify(user: &User, title: &str) -> laravel::Result<()> {
     Notification::new(title).send_to_database(user).await
@@ -103,15 +102,8 @@ async fn the_drawer_pages_by_cursor(app: Application) -> laravel::Result<()> {
 }
 
 /// Counts the queries on the notifications from now on.
-fn notification_queries() -> Arc<AtomicUsize> {
-    let counts = Arc::new(AtomicUsize::new(0));
-    let seen = Arc::clone(&counts);
-    laravel::db::listen(move |query| {
-        if query.sql.contains("\"notifications\"") {
-            seen.fetch_add(1, Ordering::SeqCst);
-        }
-    });
-    counts
+fn notification_queries() -> Queries {
+    Queries::matching(|sql| names(sql, "notifications"))
 }
 
 #[laravel::test]
@@ -146,7 +138,7 @@ async fn an_unverified_staff_member_gets_no_notifications(app: Application) -> l
         .assert_halogen()
         .equals("panel.navigation", json!([]))
         .missing("unreadDatabaseNotificationsCount");
-    assert_eq!(queries.load(Ordering::SeqCst), 0);
+    assert_eq!(queries.count(), 0);
     Ok(())
 }
 

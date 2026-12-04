@@ -6,6 +6,7 @@ use halogen::table::{DateFilter, SelectFilter, SortDirection, Tab, Table, TextCo
 use halogen::{Badge, Color, HasOptions, Icon};
 
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
+use crate::admin::navigation::Desk;
 use crate::models::{Comment, CommentPolicy, CommentStatus, Post, User};
 
 /// Readers' comments, in the moderation queue.
@@ -13,7 +14,7 @@ use crate::models::{Comment, CommentPolicy, CommentStatus, Post, User};
     model = Comment,
     policy = CommentPolicy,
     navigation_icon = Icon::MessageSquare,
-    navigation_group = "Newsroom",
+    navigation_group = Desk::Newsroom,
     navigation_sort = 2,
     record_title_attribute = "author_name"
 )]

@@ -1,9 +1,6 @@
 //! The staff list: search, sort, filter and pages, what each role may do to each member, the
 //! columns only admins see, and the records it projects.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 use app::admin::resources::StaffResource;
 use app::models::{Post, Role, User};
 use halogen::Status;
@@ -13,7 +10,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{Masthead, staff};
+use crate::support::{Masthead, Queries, names, staff};
 
 /// The names of the list's columns, as `user` receives them.
 fn columns(page: &AssertableHalogenPage) -> Vec<String> {
@@ -92,16 +89,8 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
 }
 
 /// Counts the queries that count the staff from now on.
-fn staff_counts() -> Arc<AtomicUsize> {
-    let counts = Arc::new(AtomicUsize::new(0));
-    let seen = Arc::clone(&counts);
-    laravel::db::listen(move |query| {
-        let sql = query.sql.to_lowercase();
-        if sql.starts_with("select count(") && sql.contains("\"users\"") {
-            seen.fetch_add(1, Ordering::SeqCst);
-        }
-    });
-    counts
+fn staff_counts() -> Queries {
+    Queries::matching(|sql| sql.starts_with("select count(") && names(sql, "users"))
 }
 
 #[laravel::test]
@@ -125,7 +114,7 @@ async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Applicati
         .equals("resource.table.defaultPaginationPageOption", 10)
         .equals("resource.table.maxSelectableRecords", 1000)
         .missing("resource.table.selectCurrentPageOnly");
-    assert_eq!(counts.load(Ordering::SeqCst), 1);
+    assert_eq!(counts.count(), 1);
     Ok(())
 }
 

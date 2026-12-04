@@ -6,11 +6,12 @@ use std::sync::Mutex;
 
 use app::admin::resources::PostResource;
 use app::models::{Category, Post, Role};
+use halogen::events::ImportStarted;
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
 use laravel::model::create;
-use laravel::notification;
 use laravel::testing::prelude::*;
+use laravel::{event, notification};
 
 use crate::support::staff;
 
@@ -142,6 +143,7 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
 async fn a_viewers_rows_are_refused_by_the_policy(app: Application) -> laravel::Result<()> {
     let viewer = staff(Role::Viewer).await?;
     let notifications = notification::fake();
+    let events = event::fake();
 
     app.halogen()
         .import::<PostResource>("Title,Original URL\r\nLeaked,https://partner.example/leaked\r\n", [])
@@ -149,6 +151,10 @@ async fn a_viewers_rows_are_refused_by_the_policy(app: Application) -> laravel::
         .await
         .assert_redirect();
 
+    // The start is on the security trail, whatever its rows become.
+    assert_security_event::<ImportStarted>(&events, |event| {
+        (event.resource.as_str(), event.rows) == ("posts", 1) && event.actor == json!(viewer.id)
+    });
     assert!(syndicated("https://partner.example/leaked").await?.is_empty());
     notifications.assert_database_notification_sent::<Notification>(&viewer, |notification| {
         notification.body.as_deref() == Some("0 rows imported. 1 row failed.")
@@ -172,5 +178,21 @@ async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Applic
         "Choose the file's column for Original URL."
     );
     assert!(syndicated("https://partner.example/orphan").await?.is_empty());
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_starts_at_most_five_imports_a_minute(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let import = || {
+        app.halogen()
+            .import::<PostResource>("Title,Link\r\nOrphan,https://partner.example/orphan\r\n", [])
+            .acting_as(&editor)
+            .header("accept", "application/json")
+    };
+    for _ in 0..5 {
+        import().await.assert_unprocessable();
+    }
+    import().await.assert_status(429).assert_header_present("retry-after");
     Ok(())
 }

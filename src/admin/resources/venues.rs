@@ -8,6 +8,7 @@ use halogen::widgets::Widgets;
 use halogen::{HasOptions, Icon};
 
 use crate::admin::components::{LocationColumn, LocationEntry, LocationProps, MapPicker, MapPickerProps};
+use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::MeetupsRelationManager;
 use crate::admin::widgets::VenueActivity;
 use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
@@ -19,7 +20,7 @@ use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
     policy = VenuePolicy,
     view = true,
     navigation_icon = Icon::MapPin,
-    navigation_group = "Events",
+    navigation_group = Desk::Events,
     navigation_sort = 2,
     record_title_attribute = "name"
 )]

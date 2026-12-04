@@ -11,6 +11,7 @@ use laravel::url;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
+use crate::admin::navigation::Desk;
 use crate::models::{Role, Setting, User};
 use crate::policies::AdminPolicy;
 
@@ -29,7 +30,7 @@ pub struct Settings {
 #[halogen::page(
     policy = AdminPolicy::view_settings,
     navigation_icon = Icon::Settings,
-    navigation_group = "Administration"
+    navigation_group = Desk::Administration
 )]
 impl SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {

@@ -3,10 +3,11 @@ use halogen::form::{
     Builder, Callout, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step, TextInput,
     Textarea, ToggleButtons, Wizard, field,
 };
-use halogen::table::{SortDirection, Table, TextColumn};
+use halogen::table::{Nulls, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon, Status};
 
 use crate::admin::actions::SendTestIssue;
+use crate::admin::navigation::Desk;
 use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, SponsorBlock, StoryBlock, User};
 
 /// The newsletter's issues, which the editors compose step by step.
@@ -14,7 +15,7 @@ use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus,
     model = Issue,
     policy = IssuePolicy,
     navigation_icon = Icon::Send,
-    navigation_group = "Audience",
+    navigation_group = Desk::Audience,
     navigation_sort = 2,
     record_title_attribute = "subject"
 )]
@@ -125,7 +126,12 @@ impl IssueResource {
                         (IssueStatus::Scheduled, Color::Warning),
                         (IssueStatus::Sent, Color::Success),
                     ]),
-                TextColumn::new(Issue::send_at).label("Sends").date_time().sortable(),
+                // The issues that no one has scheduled yet come first, either way.
+                TextColumn::new(Issue::send_at)
+                    .label("Sends")
+                    .date_time()
+                    .sortable()
+                    .sort_nulls(Nulls::First),
                 TextColumn::new(Issue::sent_at).label("Sent").date_time().sortable(),
             ))
             .default_sort(Issue::number, SortDirection::Desc)

@@ -10,6 +10,7 @@ use laravel::time::Timestamp;
 use laravel::validation::Rule;
 
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected};
+use crate::admin::navigation::Desk;
 use crate::models::{AgendaItem, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
 /// Meetups run on Hanoi time, whatever the organiser's browser says.
@@ -30,7 +31,7 @@ const LANGUAGES: [(&str, &str); 6] = [
     model = Meetup,
     policy = MeetupPolicy,
     navigation_icon = Icon::CalendarDays,
-    navigation_group = "Events",
+    navigation_group = Desk::Events,
     navigation_sort = 1,
     record_title_attribute = "title"
 )]

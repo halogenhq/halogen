@@ -5,14 +5,13 @@ use app::admin::resources::PostResource;
 use app::models::{Category, Post, Stage, Tag, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
-use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::edit_of;
-use crate::support::new_post;
+use crate::support::{draft, new_post};
 
 #[laravel::test]
 async fn a_new_post_starts_with_its_writer_as_the_author(app: Application) -> laravel::Result<()> {
@@ -773,6 +772,39 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
 }
 
 #[laravel::test]
+async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let [rust, laravel, react] = tags().await?;
+    let post = create!(Post::factory() { user: &editor, title: "Tagged" }).await?;
+    let update = |tags: Value| {
+        app.halogen()
+            .update_raw::<PostResource>(post.id, json!({ "title": post.title, "tags": tags }))
+            .acting_as(&editor)
+    };
+
+    // 100k keys, a 1.9 MB body, answer at once, before a key is parsed or a tag is looked up.
+    let keys: Vec<String> = (0..100_000).map(|key| key.to_string()).collect();
+    let started = std::time::Instant::now();
+    update(json!(keys))
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[("tags", "The tags field has more than 500 items.")]);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(1),
+        "{:?}",
+        started.elapsed()
+    );
+
+    // Up to the cap, repeated keys count as one, and every new tag is checked in one query.
+    let mut repeated = vec![rust.id; 400];
+    repeated.extend([laravel.id, react.id]);
+    update(json!(repeated)).await.assert_redirect_contains("/edit");
+    assert_eq!(tag_names(&post).await?, ["Laravel", "React", "Rust"]);
+    app.assert_database_count("post_tag", 3).await;
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_contributor_who_lists_no_tags_keeps_the_ones_an_editor_chose(app: Application) -> laravel::Result<()> {
     let contributor = User::factory().contributor().create().await?;
     let [rust, laravel, _] = tags().await?;
@@ -800,41 +832,34 @@ async fn a_contributor_who_lists_no_tags_keeps_the_ones_an_editor_chose(app: App
     Ok(())
 }
 
+/// The post's `after_save` hook runs after the tags are synced, and refuses a title whose address
+/// another post has: the tags roll back with the post, on every engine.
 #[laravel::test]
-async fn a_tag_sync_that_fails_rolls_the_write_back(app: Application) -> laravel::Result<()> {
+async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
     let [rust, laravel, _] = tags().await?;
+    draft(&editor, "Taken").await?;
     let post = create!(Post::factory() { user: &editor, title: "Kept" }).await?;
     post.tags().sync([rust.id]).await?;
-    db::query!(
-        "CREATE FUNCTION refuse_laravel_tags() RETURNS trigger AS $$
-         BEGIN
-             IF NEW.tag_id = (SELECT id FROM tags WHERE name = 'Laravel') THEN RAISE EXCEPTION 'refused'; END IF;
-             RETURN NEW;
-         END;
-         $$ LANGUAGE plpgsql;
-         CREATE TRIGGER refuse_laravel_tags BEFORE INSERT ON post_tag
-             FOR EACH ROW EXECUTE FUNCTION refuse_laravel_tags();"
-    )
-    .unprepared()
-    .await?;
+    let refused = "Another post already has the address \"taken\". Choose another title.";
 
     app.halogen()
-        .store::<PostResource>(new_post(&editor, "Refused").set_relationship(Post::tags, [laravel.id]))
+        .store::<PostResource>(new_post(&editor, "Taken").set_relationship(Post::tags, [laravel.id]))
         .acting_as(&editor)
         .from("/admin/posts/create")
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Something went wrong, so nothing was saved. Try again.");
-    app.assert_database_missing("posts", json!({ "title": "Refused" }))
+        .assert_notified(Status::Danger, refused);
+    assert_eq!(Post::query().filter(Post::title.eq("Taken")).count().await?, 1);
+    app.assert_database_missing("post_tag", json!({ "tag_id": laravel.id }))
         .await;
 
     app.halogen()
         .update::<PostResource>(
             post.id,
             edit_of(&post)
-                .set(Post::title, "Changed")
+                .set(Post::title, "Taken")
                 .set_relationship(Post::tags, [laravel.id]),
         )
         .acting_as(&editor)
@@ -842,7 +867,7 @@ async fn a_tag_sync_that_fails_rolls_the_write_back(app: Application) -> laravel
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "Something went wrong, so nothing was saved. Try again.");
+        .assert_notified(Status::Danger, refused);
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Kept");
     assert_eq!(tag_names(&post).await?, ["Rust"], "the detach rolled back too");
     Ok(())
