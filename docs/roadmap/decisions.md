@@ -80,9 +80,14 @@ This is stricter than Filament's whole-model exposure, which matters because an 
 
 ### D13: Typed icons
 
-`halogen::Icon` is a typed lucide icon name with one associated const per icon (`Icon::Users`), exported as a TypeScript string-literal union. It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error. Schema icons resolve through a static map generated at build time or one sprite served immutable, and the shell's own icons ship in the shell chunk; `DynamicIcon` stays only for icon names that host modules bring (P47 T47.4).
+`halogen::Icon` is a typed lucide icon name with one associated const per icon (`Icon::Users`), exported as a TypeScript string-literal union of the 2,169 names that lucide-react's `dynamicIconImports` lists. It isn't an enum: variants such as `Option` and `Box` would be importable items, and rustc would then print `std::option::Option` in every compile error.
 
-On 2026-12-04 the maintainer revisited this entry (the v1 audit's PF-05). Until then icons resolved through lucide `DynamicIcon` in code-split chunks, and a page fetched 54–83 unhashed icon chunks one by one. P47 T47.4 chooses between the map and the sprite and rewrites this entry with its measured numbers.
+Icons load the way lucide-react and the bundler document, with no machinery of Halogen's own (AGENTS.md, standard over custom):
+- **An icon that the schema names** renders through lucide-react's `DynamicIcon` (`lucide-react/dynamic`), loaded with `React.lazy` on the first one. Its map imports every icon, so each icon is a chunk of its own.
+- **The renderer's own icons** are lucide-react static named imports. The map imports them too, so they are chunks of their own as well, which the page that shows them preloads: the posts list loads 28, 7.2 KB of gzip.
+- **Every icon chunk is named by its content hash**, and the panel serves it `immutable` (P41 T41.6), so a browser fetches an icon once per release and never revalidates it. The icon runtime and React are a chunk of their own, so the icons keep their hashes when the panel's code changes. The map is 37 KB of gzip, 18 KB more than with unhashed names, and loads once per release.
+
+The renderer's 72 icons could join the shell chunk: Rolldown's lazy barrel optimization (`experimental.lazyBarrel`) tells the statically imported icons apart, and a `codeSplitting` group moves them. That makes every first load larger, the login page's included, which needs one icon: its JavaScript grows from 148.5 KB to 153.4 KB of gzip, over the 150 KB budget (T4.5), so the icons stay one chunk each until that budget changes. A sprite or a generated map would hold the same icons, but as build machinery that Halogen would own (P47 T47.4). Before this, a page fetched 54–83 unhashed icon chunks with `no-cache` and revalidated each of them on every reload (the v1 audit's PF-05).
 
 ### D14: Controlled form state
 
