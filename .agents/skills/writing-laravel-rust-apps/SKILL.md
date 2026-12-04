@@ -9,7 +9,7 @@ description: Builds and refactors Laravel for Rust application code using the in
 
 ## 1. Consult the Installed Framework Docs
 
-The Markdown documentation for the exact `laravel-rust` version this workspace resolves is available locally. laravel-rust 0.1.x doesn't ship its docs (laravel/rust#94), so the script below downloads them once from the matching framework release tag into `target/laravel-docs/<version>`. Always check the relevant guide before using or changing a framework API. Never guess from Laravel PHP or other Rust frameworks. The framework source and rustdoc comments are under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-<version>/`.
+The `laravel-rust` crate bundles the complete Markdown documentation for the exact version this workspace resolves. Always check the relevant guide before using or changing a framework API. Never guess from Laravel PHP or other Rust frameworks. The framework source and rustdoc comments are under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-<version>/`.
 
 Locate the docs directory for this project:
 

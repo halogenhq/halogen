@@ -20,7 +20,7 @@ For a longer walkthrough that adds a second resource with a relationship, filter
 
 ## Requirements
 
-- A Laravel for Rust application on `laravel-rust` 0.1.2 or later, with a database driver feature such as `database-postgres`. The application created by `laravel new example-app --rust` is the starting point this guide assumes: a `User` model in `src/models/user.rs` and session authentication configured in `src/app.rs`. The [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) shows how to create one.
+- A Laravel for Rust application on `laravel-rust` 0.2.0 or later, with a database driver feature such as `database-postgres`. The application created by `laravel new example-app --rust` is the starting point this guide assumes: a `User` model in `src/models/user.rs` and session authentication configured in `src/app.rs`. The [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) shows how to create one.
 - Rust 1.99 or later, which Laravel for Rust needs too.
 - Node is not needed for the panel. Your application may still use it for its own frontend.
 
@@ -429,7 +429,7 @@ These limits are known, and each has a planned phase in the [roadmap](docs/roadm
 
 Halogen will follow [Semantic Versioning](https://semver.org) from its first release: before 1.0, a minor release may break your code, and a patch release doesn't. Nothing is published before that release, and its version is set when it happens.
 
-**Laravel for Rust.** Halogen depends on `laravel-rust` with a caret requirement, `0.1.2`, so it works with every 0.1 release from 0.1.2 on, and Cargo resolves the same `laravel-rust` for your application and for Halogen. CI tests the minimum version, the latest release and the framework's `0.x` branch. A new minor release of Laravel for Rust, 0.2, needs a new Halogen minor release.
+**Laravel for Rust.** Halogen depends on `laravel-rust` with a caret requirement, `0.2.0`, so it works with every 0.2 release from 0.2.0 on, and Cargo resolves the same `laravel-rust` for your application and for Halogen. CI tests the minimum version, the latest release and the framework's `0.x` branch. A new minor release of Laravel for Rust, 0.3, needs a new Halogen minor release.
 
 **The schema.** The JSON that the builders produce carries a version, `v`, on every resource. It is `1` today, and `halogen-schema` refuses to read any other version. `v` changes only when the shape of the schema breaks, not with every Halogen release. The React bundle ships inside the `halogen` crate, so the two always match in your application; `v` matters for renderers released on their own, such as `@halogenhq/react` on npm. The schema freezes at `v1` for Halogen 1.0, so that plugin components keep working across later major releases.
 
