@@ -500,8 +500,9 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
                 let title: &'static str = #title;
+                let matches = search.map(|term| text_matches(&qualified(title), term, true)).transpose()?;
                 let records = linkable(user, scope)
-                    .when_some(search, |query, term| query.filter(column(title).contains(term)))
+                    .filter(matches)
                     .order_by(column(title).order(::laravel::db::Direction::Asc))
                     .limit(::halogen::form::OPTIONS_LIMIT)
                     .get()

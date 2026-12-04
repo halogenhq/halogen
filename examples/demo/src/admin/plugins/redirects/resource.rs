@@ -1,5 +1,5 @@
 use halogen::form::{Form, Select, TextInput};
-use halogen::table::{SortDirection, Table, TextColumn};
+use halogen::table::{Collation, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon};
 use laravel::validation::Rule;
 use serde_json::Value;
@@ -47,15 +47,22 @@ impl RedirectResource {
         ))
     }
 
-    /// Newest first, which puts the links of the posts renamed last on top.
+    /// Newest first, which puts the links of the posts renamed last on top. A path tells case and
+    /// accents apart, so the links are searched and sorted as written.
     fn table(table: Table<Redirect>) -> Table<Redirect> {
         table
             .columns((
                 TextColumn::new(Redirect::from_path)
                     .label("Old link")
                     .searchable()
+                    .without_search_folding()
+                    .sortable()
+                    .sort_collation(Collation::Binary)
                     .copyable(),
-                TextColumn::new(Redirect::to_path).label("Leads to").searchable(),
+                TextColumn::new(Redirect::to_path)
+                    .label("Leads to")
+                    .searchable()
+                    .without_search_folding(),
                 TextColumn::new(Redirect::status)
                     .badge()
                     .labels(RedirectStatus::options())

@@ -124,9 +124,9 @@ jobs:
             feature: sqlite
             url: 'sqlite::memory:'
             e2e: sqlite:///tmp/halogen_e2e.sqlite?mode=rwc&journal_mode=wal
-            # Waiting: posts-table sorts titles in SQLite's binary order until T45.5's collation, and conflict-merge
-            # loses the merged save's toast with database sessions until T45.4.
-            smoke: relation-managers dashboard
+            # Waiting: conflict-merge's merged save loses its toast now and then with database sessions, whose
+            # overlapping requests write the session back over each other (U19); it passes with file sessions.
+            smoke: posts-table relation-managers dashboard
     services:
       # A leg's engine runs as a service, and an empty image starts none.
       postgres:

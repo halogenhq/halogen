@@ -11,6 +11,7 @@
 ## Requirements
 
 - A Laravel for Rust application on `laravel-rust` 0.2.0 or later, with a database driver feature such as `database-postgres`. The application that `laravel new example-app --rust` creates is the starting point this page assumes: a `User` model in `src/models/user.rs`, its library named `app`, and session authentication configured in `src/app.rs`. The [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) shows how to create one.
+- On Postgres, the `unaccent` extension, which the tables' search ignores accents with: a migration creates it, as [Search](columns.md#search) shows.
 - Rust 1.99 or later, which Laravel for Rust needs too.
 - No Node. The panel's frontend ships inside the crate, so your application needs no Vite config and no frontend build for it. It may still use Node for its own frontend.
 
