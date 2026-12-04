@@ -146,6 +146,11 @@ pub trait Resource<U>: Send + Sync {
         key: &'a Value,
     ) -> BoxFuture<'a, Option<schema::SelectOption>>;
 
+    /// Whether each record whose key is in `keys`, the model's keys as text, is among those that
+    /// `options` finds, without its search and its limit, which one `in (..)` query counts. A key
+    /// that isn't one of the model's is none.
+    fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool>;
+
     /// Whether the policy's `view_any` lets `user` list the records.
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     /// Whether the policy's `create` lets `user` create a record.

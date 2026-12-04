@@ -120,6 +120,7 @@ The panel caps what one request may ask it to process, so a crafted query string
 | A search | 1,000 characters, split into at most 50 words |
 | Values of one filter | 1,000 |
 | Items a repeater or builder processes, `max_items_for_processing` | 500 |
+| Values of a multiple select, a `belongs_to_many` select, a checkbox list or a tags input, `max_items_for_processing` | 500; more is a `422` on the field before any value is read. A `belongs_to_many` field's keys are de-duplicated with a set, and the new ones are checked with one `in (..)` query |
 | Items a repeatable entry processes | 1,000 |
 | Rows a streamed export writes, `ExportAction::max_rows` | 50,000 within 5 minutes, `timeout`; a larger list is queued, or without database notifications, refused |
 | Rows an import file holds, `ImportAction::max_rows` | 10,000; a larger file is refused before any row is written |

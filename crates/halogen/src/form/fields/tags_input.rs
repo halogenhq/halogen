@@ -2,13 +2,15 @@ use std::marker::PhantomData;
 
 use serde_json::Value;
 
-use crate::form::{Field, field};
+use crate::form::{Field, MAX_ITEMS_FOR_PROCESSING, field};
 use crate::model_column::{ModelColumn, Text, TextList};
 use crate::schema;
 
 /// An input that collects tags, each typed and added on its own, which the browser sends as a list
 /// of strings. It writes a list column, a tag per item, or with [`separated`](Self::separated), a
-/// text column, the tags joined by a separator.
+/// text column, the tags joined by a separator. A write that sends more than
+/// [`MAX_ITEMS_FOR_PROCESSING`] tags is a `422` before anything reads them (see
+/// [`max_items_for_processing`](Self::max_items_for_processing)).
 ///
 /// ```ignore
 /// TagsInput::new(Meetup::topics).suggestions(["rust", "laravel"])
@@ -30,12 +32,7 @@ impl<M> TagsInput<M> {
     {
         let mut field = Field::new(column.name(), false);
         field.set_default(Value::Array(Vec::new()));
-        Self {
-            field,
-            separator: None,
-            suggestions: Vec::new(),
-            model: PhantomData,
-        }
+        Self::with_field(field, None)
     }
 
     /// Writes a text column, the tags joined by `separator`, such as `","`. The edit page splits the
@@ -73,9 +70,14 @@ impl<M> TagsInput<M> {
             },
             value => value,
         });
+        Self::with_field(field, Some(separator.to_owned()))
+    }
+
+    fn with_field(mut field: Field, separator: Option<String>) -> Self {
+        field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
         Self {
             field,
-            separator: Some(separator.to_owned()),
+            separator,
             suggestions: Vec::new(),
             model: PhantomData,
         }
@@ -84,6 +86,19 @@ impl<M> TagsInput<M> {
     /// Offers `suggestions` as the user types. The user may still add other tags.
     pub fn suggestions<S: Into<String>>(mut self, suggestions: impl IntoIterator<Item = S>) -> Self {
         self.suggestions = suggestions.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Sets how many tags the input may hold, rather than [`MAX_ITEMS_FOR_PROCESSING`]: a write that
+    /// sends more is a `422` on the field before anything reads them.
+    pub fn max_items_for_processing(mut self, items: usize) -> Self {
+        self.field.set_max_items_for_processing(Some(items));
+        self
+    }
+
+    /// Processes every tag that the input holds, however many there are.
+    pub fn without_max_items_for_processing(mut self) -> Self {
+        self.field.set_max_items_for_processing(None);
         self
     }
 
@@ -173,6 +188,25 @@ mod tests {
             written(json!({ "body": [1], "title": "a" })),
             json!({ "body": [1], "title": "a" }),
             "anything else is left for the column to reject"
+        );
+    }
+
+    #[test]
+    fn more_tags_than_the_input_processes_are_a_422() {
+        let write = |tags: TagsInput<Post>, count: usize| {
+            let form = Form::<Post>::new().components((tags,));
+            form.dehydrate(Operation::Edit, object(json!({ "body": vec!["rust"; count] })), None)
+        };
+        assert!(write(TagsInput::separated(Post::BODY, ","), MAX_ITEMS_FOR_PROCESSING).is_ok());
+        let error = write(TagsInput::separated(Post::BODY, ","), MAX_ITEMS_FOR_PROCESSING + 1).unwrap_err();
+        assert_eq!(error.status().as_u16(), 422);
+        assert!(write(TagsInput::separated(Post::BODY, ",").max_items_for_processing(1), 2).is_err());
+        assert!(
+            write(
+                TagsInput::separated(Post::BODY, ",").without_max_items_for_processing(),
+                MAX_ITEMS_FOR_PROCESSING + 1
+            )
+            .is_ok()
         );
     }
 
