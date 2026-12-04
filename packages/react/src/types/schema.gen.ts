@@ -1462,6 +1462,11 @@ export type DateTimePicker = {
  */
 withoutTime?: boolean,
 /**
+ * Whether the input picks a wall time, a date and a time of day that no time zone shifts. Its
+ * value is then `YYYY-MM-DDTHH:MM:SS`, without an offset, and the input names no time zone.
+ */
+withoutTimezone?: boolean,
+/**
  * The earliest date the input accepts, as `YYYY-MM-DD`. An instant's date is its date in UTC.
  */
 minDate?: string | null,

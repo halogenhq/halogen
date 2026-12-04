@@ -10,8 +10,9 @@ import type { DateTimePicker, FieldProps } from '@/types';
 /**
  * An instant shows in the field's `timezone`, or else the browser's, next to the zone's offset at that time, and is an
  * ISO string in UTC in the store. With `withoutSeconds`, the input picks hours and minutes only. A date without a time,
- * which is what a date picker writes, is the same `YYYY-MM-DD` on both sides, and an empty input is `null`. An
- * instant's bounds are the start and the end of their dates in UTC.
+ * which is what a date picker writes, is the same `YYYY-MM-DD` on both sides, and so is a wall time, which
+ * `withoutTimezone` picks, as `YYYY-MM-DDTHH:mm:ss` without an offset. An empty input is `null`. An instant's bounds
+ * are the start and the end of their dates in UTC, and a wall time's those of its own dates.
  *
  * The store keeps the record's own value until the user changes the input, so that saving another field keeps the
  * stored precision.
@@ -19,13 +20,17 @@ import type { DateTimePicker, FieldProps } from '@/types';
 export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, helperText, withoutTime, minDate, maxDate, readOnly, prefixIcon, suffixIcon } = component;
+    const zoneless = !!(withoutTime || component.withoutTimezone);
     const zone = component.timezone ?? undefined;
     const length = component.withoutSeconds ? 16 : 19;
     const wire = typeof value === 'string' ? value : '';
-    const show = (instant: string) => (withoutTime ? date(instant) : local(instant, zone, length));
+    const show = (text: string) =>
+        withoutTime ? date(text) : zoneless ? wallTimeText(text, length) : local(text, zone, length);
+    const bound = (day: string, time: string) =>
+        withoutTime ? day : zoneless ? `${day}T${time}`.slice(0, length) : local(`${day}T${time}Z`, zone, length);
     const [input, setInput] = useState(() => show(wire));
     const [shown, setShown] = useState(wire);
-    const offset = withoutTime ? null : timeZone(input, zone);
+    const offset = zoneless ? null : timeZone(input, zone);
     const zoneId = offset ? `${id}-time-zone` : undefined;
 
     // A value that the input didn't write, such as a reset one, replaces what it shows.
@@ -39,14 +44,14 @@ export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
         name,
         type: withoutTime ? 'date' : 'datetime-local',
         step: withoutTime ? undefined : component.withoutSeconds ? 60 : 1,
-        min: minDate ? (withoutTime ? minDate : local(`${minDate}T00:00:00Z`, zone, length)) : undefined,
-        max: maxDate ? (withoutTime ? maxDate : local(`${maxDate}T23:59:59Z`, zone, length)) : undefined,
+        min: minDate ? bound(minDate, '00:00:00') : undefined,
+        max: maxDate ? bound(maxDate, '23:59:59') : undefined,
         required,
         disabled,
         readOnly: readOnly ?? undefined,
         value: input,
         onChange: (event: ChangeEvent<HTMLInputElement>) => {
-            const next = toWire(event.target.value, !!withoutTime, zone);
+            const next = toWire(event.target.value, zoneless, zone);
             setInput(event.target.value);
             setShown(next);
             onChange(next === '' ? null : next);
@@ -94,9 +99,12 @@ export function DateTimePickerField(props: FieldProps<DateTimePicker>) {
     );
 }
 
-/** The wire value of what the input shows: the date itself, or the wall time in `zone` as an instant in UTC. */
-function toWire(input: string, withoutTime: boolean, zone: string | undefined) {
-    if (input === '' || withoutTime) return input;
+/**
+ * The wire value of what the input shows: a date or a wall time itself when `zoneless`, or else the wall time in `zone`
+ * as an instant in UTC.
+ */
+function toWire(input: string, zoneless: boolean, zone: string | undefined) {
+    if (input === '' || zoneless) return input;
     const at = instant(input, zone);
     return Number.isNaN(at) ? input : new Date(at).toISOString();
 }
@@ -104,6 +112,11 @@ function toWire(input: string, withoutTime: boolean, zone: string | undefined) {
 /** `2026-12-02` for a date, or for an instant, its date in UTC, where a date without a time is stored. */
 function date(value: string) {
     return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : '';
+}
+
+/** `2026-12-02T17:00` for a wall time, cut to `length` characters, or `''` for text that isn't one. */
+function wallTimeText(value: string, length: number) {
+    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) ? value.slice(0, length) : '';
 }
 
 /** `2026-12-02T17:00:00` for an instant that is 17:00 in `zone`, cut to `length` characters, or `''` for no instant. */

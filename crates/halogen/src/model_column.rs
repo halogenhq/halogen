@@ -463,12 +463,12 @@ pub trait Boolean {}
 
 impl Boolean for bool {}
 
-/// A column type that `DateTimePicker` and `TextColumn::date_time` can show: an instant, or a calendar
-/// date.
+/// A column type that `DateTimePicker` and `TextColumn::date_time` can show: an instant, a calendar
+/// date, or a date and a time of day.
 #[diagnostic::on_unimplemented(
     message = "a date component can't show a column of type `{Self}`",
-    label = "this column isn't a `Timestamp` or a `Date`",
-    note = "date components take a `Timestamp` or `civil::Date` column, or an `Option` of one"
+    label = "this column isn't a `Timestamp`, a `Date` or a `DateTime`",
+    note = "date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one"
 )]
 pub trait DateTime {
     /// Whether the column takes `null`.
@@ -476,21 +476,33 @@ pub trait DateTime {
 
     /// Whether the column holds a calendar date, which has no time of day and no time zone.
     const WITHOUT_TIME: bool;
+
+    /// Whether the column holds a wall time, a date and a time of day that no time zone shifts.
+    const WITHOUT_TIMEZONE: bool;
 }
 
 impl DateTime for Timestamp {
     const NULLABLE: bool = false;
     const WITHOUT_TIME: bool = false;
+    const WITHOUT_TIMEZONE: bool = false;
 }
 
 impl DateTime for civil::Date {
     const NULLABLE: bool = false;
     const WITHOUT_TIME: bool = true;
+    const WITHOUT_TIMEZONE: bool = true;
+}
+
+impl DateTime for civil::DateTime {
+    const NULLABLE: bool = false;
+    const WITHOUT_TIME: bool = false;
+    const WITHOUT_TIMEZONE: bool = true;
 }
 
 impl<T: DateTime> DateTime for Option<T> {
     const NULLABLE: bool = true;
     const WITHOUT_TIME: bool = T::WITHOUT_TIME;
+    const WITHOUT_TIMEZONE: bool = T::WITHOUT_TIMEZONE;
 }
 
 /// A column type that `TimePicker` can edit: a time of day, without a date or a time zone.
@@ -774,6 +786,7 @@ pub(crate) mod fixtures {
         pub const ENDS_AT: Column<Option<civil::Time>> = Column("ends_at", PhantomData);
         pub const DETAILS: Column<Json<BTreeMap<String, String>>> = Column("details", PhantomData);
         pub const CONTENT: Column<Option<Json<serde_json::Value>>> = Column("content", PhantomData);
+        pub const REMIND_AT: Column<Option<civil::DateTime>> = Column("remind_at", PhantomData);
         pub const PRICE: Column<Decimal> = Column("price", PhantomData);
         pub const SHARES: Column<u64> = Column("shares", PhantomData);
         pub const IP_ADDRESS: Column<Option<IpAddr>> = Column("ip_address", PhantomData);

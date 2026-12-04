@@ -290,6 +290,30 @@ impl FormValue for civil::Time {
     }
 }
 
+/// A date and a time of day, sent as `YYYY-MM-DDTHH:MM` or `YYYY-MM-DDTHH:MM:SS`, which no time
+/// zone shifts: the wall time as it was picked.
+impl FormValue for civil::DateTime {
+    type Input = civil::DateTime;
+
+    fn decode(value: Value) -> Option<civil::DateTime> {
+        match value {
+            Value::String(text)
+                if text
+                    .split_once('T')
+                    .is_some_and(|(date, time)| is_date(date) && is_time(time)) =>
+            {
+                text.parse().ok()
+            }
+            _ => None,
+        }
+    }
+
+    /// Whole seconds, as a date and time input sends.
+    fn encode(input: civil::DateTime) -> Value {
+        Value::String(input.strftime("%Y-%m-%dT%H:%M:%S").to_string())
+    }
+}
+
 /// Whether `text` is a time of day as `HH:MM` or `HH:MM:SS`, with nothing after it.
 fn is_time(text: &str) -> bool {
     let bytes = text.as_bytes();
@@ -801,6 +825,22 @@ mod tests {
         assert_eq!(Ipv4Addr::decode(json!("2001:db8::1")), None);
         assert_eq!(IpAddr::decode(json!(19202)), None);
         assert_eq!(<Vec<Uuid>>::decode(json!([uuid.to_string()])), Some(vec![uuid]));
+    }
+
+    #[test]
+    fn a_date_and_time_is_the_wall_time_as_picked() {
+        let at = civil::date(2026, 12, 4).at(18, 30, 0, 0);
+        assert_eq!(civil::DateTime::decode(json!("2026-12-04T18:30")), Some(at));
+        assert_eq!(civil::DateTime::decode(json!("2026-12-04T18:30:00")), Some(at));
+        assert_eq!(civil::DateTime::encode(at), json!("2026-12-04T18:30:00"));
+        for invalid in [
+            json!("2026-12-04T18:30:00Z"),
+            json!("2026-12-04T18:30:00+07:00"),
+            json!("2026-12-04 18:30"),
+            json!("2026-12-04"),
+        ] {
+            assert_eq!(civil::DateTime::decode(invalid.clone()), None, "{invalid}");
+        }
     }
 
     #[test]

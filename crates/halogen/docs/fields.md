@@ -41,7 +41,7 @@ The same fields build an [action's modal](actions.md#modals-and-input), a [schem
 | `ToggleButtons` | Any column a form writes | `options`, `colors`, `icons`, `grouped`, `default`; on a list, `multiple`; on a `bool`, `boolean` |
 | `Toggle` | `bool` | `on_icon`, `off_icon`, `on_color`, `off_color`, `inline`, `default` |
 | `Checkbox` | `bool` | `accepted`, `declined`, `default` |
-| `DateTimePicker` | `Timestamp`, `civil::Date`, or an `Option` of one | `without_time`, `without_seconds`, `timezone`, `min_date`, `max_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `prefix_icon`, `suffix_icon`, `default` |
+| `DateTimePicker` | `Timestamp`, `civil::Date`, `civil::DateTime`, or an `Option` of one | `without_time`, `without_seconds`, `timezone`, `min_date`, `max_date`, `after`, `after_or_equal`, `before`, `before_or_equal`, `prefix_icon`, `suffix_icon`, `default` |
 | `DatePicker` | As `DateTimePicker`, which it is without the time | As `DateTimePicker` |
 | `TimePicker` | `civil::Time`, `Option<civil::Time>` | `without_seconds`, `default` |
 | `ColorPicker` | `String`, `Option<String>` | `default` |
@@ -231,7 +231,7 @@ A relationship select loads its first options when it opens, or with `preload()`
 
 ## Dates and times
 
-`DateTimePicker` shows an instant in the browser's time zone, or the one `timezone("Asia/Ho_Chi_Minh")` names, and stores it in UTC. On a `civil::Date` column, or as `DatePicker`, which is `DateTimePicker` with `without_time()`, it picks a day; on a `Timestamp` column a day is written as its midnight UTC. `min_date` and `max_date` bound the dates that the picker offers and the server accepts, and `after`, `after_or_equal`, `before` and `before_or_equal` compare the date with another date field's on the server. `TimePicker` picks a time of day for a `civil::Time` column, and `without_seconds()` leaves out the seconds of either.
+`DateTimePicker` shows an instant in the browser's time zone, or the one `timezone("Asia/Ho_Chi_Minh")` names, and stores it in UTC. On a `civil::DateTime` column it picks a wall time, a date and a time of day that no time zone shifts, and names no zone beside the input, so `timezone` panics there as the panel builds the form. On a `civil::Date` column, or as `DatePicker`, which is `DateTimePicker` with `without_time()`, it picks a day; on a `Timestamp` column a day is written as its midnight UTC, and on a `civil::DateTime` column as its midnight. `min_date` and `max_date` bound the dates that the picker offers and the server accepts, and `after`, `after_or_equal`, `before` and `before_or_equal` compare the date with another date field's on the server. `TimePicker` picks a time of day for a `civil::Time` column, and `without_seconds()` leaves out the seconds of either.
 
 ```rust
 # use app::*;

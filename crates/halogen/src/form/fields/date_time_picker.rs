@@ -12,12 +12,14 @@ use crate::form::{Field, FormValue, RuleKind, field};
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema::{self, Icon};
 
-/// A date and time input, bound to a `Timestamp` or `civil::Date` column, or an `Option` of one.
+/// A date and time input, bound to a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an
+/// `Option` of one.
 ///
 /// On a `Timestamp` column, the browser shows the instant in its own time zone, which it names next
-/// to the input, and sends it back as an RFC 3339 string. On a `Date` column, or with
-/// [`without_time`](Self::without_time), it picks a date only and sends it as `YYYY-MM-DD`, which no
-/// time zone shifts. An empty input sends `null`.
+/// to the input, and sends it back as an RFC 3339 string. On a `civil::DateTime` column, it picks a
+/// wall time, a date and a time of day that no time zone shifts, and sends it as
+/// `YYYY-MM-DDTHH:MM:SS`. On a `Date` column, or with [`without_time`](Self::without_time), it picks
+/// a date only and sends it as `YYYY-MM-DD`. An empty input sends `null`.
 ///
 /// ```ignore
 /// DateTimePicker::new(Post::published_at).min_date(civil::date(2020, 1, 1)).without_seconds()
@@ -26,6 +28,7 @@ use crate::schema::{self, Icon};
 pub struct DateTimePicker<M, V> {
     field: Field,
     without_time: bool,
+    without_timezone: bool,
     without_seconds: bool,
     timezone: Option<String>,
     min_date: Option<civil::Date>,
@@ -68,6 +71,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
         Self {
             field,
             without_time: V::WITHOUT_TIME,
+            without_timezone: V::WITHOUT_TIMEZONE,
             without_seconds: false,
             timezone: None,
             min_date: None,
@@ -79,7 +83,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
     }
 
     /// Sets the value the create page starts with, which a create also writes when the input leaves
-    /// the field out: a `civil::Date`, or on a `Timestamp` column, a `Timestamp`, or after
+    /// the field out: a value of the column, such as a `Timestamp` on a `Timestamp` column, or after
     /// [`without_time`](Self::without_time), a `civil::Date` too. A required column needs one, unless
     /// the field is required on create.
     ///
@@ -100,11 +104,13 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
 
 impl<M, V> DateTimePicker<M, V> {
     /// Picks a date only. On a `Timestamp` column, the field writes midnight UTC of the chosen date,
-    /// so that the date reads the same in every time zone. A `Date` column picks a date only anyway.
+    /// so that the date reads the same in every time zone, and on a `civil::DateTime` column, the
+    /// date's midnight. A `Date` column picks a date only anyway.
     pub fn without_time(mut self) -> Self {
         if !self.without_time {
             self.without_time = true;
-            self.field.add_dehydrate(midnight_utc);
+            let zone = if self.without_timezone { "" } else { "Z" };
+            self.field.add_dehydrate(move |value| midnight(value, zone));
         }
         self
     }
@@ -121,9 +127,15 @@ impl<M, V> DateTimePicker<M, V> {
     ///
     /// # Panics
     ///
-    /// When `zone` isn't a time zone of the IANA database, so that the panel fails to boot.
+    /// When `zone` isn't a time zone of the IANA database, or the column is a `civil::Date` or
+    /// `civil::DateTime`, which no time zone shifts, so that the panel fails to boot.
     #[track_caller]
     pub fn timezone(mut self, zone: &str) -> Self {
+        let name = self.field.name();
+        assert!(
+            !self.without_timezone,
+            "the `{name}` picker shows a date or a wall time, which no time zone shifts, so it takes no `timezone`"
+        );
         if let Err(error) = TimeZone::get(zone) {
             panic!("`{zone}` isn't a time zone: {error}");
         }
@@ -144,7 +156,8 @@ impl<M, V> DateTimePicker<M, V> {
     }
 
     /// Rejects dates before `date`. The browser's picker doesn't offer them either. An instant's date
-    /// is its date in UTC, where a date without a time is stored too. Each call adds a bound, so the
+    /// is its date in UTC, where a date without a time is stored too, and a wall time's date is its
+    /// own. Each call adds a bound, so the
     /// latest of them holds.
     pub fn min_date(mut self, date: civil::Date) -> Self {
         self.min_date = self.min_date.max(Some(date));
@@ -168,6 +181,8 @@ impl<M, V> DateTimePicker<M, V> {
         schema::DateTimePicker {
             field: self.field.base(),
             without_time: self.without_time,
+            // A date has no time zone either, which `without_time` already says.
+            without_timezone: self.without_timezone && !self.without_time,
             min_date: self.min_date.map(|date| date.to_string()),
             max_date: self.max_date.map(|date| date.to_string()),
             without_seconds: self.without_seconds,
@@ -181,11 +196,11 @@ impl<M, V> DateTimePicker<M, V> {
 field!(DateTimePicker<V>);
 date_rules!(DateTimePicker<V> where V: DateTime);
 
-/// The instant a `Timestamp` column stores for the date `YYYY-MM-DD`: its midnight in UTC. Any other
-/// value is left for the column to reject.
-fn midnight_utc(value: Value) -> Value {
+/// What a column with a time of day stores for the date `YYYY-MM-DD`: its midnight, in UTC when
+/// `zone` is `Z`. Any other value is left for the column to reject.
+fn midnight(value: Value, zone: &str) -> Value {
     match value {
-        Value::String(date) if is_date(&date) => Value::String(format!("{date}T00:00:00Z")),
+        Value::String(date) if is_date(&date) => Value::String(format!("{date}T00:00:00{zone}")),
         value => value,
     }
 }
@@ -208,8 +223,9 @@ impl ValidationRule for Bound {
             text.parse::<civil::Date>().ok()
         } else {
             text.parse::<Timestamp>()
-                .ok()
                 .map(|at| Offset::UTC.to_datetime(at).date())
+                .or_else(|_| text.parse::<civil::DateTime>().map(|at| at.date()))
+                .ok()
         };
         match (*self, date) {
             (Self::Min(min), Some(date)) if date < min => Err(field.reject(
@@ -314,6 +330,40 @@ mod tests {
                 .unwrap()["expires_on"],
             json!("2026-12-02")
         );
+    }
+
+    #[test]
+    fn a_date_and_time_column_picks_a_wall_time() {
+        let remind = DateTimePicker::new(Post::REMIND_AT);
+        assert!(remind.field.is_nullable());
+        let remind = schema(remind);
+        assert_eq!(remind["withoutTimezone"], json!(true));
+        assert_eq!(remind.get("withoutTime"), None);
+        assert_eq!(
+            schema(DateTimePicker::new(Post::PUBLISHED_AT)).get("withoutTimezone"),
+            None
+        );
+
+        let form =
+            Form::<Post>::new().components((DateTimePicker::new(Post::REMIND_AT).min_date(civil::date(2026, 1, 1)),));
+        assert_eq!(
+            errors(&form, json!({ "remind_at": "2026-12-04T18:30:00" })),
+            Vec::<String>::new()
+        );
+        assert_eq!(errors(&form, json!({ "remind_at": "2025-12-31T23:59:00" })).len(), 1);
+
+        let days = Form::<Post>::new().components((DatePicker::new(Post::REMIND_AT),));
+        assert_eq!(
+            days.dehydrate(Operation::Edit, input(json!({ "remind_at": "2026-12-02" })), None)
+                .unwrap()["remind_at"],
+            json!("2026-12-02T00:00:00")
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the `remind_at` picker shows a date or a wall time, which no time zone shifts")]
+    fn a_wall_time_takes_no_time_zone() {
+        let _ = DateTimePicker::new(Post::REMIND_AT).timezone("Asia/Ho_Chi_Minh");
     }
 
     #[test]

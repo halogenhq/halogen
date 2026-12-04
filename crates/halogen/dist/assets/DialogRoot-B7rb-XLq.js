@@ -1,1 +1,0 @@
-import{Bt as e}from"./tooltip-DEUc2nzR.js";import{n as t}from"./DialogTitle-BuyEHS0g.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

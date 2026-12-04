@@ -19,6 +19,10 @@ pub struct DateTimePicker {
     /// shifts.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_time: bool,
+    /// Whether the input picks a wall time, a date and a time of day that no time zone shifts. Its
+    /// value is then `YYYY-MM-DDTHH:MM:SS`, without an offset, and the input names no time zone.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_timezone: bool,
     /// The earliest date the input accepts, as `YYYY-MM-DD`. An instant's date is its date in UTC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_date: Option<String>,
@@ -60,6 +64,7 @@ mod tests {
         assert_eq!(at["component"], json!("DateTimePicker"));
         for absent in [
             "withoutTime",
+            "withoutTimezone",
             "minDate",
             "maxDate",
             "withoutSeconds",
@@ -88,5 +93,11 @@ mod tests {
         assert_eq!(at["withoutSeconds"], json!(true));
         assert_eq!(at["timezone"], json!("Asia/Ho_Chi_Minh"));
         assert_eq!(at["suffixIcon"], json!("calendar"));
+        let wall = round_trip(BuiltinComponent::DateTimePicker(DateTimePicker {
+            field: field("remind_at"),
+            without_timezone: true,
+            ..DateTimePicker::default()
+        }));
+        assert_eq!(wall["withoutTimezone"], json!(true));
     }
 }
