@@ -111,7 +111,9 @@ impl SubscriberResource {
     }
 
     /// A long list, which pages by cursor so that no page counts it, with the confirmed readers who
-    /// get the newsletter first.
+    /// get the newsletter first. A cursor holds the sorted columns' values, so Name sorts by the
+    /// first name and the address, which every reader has, rather than the last name, which some
+    /// lack.
     fn table(table: Table<Subscriber>) -> Table<Subscriber> {
         table
             .columns((
@@ -120,8 +122,7 @@ impl SubscriberResource {
                     Some(last_name) => format!("{} {last_name}", subscriber.first_name),
                     None => subscriber.first_name.clone(),
                 })
-                .sortable_by([Subscriber::last_name])
-                .sortable_by([Subscriber::first_name]),
+                .sortable_by([Subscriber::first_name, Subscriber::email]),
                 TextColumn::new(Subscriber::status)
                     .badge()
                     .labels(SubscriberStatus::options())

@@ -430,9 +430,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         search_keys: relation_search_keys,
     } = relations(resource, &relation_columns);
     let mut search_columns = table_columns.clone();
-    for column in searched_columns(model, table) {
+    for column in named_columns(model, table, "searchable") {
         if !search_columns.contains(&column) {
             search_columns.push(column);
+        }
+    }
+    // A sort orders by the columns that only `sortable_by` and `default_sort` may name, whose NULL
+    // order and collation `is_nullable` and `is_text` tell too, as a cursor's boot check does.
+    let mut sort_columns = table_columns.clone();
+    for column in ["sortable_by", "default_sort"]
+        .into_iter()
+        .flat_map(|method| named_columns(model, table, method))
+    {
+        if !sort_columns.contains(&column) {
+            sort_columns.push(column);
         }
     }
     let search_fns = search(&relation_searches, &relation_search_keys, &search_columns);
@@ -1258,10 +1269,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let counts: &[&str] = &[#(#counts),*];
                         for sortable in table.sortable_columns() {
                             for column in table.sort_columns(sortable).unwrap_or_default() {
-                                if is_nullable(column) {
+                                if is_nullable(column) && column == sortable {
                                     problems.push(::std::format!(
                                         "{} can't sort by `{column}`: a cursor-paginated table can't sort by a column \
                                          that holds NULL. Remove `sortable()` or `cursor_paginate()`",
+                                        ::core::stringify!(#resource),
+                                    ));
+                                } else if is_nullable(column) {
+                                    problems.push(::std::format!(
+                                        "{} can't sort `{sortable}` by `{column}`: a cursor-paginated table can't sort \
+                                         by a column that holds NULL. Sort it by columns that hold none, or remove \
+                                         `cursor_paginate()`",
                                         ::core::stringify!(#resource),
                                     ));
                                 }
@@ -2213,8 +2231,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn is_nullable(column: &str) -> bool {
                 let _ = column;
                 #(
-                    if column == ::laravel::model::Column::name(&ResourceModel::#table_columns) {
-                        return (&Nullable(ResourceModel::#table_columns)).is_nullable();
+                    if column == ::laravel::model::Column::name(&ResourceModel::#sort_columns) {
+                        return (&Nullable(ResourceModel::#sort_columns)).is_nullable();
                     }
                 )*
                 #nullable_relations
@@ -2254,8 +2272,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn is_text(column: &str) -> bool {
                 let _ = column;
                 #(
-                    if column == ::laravel::model::Column::name(&ResourceModel::#table_columns) {
-                        return (&Texts(ResourceModel::#table_columns)).is_text();
+                    if column == ::laravel::model::Column::name(&ResourceModel::#sort_columns) {
+                        return (&Texts(ResourceModel::#sort_columns)).is_text();
                     }
                 )*
                 #text_relations
@@ -3920,11 +3938,15 @@ fn search(relation_searches: &[TokenStream], relation_keys: &[LitStr], columns: 
     }
 }
 
-/// The model's columns that `Table::searchable(..)` adds to the search in `table()`, as `id` and
-/// `slug` in `.searchable((Post::id, Post::slug))`. A column's own `searchable()` takes no argument.
-fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
+/// The model's columns that `table()` names in the first argument of its calls of `method`: as `id`
+/// and `slug` in `.searchable((Post::id, Post::slug))`, which adds them to the search,
+/// `last_name` in `.sortable_by([Subscriber::last_name])`, or `published_at` in
+/// `.default_sort(Post::published_at, SortDirection::Desc)`. A column's own `searchable()` takes no
+/// argument.
+fn named_columns(model: &syn::Path, table: &syn::ImplItemFn, method: &str) -> Vec<Ident> {
     struct Calls<'a> {
         model: &'a Ident,
+        method: &'a str,
         columns: Vec<Ident>,
     }
 
@@ -3932,8 +3954,10 @@ fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
 
     impl<'ast> Visit<'ast> for Calls<'_> {
         fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
-            if call.method == "searchable" && call.args.len() == 1 {
-                Columns(self).visit_expr(&call.args[0]);
+            if call.method == self.method
+                && let Some(first) = call.args.first()
+            {
+                Columns(self).visit_expr(first);
             }
             visit::visit_expr_method_call(self, call);
         }
@@ -3954,6 +3978,7 @@ fn searched_columns(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
 
     let mut calls = Calls {
         model: &model.segments.last().expect("a path has a segment").ident,
+        method,
         columns: Vec::new(),
     };
     calls.visit_block(&table.block);

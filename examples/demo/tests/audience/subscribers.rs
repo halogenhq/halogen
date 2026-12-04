@@ -116,15 +116,18 @@ async fn the_list_pages_by_cursor_without_counting(app: Application) -> laravel:
     Ok(())
 }
 
+/// The list pages by cursor, which holds the sorted columns' values, so Name sorts by the first name
+/// and the address, which every reader has, rather than by the last name, which some lack.
 #[laravel::test]
-async fn the_name_sorts_by_last_then_first_name_and_is_searched(app: Application) -> laravel::Result<()> {
+async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
-    let named = async |first: &str, last: &str| -> laravel::Result<Subscriber> {
-        create!(Subscriber::factory() { first_name: first, last_name: last }).await
+    let named = async |first: &str, last: Option<&str>, email: &str| -> laravel::Result<Subscriber> {
+        create!(Subscriber::factory() { first_name: first, last_name: last, email: email }).await
     };
-    let binh = named("Binh", "Tran").await?;
-    let an = named("An", "Tran").await?;
-    let chi = named("Chi", "Le").await?;
+    let binh = named("Binh", Some("Tran"), "binh@example.net").await?;
+    let an_tran = named("An", Some("Tran"), "an.tran@example.net").await?;
+    let chi = named("Chi", None, "chi@example.net").await?;
+    let an_le = named("An", Some("Le"), "an.le@example.net").await?;
 
     let page = app
         .halogen()
@@ -133,8 +136,9 @@ async fn the_name_sorts_by_last_then_first_name_and_is_searched(app: Application
         .acting_as(&moderator)
         .await
         .assert_halogen();
-    page.equals("records.data.0.name", "Chi Le");
-    assert_eq!(keys(&page), [chi.id, an.id, binh.id]);
+    page.equals("records.data.0.name", "An Le")
+        .equals("records.data.3.name", "Chi");
+    assert_eq!(keys(&page), [an_le.id, an_tran.id, binh.id, chi.id]);
 
     app.halogen()
         .search("binh")

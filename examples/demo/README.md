@@ -347,7 +347,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | `default` | Post `fee`, `default(0)` | Staff writers' posts carry no fee and show ₫0. | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
 | `color` | Meetup `kind` | | [Columns](../../crates/halogen/docs/columns.md#text-columns) |
 | `width`, `alignment` | Comment `status` (`width("8rem")`); Post `published` (`Alignment::Center`) | | [Columns](../../crates/halogen/docs/columns.md#options-of-every-column) |
-| `TextColumn::computed`, `sortable_by` | Subscriber name, `sortable_by([Subscriber::last_name, Subscriber::first_name])` | | [Columns](../../crates/halogen/docs/columns.md#sorting) |
+| `TextColumn::computed`, `sortable_by` | Subscriber name, `sortable_by([Subscriber::first_name, Subscriber::email])` | The list pages by cursor, so the name sorts by columns every reader has, never the last name that some lack. | [Columns](../../crates/halogen/docs/columns.md#sorting) |
 | `IconColumn::boolean` | Post `published` | | [Columns](../../crates/halogen/docs/columns.md#icon-and-image-columns) |
 | `true_icon`, `false_icon`, `true_color`, `false_color` | Meetup `online` (`Icon::Video`, `Icon::MapPin`) | | [Columns](../../crates/halogen/docs/columns.md#icon-and-image-columns) |
 | `IconColumn::icons`, `colors` | Meetup `kind` | | [Columns](../../crates/halogen/docs/columns.md#icon-and-image-columns) |
@@ -378,7 +378,7 @@ A list sorts, filters and counts in the database, so each place below has the in
 | NULLs last in both directions, and text sorted with upper and lower case together, on every engine (D41) | Posts by Published at and by Title | Drafts have no publication date and follow the published posts either way; titles sort alike on SQLite. | [Columns](../../crates/halogen/docs/columns.md#sorting) |
 | `sort_nulls(Nulls::First)` | Issues by Sends | The issues no one has scheduled yet come first, either way. | [Columns](../../crates/halogen/docs/columns.md#sorting) |
 | Number pages (default) | Posts, Comments, and the rest | Tabs count by number. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
-| `cursor_paginate` | Subscribers; the Reviews relation manager | No count on a large list. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
+| `cursor_paginate`, and the boot's refusal of a nullable column in its sort | Subscribers; the Reviews relation manager | No count on a large list; a cursor can't page past a reader without a last name. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
 | `select_current_page_only` | Subscribers | Cursor pages have no total to select across. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
 | `simple_paginate` | Staff → Posts relation manager | The staff list already counts posts. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
 | `paginated`, `default_pagination_page_option` | Subscribers, `paginated([25, 50, 100])`, 50 | Audience lists are long. | [Columns](../../crates/halogen/docs/columns.md#pagination) |

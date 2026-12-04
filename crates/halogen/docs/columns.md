@@ -220,18 +220,18 @@ TextColumn::new(Redirect::from_path)
 
 ## Sorting
 
-`sortable()` lets users sort by a column, which the URL spells `sort=title`, or `sort=-title` for descending. `.default_sort(Comment::created_at, SortDirection::Desc)` sorts a list whose URL asks for no sort, with the header showing its arrow, and lets the list be sorted by that column whether or not it is `sortable()`. A computed column sorts by the model columns that `sortable_by([Subscriber::last_name])` names, in turn; calling it again adds a tie-breaker of another type.
+`sortable()` lets users sort by a column, which the URL spells `sort=title`, or `sort=-title` for descending. `.default_sort(Comment::created_at, SortDirection::Desc)` sorts a list whose URL asks for no sort, with the header showing its arrow, and lets the list be sorted by that column whether or not it is `sortable()`. A computed column sorts by the model columns that `sortable_by([Subscriber::first_name, Subscriber::email])` names, in turn; calling it again adds a tie-breaker of another type.
 
-A sort orders the same way on every database. The records without a value come last in both directions, so The Forge's drafts, which have no publication date, follow the published posts whichever way Published at sorts; `sort_nulls(Nulls::First)` puts them first, as the newsletter's unscheduled issues come before the scheduled ones. Text sorts alphabetically, upper and lower case together: in the database's collation on Postgres, MySQL and MariaDB, which a UTF-8 database orders by language, and with `NOCASE` on SQLite, which folds ASCII letters only. `sort_collation(Collation::Binary)` sorts a text column by code point, upper case first, as for paths and codes. A cursor-paginated table compares its sort's columns as they are, so it keeps the database's own order of text there.
+A sort orders the same way on every database. The records without a value come last in both directions, so The Forge's drafts, which have no publication date, follow the published posts whichever way Published at sorts; `sort_nulls(Nulls::First)` puts them first, as the newsletter's unscheduled issues come before the scheduled ones. Text sorts alphabetically, upper and lower case together: in the database's collation on Postgres, MySQL and MariaDB, which a UTF-8 database orders by language, and with `NOCASE` on SQLite, which folds ASCII letters only. Both apply to every column a sort orders by, those that only `sortable_by` and `default_sort` name included. `sort_collation(Collation::Binary)` sorts a text column by code point, upper case first, as for paths and codes. A cursor-paginated table compares its sort's columns as they are, so it keeps the database's own order of text there.
 
 ## Pagination
 
 A table pages by number, with a total, and offers 10, 25, 50 or 100 rows a page. `.paginated([25, 50, 100])` sets the sizes it offers, which are the only ones a request may ask for, and `.default_pagination_page_option(50)` the size it starts with; no page holds more than 100 rows. Two modes skip the count, which a large table needs:
 
 - `.simple_paginate()` offers previous and next only.
-- `.cursor_paginate()` pages after a cursor rather than an offset, which keeps deep pages fast. A cursor holds the sorted column's value, which can't be `NULL`, so a cursor-paginated table sorts only by columns that never hold `NULL`, and never by a `count`; the panel checks both when it boots.
+- `.cursor_paginate()` pages after a cursor rather than an offset, which keeps deep pages fast. A cursor holds the sorted columns' values, which can't be `NULL`, so a cursor-paginated table sorts only by columns that never hold `NULL`, those of `sortable_by` and `default_sort` included, and never by a `count`; the panel fails to boot otherwise, naming the sort and the column.
 
-The Forge's subscribers are a long list:
+The Forge's subscribers are a long list. Some readers give no last name, so the name sorts by the first name and the address, which every reader has:
 
 ```rust
 # use app::*;
@@ -254,8 +254,7 @@ impl SubscriberResource {
                     Some(last_name) => format!("{} {last_name}", subscriber.first_name),
                     None => subscriber.first_name.clone(),
                 })
-                .sortable_by([Subscriber::last_name])
-                .sortable_by([Subscriber::first_name]),
+                .sortable_by([Subscriber::first_name, Subscriber::email]),
                 TextColumn::new(Subscriber::created_at).label("Subscribed").date().sortable(),
             ))
             .searchable((Subscriber::first_name, Subscriber::last_name))
