@@ -4,12 +4,13 @@
 - [laravel-rust-admin](#laravel-rust-admin)
 - [Filament 6](#filament-6)
 - [Filament's Inertia pages](#filaments-inertia-pages)
+- [Benchmark](#benchmark)
 - [What Halogen doesn't have yet](#what-halogen-doesnt-have-yet)
 - [Sources](#sources)
 
 ## Introduction
 
-Halogen is "Filament, but type-safe and a real SPA", for applications written in Laravel for Rust. This page compares it with the other admin panel crate for Laravel for Rust, and with Filament, whose vocabulary Halogen takes. Every claim about another project cites its source, pinned to the version read on 2026-12-04: `laravel-rust-admin` 0.1.1, the latest release on crates.io; Filament's `6.x` branch at commit `b49192b`, which has no release yet; and Filament's `feat/inertia-pages` branch at commit `1efcefc`, the last commit of its pull request.
+Halogen is "Filament, but type-safe and a real SPA", for applications written in Laravel for Rust. This page compares it with the other admin panel crate for Laravel for Rust, and with Filament, whose vocabulary Halogen takes, then measures how its panel holds up at a million rows. Every claim about another project cites its source, pinned to the version read on 2026-12-04: `laravel-rust-admin` 0.1.1, the latest release on crates.io; Filament's `6.x` branch at commit `b49192b`, which has no release yet; and Filament's `feat/inertia-pages` branch at commit `1efcefc`, the last commit of its pull request.
 
 ## laravel-rust-admin
 
@@ -61,6 +62,97 @@ Its pull request, [filamentphp/filament#20504][fip-pr], was closed without being
 
 Halogen's whole panel is one Inertia app: the resources' list, create, edit and View pages, the auth pages and your [custom pages](plugins.md#custom-pages). A panel without custom components needs no Node in the host.
 
+## Benchmark
+
+Halogen's benchmark ([`examples/demo/benches/panel`][bench]) runs The Forge, its reference app, with the subscribers, the posts and the comments grown to 10,000 rows each, then to 1,000,000. Each case sends the request that the panel's page sends: an Inertia visit of a list, searched, sorted or filtered; a save; a bulk delete of a page of 50 subscribers; the bell's partial reload; a CSV export. The community team's moderator visits the subscribers and the comments, and an admin the posts and the dashboard. A request goes through the application's routing, middleware, policies, Halogen and the database, in the release profile and in the same process, without a socket: the times leave out the network and the browser. Once the tables have grown, the bench updates the engine's planner statistics, as a database that grew over time has them. Each case runs once to warm up, then 5 to 30 times.
+
+The numbers below were measured on 2026-12-04 on an Apple M4 with 16 GB of memory, macOS 27, Rust 1.100.1 and laravel-rust 0.2.0, against PostgreSQL 18.7 on the same machine, MySQL 8.4.13 and MariaDB 11.8.10 in local containers, and SQLite in a file. The [`bench` workflow][bench-workflow] measures the same cases on GitHub's runners for every change to the code, keeps each run's report, and fails a pull request that regresses on main's latest report: a query more, a payload or a bundle more than 5% larger, or a median more than 30% slower.
+
+**Latency at 1,000,000 rows,** p50 and p99 in milliseconds:
+
+| Case | PostgreSQL | MySQL | MariaDB | SQLite |
+|---|--:|--:|--:|--:|
+| Subscribers: list | 0.7 / 0.9 | 1.2 / 1.5 | 1.2 / 1.5 | 0.5 / 0.6 |
+| Subscribers: search | 1.8 / 1.9 | 1.7 / 1.8 | 1.8 / 1.8 | 0.7 / 0.7 |
+| Subscribers: sort by name | 16.6 / 38.2 | fails | fails | fails |
+| Subscribers: filter | 0.7 / 0.8 | 1.2 / 1.5 | 1.2 / 1.5 | 0.5 / 0.6 |
+| Subscribers: store | 0.5 / 8.2 | 2.7 / 3.3 | 1.0 / 1.2 | 0.2 / 0.4 |
+| Subscribers: bulk delete of 50 | 18.5 / 19.0 | 159.5 / 175.4 | 40.5 / 41.9 | 8.3 / 12.8 |
+| Posts: list | 64.8 / 67.0 | 38.6 / 39.1 | 653.8 / 669.0 | 8.2 / 8.6 |
+| Posts: search | 754.7 / 763.9 | 762.4 / 775.5 | 935.4 / 940.6 | 243.1 / 246.9 |
+| Posts: sort by title | 60.2 / 62.9 | 37.2 / 37.7 | 657.1 / 670.1 | 148.1 / 150.2 |
+| Posts: filter | 54.8 / 74.0 | 27.8 / 28.1 | 27.3 / 28.2 | 25.6 / 26.3 |
+| Posts: bell reload | 85.2 / 105.1 | 36.9 / 37.2 | 659.1 / 668.9 | 7.7 / 8.0 |
+| Posts: edit page | 0.6 / 0.7 | 1.6 / 2.0 | 1.5 / 1.9 | 0.4 / 0.4 |
+| Comments: list | 33.6 / 46.2 | 30.6 / 31.2 | 316.9 / 324.3 | 11.4 / 12.0 |
+| Dashboard | 103.3 / 120.5 | 165.5 / 169.0 | 933.7 / 947.6 | 146.1 / 148.4 |
+
+**Latency at 10,000 rows,** p50 and p99 in milliseconds:
+
+| Case | PostgreSQL | MySQL | MariaDB | SQLite |
+|---|--:|--:|--:|--:|
+| Subscribers: list | 0.6 / 0.8 | 1.3 / 1.4 | 1.2 / 1.8 | 0.5 / 0.6 |
+| Subscribers: search | 1.7 / 1.9 | 1.7 / 1.9 | 1.8 / 2.0 | 0.7 / 0.8 |
+| Subscribers: sort by name | 0.8 / 0.8 | fails | fails | fails |
+| Subscribers: filter | 0.6 / 0.7 | 2.1 / 2.2 | 1.3 / 1.5 | 0.5 / 0.6 |
+| Subscribers: store | 0.4 / 0.7 | 2.3 / 3.1 | 1.0 / 1.3 | 0.2 / 0.3 |
+| Subscribers: bulk delete of 50 | 18.3 / 21.1 | 145.1 / 162.7 | 47.7 / 66.5 | 8.7 / 9.1 |
+| Posts: list | 1.1 / 1.5 | 3.5 / 3.8 | 3.8 / 4.3 | 0.6 / 0.7 |
+| Posts: search | 8.4 / 9.0 | 10.2 / 10.6 | 7.1 / 7.4 | 2.9 / 3.0 |
+| Posts: sort by title | 1.4 / 1.5 | 3.6 / 3.8 | 4.2 / 4.9 | 1.9 / 2.1 |
+| Posts: filter | 1.9 / 2.2 | 3.5 / 3.6 | 4.2 / 4.5 | 0.9 / 1.1 |
+| Posts: bell reload | 1.3 / 1.6 | 3.4 / 3.6 | 4.0 / 4.6 | 0.5 / 0.5 |
+| Posts: edit page | 0.6 / 0.8 | 1.5 / 1.8 | 1.6 / 1.7 | 0.4 / 0.4 |
+| Posts: export of 10,000 rows | 189.5 / 196.5 | 162.7 / 169.4 | 162.2 / 1,107.3 | 92.4 / 92.7 |
+| Comments: list | 9.7 / 10.1 | 10.9 / 12.6 | 32.4 / 243.0 | 4.6 / 4.8 |
+| Dashboard | 4.2 / 6.7 | 3.2 / 3.4 | 13.0 / 50.5 | 1.6 / 1.6 |
+
+**Work per request** on PostgreSQL, the same at both scales: the queries a request runs, the gzipped payload of the visit, and the most heap the request allocates above what was live before it. The other engines run the same queries, except where noted, and their heap differs by a few kilobytes.
+
+| Case | Queries | Payload, gzip | Peak heap |
+|---|--:|--:|--:|
+| Subscribers: list, search, sort or filter | 2 | 8.8–9.4 KB | 362–369 KB |
+| Subscribers: store | 3, 5 on MySQL | redirect | 181 KB |
+| Subscribers: bulk delete of 50 | 201, 301 on MySQL | redirect | 214 KB |
+| Posts: list, search, sort or filter | 8 | 9.4–9.8 KB | 416–422 KB |
+| Posts: bell reload | 8 | 0.2 KB | 420 KB |
+| Posts: edit page | 4 | 8.6 KB | 348 KB |
+| Posts: export of 10,000 rows | 83 | 231 KB | 3.4 MB |
+| Comments: list | 4 | 8.0 KB | 2.9 MB |
+| Dashboard | 5 | 5.9 KB | 214 KB |
+
+**Initial JavaScript per page:** the bundle's entry, the page's chunk and every module they import statically, which a first visit loads before it renders. The modules a page loads on demand, such as a modal, a chart or an icon that the schema names, come after.
+
+| Page | Files | Size | gzip |
+|---|--:|--:|--:|
+| Resources/Index | 56 | 801.4 KB | 269.5 KB |
+| Resources/Create | 49 | 796.8 KB | 265.3 KB |
+| Resources/Edit | 68 | 903.6 KB | 302.5 KB |
+| Resources/View | 67 | 904.5 KB | 302.5 KB |
+| Dashboard | 63 | 891.5 KB | 297.2 KB |
+| Pages/Show | 50 | 802.9 KB | 267.9 KB |
+| Auth/Login | 15 | 440.7 KB | 146.6 KB |
+
+What the numbers show:
+
+- **Cursor pages stay flat.** The subscribers list pages by cursor and never counts, so its first page costs about a millisecond at a million rows on every engine, as it does at ten thousand.
+- **Counting and searching grow with the table.** The posts list counts its rows for its numbered pages: 8 ms at a million rows on SQLite, 39–65 ms on MySQL and PostgreSQL, and 654 ms on MariaDB. Its search matches `%kubernetes%` in each post's title, slug, key and author, which no index serves: 0.24–0.94 s at a million rows.
+- **A partial reload does the whole page's work.** The bell's reload asks for the unread count alone, a fifth of a kilobyte, but runs the list's 8 queries, so it costs what the list costs.
+- **Relationship filters preload their options.** The Comments list's Post filter reads its options with every visit: 2.4–2.9 MB of heap per request, and up to 317 ms at a million rows.
+- **Bulk actions run record by record.** Deleting 50 subscribers runs 201 queries, 301 on MySQL: each record is loaded, authorized and deleted on its own, as its policy and events need.
+- **Exports stream up to their cap.** The posts export streams its 10,000 rows in 92–190 ms. At a million posts it is above the 50,000 rows that an export streams, so it queues instead, which the bench doesn't measure.
+- **Sorting the subscribers by name fails on MySQL, MariaDB and SQLite.** Those engines sort a missing last name first, and the cursor can't page from a row whose sort column is NULL.
+- **The initial JavaScript is large.** A resource page loads 265–303 KB of gzipped JavaScript before it renders, and the login page 147 KB.
+
+To run the benchmark, point `DATABASE_URL` at a database created for it, whose name contains `bench`, because the bench empties it:
+
+```shell
+DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
+    cargo bench -p halogen-demo --bench panel
+```
+
+Build it with `--no-default-features --features mysql` for MySQL and MariaDB, or with `--no-default-features --features sqlite` for SQLite. The bench writes its report to `target/bench/<engine>.json`, and `BENCH_BASELINE` compares a run with an earlier report; the [bench's source][bench] lists the other settings.
+
 ## What Halogen doesn't have yet
 
 Filament has years of features, plugins and users behind it. Halogen has no release yet, and until its first one any change may break your code. That release waits for the whole [roadmap](https://github.com/halogenhq/halogen/blob/main/docs/roadmap/README.md), which still has to build, among others:
@@ -68,6 +160,7 @@ Filament has years of features, plugins and users behind it. Halogen has no rele
 - global search, multi-factor authentication, several panels and tenancy;
 - inline editing in tables, reorderable records, soft deletes and undo;
 - realtime updates, saved table views and an activity log of every write;
+- requests that compute only the props a visit asks for, and lists that stay fast at a million rows on every engine, as the [benchmark](#benchmark) measures;
 - Halogen's own design system, in the Precision direction.
 
 ## Sources
@@ -78,6 +171,7 @@ Read on 2026-12-04.
 - Filament `6.x` at `b49192be4df782a596381f4437e0b711f5efc7f1`: [composer.json][f6-composer], [docs/01-introduction/01-overview.md][f6-intro], [docs/01-introduction/03-ai.md][f6-ai], [docs/03-resources/01-overview.md][f6-resources], [docs/05-panel-configuration.md][f6-panel], [docs/09-advanced/06-security.md][f6-security], [docs/10-testing/01-overview.md][f6-testing], [docs/13-deployment.md][f6-deploy], [docs/14-upgrade-guide.md][f6-upgrade], [packages/forms/docs/22-custom-fields.md][f6-custom], [packages/schemas/src/Components/Concerns/CanBeHidden.php][f6-hidden].
 - Filament `feat/inertia-pages` at `1efcefcb1c7506f42b09d37d3aae7df3e0f7b977`: [docs/06-navigation/02-custom-pages.md][fip-pages], [packages/panels/src/Pages/Concerns/InteractsWithInertia.php][fip-interacts]; [pull request #20504][fip-pr] and [discussion #20644][fip-discussion].
 - Inertia: [pull request #3259][inertia-pr].
+- Halogen's benchmark: [examples/demo/benches/panel][bench] and [.github/workflows/bench.yml][bench-workflow].
 
 [lra-readme]: https://docs.rs/crate/laravel-rust-admin/0.1.1/source/README.md
 [lra-cargo]: https://docs.rs/crate/laravel-rust-admin/0.1.1/source/Cargo.toml
@@ -99,3 +193,5 @@ Read on 2026-12-04.
 [fip-pr]: https://github.com/filamentphp/filament/pull/20504
 [fip-discussion]: https://github.com/filamentphp/filament/discussions/20644
 [inertia-pr]: https://github.com/inertiajs/inertia/pull/3259
+[bench]: https://github.com/halogenhq/halogen/blob/main/examples/demo/benches/panel/main.rs
+[bench-workflow]: https://github.com/halogenhq/halogen/blob/main/.github/workflows/bench.yml
