@@ -496,5 +496,6 @@ These have no honest place in the domain. Each is decided:
 - **Sources added to the Content Security Policy:** `Panel::content_security_policy` and `ContentSecurityPolicy::add`. The Forge serves its logos, avatars, map and scripts from its own origin, so its policy needs no other source. Crate tests in `csp.rs`.
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
 - **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and [Resources](../../crates/halogen/docs/resources.md#defining-a-resource).
+- **Tenant billing hooks:** `Panel::tenant_billing_provider`, `requires_tenant_subscription` and the resource argument of the same name (P16 T16.8, D44). The Forge and The Anvil belong to one publisher, which doesn't bill itself. Crate tests with a provider fixture, and the docs.
 
 Three features have their place but aren't built there yet, and the roadmap's Backlog holds each: a save's toast from a write hook (the subscribers' `after_create`, "Confirmation email sent"), a relationship select among the dashboard's filters (Category), and a reset link that a page action sends (`InviteStaff`).

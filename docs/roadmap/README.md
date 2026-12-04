@@ -130,7 +130,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4, M6, M7 | P34, P35, P36 | todo |
 | [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | todo |
 | [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | M6 | P14, P34, P27, P35 | todo |
-| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership | M6 | P22, P23, P34, P27, P11, P14; after P12, P15 and P51 | todo |
+| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership; billing hooks | M6 | P22, P23, P34, P27, P11, P14; after P12, P15 and P51 | todo |
 | [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | M6 | P24, P8, P22 | todo |
 | [P37](phases/p37-soft-deletes.md) | Soft deletes | M6 | P22 | todo |
 | [P38](phases/p38-realtime-and-performance.md) | Realtime, collaboration and performance evidence | M5, M6 | P25, P13, P22 | todo |
@@ -157,7 +157,6 @@ What the demo needs that Halogen can't do yet, and that no phase owns. A gap tha
 
 | Gap | Place in the demo | Found in |
 |---|---|---|
-| Tenant billing: a `BillingProvider` trait and a subscription middleware (Filament's Spark integration). Waits on the maintainer's decision | none yet; The Forge and The Anvil if publications become paid | v1 audit AUTH-20 |
 | Undo for bulk updates other than deletes, through server-issued inverse patches (`docs/research/rust-first-differentiators-2026-12-02.md`, section 2.10). Waits on the maintainer's decision | Comments: undo a bulk approve | v1 audit NTF-03 |
 
 ## Upstream (laravel-rust)

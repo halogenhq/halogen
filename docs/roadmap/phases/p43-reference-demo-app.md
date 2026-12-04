@@ -406,6 +406,7 @@ These have no honest place in the domain. Each is decided:
 - **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them (below).
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
 - **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and README.
+- **Tenant billing hooks:** `Panel::tenant_billing_provider`, `requires_tenant_subscription` and the resource argument of the same name (P16 T16.8, D44). The Forge and The Anvil belong to one publisher, which doesn't bill itself. Crate tests with a provider fixture, and the docs.
 
 ## Migration of what exists
 

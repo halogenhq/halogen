@@ -142,6 +142,12 @@ A fixture corpus per schema version is generated from the real builders, frozen 
 
 `halogen::Plugin<U>` has `const ID`, `type Config`, `const SCHEMA` and `register(&self, panel, &config)`. `Config` is a struct that derives `laravel::config::Section`; laravel-rust 0.1.x has no `Section` trait to bound it by (U21), so the bound is `Default + Send + Sync + 'static`. Boot fails, naming the plugin, on a schema version mismatch, a duplicate ID, a slug collision, an unset config section or a component with no renderer. `halogen::testing::assert_plugin_conforms(plugin)` checks a plugin in CI. A plugin that fails fast at boot, with a named error, makes D2's open component model safe to depend on across versions.
 
+### D44: Tenant billing is hooks only
+
+Halogen ships the billing hooks of a tenant panel, as Filament does, and no billing integration of its own: a `BillingProvider` trait, a billing route in the tenant menu, and a middleware that requires the current tenant's subscription, for the whole panel or per resource and page (P16 T16.8). The provider decides what billing means; Halogen bundles no Stripe or other payment client. Filament's own integration is a separate Spark package (`F6/docs/07-users/03-tenancy.md:244-350`).
+
+The maintainer decided this on 2026-12-04 (the v1 audit's AUTH-20 and open decision 4).
+
 ## Security
 
 ### D12: Secure defaults, stricter than Filament
