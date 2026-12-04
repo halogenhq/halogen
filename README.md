@@ -116,6 +116,7 @@ E2E_PORT=8002 npx playwright test      # on another port
 | `table-defaults.spec.ts` | Create another, default sorts and prefetch on Comments, Issues and Posts. |
 | `locale.spec.ts` | A Vietnamese browser and the editor's language. |
 | `panel-shell.spec.ts` | The first paint's theme, leaving a dirty form and an expired CSRF token. |
+| `shell-navigation.spec.ts` | The sidebar collapsed and its groups folded across a reload, its menus when collapsed, and a viewer's 403 inside the layout with axe gating `region`. |
 | `accessibility.spec.ts` | axe in light and dark mode on the login, posts, comments, venue and subscriber View pages, Settings, the Calendar and each step of the Issue wizard, and the focus after visits, saves, dialogs and deletes. |
 | `auth-pages.spec.ts` | Password reset, email verification and the profile, for a new staff member. |
 | `dashboard.spec.ts` | The dashboard's widgets, filters and who sees which, and the posts' weekly chart. |
