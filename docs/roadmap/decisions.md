@@ -104,6 +104,17 @@ Shareable state lives in the URL: search, sort, filters, page and tab. Per-viewe
 
 On 2026-12-04 the maintainer put saved views in core, free, both per-user named views and views shared with a team through the server (the v1 audit's TBL-64; React-Admin ships them free, `RA/docs/SavedQueriesList.md`). Until then this entry kept no server-side state in v1 and left named views to a paid plugin (D34).
 
+### D41: One search and sort semantics on every engine
+
+A table searches and sorts the same way on Postgres, MySQL, MariaDB and SQLite (D16):
+- **Search is case- and accent-insensitive by default,** so "pho" and "PHỞ" both find "Phở". Each engine gets there with its own tool: `unaccent` on Postgres, an accent- and case-insensitive collation on MySQL and MariaDB, and on SQLite a Unicode folding of case and accents (U23). A column opts out for exact matching with `without_search_folding()`.
+- **SQLite's large-table search is FTS5,** with the `unicode61` tokenizer and `remove_diacritics`, so P40's full-text mode works on every engine (U30).
+- **NULLs sort last in both directions** on every engine, emulated where an engine has no `NULLS LAST` (U22), and a column overrides it with `sort_nulls(Nulls::First)`.
+
+Users of a production target see one behaviour, and a test on one engine means the same on the others (P45). What laravel-rust's public builder lacks for this is asked upstream first (D38).
+
+The maintainer decided this on 2026-12-04 (the v1 audit's open decisions 8 and 9, the NULL order delegated to Halogen).
+
 ### D24: Stale-write protection is on by default
 
 Every edit carries a version token: an integer `version` column, else `updated_at`, else a hash of the projected form columns. `update` re-reads the row with `lock_for_update` inside the P22 transaction. On a mismatch nothing is written, and the response is `Redirect::back()` with a typed `conflict` flash limited to projected, policy-visible fields; React merges per field. Opt out with `without_version_check`.
