@@ -175,6 +175,10 @@ pub trait Resource<U>: Send + Sync {
     /// The page of the records that the query's search, filters and tab match, in its sort.
     fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, IndexRecords>;
 
+    /// How many records the query's search, filters and tab match, which one count query reads without
+    /// listing any. None when the table doesn't count its records, because it pages without a total.
+    fn count<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Option<u64>>;
+
     /// The route keys of the records that the query's search and filters match, at most `limit`
     /// of them, in key order. The sort and page are ignored.
     fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;

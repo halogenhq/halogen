@@ -2757,6 +2757,23 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
+                fn count<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    query: ::halogen::TableQuery,
+                ) -> ::halogen::BoxFuture<'a, ::core::option::Option<u64>> {
+                    ::std::boxed::Box::pin(async move {
+                        let scope = self.current_scope();
+                        #authorize_view_any
+                        let table = self.table.visible_to(user).await?;
+                        if table.pagination_mode() != ::halogen::table::PaginationMode::Default {
+                            return ::core::result::Result::Ok(::core::option::Option::None);
+                        }
+                        let count = filtered(&table, &query, user, scope)?.count().await?;
+                        ::core::result::Result::Ok(::core::option::Option::Some(count))
+                    })
+                }
+
                 fn matching_keys<'a>(
                     &'a self,
                     user: &'a #user,

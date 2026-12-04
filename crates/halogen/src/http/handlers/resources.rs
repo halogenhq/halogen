@@ -43,13 +43,11 @@ pub async fn index<U: PanelUser>(
         .filter(|tab| tab.badge_count)
         .map(|tab| tab.name.clone())
         .collect();
-    // The fewest records a page offers, as counting reads one page of each tab.
-    let per_page = schema.table.pagination_page_options.iter().min().copied();
     let tab_counts = match counted.is_empty() {
         true => inertia::null(),
         false => {
             let (resource, user) = (Arc::clone(&resource), user.clone());
-            inertia::defer(async move || tab_counts(&*resource, &user, counted, per_page).await)
+            inertia::defer(async move || tab_counts(&*resource, &user, counted).await)
         }
     };
     let widgets = resource_props(&panel, &user, &*resource, Location::Index(query.clone()), query_string).await?;
@@ -96,24 +94,22 @@ fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
 }
 
-/// How many records each of `tabs` keeps, by name, which their badges show. A table that doesn't
-/// count its records, because it pages without a total, has none.
+/// How many records each of `tabs` keeps, by name, which their badges show: one count query each,
+/// which lists no records. A table that doesn't count its records, because it pages without a total,
+/// has none.
 async fn tab_counts<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
     tabs: Vec<String>,
-    per_page: Option<u64>,
 ) -> laravel::Result<BTreeMap<String, u64>> {
     let mut counts = BTreeMap::new();
     for tab in tabs {
         let query = TableQuery {
-            per_page,
             filters: BTreeMap::from([(TAB.to_owned(), FilterValue::One(tab.clone()))]),
             ..TableQuery::default()
         };
-        let records = resource.index(user, query).await?.records;
-        if let Some(total) = records.get("total").and_then(Value::as_u64) {
-            counts.insert(tab, total);
+        if let Some(count) = resource.count(user, query).await? {
+            counts.insert(tab, count);
         }
     }
     Ok(counts)
