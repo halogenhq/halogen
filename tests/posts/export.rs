@@ -1,10 +1,11 @@
 //! The posts' CSV export: the list as the editors plan with it and the syndication partners read it,
-//! streamed during the request, in the list's scope, search, filters and sort.
+//! streamed during the request, in the list's scope, search, filters and sort, and over a queue batch
+//! once the list is above the row cap.
 
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, Stage, User};
-use halogen::Panel;
 use halogen::testing::prelude::*;
+use halogen::{Panel, any_user};
 use laravel::model::create;
 use laravel::queue;
 use laravel::testing::prelude::*;
@@ -199,15 +200,39 @@ async fn a_cell_that_a_spreadsheet_would_run_is_escaped(app: Application) -> lar
 }
 
 #[laravel::test]
-async fn a_list_above_the_row_cap_opens_again_with_a_toast(app: Application) -> laravel::Result<()> {
+async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     let ann = staff(Role::Author).await?;
     many_posts(&ann, 50_001).await?;
+    let queue = queue::fake();
 
     app.get("/admin/posts/export?sort=-id")
         .acting_as(&editor)
         .await
         .assert_redirect_to("/admin/posts?sort=-id");
+    app.get("/admin/posts/export")
+        .acting_as(&editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Index")
+        .flash("toast.title", "Export started")
+        .flash("toast.status", "info");
+    // A job for each 500 posts.
+    queue.assert_export_queued::<PostResource, _>(101);
+    Ok(())
+}
+
+#[laravel::test]
+async fn without_database_notifications_a_list_above_the_row_cap_opens_again_with_a_toast(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let ann = staff(Role::Author).await?;
+    many_posts(&ann, 50_001).await?;
+    app.swap(Panel::new(any_user).resource(PostResource::new()));
+    let queue = queue::fake();
+
     app.get("/admin/posts/export")
         .acting_as(&editor)
         .follow_redirects()
@@ -220,6 +245,7 @@ async fn a_list_above_the_row_cap_opens_again_with_a_toast(app: Application) -> 
             "The list has 50001 rows, and an export holds at most 50000. Narrow it with the search or the filters.",
         )
         .flash("toast.status", "danger");
+    queue.assert_nothing_batched();
     Ok(())
 }
 

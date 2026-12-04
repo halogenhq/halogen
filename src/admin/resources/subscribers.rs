@@ -1,5 +1,6 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::{Infolist, TextEntry};
+use halogen::export::{ExportAction, ExportFormat};
 use halogen::form::{CheckboxList, Form, Hidden, Radio, Select, TextInput};
 use halogen::table::{DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn};
 use halogen::widgets::Widgets;
@@ -143,6 +144,12 @@ impl SubscriberResource {
             .select_current_page_only()
             .paginated([25, 50, 100])
             .default_pagination_page_option(50)
+    }
+
+    /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports.
+    /// A workbook can't stream, so the list opens again and the file arrives as a notification.
+    fn export(action: ExportAction<Subscriber>) -> ExportAction<Subscriber> {
+        action.format(ExportFormat::Xlsx)
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
