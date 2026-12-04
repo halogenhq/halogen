@@ -1,12 +1,17 @@
 use laravel::http::UploadedFile;
 use laravel::prelude::*;
+use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
-use crate::http::PanelUser;
+use crate::export::owner;
+use crate::http::{PanelUser, throttle};
 use crate::import::{QueuedImport, csv};
 use crate::schema::Status;
 use crate::{Notification, Panel};
+
+/// Imports one user starts a minute, across the panel's resources.
+const START_LIMIT: Limit = Limit::per_minute(5);
 
 /// A CSV file to import, and which of its columns each of the import's reads.
 #[laravel::input]
@@ -27,7 +32,7 @@ pub struct StoreImport {
 /// on the default disk for the queue batch that writes them, and the list opens again with a toast.
 ///
 /// The user must be allowed to list the records: each row is then authorized as the create or the
-/// update that it is.
+/// update that it is. Each user starts at most five imports a minute.
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -39,6 +44,7 @@ pub async fn store<U: PanelUser>(
     if !resource.can_view_any(&user).await? {
         return Err(laravel::abort(403));
     }
+    throttle(&panel, &format!("halogen.imports:{}", owner(&user)), START_LIMIT).await?;
     if panel.database_notifications.is_none() {
         return Err(laravel::Error::msg(
             "an import sends how it went in a database notification: add `database_notifications` to the panel",

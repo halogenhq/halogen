@@ -10,6 +10,7 @@ use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
 
+/// Failed attempts at one login from one IP address.
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);
 
 #[laravel::input]
@@ -46,18 +47,28 @@ pub async fn login<U: PanelUser>(
     let credentials = credentials?;
     let login = input.get(U::LOGIN_FIELD).and_then(Value::as_str).unwrap_or_default();
 
-    let key = format!("halogen.login:{}|{}", login.to_lowercase(), request.ip());
-    rate_limit::check(&key, LOGIN_LIMIT).await??;
+    // One bucket for the login from the address, and one for the address whatever the login, so
+    // that an address can't try one password on many accounts.
+    let ip = request.ip();
+    let buckets = [
+        (format!("halogen.login:{}|{ip}", login.to_lowercase()), LOGIN_LIMIT),
+        (format!("halogen.login.ip:{ip}"), panel.login_rate_limit),
+    ];
+    for (key, limit) in &buckets {
+        rate_limit::check(key, *limit).await??;
+    }
     let user = match auth.validate(login, &credentials.password).await? {
         Some(user) if panel.access.check(&user).await?.allowed() => user,
         _ => {
-            rate_limit::hit(&key, LOGIN_LIMIT).await?;
+            for (key, limit) in &buckets {
+                rate_limit::hit(key, *limit).await?;
+            }
             return Err(InvalidInput::new()
                 .with(U::LOGIN_FIELD, panel.trans("auth.login.failed", &[]))
                 .into());
         }
     };
-    rate_limit::clear(&key).await?;
+    rate_limit::clear(&buckets[0].0).await?;
 
     auth.login(&user).remember(credentials.remember).await?;
     Ok(Redirect::intended(dashboard::show::<U>, ()))

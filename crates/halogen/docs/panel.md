@@ -118,6 +118,7 @@ Labels that you set, such as a field's `label` or a resource's `model_label`, ar
 
 The panel has its own login page at `{panel}/login`, which logs a user in when the access rule lets them in, and otherwise shows the message of a wrong password, so that it doesn't tell who has an account. Failed attempts are throttled. `without_login()` sends guests to your application's own login page instead, the handler marked `#[laravel::auth::page(login)]`.
 
+- `login_rate_limit(Limit::per_minute(10))` throttles the failed logins from one IP address, whatever login they try, to the limit rather than five a minute (see [Security](security.md#panel-access)).
 - `password_reset()` adds a "Forgot password?" link to the login page: `{panel}/forgot-password` emails a link to `{panel}/reset-password/{token}`, laravel-rust's `ResetPasswordEmail`, which the queue sends, so a worker must run. Every request gets the same answer. A link works once, for 60 minutes, and a reset logs the user out of their other sessions.
 - `email_verification()` keeps users who haven't verified their email address on `{panel}/verify-email`, which offers to send them a new link, until they have. The user model derives `MustVerifyEmail`, and the link opens your application's page marked `#[laravel::auth::page(verify_email)]`, which brings the user back to the panel.
 - `profile::<ProfilePage>()` adds a [schema page](#schema-pages) that leads the user menu and edits the user's own record. Below its form, the page offers to change the password, which asks for the current one and logs the user out of their other sessions. `laravel make:halogen-page Profile --profile` writes one.
@@ -129,6 +130,7 @@ The panel has its own login page at `{panel}/login`, which logs a user in when t
 - `middleware(..)` adds middleware to every panel route, after Halogen's own, and `auth_middleware(..)` to the routes of logged-in users only, as The Forge's pages are never stored for a logged-in user.
 - `content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))` adds sources to the panel's strict Content Security Policy (see [Security](security.md#content-security-policy)).
 - `without_history_encryption()` keeps the pages unencrypted in the browser's history, for a panel served over plain HTTP (see [Security](security.md#history-encryption)).
+- `max_pending_upload_bytes(64 * 1024 * 1024)` caps the bytes of the uploads that one user's saves haven't taken yet (see [Security](security.md#file-uploads-and-rich-editor-attachments)).
 - `path("/backoffice")` mounts the panel somewhere other than `/admin`.
 
 ## The dashboard
@@ -388,8 +390,8 @@ A notification stored inside a write's transaction is stored only when the write
 | `colors`, `theme_stylesheet` | The [theme](#branding-and-theme). |
 | `navigation_groups`, `navigation_item`, `user_menu_items`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |
-| `without_login`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
-| `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption` | [Requests and writes](#requests-and-writes). |
+| `without_login`, `login_rate_limit`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
+| `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes` | [Requests and writes](#requests-and-writes). |
 | `dashboard` | The [dashboard](#the-dashboard). |
 | `resource` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |

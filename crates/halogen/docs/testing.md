@@ -653,7 +653,7 @@ The closure gets the `halogen::schema::Notification` that the user's notificatio
 
 ## Exports and imports
 
-`export::<R>()` asks for the list's export, as the search, filters and sort set on the panel select it: a streamed CSV file comes back as the response, and a queued export redirects to the list. `import::<R>(csv, mapping)` sends the text of a CSV file as the import dialog does, with the file's header that each of the import's columns reads; a column that `mapping` leaves out reads the header that is its name or label. A queued export and an import run over a queue batch. With the queue fake, which holds the batch without running it, assert on it with `assert_export_queued` and `assert_import_queued`, and the number of its jobs:
+`export::<R>()` starts the list's export, as the search, filters and sort set on the panel select it: a streamed export redirects to its one-time link, which `follow_redirects()` downloads, and a queued export redirects to the list. `import::<R>(csv, mapping)` sends the text of a CSV file as the import dialog does, with the file's header that each of the import's columns reads; a column that `mapping` leaves out reads the header that is its name or label. A queued export and an import run over a queue batch. With the queue fake, which holds the batch without running it, assert on it with `assert_export_queued` and `assert_import_queued`, and the number of its jobs:
 
 ```rust,no_run,test_harness
 use app::admin::resources::SubscriberResource;
@@ -739,7 +739,7 @@ async fn a_stale_save_conflicts(app: Application) -> laravel::Result<()> {
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "all": true, "input": {...} }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 | `filter_options::<PostResource>(filter)` | `GET /admin/posts/filters/{filter}/options` |
-| `export::<PostResource>()` | `GET /admin/posts/export` |
+| `export::<PostResource>()` | `POST /admin/posts/exports`, the query string in the body |
 | `import::<PostResource>(csv, mapping)` | `POST /admin/posts/import`, a multipart form of `file` and `mapping[column]` |
 | `relation_manager::<StaffResource, PostsRelationManager>(key)` | A `TestRelationManager` of `/admin/staff/{key}/relations/posts`: `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable` and `options` |
 | `page::<SettingsPage>()` | `GET /admin/settings`, a schema page (`#[halogen::page]`) |

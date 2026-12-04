@@ -6,6 +6,8 @@ type Upload = {
     panelPath: string;
     /** The slug of the resource whose form holds the field. */
     resource?: string;
+    /** The route key of the record that the edit page edits, whose update the upload is for. */
+    record?: string;
     /** The name of the field that uploads the file: a file upload, or a rich editor that attaches it. */
     field: string;
     file: File;
@@ -18,9 +20,18 @@ type Upload = {
  * Uploads a file for a field to `{panel}/uploads`, which validates it with the field's rules, and returns the token
  * that the form submits in the file's place.
  */
-export async function uploadFile({ panelPath, resource, field, file, signal, onProgress }: Upload): Promise<string> {
+export async function uploadFile({
+    panelPath,
+    resource,
+    record,
+    field,
+    file,
+    signal,
+    onProgress,
+}: Upload): Promise<string> {
     const data = new FormData();
     data.append('resource', resource ?? '');
+    if (record !== undefined) data.append('record', record);
     data.append('field', field);
     data.append('file', file);
     // Inertia's client, which sends the XSRF token and runs the app's request handlers.

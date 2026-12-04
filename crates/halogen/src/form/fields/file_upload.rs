@@ -300,16 +300,21 @@ struct Token {
     expires: i64,
 }
 
-/// Keeps `file`, uploaded for the field `field` of the resource `resource`, until a save stores it,
-/// and returns the token that the form submits in its place: the upload's details, encrypted with
-/// the application's key, bound to the session through its CSRF token. Once in a while, it deletes
-/// the uploads that no save took within a day.
-pub(crate) async fn keep_upload(resource: &str, field: &str, file: &UploadedFile) -> laravel::Result<String> {
+/// Keeps `file`, uploaded by the user `owner` for the field `field` of the resource `resource`, in
+/// that user's own directory until a save stores it, and returns the token that the form submits in
+/// its place: the upload's details, encrypted with the application's key, bound to the session
+/// through its CSRF token. Once in a while, it deletes the uploads that no save took within a day.
+pub(crate) async fn keep_upload(
+    owner: &str,
+    resource: &str,
+    field: &str,
+    file: &UploadedFile,
+) -> laravel::Result<String> {
     let disk = storage::default_disk()?;
     if Lottery::odds(1, 100).draw() {
         delete_stale_uploads(&disk).await?;
     }
-    let path = disk.put_file(TEMPORARY_DIRECTORY, file).await?;
+    let path = disk.put_file(&format!("{TEMPORARY_DIRECTORY}/{owner}"), file).await?;
     laravel::crypt::encrypt(Token {
         path,
         field: format!("{resource}.{field}"),
@@ -318,19 +323,41 @@ pub(crate) async fn keep_upload(resource: &str, field: &str, file: &UploadedFile
     })
 }
 
-async fn delete_stale_uploads(disk: &Disk) -> laravel::Result<()> {
-    let stale = laravel::now().timestamp().as_second() - UPLOAD_LIFETIME_HOURS * 3600;
-    let paths: Vec<String> = disk.files(TEMPORARY_DIRECTORY).try_collect().await?;
+/// The bytes of the uploads of the user `owner` that no save has taken yet, and that are still
+/// within their day.
+pub(crate) async fn pending_upload_bytes(owner: &str) -> laravel::Result<u64> {
+    let disk = storage::default_disk()?;
+    let paths: Vec<String> = disk
+        .files(&format!("{TEMPORARY_DIRECTORY}/{owner}"))
+        .try_collect()
+        .await?;
+    let mut bytes = 0;
     for path in paths {
-        let modified = disk.last_modified(&path).await?.and_then(|time| {
-            let since = time.duration_since(std::time::UNIX_EPOCH).ok()?;
-            i64::try_from(since.as_secs()).ok()
-        });
-        if modified.is_some_and(|modified| modified < stale) {
+        if !is_stale(&disk, &path).await? {
+            bytes += disk.size(&path).await?;
+        }
+    }
+    Ok(bytes)
+}
+
+async fn delete_stale_uploads(disk: &Disk) -> laravel::Result<()> {
+    let paths: Vec<String> = disk.all_files(TEMPORARY_DIRECTORY).try_collect().await?;
+    for path in paths {
+        if is_stale(disk, &path).await? {
             disk.delete(&path).await?;
         }
     }
     Ok(())
+}
+
+/// Whether the upload at `path` is older than a day, which no save takes any more.
+async fn is_stale(disk: &Disk, path: &str) -> laravel::Result<bool> {
+    let stale = now() - UPLOAD_LIFETIME_HOURS * 3600;
+    let modified = disk.last_modified(path).await?.and_then(|time| {
+        let since = time.duration_since(std::time::UNIX_EPOCH).ok()?;
+        i64::try_from(since.as_secs()).ok()
+    });
+    Ok(modified.is_some_and(|modified| modified < stale))
 }
 
 fn now() -> i64 {
