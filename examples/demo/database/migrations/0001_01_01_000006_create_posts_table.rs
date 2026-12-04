@@ -40,7 +40,22 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.big_integer("lock_version").default(0);
             table.timestamps();
 
+            // A writer's posts and drafts.
             table.index(["user_id", "published"]);
+            // The other keys: a reviewer's posts, and a section's and a subsection's, which the
+            // Category filter and the posts' counts read.
+            table.index(["reviewer_id"]);
+            table.index(["category_id"]);
+            table.index(["subcategory_id"]);
+            // The slug that `after_save` checks, and the list's sorts and filters.
+            table.index(["slug"]);
+            table.index(["title"]);
+            table.index(["stage"]);
+            table.index(["cover"]);
+            table.index(["published_at"]);
+            table.index(["created_at"]);
+            // What is out, and when: the Published filter, the Calendar and the weekly chart.
+            table.index(["published", "published_at"]);
         })
         .await
 }
