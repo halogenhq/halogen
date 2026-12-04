@@ -23,3 +23,14 @@ laravel-rust.workspace = true
 mimalloc = "0.1"
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+flate2 = "1"
+tokio = { version = "1", features = ["rt"] }
+
+# The panel's benchmark, which `cargo bench --bench panel` runs against the database that `DATABASE_URL` names
+# (`benches/panel/main.rs`).
+[[bench]]
+name = "panel"
+path = "benches/panel/main.rs"
+harness = false
