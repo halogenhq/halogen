@@ -19,7 +19,7 @@
 
 A panel is a Laravel for Rust service provider that mounts its pages, its login page and its assets at `/admin`, under a middleware stack of its own: cookies, the session, CSRF protection and Inertia. The application registers it in `src/app.rs` with `providers.add(admin::panel())`, which `halogen:install` writes, and never in its `web` routes (see [Installation](installation.md)).
 
-`Panel<User>` is typed by the user model, which logs in through the application's session guard with the model's login field and password. `Panel::new` takes the access rule, a policy method without a record, such as `AdminPolicy::view_panel`. It runs on every request of a logged-in user, so a user who loses access is out on their next click. `halogen::any_user` lets every logged-in user in, for development only.
+`Panel<User>` is typed by the user model, which logs in through the application's session guard with the model's login field and password. `Panel::new` takes the access rule, a policy method without a record, such as `AdminPolicy::view_panel`. It runs on every request of a logged-in user, so a user who loses access is out on their next click. `halogen::any_user` lets every logged-in user in, for development only, and [`halogen:doctor`](deployment.md#checking-a-release) flags it in any other environment.
 
 ## The Forge's panel
 
@@ -106,19 +106,20 @@ pub fn panel() -> Panel<User> {
             }
         })
         .dashboard::<dashboard::AdminDashboard>()
-        .resource(resources::PostResource::new())
-        .resource(resources::CommentResource::new())
-        .resource(resources::CategoryResource::new())
+        .resource::<resources::PostResource>()
+        .resource::<resources::CommentResource>()
+        .resource::<resources::CategoryResource>()
         .page::<pages::SettingsPage>()
         .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
         .asset_module("/build/halogen-extensions.js")
-        .plugin(plugins::Redirects)
+        .plugin::<plugins::Redirects>()
+        .readiness_route()
 }
 # fn main() {}
 ```
 
-The sections below take its options in turn, and [the reference](#reference) lists them all. Each option that a deployment may set, such as the path, the brand name, a logo's or a stylesheet's URL, the locale, a navigation item's or a user menu item's label and URL, the sidebar's widths and an asset module's URL, takes a `&'static str` or an owned `String`, so its value can come from the configuration or the environment.
+The panel adds each resource, page, dashboard and plugin by its type, as `.resource::<PostResource>()` and `.plugin::<Redirects>()`. The sections below take its options in turn, and [the reference](#reference) lists them all. Each option that a deployment may set, such as the path, the brand name, a logo's or a stylesheet's URL, the locale, a navigation item's or a user menu item's label and URL, the sidebar's widths and an asset module's URL, takes a `&'static str` or an owned `String`, so its value can come from the configuration or the environment.
 
 ## Branding and theme
 
@@ -181,7 +182,7 @@ The panel has its own login page at `{panel}/login`. It logs a user in when the 
 
 A page that fails, such as a record that doesn't exist (`404`) or an edit page that the policy denies (`403`), renders inside the panel's layout for the users whom the panel lets in: with the sidebar, breadcrumbs to the sidebar item that the URL belongs to, a message for the status, the policy's own for a `403`, and links back and to the dashboard. Anyone else gets an error page of its own, which offers a guest the login.
 
-A failed save stays on its form with a toast rather than an error page. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog: a method that the route doesn't take (`405`), a body over the limit (`413`) or a timeout (`503`). `error_notification(StatusCode::PAYLOAD_TOO_LARGE, "Too large to save", "..")` words the toast of a status, as The Forge tells its writers how large an image may be; an error with a message of its own, such as a policy's denial, keeps its message. `without_error_notifications()` turns the toasts off: a failed save then renders the error page, an expired page the framework's `419`, and a refused request Inertia's dialog.
+A failed save stays on its form with a toast rather than an error page. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog: a method that the route doesn't take (`405`), a body over the limit (`413`) or a timeout (`503`). `error_notification(StatusCode::PAYLOAD_TOO_LARGE, "Too large to save", "..")` words the toast of a status, as The Forge tells its writers how large an image may be; an error with a message of its own, such as a policy's denial, keeps its message. The toast of a save that fails on a server error says only that it failed, and under `APP_DEBUG` it also tells the error's message and the file, line and column where it was raised, so that a developer finds it without the log. `without_error_notifications()` turns the toasts off: a failed save then renders the error page, an expired page the framework's `419`, and a refused request Inertia's dialog.
 
 Each page shows breadcrumbs in the bar above it, as a list whose last crumb is the current page, and a phone shows a link back to the first of them instead (see [Layout](#layout)). An edit page's record crumb leads to the record's View page when the user may view it, and a lone crumb that only repeats the heading is left out. `without_breadcrumbs()` leaves them all out.
 
@@ -395,7 +396,7 @@ impl SettingsPage {
             .comments_enabled_by_default(settings.comments_enabled_by_default)
             .structured_data(settings.structured_data)
             .await?;
-        Ok(ActionResult::default())
+        Ok(ActionResult::none())
     }
 }
 # fn main() {}
@@ -405,7 +406,7 @@ The page is at `{panel}/{slug}`, `settings` here, with a sidebar item for the us
 
 - `components` lays out its form, typed by its data's struct, which derives `halogen::Input`, or `Form<()>` for a page without data.
 - `mount(user)`, optional and possibly `async`, gives the data the form starts from; without it, the form starts from the fields' defaults.
-- `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules validated, with the values of the fields that the user may not change taken from `mount`. It returns an `ActionResult`: the toast, "Saved." unless set, and the page it leads to, the page itself unless set. Without `submit`, the page shows its form read-only.
+- `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules validated, with the values of the fields that the user may not change taken from `mount`. It returns an [`ActionResult`](actions.md#results-and-notifications): `ActionResult::none()` shows the toast "Saved." and stays on the page, and a result with a toast or a `redirect` shows that toast or leads to that page instead. Without `submit`, the page shows its form read-only.
 - `header_actions` lists its [page actions](actions.md#page-actions).
 - `navigation_badge(user)`, optional and possibly `async`, returns the badge of its sidebar item.
 
@@ -455,9 +456,10 @@ A notification sent inside a write's transaction is stored only when the write c
 | `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
 | `error_notification`, `without_error_notifications`, `without_breadcrumbs` | [Errors and breadcrumbs](#errors-and-breadcrumbs). |
 | `dashboard` | The [dashboard](#the-dashboard). |
-| `resource` | Adds a [resource](resources.md), in the order the sidebar lists them. |
+| `resource::<PostResource>()` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |
 | `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling` | [Database notifications](#database-notifications). |
-| `asset_module`, `render_hook`, `plugin` | Loads an [asset module](plugins.md#asset-modules), renders a component in a [render hook](plugins.md#render-hooks), and registers a [plugin](plugins.md#writing-a-plugin). |
+| `asset_module`, `render_hook`, `plugin::<Redirects>()` | Loads an [asset module](plugins.md#asset-modules), renders a component in a [render hook](plugins.md#render-hooks), and registers a [plugin](plugins.md#writing-a-plugin). |
+| `readiness_route` | Answers a deploy's [readiness probe](deployment.md#checking-a-release) with the checks of `halogen:doctor`. |
 
 The panel checks its resources and pages when the application boots, and fails the boot with a list of every problem rather than serve a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).

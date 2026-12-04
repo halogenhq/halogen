@@ -34,7 +34,7 @@ impl PostResource {
 
 /// The panel, a service provider that `src/app.rs` adds with `providers.add(admin::panel())`.
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).resource(PostResource::new())
+    Panel::new(AdminPolicy::view_panel).resource::<PostResource>()
 }
 # fn main() {}
 ```

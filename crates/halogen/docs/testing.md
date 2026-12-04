@@ -63,7 +63,7 @@ Each `#[laravel::test]` gets its own application and, with `refresh_database()` 
 
 ## The boot check
 
-The panel checks its resources, pages and plugins when the application boots, and fails the boot once, with a list of every problem: two resources or pages with one slug, a slug that the panel's own routes take, such as `login`, an empty label, a relationship field, filter or relation manager whose related model has no resource in the panel, and what each resource's `new` found, such as a form field whose column isn't written as `Post::title`, a create that could leave a required column out, an invalid `regex`, or a cursor-paginated table sorted by a nullable column:
+The panel checks its resources, pages and plugins when the application boots, and fails the boot once, with a list of every problem: two resources or pages with one slug, a slug that the panel's own routes take, such as `login`, an empty label, a relationship field, filter or relation manager whose related model has no resource in the panel, and what each resource found as the panel built it, such as a form field whose column isn't written as `Post::title`, a create that could leave a required column out, an invalid `regex`, or a cursor-paginated table sorted by a nullable column:
 
 ```text
 the panel at `/admin` can't boot:
@@ -71,7 +71,7 @@ the panel at `/admin` can't boot:
 - the `posts` resource's `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers and writes
 ```
 
-`assert_panel_boots` runs the same checks in a test and panics with the same list, registering the panel's plugins with their default config sections. `halogen:install` writes it as `tests/panel_boots.rs`, so `cargo test` catches a mistake before a deploy does. `assert_plugin_conforms` checks one plugin on its own, in a panel of its own: that it was built for this Halogen's schema version, that it boots with every component it renders listed, and that its resources' and render hooks' schema reads back as the schema types that the renderer is generated from:
+`assert_panel_boots` runs the same checks in a test and panics with the same list, registering the panel's plugins with their default config sections. `halogen:install` writes it as `tests/panel_boots.rs`, so `cargo test` catches a mistake before a deploy does. `assert_plugin_conforms` checks one plugin on its own, in a panel of its own: that it was built for this Halogen's schema version, that it boots with every component it renders listed, and that its resources' and render hooks' schema reads back as the schema types that the renderer is generated from. The boot check reads the code alone; [`halogen:doctor`](deployment.md#checking-a-release) checks the resources against the database, and a test runs it as `app.command("halogen:doctor --strict")`:
 
 ```rust,no_run,test_harness
 #[test]
@@ -81,7 +81,7 @@ fn panel_boots() {
 
 #[test]
 fn the_redirects_plugin_conforms() {
-    halogen::testing::assert_plugin_conforms(app::admin::plugins::Redirects);
+    halogen::testing::assert_plugin_conforms::<app::models::User, app::admin::plugins::Redirects>();
 }
 ```
 

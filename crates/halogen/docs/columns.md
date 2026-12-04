@@ -41,7 +41,7 @@ Every column has `label`, which defaults to the column's name in sentence case, 
 
 ## Text columns
 
-`TextColumn` shows a value as text. A timestamp shows as stored until `date_time`, `date`, `time` or `since` formats it in the viewer's locale and time zone, and a number until `numeric` or `money` formats it, aligned at the end. `badge()` shows the value as a badge, gray unless `color` or `colors` colors it, and `labels` shows a label for each value. `colors`, `icons` and `labels` take values of the column's own type, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins; an enum that implements `halogen::HasOptions` gives its labels as `Stage::options()`. `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
+`TextColumn` shows a value as text. A timestamp shows as stored until `date_time`, `date`, `time` or `since` formats it in the viewer's locale and time zone, and a number until `numeric` or `money` formats it, aligned at the end. `badge()` shows the value as a badge, gray unless `color` or `colors` colors it, and `labels` shows a label for each value. `colors`, `icons` and `labels` take values of the column's own type, such as `(true, Color::Success)` on a `bool` column, and a later pair for the same value wins; an enum that implements `halogen::HasOptions` gives its labels as `Stage::options()`, and one that derives `halogen::HasColor` or `HasIcon` its colors as `Stage::colors()` and its icons as `Stage::icons()` (see [Choices](fields.md#choices)). `halogen::Color` is one of `Primary`, `Gray`, `Success`, `Warning`, `Danger` and `Info`.
 
 `description(Post::excerpt)` shows another column of the record under the value. `limit(60)` cuts a long text, which shows whole on hover, `wrap()` wraps it, and `line_clamp(2)` wraps it and keeps its first lines. `tooltip` explains each cell, and `copyable()` copies the value with a click, as The Forge's editors paste a tag's hashtag into a social post. `placeholder` shows for an empty value, and `default(0)` stands in for one, formatted as any other value.
 
@@ -49,7 +49,7 @@ Every column has `label`, which defaults to the column's name in sentence case, 
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Alignment, Breakpoint, IconColumn, Table, TextColumn};
-use halogen::{Color, HasOptions};
+use halogen::{HasColor, HasOptions};
 
 use crate::models::{Category, Post, PostPolicy, Stage, User};
 
@@ -69,7 +69,7 @@ impl PostResource {
             TextColumn::new(Post::stage)
                 .badge()
                 .labels(Stage::options())
-                .colors([(Stage::Pitch, Color::Gray), (Stage::InReview, Color::Warning), (Stage::Ready, Color::Success)]),
+                .colors(Stage::colors()),
             TextColumn::relationship(Post::user, User::name).label("Author").sortable().searchable(),
             TextColumn::relationship(Post::category, Category::name)
                 .label("Category")

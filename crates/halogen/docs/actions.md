@@ -26,7 +26,7 @@ The Forge's editors publish a post, at once or at the time the modal sets:
 ```rust
 # use app::*;
 use halogen::form::DateTimePicker;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -66,16 +66,13 @@ impl Action<PostResource> for Publish {
             .published(true)
             .published_at(input.published_at.unwrap_or_else(Timestamp::now))
             .await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Published.").body(post.title.clone()).status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(Notification::new("Published.").body(post.title.clone())))
     }
 }
 # fn main() {}
 ```
 
-`definition` builds on the definition it is given, as a resource's `form` builds on its form, so that its closures' records are typed. `authorize` decides whether the user may run the action on a record, usually through a policy method: a record it denies doesn't offer the action, and a request that runs it anyway gets a `403` with the denial's message. `handle` writes the record through the model, as `post.update().published(true).await`, so the model's hooks and events run. An error from `handle` rolls the write back, and a client error, such as `laravel::abort_with(409, "..")`, shows its message as a danger toast.
+`definition` builds on the definition it is given, as a resource's `form` builds on its form, so that its closures' records are typed. `authorize` decides whether the user may run the action on a record, usually through a policy method: a record it denies doesn't offer the action, and a request that runs it anyway gets a `403` with the denial's message. `handle` writes the record through the model, as `post.update().published(true).await`, so the model's hooks and events run, and returns the [result](#results-and-notifications) that the user sees. An error from `handle` rolls the write back, and a client error, such as `laravel::abort_with(409, "..")`, shows its message as a danger toast.
 
 ## Modals and input
 
@@ -92,7 +89,7 @@ Handing a post to another writer chooses among the staff that the post form's au
 ```rust
 # use app::*;
 use halogen::form::Select;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status, Width};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Width};
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
@@ -130,10 +127,7 @@ impl Action<PostResource> for ChangeAuthor {
 
     async fn handle(post: &mut Post, _user: &User, input: ChangeAuthorInput) -> laravel::Result<ActionResult> {
         post.update().user_id(input.user_id).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Author changed.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Author changed."))
     }
 }
 # fn main() {}
@@ -158,7 +152,7 @@ A record that hides or disables an action rejects a request that runs it anyway 
 
 ```rust
 # use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 
 use crate::admin::resources::CommentResource;
@@ -187,10 +181,7 @@ impl Action<CommentResource> for MarkAsSpam {
 
     async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         comment.update().status(CommentStatus::Spam).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Comment marked as spam.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Comment marked as spam."))
     }
 }
 # fn main() {}
@@ -198,7 +189,16 @@ impl Action<CommentResource> for MarkAsSpam {
 
 ## Results and notifications
 
-`handle` returns an `ActionResult`: the `notification` that the run shows as a toast, if any, and the page it goes to, `redirect`, if any, such as `PostResource::url(ResourcePage::Edit(&post.id))?` (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)); without one, the user stays on the page the action ran from. A `Notification` has a title, a `body`, a `status` (`Success`, `Warning`, `Danger` or `Info`, which is the default) that gives its color and icon, an `icon` and `icon_color` that replace them, and a `duration`, or `persistent()` to keep the toast until the user closes it or follows its link. `actions([NotificationAction::new("View post").url(url)])` adds links under the body, which open in the browser and never run on the server. `send_to_database(&user).await` keeps the notification in a user's [database notifications](panel.md#database-notifications), as The Forge tells a contributor that an editor published their post.
+`handle` returns an `ActionResult`, which says what the user sees after the run:
+
+| Result | Shows |
+|---|---|
+| `ActionResult::success("Published.")` | A success toast, of a title or of a whole `Notification`. |
+| `ActionResult::danger("Nothing to send.")` | A danger toast, for a run that did nothing the user asked for. |
+| `ActionResult::notify(notification)` | The notification with its own status, such as a warning. |
+| `ActionResult::none()` | No toast of its own, where a [schema page's](panel.md#schema-pages) `submit` shows "Saved.". |
+
+`.redirect(url)` sends the user to another page after any of them, such as `ActionResult::success("Duplicated.").redirect(PostResource::url(ResourcePage::Edit(&copy.id))?)` (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)); without it, the user stays on the page the action ran from. A `Notification` has a title, a `body`, a `status` (`Success`, `Warning`, `Danger` or `Info`, which is the default) that gives its color and icon, an `icon` and `icon_color` that replace them, and a `duration`, or `persistent()` to keep the toast until the user closes it or follows its link. `actions([NotificationAction::new("View post").url(url)])` adds links under the body, which open in the browser and never run on the server. `send_to_database(&user).await` keeps the notification in a user's [database notifications](panel.md#database-notifications), as The Forge tells a contributor that an editor published their post.
 
 ## Listing a resource's actions
 
@@ -211,7 +211,7 @@ use halogen::action::{
 };
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Icon};
 use laravel::auth::Access;
 
 use crate::models::{Comment, CommentPolicy, CommentStatus, User};
@@ -259,10 +259,7 @@ impl Action<CommentResource> for Approve {
 
     async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         comment.update().status(CommentStatus::Approved).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new("Comment approved.").status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success("Comment approved."))
     }
 }
 
@@ -390,7 +387,7 @@ A page action runs from the header of a [schema page](panel.md#schema-pages), on
 # use app::*;
 use halogen::action::PageAction;
 use halogen::form::TextInput;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
 use laravel::auth::Access;
 use laravel::mail::{self, Message};
 use serde::{Deserialize, Serialize};
@@ -430,10 +427,7 @@ impl PageAction<SettingsPage> for SendTestEmail {
             .subject("A test email from The Forge")
             .text("The publication's mail settings work.");
         mail::to(&input.to).send(message).await?;
-        Ok(ActionResult {
-            notification: Some(Notification::new(format!("Test email sent to {}.", input.to)).status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(format!("Test email sent to {}.", input.to)))
     }
 }
 # fn main() {}
@@ -446,7 +440,7 @@ A user menu action runs from the [user menu](panel.md#navigation), for the logge
 ```rust
 # use app::*;
 use halogen::action::UserMenuAction;
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 
 use crate::models::{Post, PostPolicy, User};
@@ -483,10 +477,7 @@ impl UserMenuAction<User> for ClearMyDrafts {
             PostPolicy::delete(user, &draft).authorize()?;
             draft.delete().await?;
         }
-        Ok(ActionResult {
-            notification: Some(Notification::new(format!("Deleted {count} drafts.")).status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(format!("Deleted {count} drafts.")))
     }
 }
 # fn main() {}

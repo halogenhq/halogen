@@ -11,7 +11,7 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T41.1 | **`halogen:doctor`.** Checks the database, policies and unsafe defaults against each resource. See the notes below. | `crates/halogen/src/console/doctor.rs` (new), `crates/halogen-macros/src/resource.rs` (generated `doctor` fn) | todo |
+| T41.1 | **`halogen:doctor`.** Checks the database, policies and unsafe defaults against each resource. See the notes below. | `crates/halogen/src/console/doctor.rs` (new), `crates/halogen-macros/src/resource.rs` (generated `doctor` fn) | done |
 | T41.2 | **Tracing child spans.** Spans `halogen.authorize`, `halogen.validate`, `halogen.write` and `halogen.query`, with the attributes `halogen.resource` and `halogen.action`. Record values are never attached. The span attribute gives per-resource observability, so routes stay generic rather than static per resource. | `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/http/handlers/**` | done |
 | T41.3 | **Compressed embedded assets.** Measured first: a `CompressionLayer` in the panel's middleware stack doesn't reach the embedded bundle, which the framework serves from the router's fallback, outside every route group. So the panel serves its bundle from its own asset route, behind a `CompressionLayer` that negotiates Brotli and gzip and sends `Vary: Accept-Encoding`, with `?id=` versioning kept; no `.br` or `.gz` files are built. See the notes below. | `crates/halogen/src/routes.rs`, `crates/halogen/src/http/handlers/assets.rs` (new), `crates/halogen/src/http/middleware/mod.rs` | todo |
 | T41.4 | **Schema snapshot per role.** `assert_schema_snapshot::<PostResource>(&user)` writes `tests/snapshots/<slug>.<role>.json`. It rewrites the file and fails on a mismatch, the pattern already used in `crates/halogen-schema/src/typescript.rs`. The redaction rules are documented: CSRF, timestamps, host URLs and secrets. | `crates/halogen/src/testing/snapshot.rs` (new) | todo |
@@ -34,6 +34,13 @@
 - **Advisory by default,** with a non-zero exit only under `--strict`.
 - **Scope of comparison:** presence, nullability and indexes only, because type names differ per engine.
 - **Driver-free:** the database code lives in host-generated code.
+- **As built:**
+  - `Resource::doctor` returns an `Inspection` (the table's columns, indexes, foreign keys and row count, the model's columns and relation keys, the pagination mode, the projection and the policy matrix), which the resource macro generates and the driver-free `console/doctor.rs` compares; a relation manager has none.
+  - The notifications table is checked through `DatabaseNotificationStore::has_table`, which `#[halogen::database_notification]` generates.
+  - A `.unique()` field with a `unique_where` is left to its partial or composite index, and a searched column is flagged only on a table of 100,000 rows or more, since a contains search reads every row whatever its B-tree index.
+  - `local` and `testing` count as development for the `any_user` and `sync` queue lints. An allow-all `view_panel` other than `any_user` can't be told from the code without a user to ask, so only `any_user` is flagged.
+  - The readiness route is `Panel::readiness_route()`, `GET {panel}/ready`: `204` or `503`, without the problems, throttled to 6 requests a minute, since each request counts every resource's rows.
+  - Not built: aggregate, filter, manager and cascade keys of other tables. The doctor checks each resource's own table, whose relation keys cover a manager's and a filter's lookups on the owner side; the related table's keys are checked when its own resource is.
 
 **T41.3 notes**
 - **Measured on laravel-rust 0.2.0.** `routing().assets()` serves a package's embedded files from the router's fallback (`REG/laravel-rust-http-0.2.0/src/routing/table.rs:771-775`), which no route group's middleware reaches, and with no `Content-Encoding` negotiation. A host's global `layer(CompressionLayer::new())` (`LR/docs/middleware.md`, "Tower layers") would cover it, but the panel can't rely on the host's stack.
