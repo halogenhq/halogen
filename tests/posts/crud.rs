@@ -1,9 +1,6 @@
 //! Listing, creating, updating and deleting posts under the post policy, one by one and in bulk, and
 //! the list's pages.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 use app::admin::resources::PostResource;
 use app::models::{Post, Stage, User};
 use halogen::Status;
@@ -14,7 +11,7 @@ use laravel::testing::prelude::*;
 use serde_json::Map;
 
 use crate::edit_of;
-use crate::support::draft;
+use crate::support::{Queries, draft};
 
 #[laravel::test]
 async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> laravel::Result<()> {
@@ -610,16 +607,8 @@ async fn pages_hold_ten_posts_unless_asked_for_an_offered_size(app: Application)
 }
 
 /// Counts the queries that count the posts from now on.
-fn post_counts() -> Arc<AtomicUsize> {
-    let counts = Arc::new(AtomicUsize::new(0));
-    let seen = Arc::clone(&counts);
-    laravel::db::listen(move |query| {
-        let sql = query.sql.to_lowercase();
-        if sql.contains("count(") && sql.starts_with("select count(") && sql.contains("from \"posts\"") {
-            seen.fetch_add(1, Ordering::SeqCst);
-        }
-    });
-    counts
+fn post_counts() -> Queries {
+    Queries::matching(|sql| sql.starts_with("select count(") && sql.contains("from posts"))
 }
 
 #[laravel::test]
@@ -639,7 +628,7 @@ async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Applicati
         .equals("records.total", 12)
         .equals("records.from", 11)
         .has_count("records.data", 2);
-    assert_eq!(counts.load(Ordering::SeqCst), 1);
+    assert_eq!(counts.count(), 1);
     Ok(())
 }
 
