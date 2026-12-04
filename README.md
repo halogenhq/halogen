@@ -450,7 +450,7 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P15 MFA | Required for admins and editors; each staff member sets it up on their profile, with recovery codes; the Staff form's Security tab shows whether a colleague has it, with an admin's reset. |
 | P16 panels and tenancy | The contributors' portal at `/write` (`path`, `locale("vi")`, `without_login`); a `Publication` tenant (The Forge and its sister title, The Anvil) owns posts, taxonomy, issues and subscribers, and comments through their post; staff and events are shared. |
 | P26 inline editing | `SelectColumn` on Comment `status`, `ToggleColumn` on Post `featured`, `CheckboxColumn` on Post `comments_enabled`, `TextInputColumn` on Post `reading_time`; `reorderable(Category::position)`, on a column P26 adds, orders the website's menu; a fee summary on the posts table for admins. |
-| P37 soft deletes | Comments: moderators delete, editors restore, admins force-delete. |
+| P37 soft deletes and undo | Comments: moderators delete, editors restore, admins force-delete; a bulk Approve undone from its toast. |
 | P38 realtime | A broadcast toast when an editor publishes a contributor's post; the Comments list goes live; presence and the "someone else saved" banner on the post form; the benchmark on subscribers at 10k and 1M rows. |
 | P39 durable work | Issue `Send` as a queued action over the subscribers; `UnsubscribeSelected` queued; the subscribers import as a workflow. |
 | P40 search and counts | Full-text search on posts; `Count::Capped` on subscribers. |
