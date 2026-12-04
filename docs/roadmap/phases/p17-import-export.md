@@ -1,6 +1,6 @@
 # P17: Import and export
 
-- **Status:** todo
+- **Status:** review
 - **Effort:** about 6 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P17); `docs/research/rust-first-differentiators-2026-12-02.md` (streamed export)
 
@@ -12,8 +12,8 @@
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T17.1 | **Streamed CSV export.** See the notes below. It doesn't need P13 or P30, so it can run as early as wave E if lanes are free. | `crates/halogen/src/export/{mod,column,csv}.rs` (new), `crates/halogen-macros/src/resource.rs` (export pages), `crates/halogen/src/http/handlers/exports.rs` (new), `crates/halogen/src/routes.rs` | done |
-| T17.2 | **Queued export.** `ExportAction::queued()`, for XLSX (rust_xlsxwriter 0.105.0, registry-verified) or for exports above the row cap, over `queue::batch` (`REG/laravel-rust-queue-0.1.2/src/queue.rs:780`). Panel access is re-checked for every chunk. The file is stored on P30's disk, and the download link goes only to the initiator, through a P13 notification. The batch job is generated per resource in the host crate, because a `Queueable` can't be generic, so `halogen` stays driver-free. | `crates/halogen/src/export/{queued,xlsx}.rs` (new), `crates/halogen-macros/src/resource.rs` (export job) | todo |
-| T17.3 | **Import over batches.** See the notes below. | `crates/halogen/src/import/{mod,column}.rs` (new), `crates/halogen-macros/src/resource.rs` (import job), `packages/react/src/components/import-dialog.tsx` (new) | todo |
+| T17.2 | **Queued export.** `ExportAction::queued()`, for XLSX (rust_xlsxwriter 0.105.0, registry-verified) or for exports above the row cap, over `queue::batch` (`REG/laravel-rust-queue-0.1.2/src/queue.rs:780`). Panel access is re-checked for every chunk. The file is stored on P30's disk, and the download link goes only to the initiator, through a P13 notification. The batch job is generated per resource in the host crate, because a `Queueable` can't be generic, so `halogen` stays driver-free. | `crates/halogen/src/export/{queued,xlsx}.rs` (new), `crates/halogen-macros/src/resource.rs` (export job) | done |
+| T17.3 | **Import over batches.** See the notes below. | `crates/halogen/src/import/{mod,column}.rs` (new), `crates/halogen-macros/src/resource.rs` (import job), `packages/react/src/components/import-dialog.tsx` (new) | done |
 | T17.4 | **Generators.** `make:halogen-exporter` and `make:halogen-importer`. | `crates/halogen/src/console/{make_exporter,make_importer}.rs` (new), `crates/halogen/src/console/stub.rs` | done |
 
 **T17.1 notes**
