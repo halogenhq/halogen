@@ -44,9 +44,9 @@ F   P31 rich text ‖ P32 repeater and builder ‖ P34 custom pages and extensio
 M4  P11 widgets ‖ P13 notifications ‖ P14 auth pages ─▶ P43 reference demo app
     ─▶ P17 import/export ‖ P36 hardening ─▶ P18 plugin API and schema corpus            (done)
 M5  G  P44 T44.1–T44.2 design directions ‖ P45 multiple databases ‖ P46 security and reliability
-       ‖ P23 T23.4–T23.7 shell and navigation ‖ P43 T43.9 demo corrections
+       ‖ P23 T23.5–T23.7 shell and navigation ‖ P43 T43.9 demo corrections
     H  P52 types and diagnostics ‖ P47 request efficiency ‖ P38 T38.2, T38.4 bench and budgets
-       ‖ P41 operability and developer kit
+       ‖ P41 operability and developer kit ‖ P23 T23.4 layout at every width
 M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zones, focus, announcements
        ‖ P10 test helpers
     J  P8 actions ‖ P22 write lifecycle ‖ P42 SPA speed and power-user UX
@@ -69,10 +69,11 @@ Phases in one row own disjoint files and run together in one workflow call.
 **Scheduling notes:**
 - **Done waves.** R0 to F and M4 are done; their notes are in git history. The waves from G on are the v1 audit's plan (`docs/research/v1-audit-2026-12-04.md`, section 7).
 - **The design choice gates P44's build, not the plan.** T44.1 presents three directions in wave G, and the maintainer chooses in T44.2. P44's build (T44.3–T44.6) runs in wave I once the choice is made. If the choice comes later, waves I to K run without it and P8 T8.11's color mapping waits for it, and P44 must still land before wave L, because P48 and P11's palette use its tokens.
+- **Layout defaults come with the choice (D39).** T44.2 also fixes the content width, the default form columns and width and the sidebar's breakpoint, so P23 T23.4 runs in wave H, after the choice, and P29 T29.4 in wave L builds on it. If the choice comes after wave H, T23.4 moves to wave I beside P44's build. Until T44.3 lands, the phases' visual fixes change layout and semantics only, on today's tokens.
 - **Why this order.** M5 fixes what every later phase stands on: one semantics on three databases (P45), the security edges (P46), lean requests (P47), a shell that doesn't overflow (P23) and types that cover the skeleton (P52), with the bench (P38 T38.2) proving it. In M6, P7's live patch comes before P8's form actions (T8.8), P8 before every phase that places actions (P9, P11, P13, P29, P33, P48, P50), P30's upload route before P32's item uploads, P27 before P6 (both change `text_input.rs`), P6's picker before P25's date filter, P48 before P49, P49's `TableSource` and `search_using` before P34's page tables and P40's modes, P15 before P51's step-up confirmation, and P51 before P16, which moves every logged-in route under the tenant.
 - **Shared files.** Phases in one row own disjoint files except these, each given to one lane in its run:
   - `crates/halogen-macros/src/resource.rs`: P45 in G; P52 and P47 in H; P8 and P22 in J; P27 and P9 in K; P17 in M; P49 in N; P50, P26, P37 and P40 in O;
-  - `crates/halogen/src/panel.rs` and `crates/halogen/src/routes.rs`: P46 and P23 in G; P52 and P41 in H; P7 and P35 in I; P8 in J; P14 in K; P50 and P34 in O; P15 and P18 in P;
+  - `crates/halogen/src/panel.rs` and `crates/halogen/src/routes.rs`: P46 and P23 in G; P52, P41 and P23 (T23.4) in H; P7 and P35 in I; P8 in J; P14 in K; P50 and P34 in O; P15 and P18 in P;
   - `packages/react/vite.config.ts`: P47, P38 and P41 in H;
   - `packages/react/src/components/ui/**`: P44 in I, which also takes P35 T35.5's dialog focus changes;
   - `packages/react/src/components/data-table.tsx`: P8 and P42 in J; P24 in K; P48 in L; P49 in N;

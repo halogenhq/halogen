@@ -237,6 +237,16 @@ Accessible names and alternatives are required where they are declared, not left
 - **Image alternatives are a typestate.** `ImageColumn` (P24) and `ImageEntry` (P33) implement their column or entry trait only after `alt(..)` or `decorative()`, so an image without either fails to compile. A boot check was the alternative. The typestate needs no schema inspection and fails earlier, and the crate already uses one for `TextInput::revealable`.
 - **Icon buttons** (P8) are named by their action's label, which can't be empty, so they need no typestate.
 
+### D39: Layout now, style with the design system
+
+A visual fix outside P44 lands in two parts:
+- **Layout and semantics land now,** in the phase that owns them: breakpoints, widths, structure and hierarchy, such as the shell's reflow (P23 T23.4), form width and `Flex` (P29 T29.4) and the infolist's label and value hierarchy (P33 T33.4).
+- **Colors, spacing and style wait for P44's tokens** (T44.3). Until then a phase uses today's tokens and adds no color, spacing or style value of its own, and T44.3–T44.4 restyle every page once.
+
+The defaults that shape every page belong to the design system and are chosen with its direction in P44 T44.2: the content width (PNL-02), the default form columns and width (LAY-01), and the breakpoint below which the sidebar goes off-canvas (PNL-03). The tasks that build them, P23 T23.4 and P29 T29.4, depend on T44.2.
+
+The maintainer decided this on 2026-12-04 (the v1 audit's open decisions 1, 5 and 6). Nothing is styled on interim values and then styled again, and no default is chosen twice.
+
 ## Framework gaps
 
 ### D17: Localization
