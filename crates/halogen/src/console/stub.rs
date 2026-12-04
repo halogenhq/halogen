@@ -131,11 +131,11 @@ impl RelationManager<'_> {
                 for list in ["HeaderActions", "RecordActions"] {
                     body.uses("halogen::relation_manager", list);
                 }
-                "\n    fn header_actions(actions: HeaderActions) -> HeaderActions {
+                "\n    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         actions.add::<CreateAction>().add::<AttachAction>()
     }
 
-    fn record_actions(actions: RecordActions) -> RecordActions {
+    fn record_actions(actions: RecordActions<Self>) -> RecordActions<Self> {
         actions.add::<EditAction>().add::<DetachAction>()
     }
 "

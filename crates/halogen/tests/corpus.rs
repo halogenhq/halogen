@@ -1787,7 +1787,7 @@ fn toolbar_actions() -> Vec<Value> {
 }
 
 fn relation_manager_actions() -> Vec<Value> {
-    let table = |header: HeaderActions, rows: RecordActions| {
+    let table = |header: HeaderActions<()>, rows: RecordActions<()>| {
         let mut table = Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
             .to_schema();

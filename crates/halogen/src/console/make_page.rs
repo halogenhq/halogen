@@ -135,7 +135,7 @@ mod tests {
             scratch.write(
                 "src/admin/mod.rs",
                 "pub mod resources;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    \
-                 Panel::new(AdminPolicy::view_panel)\n        .resource(resources::UserResource::new())\n}\n",
+                 Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n}\n",
             );
             scratch
         }
@@ -176,7 +176,7 @@ mod tests {
         let admin = project.read("src/admin/mod.rs");
         assert!(admin.contains("pub mod pages;"), "{admin}");
         assert!(admin.contains(
-            "        .resource(resources::UserResource::new())\n        .custom_page::<pages::SalesReportsPage>()\n}"
+            "        .resource::<resources::UserResource>()\n        .custom_page::<pages::SalesReportsPage>()\n}"
         ));
         let component = project.read("resources/js/halogen/pages/sales-reports.tsx");
         assert!(component.contains("CustomPageProps<SalesReportsProps>"), "{component}");
@@ -236,7 +236,7 @@ mod tests {
         let admin = project.read("src/admin/mod.rs");
         assert!(
             admin.contains(
-                "        .resource(resources::UserResource::new())\n        .profile::<pages::EditProfilePage>()\n}"
+                "        .resource::<resources::UserResource>()\n        .profile::<pages::EditProfilePage>()\n}"
             ),
             "{admin}"
         );

@@ -762,8 +762,8 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         items,
         resource_items: TokenStream::new(),
         action_fields: quote! {
-            record_actions: ::halogen::relation_manager::RecordActions,
-            header_actions: ::halogen::relation_manager::HeaderActions,
+            record_actions: ::halogen::relation_manager::RecordActions<#resource>,
+            header_actions: ::halogen::relation_manager::HeaderActions<#resource>,
         },
         construct_fields: quote!(record_actions, header_actions,),
         table_actions_schema: quote! {

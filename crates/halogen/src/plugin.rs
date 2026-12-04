@@ -8,6 +8,7 @@
 //!     pub status: u16,
 //! }
 //!
+//! #[derive(Default)]
 //! pub struct Redirects;
 //!
 //! impl Plugin<User> for Redirects {
@@ -17,13 +18,13 @@
 //!
 //!     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
 //!         panel
-//!             .resource(RedirectResource::new())
+//!             .resource::<RedirectResource>()
 //!             .render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, RedirectsNoticeProps { status: config.status })
 //!             .asset_module(AssetModule::embedded("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"]))
 //!     }
 //! }
 //!
-//! Panel::new(AdminPolicy::view_panel).plugin(Redirects)
+//! Panel::new(AdminPolicy::view_panel).plugin::<Redirects>()
 //! ```
 //!
 //! The panel registers its plugins as it registers itself, once the application's configuration is
@@ -45,7 +46,9 @@ use laravel::embed::Embedded;
 use crate::Panel;
 use crate::boot::short_name;
 
-/// A plugin of panels whose users are `U`: what it adds to a panel, under its own ID.
+/// A plugin of panels whose users are `U`: what it adds to a panel, under its own ID. The panel
+/// builds it with `Default` as it adds it, with `.plugin::<Redirects>()`, and configures it through
+/// its config section rather than through fields set in code.
 ///
 /// `Config` is the plugin's config section, a struct that derives `laravel::config::Section`. A
 /// plugin in the application's crate has its section discovered with the application's; a plugin
@@ -436,6 +439,8 @@ impl<U> Panel<U> {
 
 #[cfg(test)]
 mod tests {
+    use std::marker::PhantomData;
+
     use laravel::auth::{Access, Authenticatable};
     use laravel::hash::PasswordHash;
     use serde::Serialize;
@@ -491,13 +496,44 @@ mod tests {
     }
 
     /// A plugin that adds the custom page `ReportsPage` and a notice below the navigation, with a
-    /// module that lists `components` and `pages`.
-    struct Reports {
-        components: &'static [&'static str],
-        pages: &'static [&'static str],
+    /// module that lists what its `Manifest` lists.
+    #[derive(Default)]
+    struct Reports<M = Full>(PhantomData<M>);
+
+    /// What the module of a [`Reports`] lists.
+    trait Manifest: Default + Send + Sync + 'static {
+        const COMPONENTS: &'static [&'static str];
+        const PAGES: &'static [&'static str];
     }
 
-    impl Plugin<User> for Reports {
+    /// The module lists what the plugin renders.
+    #[derive(Default)]
+    struct Full;
+
+    impl Manifest for Full {
+        const COMPONENTS: &'static [&'static str] = &["Notice"];
+        const PAGES: &'static [&'static str] = &["Reports"];
+    }
+
+    /// The module leaves out the notice.
+    #[derive(Default)]
+    struct WithoutNotice;
+
+    impl Manifest for WithoutNotice {
+        const COMPONENTS: &'static [&'static str] = &[];
+        const PAGES: &'static [&'static str] = &["Reports"];
+    }
+
+    /// The module leaves out the page.
+    #[derive(Default)]
+    struct WithoutPage;
+
+    impl Manifest for WithoutPage {
+        const COMPONENTS: &'static [&'static str] = &["Notice"];
+        const PAGES: &'static [&'static str] = &[];
+    }
+
+    impl<M: Manifest> Plugin<User> for Reports<M> {
         const ID: &'static str = "reports";
         const SCHEMA: u32 = schema::VERSION;
         type Config = ();
@@ -508,18 +544,14 @@ mod tests {
                 .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
                 .asset_module(
                     AssetModule::new("/build/reports.js")
-                        .components(self.components.iter().copied())
-                        .pages(self.pages.iter().copied()),
+                        .components(M::COMPONENTS.iter().copied())
+                        .pages(M::PAGES.iter().copied()),
                 )
         }
     }
 
-    const REPORTS: Reports = Reports {
-        components: &["Notice"],
-        pages: &["Reports"],
-    };
-
     /// A plugin of the same ID as [`Reports`].
+    #[derive(Default)]
     struct OtherReports;
 
     impl Plugin<User> for OtherReports {
@@ -533,6 +565,7 @@ mod tests {
     }
 
     /// A plugin built for the next schema version.
+    #[derive(Default)]
     struct Stale;
 
     impl Plugin<User> for Stale {
@@ -554,7 +587,7 @@ mod tests {
 
     #[test]
     fn a_plugin_adds_to_the_panel_as_it_registers() {
-        let panel = Panel::new(any_user::<User>).plugin(REPORTS);
+        let panel = Panel::new(any_user::<User>).plugin::<Reports>();
         assert!(panel.pages.is_empty(), "the plugin registers with the panel");
         let panel = panel.with_plugins(None);
         assert_eq!(panel.pages.len(), 1);
@@ -571,7 +604,7 @@ mod tests {
 
     #[test]
     fn a_plugin_for_another_schema_version_fails_the_boot() {
-        let report = boot_report(Panel::new(any_user::<User>).plugin(Stale));
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Stale>());
         assert!(
             report.contains(&format!(
                 "the `stale` plugin (Stale) was built for schema version {}, but this Halogen's is version {}",
@@ -584,12 +617,16 @@ mod tests {
 
     #[test]
     fn two_plugins_of_one_id_fail_the_boot() {
-        let report = boot_report(Panel::new(any_user::<User>).plugin(REPORTS).plugin(OtherReports));
+        let report = boot_report(
+            Panel::new(any_user::<User>)
+                .plugin::<Reports>()
+                .plugin::<OtherReports>(),
+        );
         assert!(
             report.contains("the plugins Reports and OtherReports share the ID `reports`: give each its own"),
             "{report}"
         );
-        let report = boot_report(Panel::new(any_user::<User>).plugin(REPORTS).plugin(REPORTS));
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Reports>().plugin::<Reports>());
         assert!(
             report.contains("the `reports` plugin (Reports) is added twice"),
             "{report}"
@@ -600,7 +637,7 @@ mod tests {
     fn a_plugins_slug_that_the_panel_has_fails_the_boot() {
         let panel = Panel::new(any_user::<User>)
             .custom_page::<ReportsPage>()
-            .plugin(REPORTS);
+            .plugin::<Reports>();
         let report = boot_report(panel);
         assert!(
             report.contains("ReportsPage and ReportsPage of the `reports` plugin share the slug `reports`"),
@@ -610,10 +647,7 @@ mod tests {
 
     #[test]
     fn a_component_that_no_module_of_the_plugin_lists_fails_the_boot() {
-        let report = boot_report(Panel::new(any_user::<User>).plugin(Reports {
-            components: &[],
-            pages: &["Reports"],
-        }));
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Reports<WithoutNotice>>());
         assert!(
             report.contains(
                 "the `reports` plugin's render hook `sidebarNavEnd` renders the component `Notice`, which none \
@@ -623,10 +657,7 @@ mod tests {
         );
         assert!(!report.contains("`Reports`"), "{report}");
 
-        let report = boot_report(Panel::new(any_user::<User>).plugin(Reports {
-            components: &["Notice"],
-            pages: &[],
-        }));
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Reports<WithoutPage>>());
         assert!(
             report.contains("the `reports` plugin's ReportsPage renders the component `Reports`"),
             "{report}"
@@ -639,6 +670,7 @@ mod tests {
 
     #[test]
     fn the_problems_of_what_a_plugin_adds_name_it() {
+        #[derive(Default)]
         struct Unlinked;
         impl Plugin<User> for Unlinked {
             const ID: &'static str = "unlinked";
@@ -649,7 +681,7 @@ mod tests {
                 panel.navigation_item(NavigationItem::new("Nowhere"))
             }
         }
-        let report = boot_report(Panel::new(any_user::<User>).plugin(Unlinked));
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Unlinked>());
         assert!(
             report.contains("- the `unlinked` plugin: a navigation item has no URL"),
             "{report}"
@@ -660,6 +692,7 @@ mod tests {
     fn a_plugin_whose_section_the_application_has_not_set_fails_the_boot() {
         #[derive(Default)]
         struct ReportsConfig;
+        #[derive(Default)]
         struct Configured;
         impl Plugin<User> for Configured {
             const ID: &'static str = "configured";
@@ -670,7 +703,7 @@ mod tests {
                 panel
             }
         }
-        let panel = Panel::new(any_user::<User>).plugin(Configured);
+        let panel = Panel::new(any_user::<User>).plugin::<Configured>();
         let error = panel.with_plugins(Some(&Config::default())).check().unwrap_err();
         assert!(
             error

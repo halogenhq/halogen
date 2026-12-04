@@ -21,6 +21,7 @@ impl ServiceProvider for {{ plugin }}ServiceProvider {
 
 /// What the {{ title }} plugin adds to a panel whose users are `U`: resources, pages, navigation items,
 /// render hooks and asset modules, with the panel's own builder methods.
+#[derive(Default)]
 pub struct {{ plugin }};
 
 impl<U> Plugin<U> for {{ plugin }} {

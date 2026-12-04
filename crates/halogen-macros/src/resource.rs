@@ -272,7 +272,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 "record_actions",
                 "RecordActions",
                 "relation_manager",
-                "",
+                "<Self>",
                 quote!(
                     ::halogen::relation_manager::RecordActions::new()
                         .add::<::halogen::action::EditAction>()
@@ -283,7 +283,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 "header_actions",
                 "HeaderActions",
                 "relation_manager",
-                "",
+                "<Self>",
                 quote!(::halogen::relation_manager::HeaderActions::new().add::<::halogen::action::CreateAction>()),
             )?;
             quote! {

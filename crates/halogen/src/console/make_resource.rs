@@ -395,7 +395,7 @@ impl Project<'_> {
         self.write(resources, &edit::add_module(&source, module, resource))?;
 
         let panel = "src/admin/mod.rs";
-        let call = format!(".resource(resources::{resource}::new())");
+        let call = format!(".resource::<resources::{resource}>()");
         let Ok(source) = self.read(panel) else {
             notes.push(Note::Warn(format!(
                 "There's no {panel}: run `halogen:install` to create the panel."
@@ -463,7 +463,7 @@ mod tests {
             );
             scratch.write(
                 "src/admin/mod.rs",
-                "pub mod resources;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource(resources::UserResource::new())\n}\n",
+                "pub mod resources;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n}\n",
             );
             scratch.write(
                 "src/admin/resources/mod.rs",
@@ -548,7 +548,7 @@ mod tests {
             "mod tags;\nmod users;\n\npub use tags::TagResource;\npub use users::UserResource;\n"
         );
         assert!(project.read("src/admin/mod.rs").contains(
-            "        .resource(resources::UserResource::new())\n        .resource(resources::TagResource::new())\n}"
+            "        .resource::<resources::UserResource>()\n        .resource::<resources::TagResource>()\n}"
         ));
         assert!(
             notes.contains(&Note::Warn(

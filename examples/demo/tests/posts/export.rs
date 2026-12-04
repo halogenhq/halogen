@@ -309,7 +309,7 @@ async fn without_database_notifications_a_list_above_the_row_cap_opens_again_wit
     let editor = staff(Role::Editor).await?;
     let ann = staff(Role::Author).await?;
     many_posts(&ann, 50_001).await?;
-    app.swap(Panel::new(any_user).resource(PostResource::new()));
+    app.swap(Panel::new(any_user).resource::<PostResource>());
     let queue = queue::fake();
 
     app.halogen()
@@ -339,7 +339,7 @@ fn revoked(_: &User) -> bool {
 async fn a_staff_member_who_loses_panel_access_gets_403_before_any_byte(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     draft(&editor, "Unsent").await?;
-    app.swap(Panel::new(revoked).resource(PostResource::new()));
+    app.swap(Panel::new(revoked).resource::<PostResource>());
 
     let export = app
         .halogen()

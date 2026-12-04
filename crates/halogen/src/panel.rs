@@ -317,7 +317,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Adds a resource.
+    /// Adds the resource `R`, which `#[halogen::resource]` declares, as the panel adds its pages,
+    /// dashboard and plugins: `.resource::<PostResource>()`.
     ///
     /// The panel fails to boot, with a report of every problem, when one of the resource's labels is
     /// empty: its navigation label, or the label of a form field or entry, a column, a filter or an
@@ -325,8 +326,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// told apart. And when a relationship select of an action's modal has none of the same column
     /// and title in the form, whose records it chooses among; when its slug is another resource's or
     /// a page's, or one of the panel's own paths, such as `login` or `verify-email`, whose routes
-    /// would shadow it; and when its `new` found a problem, such as a form field it can't save.
-    pub fn resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
+    /// would shadow it; and when building it found a problem, such as a form field it can't save.
+    pub fn resource<R: Resource<U> + Default + 'static>(mut self) -> Self {
+        let resource = R::default();
         self.checks.resource(short_name::<R>(), &resource);
         self.resources.push(Arc::new(resource));
         self
@@ -429,16 +431,16 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Adds the plugin `plugin`, which registers its resources, pages, navigation items, render
-    /// hooks and asset modules as the panel registers itself, with its section of the application's
-    /// configuration.
+    /// Adds the plugin `P`, as in `.plugin::<Redirects>()`, which registers its resources, pages,
+    /// navigation items, render hooks and asset modules as the panel registers itself, with its
+    /// section of the application's configuration.
     ///
     /// The panel fails to boot, naming the plugin, when another plugin has its ID, when it was built
     /// for another [`schema::VERSION`], when its section isn't set, when a slug of its resources or
     /// pages is another's, when one of its asset modules doesn't list a component that it renders,
     /// and with any problem of what it adds.
-    pub fn plugin(mut self, plugin: impl Plugin<U>) -> Self {
-        self.plugins.push(Arc::new(crate::plugin::Registered(plugin)));
+    pub fn plugin<P: Plugin<U> + Default>(mut self) -> Self {
+        self.plugins.push(Arc::new(crate::plugin::Registered(P::default())));
         self
     }
 

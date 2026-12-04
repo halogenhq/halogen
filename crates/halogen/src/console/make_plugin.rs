@@ -95,7 +95,7 @@ pub(crate) fn make(base: &Path, name: &str, as_crate: bool, force: bool) -> Resu
             let plugins = "src/admin/plugins/mod.rs";
             let source = project.read(plugins).unwrap_or_default();
             project.write(plugins, &edit::add_module(&source, &snake, &plugin))?;
-            let call = format!(".plugin(plugins::{plugin})");
+            let call = format!(".plugin::<plugins::{plugin}>()");
             match project.read(admin) {
                 Ok(source) => {
                     let declared = edit::add_public_module(&source, "plugins");
@@ -124,7 +124,7 @@ pub(crate) fn make(base: &Path, name: &str, as_crate: bool, force: bool) -> Resu
             ));
             notes.push(Note::Snippet(
                 format!("Add the plugin to the panel in {admin}"),
-                format!(".plugin({path})"),
+                format!(".plugin::<{path}>()"),
             ));
         }
     }
@@ -150,7 +150,7 @@ mod tests {
             scratch.write(
                 "src/admin/mod.rs",
                 "pub mod resources;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    \
-                 Panel::new(AdminPolicy::view_panel)\n        .resource(resources::UserResource::new())\n}\n",
+                 Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n}\n",
             );
             scratch.write("src/models/mod.rs", "mod user;\n\npub use user::User;\n");
             scratch.write(
@@ -195,7 +195,8 @@ mod tests {
         let admin = project.read("src/admin/mod.rs");
         assert!(admin.contains("pub mod plugins;"), "{admin}");
         assert!(
-            admin.contains("        .resource(resources::UserResource::new())\n        .plugin(plugins::Redirects)\n}"),
+            admin
+                .contains("        .resource::<resources::UserResource>()\n        .plugin::<plugins::Redirects>()\n}"),
             "{admin}"
         );
         assert_eq!(
@@ -203,7 +204,7 @@ mod tests {
             "//! The Redirects plugin conforms to the panel's plugin contract, which the panel's boot checks.\n\nuse \
              app::admin::plugins::Redirects;\nuse app::models::User;\nuse \
              halogen::testing::assert_plugin_conforms;\n\n#[test]\nfn redirects_conforms() {\n    \
-             assert_plugin_conforms::<User, _>(Redirects);\n}\n"
+             assert_plugin_conforms::<User, Redirects>();\n}\n"
         );
         assert_eq!(
             make(&project.0, "Redirects", false, false).unwrap_err(),
