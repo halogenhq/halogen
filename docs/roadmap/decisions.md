@@ -194,7 +194,9 @@ A first public impression is set by completeness.
 
 ### D16: Must-v1 set
 
-Every phase listed in `docs/roadmap/README.md` gates publishing. On 2026-12-04 the maintainer decided that v1 ships complete and production ready rather than as a minimum: the former should-v1 phases (P12, P15, P16, P20, P26, P37–P42) moved into v1 (P20 was dropped the same day, D43), and the set covers full Filament 6.x parity (5.x where 6.x changed), what Nova, React-Admin and Refine do better, a design system of Halogen's own, and Postgres, MySQL and SQLite as production targets. No hacks, workarounds or quick wins, and nothing slips to a later release. The Backlog holds only gaps that no phase owns. The parity research (`docs/research/filament-parity-2026-12-02.md`) defined the first set, the Rust-first research (`docs/research/rust-first-differentiators-2026-12-02.md`) amended it, and the v1 audit (`docs/research/v1-audit-2026-12-04.md`) completes it.
+Every phase listed in `docs/roadmap/README.md` gates publishing. On 2026-12-04 the maintainer decided that v1 ships complete and production ready rather than as a minimum: the former should-v1 phases (P12, P15, P16, P20, P26, P37–P42) moved into v1 (P20 was dropped the same day, D43), and the set covers full Filament 6.x parity (5.x where 6.x changed), what Nova, React-Admin and Refine do better, a design system of Halogen's own, and Postgres, MySQL, MariaDB and SQLite as production targets. No hacks, workarounds or quick wins, and nothing slips to a later release. The Backlog holds only gaps that no phase owns. The parity research (`docs/research/filament-parity-2026-12-02.md`) defined the first set, the Rust-first research (`docs/research/rust-first-differentiators-2026-12-02.md`) amended it, and the v1 audit (`docs/research/v1-audit-2026-12-04.md`) completes it.
+
+MariaDB joined the production targets later on 2026-12-04 (the v1 audit's open decision 11): it is officially supported and in the CI matrix beside Postgres, MySQL 8 and SQLite (P45). laravel-rust supports it as a driver of its own (`LR/docs/queries.md:36`).
 
 ### D34: Open-core boundary
 
