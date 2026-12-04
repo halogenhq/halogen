@@ -18,8 +18,7 @@ use crate::action::Input;
 use crate::http::PanelUser;
 use crate::model_column::HasQuery;
 use crate::relation_manager::{ModelQuery, scoped_query};
-use crate::resource::TableQuery;
-use crate::resource::{BoxAbility, BoxFuture};
+use crate::resource::{BoxAbility, BoxFuture, TableQuery};
 use crate::schema::{self, Breakpoints, ColumnSpan};
 use crate::{Panel, Resource};
 
