@@ -1,8 +1,9 @@
 // The host registry: the demo's asset module registers a page, a field, a column and an entry with the panel's own
 // React. The Calendar page renders inside the persistent layout, with no document swap and the sidebar left mounted;
 // the venue form's map picker gets its typed props and round-trips its value through a save, which the venues table's
-// location column and the View page's location entry then show. The seed's meetups fall in every month. It creates a
-// venue named for the run.
+// location column and the View page's location entry then show. The seed's meetups fall in every month. The Redirects
+// plugin's render hook ends the sidebar's navigation with its own module's notice. It creates a venue named for the
+// run.
 import { expect, logIn, test } from './support';
 
 declare global {
@@ -17,6 +18,10 @@ test("the host's page, field, column and entry", async ({ page, run }) => {
 
     // The host page arrives by an Inertia visit: the document, its sidebar and React's tree stay.
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
+    await expect(
+        sidebar.locator('[data-redirects-notice]'),
+        "the plugin's render hook renders its asset module's component with its props",
+    ).toHaveText('Renamed posts keep their old /posts/ links.');
     await sidebar.evaluate((element) => {
         element.dataset.e2eMark = 'kept';
         window.e2eDocument = 'kept';
