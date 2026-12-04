@@ -372,3 +372,39 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
         );
     Ok(())
 }
+
+#[laravel::test]
+#[cfg_attr(
+    feature = "sqlite",
+    ignore = "SQLite's `like` folds the case of ASCII letters only, until U23"
+)]
+async fn a_readers_vietnamese_name_is_found_with_or_without_accents(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let huong =
+        create!(Subscriber::factory() { first_name: "Hương", last_name: "Trần", email: "reader1@example.net" }).await?;
+    let duc =
+        create!(Subscriber::factory() { first_name: "Đức", last_name: "Nguyễn", email: "reader2@example.net" }).await?;
+    create!(Subscriber::factory() { first_name: "Hung", last_name: "Le", email: "reader3@example.net" }).await?;
+
+    let found = |search: &'static str| {
+        app.halogen()
+            .search(search)
+            .index::<SubscriberResource>()
+            .acting_as(&moderator)
+    };
+    for search in ["huong tran", "HƯƠNG", "Trần"] {
+        found(search)
+            .await
+            .assert_halogen()
+            .assert_count_table_records(1)
+            .assert_can_see_table_records([huong.id]);
+    }
+    for search in ["duc nguyen", "ĐỨC"] {
+        found(search)
+            .await
+            .assert_halogen()
+            .assert_count_table_records(1)
+            .assert_can_see_table_records([duc.id]);
+    }
+    Ok(())
+}

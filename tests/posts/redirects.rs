@@ -275,3 +275,57 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
     }
     Ok(())
 }
+
+#[laravel::test]
+async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let lower = create!(Redirect::factory() { from_path: "/posts/pho_bo", to_path: "/posts/beef-noodles" }).await?;
+    let upper = create!(Redirect::factory() { from_path: "/Posts/PHO", to_path: "/posts/noodles" }).await?;
+    let accented = create!(Redirect::factory() { from_path: "/posts/phở", to_path: "/posts/noodle-soup" }).await?;
+    let found = |search: &'static str| {
+        app.halogen()
+            .search(search)
+            .index::<RedirectResource>()
+            .acting_as(&editor)
+    };
+
+    found("/posts/pho")
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([lower.id]);
+    found("pho_bo")
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([lower.id]);
+    found("pho%bo").await.assert_halogen().assert_count_table_records(0);
+    found("PHO")
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([upper.id]);
+    found("phở")
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([accented.id]);
+
+    // By code point: upper case first, and an accented letter after every unaccented one.
+    let sorted = app
+        .halogen()
+        .sort("from_path")
+        .index::<RedirectResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    let paths: Vec<&str> = sorted
+        .prop("records.data")
+        .and_then(serde_json::Value::as_array)
+        .expect("the listed links")
+        .iter()
+        .map(|record| record["from_path"].as_str().expect("an old link"))
+        .collect();
+    assert_eq!(paths, ["/Posts/PHO", "/posts/pho_bo", "/posts/phở"]);
+    Ok(())
+}

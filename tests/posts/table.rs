@@ -6,6 +6,7 @@ use halogen::table::EMPTY_OPTION;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::{Timestamp, ToSpan};
 use serde_json::Value;
 
 use crate::support::pending_comment;
@@ -494,6 +495,97 @@ async fn a_moderators_author_filter_offers_no_one(app: Application) -> laravel::
             .get("options")
             .is_none_or(|options| options == &json!({})),
         "moderators have no staff list"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+#[cfg_attr(
+    feature = "sqlite",
+    ignore = "SQLite's `like` folds the case of ASCII letters only, until U23"
+)]
+async fn the_search_ignores_case_and_accents_in_vietnamese_titles_and_names(app: Application) -> laravel::Result<()> {
+    let editor = create!(User::factory() { name: "Eve Editor", email: "eve@example.test" }).await?;
+    let huong = create!(User::factory() { name: "Trần Thị Hương", email: "huong@example.test" }).await?;
+    let pho = create!(Post::factory() { user: &editor, title: "Phở Hà Nội, from the stall to the stack" }).await?;
+    let shouted = create!(Post::factory() { user: &editor, title: "PHỞ BÒ AT SCALE" }).await?;
+    let da_nang = create!(Post::factory() { user: &huong, title: "Rust meetups in Đà Nẵng" }).await?;
+    create!(Post::factory() { user: &editor, title: "Bún chả for the build team" }).await?;
+
+    let found = |search: &'static str| app.halogen().search(search).index::<PostResource>().acting_as(&editor);
+    for search in ["phở", "PHỞ", "pho ", "Pho"] {
+        found(search)
+            .await
+            .assert_halogen()
+            .assert_count_table_records(2)
+            .assert_can_see_table_records([pho.id, shouted.id]);
+    }
+    found("ha noi")
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([pho.id]);
+    found("da nang")
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([da_nang.id]);
+    // The author's name, through the relation.
+    found("huong")
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([da_nang.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn drafts_without_a_publication_date_come_last_either_way(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let now = Timestamp::now();
+    create!(Post::factory().published() { user: &editor, title: "Older", published_at: now - 48.hours() }).await?;
+    create!(Post::factory().published() { user: &editor, title: "Newer", published_at: now - 1.hours() }).await?;
+    create!(Post::factory() { user: &editor, title: "Draft" }).await?;
+
+    let sorted = async |sort: &str| -> Vec<String> {
+        titles(
+            &app.halogen()
+                .sort(sort)
+                .index::<PostResource>()
+                .acting_as(&editor)
+                .await
+                .assert_halogen(),
+        )
+    };
+    assert_eq!(sorted("published_at").await, ["Older", "Newer", "Draft"]);
+    assert_eq!(sorted("-published_at").await, ["Newer", "Older", "Draft"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn titles_sort_alphabetically_whatever_their_case(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    for title in ["banana bread", "Apple pie", "Cherry tart", "apricot jam"] {
+        create!(Post::factory() { user: &editor, title: title }).await?;
+    }
+
+    let sorted = async |sort: &str| -> Vec<String> {
+        titles(
+            &app.halogen()
+                .sort(sort)
+                .index::<PostResource>()
+                .acting_as(&editor)
+                .await
+                .assert_halogen(),
+        )
+    };
+    assert_eq!(
+        sorted("title").await,
+        ["Apple pie", "apricot jam", "banana bread", "Cherry tart"]
+    );
+    assert_eq!(
+        sorted("-title").await,
+        ["Cherry tart", "banana bread", "apricot jam", "Apple pie"]
     );
     Ok(())
 }

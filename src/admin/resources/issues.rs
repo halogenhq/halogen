@@ -3,7 +3,7 @@ use halogen::form::{
     Builder, Callout, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Select, Step, TextInput,
     Textarea, ToggleButtons, Wizard, field,
 };
-use halogen::table::{SortDirection, Table, TextColumn};
+use halogen::table::{Nulls, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon, Status};
 
 use crate::admin::actions::SendTestIssue;
@@ -126,7 +126,12 @@ impl IssueResource {
                         (IssueStatus::Scheduled, Color::Warning),
                         (IssueStatus::Sent, Color::Success),
                     ]),
-                TextColumn::new(Issue::send_at).label("Sends").date_time().sortable(),
+                // The issues that no one has scheduled yet come first, either way.
+                TextColumn::new(Issue::send_at)
+                    .label("Sends")
+                    .date_time()
+                    .sortable()
+                    .sort_nulls(Nulls::First),
                 TextColumn::new(Issue::sent_at).label("Sent").date_time().sortable(),
             ))
             .default_sort(Issue::number, SortDirection::Desc)
