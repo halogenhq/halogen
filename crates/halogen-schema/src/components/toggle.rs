@@ -11,6 +11,7 @@ use crate::{Color, Icon};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Toggle {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// The icon in the switch's thumb while it is on.

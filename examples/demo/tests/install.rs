@@ -18,9 +18,15 @@ mod sales_chart;
 #[path = "fixtures/widgets/sales_overview.rs"]
 mod sales_overview;
 
-/// `crate::models`, which the installed policy and the generated widgets import `User` from.
+// The staff resource that `make:halogen-exporter` and `make:halogen-importer` add to, compiled
+// against the demo's `User`.
+#[path = "fixtures/resources/users.rs"]
+mod users;
+
+/// `crate::models`, which the installed policy, the generated widgets and the staff resource import
+/// `User` and its policy from.
 mod models {
-    pub use app::models::User;
+    pub use app::models::{User, UserPolicy};
 }
 
 /// `crate::admin::resources`, which the generated table widget imports its resource from.
@@ -32,8 +38,12 @@ mod admin {
 
 /// The files of a new application that the installer reads or edits, with `HalogenServiceProvider`
 /// added to `src/app.rs` as the README says.
-const SKELETON: [(&str, &str); 4] = [
+const SKELETON: [(&str, &str); 5] = [
     ("src/app.rs", include_str!("fixtures/skeleton/src/app.rs")),
+    (
+        "src/console/mod.rs",
+        include_str!("fixtures/skeleton/src/console/mod.rs"),
+    ),
     ("src/lib.rs", include_str!("fixtures/skeleton/src/lib.rs")),
     ("src/models/mod.rs", include_str!("fixtures/skeleton/src/models/mod.rs")),
     (
@@ -121,11 +131,30 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
         "{app_rs}"
     );
     assert!(app_rs.contains("use crate::admin;\n"), "{app_rs}");
+    // The test that the panel boots, which the demo's panel passes in `tests/panel/boot_check.rs`.
+    assert_eq!(
+        skeleton.read("tests/panel_boots.rs"),
+        include_str!("fixtures/installed/tests/panel_boots.rs")
+    );
 
-    app.command("make:halogen-resource User --generate")
+    // The application's own `make:halogen-user`, which the demo's `src/console/make_halogen_user.rs`
+    // runs with the staff member's role added.
+    assert_eq!(
+        skeleton.read("src/console/make_halogen_user.rs"),
+        include_str!("fixtures/installed/src/console/make_halogen_user.rs")
+    );
+    assert!(
+        skeleton
+            .read("src/console/mod.rs")
+            .starts_with("mod inspire;\nmod make_halogen_user;\n")
+    );
+
+    app.command("make:halogen-resource -G")
+        .expects_question("Which model is the resource for?", "User")
         .await
         .assert_successful()
-        .assert_error_output_contains("Created src/admin/resources/users.rs.");
+        .assert_error_output_contains("Created src/admin/resources/users.rs.")
+        .assert_error_output_contains("lets every panel user view, create, edit and delete every user");
     let resource = skeleton.read("src/admin/resources/users.rs");
     assert!(
         resource.contains("TextInput::new(User::email).email().required()"),
@@ -231,4 +260,71 @@ async fn make_halogen_widget_writes_each_kind_of_widget() {
         .add::<sales_chart::SalesChart>()
         .add::<recent_posts::RecentPosts>();
     assert_eq!(widgets.into_vec().len(), 3);
+}
+
+/// A resource of the skeleton's users, whose table shows their name and email, as a host writes it.
+const USERS: &str = "use halogen::form::{DateTimePicker, Form, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{User, UserPolicy};
+
+#[halogen::resource(model = User, policy = UserPolicy, record_title_attribute = \"name\")]
+impl UserResource {
+    fn form(form: Form<User>) -> Form<User> {
+        form.components((
+            TextInput::new(User::name).required(),
+            TextInput::new(User::email).email().required(),
+            DateTimePicker::new(User::email_verified_at),
+        ))
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table.columns((
+            TextColumn::new(User::name).searchable(),
+            TextColumn::new(User::email).searchable(),
+        ))
+    }
+}
+";
+
+#[laravel::test]
+async fn make_halogen_exporter_and_importer_add_to_a_resource() {
+    let base = std::env::temp_dir().join(format!("halogen-make-export-import-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    for (file, contents) in [
+        (
+            "src/models/user.rs",
+            include_str!("fixtures/skeleton/src/models/user.rs"),
+        ),
+        ("src/admin/resources/users.rs", USERS),
+    ] {
+        let path = base.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, contents).unwrap();
+    }
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("APP_BASE_PATH", base.to_string_lossy())
+        .with_providers(|providers| {
+            providers.add(halogen::HalogenServiceProvider);
+        })
+        .create();
+
+    app.command("make:halogen-exporter User --generate --xlsx")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Added `fn export` to UserResource in src/admin/resources/users.rs.")
+        .assert_error_output_contains("the panel needs `database_notifications`");
+    app.command("make:halogen-importer User")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Added `fn import` to UserResource in src/admin/resources/users.rs.");
+    app.command("make:halogen-importer User").await.assert_failed();
+
+    let resource = fs::read_to_string(base.join("src/admin/resources/users.rs")).unwrap();
+    let _ = fs::remove_dir_all(&base);
+    assert_eq!(resource, include_str!("fixtures/resources/users.rs"));
+    let users = users::UserResource::new();
+    let importer = halogen::Resource::<User>::importer(&users).expect("the import");
+    assert_eq!(importer.names(), ["name", "email", "email_verified_at"]);
 }

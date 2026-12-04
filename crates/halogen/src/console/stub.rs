@@ -1,4 +1,4 @@
-//! The source of a generated resource and policy.
+//! The source of a generated resource, policy, export and import.
 
 use std::collections::BTreeSet;
 
@@ -24,6 +24,10 @@ pub struct Resource<'a> {
     /// Whether to choose the fields and columns from the model's fields.
     pub generate: bool,
     pub relations: &'a [Relation],
+    /// The column that labels the records, or else the model's [`title_column`](Model::title_column).
+    pub record_title_attribute: Option<&'a str>,
+    /// Whether the policy's `view` authorizes the View page, rather than `update`.
+    pub view: bool,
 }
 
 /// The columns that the model fills in itself, which a form never writes.
@@ -50,8 +54,11 @@ impl Resource<'_> {
         }
 
         let mut args = format!("model = {model}, policy = {policy}");
-        if let Some(title) = self.model.title_column() {
+        if let Some(title) = self.record_title_attribute.or_else(|| self.model.title_column()) {
             args += &format!(", record_title_attribute = \"{title}\"");
+        }
+        if self.view {
+            args += ", view = true";
         }
         out += &format!("#[halogen::resource({args})]\n");
         out += &format!("impl {model}Resource {{\n");
@@ -284,10 +291,73 @@ impl Body {
     }
 }
 
-/// A policy that lets every panel user manage the model's records.
-pub fn policy(model: &str) -> String {
+/// A resource's `fn export` over `model`: the table's columns, and the model's `columns` that the
+/// table doesn't show, as a CSV file, or with `xlsx`, an Excel workbook.
+pub fn export_method(model: &str, columns: &[&str], xlsx: bool) -> String {
+    let (file, delivery) = match xlsx {
+        true => (
+            "an Excel workbook",
+            "which the queue writes and a notification links to",
+        ),
+        false => ("a CSV file", "streamed as it is written"),
+    };
+    let shown = match columns {
+        [] => "the table's columns",
+        _ => "the table's columns and the model's other columns",
+    };
+    let mut out = format!("    /// The list as {file} of {shown}, {delivery}.\n");
+    out += &format!("    fn export(action: ExportAction<{model}>) -> ExportAction<{model}> {{\n        action");
+    if !columns.is_empty() {
+        out += "\n            .columns([\n";
+        for column in columns {
+            out += &format!("                ExportColumn::new({model}::{column}),\n");
+        }
+        out += "            ])";
+    }
+    if xlsx {
+        out += "\n            .format(ExportFormat::Xlsx)";
+    }
+    out += "\n    }\n";
+    out
+}
+
+/// A column that an import writes through the form: its name, the related model's column that
+/// looks a relationship's record up, as `Category::name`, and whether a file must map it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ImportedColumn {
+    pub name: String,
+    pub related: Option<String>,
+    pub required: bool,
+}
+
+/// A resource's `fn import` over `model`, of `columns`.
+pub fn import_method(model: &str, columns: &[ImportedColumn]) -> String {
+    let mut out =
+        "    /// Rows of a CSV file, each written through the form as the create page writes it.\n".to_owned();
+    out += &format!(
+        "    fn import(action: ImportAction<{model}>) -> ImportAction<{model}> {{\n        action.columns([\n"
+    );
+    for column in columns {
+        let name = &column.name;
+        let required = if column.required { ".required_mapping()" } else { "" };
+        out += &match &column.related {
+            Some(related) => format!("            ImportColumn::relationship({model}::{name}, {related}){required},\n"),
+            None => format!("            ImportColumn::new({model}::{name}){required},\n"),
+        };
+    }
+    out += "        ])\n    }\n";
+    out
+}
+
+/// A policy that lets every panel user manage the model's records, and with `view`, view them.
+pub fn policy(model: &str, view: bool) -> String {
     let models = list(&BTreeSet::from([model, "User"]));
     let plural = label_for(&model.plural().snake()).to_lowercase();
+    let view = if view {
+        format!("\n{}", view_method(model))
+    } else {
+        String::new()
+    };
     format!(
         "use laravel::auth::policy;
 
@@ -313,9 +383,14 @@ impl {model}Policy {{
     pub fn delete(_user: &User, _record: &{model}) -> bool {{
         true
     }}
-}}
+{view}}}
 "
     )
+}
+
+/// The policy method that authorizes a resource's View page with `view = true`.
+pub fn view_method(model: &str) -> String {
+    format!("    pub fn view(_user: &User, _record: &{model}) -> bool {{\n        true\n    }}\n")
 }
 
 /// `user` for `user_id`, and `blog_post` for `BlogPost`.
@@ -391,6 +466,8 @@ mod tests {
             policy_module: "crate::models",
             generate: true,
             relations: &relations,
+            record_title_attribute: None,
+            view: false,
         };
         let expected = r#"use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Toggle};
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
@@ -439,6 +516,8 @@ impl TagResource {
             policy_module: "crate::models",
             generate: true,
             relations: &relations(),
+            record_title_attribute: None,
+            view: false,
         };
         let code = resource.render();
         assert!(code.contains("Select::relationship(Tag::user_id, User::name)"));
@@ -453,6 +532,8 @@ impl TagResource {
             policy_module: "crate::policies",
             generate: false,
             relations: &[],
+            record_title_attribute: None,
+            view: false,
         };
         let expected = "use halogen::form::Form;
 use halogen::table::Table;
@@ -483,6 +564,8 @@ impl TagResource {
             policy_module: "crate::models",
             generate: true,
             relations: &[],
+            record_title_attribute: None,
+            view: false,
         };
         let code = resource.render();
         for (call, tuples) in [
@@ -500,10 +583,84 @@ impl TagResource {
     }
 
     #[test]
+    fn an_export_adds_the_columns_the_table_doesnt_show() {
+        assert_eq!(
+            export_method("Post", &[], false),
+            "    /// The list as a CSV file of the table's columns, streamed as it is written.
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action
+    }
+"
+        );
+        assert_eq!(
+            export_method("Post", &["slug", "views"], true),
+            "    /// The list as an Excel workbook of the table's columns and the model's other columns, which the queue writes \
+             and a notification links to.
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action
+            .columns([
+                ExportColumn::new(Post::slug),
+                ExportColumn::new(Post::views),
+            ])
+            .format(ExportFormat::Xlsx)
+    }
+"
+        );
+    }
+
+    #[test]
+    fn an_import_maps_the_required_columns_and_looks_relationships_up() {
+        let columns = [
+            ImportedColumn {
+                name: "title".into(),
+                related: None,
+                required: true,
+            },
+            ImportedColumn {
+                name: "category_id".into(),
+                related: Some("Category::name".into()),
+                required: false,
+            },
+        ];
+        assert_eq!(
+            import_method("Post", &columns),
+            "    /// Rows of a CSV file, each written through the form as the create page writes it.
+    fn import(action: ImportAction<Post>) -> ImportAction<Post> {
+        action.columns([
+            ImportColumn::new(Post::title).required_mapping(),
+            ImportColumn::relationship(Post::category_id, Category::name),
+        ])
+    }
+"
+        );
+    }
+
+    #[test]
     fn the_policy_of_the_user_model_names_it_once() {
-        let policy = policy("User");
+        let policy = policy("User", false);
         assert!(policy.contains("use crate::models::User;\n"));
         assert!(policy.contains("manage users."));
         assert!(policy.contains("pub fn delete(_user: &User, _record: &User) -> bool"));
+        assert!(!policy.contains("fn view("));
+    }
+
+    #[test]
+    fn a_view_page_of_its_own_names_its_title_and_the_policys_view() {
+        let model = Model::parse("struct Tag { id: i64, name: String, code: String }", "Tag").unwrap();
+        let resource = Resource {
+            model: &model,
+            policy_module: "crate::models",
+            generate: false,
+            relations: &[],
+            record_title_attribute: Some("code"),
+            view: true,
+        };
+        assert!(resource.render().contains(
+            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = \"code\", view = true)]"
+        ));
+        assert!(
+            policy("Tag", true)
+                .ends_with("    }\n\n    pub fn view(_user: &User, _record: &Tag) -> bool {\n        true\n    }\n}\n")
+        );
     }
 }

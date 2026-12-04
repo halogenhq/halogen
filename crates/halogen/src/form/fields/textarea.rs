@@ -14,6 +14,7 @@ pub struct Textarea<M> {
 }
 
 impl<M> Textarea<M> {
+    /// A textarea that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

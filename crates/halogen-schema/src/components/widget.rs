@@ -13,14 +13,17 @@ use crate::{Color, Form, Icon, Version};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Dashboard {
+    /// The schema version, always [`VERSION`](crate::VERSION).
     #[cfg_attr(test, ts(type = "1"))]
     pub v: Version,
+    /// The dashboard's heading and title.
     pub title: String,
     /// The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
     pub columns: Breakpoints<u8>,
     /// The form of the dashboard's filters, when it has any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filters: Option<Form>,
+    /// The widgets, in order.
     pub widgets: Vec<Widget>,
 }
 
@@ -31,12 +34,15 @@ pub struct Dashboard {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Widget {
+    /// The widget's key, which names its page prop `widget:{name}`.
     pub name: String,
     /// The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`, or the
     /// name that the host's asset module registers a custom widget under.
     pub component: String,
+    /// The widget's heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heading: Option<String>,
+    /// The text under the heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// How many of the page's widget columns it spans, one unless set.
@@ -54,6 +60,7 @@ pub struct Widget {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct StatsOverview {
+    /// The stats, in order.
     pub stats: Vec<Stat>,
 }
 
@@ -62,6 +69,7 @@ pub struct StatsOverview {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Stat {
+    /// What the stat counts.
     pub label: String,
     /// A number, which the renderer formats in the page's locale, or text shown as it is.
     #[cfg_attr(test, ts(type = "number | string | null"))]
@@ -69,10 +77,13 @@ pub struct Stat {
     /// How the renderer formats a number, such as an amount of money in a currency.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub numeric: Option<NumberFormat>,
+    /// The text under the value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// The icon beside the description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description_icon: Option<Icon>,
+    /// The color of the description, its icon and the sparkline.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// The points of a sparkline under the figure.
@@ -85,11 +96,16 @@ pub struct Stat {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum ChartType {
+    /// A line through the values.
     #[default]
     Line,
+    /// A bar for each value.
     Bar,
+    /// A line with the area under it filled.
     Area,
+    /// A pie with a slice for each value.
     Pie,
+    /// A pie with a hole in its middle.
     Doughnut,
 }
 
@@ -98,9 +114,12 @@ pub enum ChartType {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct Chart {
+    /// How the chart draws its data.
     #[serde(rename = "type")]
     pub chart_type: ChartType,
+    /// The labels along the x axis, or of the slices of a pie.
     pub labels: Vec<String>,
+    /// The series of values, each a line, a set of bars or a pie.
     pub datasets: Vec<ChartDataset>,
 }
 
@@ -108,7 +127,9 @@ pub struct Chart {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct ChartDataset {
+    /// The series' name, in the legend and the table of values.
     pub label: String,
+    /// The values, one for each label.
     pub data: Vec<f64>,
     /// Its color, or the next of the theme's chart colors.
     #[serde(default, skip_serializing_if = "Option::is_none")]

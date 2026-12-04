@@ -34,6 +34,7 @@ pub struct CheckboxList<M, V> {
 }
 
 impl<M, V: FormValue> CheckboxList<M, V> {
+    /// A list of checkboxes that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

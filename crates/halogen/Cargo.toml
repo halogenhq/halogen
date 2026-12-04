@@ -4,6 +4,7 @@ description = "Type-safe admin panel framework for Laravel for Rust."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 keywords.workspace = true
@@ -26,6 +27,8 @@ syn = { version = "2", features = ["full"] }
 ammonia = "4.2"
 # Types the props of the host's custom components (`halogen::custom`), which hosts derive through `halogen::TS`.
 ts-rs = { version = "12.0.1", features = ["serde-json-impl"] }
+# Writes a queued export's XLSX file.
+rust_xlsxwriter = "0.105.0"
 
 [dev-dependencies]
 trybuild = "1"

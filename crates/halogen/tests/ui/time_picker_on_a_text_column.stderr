@@ -20,6 +20,7 @@ note: required by a bound in `halogen::form::TimePicker::<M>::new`
  --> src/form/fields/time_picker.rs
   |
   | impl<M> TimePicker<M> {
+  |     /// A time picker that writes `column`, labelled from the column's name unless `label` sets another.
   |     pub fn new<C>(column: C) -> Self
 ...
   |         C::Value: Time,

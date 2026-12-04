@@ -14,6 +14,7 @@ use crate::schema::{self, ChartType, Color};
 pub struct ChartWidget(schema::Chart);
 
 impl ChartWidget {
+    /// A chart of the type `chart_type`, with no data.
     pub fn new(chart_type: ChartType) -> Self {
         Self(schema::Chart {
             chart_type,
@@ -21,14 +22,17 @@ impl ChartWidget {
         })
     }
 
+    /// A line chart.
     pub fn line() -> Self {
         Self::new(ChartType::Line)
     }
 
+    /// A bar chart.
     pub fn bar() -> Self {
         Self::new(ChartType::Bar)
     }
 
+    /// An area chart.
     pub fn area() -> Self {
         Self::new(ChartType::Area)
     }
@@ -78,6 +82,7 @@ impl WidgetContent for ChartWidget {
 pub struct Dataset(schema::ChartDataset);
 
 impl Dataset {
+    /// A series named `label`, of the values `data`, one for each of the chart's labels.
     pub fn new(label: impl Into<String>, data: impl IntoIterator<Item = f64>) -> Self {
         Self(schema::ChartDataset {
             label: label.into(),

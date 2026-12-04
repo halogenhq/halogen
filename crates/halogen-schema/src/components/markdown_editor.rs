@@ -11,13 +11,16 @@ use super::{FieldBase, is_false};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MarkdownEditor {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// Whether the column takes `null`, which the renderer sends for an empty editor.
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
+    /// The most characters the value may have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_length: Option<usize>,
+    /// The fewest characters the value may have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_length: Option<usize>,
     /// The toolbar's buttons, in groups.
@@ -31,17 +34,29 @@ builtin!(MarkdownEditor);
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum MarkdownEditorTool {
+    /// Wraps the selection in `**`.
     Bold,
+    /// Wraps the selection in `*`.
     Italic,
+    /// Wraps the selection in `~~`.
     Strike,
+    /// Makes the selection a link.
     Link,
+    /// Starts the line with `## `.
     Heading,
+    /// Starts the line with `> `.
     Blockquote,
+    /// Fences the selection as code.
     CodeBlock,
+    /// Starts the line with `- `.
     BulletList,
+    /// Starts the line with `1. `.
     OrderedList,
+    /// Inserts a table.
     Table,
+    /// Undoes the last change.
     Undo,
+    /// Redoes the change that undo took back.
     Redo,
 }
 

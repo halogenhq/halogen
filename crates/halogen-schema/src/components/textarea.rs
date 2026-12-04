@@ -10,13 +10,16 @@ use super::{FieldBase, is_false};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Textarea {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// Whether the column takes `null`, which the renderer sends for an empty input.
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
+    /// The most characters the value may have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_length: Option<usize>,
+    /// The fewest characters the value may have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_length: Option<usize>,
     /// How many lines of text the input shows. It defaults to the browser's.

@@ -84,7 +84,10 @@ macro_rules! icons {
     ($($icon:ident = $name:literal,)*) => {
         #[allow(non_upper_case_globals)]
         impl Icon {
-            $(pub const $icon: Icon = Icon($name);)*
+            $(
+                #[doc = concat!("Lucide's `", $name, "` icon.")]
+                pub const $icon: Icon = Icon($name);
+            )*
         }
 
         /// Every icon's name, in order.

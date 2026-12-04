@@ -17,6 +17,7 @@ use crate::Operation;
 pub struct EntryBase {
     /// The key of the entry's value in the record.
     pub name: String,
+    /// The label, above the value or beside it.
     pub label: String,
     /// Whether the label is only read out to screen readers.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -24,11 +25,13 @@ pub struct EntryBase {
     /// Whether the label sits beside the value rather than above it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub inline_label: bool,
+    /// The pages that leave the entry out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
     /// Text shown when the entry has no value, as on the create page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
+    /// Text shown under the value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_text: Option<String>,
     /// Text shown on hover or focus of the value.
@@ -53,7 +56,9 @@ pub struct EntryBase {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct EntryStates {
+    /// The entries' values, by entry name.
     pub values: Map<String, Value>,
+    /// The URLs that the entries link to, by entry name.
     pub urls: BTreeMap<String, String>,
 }
 

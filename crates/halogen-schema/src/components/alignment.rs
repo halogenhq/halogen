@@ -9,7 +9,10 @@ use ts_rs::TS;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Alignment {
+    /// At the start of the line, the left in a left-to-right language.
     Start,
+    /// In the middle.
     Center,
+    /// At the end of the line, the right in a left-to-right language.
     End,
 }

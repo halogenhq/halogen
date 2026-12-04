@@ -3,6 +3,8 @@
 //! The builders in `halogen` produce these types, they travel to the browser as Inertia props, and
 //! `@halogenhq/react` renders them from the TypeScript generated into `packages/react/src/types/schema.gen.ts`.
 
+#![warn(missing_docs)]
+
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
@@ -60,7 +62,9 @@ impl<'de> Deserialize<'de> for Version {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Panel {
+    /// The URL path the panel serves under, such as `/admin`.
     pub path: String,
+    /// The panel's name, which the sidebar and the page titles show.
     pub brand_name: String,
     /// The logo shown instead of the brand name, whose text alternative is the brand name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -71,6 +75,7 @@ pub struct Panel {
     /// The logo's height, a CSS length such as `2rem`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brand_logo_height: Option<String>,
+    /// The user attribute that the login form asks for, such as `email`.
     pub login_field: String,
     /// The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
     pub locale: String,
@@ -112,20 +117,29 @@ pub struct DatabaseNotifications {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Resource {
+    /// The schema version, always [`VERSION`].
     #[cfg_attr(test, ts(type = "1"))]
     pub v: Version,
+    /// The URL segment of the resource's pages, such as `blog-posts`.
     pub slug: String,
+    /// What one record is called, such as "blog post".
     pub model_label: String,
+    /// What the records are called, such as "blog posts".
     pub plural_model_label: String,
+    /// The label of the resource's link in the sidebar, such as "Blog Posts".
     pub navigation_label: String,
+    /// The column whose value identifies a record in the resource's URLs, such as `id` or `slug`.
     pub record_route_key_name: String,
+    /// The attribute that names a record in titles and messages, when the resource has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_title_attribute: Option<String>,
+    /// The create and edit form.
     pub form: Form,
     /// What the View page shows of a record, when the resource has an infolist, rather than its
     /// form read-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub infolist: Option<Infolist>,
+    /// The list page's table.
     pub table: Table,
 }
 
@@ -135,10 +149,14 @@ pub struct Resource {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Page {
+    /// The schema version, always [`VERSION`].
     #[cfg_attr(test, ts(type = "1"))]
     pub v: Version,
+    /// The URL segment of the page, under the panel's path.
     pub slug: String,
+    /// The page's heading and title.
     pub title: String,
+    /// The page's form, of fields, entries and layouts.
     pub form: Form,
     /// Whether the page submits its form. A page that doesn't shows its form read-only.
     #[serde(default, skip_serializing_if = "components::is_false")]
@@ -156,6 +174,7 @@ pub struct Form {
     /// The columns that the form lays its components out in. Each spans all of them unless it sets
     /// its `columnSpan`.
     pub columns: Breakpoints<u8>,
+    /// The form's fields, entries and layouts, in order.
     pub components: Vec<Component>,
 }
 
@@ -167,6 +186,7 @@ pub struct Infolist {
     /// The columns that the infolist lays its components out in. Each spans all of them unless it
     /// sets its `columnSpan`.
     pub columns: Breakpoints<u8>,
+    /// The infolist's entries and layouts, in order.
     pub components: Vec<Component>,
 }
 
@@ -201,7 +221,9 @@ impl Infolist {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct Component {
+    /// The name of the renderer, such as `TextInput`.
     pub component: String,
+    /// The component's props, by their camelCase names.
     #[serde(flatten)]
     pub props: Map<String, Value>,
 }
@@ -211,12 +233,16 @@ pub struct Component {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Operation {
+    /// The create page.
     Create,
+    /// The edit page.
     Edit,
+    /// The View page.
     View,
 }
 
 impl Operation {
+    /// The operation's name, as the schema writes it.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Create => "create",
@@ -231,7 +257,9 @@ impl Operation {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Table {
+    /// The columns, in order.
     pub columns: Vec<Column>,
+    /// The filters, read from `filter[name]=value`.
     pub filters: Vec<Filter>,
     /// The actions on each row.
     pub record_actions: Vec<ActionItem>,
@@ -252,6 +280,13 @@ pub struct Table {
     /// search input.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub searchable: bool,
+    /// Whether the list offers its records as a file, as its search, filters, tab and sort select
+    /// them.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub exportable: bool,
+    /// The import that writes the list's records from a CSV file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub importer: Option<Importer>,
     /// The page sizes that the per-page selector offers, the only ones a request may ask for.
     #[serde(default)]
     pub pagination_page_options: Vec<u64>,
@@ -276,13 +311,41 @@ pub struct Table {
     /// What the list says when it has no records at all, rather than none that match.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state_heading: Option<String>,
+    /// The text under the empty state's heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state_description: Option<String>,
+    /// The icon of the empty state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state_icon: Option<Icon>,
     /// How often the list reloads its records, in milliseconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
+}
+
+/// An import of a list's records from a CSV file, whose dialog maps the file's columns to the
+/// importer's.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Importer {
+    /// The columns that the import writes, in the dialog's order.
+    pub columns: Vec<ImportColumn>,
+    /// The most rows that a file may hold.
+    pub max_rows: u64,
+}
+
+/// A column that an import writes, which the dialog maps to a column of the file.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ImportColumn {
+    /// The record attribute that the column writes, the key of the request's `mapping`.
+    pub name: String,
+    /// The column's label, which the dialog matches the file's headers with.
+    pub label: String,
+    /// Whether the import needs a column of the file for it.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub is_mapping_required: bool,
 }
 
 /// A tab above a list, which keeps the records that its filters match.
@@ -292,7 +355,9 @@ pub struct Table {
 pub struct TableTab {
     /// The tab's value in the `tab` query string.
     pub name: String,
+    /// The tab's text.
     pub label: String,
+    /// The icon before the tab's text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// Whether the tab shows how many records it keeps, which the list page's `tabCounts` holds.
@@ -315,7 +380,9 @@ pub enum FiltersLayout {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct DefaultSort {
+    /// The name of the column the table is sorted by.
     pub column: String,
+    /// Whether the sort runs from the highest value down.
     pub descending: bool,
 }
 
@@ -324,6 +391,7 @@ pub struct DefaultSort {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct Live {
+    /// Whether the page refreshes at once, rather than offering a refresh.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub auto: bool,
 }
@@ -337,23 +405,34 @@ pub struct Live {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Column {
+    /// The name of the renderer, such as `TextColumn`.
     pub component: String,
+    /// The column the cell shows, which is also the record's key.
     pub name: String,
+    /// The header's text.
     pub label: String,
+    /// Whether the header sorts the table by the column.
     pub sortable: bool,
+    /// Whether the table's search looks in the column.
     pub searchable: bool,
+    /// Whether the user can hide and show the column.
     pub toggleable: bool,
     /// The props of every column that the table lays out, as [`ColumnBase`] describes them.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub toggled_hidden_by_default: bool,
+    /// How the header and the cells align their content. It defaults to the start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alignment: Option<Alignment>,
+    /// The column's CSS width, as in `"1%"` or `"12rem"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<String>,
+    /// The breakpoint from which the column shows. Below it, the column is hidden.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_from: Option<Breakpoint>,
+    /// Text shown on hover or focus of the header.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header_tooltip: Option<String>,
+    /// The renderer's own props, by their camelCase names.
     #[serde(flatten)]
     pub props: Map<String, Value>,
 }
@@ -364,9 +443,13 @@ pub struct Column {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Filter {
+    /// The name of the renderer, such as `SelectFilter`.
     pub component: String,
+    /// The filter's key in `filter[name]`.
     pub name: String,
+    /// The filter's label.
     pub label: String,
+    /// The renderer's own props, by their camelCase names.
     #[serde(flatten)]
     pub props: Map<String, Value>,
 }
@@ -457,6 +540,15 @@ mod tests {
                 }),
                 create_another: true,
                 searchable: true,
+                exportable: true,
+                importer: Some(Importer {
+                    columns: vec![ImportColumn {
+                        name: "email".into(),
+                        label: "Email".into(),
+                        is_mapping_required: true,
+                    }],
+                    max_rows: 10_000,
+                }),
                 pagination_page_options: vec![10, 25, 50],
                 default_pagination_page_option: 25,
                 max_selectable_records: 1000,
@@ -499,6 +591,10 @@ mod tests {
         );
         assert_eq!(json["table"]["createAnother"], json!(true));
         assert_eq!(json["table"]["searchable"], json!(true));
+        assert_eq!(
+            json["table"]["importer"],
+            json!({ "columns": [{ "name": "email", "label": "Email", "isMappingRequired": true }], "maxRows": 10_000 })
+        );
         assert_eq!(json["table"]["paginationPageOptions"], json!([10, 25, 50]));
         assert_eq!(json["table"]["defaultPaginationPageOption"], json!(25));
         assert_eq!(json["table"]["maxSelectableRecords"], json!(1000));

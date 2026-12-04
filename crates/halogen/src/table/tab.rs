@@ -40,11 +40,13 @@ impl<M> Tab<M> {
         }
     }
 
+    /// The tab's text.
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
         self
     }
 
+    /// The icon before the tab's text.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
         self
@@ -78,6 +80,7 @@ impl<M> Tab<M> {
         self
     }
 
+    /// The tab's value in the `tab` query string.
     pub fn name(&self) -> &'static str {
         self.name
     }

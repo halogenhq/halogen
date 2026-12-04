@@ -82,36 +82,44 @@ Log in at `http://127.0.0.1:8001/admin` with one of the logins above.
 
 ## Running the E2E scenarios
 
-Every scenario in `e2e/` runs on `migrate:fresh --seed` alone, and says at its top what it covers and what it changes. A scenario reads the seed's records and creates what it changes under names unique to the run, so the whole set passes in any order on one seed. `e2e/support.mjs` holds what they share: the browser, the checks, the seeded logins and axe-core, which fails a page on any serious or critical WCAG 2.2 AA violation.
+`e2e/` is a [Playwright](https://playwright.dev) package. Each `*.spec.ts` says at its top what it covers and what it changes, and `support.ts` holds what they share: the seeded logins, a name unique to each test for the records it creates, axe-core, which fails a page on any serious or critical WCAG 2.2 AA violation, and a check that fails a test on any console error, uncaught exception or request to a Vite dev server that the test doesn't expect.
 
-The scenarios load `playwright-core` from the path in `PLAYWRIGHT_CORE`, which isn't a dependency of the repository: install it in a scratch directory. They use Playwright's cached Chromium, or the executable in `CHROMIUM`, and the axe-core of `packages/react/node_modules`, or the file in `AXE_CORE`. Serve the app on a free port, with `QUEUE_CONNECTION=sync`, `APP_URL` set to the server's URL and its stderr in a file, where the `log` mailer writes the links that `auth-pages.mjs` follows:
+The scenarios run one at a time on a single `migrate:fresh --seed`, with no SQL file. A scenario reads the seed's records, creates what it changes under its own names and counts relative to what it read, so the set passes in any order. Playwright builds nothing: build the demo, give it an `.env` with an `APP_KEY` (see above) and point `DATABASE_URL` at a database the scenarios may wipe. The config then runs `migrate:fresh --seed` and serves the demo on port 8001, or on `E2E_PORT`, with `QUEUE_CONNECTION=sync`, `APP_URL` set to its own URL and its stderr in `SERVER_LOG`, where the `log` mailer writes the links that `auth-pages.spec.ts` follows:
 
 ```sh
-export PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core BASE_URL=http://127.0.0.1:8001 SERVER_LOG=/path/to/server.log
-node examples/demo/e2e/reactivity.mjs   # one scenario
-node examples/demo/e2e/run.mjs          # all of them, in a shuffled order
+cargo build -p halogen-demo
+cd examples/demo/e2e
+npm ci
+npx playwright install chromium
+npx playwright test                    # every scenario
+npx playwright test reactivity         # one of them
+E2E_PORT=8002 npx playwright test      # on another port
 ```
+
+`BASE_URL` points the scenarios at a demo that is already running instead, freshly seeded and with its stderr in `SERVER_LOG`. CI runs every scenario against Postgres on each change (`.github/workflows/tests.yml`), and keeps the traces of those that fail.
 
 | Scenario | Covers |
 |---|---|
-| `posts-table.mjs` | The posts table: the first load's size budget, pagination, search, sort, filters, selection, a viewer's row and a bulk delete of its own drafts. |
-| `reactivity.mjs`, `dependent-options.mjs`, `responsive-grid.mjs` | The post form's conditions, its subcategory that follows the category, and its grid on both sides of `md`. |
-| `field-behaviour.mjs` | A category's slug that follows its name, and a syndicated post's disabled canonical URL. |
-| `list-visits.mjs` | The posts list's partial reloads, prefetch and cache tags. |
-| `action-modals.mjs` | Publish and Change author on a post, and the focus after each modal. |
-| `relation-managers.mjs` | Staff → Posts and Reviews, and Post → Tags. |
-| `rich-editor.mjs`, `markdown-editor.mjs` | A post's content and a comment's body. |
-| `custom-components.mjs` | The Calendar page and the venue's map picker, column and entry. |
-| `passwords.mjs`, `conflict-merge.mjs` | The Staff form's password and two sessions saving one staff member. |
-| `tabs-and-wizard.mjs` | The Staff form's vertical tabs and the Issue wizard over Precognition. |
-| `list-states.mjs` | The comments queue: tabs and badges, the remembered list query, spam approved, the post filter and the poll. |
-| `table-defaults.mjs` | Create another, default sorts and prefetch on Comments, Issues and Posts. |
-| `locale.mjs` | A Vietnamese browser and the editor's language. |
-| `panel-shell.mjs` | The first paint's theme, leaving a dirty form and an expired CSRF token. |
-| `accessibility.mjs` | axe in light and dark mode on the login, posts, comments, venue and subscriber View pages, Settings, the Calendar and each step of the Issue wizard, and the focus after visits, saves, dialogs and deletes. |
-| `auth-pages.mjs` | Password reset, email verification and the profile, for a new staff member. |
-| `dashboard.mjs` | The dashboard's widgets, filters and who sees which, and the posts' weekly chart. |
-| `database-notifications.mjs` | The bell and its drawer, for a contributor whose drafts an editor publishes. |
+| `posts-table.spec.ts` | The posts table: the first load's size budget, pagination, search, sort, filters, selection, a viewer's row and a bulk delete of its own drafts. |
+| `reactivity.spec.ts`, `dependent-options.spec.ts`, `responsive-grid.spec.ts` | The post form's conditions, its subcategory that follows the category, and its grid on both sides of `md`. |
+| `field-behaviour.spec.ts` | A category's slug that follows its name, and a syndicated post's disabled canonical URL. |
+| `list-visits.spec.ts` | The posts list's partial reloads, prefetch and cache tags. |
+| `action-modals.spec.ts` | Publish and Change author on a post, and the focus after each modal. |
+| `relation-managers.spec.ts` | Staff → Posts and Reviews, and Post → Tags. |
+| `rich-editor.spec.ts`, `markdown-editor.spec.ts` | A post's content and a comment's body. |
+| `custom-components.spec.ts` | The Calendar page and the venue's map picker, column and entry. |
+| `passwords.spec.ts`, `conflict-merge.spec.ts` | The Staff form's password and two sessions saving one staff member. |
+| `tabs-and-wizard.spec.ts` | The Staff form's vertical tabs and the Issue wizard over Precognition. |
+| `list-states.spec.ts` | The comments queue: tabs and badges, the remembered list query, spam approved, the post filter and the poll. |
+| `table-defaults.spec.ts` | Create another, default sorts and prefetch on Comments, Issues and Posts. |
+| `locale.spec.ts` | A Vietnamese browser and the editor's language. |
+| `panel-shell.spec.ts` | The first paint's theme, leaving a dirty form and an expired CSRF token. |
+| `accessibility.spec.ts` | axe in light and dark mode on the login, posts, comments, venue and subscriber View pages, Settings, the Calendar and each step of the Issue wizard, and the focus after visits, saves, dialogs and deletes. |
+| `auth-pages.spec.ts` | Password reset, email verification and the profile, for a new staff member. |
+| `dashboard.spec.ts` | The dashboard's widgets, filters and who sees which, and the posts' weekly chart. |
+| `database-notifications.spec.ts` | The bell and its drawer, for a contributor whose drafts an editor publishes. |
+| `import-export.spec.ts` | A partner's feed imported into Posts through the list's dialog, and the subscribers' queued workbook linked from its notification. |
+| `csp.spec.ts` | The panel's strict script CSP through the dashboard, the lists, the rich and Markdown editors, the Calendar, the map, the Issue wizard and Settings. |
 
 ## Coverage map
 
@@ -134,6 +142,8 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `middleware`, `auth_middleware` | `CacheHeaders` as today | Revalidate panel pages; never store a logged-in user's. |
 | `translations("vi", ..)`, `locale_using` | The panel | A Hanoi newsroom: the user's `locale`, else the browser's `Accept-Language`. |
 | `dashboard`, `resource`, `page`, `custom_page`, `profile`, `database_notifications`, `asset_module` | The panel | Every page below; the asset module `/build/halogen-extensions.js`. |
+| The boot check, `halogen::testing::assert_panel_boots` | The panel, in `tests/panel/boot_check.rs`, which runs the `panel_boots` test that `halogen:install` writes | Each resource, page and relationship the magazine adds is checked by `cargo test` before a deploy boots it: slugs, labels, related models' resources and what each resource's `new` finds. |
+| The strict script Content Security Policy, with a nonce on each response | Every panel response; `e2e/csp.spec.ts` fails on any violation | The panel runs only its own scripts. `style-src` keeps `'unsafe-inline'`, as T36.3 measured: the chart's and the rich editor's styles and sonner's stylesheet are injected. |
 | `path`, `locale`, `without_login` | P16's second panel, the contributors' portal at `/write`, Vietnamese only, through the host's own login page | One panel can't show a second path, a fixed locale and its own login at once. |
 
 ### Resources (`#[halogen::resource]`)
@@ -315,6 +325,12 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `simple_paginate` | Staff → Posts relation manager | The staff list already counts posts. |
 | `paginated`, `default_pagination_page_option` | Subscribers, `paginated([25, 50, 100])`, 50 | Audience lists are long. |
 | `without_create_another` | Issues | Issues are numbered one at a time. |
+| `fn export`, `ExportAction`, streamed CSV with the default row cap (50,000) and timeout | Posts | Editors plan the week in a spreadsheet and send syndication partners the list, as the search and filters narrow it, with no worker. |
+| `ExportColumn::new(Post::canonical_url)`, `label` | Posts: "Original URL" | Partners need the original of a syndicated post, which the list doesn't show. |
+| Queued export over `queue::batch` above the row cap, with the download notification to its initiator alone | Posts, above 50,000 rows | The whole archive, for a partner's audit, can't stream within a request. |
+| `ExportAction::format(ExportFormat::Xlsx)`, always queued | Subscribers | The newsletter's mailing service and the sponsors' reports take a workbook. |
+| `fn import`, `ImportAction`, `ImportColumn::new`, `label`, `required_mapping`, `ImportColumn::relationship`, `resolve_record`, the failed rows' CSV | Posts: title, "Original URL", excerpt and Category by name, resolved by `canonical_url` | Partners' feeds are syndicated, and importing a feed again updates its posts rather than filing them twice. |
+| `resolve_record` as an upsert, `fill_on_create`, the default `max_rows` (10,000) and `chunk_size` (100) | Subscribers: email, names, editions and language, resolved by email, `source = import` | The meetups' sign-up sheets and partner newsletters' lists; a reader already on the list is updated by their address. |
 
 ### Entries (View pages)
 
@@ -383,7 +399,8 @@ Every row names one place and why it belongs there. This is the living copy of t
 | `halogen::events::{ACTOR, PANEL}` in a job | `ReindexPost`, dispatched by `after_save` | The site's search index learns who saved. |
 | `HasLabel`, `HasOptions`, `#[label]`, `Input`, `Blocks`, `Action`, `halogen::TS` derives | The enums, `Speaker`, `IssueSection`, action inputs, custom props | |
 | Login, logout, throttle, CSRF and 419 toast, `appearance` cookie, history encryption, uploads, field and filter option endpoints, Precognition | The panel's routes | Exercised by the areas above and `tests/panel`. |
-| Generators (`halogen:install`, `make:halogen-*`) | `tests/install.rs` on the skeleton fixture | They write into a fresh app, not the demo. |
+| The E2E scenarios in CI | `e2e/`, on P43's seed, in the `e2e` job of `.github/workflows/tests.yml` | Every scenario above runs against Postgres with axe on each pull request. |
+| Generators (`halogen:install`, `make:halogen-*`) | `tests/install.rs` on the skeleton fixture; `make:halogen-exporter` and `make:halogen-importer` add to a users resource there, which compiles against the demo's `User` | They write into a fresh app, not the demo. |
 
 ### Widgets (P11), notifications (P13) and auth pages (P14)
 
@@ -415,12 +432,10 @@ Each later phase lands its feature here; its spec's acceptance names the same pl
 | P12 global search | Posts (title, excerpt), Staff (name, email), Subscribers (email, name), Meetups and Venues; contributors' results never link to a post's View page. |
 | P15 MFA | Required for admins and editors; each staff member sets it up on their profile, with recovery codes; the Staff form's Security tab shows whether a colleague has it, with an admin's reset. |
 | P16 panels and tenancy | The contributors' portal at `/write` (`path`, `locale("vi")`, `without_login`); a `Publication` tenant (The Forge and its sister title, The Anvil) owns posts, taxonomy, issues and subscribers, and comments through their post; staff and events are shared. |
-| P17 import and export | Posts: streamed CSV export, and a CSV import of syndicated posts that sets `canonical_url`. Subscribers: CSV import (upsert by email, `source = import`) and queued XLSX export. |
 | P18 plugins | A Redirects plugin: a `Redirect` resource for the old URLs of posts whose slug changed, a page, an Administration item and a render hook. |
 | P19 docs | Examples come from the demo, and the coverage map links each feature to its docs page. |
 | P20 eject | The asset module's components are the registry's test bed. |
 | P26 inline editing | `SelectColumn` on Comment `status`, `ToggleColumn` on Post `featured`, `CheckboxColumn` on Post `comments_enabled`, `TextInputColumn` on Post `reading_time`; `reorderable(Category::position)`, on a column P26 adds, orders the website's menu; a fee summary on the posts table for admins. |
-| P36 hardening | The demo panel passes `assert_panel_boots()`, runs under the strict CSP, and its E2E runs in CI. |
 | P37 soft deletes | Comments: moderators delete, editors restore, admins force-delete. |
 | P38 realtime | A broadcast toast when an editor publishes a contributor's post; the Comments list goes live; presence and the "someone else saved" banner on the post form; the benchmark on subscribers at 10k and 1M rows. |
 | P39 durable work | Issue `Send` as a queued action over the subscribers; `UnsubscribeSelected` queued; the subscribers import as a workflow. |
@@ -449,6 +464,7 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 | `assert_record_allowed`, `assert_record_forbidden` | `tests/posts` (roles) |
 | `assert_write_event` | `tests/posts` (writes and actions) |
 | `assert_database_notification_sent` (P13) | `tests/posts` (reviewer chosen) |
+| `export`, `import`, `assert_export_queued`, `assert_import_queued` | `tests/posts`, `tests/audience` |
 
 ### Not placed
 
@@ -456,8 +472,9 @@ These have no honest place in the domain. Each is decided:
 
 - **Sibling rules whose placed sibling shares their code path:** `gt`, `gte` and `lt` (beside `lte`), `before` (beside `after`, `after_or_equal` and `before_or_equal`), `max_date` (beside `min_date`), `ImageEntry::circular` (beside `ImageColumn::circular`), `TextEntry::color` (beside `colors`), `format_state` (beside `dehydrate_state`). Crate unit tests cover their rules and schema; README documents them.
 - **Rules no field of a magazine needs:** `declined`, `same`, `prohibited`, `prohibits`, `hex_color` (the `ColorPicker` validates its own value) and `uuid`. Crate unit tests and README.
-- **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), and `TableWidget::per_page` (the moderation queue keeps the comments table's own size). README and crate tests.
-- **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them.
+- **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), `TableWidget::per_page` (the moderation queue keeps the comments table's own size), `ExportAction::max_rows` and `timeout`, `ImportAction::max_rows` and `chunk_size` (the posts and subscribers keep the defaults, which their tests reach), and `ExportAction::queued` (the posts stream below the row cap and the subscribers' workbook is always queued, over the same batch). README and crate tests.
+- **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`, `ExportColumn::without_formula_injection_protection`. The reference app keeps the secure defaults. Their tests stay where they are, and a test-local fixture is allowed for them.
+- **Sources added to the Content Security Policy:** `Panel::content_security_policy` and `ContentSecurityPolicy::add`. The Forge serves its logos, avatars, map and scripts from its own origin, so its policy needs no other source. Crate tests in `csp.rs`.
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
 - **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and README.
 

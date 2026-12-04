@@ -17,6 +17,7 @@ note: required by a bound in `halogen::form::Textarea::<M>::new`
  --> src/form/fields/textarea.rs
   |
   | impl<M> Textarea<M> {
+  |     /// A textarea that writes `column`, labelled from the column's name unless `label` sets another.
   |     pub fn new<C>(column: C) -> Self
 ...
   |         C::Value: Text,
@@ -47,6 +48,7 @@ note: required by a bound in `halogen::form::Textarea::<M>::new`
  --> src/form/fields/textarea.rs
   |
   | impl<M> Textarea<M> {
+  |     /// A textarea that writes `column`, labelled from the column's name unless `label` sets another.
   |     pub fn new<C>(column: C) -> Self
 ...
   |         C::Value: Text,

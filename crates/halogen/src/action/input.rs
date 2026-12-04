@@ -50,6 +50,7 @@ pub struct InputField<S, T> {
 }
 
 impl<S, T> InputField<S, T> {
+    /// The key of the input's field `name`.
     pub const fn new(name: &'static str) -> Self {
         Self {
             name,

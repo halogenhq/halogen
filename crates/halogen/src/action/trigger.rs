@@ -22,11 +22,13 @@ macro_rules! trigger_methods {
             self
         }
 
+        /// The trigger's icon, before its label or in its place.
         pub fn icon(mut self, icon: $crate::Icon) -> Self {
             self.trigger.icon = Some(icon);
             self
         }
 
+        /// The trigger's color.
         pub fn color(mut self, color: $crate::Color) -> Self {
             self.trigger.color = Some(color);
             self

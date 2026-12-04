@@ -15,6 +15,7 @@ use crate::{Color, Icon};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TextEntry {
+    /// The props every entry has.
     #[serde(flatten)]
     pub entry: EntryBase,
     /// How many characters show before the text is cut, with the whole text on hover.
@@ -32,6 +33,7 @@ pub struct TextEntry {
     /// The color of the values that `colors` doesn't name. A badge without one is gray.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
+    /// The colors of the values, which win over `color`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<ValueColor>,
     /// The text shown for each value, in place of the value.

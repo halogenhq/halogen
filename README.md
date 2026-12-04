@@ -45,18 +45,20 @@ pub fn configure() -> ApplicationBuilder {
 }
 ```
 
-`HalogenServiceProvider` registers `halogen:install`, `make:halogen-resource` and `make:halogen-relation-manager`, and nothing else. Now install the panel:
+`HalogenServiceProvider` registers `halogen:install` and the `make:halogen-*` generators, and nothing else. Now install the panel:
 
 ```shell
 laravel halogen:install
 ```
 
-The command creates the panel and its policy, and registers the panel:
+The command creates the panel, its policy, a test that it boots and a command to create its users, and registers the panel:
 
 - `src/policies/admin.rs` holds `AdminPolicy`, which `src/policies/mod.rs` exports.
 - `src/admin/mod.rs` holds the panel, and `src/admin/resources/mod.rs` its resources, none yet.
 - `src/lib.rs` declares the `admin` and `policies` modules.
 - `src/app.rs` imports `crate::admin` and adds `providers.add(admin::panel());` to `with_providers`.
+- `tests/panel_boots.rs` runs `halogen::testing::assert_panel_boots` on the panel, the checks that its boot runs: a resource added later with a slug that another resource has, an empty label or a relationship whose model has no resource fails `cargo test` with a list of every problem, as it would fail the boot.
+- `src/console/make_halogen_user.rs` is your application's own `make:halogen-user`, which `src/console/mod.rs` declares. It creates a user from your `User` model, so Halogen itself needs no database driver: `laravel make:halogen-user --name Ann --email ann@example.com --verified` asks for the password without showing it, or takes `--password`. When your `User` has a required column that the command can't fill, such as a role, it prints the code to finish instead.
 
 It leaves the files that exist as they are, so running it again changes nothing. When it can't edit a file safely, it prints the code to add instead. You can keep `HalogenServiceProvider` registered: the panel registers the same commands, so the two don't conflict.
 
@@ -100,7 +102,9 @@ pub fn panel() -> Panel<User> {
 
 The panel brings its own routes and middleware, so don't add it to your `web` routes. It logs users in through your application's session guard, by the user model's login field (`email` in the skeleton) and password.
 
-The user menu switches between the light, dark and system themes. The choice is kept in an `appearance` cookie, which the panel reads to render each page in its theme from the start, with no script in `<head>`, so a strict Content Security Policy needs no nonce for it.
+The user menu switches between the light, dark and system themes. The choice is kept in an `appearance` cookie, which the panel reads to render each page in its theme from the start, with no script in `<head>`.
+
+Every response of the panel carries a strict `Content-Security-Policy`: scripts run only with the request's nonce, which the page's own tags carry, and the scripts those load (`'strict-dynamic'`), and nothing is evaluated from a string, so there is no `'unsafe-eval'`. Images, fonts, fetches and frames stay on the panel's origin unless you add sources with `.content_security_policy(..)`. `style-src` allows inline styles, which the toasts and the charts need.
 
 `Panel` has a few options:
 
@@ -122,6 +126,7 @@ The user menu switches between the light, dark and system themes. The choice is 
 | `.user_menu_items([MenuItem::new("Docs").url("https://example.com/docs").icon(Icon::BookOpen).visible(AdminPolicy::view_docs)])` | Adds links above the user menu's theme choice and logout, each shown to the users whom its ability allows. |
 | `.user_name(\|user\| ..)`, `.user_avatar(\|user\| ..)` | Names the logged-in user in the user menu, instead of the model's `name`, and shows an avatar image's URL instead of their initials. |
 | `.unsaved_changes_alerts()` | Asks before leaving a create or edit form whose changes aren't saved, by a link or by closing or reloading the tab. |
+| `.content_security_policy(\|csp\| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))` | Adds sources to the panel's Content Security Policy, such as the CDN of your users' avatars. `script-src` never takes `'unsafe-eval'` or `'unsafe-inline'`. |
 | `.middleware(..)`, `.auth_middleware(..)` | Adds middleware to every panel route, after Halogen's own, or to the routes of logged-in users only, such as `CacheHeaders::new().private().no_store()`. |
 
 ## Your first resource
@@ -138,11 +143,11 @@ The command reads the `User` struct in `src/models/user.rs` and:
 - writes `UserPolicy` in `src/policies/user.rs`, unless the model has a policy already, and exports it from `src/policies/mod.rs`.
 - writes `UserResource` in `src/admin/resources/users.rs`, exports it from `src/admin/resources/mod.rs`, and adds it to the panel in `src/admin/mod.rs`.
 
-With `--generate`, the resource gets a form field, a table column and a filter for each column that Halogen can show, chosen from its Rust type: `String` gets a `TextInput` and a searchable `TextColumn`, `bool` a `Toggle`, an `IconColumn::new(..).boolean()` and a `TernaryFilter`, a `Timestamp` a `DateTimePicker` and a `TextColumn::new(..).date_time()`, and a `*_id` column named after another model, such as `user_id`, a `Select::relationship`, and a `SelectFilter::relationship` through the model's `#[belongs_to]` relation on it when it has one. The password gets a password input that the create page requires, and the remember token is left out. Without `--generate`, the form and the table start empty. The command never overwrites a resource unless you pass `--force`.
+With `--generate`, the resource gets a form field, a table column and a filter for each column that Halogen can show, chosen from its Rust type: `String` gets a `TextInput` and a searchable `TextColumn`, `bool` a `Toggle`, an `IconColumn::new(..).boolean()` and a `TernaryFilter`, a `Timestamp` a `DateTimePicker` and a `TextColumn::new(..).date_time()`, and a `*_id` column named after another model, such as `user_id`, a `Select::relationship`, and a `SelectFilter::relationship` through the model's `#[belongs_to]` relation on it when it has one. The password gets a password input that the create page requires, and the remember token is left out. Without `--generate` (`-G`), the form and the table start empty. A text column such as `name` or `title` labels the records unless `--record-title-attribute email` names another, and `--view` authorizes the View page with the policy's own `view` method rather than `update`. Without a model, the command asks for one. It never overwrites a resource unless you pass `--force` (`-F`).
 
 ### The policy
 
-A resource's policy needs four methods: `view_any` for the list, `create`, `update` for the edit page and its writes, and `delete`. The generated `UserPolicy` lets every panel user do everything, so narrow it. For example, stop users from deleting themselves:
+A resource's policy needs four methods: `view_any` for the list, `create`, `update` for the edit page and its writes, and `delete`. The generated `UserPolicy` lets every panel user do everything, as the command warns, so narrow it. For example, stop users from deleting themselves:
 
 ```rust
 pub fn delete(user: &User, record: &User) -> bool {
@@ -304,7 +309,7 @@ Every builder takes a typed column, such as `Post::title`, never a string. A fie
 
 Every field also has `label`, `required`, `required_on(Operation::Create)`, `unique`, `hidden_on(Operation::Edit)`, `placeholder`, `helper_text`, `column_span(2)`, `column_span_full` and `rule(Rule::..)`. A field that is hidden on a page is neither validated nor written there.
 
-Every field also has rules that read other fields, each taking a typed column: `confirmed()`, which compares `password` with a `password_confirmation` field, `same(User::email)`, `required_if(Post::status, Status::Published)`, `prohibited`, `prohibited_if`, `prohibited_unless` and `prohibits`. `required_if` is `required_when(field(Post::status).eq(..))`, so the browser checks it too. `unique_where(|rule| rule.filter(Post::team_id.eq(team)))` checks uniqueness among the rows that the condition keeps, on laravel-rust's `Unique` builder. `validation_attribute("post title")` names the field in its messages, and `validation_message(RuleKind::Unique, "Another post has this :attribute.")` replaces the message of one kind of its rules. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and panics with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `hex_color`, a `multiple_of`'s step and the input types are also checked in the browser.
+Every field also has rules that read other fields, each taking a typed column: `confirmed()`, which compares `password` with a `password_confirmation` field, `same(User::email)`, `required_if(Post::status, Status::Published)`, `prohibited`, `prohibited_if`, `prohibited_unless` and `prohibits`. `required_if` is `required_when(field(Post::status).eq(..))`, so the browser checks it too. `unique_where(|rule| rule.filter(Post::team_id.eq(team)))` checks uniqueness among the rows that the condition keeps, on laravel-rust's `Unique` builder. `validation_attribute("post title")` names the field in its messages, and `validation_message(RuleKind::Unique, "Another post has this :attribute.")` replaces the message of one kind of its rules. A column that is neither an `Option` nor `#[default]` needs a field that the create page requires, or that has a `default`; Halogen checks this when the panel boots, and fails the boot with the field's name otherwise. Validation runs on the server with Laravel for Rust's validator; `required`, the length limits, `regex`, `alpha`, `alpha_num`, `alpha_dash`, `uuid`, `hex_color`, a `multiple_of`'s step and the input types are also checked in the browser.
 
 A `TextInput` on a number column, such as `TextInput::new(Post::views).min_value(0)`, asks for a number and checks for one, a whole one on an integer column; its bounds and step are written in the column's number type. On a `PasswordHash` column it is masked and starts blank, and `password().revealable()` adds a button that shows what was typed. `revealable` needs `password()`, and the number modifiers a number column, or the code doesn't compile.
 
@@ -428,7 +433,7 @@ Halogen will follow [Semantic Versioning](https://semver.org) from its first rel
 
 **The schema.** The JSON that the builders produce carries a version, `v`, on every resource. It is `1` today, and `halogen-schema` refuses to read any other version. `v` changes only when the shape of the schema breaks, not with every Halogen release. The React bundle ships inside the `halogen` crate, so the two always match in your application; `v` matters for renderers released on their own, such as `@halogenhq/react` on npm. The schema freezes at `v1` for Halogen 1.0, so that plugin components keep working across later major releases.
 
-The three crates, `halogen`, `halogen-macros` and `halogen-schema`, will be released together with the same version. Depend on `halogen` only.
+The three crates, `halogen`, `halogen-macros` and `halogen-schema`, will be released together with the same version. Depend on `halogen` only. The [version support policy](docs/version-support-policy.md) says which versions get bug and security fixes, [`SECURITY.md`](SECURITY.md) how to report a vulnerability, and the [security guide](docs/security.md) what the panel protects by default.
 
 ## Contributing
 

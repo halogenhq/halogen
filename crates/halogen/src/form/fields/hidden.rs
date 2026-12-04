@@ -22,6 +22,7 @@ pub struct Hidden<M, V> {
 }
 
 impl<M, V: FormValue> Hidden<M, V> {
+    /// A hidden input that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

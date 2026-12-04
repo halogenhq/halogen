@@ -17,6 +17,7 @@ pub struct Toggle<M> {
 }
 
 impl<M> Toggle<M> {
+    /// A toggle that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

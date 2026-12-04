@@ -303,6 +303,7 @@ pub trait CustomPage: Send + Sync + 'static {
     /// The label of its sidebar item, its title unless set.
     const NAVIGATION_LABEL: &'static str = Self::TITLE;
 
+    /// The icon of its sidebar item, if any.
     const NAVIGATION_ICON: Option<Icon> = None;
 
     /// The [`NavigationGroup`](crate::NavigationGroup) of its item, by label.
@@ -326,16 +327,7 @@ pub trait CustomPage: Send + Sync + 'static {
 pub(crate) struct RegisteredPage<P>(PhantomData<fn() -> P>);
 
 impl<P: CustomPage> RegisteredPage<P> {
-    /// # Panics
-    ///
-    /// When the page's component is empty or in Halogen's own `Halogen/` namespace.
     pub(crate) fn new() -> Self {
-        assert!(
-            !P::COMPONENT.starts_with("Halogen/"),
-            "the custom page component `{}` is in Halogen's own `Halogen/` namespace: give it a name of its own",
-            P::COMPONENT,
-        );
-        component_name(P::COMPONENT);
         Self(PhantomData)
     }
 }
@@ -410,7 +402,10 @@ pub(crate) fn head(modules: &[&str]) -> Html {
         .unwrap_or_default();
     let mut head = format!(r#"<script type="importmap"{nonce}>{map}</script>"#);
     for module in modules {
-        head.push_str(&format!(r#"<link rel="modulepreload" href="{}">"#, attribute(module)));
+        head.push_str(&format!(
+            r#"<link rel="modulepreload" href="{}"{nonce}>"#,
+            attribute(module)
+        ));
     }
     Html::raw(head)
 }

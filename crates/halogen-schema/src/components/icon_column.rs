@@ -13,6 +13,7 @@ use crate::{Color, Icon};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct IconColumn {
+    /// The props every column has.
     #[serde(flatten)]
     pub column: ColumnBase,
     /// Whether `true` shows `trueIcon` in `trueColor` and `false` shows `falseIcon` in `falseColor`.
@@ -30,8 +31,10 @@ pub struct IconColumn {
     /// The color of `false`. It defaults to danger.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub false_color: Option<Color>,
+    /// The icons of the cells by their value, unless the column is `boolean`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub icons: Vec<ValueIcon>,
+    /// The colors of the cells by their value, unless the column is `boolean`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<ValueColor>,
 }
@@ -42,7 +45,9 @@ builtin_column!(IconColumn);
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct ValueIcon {
+    /// The value, as the record carries it.
     pub value: Value,
+    /// The icon shown for the value.
     pub icon: Icon,
 }
 

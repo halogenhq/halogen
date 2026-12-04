@@ -24,17 +24,27 @@ pub enum RuleKind {
     /// `required`, `required_on`, `required_when` and `required_if`, and the value a create needs
     /// for a column that the model requires.
     Required,
+    /// `unique`.
     Unique,
+    /// `max_length`.
     MaxLength,
+    /// `min_length`.
     MinLength,
     /// `regex` and `tel`.
     Regex,
+    /// `email`.
     Email,
+    /// `url`.
     Url,
+    /// `numeric`.
     Numeric,
+    /// `integer`.
     Integer,
+    /// `min_value`.
     MinValue,
+    /// `max_value`.
     MaxValue,
+    /// `multiple_of`.
     MultipleOf,
     /// `one_of`, and the options of a select or a radio.
     OneOf,
@@ -42,32 +52,59 @@ pub enum RuleKind {
     MinItems,
     /// A multiple select's or a repeater's `max_items`.
     MaxItems,
+    /// `not_one_of`.
     NotOneOf,
+    /// `alpha`.
     Alpha,
+    /// `alpha_num`.
     AlphaNum,
+    /// `alpha_dash`.
     AlphaDash,
+    /// `uuid`.
     Uuid,
+    /// `ip`.
     Ip,
+    /// `json`.
     Json,
+    /// `hex_color`.
     HexColor,
+    /// `confirmed`.
     Confirmed,
+    /// `same`.
     Same,
+    /// `gt`.
     Gt,
+    /// `gte`.
     Gte,
+    /// `lt`.
     Lt,
+    /// `lte`.
     Lte,
+    /// The date pickers' check that the value is a date.
     Date,
+    /// `min_date`.
     MinDate,
+    /// `max_date`.
     MaxDate,
+    /// `after`.
     After,
+    /// `after_or_equal`.
     AfterOrEqual,
+    /// `before`.
     Before,
+    /// `before_or_equal`.
     BeforeOrEqual,
+    /// `accepted`.
     Accepted,
+    /// `declined`.
     Declined,
+    /// `prohibited`.
     Prohibited,
+    /// `prohibited_if`.
     ProhibitedIf,
+    /// `prohibited_unless`.
     ProhibitedUnless,
+    /// `prohibits`.
     Prohibits,
 }
 
@@ -88,6 +125,8 @@ pub(crate) struct FieldRules {
     input_mode: Option<InputMode>,
     /// Where `rules` holds the options' rule, which new options replace.
     options: Option<usize>,
+    /// The `regex` patterns that don't compile, with why, which [`Form::check`] reports.
+    invalid_patterns: Vec<(String, String)>,
 }
 
 /// The patterns that the browser checks a value against for the text rules that have one. Each
@@ -202,10 +241,16 @@ impl FieldRules {
         self.add(RuleKind::MinLength, Rule::min_length(min));
     }
 
-    #[track_caller]
     pub(crate) fn regex(&mut self, pattern: &str) {
-        let rule = Rule::regex(pattern).unwrap_or_else(|error| panic!("invalid regex `{pattern}`: {error}"));
-        self.add_with_pattern(RuleKind::Regex, rule, pattern);
+        match Rule::regex(pattern) {
+            Ok(rule) => self.add_with_pattern(RuleKind::Regex, rule, pattern),
+            Err(error) => self.invalid_patterns.push((pattern.to_owned(), error.to_string())),
+        }
+    }
+
+    /// The first `regex` pattern that doesn't compile, with why.
+    pub(crate) fn invalid_pattern(&self) -> Option<&(String, String)> {
+        self.invalid_patterns.first()
     }
 
     pub(crate) fn alpha(&mut self) {
@@ -365,10 +410,7 @@ macro_rules! text_rules {
             /// The browser compiles it with JavaScript's `v` flag, which rejects some patterns Rust
             /// accepts, such as an unescaped `-` at the end of a class: write `[a-z\-]`.
             ///
-            /// # Panics
-            ///
-            /// When `pattern` isn't a valid regex, so that the panel fails to boot.
-            #[track_caller]
+            /// A pattern that isn't a valid regex keeps the panel from booting.
             pub fn regex(mut self, pattern: &str) -> Self
             $(where $v: $bound)?
             {
@@ -579,7 +621,7 @@ impl<M: 'static> Form<M> {
         record: Option<&Map<String, Value>>,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
-        let (states, mut input) = self.resolve(operation, input, record, &FieldAccess::default())?;
+        let (states, mut input) = self.resolve(operation, input, record, &FieldAccess::default(), &[])?;
         self.validate_resolved(operation, &states, &mut input, Rules::new(), unique)
             .await?;
         Ok(input)
@@ -614,6 +656,10 @@ impl<M: 'static> Form<M> {
     /// leaves out: on create, their `default`, which the create also writes, and on edit, their
     /// value in `record`, which the edit doesn't write back. A field that the page shows disabled
     /// or read-only, or that the user's `access` locks, submits nothing, whatever the input holds.
+    /// `imported` is empty, except for a row of an import, which names the columns it writes: an
+    /// import writes them even when the page shows them disabled or read-only, as a column that only
+    /// an import sets, and its update writes nothing else, so that the record keeps what the file
+    /// lacks.
     /// Fails with a `422` on the fields whose conditions never settle, and before anything, with a
     /// `413` when a repeater's input holds more items than it processes.
     pub(crate) fn resolve(
@@ -622,6 +668,7 @@ impl<M: 'static> Form<M> {
         input: Map<String, Value>,
         record: Option<&Map<String, Value>>,
         access: &FieldAccess,
+        imported: &[&str],
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
         self.check_items_for_processing(&input)?;
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
@@ -635,7 +682,12 @@ impl<M: 'static> Form<M> {
                 values.entry(field.name()).or_insert_with(|| start.clone());
             }
         }
-        let locked = |field: &Field| !field.is_writable_on(operation) || access.is_locked(field.name());
+        let locked = |field: &Field| {
+            let is_imported = imported.contains(&field.name());
+            (!field.is_writable_on(operation) && !is_imported)
+                || (operation == Operation::Edit && !imported.is_empty() && !is_imported)
+                || access.is_locked(field.name())
+        };
         let states = FieldStates::resolve(&fields, &values, locked).map_err(|unsettled| {
             let mut errors = InvalidInput::new();
             for name in unsettled {
@@ -670,6 +722,7 @@ impl<M: 'static> Form<M> {
     /// - The conditions that hide or disable its fields don't read one another in a cycle, as in
     ///   `TextInput::new(Post::title).disabled_when(field(Post::title).filled())`: they could never
     ///   settle which fields the form submits.
+    /// - Each field's `regex` pattern compiles.
     /// - A create can't leave out a column in `required`, the columns that the model requires a
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
@@ -681,6 +734,15 @@ impl<M: 'static> Form<M> {
         let fields: Vec<&Field> = self.fields().collect();
         if let Some(cycle) = condition_cycle(&fields) {
             return Err(SchemaError::ConditionCycle(cycle));
+        }
+        for field in &fields {
+            if let Some((pattern, error)) = field.field_rules().invalid_pattern() {
+                return Err(SchemaError::InvalidRegex {
+                    field: [field.name()],
+                    pattern: pattern.clone(),
+                    error: error.clone(),
+                });
+            }
         }
         let fields: Vec<_> = fields
             .into_iter()
@@ -705,6 +767,15 @@ pub enum SchemaError {
     /// The conditions that hide or disable these fields read one another in a cycle: each field's
     /// read the next one's value, and the last one's the first's.
     ConditionCycle(Vec<&'static str>),
+    /// The field's `regex` pattern doesn't compile.
+    InvalidRegex {
+        /// The field.
+        field: [&'static str; 1],
+        /// The pattern.
+        pattern: String,
+        /// Why it doesn't compile.
+        error: String,
+    },
 }
 
 impl SchemaError {
@@ -712,6 +783,7 @@ impl SchemaError {
     pub fn fields(&self) -> &[&'static str] {
         match self {
             Self::RequiredColumns(fields) | Self::ConditionCycle(fields) => fields,
+            Self::InvalidRegex { field, .. } => field,
         }
     }
 }
@@ -742,6 +814,9 @@ impl fmt::Display for SchemaError {
                 names(fields, " → "),
                 fields[0]
             ),
+            Self::InvalidRegex { field, pattern, error } => {
+                write!(f, "`{}` has an invalid regex `{pattern}`: {error}", field[0])
+            }
         }
     }
 }
@@ -1152,9 +1227,14 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "invalid regex `(`")]
-    fn an_invalid_regex_fails_at_boot() {
-        let _ = TextInput::new(Post::TITLE).regex("(");
+    fn an_invalid_regex_keeps_the_form_from_booting() {
+        let form = Form::<Post>::new().components((TextInput::new(Post::TITLE).regex("("),));
+        let error = form.check(&[]).unwrap_err();
+        assert_eq!(error.fields(), ["title"]);
+        assert!(
+            error.to_string().starts_with("`title` has an invalid regex `(`: "),
+            "{error}"
+        );
     }
 
     #[test]

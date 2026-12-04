@@ -13,8 +13,11 @@ pub struct PanelUser {
     /// The ID that the session stores.
     #[cfg_attr(test, ts(type = "number | string"))]
     pub id: Value,
+    /// The user's name.
     pub name: String,
+    /// The user's email address, when they have one.
     pub email: Option<String>,
+    /// The URL of the user's avatar, when they have one.
     pub avatar_url: Option<String>,
 }
 

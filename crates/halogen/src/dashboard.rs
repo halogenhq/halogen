@@ -94,19 +94,23 @@ pub(crate) struct RegisteredDashboard<D: Dashboard> {
 
 impl<D: Dashboard> RegisteredDashboard<D> {
     /// Builds the dashboard's filters form and its widgets.
-    ///
-    /// # Panics
-    ///
-    /// When its filters' fields read one another in a cycle, or a field needs what only a resource
-    /// has: a `unique` rule, which needs a table, or options that a resource's routes serve, as a
-    /// relationship select or a select whose options follow another field.
     pub(crate) fn new() -> Self {
-        let filters = D::filters(Form::new());
-        let name = std::any::type_name::<D>().rsplit("::").next().unwrap_or_default();
-        if let Err(error) = filters.check(&[]) {
-            panic!("{name}'s filters: {error}");
+        Self {
+            filters: D::filters(Form::new()),
+            widgets: D::widgets(Widgets::new()).into_vec(),
         }
-        for field in filters.fields() {
+    }
+
+    /// What keeps the dashboard from booting, each naming the dashboard `name`: its filters' fields
+    /// read one another in a cycle, or a field needs what only a resource has: a `unique` rule, which
+    /// needs a table, or options that a resource's routes serve, as a relationship select or a select
+    /// whose options follow another field.
+    pub(crate) fn problems(&self, name: &str) -> Vec<String> {
+        let mut problems = Vec::new();
+        if let Err(error) = self.filters.check(&[]) {
+            problems.push(format!("{name}'s filters: {error}"));
+        }
+        for field in self.filters.fields() {
             let need = if field.is_unique() {
                 "a `unique` rule needs a table"
             } else if field.relationship().is_some() || field.options_from().is_some() {
@@ -114,12 +118,9 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             } else {
                 continue;
             };
-            panic!("{name}'s filters can't have `{}`: {need}", field.name());
+            problems.push(format!("{name}'s filters can't have `{}`: {need}", field.name()));
         }
-        Self {
-            filters,
-            widgets: D::widgets(Widgets::new()).into_vec(),
-        }
+        problems
     }
 }
 

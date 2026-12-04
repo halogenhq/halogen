@@ -31,6 +31,7 @@ pub struct ImageEntry<M, V, A = Undescribed> {
 }
 
 impl<M, V> ImageEntry<M, V> {
+    /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

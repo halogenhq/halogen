@@ -23,6 +23,7 @@ note: required by a bound in `halogen::form::ColorPicker::<M>::new`
  --> src/form/fields/color_picker.rs
   |
   | impl<M> ColorPicker<M> {
+  |     /// A color picker that writes `column`, labelled from the column's name unless `label` sets another.
   |     pub fn new<C>(column: C) -> Self
 ...
   |         C::Value: Text,

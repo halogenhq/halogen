@@ -40,6 +40,7 @@ pub enum Undescribed {}
 pub enum Described {}
 
 impl<M, V> ImageColumn<M, V> {
+    /// A column of images that shows `column`, headed by the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

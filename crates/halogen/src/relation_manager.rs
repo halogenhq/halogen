@@ -61,6 +61,9 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// The related model, whose resource in the panel scopes and authorizes the manager's records.
     fn related_model(&self) -> TypeId;
 
+    /// What keeps the manager from booting, each naming the manager: the panel reports them at boot.
+    fn problems(&self) -> &[String];
+
     /// The tab's label, which defaults to the relation's name in title case, such as "Posts".
     fn label(&self) -> &str;
 
@@ -123,6 +126,7 @@ pub trait OwnedBy<M> {
 pub struct Owner(Box<dyn Any + Send + Sync>);
 
 impl Owner {
+    /// The owner record `record`.
     pub fn new<M: Send + Sync + 'static>(record: M) -> Self {
         Self(Box::new(record))
     }
@@ -138,6 +142,7 @@ impl Owner {
 pub struct ModelQuery(Box<dyn Any + Send>);
 
 impl ModelQuery {
+    /// The query `query`.
     pub fn new<Q: Send + 'static>(query: Q) -> Self {
         Self(Box::new(query))
     }
@@ -161,8 +166,11 @@ impl ModelQuery {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelationManagerTab {
+    /// The relation's name, which is also the tab's key.
     pub name: String,
+    /// The tab's text.
     pub label: String,
+    /// The icon before the tab's text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
 }
@@ -180,10 +188,12 @@ impl<U> RelationManager<U> {
         self
     }
 
+    /// Whether the manager's table comes with the page.
     pub fn is_eager(&self) -> bool {
         self.eager
     }
 
+    /// The manager.
     pub fn manager(&self) -> &dyn ManagesRelation<U> {
         &*self.manager
     }
@@ -207,6 +217,7 @@ pub struct RelationManagers<R: ModelResource> {
 }
 
 impl<R: ModelResource> RelationManagers<R> {
+    /// No relation managers.
     pub fn new() -> Self {
         Self {
             managers: Vec::new(),
@@ -280,6 +291,7 @@ pub enum ManagerAction {
 }
 
 impl ManagerAction {
+    /// The action's name, as the schema writes it.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Create => BuiltinActionName::Create.as_str(),
@@ -352,6 +364,7 @@ pub const LINKED: &str = "records";
     note = "a relation manager's header takes `CreateAction`, `AttachAction` and `AssociateAction`"
 )]
 pub trait ManagerHeaderAction {
+    /// The header action it adds.
     const ACTION: ManagerAction;
 }
 
@@ -364,6 +377,7 @@ pub trait ManagerHeaderAction {
     note = "a relation manager's rows take `EditAction`, `DeleteAction`, `DetachAction` and `DissociateAction`"
 )]
 pub trait ManagerRecordAction {
+    /// The row action it adds.
     const ACTION: ManagerAction;
 }
 
@@ -418,6 +432,7 @@ manager_actions! {
 pub struct HeaderActions(Vec<ManagerAction>);
 
 impl HeaderActions {
+    /// No header actions.
     pub fn new() -> Self {
         Self::default()
     }
@@ -432,10 +447,12 @@ impl HeaderActions {
         self
     }
 
+    /// Whether the header offers `action`.
     pub fn contains(&self, action: ManagerAction) -> bool {
         self.0.contains(&action)
     }
 
+    /// The header's actions, in order.
     pub fn iter(&self) -> impl Iterator<Item = ManagerAction> + '_ {
         self.0.iter().copied()
     }
@@ -449,6 +466,7 @@ impl HeaderActions {
 pub struct RecordActions(Vec<ManagerAction>);
 
 impl RecordActions {
+    /// No row actions.
     pub fn new() -> Self {
         Self::default()
     }
@@ -463,10 +481,12 @@ impl RecordActions {
         self
     }
 
+    /// Whether each row offers `action`.
     pub fn contains(&self, action: ManagerAction) -> bool {
         self.0.contains(&action)
     }
 
+    /// The rows' actions, in order.
     pub fn iter(&self) -> impl Iterator<Item = ManagerAction> + '_ {
         self.0.iter().copied()
     }

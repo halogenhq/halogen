@@ -16,12 +16,14 @@ use crate::{Expr, Icon, Operation};
 pub struct FieldBase {
     /// The column the field writes, which is also the input's key.
     pub name: String,
+    /// The label of the input.
     pub label: String,
     /// Whether both the create and the edit page require a value.
     pub required: bool,
     /// The one page that requires a value, when only one does, such as a password required on create.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_on: Vec<Operation>,
+    /// The pages that leave the field out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
     /// Whether every page shows the field disabled. A disabled field submits nothing, and the server
@@ -35,13 +37,16 @@ pub struct FieldBase {
     /// it submits nothing.
     #[serde(default, skip_serializing_if = "is_false")]
     pub read_only: bool,
+    /// Text shown in the empty input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
+    /// Text shown under the input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_text: Option<String>,
     /// A short note beside the label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
+    /// The icon beside the hint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint_icon: Option<Icon>,
     /// Whether the label is only read out to screen readers.
@@ -83,6 +88,7 @@ pub struct FieldBase {
 pub struct DeriveFrom {
     /// The field whose value this one follows.
     pub field: String,
+    /// How the value of `field` becomes this field's.
     pub using: Derive,
 }
 
@@ -103,7 +109,9 @@ pub enum Derive {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(TS), ts(type = "number | \"full\""))]
 pub enum ColumnSpan {
+    /// That many of the grid's columns.
     Columns(u8),
+    /// Every column of the grid.
     Full,
 }
 

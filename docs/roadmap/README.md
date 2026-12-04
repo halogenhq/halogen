@@ -101,8 +101,8 @@ If the gate slips, these cheap must-v1 differentiators may move to should-v1: bo
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4 | M3 | done |
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4 | M3 | done |
 | [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4 | M3, P11, P13, P14 | done |
-| [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | todo |
-| [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | todo |
+| [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | done |
+| [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | done |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4 | P34, P35, P36 | todo |
 | [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M4 | P18 | todo |
 | P21 | Launch | Launch | gate | todo |
@@ -127,6 +127,7 @@ What the demo needs that Halogen can't do yet, and that no phase owns. A gap tha
 | A `FileUpload` on a schema page, which stores its file through the page rather than a resource: `Page::new` refuses one today (`crates/halogen/src/page.rs`) | The profile's `avatar` (`src/admin/profile.rs`), which staff change themselves; until then an editor sets it on the Staff form | P43 T43.2 |
 | A dashboard filter that offers a relationship or `options_from` select: `RegisteredDashboard::new` panics on one today, as its options need a resource's routes to serve them (`crates/halogen/src/dashboard.rs`) | The dashboard's Category filter beside From and To, which the activity chart and the latest posts' table would read (`src/admin/dashboard.rs`) | P43 T43.6 |
 | A save's toast that a resource's write hook sets, as Filament's `Notification::make()->send()` in a page hook: the built-in "Created."/"Saved." flash overwrites any flash that `after_create` or `after_save` writes | The subscribers' `after_create`, to say "Confirmation email sent" beside the double opt-in mail it queues (`src/admin/resources/subscribers.rs`) | P43 T43.6 |
+| A strict `style-src-elem 'self' 'nonce-…'` in the panel's CSP: sonner 2.0.8 injects its stylesheet with no nonce (`__insertCSS`), so it needs bundling into `app.css`, and shadcn's chart `<style>` and TipTap's `injectNonce` need the nonce. `style-src-attr` keeps `'unsafe-inline'`. The measurement is in P36's T36.3 notes | Every page of the demo's panel: the toasts after each save, the dashboard's and the lists' charts, and the post's rich editor | P36 T36.3 |
 | A reset link that a page action sends: `InviteStaff` can't reach `Passwords<U>`, which laravel-rust builds only as a request extractor (U20), so its invitation links to the panel's forgot-password page instead | `InviteStaff` on Settings, whose invitation should open the reset page with the invitee's own token (`src/admin/pages/settings.rs`) | P43 T43.6 |
 
 ## Upstream (laravel-rust)

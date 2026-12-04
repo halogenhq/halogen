@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::model_column::label_for;
@@ -43,6 +43,7 @@ impl Filter {
         self.column
     }
 
+    /// The filter's label, which defaults to its name in sentence case.
     pub fn label(&self) -> String {
         self.label.clone().unwrap_or_else(|| label_for(self.name))
     }
@@ -76,10 +77,12 @@ pub const MAX_FILTER_VALUES: usize = 1000;
 
 /// A filter's value in the query string: `filter[name]=value` holds one, and a repeated
 /// `filter[name][]=value` a list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum FilterValue {
+    /// One value, from `filter[name]=value`.
     One(String),
+    /// A list of values, from a repeated `filter[name][]=value`.
     Many(Vec<String>),
 }
 
@@ -122,14 +125,21 @@ impl<const N: usize> From<[&str; N]> for FilterValue {
 /// because `halogen` builds without a database driver.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Constraint {
+    /// The column is null.
     IsNull(&'static str),
+    /// The column isn't null.
     IsNotNull(&'static str),
+    /// The column equals the value.
     Equals(&'static str, Value),
     /// The column holds one of the values.
     In(&'static str, Vec<Value>),
+    /// The column is greater than the value.
     Gt(&'static str, Value),
+    /// The column is greater than or equal to the value.
     Gte(&'static str, Value),
+    /// The column is less than the value.
     Lt(&'static str, Value),
+    /// The column is less than or equal to the value.
     Lte(&'static str, Value),
     /// The column lies between the two values, inclusive.
     Between(&'static str, Value, Value),

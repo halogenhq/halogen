@@ -188,6 +188,100 @@ fn struct_start(source: &str, name: &str) -> Option<usize> {
     })
 }
 
+/// The body of the function `name` in `source`, between its braces.
+pub fn function_body<'a>(source: &'a str, name: &str) -> Option<&'a str> {
+    let at = function_start(source, name)?;
+    let open = at + source[at..].find('{')?;
+    Some(&source[open + 1..closing_brace(source, open)?])
+}
+
+/// Removes the method `name` of `source`, with its doc comments and attributes. None when the file
+/// has no such method.
+pub fn remove_method(source: &str, name: &str) -> Option<String> {
+    let at = function_start(source, name)?;
+    let open = at + source[at..].find('{')?;
+    let close = closing_brace(source, open)?;
+    let end = source[close..].find('\n').map_or(source.len(), |n| close + n + 1);
+    let mut start = source[..at].rfind('\n').map_or(0, |n| n + 1);
+    while start > 0 {
+        let previous = source[..start - 1].rfind('\n').map_or(0, |n| n + 1);
+        let line = source[previous..start - 1].trim_start();
+        if !(line.starts_with("///") || line.starts_with("#[")) {
+            break;
+        }
+        start = previous;
+    }
+    // The blank line before the method goes with it.
+    if source[..start].ends_with("\n\n") {
+        start -= 1;
+    }
+    Some(format!("{}{}", &source[..start], &source[end..]))
+}
+
+/// Adds `method`, indented as an item of the `impl`, at the end of the `impl` of `resource`. None
+/// when the file has no such `impl`.
+pub fn add_method(source: &str, resource: &str, method: &str) -> Option<String> {
+    let start = source.find(&format!("impl {resource} {{"))?;
+    let open = start + source[start..].find('{')?;
+    let close = closing_brace(source, open)?;
+    let body = source[..close].trim_end_matches(['\n', ' ']);
+    let separator = if body.ends_with('{') { "\n" } else { "\n\n" };
+    Some(format!("{body}{separator}{method}{}", &source[close..]))
+}
+
+/// Imports the `items` of `module` that no `use` of `source` names yet, after its last
+/// `use {crate}::` line, where `crate` is `module`'s first segment, or else after its last `use`.
+pub fn add_uses(source: &str, module: &str, items: &[&str]) -> String {
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let uses: Vec<String> = (0..lines.len())
+        .filter(|&i| lines[i].starts_with("use "))
+        .map(|start| {
+            let end = (start..lines.len()).find(|&i| lines[i].contains(';')).unwrap_or(start);
+            lines[start..=end].join(" ")
+        })
+        .collect();
+    let missing: Vec<&str> = items
+        .iter()
+        .copied()
+        .filter(|item| {
+            !uses.iter().any(|statement| {
+                statement
+                    .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                    .any(|word| word == *item)
+            })
+        })
+        .collect();
+    let statement = match missing.as_slice() {
+        [] => return source.to_owned(),
+        [one] => format!("use {module}::{one};"),
+        many => format!("use {module}::{{{}}};", many.join(", ")),
+    };
+    let krate = module.split("::").next().unwrap_or(module);
+    let last = |prefix: &str| {
+        (0..lines.len())
+            .rfind(|&i| lines[i].starts_with(prefix))
+            .map(|start| (start..lines.len()).find(|&i| lines[i].contains(';')).unwrap_or(start))
+    };
+    match last(&format!("use {krate}::")).or_else(|| last("use ")) {
+        Some(at) => lines.insert(at + 1, statement),
+        None => {
+            let at = preamble_end(&lines);
+            lines.insert(at, statement);
+            lines.insert(at + 1, String::new());
+        }
+    }
+    lines.join("\n") + "\n"
+}
+
+/// The offset of `fn name(`, as a whole name.
+fn function_start(source: &str, name: &str) -> Option<usize> {
+    let needle = format!("fn {name}(");
+    source
+        .match_indices(&needle)
+        .map(|(i, _)| i)
+        .find(|&i| source[..i].chars().next_back().is_none_or(char::is_whitespace))
+}
+
 /// The offset of the brace that closes the one at `open`, past comments and string literals.
 pub fn closing_brace(source: &str, open: usize) -> Option<usize> {
     let bytes = source.as_bytes();
@@ -237,6 +331,39 @@ mod tests {
         assert_eq!(last, "pub struct Tag {\n}\n\nhalogen::columns!(Tag);\n");
         assert!(insert_after_struct("pub struct TagPolicy;\n", "Tag", "x").is_none());
         assert!(insert_after_struct("pub struct Tag;\n", "Tag", "x").is_none());
+    }
+
+    const RESOURCE: &str = "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n\n    /// Exports.\n    fn export(action: ExportAction<Post>) -> ExportAction<Post> {\n        action\n    }\n}\n";
+
+    #[test]
+    fn adds_and_removes_methods_of_an_impl() {
+        let without = remove_method(RESOURCE, "export").unwrap();
+        assert_eq!(
+            without,
+            "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n}\n"
+        );
+        assert!(remove_method(RESOURCE, "import").is_none());
+        assert_eq!(
+            add_method(&without, "PostResource", "    fn table() {}\n").unwrap(),
+            "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n\n    fn table() {}\n}\n"
+        );
+        assert!(add_method(RESOURCE, "TagResource", "    fn table() {}\n").is_none());
+        assert_eq!(function_body(RESOURCE, "form").unwrap().trim(), "form");
+    }
+
+    #[test]
+    fn imports_only_the_items_not_yet_imported() {
+        let source = add_uses(RESOURCE, "halogen::export", &["ExportAction", "ExportColumn"]);
+        assert!(
+            source.starts_with("use halogen::form::Form;\nuse halogen::table::Table;\nuse halogen::export::{ExportAction, ExportColumn};\n\nuse crate::models::Post;\n"),
+            "{source}"
+        );
+        assert_eq!(add_uses(&source, "halogen::export", &["ExportColumn"]), source);
+        assert_eq!(add_uses(&source, "crate::models", &["Post"]), source);
+        assert!(
+            add_uses(&source, "crate::models", &["Category"])
+                .contains("use crate::models::Post;\nuse crate::models::Category;\n")
+        );
     }
 
     #[test]

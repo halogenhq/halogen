@@ -13,9 +13,12 @@ use crate::{Column, Component};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Custom {
+    /// A form field, whose value the form store holds.
     #[default]
     Field,
+    /// An entry, which shows a value of the record.
     Entry,
+    /// A table column, which shows a value of each row.
     Column,
 }
 
@@ -25,11 +28,15 @@ pub enum Custom {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CustomField {
+    /// The name that the host's asset module registers the component under.
     pub component: String,
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
+    /// Always [`Custom::Field`].
     #[cfg_attr(test, ts(type = "\"field\""))]
     pub custom: Custom,
+    /// The host's own props, as the field's `Props` serializes them.
     pub props: Value,
 }
 
@@ -38,11 +45,15 @@ pub struct CustomField {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CustomEntry {
+    /// The name that the host's asset module registers the component under.
     pub component: String,
+    /// The props every entry has.
     #[serde(flatten)]
     pub entry: EntryBase,
+    /// Always [`Custom::Entry`].
     #[cfg_attr(test, ts(type = "\"entry\""))]
     pub custom: Custom,
+    /// The host's own props, as the entry's `Props` serializes them.
     pub props: Value,
 }
 
@@ -52,11 +63,15 @@ pub struct CustomEntry {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CustomColumn {
+    /// The name that the host's asset module registers the component under.
     pub component: String,
+    /// The props every column has.
     #[serde(flatten)]
     pub column: ColumnBase,
+    /// Always [`Custom::Column`].
     #[cfg_attr(test, ts(type = "\"column\""))]
     pub custom: Custom,
+    /// The host's own props, as the column's `Props` serializes them.
     pub props: Value,
 }
 

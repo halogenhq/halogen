@@ -1,10 +1,12 @@
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
+use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
     Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Form, Grid, Operation, Radio, RichEditor,
     RichEditorTool, Section, Select, TextInput, Textarea, Toggle, field,
 };
+use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
     Alignment, Breakpoint, FilterValue, FiltersLayout, IconColumn, ImageColumn, QueryFilter, SelectFilter, Table,
@@ -362,6 +364,28 @@ impl PostResource {
             ))
             .filters_layout(FiltersLayout::AboveContent)
             .searchable((Post::id, Post::slug))
+    }
+
+    /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners: what
+    /// the list shows, with each syndicated post's original URL.
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action.columns([ExportColumn::new(Post::canonical_url).label("Original URL")])
+    }
+
+    /// The partners' syndicated articles, from the spreadsheet their feeds export: each is filed by its
+    /// original URL, which the form shows locked, so that importing the same feed again updates the
+    /// articles rather than filing them twice.
+    fn import(action: ImportAction<Post>) -> ImportAction<Post> {
+        action
+            .columns([
+                ImportColumn::new(Post::title).required_mapping(),
+                ImportColumn::new(Post::canonical_url)
+                    .label("Original URL")
+                    .required_mapping(),
+                ImportColumn::new(Post::excerpt),
+                ImportColumn::relationship(Post::category_id, Category::name).label("Category"),
+            ])
+            .resolve_record(Post::canonical_url)
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

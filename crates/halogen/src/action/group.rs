@@ -15,6 +15,7 @@ pub struct ActionGroup<R: ModelResource> {
 }
 
 impl<R: ModelResource> ActionGroup<R> {
+    /// A group with no actions.
     pub fn new() -> Self {
         Self {
             trigger: Trigger::default(),

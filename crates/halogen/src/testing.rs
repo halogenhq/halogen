@@ -1,7 +1,8 @@
 //! Helpers for testing a panel from the host application's feature tests.
 //!
 //! [`TestPanel`] sends requests to a resource's pages and endpoints, with the input that [`FormData`]
-//! types by the model's columns, and [`AssertableHalogenPage`] asserts on the pages Halogen renders.
+//! types by the model's columns, [`AssertableHalogenPage`] asserts on the pages Halogen renders, and
+//! [`assert_panel_boots`] runs the checks of the panel's boot.
 //! Import them with the framework's own test prelude:
 //!
 //! ```ignore
@@ -37,6 +38,8 @@
 //! }
 //! ```
 
+mod batches;
+mod boot;
 mod database_notifications;
 mod events;
 mod form_data;
@@ -46,6 +49,8 @@ mod panel;
 use laravel::Application;
 use laravel::testing::{TestRequest, TestResponse};
 
+pub use self::batches::BatchAssertions;
+pub use self::boot::assert_panel_boots;
 pub use self::database_notifications::DatabaseNotificationAssertions;
 pub use self::events::assert_write_event;
 pub use self::form_data::{FormData, IntoInput};
@@ -56,8 +61,9 @@ pub use self::panel::{TestPanel, TestRelationManager};
 /// their Halogen methods, the forms' typed input and the assertion of write events.
 pub mod prelude {
     pub use super::{
-        AssertableHalogenPage, AssertsHalogenPages, DatabaseNotificationAssertions, FormData, InteractsWithHalogen,
-        SubmitsHalogenForms, TestPanel, TestRelationManager, assert_write_event,
+        AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, DatabaseNotificationAssertions, FormData,
+        InteractsWithHalogen, SubmitsHalogenForms, TestPanel, TestRelationManager, assert_panel_boots,
+        assert_write_event,
     };
 }
 

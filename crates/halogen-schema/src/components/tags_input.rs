@@ -11,6 +11,7 @@ use super::FieldBase;
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TagsInput {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// The text that joins the tags in a text column. Typing or pasting it also adds the tags typed

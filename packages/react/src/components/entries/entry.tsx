@@ -11,6 +11,7 @@ import { HostComponent } from '@/components/host-component';
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { CustomEntryProps } from '@/lib/registry';
+import { isSafeUrl } from '@/lib/url';
 import { isCustomEntry, type Alignment, type CustomEntry, type EntryComponent } from '@/types';
 
 // A value lies in a flex box, which `items-*` aligns, and its text lines, which `text-*` aligns.
@@ -42,7 +43,7 @@ export function EntryView({ component, value, url, renderSchema }: Props) {
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
     const labelId = `${name}-label`;
     let content: ReactNode = <EntryContent component={component} value={value} renderSchema={renderSchema} />;
-    if (url) {
+    if (url && isSafeUrl(url)) {
         content = link(url, !!component.shouldOpenUrlInNewTab, panel.path, content);
     }
     if (!isCustomEntry(component) && component.component === 'TextEntry' && component.copyable) {

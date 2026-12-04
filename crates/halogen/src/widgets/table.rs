@@ -46,6 +46,7 @@ pub(crate) struct TableDefaults {
 }
 
 impl<R: ModelResource> TableWidget<R> {
+    /// A table widget of the resource's records.
     pub fn new() -> Self {
         Self {
             defaults: TableDefaults {

@@ -138,6 +138,8 @@ fn generate() -> String {
         CustomEntry,
         CustomColumn,
         Table,
+        Importer,
+        ImportColumn,
         TableTab,
         FiltersLayout,
         Live,

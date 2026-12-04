@@ -11,6 +11,7 @@ use super::{ColumnBase, is_false};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ImageColumn {
+    /// The props every column has.
     #[serde(flatten)]
     pub column: ColumnBase,
     /// The text alternative of each image.

@@ -253,6 +253,7 @@ impl<E, B> Block<E, B> {
         self.name
     }
 
+    /// The block's name in the menu that adds one, and on its items.
     pub fn label(&self) -> &'static str {
         self.label
     }

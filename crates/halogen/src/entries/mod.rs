@@ -7,11 +7,11 @@ use std::any::TypeId;
 use serde_json::{Map, Value};
 
 use crate::BoxFuture;
-use crate::action::is_allowed_url;
 use crate::form::{OPERATIONS, hide_within};
 use crate::model_column::label_for;
 pub use crate::schema::Alignment;
 use crate::schema::{self, Breakpoints, ColumnSpan, Operation, Visibility};
+use crate::url::is_safe_url;
 
 mod icon_entry;
 mod image_entry;
@@ -240,7 +240,7 @@ impl<M> EntryBase<M> {
         self.url
             .as_ref()
             .and_then(|url| url(record))
-            .filter(|url| is_allowed_url(url))
+            .filter(|url| is_safe_url(url))
     }
 
     pub(crate) fn to_schema(&self) -> schema::EntryBase {

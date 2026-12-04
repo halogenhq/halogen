@@ -33,6 +33,7 @@ pub struct Group<C: ?Sized> {
 }
 
 impl<C: ?Sized> Group<C> {
+    /// A group with no children.
     pub fn new() -> Self {
         Self {
             columns: Breakpoints::default(),
@@ -307,7 +308,7 @@ mod tests {
         ));
         let resolve = |input| {
             let (_, written) = form
-                .resolve(Operation::Create, object(input), None, &FieldAccess::default())
+                .resolve(Operation::Create, object(input), None, &FieldAccess::default(), &[])
                 .unwrap();
             Value::Object(written)
         };

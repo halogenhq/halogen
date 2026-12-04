@@ -10,6 +10,7 @@ use super::{FieldBase, is_false};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Checkbox {
+    /// The props every field has.
     #[serde(flatten)]
     pub field: FieldBase,
     /// Whether the box must be checked, as Laravel's `accepted` rule checks, such as for terms.

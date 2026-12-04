@@ -21,6 +21,7 @@ pub struct TernaryFilter<M> {
 }
 
 impl<M> TernaryFilter<M> {
+    /// A filter of yes, no or either on `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

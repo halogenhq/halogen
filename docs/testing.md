@@ -6,6 +6,7 @@ Halogen's pages are ordinary Inertia responses, so you test a panel with the fea
 - `assert_halogen()`, which reads a Halogen page and asserts on the resource it shows: its table's records, columns and filters, what the user may do to its records, its form's fields and errors, and the notification it shows. The assertions take Filament's names, in snake case: `assert_can_see_table_records`, `assert_notified`.
 
 - [Setting up](#setting-up)
+- [The boot check](#the-boot-check)
 - [Visiting pages](#visiting-pages)
 - [Asserting on pages](#asserting-on-pages)
 - [Writing records](#writing-records)
@@ -29,6 +30,25 @@ use laravel::testing::prelude::*;
 ```
 
 Each `#[laravel::test]` gets its own application and, with `refresh_database()` in `src/testing.rs`, its own database. See the [Laravel for Rust testing guide](https://github.com/laravel/rust-framework/blob/0.x/docs/testing.md) for factories, `acting_as` and the database assertions this page uses.
+
+## The boot check
+
+The panel checks its resources and pages when the application boots, and fails it once with a list of every problem: two resources or pages with one slug, a slug that the panel's own routes take, such as `login`, an empty label, a relationship field, filter or relation manager whose related model has no resource in the panel, and what each resource's `new` found, such as a form field whose column isn't written as `Post::title`, a create that could leave a required column out, an invalid `regex`, or a cursor-paginated table sorted by a nullable column:
+
+```text
+the panel at `/admin` can't boot:
+- PostResource and ArticleResource share the slug `posts`, so only the first would be reachable: give each its own
+- the `posts` resource's `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers and writes
+```
+
+`assert_panel_boots` runs the same checks in a test, and panics with the same list. `halogen:install` writes it as `tests/panel_boots.rs`, so `cargo test` catches the mistake before a deploy does:
+
+```rust
+#[test]
+fn panel_boots() {
+    halogen::testing::assert_panel_boots(&app::admin::panel());
+}
+```
 
 ## Visiting pages
 
@@ -416,6 +436,32 @@ page.equals("unreadDatabaseNotificationsCount", 1)
     .equals("databaseNotifications.data.0.notification.title", "Published");
 ```
 
+## Exports and imports
+
+`export::<R>()` asks for the list's export, as the search, filters and sort set on the panel select it: a streamed CSV file comes back as the response, and a queued export redirects to the list. `import::<R>(csv, mapping)` sends the text of a CSV file as the import dialog does, with the file's header that each of the import's columns reads (a column that `mapping` leaves out reads the header that is its name or label).
+
+A queued export and an import run over a queue batch. With the queue fake, which holds the batch without running it, assert on it with `assert_export_queued` and `assert_import_queued`, and the number of its jobs:
+
+```rust
+use laravel::queue;
+
+let queue = queue::fake();
+app.halogen()
+    .import::<SubscriberResource>(&sheet, [("first_name", "Name")])
+    .acting_as(&moderator)
+    .await
+    .assert_redirect();
+queue.assert_import_queued::<SubscriberResource, _>(3);
+```
+
+Without it, the tests' `sync` queue runs the jobs and the callback during the request, so the test asserts on the records written, then on the notification that links the initiator to the file, with the notification fake:
+
+```rust
+notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+    notification.title == "Import finished" && notification.body.as_deref() == Some("2 rows imported. 1 row failed.")
+});
+```
+
 ## Stale saves
 
 The edit page's record carries its version, `record.version`, which `FormData::version` sends back. An update that sends a version the record has moved past writes nothing and goes back with a `conflict` flash:
@@ -460,6 +506,8 @@ app.halogen()
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected` with `{ "all": true, "input": {...} }` |
 | `options::<PostResource>(field)` | `GET /admin/posts/fields/{field}/options` |
 | `filter_options::<PostResource>(filter)` | `GET /admin/posts/filters/{filter}/options` |
+| `export::<PostResource>()` | `GET /admin/posts/export` |
+| `import::<PostResource>(csv, mapping)` | `POST /admin/posts/import`, a multipart form of `file` and `mapping[column]` |
 | `relation_manager::<UserResource, PostsRelationManager>(key)` | A `TestRelationManager` of `/admin/users/{key}/relations/posts`: `page()`, `reload(version)`, `store`, `edit`, `update`, `call_action`, `link`, `linkable` and `options` |
 | `page::<SettingsPage>()` | `GET /admin/settings`, a schema page (`#[halogen::page]`) |
 | `submit::<SettingsPage>(input)` | `PATCH /admin/settings` with `input`, a `FormData` of the page's data, as JSON |
@@ -469,4 +517,4 @@ app.halogen()
 
 `assert_halogen()` returns an `AssertableHalogenPage`, whose assertions are listed in [Asserting on pages](#asserting-on-pages).
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`) and `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake). The prelude also brings `FormData` and `assert_write_event`.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude also brings `FormData`, `assert_write_event` and `assert_panel_boots`.

@@ -10,8 +10,10 @@ use crate::Notification;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct Flash {
+    /// The toast to show, such as "Saved.".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub toast: Option<Notification>,
+    /// The save that another save overtook, which the form merges.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conflict: Option<Conflict>,
 }

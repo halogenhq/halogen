@@ -46,6 +46,7 @@ pub struct Select<M, V, R = ()> {
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 impl<M, V: FormValue> Select<M, V> {
+    /// A select that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
@@ -448,6 +449,7 @@ field!(Select<V, R>);
     note = "`Select::options_from` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one"
 )]
 pub trait ParentValue: FormValue {
+    /// The value that the parent field's options submit.
     type Value;
 
     /// The value that the options are loaded for, or `None` when the input has no value, such as

@@ -16,6 +16,7 @@ pub struct Checkbox<M> {
 }
 
 impl<M> Checkbox<M> {
+    /// A checkbox that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

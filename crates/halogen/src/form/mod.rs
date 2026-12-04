@@ -62,6 +62,7 @@ pub use crate::schema::{Breakpoints, ColumnSpan, Derive, MarkdownEditorTool, Ope
     note = "a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`"
 )]
 pub trait FormComponent<M>: Send + Sync + 'static {
+    /// The field's or layout's schema.
     fn to_schema(&self) -> schema::Component;
 
     /// The component as one user may see it, by their `access`: without the fields hidden from
@@ -121,6 +122,7 @@ pub struct Form<M> {
 }
 
 impl<M: 'static> Form<M> {
+    /// A form with no fields.
     pub fn new() -> Self {
         Self {
             columns: 2.into(),
@@ -194,7 +196,7 @@ impl<M: 'static> Form<M> {
         input: Map<String, Value>,
         record: Option<&Map<String, Value>>,
     ) -> laravel::Result<Map<String, Value>> {
-        Ok(self.resolve(operation, input, record, &FieldAccess::default())?.1)
+        Ok(self.resolve(operation, input, record, &FieldAccess::default(), &[])?.1)
     }
 
     /// What `user` may do with the fields, by the policy methods of their `visible_to` and
@@ -236,6 +238,7 @@ impl<M: 'static> Form<M> {
         Ok(record)
     }
 
+    /// The form's schema.
     pub fn to_schema(&self) -> schema::Form {
         self.to_schema_for(&FieldAccess::default())
     }
@@ -272,10 +275,12 @@ pub struct FieldAccess {
 }
 
 impl FieldAccess {
+    /// Whether the page leaves out the field `field`.
     pub fn is_hidden(&self, field: &str) -> bool {
         self.hidden.contains(&field)
     }
 
+    /// Whether the page shows the field `field` and writes none of it.
     pub fn is_read_only(&self, field: &str) -> bool {
         self.read_only.contains(&field)
     }
@@ -323,6 +328,7 @@ impl<M: 'static> Default for Form<M> {
     note = "write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`"
 )]
 pub trait IntoComponents<C: ?Sized, K> {
+    /// The components, boxed.
     fn into_components(self) -> Vec<Box<C>>;
 }
 
@@ -634,7 +640,7 @@ mod tests {
         assert_eq!(Value::Object(record), json!({ "title": "A", "body": "B" }));
 
         let input = object(json!({ "title": "A", "published": true, "body": "B" }));
-        let (_, written) = form.resolve(Operation::Edit, input, None, &access).unwrap();
+        let (_, written) = form.resolve(Operation::Edit, input, None, &access, &[]).unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A" }));
         assert!(form.check(&["body"]).is_err(), "a user may not change the field");
     }
@@ -662,11 +668,11 @@ mod tests {
         );
 
         let (_, written) = form
-            .resolve(Operation::Create, object(json!({ "title": "A" })), None, &access)
+            .resolve(Operation::Create, object(json!({ "title": "A" })), None, &access, &[])
             .unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A", "views": "1" }));
         let input = object(json!({ "title": "A", "views": "5" }));
-        let (_, written) = form.resolve(Operation::Create, input, None, &access).unwrap();
+        let (_, written) = form.resolve(Operation::Create, input, None, &access, &[]).unwrap();
         assert_eq!(written["views"], json!("5"), "the user's choice wins");
     }
 

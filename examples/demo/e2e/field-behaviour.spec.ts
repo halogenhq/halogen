@@ -1,0 +1,55 @@
+// Field behaviour: a category's slug follows its name until the user edits the slug, on the create page and on the
+// edit page, and the Post form shows its canonical URL disabled, with a hint, and never submits it. It creates two
+// categories named for the run, and saves a seeded syndicated post unchanged.
+import { expect, logIn, test } from './support';
+
+test("a category's slug follows its name, and a disabled field submits nothing", async ({ page, run }) => {
+    const name = page.getByLabel('Name', { exact: true });
+    const slug = page.getByLabel('Slug', { exact: true });
+    await logIn(page);
+
+    // The slug follows the name as the user types it, until the user edits the slug.
+    await page.goto('/admin/categories/create');
+    await name.pressSequentially(`Rust News ${run}`);
+    await expect(slug, 'the slug follows the name').toHaveValue(`rust-news-${run}`);
+    await expect(
+        page.getByText('Follows the name until you edit it'),
+        "the slug's hint shows beside its label",
+    ).toHaveCount(1);
+    await slug.fill(`rust-${run}`);
+    await name.pressSequentially(' Weekly');
+    await expect(slug, 'an edited slug no longer follows the name').toHaveValue(`rust-${run}`);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    // The category saves with the edited slug.
+    await page.waitForURL(`/admin/categories/rust-${run}/edit`);
+
+    // On the edit page, a slug that isn't the name's starts edited, and one that is follows it.
+    await name.fill(`Renamed ${run}`);
+    await expect(slug, "a stored slug that isn't the name's stays").toHaveValue(`rust-${run}`);
+    await page.goto('/admin/categories/create');
+    await name.fill(`Go ${run}`);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.waitForURL(`/admin/categories/go-${run}/edit`);
+    await name.fill(`Go Weekly ${run}`);
+    await expect(slug, "a stored slug that is the name's follows it").toHaveValue(`go-weekly-${run}`);
+
+    // A disabled field shows its hint, and the form never submits it: a syndicated post's canonical URL, which
+    // only the posts import sets, in the collapsed "Search engines" section.
+    await page.goto('/admin/posts?search=accessible-forms-in-practice');
+    const edit = await page.locator('tbody a[href$="/edit"]').first().getAttribute('href');
+    await page.goto(edit!);
+    await page.getByRole('button', { name: 'Search engines' }).click();
+    const canonical = page.getByLabel('Canonical URL', { exact: true });
+    await expect(canonical, 'the canonical URL is disabled').toBeDisabled();
+    await expect(canonical, 'it shows where the post first ran').toHaveValue(
+        'https://blog.example.org/accessible-forms-in-practice',
+    );
+    await expect(page.getByText('Set on import'), 'its hint shows beside its label').toHaveCount(1);
+    await expect(canonical, 'its hint describes it').toHaveAttribute('aria-describedby', /canonical_url-hint/);
+    const save = page.waitForRequest((request) => request.method() === 'PATCH');
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    const body = JSON.parse((await save).postData() ?? '{}');
+    expect(body, 'a disabled field submits nothing').not.toHaveProperty('canonical_url');
+    expect(body, 'the other fields submit').toHaveProperty('title');
+    await page.getByText('Saved.').waitFor();
+});

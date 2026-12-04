@@ -34,6 +34,7 @@ pub struct Section<C: ?Sized> {
 }
 
 impl<C: ?Sized> Section<C> {
+    /// A section headed `heading`.
     pub fn new(heading: impl Into<String>) -> Self {
         Self {
             heading: heading.into(),

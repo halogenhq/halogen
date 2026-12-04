@@ -16,23 +16,48 @@ use ts_rs::TS;
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Expr {
     /// The value is `true`.
-    IsTrue { field: String },
+    IsTrue {
+        /// The name of the field whose value it reads.
+        field: String,
+    },
     /// The value equals `value`. Numbers compare by value, and a number equals a string that writes
     /// it in plain decimal (`-?[0-9]+(\.[0-9]+)?`), such as `2` and `"2.0"`, since a select submits
     /// its options as strings. Lists compare item by item and objects key by key.
-    Eq { field: String, value: Value },
+    Eq {
+        /// The name of the field whose value it reads.
+        field: String,
+        /// The value it compares with.
+        value: Value,
+    },
     /// The value equals one of `values`, as [`Eq`](Self::Eq) compares them. A list value, such as a
     /// multiple select's, holds when one of its items does.
-    IsIn { field: String, values: Vec<Value> },
+    IsIn {
+        /// The name of the field whose value it reads.
+        field: String,
+        /// The values it compares with.
+        values: Vec<Value>,
+    },
     /// The value is not `null`, a string of only whitespace, an empty list or an empty object, as
     /// Laravel's `filled` sees it. `false` and `0` are filled.
-    Filled { field: String },
+    Filled {
+        /// The name of the field whose value it reads.
+        field: String,
+    },
     /// Every condition holds. With none, it holds.
-    And { exprs: Vec<Expr> },
+    And {
+        /// The conditions.
+        exprs: Vec<Expr>,
+    },
     /// At least one condition holds. With none, it doesn't.
-    Or { exprs: Vec<Expr> },
+    Or {
+        /// The conditions.
+        exprs: Vec<Expr>,
+    },
     /// The condition doesn't hold.
-    Not { expr: Box<Expr> },
+    Not {
+        /// The condition.
+        expr: Box<Expr>,
+    },
 }
 
 impl Expr {

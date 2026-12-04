@@ -1,0 +1,81 @@
+// The Post form's rich editor on its HTML `content`: formatting from the toolbar, a link, an attached image that
+// uploads to the private disk before the save, and the saved image shown again through its signed URL on the edit
+// page. It creates a draft named for the run.
+import { expect, logIn, test } from './support';
+
+// A 1×1 PNG.
+const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+);
+
+test("a post's rich content", async ({ page, run }) => {
+    const editor = page.getByRole('textbox', { name: 'Content' });
+    const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
+    await logIn(page);
+
+    await page.goto('/admin/posts/create');
+    await page.getByLabel('Title', { exact: true }).fill(`Rich post ${run}`);
+
+    // The title is the page's `h1`, so the toolbar offers headings from the second level.
+    await expect(
+        toolbar.getByRole('button', { name: 'Heading 1', exact: true }),
+        'the toolbar leaves out Heading 1',
+    ).toHaveCount(0);
+    await expect(toolbar.getByRole('button', { name: 'Heading 2', exact: true }), 'and offers Heading 2').toHaveCount(
+        1,
+    );
+
+    // The toolbar formats what the user types next, and is one tab stop that the arrow keys move along.
+    await editor.click();
+    await page.keyboard.type('Welcome ');
+    const bold = toolbar.getByRole('button', { name: 'Bold', exact: true });
+    await bold.click();
+    await expect(bold, 'the bold button is pressed once bold is on').toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.type('everyone');
+    await expect(editor.locator('strong'), 'the typed text is bold').toHaveText('everyone');
+    await bold.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(
+        toolbar.getByRole('button', { name: 'Italic', exact: true }),
+        'the right arrow moves to the next button',
+    ).toBeFocused();
+
+    // A link applies to the selected word.
+    await editor.click();
+    await page.keyboard.press('End');
+    await page.keyboard.down('Shift');
+    for (let i = 0; i < 'everyone'.length; i++) await page.keyboard.press('ArrowLeft');
+    await page.keyboard.up('Shift');
+    await toolbar.getByRole('button', { name: 'Link', exact: true }).click();
+    await page.getByLabel('Link address').fill('https://theforge.example/guides');
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(editor.locator('a'), 'the link applies to the selection').toHaveAttribute(
+        'href',
+        'https://theforge.example/guides',
+    );
+
+    // An attached image uploads, then shows in the content with its token.
+    await editor.click();
+    await page.keyboard.press('End');
+    await page.locator('input[type=file][multiple]').setInputFiles({
+        name: 'diagram.png',
+        mimeType: 'image/png',
+        buffer: png,
+    });
+    await expect(editor.locator('img[data-id]'), 'the attached image shows in the editor').toBeVisible();
+
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
+    const image = editor.locator('img[data-id^="posts/"]');
+    await expect(image, 'the saved image shows through a signed URL').toHaveAttribute('src', /signature=/);
+    await expect(
+        editor.locator('a[href="https://theforge.example/guides"] strong'),
+        'the saved content keeps its formatting and link',
+    ).toHaveText('everyone');
+    await expect
+        .poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0), {
+            message: 'the signed URL serves the image',
+        })
+        .toBe(true);
+});
