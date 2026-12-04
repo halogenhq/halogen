@@ -173,12 +173,13 @@ fn organises(user: &User) -> Access {
 #[factory(Meetup)]
 pub struct MeetupFactory;
 
-/// An in-person talk a week from now.
+/// An in-person talk in Vietnamese a week from now.
 impl MeetupFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Meetup> {
         create!(Meetup {
             title: fake.sentence(),
             starts_at: laravel::now().plus(1.week()).timestamp(),
+            languages: Json(vec!["vi".to_owned()]),
         })
     }
 }
