@@ -23,7 +23,7 @@ percent-encoding = "2"
 # but only with a database driver. Keep it on the sqlx version that laravel-rust uses.
 sqlx = { version = "0.9", default-features = false, features = ["json"] }
 # Reads the host's model structs for `make:halogen-resource --generate`.
-syn = { version = "2", features = ["full"] }
+syn = { version = "2", features = ["full", "visit"] }
 ammonia = "4.2"
 # Types the props of the host's custom components (`halogen::custom`), which hosts derive through `halogen::TS`.
 ts-rs = { version = "12.0.1", features = ["serde-json-impl"] }

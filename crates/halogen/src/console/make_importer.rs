@@ -1,9 +1,11 @@
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use laravel::console::{Console, command};
+use syn::visit::{self, Visit};
+use syn::{Block, Expr, ExprCall, ImplItem, Item};
 
-use super::edit;
-use super::make_exporter::{Target, named_at};
+use super::make_exporter::Target;
 use super::model::Kind;
 use super::project::{Flags, Note, report};
 use super::stub::{self, ImportedColumn, MANAGED};
@@ -37,24 +39,21 @@ pub async fn make_importer(
 pub(crate) fn make(base: &Path, model: &str, flags: &Flags) -> Result<Vec<Note>, String> {
     let target = Target::read(base, model, flags, "import")?;
     let name = &target.model.name;
-    let form = edit::function_body(&target.source, "form").unwrap_or_default();
-    let mut columns: Vec<(usize, ImportedColumn)> = target
-        .model
-        .fields
-        .iter()
-        .filter(|f| {
-            f.relation.is_none() && !f.hidden && f.kind != Kind::PasswordHash && !MANAGED.contains(&f.name.as_str())
-        })
-        .filter_map(|f| {
-            let (at, related) = written(form, name, &f.name)?;
-            Some((
-                at,
-                ImportedColumn {
-                    name: f.name.clone(),
-                    related,
-                    required: !f.nullable && !f.has_default,
-                },
-            ))
+    let columns: Vec<ImportedColumn> = written(&target.source, name)
+        .into_iter()
+        .filter_map(|(column, related)| {
+            let field = target.model.fields.iter().find(|f| {
+                f.name == column
+                    && f.relation.is_none()
+                    && !f.hidden
+                    && f.kind != Kind::PasswordHash
+                    && !MANAGED.contains(&f.name.as_str())
+            })?;
+            Some(ImportedColumn {
+                name: column,
+                related,
+                required: !field.nullable && !field.has_default,
+            })
         })
         .collect();
     if columns.is_empty() {
@@ -63,39 +62,105 @@ pub(crate) fn make(base: &Path, model: &str, flags: &Flags) -> Result<Vec<Note>,
             target.resource
         ));
     }
-    columns.sort_by_key(|(at, _)| *at);
-    let columns: Vec<ImportedColumn> = columns.into_iter().map(|(_, column)| column).collect();
     let method = stub::import_method(name, &columns);
     target.add(base, &method, &[("halogen::import", &["ImportAction", "ImportColumn"])])
 }
 
-/// Where `form`, a form's code, writes `model`'s `column` with a field, as in
-/// `TextInput::new(Post::title)`, and the related model's column that a relationship select labels
-/// its records by, as `Category::name` in `Select::relationship(Post::category_id, Category::name)`.
-/// None when only an entry shows it, a hidden field holds it, or nothing does.
-fn written(form: &str, model: &str, column: &str) -> Option<(usize, Option<String>)> {
-    let needle = format!("{model}::{column}");
-    named_at(form, model, column).into_iter().find_map(|at| {
-        let call = form[..at].trim_end().strip_suffix('(')?;
-        let path_start = call
-            .rfind(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
-            .map_or(0, |i| i + 1);
-        let (component, constructor) = call[path_start..].rsplit_once("::")?;
-        if component.ends_with("Entry") || component == "Hidden" {
-            return None;
-        }
-        let related = match constructor {
-            "relationship" => {
-                let rest = form[at + needle.len()..].trim_start().strip_prefix(',')?.trim_start();
-                let end = rest
-                    .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
-                    .unwrap_or(rest.len());
-                Some(rest[..end].to_owned())
+/// The columns of `model` that the form of the resource in `source`, a file of Rust, writes, in the
+/// order of their fields, each with the related model's column that a relationship select labels its
+/// records by, as `Category::name` in `Select::relationship(Post::category_id, Category::name)`.
+///
+/// Nothing lists a resource's form fields without compiling the application, so they are read from
+/// `fn form`'s code: each `Component::new(Model::column)` and `Select::relationship(Model::column,
+/// Related::title)`, and those of the functions of the file that it calls, such as a `fn
+/// publishing()` that returns a section of fields. An entry shows a value and a hidden field keeps
+/// one, so neither writes a column for an import.
+fn written(source: &str, model: &str) -> Vec<(String, Option<String>)> {
+    let Ok(file) = syn::parse_file(source) else {
+        return Vec::new();
+    };
+    let mut functions = HashMap::new();
+    for item in &file.items {
+        match item {
+            Item::Fn(function) => {
+                functions
+                    .entry(function.sig.ident.to_string())
+                    .or_insert(&*function.block);
             }
-            _ => None,
-        };
-        Some((at, related))
-    })
+            Item::Impl(implementation) => {
+                for item in &implementation.items {
+                    if let ImplItem::Fn(function) = item {
+                        functions
+                            .entry(function.sig.ident.to_string())
+                            .or_insert(&function.block);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some(form) = functions.get("form").copied() else {
+        return Vec::new();
+    };
+    let mut fields = FormFields {
+        model,
+        functions: &functions,
+        followed: HashSet::from(["form".to_owned()]),
+        columns: Vec::new(),
+    };
+    fields.visit_block(form);
+    fields.columns
+}
+
+/// Collects the columns that a form's fields write, following the functions of the file it calls.
+struct FormFields<'a> {
+    model: &'a str,
+    functions: &'a HashMap<String, &'a Block>,
+    followed: HashSet<String>,
+    columns: Vec<(String, Option<String>)>,
+}
+
+impl<'ast> Visit<'ast> for FormFields<'_> {
+    fn visit_expr_call(&mut self, call: &'ast ExprCall) {
+        if let Expr::Path(function) = &*call.func {
+            let segments: Vec<String> = function.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            match segments.as_slice() {
+                [.., component, constructor] if component != "Self" => {
+                    let mut arguments = call.args.iter().map(path_of);
+                    if let Some(Some(path)) = arguments.next()
+                        && let [owner, column] = path.as_slice()
+                        && owner == self.model
+                        && !component.ends_with("Entry")
+                        && component != "Hidden"
+                        && !self.columns.iter().any(|(written, _)| written == column)
+                    {
+                        let related = match constructor.as_str() {
+                            "relationship" => arguments.next().flatten().map(|path| path.join("::")),
+                            _ => None,
+                        };
+                        self.columns.push((column.clone(), related));
+                    }
+                }
+                [helper] | [_, helper] => {
+                    if let Some(block) = self.functions.get(helper)
+                        && self.followed.insert(helper.clone())
+                    {
+                        self.visit_block(block);
+                    }
+                }
+                _ => {}
+            }
+        }
+        visit::visit_expr_call(self, call);
+    }
+}
+
+/// The segments of `expr` when it is a path, as `["Post", "title"]` for `Post::title`.
+fn path_of(expr: &Expr) -> Option<Vec<String>> {
+    match expr {
+        Expr::Path(path) => Some(path.path.segments.iter().map(|s| s.ident.to_string()).collect()),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -168,16 +233,44 @@ mod tests {
     }
 
     #[test]
-    fn finds_the_field_that_writes_a_column() {
-        let form = "form.components((TextInput::new(Post::title_case), Select::relationship(Post::user_id, \
-                    User::name).required(), TextEntry::new(Post::views), Hidden::new(Post::slug), \
-                    TextInput::new(Post::title)))";
+    fn finds_the_fields_that_write_a_column_through_the_forms_helpers() {
+        let source = r#"
+            #[halogen::resource(model = Post, policy = PostPolicy)]
+            impl PostResource {
+                fn form(form: Form<Post>) -> Form<Post> {
+                    form.components((
+                        TextInput::new(Post::title_case),
+                        Section::new("Publishing").schema(Self::publishing()),
+                        TextEntry::new(Post::views),
+                        Hidden::new(Post::slug),
+                        details(),
+                        TextInput::new(Post::title),
+                    ))
+                }
+
+                fn publishing() -> impl IntoComponents<dyn FormComponent<Post>> {
+                    (
+                        Select::relationship(Post::user_id, User::name).required(),
+                        Toggle::new(Post::published),
+                    )
+                }
+            }
+
+            fn details() -> Grid<Post> {
+                Grid::new(2).schema((TextInput::new(Comment::body), Textarea::new(Post::excerpt), details()))
+            }
+        "#;
         assert_eq!(
-            written(form, "Post", "user_id"),
-            Some((form.find("Post::user_id").unwrap(), Some("User::name".to_owned())))
+            written(source, "Post"),
+            [
+                ("title_case".to_owned(), None),
+                ("user_id".to_owned(), Some("User::name".to_owned())),
+                ("published".to_owned(), None),
+                ("excerpt".to_owned(), None),
+                ("title".to_owned(), None),
+            ]
         );
-        assert!(written(form, "Post", "views").is_none());
-        assert!(written(form, "Post", "slug").is_none());
-        assert_eq!(written(form, "Post", "title").map(|(_, related)| related), Some(None));
+        assert!(written("fn table() {}", "Post").is_empty());
+        assert!(written("fn broken( {", "Post").is_empty());
     }
 }
