@@ -39,10 +39,10 @@ Under `web()`, panel routes inherit the host's Inertia middleware. Its version c
 
 ```rust
 MiddlewareGroup::new()
-    .with(EncryptCookies::except([COOKIE])) // the browser writes the `appearance` cookie in plain text
+    .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE])) // the browser writes these in plain text
     .with(StartSession)                     // must run before Inertia: Inertia reads the session
     .with(SetLocale(panel.clone()))         // after the session, which holds the user; before anything that shows text
-    .with(HandleAppearance)                 // the theme of the first page's `<html>`, from the cookie (D30)
+    .with(HandleAppearance(panel.branding.theme)) // the theme of the first page's `<html>`, from the cookie (D30)
     .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
     .with(PageExpired(panel.clone()))       // wraps `PreventRequestForgery`; inside Inertia, which flashes its toast
     .with(panel.middleware.clone())         // the host's `Panel::middleware`
