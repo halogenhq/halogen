@@ -1,9 +1,10 @@
+use laravel::auth::Access;
 use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
 use crate::Panel;
 use crate::events::{ACTOR, AuthorizationDenied, PANEL, dispatch_security};
-use crate::http::PanelUser;
+use crate::http::{PanelUser, memo};
 
 /// Lets in only logged-in users that the panel's access rule allows. Guests go to the panel's
 /// login page, or to the application's when the panel has none.
@@ -22,6 +23,17 @@ const DENIED: &str = "halogen.denied";
 /// [`Authenticate`] still dispatches [`AuthorizationDenied`].
 pub(crate) fn note_denial() {
     laravel::context::add_hidden(DENIED, true);
+}
+
+/// What the panel's access rule says of `user`, which a request decides once: the props that
+/// [`HandleInertiaRequests`](super::HandleInertiaRequests) shares ask first, and [`Authenticate`]
+/// reuses the answer.
+pub(crate) async fn panel_access<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Access> {
+    let id = (panel.path.to_string(), serde_json::to_string(&user.auth_id())?);
+    memo::once(id, (panel.access.clone(), user.clone()), |(access, user)| async move {
+        access.check(&user).await
+    })
+    .await
 }
 
 impl<U: PanelUser> Middleware for Authenticate<U> {
@@ -45,7 +57,7 @@ impl<U: PanelUser> Middleware for Authenticate<U> {
             })
         };
         let (method, path) = (request.method().clone(), request.uri().path().to_owned());
-        if let Err(error) = self.0.access.check(&user).await?.authorize() {
+        if let Err(error) = panel_access(&self.0, &user).await?.authorize() {
             dispatch_security(denied(&method, &path)?).await;
             return Err(error);
         }

@@ -2,13 +2,13 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use laravel::http::Request;
-use laravel::inertia::{self, Config, Props, RootPage, props};
+use laravel::inertia::{self, Config, IntoProps, Props, RootPage, props};
 use laravel::view::Html;
 use serde_json::{Value, json};
 
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
-use crate::http::middleware::{appearance, is_dark};
+use crate::http::middleware::{appearance, is_dark, panel_access};
 use crate::plugin::Versioned;
 use crate::{AssetModule, Panel, i18n, navigation, render_hook, schema};
 
@@ -38,6 +38,9 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         Some(version(halogen.into_iter().chain(modules)))
     }
 
+    /// The props of every page. Each prop that reads more than the panel and the user is a closure,
+    /// which runs only when the visit asks for its prop: a partial reload, such as the bell's, computes
+    /// none of the others.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user = request.user::<U>().await?;
         // The user's data goes only to a user the panel lets in: the verification prompt and a denied
@@ -46,13 +49,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             Some(user) if self.may_use_panel(user).await? => Some(user.clone()),
             _ => None,
         };
-        let (navigation, user_menu) = match &member {
-            Some(user) => (
-                navigation::navigation(&self.0, user).await?,
-                navigation::user_menu(&self.0, user).await?,
-            ),
-            None => (Vec::new(), None),
-        };
+        let attributes = user.as_ref().map(serde_json::to_value).transpose()?;
         let locale = i18n::locale();
         // The browser keeps the catalog until the locale or a message changes.
         let catalog_key = format!("halogen.translations.{locale}.{:016x}", self.0.translator.version());
@@ -68,15 +65,15 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             brand_logo_height: self.0.branding.logo_height.as_deref().map(Into::into),
             brand_logo_collapsed: self.0.branding.logo_collapsed.as_deref().map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
-            locale,
-            navigation,
+            locale: locale.clone(),
+            navigation: Vec::new(),
             // The browser writes the cookie, `false` once the user collapses the sidebar.
             sidebar: self
                 .0
                 .shell
                 .sidebar
                 .to_schema(request.cookie(navigation::SIDEBAR_COOKIE).as_deref() == Some("false")),
-            user_menu,
+            user_menu: None,
             default_theme_mode: self.0.branding.theme.default_mode,
             without_theme_switcher: !self.0.branding.theme.has_switcher,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
@@ -104,10 +101,18 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             let panel = self.0.clone();
             inertia::optional(async move || navigation::badges(&panel, &user).await)
         });
+        let mut panel = panel.into_props()?;
+        if let (Some(user), Some(attributes)) = (&member, &attributes) {
+            panel = self.with_navigation(panel, user, attributes, &locale);
+        }
+        let panel_user = user
+            .as_ref()
+            .zip(attributes.as_ref())
+            .map(|(user, attributes)| self.panel_user(user, attributes))
+            .transpose()?;
         let notifications = self.0.database_notifications.clone().zip(member);
-        let panel_user = user.as_ref().map(|user| self.panel_user(user)).transpose()?;
         let mut props = props! {
-            panel,
+            panel => panel,
             translations => inertia::lazy(async move || translator.catalog(&catalog_locale)).once_as(catalog_key),
             auth => json!({ "user": panel_user }),
         };
@@ -137,7 +142,8 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
 
     /// Whether the panel's access rule lets `user` in and, with
     /// [`email_verification`](Panel::email_verification), they have verified their address, as
-    /// [`Authenticate`](super::Authenticate) and [`RequireVerifiedEmail`](super::RequireVerifiedEmail) ask.
+    /// [`Authenticate`](super::Authenticate), which reuses the rule's answer, and
+    /// [`RequireVerifiedEmail`](super::RequireVerifiedEmail) ask.
     async fn may_use_panel(&self, user: &U) -> laravel::Result<bool> {
         if self
             .0
@@ -146,14 +152,35 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
         {
             return Ok(false);
         }
-        Ok(self.0.access.check(user).await?.allowed())
+        Ok(panel_access(&self.0, user).await?.allowed())
+    }
+
+    /// `panel` with the sidebar and the user menu that `user`, a user the panel lets in, may see, as
+    /// `once` props under [`navigation::key`]: the browser keeps them from page to page, and a visit
+    /// from a page that has them computes neither.
+    fn with_navigation(&self, panel: Props, user: &U, attributes: &Value, locale: &str) -> Props {
+        let key = navigation::key(&self.0, attributes, locale);
+        let (shell, member) = (self.0.clone(), user.clone());
+        let panel = panel.with(
+            "navigation",
+            inertia::lazy(async move || navigation::navigation(&shell, &member).await)
+                .once_as(format!("halogen.navigation.{key}")),
+        );
+        if self.0.shell.without_user_menu {
+            return panel;
+        }
+        let (shell, member) = (self.0.clone(), user.clone());
+        panel.with(
+            "userMenu",
+            inertia::lazy(async move || navigation::user_menu(&shell, &member).await)
+                .once_as(format!("halogen.userMenu.{key}")),
+        )
     }
 
     /// The user's name and avatar as the panel's `user_name` and `user_avatar` give them, or else
     /// their `name` attribute, or else their login, and their `avatar_url` attribute; and their
-    /// `email` attribute when the model has one.
-    fn panel_user(&self, user: &U) -> laravel::Result<schema::PanelUser> {
-        let attributes = serde_json::to_value(user)?;
+    /// `email` attribute when the model has one. `attributes` is the user as JSON.
+    fn panel_user(&self, user: &U, attributes: &Value) -> laravel::Result<schema::PanelUser> {
         let text = |key: &str| attributes.get(key).and_then(Value::as_str).map(str::to_owned);
         let id = serde_json::to_value(user.auth_id())?;
         let name = match &self.0.user_name {
