@@ -1,6 +1,6 @@
 # P19: Docs and agent skill
 
-- **Status:** todo
+- **Status:** review
 - **Effort:** about 6 d (estimate)
 - **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P19); `docs/research/rust-first-differentiators-2026-12-02.md` (agent skill, version-matched docs)
 
@@ -11,8 +11,8 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T19.1 | **Docs.** The docs are Markdown in `crates/halogen/docs/`, absorbing today's `docs/getting-started.md` and `docs/testing.md`. Pages:<br>- installation, resources, and one page each for fields, columns, filters, actions and entries;<br>- panel configuration, security (from T36.1), testing, deployment (no asset step, nothing to cache), upgrade, version support, contributing and plugins;<br>- a positioning page against Filament 6 and its inertia-pages branch, with citations. It first compares the unaudited `laravel-rust-admin` 0.1.1 crate. P38's benchmark numbers are added when T38.2 lands.<br>Every example compiles as a doctest or under `examples/`. | `crates/halogen/docs/**`, `docs/getting-started.md`, `docs/testing.md` | todo |
-| T19.2 | **Agent skill and version-matched docs.** See the notes below. | `crates/halogen/Cargo.toml` (`include`), `crates/halogen/resources/agents/halogen/**` (new), `crates/halogen/src/console/install.rs` | todo |
+| T19.1 | **Docs.** The docs are Markdown in `crates/halogen/docs/`, absorbing today's `docs/getting-started.md` and `docs/testing.md`. Pages:<br>- installation, resources, and one page each for fields, columns, filters, actions and entries;<br>- panel configuration, security (from T36.1), testing, deployment (no asset step, nothing to cache), upgrade, version support, contributing and plugins;<br>- a positioning page against Filament 6 and its inertia-pages branch, with citations. It first compares the unaudited `laravel-rust-admin` 0.1.1 crate. P38's benchmark numbers are added when T38.2 lands.<br>Every example compiles as a doctest or under `examples/`. | `crates/halogen/docs/**`, `docs/getting-started.md`, `docs/testing.md` | done |
+| T19.2 | **Agent skill and version-matched docs.** See the notes below. | `crates/halogen/Cargo.toml` (`include`), `crates/halogen/resources/agents/halogen/**` (new), `crates/halogen/src/console/install.rs` | done |
 
 **T19.2 notes**
 - **Bundled docs:** the halogen crate ships its Markdown docs (`include = ["/docs"]`).
@@ -28,6 +28,10 @@
   | `callAction('x')` | `call_action::<X>()` |
 
 - **Compiled examples:** every code sample in the skill is a doctest.
+
+**As built**
+- **Doctests:** the guide, the READMEs and the agent skill compile as doctests of `examples/demo` (`src/docs.rs`), against The Forge's models: their samples declare `#[model]`s and `#[halogen::resource]`s, which need laravel-rust's `database` feature with a driver, and `halogen` builds without one. `cargo test -p halogen-demo --doc` runs them, as does `cargo test --workspace`, and `crates/halogen/tests/docs.rs` checks that every page is listed.
+- **Positioning:** Filament's `feat/inertia-pages` pull request closed unmerged on 2026-12-02, and its branch is gone, so the page cites the branch at its last commit and the discussion that followed. The benchmark section waits for T38.2, which owns it.
 
 **Acceptance**
 - Every docs code sample compiles in CI (doctests or `examples/`), and internal links resolve.
