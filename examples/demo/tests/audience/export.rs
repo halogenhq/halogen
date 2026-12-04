@@ -1,16 +1,18 @@
 //! The mailing list as a workbook, for the newsletter's mailing service: a workbook can't stream, so
 //! the export runs over a queue batch, and the file reaches only the member of the team who asked for
-//! it.
+//! it, on the panel's private disk, until the schedule's prune deletes it.
 
 use std::sync::Mutex;
 
 use app::admin::resources::SubscriberResource;
 use app::models::{Role, Subscriber};
 use halogen::Notification;
+use halogen::events::ExportDownloaded;
 use halogen::testing::prelude::*;
 use laravel::model::create;
+use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
-use laravel::{notification, queue};
+use laravel::{event, notification, queue, storage};
 
 use crate::support::staff;
 
@@ -39,6 +41,7 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
     let colleague = staff(Role::Moderator).await?;
     create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
     let notifications = notification::fake();
+    let events = event::fake();
 
     app.halogen()
         .export::<SubscriberResource>()
@@ -70,6 +73,12 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
     );
     assert!(file.text().starts_with("PK"), "a workbook is a zip archive");
     app.get(link.as_str()).acting_as(&colleague).await.assert_not_found();
+    assert_security_event::<ExportDownloaded>(&events, |event| {
+        event.resource == "subscribers"
+            && event.actor == json!(moderator.id)
+            && event.file.as_ref().is_some_and(|file| link.ends_with(file.as_str()))
+    });
+    events.assert_dispatched_times::<ExportDownloaded>(1);
     Ok(())
 }
 
@@ -107,5 +116,70 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
         .acting_as(&moderator)
         .await
         .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_workbook_leaves_the_private_disk_after_a_week(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .export::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let link = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        true
+    });
+    let link = link.into_inner().unwrap();
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    assert_eq!(
+        files.len(),
+        1,
+        "the workbook alone, once the batch deleted its rows: {files:?}"
+    );
+
+    app.travel(6.days());
+    app.command("halogen:prune").await.assert_successful();
+    app.get(link.as_str()).acting_as(&moderator).await.assert_ok();
+
+    app.travel(8.days());
+    app.command("halogen:prune").await.assert_successful();
+    local.assert_missing(&files[0]).await;
+    app.get(link.as_str()).acting_as(&moderator).await.assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_workbook_too_large_to_read_at_once_streams_to_the_member(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .export::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let link = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        true
+    });
+    let link = link.into_inner().unwrap();
+    // The workbook of a mailing list of many thousands of readers is larger than a disk reads whole.
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    let bytes = 9 * 1024 * 1024;
+    local.put(&files[0], vec![b'P'; bytes]).await?;
+
+    let file = app.get(link.as_str()).acting_as(&moderator).await;
+    file.assert_ok().assert_download("subscribers.xlsx");
+    assert_eq!(file.text().len(), bytes);
     Ok(())
 }

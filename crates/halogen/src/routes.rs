@@ -1,29 +1,31 @@
 use laravel::cookie::EncryptCookies;
 use laravel::head::{Head, Robots};
 use laravel::http::MiddlewareGroup;
+use laravel::http::middleware::{LimitBody, Throttle, ValidateSignature};
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::session::StartSession;
 
-use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, auth, bulk_action_runs, dashboard, database_notifications, exports, field_options, filter_options,
-    imports, passwords, relation_managers, resources, uploads,
+    imports, manifest, passwords, relation_managers, resources, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
-    RequireVerifiedEmail, SetLocale,
+    RequireVerifiedEmail, SCHEME_COOKIE, SetLocale,
 };
 use crate::http::precognition::HandlePrecognitiveRequests;
+use crate::navigation::SIDEBAR_COOKIE;
+use crate::{Panel, csp};
 
 pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
-    // The browser writes the appearance cookie, which the server reads as it is.
+    // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
     let web = MiddlewareGroup::new()
-        .with(EncryptCookies::except([COOKIE]))
+        .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE]))
         .with(StartSession)
         .with(SetLocale(panel.clone()))
-        .with(HandleAppearance)
+        .with(HandleAppearance(panel.branding.theme))
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
         .with(PageExpired(panel.clone()))
         .with(panel.middleware.clone());
@@ -44,11 +46,24 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let has_database_notifications = panel.database_notifications.is_some();
     let verified = RequireVerifiedEmail(panel.clone());
 
+    // Browsers send the reports without the page's cookies or CSRF token, so the route has no session.
+    if panel.content_security_policy.reports_to_panel() {
+        route
+            .post(&format!("{}{}", panel.path, csp::REPORTS_PATH), csp::store_report)
+            .middleware(
+                MiddlewareGroup::new()
+                    .with(Throttle::per_minute(60).bucket("halogen.csp-reports"))
+                    .with(LimitBody::bytes(64 * 1024)),
+            );
+    }
+
     route
         .prefix(panel.path)
         .middleware(web)
         .with_head(head)
         .group(move |route| {
+            // The browser fetches the manifest without the user's cookies.
+            route.get("/manifest.webmanifest", manifest::show::<U>);
             route.middleware(guest).group(|route| {
                 if login {
                     route.get("/login", auth::show_login::<U>);
@@ -70,6 +85,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             route.middleware(authenticate.with(verified)).group(|route| {
                 route.get("/", dashboard::show::<U>);
                 route.post("/uploads", uploads::store::<U>);
+                route.post("/user-menu/actions/{action}", user_menu_actions::store::<U>);
                 if has_profile {
                     route.put("/password", passwords::update::<U>);
                 }
@@ -85,7 +101,10 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 }
                 route.get("/{resource}", resources::index::<U>);
                 route.get("/{resource}/create", resources::create::<U>);
-                route.get("/{resource}/export", exports::show::<U>);
+                route.post("/{resource}/exports", exports::store::<U>);
+                route
+                    .get("/{resource}/exports/streams/{token}", exports::streams::show::<U>)
+                    .middleware(ValidateSignature);
                 route.get("/{resource}/exports/{file}", exports::files::show::<U>);
                 route.post("/{resource}/import", imports::store::<U>);
                 route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U>);

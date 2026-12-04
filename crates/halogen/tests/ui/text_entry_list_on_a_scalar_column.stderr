@@ -15,6 +15,11 @@ help: the following other types implement trait `List`
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<T>>`
   | impl<T: List> List for Option<T> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+  |
+ ::: src/form/fields/relation.rs
+  |
+  | impl List for RelatedKeys {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^ `RelatedKeys`
   = note: required for `String` to implement `EntryList<Stored>`
 note: required by a bound in `halogen::entries::TextEntry::<M, V, S>::bulleted`
  --> src/entries/text_entry.rs

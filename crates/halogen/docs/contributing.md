@@ -34,6 +34,7 @@ cargo test --workspace
 RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros
 ```
 
+- **Other engines.** The demo also runs on MySQL, MariaDB and SQLite, with a Cargo feature for each driver. Its [README](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md) has the command for each engine, and CI runs them all.
 - **No database driver.** The `halogen` crate builds without one: the database code lives in what its macros generate in the host crate.
 - **Compile-fail tests** live in `crates/*/tests/ui` and run with `cargo test -p halogen -p halogen-macros --test ui`.
 - **Generated files.** When you change the schema types, `cargo test -p halogen-schema` regenerates `packages/react/src/types/schema.gen.ts`, and `cargo test -p halogen --test corpus` regenerates the schema corpus that the renderer is tested against (see [The schema](version-support.md#the-schema)).

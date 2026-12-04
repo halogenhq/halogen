@@ -147,7 +147,21 @@ async fn the_staff_read_the_redirects_notice_and_guests_get_none(app: Applicatio
     let modules = shell
         .prop("panel.assetModules")
         .expect("the panel loads its asset modules");
-    assert_eq!(modules, &json!(["/build/halogen-extensions.js", "/build/redirects.js"]));
+    let urls: Vec<&str> = modules
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(
+        matches!(
+            urls[..],
+            [extensions, redirects]
+                if extensions.starts_with("/build/halogen-extensions.js?id=")
+                    && redirects.starts_with("http://localhost/vendor/redirects/redirects.js?id=")
+        ),
+        "{urls:?}"
+    );
 
     // The sidebar's hooks are the staff's: the login page renders only the document's and the form's.
     app.get("/admin/login")
@@ -179,7 +193,11 @@ async fn the_editors_find_lost_links_in_search_console(app: Application) -> lara
     let console = sidebar_item(&app, Role::Editor, "Search Console")
         .await?
         .expect("editors find Search Console");
-    assert_eq!(console["url"], "https://search.google.com/search-console");
+    assert_eq!(
+        console["url"],
+        "https://search.google.com/search-console/index?resource_id=https://theforge.example/"
+    );
+    assert_eq!(console["shouldOpenUrlInNewTab"], true);
     assert_eq!(console["icon"], "search-check");
     assert!(
         sidebar_item(&app, Role::Viewer, "Search Console").await?.is_none(),

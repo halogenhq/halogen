@@ -59,7 +59,7 @@ pub trait Resource<U>: Send + Sync {
     /// The icon of the resource's sidebar item, if any.
     fn navigation_icon(&self) -> Option<Icon>;
     /// The label of the sidebar group the resource's item is in, if any.
-    fn navigation_group(&self) -> Option<&'static str>;
+    fn navigation_group(&self) -> Option<String>;
     /// The item's place in its group, lowest first.
     fn navigation_sort(&self) -> Option<i32>;
     /// Whether the sidebar has an item for the resource, which `navigation = false` leaves out.
@@ -146,6 +146,11 @@ pub trait Resource<U>: Send + Sync {
         key: &'a Value,
     ) -> BoxFuture<'a, Option<schema::SelectOption>>;
 
+    /// Whether each record whose key is in `keys`, the model's keys as text, is among those that
+    /// `options` finds, without its search and its limit, which one `in (..)` query counts. A key
+    /// that isn't one of the model's is none.
+    fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool>;
+
     /// Whether the policy's `view_any` lets `user` list the records.
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     /// Whether the policy's `create` lets `user` create a record.
@@ -179,6 +184,11 @@ pub trait Resource<U>: Send + Sync {
     fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()> {
         let _ = (user, export);
         Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// The disk that the export's `file_disk` named, if any, which holds its queued files.
+    fn export_file_disk(&self) -> Option<&str> {
+        None
     }
 
     /// The CSV import that the resource's `fn import` configures. None without one, as a relation

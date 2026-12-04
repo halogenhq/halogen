@@ -386,6 +386,7 @@ function BuiltinField({
                     component={component}
                     {...props}
                     resource={files?.resource}
+                    record={recordKey}
                     urls={files?.urls?.[name]}
                     trackUpload={store.trackUpload}
                 />
@@ -397,6 +398,7 @@ function BuiltinField({
                         component={component}
                         {...props}
                         resource={files?.resource}
+                        record={recordKey}
                         urls={files?.urls?.[name]}
                         trackUpload={store.trackUpload}
                     />

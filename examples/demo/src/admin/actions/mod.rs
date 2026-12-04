@@ -1,6 +1,7 @@
 mod add_speakers;
 mod approve;
 mod change_author;
+mod clear_my_drafts;
 mod mark_as_spam;
 mod open_original;
 mod publish;
@@ -12,6 +13,7 @@ mod unsubscribe_selected;
 pub use add_speakers::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
 pub use approve::{Approve, ApproveSelected};
 pub use change_author::{ChangeAuthor, ChangeAuthorInput};
+pub use clear_my_drafts::ClearMyDrafts;
 pub use mark_as_spam::{MarkAsSpam, MarkSelectedAsSpam};
 pub use open_original::open_original;
 pub use publish::{Publish, PublishInput};

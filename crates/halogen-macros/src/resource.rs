@@ -414,6 +414,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         fns: relation_fns,
         boot_checks: relation_checks,
         nullable: nullable_relations,
+        texts: text_relations,
         counts,
         searches: relation_searches,
         search_keys: relation_search_keys,
@@ -579,7 +580,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => quote!(::core::option::Option::None),
     };
     let navigation_group = match &args.navigation_group {
-        Some(group) => quote!(::core::option::Option::Some(#group)),
+        Some(group) => quote_spanned!(group.span()=> ::core::option::Option::Some(::halogen::HasLabel::label(&#group))),
         None => quote!(::core::option::Option::None),
     };
     let navigation_sort = match &args.navigation_sort {
@@ -877,8 +878,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let models = match limit {
                         0 => ::std::vec::Vec::new(),
                         limit => {
-                            let matching = filtered(&table, export.query(), user, scope);
-                            eager(sorted(matching, &table, export.query()), &shown)
+                            let matching = filtered(&table, export.query(), user, scope)?;
+                            eager(sorted(matching, &table, export.query())?, &shown)
                                 .offset(offset)
                                 .limit(limit)
                                 .get()
@@ -914,11 +915,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let table = self.table.visible_to(user).await?;
                     let sheet = action.sheet(&table);
                     let shown = sheet.names();
-                    let matching = filtered(&table, &query, user, scope);
+                    let matching = filtered(&table, &query, user, scope)?;
                     let rows = ::core::clone::Clone::clone(&matching).count().await?;
                     // Pages rather than a cursor, which reads no relation and holds its connection
                     // until it ends, so that the relation columns load with each page.
-                    let pages = eager(sorted(matching, &table, &query), &shown).chunk(::halogen::export::CHUNK_SIZE);
+                    let pages = eager(sorted(matching, &table, &query)?, &shown).chunk(::halogen::export::CHUNK_SIZE);
                     let export = action.prepare(sheet, rows, query, pages, move |model: &ResourceModel| {
                         let mut record = to_json(model)?;
                         if let Value::Object(attributes) = &mut record {
@@ -928,6 +929,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     });
                     ::core::result::Result::Ok(::core::option::Option::Some(export))
                 })
+            }
+
+            fn export_file_disk(&self) -> ::core::option::Option<&str> {
+                self.export.as_ref().and_then(::halogen::export::ExportAction::file_disk_name)
             }
 
             fn queue_export<'a>(
@@ -1115,7 +1120,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         const _: () = {
             use ::halogen::json::{Map, Value};
 
-            trait CreateOutput {
+            // Public, though unnameable outside this block, so that `url`'s public signature may name the
+            // record's key through it.
+            pub trait CreateOutput {
                 type Model;
             }
 
@@ -1404,14 +1411,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 query: &::halogen::TableQuery,
                 user: &#user,
                 scope: Scope<'_>,
-            ) -> ::laravel::db::Builder<ResourceModel> {
+            ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
                 let mut builder = scoped(user, scope);
                 let searchable = table.searchable_columns();
                 if let (::core::option::Option::Some(search), false) = (&query.search, searchable.is_empty()) {
                     for term in table.search_terms(search) {
-                        builder = builder.filter(::laravel::db::any(
-                            searchable.iter().map(|name| search_condition(name, &term)),
-                        ));
+                        let conditions = searchable
+                            .iter()
+                            .map(|name| search_condition(name, &term, table.is_search_folded(name)))
+                            .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
+                        builder = builder.filter(::laravel::db::any(conditions));
                     }
                 }
                 for constraint in table.constraints(&query.filters) {
@@ -1423,7 +1432,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         },
                     };
                 }
-                builder
+                ::core::result::Result::Ok(builder)
             }
 
             /// Applies the `QueryFilter` named `name` through the resource's `#[filter(name)]` method.
@@ -1454,7 +1463,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
                 #index_names
                 let row = |model: &ResourceModel, record: Value| #index_row_of;
-                let builder = sorted(eager(filtered(table, &query, user, scope), &shown), table, &query);
+                let builder = sorted(eager(filtered(table, &query, user, scope)?, &shown), table, &query)?;
                 let per_page = table.per_page(query.per_page);
                 // The framework serializes the paginator, around the projected records.
                 let (mut records, (can, record_urls, record_actions, bulk_actions)) = match table.pagination_mode() {
@@ -1495,25 +1504,86 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 mut builder: ::laravel::db::Builder<ResourceModel>,
                 table: &::halogen::table::Table<ResourceModel>,
                 query: &::halogen::TableQuery,
-            ) -> ::laravel::db::Builder<ResourceModel> {
+            ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-                let sort = query
-                    .sort
-                    .as_deref()
-                    .and_then(|sort| table.sort_columns(sort))
-                    .unwrap_or_else(|| ::std::vec![key]);
                 let direction = if query.descending {
                     ::laravel::db::Direction::Desc
                 } else {
                     ::laravel::db::Direction::Asc
                 };
-                for name in &sort {
-                    builder = order(builder, name, direction);
+                let sort = query
+                    .sort
+                    .as_deref()
+                    .and_then(|sort| ::core::option::Option::Some((sort, table.sort_columns(sort)?)));
+                let ::core::option::Option::Some((sort, columns)) = sort else {
+                    return ::core::result::Result::Ok(builder.order_by(column(key).order(direction)));
+                };
+                // A cursor compares the columns as they are, so a cursor-paginated table orders by
+                // them alone, never by an expression.
+                let ordering = match table.pagination_mode() {
+                    ::halogen::table::PaginationMode::Cursor => ::core::option::Option::None,
+                    _ => ::core::option::Option::Some(Ordering {
+                        nulls: table.sort_nulls(sort),
+                        collation: table.sort_collation(sort),
+                        driver: connection()?.driver(),
+                    }),
+                };
+                for name in &columns {
+                    builder = order(builder, name, direction, ordering);
                 }
-                if !sort.contains(&key) {
+                if !columns.contains(&key) {
                     builder = builder.order_by(column(key).order(direction));
                 }
-                builder
+                ::core::result::Result::Ok(builder)
+            }
+
+            /// How a sort orders a column beyond its direction (D41).
+            #[derive(Clone, Copy)]
+            struct Ordering {
+                nulls: ::halogen::table::Nulls,
+                collation: ::halogen::table::Collation,
+                driver: ::laravel::db::Driver,
+            }
+
+            /// Orders the records by `column`, the table column `name` as the query names it: the
+            /// records without a value last, unless `ordering` puts them first, and text in the
+            /// collation that `ordering` asks for. Without an `ordering`, by the column alone.
+            fn ordered(
+                builder: ::laravel::db::Builder<ResourceModel>,
+                column: &str,
+                name: &str,
+                direction: ::laravel::db::Direction,
+                ordering: ::core::option::Option<Ordering>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                use ::halogen::table::{Collation, Nulls};
+                use ::laravel::db::{Direction, Driver, col};
+                let ::core::option::Option::Some(Ordering { nulls, collation, driver }) = ordering else {
+                    return builder.order_by(col(column).order(direction));
+                };
+                // Postgres puts NULLs last going up and first going down, and MySQL, MariaDB and
+                // SQLite the other way round, so the records without a value are ordered apart
+                // first, until the query builder orders NULLs itself (U22).
+                let builder = if is_nullable(name) {
+                    let first = match nulls {
+                        Nulls::First => Direction::Desc,
+                        Nulls::Last => Direction::Asc,
+                    };
+                    builder.order_by(::laravel::db::expr(col(column).is_null()).order(first))
+                } else {
+                    builder
+                };
+                let collate = match (collation, driver) {
+                    (Collation::CaseInsensitive, Driver::Sqlite) => "nocase",
+                    (Collation::Binary, Driver::Postgres) => "\"C\"",
+                    (Collation::Binary, Driver::MySql | Driver::MariaDb) => "utf8mb4_bin",
+                    _ => "",
+                };
+                if collate.is_empty() || !is_text(name) {
+                    return builder.order_by(col(column).order(direction));
+                }
+                let quoted = quote(driver, column);
+                let collated = ::laravel::db::raw!(::laravel::db::sqlx::AssertSqlSafe(::std::format!("{quoted} collate {collate}")));
+                builder.order_by(::laravel::db::Expr::from(collated).order(direction))
             }
 
             /// Page `page` of the records, the table's own, or the first without one: never the
@@ -1799,9 +1869,23 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 )
             }
 
+            /// The model's connection, whose driver decides the SQL that differs between engines.
+            fn connection() -> ::laravel::Result<::laravel::db::AnyConnection> {
+                match <ResourceModel as ::laravel::model::Model>::META.connection {
+                    ::core::option::Option::Some(name) => ::laravel::db::connection(name),
+                    ::core::option::Option::None => ::laravel::db::default_connection(),
+                }
+            }
+
             /// Runs `write` in a transaction on the model's connection when `enabled`, so that the
             /// queries of the model's hooks and of the resource's hooks join it, and an error rolls
             /// all of them back.
+            ///
+            /// SQLite drops `FOR UPDATE`, which the version check and the actions' checks lock their
+            /// record with, and a transaction that has read can't write once another has written
+            /// since: SQLite refuses it as busy. On SQLite, the transaction first takes the write
+            /// lock with a write that changes no row, waiting for the other writers, as
+            /// `BEGIN IMMEDIATE` would (U24), so that a check and its write see the same row.
             async fn transaction<T>(
                 enabled: bool,
                 write: impl AsyncFnOnce() -> ::laravel::Result<T>,
@@ -1809,11 +1893,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 if !enabled {
                     return write().await;
                 }
-                let connection = match <ResourceModel as ::laravel::model::Model>::META.connection {
-                    ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
-                    ::core::option::Option::None => ::laravel::db::default_connection()?,
-                };
-                connection.transaction(async |_| write().await).await
+                let connection = connection()?;
+                let sqlite = connection.driver() == ::laravel::db::Driver::Sqlite;
+                connection
+                    .transaction(async |_| {
+                        if sqlite {
+                            let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                            ResourceModel::query()
+                                .filter(::laravel::db::raw!("1 = 0"))
+                                .update_values(::laravel::db::Values::new().set(key, ::laravel::db::col(key)))
+                                .await?;
+                        }
+                        write().await
+                    })
+                    .await
             }
 
             /// Settles the files that a save stored: once its transaction commits, when it `saved`,
@@ -1977,6 +2070,28 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 query.first().await
             }
 
+            /// Whether `query` finds a record for each of `keys`, its model's keys as text, which one
+            /// `in (..)` query counts. A key that isn't one of the model's finds none.
+            async fn finds_every_key<M: ::laravel::model::Model>(
+                query: ::laravel::db::Builder<M>,
+                keys: &[::std::string::String],
+            ) -> ::laravel::Result<bool> {
+                let ::core::option::Option::Some(keys) = keys
+                    .iter()
+                    .map(|key| ::halogen::parse_key::<M::Key>(key).ok())
+                    .collect::<::core::option::Option<::std::collections::HashSet<M::Key>>>()
+                else {
+                    return ::core::result::Result::Ok(false);
+                };
+                if keys.is_empty() {
+                    return ::core::result::Result::Ok(true);
+                }
+                let count = keys.len() as u64;
+                let keys: ::std::vec::Vec<M::Key> = keys.into_iter().collect();
+                let found = query.filter(M::META.key.is_in(keys)).count().await?;
+                ::core::result::Result::Ok(found == count)
+            }
+
             /// The columns that a create must set.
             fn required() -> ::std::vec::Vec<&'static str> {
                 <ResourceModel as ::laravel::model::Model>::META
@@ -2062,6 +2177,47 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 false
             }
 
+            // Whether a column's type is text, which a sort's collation orders, told apart the same way.
+            struct Texts<M, T>(::laravel::model::Column<M, T>);
+
+            trait IsText {
+                fn is_text(&self) -> bool;
+            }
+
+            impl<M> IsText for Texts<M, ::std::string::String> {
+                fn is_text(&self) -> bool {
+                    true
+                }
+            }
+
+            impl<M> IsText for Texts<M, ::core::option::Option<::std::string::String>> {
+                fn is_text(&self) -> bool {
+                    true
+                }
+            }
+
+            trait NotText {
+                fn is_text(&self) -> bool;
+            }
+
+            impl<M, T> NotText for &Texts<M, T> {
+                fn is_text(&self) -> bool {
+                    false
+                }
+            }
+
+            /// Whether a table column holds text.
+            fn is_text(column: &str) -> bool {
+                let _ = column;
+                #(
+                    if column == ::laravel::model::Column::name(&ResourceModel::#table_columns) {
+                        return (&Texts(ResourceModel::#table_columns)).is_text();
+                    }
+                )*
+                #text_relations
+                false
+            }
+
             #relation_fns
 
             #load_entry_relations
@@ -2142,7 +2298,50 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             fn column(name: &str) -> ::laravel::db::Expr {
-                ::laravel::db::col(::std::format!("{}.{name}", <ResourceModel as ::laravel::model::Model>::META.table))
+                ::laravel::db::col(qualified(name))
+            }
+
+            /// `column`, as the query names it, quoted for `driver`.
+            fn quote(driver: ::laravel::db::Driver, column: &str) -> ::std::string::String {
+                let mark = match driver {
+                    ::laravel::db::Driver::MySql | ::laravel::db::Driver::MariaDb => '`',
+                    ::laravel::db::Driver::Postgres | ::laravel::db::Driver::Sqlite => '"',
+                };
+                ::halogen::table::quote_identifier(column, mark)
+            }
+
+            /// The model's column `name`, named with its table, as the list's joins need.
+            fn qualified(name: &str) -> ::std::string::String {
+                ::std::format!("{}.{name}", <ResourceModel as ::laravel::model::Model>::META.table)
+            }
+
+            /// The condition that the text `column`, as the query names it, contains `term`: ignoring
+            /// case and accents when `folded`, so that "pho" finds "Phở", or else the exact text
+            /// (D41). Each driver gets there its own way, which `halogen::table::contains_pattern`
+            /// tells.
+            fn text_matches(column: &str, term: &str, folded: bool) -> ::laravel::Result<::laravel::db::Condition> {
+                use ::laravel::db::{Driver, Expr, col, raw, sqlx::AssertSqlSafe};
+                let connection = connection()?;
+                let driver = connection.driver();
+                let quoted = quote(driver, column);
+                let collated = |collation: &str| Expr::from(raw!(AssertSqlSafe(::std::format!("{quoted} collate {collation}"))));
+                let pattern = ::halogen::table::contains_pattern(term);
+                ::core::result::Result::Ok(match (driver, folded) {
+                    (Driver::Postgres, true) => {
+                        Expr::from(raw!(AssertSqlSafe(::std::format!("unaccent({quoted})")))).like(raw!("unaccent({pattern})"))
+                    }
+                    (Driver::MySql, true) => collated("utf8mb4_0900_ai_ci").like(pattern),
+                    (Driver::MariaDb, true) => collated("utf8mb4_uca1400_ai_ci").like(pattern),
+                    // SQLite's `like` folds the case of ASCII letters only, until it folds Unicode (U23).
+                    (Driver::Sqlite, true) => col(column).contains(term),
+                    // SQLite's case-sensitive `like` is a `glob`, whose pattern can't hold a literal `%`
+                    // or `_`, so the term is a literal there, which the connection escapes.
+                    (Driver::Sqlite, false) => {
+                        let term = connection.escape(term)?;
+                        raw!(AssertSqlSafe(::std::format!("instr({quoted}, {}) > 0", term.as_str()))).into()
+                    }
+                    (Driver::Postgres | Driver::MySql | Driver::MariaDb, false) => col(column).like_case_sensitive(pattern),
+                })
             }
 
             /// The condition of a filter's constraint, or `None` for a value that its column can't
@@ -2266,7 +2465,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     #navigation_icon
                 }
 
-                fn navigation_group(&self) -> ::core::option::Option<&'static str> {
+                fn navigation_group(&self) -> ::core::option::Option<::std::string::String> {
                     #navigation_group
                 }
 
@@ -2360,9 +2559,12 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::std::boxed::Box::pin(async move {
                         let mut builder = offered(user, self.current_scope(), options)?;
                         if let ::core::option::Option::Some(term) = options.search() {
-                            builder = builder.filter(::laravel::db::any(
-                                options.search_columns().iter().map(|name| column(name).contains(term)),
-                            ));
+                            let conditions = options
+                                .search_columns()
+                                .iter()
+                                .map(|name| text_matches(&qualified(name), term, true))
+                                .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
+                            builder = builder.filter(::laravel::db::any(conditions));
                         }
                         let records: ::std::vec::Vec<ResourceModel> = builder
                             .order_by(column(options.title()).order(::laravel::db::Direction::Asc))
@@ -2389,6 +2591,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let record = first(offered(user, self.current_scope(), options)?.filter(column.eq(key))).await?;
                         let records: ::std::vec::Vec<ResourceModel> = record.into_iter().collect();
                         ::core::result::Result::Ok(record_options(&records, options)?.pop())
+                    })
+                }
+
+                fn can_choose<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    options: &'a ::halogen::RecordOptions,
+                    keys: &'a [::std::string::String],
+                ) -> ::halogen::BoxFuture<'a, bool> {
+                    ::std::boxed::Box::pin(async move {
+                        finds_every_key(offered(user, self.current_scope(), options)?, keys).await
                     })
                 }
 
@@ -2450,7 +2663,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #authorize_view_any
                         let meta = <ResourceModel as ::laravel::model::Model>::META;
                         let table = self.table.visible_to(user).await?;
-                        let records = filtered(&table, &query, user, scope)
+                        let records = filtered(&table, &query, user, scope)?
                             .order_by(column(meta.key.name()).order(::laravel::db::Direction::Asc))
                             .limit(limit)
                             .get()
@@ -3162,17 +3375,11 @@ fn links(resource: &Ident, many: &[ManyRelationship]) -> Links {
         }
     };
     let check_exists = each(&|name, ManyRelationship { related, .. }| {
-        let key = model_key(related);
         quote_spanned!(related.span()=>
             if !related.iter().any(|(field, _)| *field == #name) {
-                for key in input.attached(#name, stored.as_ref()).unwrap_or_default() {
-                    let exists = match ::halogen::parse_key::<#key>(&key) {
-                        ::core::result::Result::Ok(key) => #related::query().find(key).await?.is_some(),
-                        ::core::result::Result::Err(_) => false,
-                    };
-                    if !exists {
-                        return ::core::result::Result::Err(::halogen::form::invalid_choice(form, #name));
-                    }
+                let keys = input.attached(#name, stored.as_ref()).unwrap_or_default();
+                if !finds_every_key(#related::query(), &keys).await? {
+                    return ::core::result::Result::Err(::halogen::form::invalid_choice(form, #name));
                 }
             }
         )
@@ -3268,6 +3475,8 @@ struct Relations {
     boot_checks: TokenStream,
     /// The branches of `is_nullable` for the relationships' columns.
     nullable: TokenStream,
+    /// The branches of `is_text` for the relationships' columns.
+    texts: TokenStream,
     /// The names of the count columns, which a cursor can't hold.
     counts: Vec<LitStr>,
     /// The branches of `search_condition` for the relationships' columns.
@@ -3288,6 +3497,7 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
     let mut orders = Vec::new();
     let mut checks = Vec::new();
     let mut nullable = Vec::new();
+    let mut texts = Vec::new();
     let mut counts = Vec::new();
     for column in columns {
         let span = column.span();
@@ -3352,7 +3562,7 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
             RelationValue::Column(RelatedColumn { model, column }) => {
                 searches.push(quote_spanned!(span=>
                     if name == #key {
-                        return (&Related(ResourceModel::#relation, #model::#column)).contains(term);
+                        return (&Related(ResourceModel::#relation, #model::#column)).contains(term, folded);
                     }
                 ));
                 search_keys.push(key.clone());
@@ -3362,20 +3572,12 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                     if name == #key {
                         let related = <#model as ::laravel::model::Model>::META;
                         let foreign = foreign_key(#relation_name).map_or("", |field| field.name);
-                        return builder
-                            .left_join(
-                                ::std::format!("{} as {}", related.table, #key),
-                                ::laravel::db::col(::std::format!("{}.{}", #key, related.key.name()))
-                                    .eq(column(foreign)),
-                            )
-                            .order_by(
-                                ::laravel::db::col(::std::format!(
-                                    "{}.{}",
-                                    #key,
-                                    ::laravel::model::Column::name(&#model::#column),
-                                ))
-                                .order(direction),
-                            );
+                        let joined = builder.left_join(
+                            ::std::format!("{} as {}", related.table, #key),
+                            ::laravel::db::col(::std::format!("{}.{}", #key, related.key.name())).eq(column(foreign)),
+                        );
+                        let column = ::std::format!("{}.{}", #key, ::laravel::model::Column::name(&#model::#column));
+                        return ordered(joined, &column, name, direction, ordering);
                     }
                 ));
                 checks.push(quote! {
@@ -3392,6 +3594,11 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                     if column == #key {
                         return (&Nullable(#model::#column)).is_nullable()
                             || foreign_key(#relation_name).is_none_or(|field| !field.required);
+                    }
+                ));
+                texts.push(quote_spanned!(span=>
+                    if column == #key {
+                        return (&Texts(#model::#column)).is_text();
                     }
                 ));
             }
@@ -3417,35 +3624,37 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
             // text, told apart as `Lookup` does.
             struct Related<R, N, T>(R, ::laravel::model::Column<N, T>);
 
+            // The related column is named alone, which the relation's subquery reads from its own
+            // table, even when the relation relates the model's table to itself.
             trait SearchesText {
-                fn contains(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition>;
+                fn contains(&self, term: &str, folded: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>>;
             }
 
             impl<R: ::laravel::model::Relation<ResourceModel>, N> SearchesText
                 for Related<R, N, ::std::string::String>
             {
-                fn contains(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition> {
-                    let condition = ::laravel::model::Relation::exists_where(self.0, self.1.contains(term));
-                    ::core::option::Option::Some(condition)
+                fn contains(&self, term: &str, folded: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                    let matches = text_matches(::laravel::model::Column::name(&self.1), term, folded)?;
+                    ::core::result::Result::Ok(::core::option::Option::Some(::laravel::model::Relation::exists_where(self.0, matches)))
                 }
             }
 
             impl<R: ::laravel::model::Relation<ResourceModel>, N> SearchesText
                 for Related<R, N, ::core::option::Option<::std::string::String>>
             {
-                fn contains(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition> {
-                    let condition = ::laravel::model::Relation::exists_where(self.0, self.1.contains(term));
-                    ::core::option::Option::Some(condition)
+                fn contains(&self, term: &str, folded: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                    let matches = text_matches(::laravel::model::Column::name(&self.1), term, folded)?;
+                    ::core::result::Result::Ok(::core::option::Option::Some(::laravel::model::Relation::exists_where(self.0, matches)))
                 }
             }
 
             trait SearchesNothing {
-                fn contains(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition>;
+                fn contains(&self, term: &str, folded: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>>;
             }
 
             impl<R, N, T> SearchesNothing for &Related<R, N, T> {
-                fn contains(&self, _: &str) -> ::core::option::Option<::laravel::db::Condition> {
-                    ::core::option::Option::None
+                fn contains(&self, _: &str, _: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                    ::core::result::Result::Ok(::core::option::Option::None)
                 }
             }
 
@@ -3505,9 +3714,11 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
             builder: ::laravel::db::Builder<ResourceModel>,
             name: &str,
             direction: ::laravel::db::Direction,
+            ordering: ::core::option::Option<Ordering>,
         ) -> ::laravel::db::Builder<ResourceModel> {
             #(#orders)*
-            builder.order_by(column(name).order(direction))
+            let column = ::std::format!("{}.{name}", <ResourceModel as ::laravel::model::Model>::META.table);
+            ordered(builder, &column, name, direction, ordering)
         }
 
         #search_helpers
@@ -3524,6 +3735,7 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
         fns,
         boot_checks: boot_checks.unwrap_or_default(),
         nullable: quote!(#(#nullable)*),
+        texts: quote!(#(#texts)*),
         counts,
         searches,
         search_keys,
@@ -3532,32 +3744,34 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
 
 /// `search_condition`, which matches a term of the search in a searchable column, and `can_search`,
 /// which tells the columns it knows. A relationship's column matches through its relation, a text
-/// column with `LIKE`, and any other column when the term decodes as its type and equals its value.
-/// Each of the model's `columns` is told apart by its type, as `Lookup` does, so the macro never
-/// writes a type.
+/// column with `text_matches`, and any other column when the term decodes as its type and equals its
+/// value. Each of the model's `columns` is told apart by its type, as `Lookup` does, so the macro
+/// never writes a type.
 fn search(relation_searches: &[TokenStream], relation_keys: &[LitStr], columns: &[Ident]) -> TokenStream {
     let helpers = (!columns.is_empty()).then(|| {
         quote! {
             struct Searched<T>(::laravel::model::Column<ResourceModel, T>);
 
             trait MatchesText {
-                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition>;
+                fn condition(&self, term: &str, folded: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>>;
             }
 
             impl MatchesText for &&Searched<::std::string::String> {
-                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition> {
-                    ::core::option::Option::Some(column(::laravel::model::Column::name(&self.0)).contains(term))
+                fn condition(&self, term: &str, folded: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                    let column = qualified(::laravel::model::Column::name(&self.0));
+                    ::core::result::Result::Ok(::core::option::Option::Some(text_matches(&column, term, folded)?))
                 }
             }
 
             impl MatchesText for &&Searched<::core::option::Option<::std::string::String>> {
-                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition> {
-                    ::core::option::Option::Some(column(::laravel::model::Column::name(&self.0)).contains(term))
+                fn condition(&self, term: &str, folded: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                    let column = qualified(::laravel::model::Column::name(&self.0));
+                    ::core::result::Result::Ok(::core::option::Option::Some(text_matches(&column, term, folded)?))
                 }
             }
 
             trait MatchesValue {
-                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition>;
+                fn condition(&self, term: &str, folded: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>>;
             }
 
             // A number or a key decodes from the term as JSON, and an enum or a UUID as a string.
@@ -3565,38 +3779,46 @@ fn search(relation_searches: &[TokenStream], relation_keys: &[LitStr], columns: 
             impl<T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>>
                 MatchesValue for &Searched<T>
             {
-                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition> {
-                    let value: T = ::halogen::json::from_value(Value::String(::std::string::String::from(term)))
-                        .or_else(|_| ::halogen::json::from_str(term))
-                        .ok()?;
+                fn condition(&self, term: &str, _: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                    let decoded = ::halogen::json::from_value::<T>(Value::String(::std::string::String::from(term)))
+                        .or_else(|_| ::halogen::json::from_str(term));
+                    let ::core::result::Result::Ok(value) = decoded else {
+                        return ::core::result::Result::Ok(::core::option::Option::None);
+                    };
                     let value: ::laravel::db::Value<'static> = value.into();
-                    (!is_null(&value)).then(|| column(::laravel::model::Column::name(&self.0)).eq(value))
+                    let condition = (!is_null(&value)).then(|| column(::laravel::model::Column::name(&self.0)).eq(value));
+                    ::core::result::Result::Ok(condition)
                 }
             }
 
             trait MatchesNothing {
-                fn condition(&self, term: &str) -> ::core::option::Option<::laravel::db::Condition>;
+                fn condition(&self, term: &str, folded: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>>;
             }
 
             impl<T> MatchesNothing for Searched<T> {
-                fn condition(&self, _: &str) -> ::core::option::Option<::laravel::db::Condition> {
-                    ::core::option::Option::None
+                fn condition(&self, _: &str, _: bool) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                    ::core::result::Result::Ok(::core::option::Option::None)
                 }
             }
         }
     });
     quote! {
         /// The condition that the term `term` of a search puts on the searchable column `name`, or
-        /// `None` when no value of the column can match it.
-        fn search_condition(name: &str, term: &str) -> ::core::option::Option<::laravel::db::Condition> {
-            let _ = (name, term);
+        /// `None` when no value of the column can match it. A text column's ignores case and accents
+        /// when `folded`.
+        fn search_condition(
+            name: &str,
+            term: &str,
+            folded: bool,
+        ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+            let _ = (name, term, folded);
             #(#relation_searches)*
             #(
                 if name == ::laravel::model::Column::name(&ResourceModel::#columns) {
-                    return (&&&Searched(ResourceModel::#columns)).condition(term);
+                    return (&&&Searched(ResourceModel::#columns)).condition(term, folded);
                 }
             )*
-            ::core::option::Option::None
+            ::core::result::Result::Ok(::core::option::Option::None)
         }
 
         /// Whether `search_condition` knows the column `name`: a column that `table()` names as

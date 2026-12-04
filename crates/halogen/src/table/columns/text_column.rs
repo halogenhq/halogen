@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::form::List;
 use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric, RelationSource, RelationValue, Searchable};
 use crate::schema::{self, Alignment, Color, DateFormat, Icon, ValueColor, ValueLabel};
-use crate::table::{Column, TableColumn, column};
+use crate::table::{Collation, Column, TableColumn, column};
 
 /// Shows a column's value as text, or as a badge. `V` is the column's value type, which decides
 /// whether the column is searchable, what its [`colors`](Self::colors) and [`labels`](Self::labels)
@@ -83,12 +83,33 @@ impl<M, V> TextColumn<M, V> {
         self
     }
 
-    /// Includes this column in the table's search.
+    /// Includes this column in the table's search, which ignores case and accents, so that "pho"
+    /// finds "Phở".
     pub fn searchable(mut self) -> Self
     where
         V: Searchable,
     {
         self.column.set_searchable();
+        self
+    }
+
+    /// Searches the column for the exact text, telling case and accents apart, as for paths and
+    /// codes.
+    pub fn without_search_folding(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_search_folded(false);
+        self
+    }
+
+    /// Sets how a sort by the column orders its text, as in `Collation::Binary`. It sorts
+    /// alphabetically, upper and lower case together, by default.
+    pub fn sort_collation(mut self, collation: Collation) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_collation(collation);
         self
     }
 }
@@ -138,12 +159,31 @@ impl<M, V> TextColumn<M, V, Related> {
     }
 
     /// Includes this column in the table's search, which keeps the records whose related record's
-    /// column contains the term.
+    /// column contains the term, ignoring case and accents.
     pub fn searchable(mut self) -> Self
     where
         V: Searchable,
     {
         self.column.set_searchable();
+        self
+    }
+
+    /// Searches the related record's column for the exact text, telling case and accents apart.
+    pub fn without_search_folding(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_search_folded(false);
+        self
+    }
+
+    /// Sets how a sort by the column orders its text, as in `Collation::Binary`. It sorts
+    /// alphabetically, upper and lower case together, by default.
+    pub fn sort_collation(mut self, collation: Collation) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_collation(collation);
         self
     }
 }

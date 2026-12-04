@@ -1,0 +1,139 @@
+//! The panel's security trail: the events of logins, logouts, password resets and denials, which the
+//! activity log records (P53), each with what it names and never a password.
+
+use app::admin::actions::{Publish, PublishInput};
+use app::admin::resources::PostResource;
+use app::models::{Post, Role, User};
+use halogen::events::{
+    AuthorizationDenied, Lockout, LoggedIn, LoggedOut, LoginFailed, PasswordReset, PasswordResetRequested,
+};
+use halogen::testing::prelude::*;
+use laravel::auth::ResetPasswordEmail;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::{event, mail};
+
+use crate::support::{draft, new_post, staff};
+
+#[laravel::test]
+async fn logins_and_logouts_are_security_events(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
+    let editor = staff(Role::Editor).await?;
+    let actor = json!(editor.id);
+    let log_in = |password: &str| {
+        app.post("/admin/login")
+            .json(json!({ "email": editor.email, "password": password }))
+            .with_ip([10, 0, 2, 1])
+    };
+
+    log_in("wrong").await.assert_unprocessable();
+    assert_security_event::<LoginFailed>(&events, |event| {
+        (event.panel.as_str(), event.login.as_str(), event.ip.as_str()) == ("/admin", &editor.email, "10.0.2.1")
+    });
+    let session = log_in("password").await;
+    session.assert_redirect_to("/admin");
+    assert_security_event::<LoggedIn>(&events, |event| event.actor == actor && event.ip == "10.0.2.1");
+
+    app.post("/admin/logout")
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect_to("/admin/login");
+    assert_security_event::<LoggedOut>(&events, |event| event.panel == "/admin" && event.actor == actor);
+
+    // The address's fifth failure, the first one's included, locks the next attempt out.
+    for _ in 0..4 {
+        log_in("wrong").await.assert_unprocessable();
+    }
+    log_in("password").await.assert_status(429);
+    assert_security_event::<Lockout>(&events, |event| event.login == editor.email && event.ip == "10.0.2.1");
+    events.assert_dispatched_times::<LoginFailed>(5);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reset_link_request_and_a_reset_are_security_events(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
+    let mail = mail::fake();
+    let ada = create!(User::factory() { email: "ada@example.test" }).await?;
+
+    app.post("/admin/forgot-password")
+        .json(json!({ "email": "ada@example.test" }))
+        .with_ip([10, 0, 3, 1])
+        .await
+        .assert_redirect();
+    app.post("/admin/forgot-password")
+        .json(json!({ "email": "nobody@example.test" }))
+        .with_ip([10, 0, 3, 2])
+        .await
+        .assert_redirect();
+    assert_security_event::<PasswordResetRequested>(&events, |event| {
+        event.login == "ada@example.test" && event.ip == "10.0.3.1"
+    });
+    assert_security_event::<PasswordResetRequested>(&events, |event| event.login == "nobody@example.test");
+
+    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+    app.post("/admin/reset-password")
+        .json(json!({
+            "email": "ada@example.test",
+            "token": token,
+            "password": "new-password",
+            "password_confirmation": "new-password",
+        }))
+        .with_ip([10, 0, 3, 1])
+        .await
+        .assert_redirect_to("/admin/login");
+    assert_security_event::<PasswordReset>(&events, |event| event.actor == json!(ada.id) && event.ip == "10.0.3.1");
+    let logged = format!("{:?}", events.dispatched::<PasswordReset>());
+    assert!(!logged.contains("new-password"), "{logged}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
+    let viewer = staff(Role::Viewer).await?;
+    let author = staff(Role::Author).await?;
+    let post = draft(&author, "The author's").await?;
+    let denied = |method: &'static str, path: String| {
+        let viewer = json!(viewer.id);
+        move |event: &AuthorizationDenied| {
+            (event.panel.as_str(), event.method.as_str(), event.path.as_str()) == ("/admin", method, path.as_str())
+                && event.actor == viewer
+        }
+    };
+
+    app.halogen()
+        .create::<PostResource>()
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+    assert_security_event::<AuthorizationDenied>(&events, denied("GET", "/admin/posts/create".into()));
+
+    // A denied save goes back to its form with the denial as a toast, and is still on the trail.
+    app.halogen()
+        .store::<PostResource>(new_post(&viewer, "Not mine to write"))
+        .acting_as(&viewer)
+        .from("/admin/posts/create")
+        .await
+        .assert_redirect_to("/admin/posts/create");
+    assert_security_event::<AuthorizationDenied>(&events, denied("POST", "/admin/posts".into()));
+    let edit = format!("/admin/posts/{}/edit", post.id);
+    app.halogen()
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Not mine to edit"))
+        .acting_as(&viewer)
+        .from(&edit)
+        .await
+        .assert_redirect_to(&edit);
+    assert_security_event::<AuthorizationDenied>(&events, denied("PATCH", format!("/admin/posts/{}", post.id)));
+    app.halogen()
+        .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+    assert_security_event::<AuthorizationDenied>(
+        &events,
+        denied("POST", format!("/admin/posts/{}/actions/publish", post.id)),
+    );
+    events.assert_dispatched_times::<AuthorizationDenied>(4);
+    Ok(())
+}

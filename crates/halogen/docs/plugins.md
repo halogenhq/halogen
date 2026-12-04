@@ -26,6 +26,10 @@ registerHalogenPage('Calendar', () => import('./halogen/calendar.js'));
 
 The page maps `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@halogenhq/react/registry` to the panel's own copies with an import map, so build your module with those left external: its components then share the panel's React, Inertia router and form state. The panel's strict Content Security Policy lets the module run through `'strict-dynamic'`, so it needs no source of its own. An application with a frontend build writes the module in TypeScript, typed by the `.gen.ts` files that `cargo test` exports; The Forge writes its module by hand as a plain ES module, so it runs without Node.
 
+`@halogenhq/react` also exports the panel's formatter, so a component shows a date or an amount as the panel's columns and entries do. `formatDate('dateTime', meetup.startsAt)` returns the moment's `text` in the viewer's language and time zone, its `machine` form for `<time dateTime>` and its `full` form for a tooltip; `formatNumber(fee, { currency: 'VND' })` returns the amount as money.
+
+The module is a file of your `public` directory, and the panel refuses to start when the file isn't there. The page loads it at its version, as `/build/halogen-extensions.js?id=…`: a hash of the module, of every file it imports by a relative path, such as `./halogen/calendar.js`, and of the files that those import in turn. The panel reads them once, or on each request while `APP_DEBUG` is on. The import map loads each imported file at its own content hash, and the versions of every module, with the hashes of Halogen's own bundle, make the panel's Inertia version. A deploy that changes the module, or only a file it imports, therefore reloads the pages that browsers have open, which never run a stale file. Build the module under a fixed name, since the panel names its URL; its chunks may carry hashes in their names, as Vite's do, or not.
+
 `laravel make:halogen-component MapPicker` writes a custom field in `src/admin/components/map_picker.rs`, its React component in `resources/js/halogen/components/map-picker.tsx`, and its registration in the asset module; `--column` and `--entry` make a column or an entry instead. `laravel make:halogen-page Calendar --react` writes a custom page.
 
 ## Custom fields, columns and entries
@@ -108,12 +112,13 @@ A custom page is a page of the panel that a component of your asset module rende
 # use app::*;
 use std::future::Future;
 
-use halogen::Icon;
 use halogen::custom::CustomPage;
+use halogen::{HasLabel, Icon};
 use laravel::auth::{Ability, Access};
 use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
 use serde::Serialize;
 
+use crate::admin::navigation::Desk;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, User};
 use crate::policies::AdminPolicy;
@@ -139,7 +144,7 @@ impl CustomPage for CalendarPage {
     const SLUG: &'static str = "calendar";
     const TITLE: &'static str = "Calendar";
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::Calendar);
-    const NAVIGATION_GROUP: Option<&'static str> = Some("Newsroom");
+    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Newsroom);
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(AdminPolicy::view_panel, Some(user), ())
@@ -166,7 +171,7 @@ impl CustomPage for CalendarPage {
 # fn main() {}
 ```
 
-A user whom `authorize` denies doesn't see the page's sidebar item, and opening the page is a `403` with the denial's message. The component receives `props` beside the page's `title`, and the layout shows the `TITLE` as the heading. A visit to the page swaps only the content, so the sidebar stays mounted, as between Halogen's own pages. A component name in Halogen's own `Halogen/` namespace fails the boot.
+The page joins the sidebar's group of The Forge's `Desk::Newsroom`, a [navigation group](panel.md#navigation) typed as an enum. A user whom `authorize` denies doesn't see the page's sidebar item, and opening the page is a `403` with the denial's message. The component receives `props` beside the page's `title`, and the layout shows the `TITLE` as the heading. A visit to the page swaps only the content, so the sidebar stays mounted, as between Halogen's own pages. A component name in Halogen's own `Halogen/` namespace fails the boot.
 
 ## Render hooks
 
@@ -191,8 +196,10 @@ A plugin implements `Plugin<User>`: its `ID`, unique among the panel's plugins, 
 # use app::*;
 use halogen::{AssetModule, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook};
 use laravel::config::Section;
+use laravel::embed::Embedded;
 use serde::Serialize;
 
+use crate::admin::navigation::Desk;
 use crate::admin::plugins::redirects::{CheckLinkPage, RedirectResource};
 use crate::models::{RedirectPolicy, User};
 
@@ -233,8 +240,9 @@ impl Plugin<User> for Redirects {
             .navigation_item(
                 NavigationItem::new("Search Console")
                     .url("https://search.google.com/search-console")
+                    .open_url_in_new_tab()
                     .icon(Icon::SearchCheck)
-                    .group("Administration")
+                    .group(Desk::Administration)
                     .visible(RedirectPolicy::create),
             )
             .render_hook::<RedirectsNotice>(
@@ -243,15 +251,18 @@ impl Plugin<User> for Redirects {
                     post_path: config.post_path.clone(),
                 },
             )
-            .asset_module(AssetModule::new("/build/redirects.js").components([RedirectsNotice::COMPONENT]))
+            .asset_module(AssetModule::embedded("redirects", BUNDLE, "redirects.js").components([RedirectsNotice::COMPONENT]))
     }
 }
+
+/// The plugin's built bundle, which the binary carries.
+const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/redirects/dist");
 # fn main() {}
 ```
 
 The host adds it with `Panel::new(..).plugin(Redirects)`. The panel registers its plugins as it registers itself, once the application's configuration is final, so each plugin receives its section. A section derives `laravel::config::Section`, and its fields read the environment, as `REDIRECTS_POST_PATH`. A plugin in the application's crate has its section discovered with the application's; a plugin crate discovers its own from its service provider's `config`, with `config.discover(env!("CARGO_CRATE_NAME"), env)`.
 
-`AssetModule::new(url).components([..]).pages([..])` lists what a plugin's module registers, which the boot checks against what the plugin renders. A plugin may also listen to the panel's [write events](resources.md#transactions-and-write-events), which carry every resource's writes: the Redirects plugin keeps a renamed post's old link inside the save's transaction.
+A plugin ships its module inside its code. `AssetModule::embedded("redirects", BUNDLE, "redirects.js")` takes the directory that `laravel::embed!` embeds, which the panel serves at `/vendor/redirects/` as a package's assets, so the host copies nothing into `public`. The module imports its chunks by relative paths, and the import map loads the module and each chunk at the embedded file's content hash, which joins the panel's Inertia version. `.components([..]).pages([..])` lists what the module registers, which the boot checks against what the plugin renders. A plugin may also listen to the panel's [write events](resources.md#transactions-and-write-events), which carry every resource's writes: the Redirects plugin keeps a renamed post's old link inside the save's transaction.
 
 ## What the boot checks
 
@@ -260,6 +271,7 @@ The panel's boot fails, naming the plugin, when:
 - the plugin was built for another `halogen::schema::VERSION`;
 - another plugin has its ID;
 - its config section isn't set;
+- an embedded asset module's namespace isn't a plain name of its own, such as `redirects`, or its bundle has no such file;
 - a slug of its resources or pages is another resource's or page's;
 - it renders a component, in a render hook, a custom field, column, entry or widget, or a custom page, that none of its asset modules lists;
 - anything it adds has a problem of its own, as a resource of the application would.

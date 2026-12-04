@@ -1,11 +1,13 @@
 //! A writer and an editor co-edit a post: a save that another save overtook writes nothing, and the
-//! edit page receives the post's current values to merge. `lock_version` counts the saves.
+//! edit page receives the post's current values to merge. `lock_version` counts the saves, and two
+//! saves at once end in one save and one conflict on every engine.
 
 use app::admin::resources::PostResource;
 use app::models::{Post, Tag, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::model::create;
+use laravel::task;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -226,5 +228,42 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
         .map(|tag| tag.name)
         .collect();
     assert_eq!(tags, ["React"], "the editor's tags stay");
+    Ok(())
+}
+
+#[laravel::test]
+async fn two_saves_side_by_side_end_in_one_save_and_one_conflict(app: Application) -> laravel::Result<()> {
+    let author = User::factory().author().create().await?;
+    let editor = User::factory().create().await?;
+    let post = create!(Post::factory() { user: &author, title: "Mine", excerpt: "Original" }).await?;
+    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let opened = version_on_edit(&app, &author, &post).await;
+
+    // Both saves start from the version they opened, at once. On every engine, SQLite included,
+    // whose transaction takes the write lock before the check, one waits for the other and then
+    // finds the post changed, never a server error.
+    let save = |user: &User, title: &str| {
+        app.halogen()
+            .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title).version(opened.clone()))
+            .acting_as(user)
+            .from(&edit)
+            .follow_redirects()
+            .into_future()
+    };
+    let (theirs, mine) = task::join!(save(&editor, "Theirs"), save(&author, "Mine, edited"));
+    let (saved, conflicted) = [theirs, mine]
+        .into_iter()
+        .fold((0, 0), |(saved, conflicted), response| {
+            let page = response.assert_halogen();
+            match page.page().flash.get("conflict") {
+                Some(_) => (saved, conflicted + 1),
+                None => {
+                    page.assert_notified(Status::Success, "Saved.");
+                    (saved + 1, conflicted)
+                }
+            }
+        });
+    assert_eq!((saved, conflicted), (1, 1));
+    assert_eq!(Post::find_or_fail(post.id).await?.lock_version, 1, "one save wrote");
     Ok(())
 }

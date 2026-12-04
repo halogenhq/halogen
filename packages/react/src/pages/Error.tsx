@@ -1,30 +1,68 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import { matches } from '@/components/nav-main';
 import { Button } from '@/components/ui/button';
-import { useTranslator, type MessageKey } from '@/lib/i18n';
+import { describeError } from '@/lib/errors';
+import { translator, useTranslator } from '@/lib/i18n';
+import { isMember } from '@/lib/member';
+import type { LayoutProps, SharedData } from '@/types';
 
-const titles: Record<number, MessageKey> = {
-    403: 'errors.forbidden',
-    404: 'errors.not_found',
-    419: 'errors.page_expired',
-    429: 'errors.too_many_requests',
-    500: 'errors.server_error',
-    503: 'errors.service_unavailable',
-};
+type Props = { error: { status: number; message: string } };
 
-export default function Error({ error }: { error: { status: number; message: string } }) {
-    const { panel } = usePage().props;
+/**
+ * The page of a visit that failed, such as to a record that doesn't exist or a page the policy denies. A member of the
+ * panel sees it inside the panel's layout, under breadcrumbs to the sidebar's item that the URL belongs to; anyone
+ * else on a page of its own, which offers a guest the login. A `403` shows the policy's message, which is written for
+ * the user.
+ */
+export default function Error({ error }: Props) {
+    const props = usePage<SharedData>().props;
     const t = useTranslator();
-    const title = t(titles[error.status] ?? 'errors.error');
+    const { title, description } = describeError(t, error.status);
+    const member = isMember(props);
+    const message = error.status === 403 && error.message ? error.message : description;
+    const actions = (
+        <div className="flex flex-wrap gap-2">
+            {window.history.length > 1 && (
+                <Button variant="outline" onClick={() => window.history.back()}>
+                    {t('errors.actions.back')}
+                </Button>
+            )}
+            {member ? (
+                <Button render={<Link href={props.panel.path} />}>{t('errors.actions.dashboard')}</Button>
+            ) : (
+                props.panel?.loginUrl && (
+                    <Button render={<a href={props.panel.loginUrl} />}>{t('errors.actions.login')}</Button>
+                )
+            )}
+        </div>
+    );
+
+    if (member) {
+        return (
+            <div className="flex flex-col items-start gap-4">
+                <p className="text-muted-foreground">{message}</p>
+                {actions}
+            </div>
+        );
+    }
 
     return (
-        <div className="flex min-h-svh flex-col items-center justify-center gap-2 p-6 text-center">
+        <main className="flex min-h-svh flex-col items-center justify-center gap-2 p-6 text-center">
             <Head title={title} />
             <p className="text-sm font-medium text-muted-foreground">{error.status}</p>
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p className="text-muted-foreground">{error.message}</p>
-            <Button variant="outline" className="mt-4" render={<Link href={panel?.path ?? '/'} />}>
-                {t('errors.actions.dashboard')}
-            </Button>
-        </div>
+            <p className="mb-4 text-muted-foreground">{message}</p>
+            {actions}
+        </main>
     );
 }
+
+/** A member's error page in the panel's layout, with the sidebar's item of the URL, such as Posts, before the error. */
+Error.layout = (props: Props & SharedData): LayoutProps => {
+    const { title } = describeError(translator(props), props.error.status);
+    const url = window.location.pathname + window.location.search;
+    const item = props.panel?.navigation
+        ?.flatMap((group) => group.items)
+        .find((candidate) => candidate.url !== url && matches(candidate.activePattern, url));
+    return { title, breadcrumbs: item ? [{ title: item.label, href: item.url }, { title }] : [{ title }] };
+};

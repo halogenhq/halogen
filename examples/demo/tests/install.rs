@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use app::models::User;
 use laravel::testing::prelude::*;
@@ -70,15 +70,15 @@ impl Skeleton {
         fs::read_to_string(self.0.join(file)).unwrap()
     }
 
-    /// An application for the skeleton, with only the providers it registers before Halogen is installed.
-    fn app(&self, with_halogen: bool) -> Application {
+    /// An application for the skeleton, with `HalogenServiceProvider` added as the README says. None
+    /// boots without it here: every application in this binary gets the demo's schedule, which runs
+    /// `halogen:prune`.
+    fn app(&self) -> Application {
         Application::configure()
             .for_testing(env!("CARGO_MANIFEST_DIR"))
             .with_env("APP_BASE_PATH", self.0.to_string_lossy())
             .with_providers(|providers| {
-                if with_halogen {
-                    providers.add(halogen::HalogenServiceProvider);
-                }
+                providers.add(halogen::HalogenServiceProvider);
             })
             .create()
     }
@@ -90,18 +90,11 @@ impl Drop for Skeleton {
     }
 }
 
-fn exists(base: &Path, file: &str) -> bool {
-    base.join(file).exists()
-}
-
 #[laravel::test]
 async fn a_new_application_installs_the_panel_through_its_commands() {
     let skeleton = Skeleton::new();
 
-    skeleton.app(false).command("halogen:install").await.assert_failed();
-    assert!(!exists(&skeleton.0, "src/admin/mod.rs"));
-
-    let app = skeleton.app(true);
+    let app = skeleton.app();
     app.command("halogen:install")
         .await
         .assert_successful()
@@ -198,6 +191,9 @@ async fn lets_in(env: &str, user: &User) -> bool {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("APP_ENV", env)
+        .with_providers(|providers| {
+            providers.add(halogen::HalogenServiceProvider);
+        })
         .create()
         .scope(async || AdminPolicy::view_panel(user))
         .await

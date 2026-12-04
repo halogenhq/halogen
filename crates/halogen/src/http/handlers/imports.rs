@@ -1,12 +1,18 @@
 use laravel::http::UploadedFile;
 use laravel::prelude::*;
+use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
-use crate::http::PanelUser;
+use crate::events::{ImportStarted, dispatch_security};
+use crate::export::owner;
+use crate::http::{PanelUser, throttle};
 use crate::import::{QueuedImport, csv};
 use crate::schema::Status;
 use crate::{Notification, Panel};
+
+/// Imports one user starts a minute, across the panel's resources.
+const START_LIMIT: Limit = Limit::per_minute(5);
 
 /// A CSV file to import, and which of its columns each of the import's reads.
 #[laravel::input]
@@ -24,10 +30,10 @@ pub struct StoreImport {
 /// of `file` and `mapping` (see [`crate::import`]). The file is read and checked during the request:
 /// one that isn't UTF-8 CSV, that has no rows, that has more than the import's `max_rows`, or that
 /// lacks a column that the import requires is a `422`, before any row is written. Its rows then wait
-/// on the default disk for the queue batch that writes them, and the list opens again with a toast.
+/// on the files disk for the queue batch that writes them, and the list opens again with a toast.
 ///
 /// The user must be allowed to list the records: each row is then authorized as the create or the
-/// update that it is.
+/// update that it is. Each user starts at most five imports a minute.
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -39,6 +45,7 @@ pub async fn store<U: PanelUser>(
     if !resource.can_view_any(&user).await? {
         return Err(laravel::abort(403));
     }
+    throttle(&panel, &format!("halogen.imports:{}", owner(&user)), START_LIMIT).await?;
     if panel.database_notifications.is_none() {
         return Err(laravel::Error::msg(
             "an import sends how it went in a database notification: add `database_notifications` to the panel",
@@ -81,8 +88,16 @@ pub async fn store<U: PanelUser>(
             laravel::Error::from(errors)
         })?;
     let count = rows.len();
-    let import = QueuedImport::store(&slug, &user, importer, headers, mapping, rows).await?;
+    let files_disk = panel.files_disk.as_deref();
+    let import = QueuedImport::store(&slug, &user, importer, files_disk, headers, mapping, rows).await?;
     resource.queue_import(&user, import).await?;
+    dispatch_security(ImportStarted {
+        panel: panel.path.to_owned(),
+        resource: slug,
+        actor: serde_json::to_value(user.auth_id())?,
+        rows: count as u64,
+    })
+    .await;
     Notification::new(panel.trans("imports.queued.title", &[]))
         .body(panel.trans_choice("imports.queued.body", count))
         .status(Status::Info)
@@ -110,11 +125,15 @@ pub mod failures {
         Params((slug, import)): Params<(String, String)>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
-        if !is_id(&import) || resource.importer().is_none() || !resource.can_view_any(&user).await? {
+        let Some(importer) = resource.importer() else {
+            return Err(laravel::abort(404));
+        };
+        if !is_id(&import) || !resource.can_view_any(&user).await? {
             return Err(laravel::abort(404));
         }
         let path = file_path(&owner(&user), resource.slug(), &failures_name(&import));
-        download(&path, format!("{slug}-failures.csv"))
+        let files_disk = importer.file_disk().or(panel.files_disk.as_deref());
+        download(files_disk, &path, format!("{slug}-failures.csv"))
             .await
             .map(|download| download.content_type(ExportFormat::Csv.content_type()).into_response())
     }

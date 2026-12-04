@@ -7,6 +7,7 @@
 - [Languages](#languages)
 - [Authentication pages](#authentication-pages)
 - [Requests and writes](#requests-and-writes)
+- [Errors and breadcrumbs](#errors-and-breadcrumbs)
 - [The dashboard](#the-dashboard)
 - [Widgets](#widgets)
 - [Schema pages](#schema-pages)
@@ -25,11 +26,15 @@ The Forge's panel, with three of its ten resources and without its Vietnamese me
 
 ```rust
 # use app::*;
-use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ThemeColor};
+use halogen::{Colors, HasLabel, Icon, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage, ThemeColor};
+use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
 
+use crate::admin::actions::ClearMyDrafts;
+use crate::admin::navigation::Desk;
+use crate::admin::resources::PostResource;
 use crate::admin::{dashboard, pages, plugins, profile, resources};
-use crate::models::{DatabaseNotification, User};
+use crate::models::{DatabaseNotification, PostPolicy, User};
 use crate::policies::AdminPolicy;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
@@ -39,7 +44,11 @@ pub fn panel() -> Panel<User> {
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
+        .brand_logo_collapsed("/logo-mark.svg")
         .favicon("/favicon.ico")
+        .touch_icon("/apple-touch-icon.png")
+        .manifest()
+        .theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))
         .colors(
             Colors::new()
                 .primary(ThemeColor::new("oklch(0.488 0.243 264.376)").dark("oklch(0.707 0.165 254.624)"))
@@ -50,25 +59,41 @@ pub fn panel() -> Panel<User> {
         .email_verification()
         .database_transactions()
         .navigation_groups([
-            NavigationGroup::new("Newsroom").icon(Icon::Newspaper),
-            NavigationGroup::new("Events").icon(Icon::CalendarDays),
-            NavigationGroup::new("Audience").icon(Icon::Mail).collapsible(),
-            NavigationGroup::new("Administration").icon(Icon::Settings).collapsible(),
+            NavigationGroup::new(Desk::Newsroom).icon(Icon::Newspaper),
+            NavigationGroup::new(Desk::Events).icon(Icon::CalendarDays),
+            NavigationGroup::new(Desk::Audience).icon(Icon::Mail).collapsible(),
+            NavigationGroup::new(Desk::Administration).icon(Icon::Settings).collapsed(),
         ])
+        .navigation_item(
+            NavigationItem::new("New post")
+                .url_using(|_| PostResource::url(ResourcePage::Create))
+                .icon(Icon::FilePlus)
+                .group(Desk::Newsroom)
+                .sort(1)
+                .visible(PostPolicy::create),
+        )
         .navigation_item(
             NavigationItem::new("Analytics")
                 .url("https://analytics.theforge.example")
+                .open_url_in_new_tab()
                 .icon(Icon::ChartLine)
-                .group("Administration")
+                .group(Desk::Administration)
                 .visible(AdminPolicy::view_analytics),
         )
         .user_menu_items([MenuItem::new("Style guide")
             .url("https://theforge.example/style-guide")
+            .open_url_in_new_tab()
             .icon(Icon::BookOpen)
             .visible(AdminPolicy::view_style_guide)])
+        .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
         .user_avatar(User::avatar_url)
         .unsaved_changes_alerts()
+        .error_notification(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Too large to save",
+            "Images must be under 16 MB: export a smaller one and try again.",
+        )
         .database_notifications::<DatabaseNotification>()
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
@@ -96,17 +121,25 @@ The sections below take its options in turn, and [the reference](#reference) lis
 
 ## Branding and theme
 
-`brand_name` names the panel in the sidebar and the page titles, "Admin" by default. `brand_logo` shows a logo in its place, on the login page too, `dark_mode_brand_logo` another one in dark mode, and `brand_logo_height` sets their height, `1.5rem` by default; the brand name stays the logo's text alternative. `favicon` sets the icon of the panel's browser tabs.
+`brand_name` names the panel in the sidebar and the page titles, "Admin" by default. `brand_logo` shows a logo in its place, on the login page too, `dark_mode_brand_logo` another one in dark mode, and `brand_logo_height` sets their height, `1.5rem` by default; the brand name stays the logo's text alternative. `brand_logo_collapsed` shows a smaller mark in the [collapsed sidebar](#navigation). `favicon` sets the icon of the panel's browser tabs.
+
+`touch_icon("/apple-touch-icon.png")` gives phones the panel's icon for their home screens, and `theme_color(ThemeColor::new("#ffffff").dark("#0a0a0a"))` colors the browser's chrome around the page in the theme that the page shows. `manifest()` serves a web app manifest at `{panel}/manifest.webmanifest`, made of the brand name, the touch icon and the theme color, so that the panel installs as an app of its own.
 
 `colors` replaces the primary color and the color of text on it, in light and dark mode; `ThemeColor::new` alone gives one color for both. A color that holds `;`, `{`, `}`, `<` or `>`, which would break out of its CSS declaration, fails the boot. `theme_stylesheet("/css/admin.css")` adds a stylesheet after Halogen's, which can override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or `--sidebar`, and the `colors` apply after it.
 
-The user menu switches between the light, dark and system themes. The choice lives in an `appearance` cookie, which the panel reads to render each page in its theme from the first paint, with no script in `<head>`.
+The user menu switches between the light, dark and system themes. The choice lives in an `appearance` cookie, which the panel reads to render each page in its theme from the first paint, with no script in `<head>`. The system theme follows the browser's client hint; in a browser that sends none, it follows the color scheme that the bundle found on an earlier page, so only a first visit may paint light before it turns dark.
+
+`default_theme_mode(ThemeMode::Dark)` sets the theme of a user who hasn't chosen one, the system's unless set. `without_theme_switcher()` leaves the choice out of the user menu, so every page has the default theme, and `without_dark_mode()` and `force_dark_mode()` show every page light or dark, without the choice.
 
 ## Navigation
 
-The sidebar lists the dashboard, then each resource and page in the order the panel adds them, inside the groups that their `navigation_group` names. `navigation_groups` orders the groups and gives them icons, and `collapsible()` lets users fold one; a group that it leaves out follows, without either. Within a group, the items with a `navigation_sort` come first, lowest first. `navigation = false` leaves a resource or page out of the sidebar, and its pages stay reachable.
+The sidebar lists the dashboard, then each resource and page in the order the panel adds them, inside the groups that their `navigation_group` names. A group is a value of a type of your own, usually an enum that derives `halogen::HasLabel`, as The Forge's desks, `Desk::Newsroom` to `Desk::Administration`, so a misspelt group doesn't compile. `navigation_groups` orders the groups and gives them icons; `collapsible()` lets users fold one and `collapsed()` starts it folded, and the browser keeps which groups each user folded. A group with an icon shows it beside its heading, in place of its items' icons, and a group that `navigation_groups` leaves out follows the others, without an icon. Within a group, the items with a `navigation_sort` come first, lowest first. `navigation = false` leaves a resource or page out of the sidebar, and its pages stay reachable.
 
-`navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort`, and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `user_menu_items` adds links to the user menu, above its theme choice and logout, each with its own `visible`. An item without a `url` fails the boot. `user_name` names the logged-in user in the user menu, in place of the model's `name`, and `user_avatar` gives the URL of their image, in place of their initials. A resource's [navigation badge](resources.md#labels-urls-and-navigation) loads after the page.
+`navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort`, `open_url_in_new_tab()` and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `url_using(|user| ..)` gives its URL per user, or from a typed target, as The Forge's "New post" item links to `PostResource::url(ResourcePage::Create)`; an item without a URL fails the boot. `badge(|user| async ..)` gives it a badge. A resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema page's `navigation_badge` and an item's `badge` load after the page, and `Badge::tooltip` says what one counts.
+
+The sidebar is a navigation landmark whose links mark the current page. Its toggle in the header, or `Ctrl`/`⌘`+`B`, collapses it to a strip of icons, where each group with an icon becomes one menu of its items, a badge becomes a dot and `brand_logo_collapsed` replaces the logo; it stays collapsed on the user's next visits. `sidebar(Sidebar::new().fully_collapsible())` collapses it out of the page instead, `without_collapsing()` keeps it open, and `width(..)` and `collapsed_width(..)` set its widths. On a narrow screen, it opens over the page with a close button.
+
+The user menu sits at the foot of the sidebar. `user_menu_items` adds a group of items to it, above its theme choice and logout, each call a group of its own. An item is a link, with an `icon`, a `color`, `open_url_in_new_tab()` and its own `visible`, or `MenuItem::action::<ClearMyDrafts>()`, a typed `UserMenuAction` that runs for the user at `{panel}/user-menu/actions/{name}`, after its confirmation or modal when it has one, as The Forge's writers clear their drafts (see [User menu actions](actions.md#user-menu-actions)). The profile's item takes its page's navigation label, and the theme choice and logout take their words from the [translations](#languages). `user_name` names the logged-in user in the menu, in place of the model's `name`, and `user_avatar` gives the URL of their image, in place of their initials. `user_menu_position(UserMenuPosition::Topbar)` moves the menu to the bar above the page, and `without_user_menu()` leaves it out.
 
 ## Languages
 
@@ -118,7 +151,9 @@ The labels that you set, such as a field's `label` or a resource's `model_label`
 
 ## Authentication pages
 
-The panel has its own login page at `{panel}/login`. It logs a user in when the access rule lets them in, and otherwise answers as for a wrong password, so it doesn't tell who has an account; failed attempts are throttled. `without_login()` sends guests to the application's own login page instead, the handler marked `#[laravel::auth::page(login)]`.
+The panel has its own login page at `{panel}/login`. It logs a user in when the access rule lets them in, and otherwise answers as for a wrong password, so it doesn't tell who has an account. Failed attempts are throttled per login and per IP address (see [Security](security.md#panel-access)). `without_login()` sends guests to the application's own login page instead, the handler marked `#[laravel::auth::page(login)]`.
+
+- `login_rate_limit(Limit::per_minute(10))` throttles the failed logins from one IP address, whatever login they try, to that limit rather than five a minute.
 
 - `password_reset()` adds a "Forgot password?" link to the login page. `{panel}/forgot-password` emails a link to `{panel}/reset-password/{token}` with laravel-rust's `ResetPasswordEmail`, which the queue sends, so a worker must run. Every request gets the same answer. A link works once, for 60 minutes, and a reset logs the user out of their other sessions.
 - `email_verification()` keeps users who haven't verified their email address on `{panel}/verify-email`, which offers to send them a new link, until they have. The user model derives `MustVerifyEmail`, and the link opens the application's page marked `#[laravel::auth::page(verify_email)]`, which brings the user back to the panel.
@@ -131,7 +166,17 @@ The panel has its own login page at `{panel}/login`. It logs a user in when the 
 - `middleware(..)` adds middleware to every panel route, the login page included, after Halogen's own, so it can read the request's CSP nonce. `auth_middleware(..)` adds middleware to the routes of logged-in users only: The Forge never lets the browser store a logged-in user's pages.
 - `content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))` adds sources to the panel's strict Content Security Policy (see [Security](security.md#content-security-policy)).
 - `without_history_encryption()` keeps the pages unencrypted in the browser's history, for a panel served over plain HTTP (see [Security](security.md#history-encryption)).
+- `max_pending_upload_bytes(64 * 1024 * 1024)` caps the bytes of the uploads that one user's saves haven't taken yet (see [Security](security.md#file-uploads-and-rich-editor-attachments)).
+- `files_disk("local")` keeps the panel's own files, the uploads that wait for a save and the exports' and imports' files, on a private disk other than the default one, and `allow_public_files_disk()` lets that disk be public (see [Security](security.md#exports-and-imports)).
 - `path("/backoffice")` mounts the panel somewhere other than `/admin`.
+
+## Errors and breadcrumbs
+
+A page that fails, such as a record that doesn't exist (`404`) or an edit page that the policy denies (`403`), renders inside the panel's layout for the users whom the panel lets in: with the sidebar, breadcrumbs to the sidebar item that the URL belongs to, a message for the status, the policy's own for a `403`, and links back and to the dashboard. Anyone else gets an error page of its own, which offers a guest the login.
+
+A failed save stays on its form with a toast rather than an error page. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog: a method that the route doesn't take (`405`), a body over the limit (`413`) or a timeout (`503`). `error_notification(StatusCode::PAYLOAD_TOO_LARGE, "Too large to save", "..")` words the toast of a status, as The Forge tells its writers how large an image may be; an error with a message of its own, such as a policy's denial, keeps its message. `without_error_notifications()` turns the toasts off: a failed save then renders the error page, an expired page the framework's `419`, and a refused request Inertia's dialog.
+
+Each page shows breadcrumbs above its heading, as a list whose last crumb is the current page. An edit page's record crumb leads to the record's View page when the user may view it, and a lone crumb that only repeats the heading is left out. `without_breadcrumbs()` leaves them all out.
 
 ## The dashboard
 
@@ -284,6 +329,7 @@ use halogen::form::{Form, Section, TextInput, Textarea, Toggle};
 use halogen::{ActionResult, Icon, Input};
 use serde::{Deserialize, Serialize};
 
+use crate::admin::navigation::Desk;
 use crate::models::{Setting, User};
 use crate::policies::AdminPolicy;
 
@@ -300,7 +346,7 @@ pub struct Settings {
 #[halogen::page(
     policy = AdminPolicy::view_settings,
     navigation_icon = Icon::Settings,
-    navigation_group = "Administration"
+    navigation_group = Desk::Administration
 )]
 impl SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
@@ -354,6 +400,7 @@ The page is at `{panel}/{slug}`, `settings` here, with a sidebar item for the us
 - `mount(user)`, optional and possibly `async`, gives the data the form starts from; without it, the form starts from the fields' defaults.
 - `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules validated, with the values of the fields that the user may not change taken from `mount`. It returns an `ActionResult`: the toast, "Saved." unless set, and the page it leads to, the page itself unless set. Without `submit`, the page shows its form read-only.
 - `header_actions` lists its [page actions](actions.md#page-actions).
+- `navigation_badge(user)`, optional and possibly `async`, returns the badge of its sidebar item.
 
 The macro takes `policy` (required), `user`, `slug` and `title`, derived from the type's name without `Page`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort` and `navigation = false`. `laravel make:halogen-page Settings` writes one.
 
@@ -367,11 +414,12 @@ A page that a form can't express, such as The Forge's calendar of the month's po
 # use app::*;
 use halogen::{Icon, Notification, NotificationAction, ResourcePage, Status};
 
+use crate::admin::resources::PostResource;
 use crate::models::{Post, User};
 
 /// Tells `author` that an editor published their post.
 pub async fn tell_author(author: &User, post: &Post) -> laravel::Result<()> {
-    let url = ResourcePage::Edit(&post.id).url::<User>("posts")?;
+    let url = PostResource::url(ResourcePage::Edit(&post.id))?;
     Notification::new("Published")
         .body(post.title.clone())
         .status(Status::Success)
@@ -391,12 +439,13 @@ A notification sent inside a write's transaction is stored only when the write c
 |---|---|
 | `Panel::new(AdminPolicy::view_panel)` | Lets in the users whom the policy method allows. |
 | `path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
-| `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `favicon` | [Branding](#branding-and-theme). |
-| `colors`, `theme_stylesheet` | The [theme](#branding-and-theme). |
-| `navigation_groups`, `navigation_item`, `user_menu_items`, `user_name`, `user_avatar` | [Navigation](#navigation). |
+| `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon`, `touch_icon`, `theme_color`, `manifest` | [Branding](#branding-and-theme). |
+| `colors`, `theme_stylesheet`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme). |
+| `navigation_groups`, `navigation_item`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |
-| `without_login`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
-| `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption` | [Requests and writes](#requests-and-writes). |
+| `without_login`, `login_rate_limit`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
+| `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
+| `error_notification`, `without_error_notifications`, `without_breadcrumbs` | [Errors and breadcrumbs](#errors-and-breadcrumbs). |
 | `dashboard` | The [dashboard](#the-dashboard). |
 | `resource` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |

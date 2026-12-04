@@ -412,11 +412,16 @@ export function DataTable({
 
     const narrowed = !!query.search || Object.keys(filters).length > 0;
     const visibleColumns = table.getVisibleLeafColumns().length;
-    // The export holds every record that the list's search, filters, tab and sort select, rather than its page.
-    const exportUrl =
-        resource.table.exportable && !embedded
-            ? `${base}/export?${queryString(listParams({ page: undefined, per_page: undefined }))}`
-            : undefined;
+    const exportable = resource.table.exportable && !embedded;
+    // A write, so that no cross-site page can start one. The export holds every record that the list's search, filters,
+    // tab and sort select, rather than its page. The server sends the browser to a one-time link that downloads the file
+    // and leaves the list as it is, or back to the list with a toast when the export is queued or refused.
+    const startExport = () =>
+        router.post(
+            `${base}/exports`,
+            { query: queryString(listParams({ page: undefined, per_page: undefined })) },
+            { preserveScroll: true, preserveState: true },
+        );
     const importer = embedded ? undefined : (resource.table.importer ?? undefined);
     const [importing, setImporting] = useState(false);
 
@@ -460,14 +465,12 @@ export function DataTable({
                         {t('table.import')}
                     </Button>
                 )}
-                {exportUrl && (
-                    // A plain link: the browser saves the file and stays on the list, or follows the redirect
-                    // back to it with a toast when the export is queued or refused.
+                {exportable && (
                     <Button
                         variant="outline"
                         className={cn(!importer && 'ml-auto')}
-                        nativeButton={false}
-                        render={<a href={exportUrl} />}
+                        disabled={writing}
+                        onClick={startExport}
                     >
                         <DownloadIcon />
                         {t('table.export')}
@@ -485,7 +488,7 @@ export function DataTable({
                 )}
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        render={<Button variant="outline" className={cn(!exportUrl && !importer && 'ml-auto')} />}
+                        render={<Button variant="outline" className={cn(!exportable && !importer && 'ml-auto')} />}
                     >
                         <Columns3Icon />
                         {t('table.columns')}

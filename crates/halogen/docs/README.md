@@ -8,14 +8,14 @@ These pages ship inside the `halogen` crate, so the copy in your Cargo registry 
 
 - [Installation](installation.md): add Halogen to an application, install the panel and its access policy, and create a first resource.
 - [Resources](resources.md): the `#[halogen::resource]` macro, policies, query scopes, hooks, View pages, relation managers, imports and exports.
-- [Panel configuration](panel.md): branding, navigation, languages, the auth pages, the dashboard and its widgets, schema pages and database notifications.
+- [Panel configuration](panel.md): branding and theme, navigation, languages, the auth pages, error pages and breadcrumbs, the dashboard and its widgets, schema pages and database notifications.
 
 ## Building blocks
 
 - [Fields](fields.md): the form fields, their validation, layouts and conditions.
 - [Columns](columns.md): the table's columns, search, sorting, pagination and tabs.
 - [Filters](filters.md): the table's filters.
-- [Actions](actions.md): record, bulk, page and URL actions, and the built-in ones.
+- [Actions](actions.md): record, bulk, page, user menu and URL actions, and the built-in ones.
 - [Entries](entries.md): the read-only entries of View pages and forms.
 - [Plugins](plugins.md): plugins, asset modules, custom components and pages, and render hooks.
 

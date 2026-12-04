@@ -27,6 +27,10 @@ darkModeBrandLogo?: string | null,
  */
 brandLogoHeight?: string | null,
 /**
+ * The logo that the sidebar shows collapsed to its icons, such as a square mark.
+ */
+brandLogoCollapsed?: string | null,
+/**
  * The user attribute that the login form asks for, such as `email`.
  */
 loginField: string,
@@ -39,9 +43,21 @@ locale: string,
  */
 navigation: Array<NavigationGroup>,
 /**
- * The links of the user menu that the current user may see.
+ * How the sidebar collapses, and whether it is collapsed.
  */
-userMenuItems?: Array<MenuItem>,
+sidebar: Sidebar,
+/**
+ * The user menu of a logged-in member, or none when the panel has none.
+ */
+userMenu?: UserMenu | null,
+/**
+ * The theme of a user who hasn't chosen one, the system's unless set.
+ */
+defaultThemeMode?: ThemeMode,
+/**
+ * Whether the user menu leaves out the theme choice, so that every page has the default theme.
+ */
+withoutThemeSwitcher?: boolean,
 /**
  * Whether leaving a form with unsaved changes asks first.
  */
@@ -65,7 +81,25 @@ renderHooks?: Array<RenderHookComponent>,
  * `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
  * scroll prop `databaseNotifications`.
  */
-databaseNotifications?: DatabaseNotifications | null, };
+databaseNotifications?: DatabaseNotifications | null,
+/**
+ * Where a guest logs in, which the error page links to. Only a guest receives it.
+ */
+loginUrl?: string | null,
+/**
+ * Whether the pages leave out their breadcrumbs.
+ */
+withoutBreadcrumbs?: boolean,
+/**
+ * The panel's own wording of the toast of a request that failed outside a page, by status, such
+ * as a save that the server refused with a `413` before the panel saw it. The renderer words the
+ * statuses this leaves out.
+ */
+errorNotifications?: { [key in number]: ErrorNotification },
+/**
+ * Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.
+ */
+withoutErrorNotifications?: boolean, };
 
 /**
  * How the panel shows the users' notifications.
@@ -75,6 +109,19 @@ export type DatabaseNotifications = {
  * How often the bell reloads the unread count, in milliseconds, or never without one.
  */
 pollingInterval?: number | null, };
+
+/**
+ * The wording of the toast of a failed request.
+ */
+export type ErrorNotification = {
+/**
+ * The toast's heading.
+ */
+title: string,
+/**
+ * The text under the heading.
+ */
+body?: string | null, };
 
 /**
  * A group of the panel's sidebar. The items without a group form one group without a label.
@@ -92,6 +139,10 @@ icon?: Icon | null,
  * Whether the user can collapse the group.
  */
 collapsible?: boolean,
+/**
+ * Whether the group starts collapsed, until the user opens it.
+ */
+collapsed?: boolean,
 /**
  * The links in the group, in order.
  */
@@ -123,6 +174,10 @@ activePattern: string,
  */
 sort?: number | null,
 /**
+ * Whether the link opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean,
+/**
  * Refreshes the badge as records change.
  */
 live?: Live | null, };
@@ -139,24 +194,91 @@ label: string,
 /**
  * The badge's color, `primary` when it has none.
  */
-color?: Color | null, };
+color?: Color | null,
+/**
+ * What the badge counts, which a tooltip shows and assistive technology reads with the item.
+ */
+tooltip?: string | null, };
 
 /**
- * A link of the user menu, such as to the user's profile.
+ * The panel's sidebar: how it collapses, its widths, and whether it is collapsed for this user.
+ */
+export type Sidebar = {
+/**
+ * How it collapses, to its icons unless set.
+ */
+collapsible?: SidebarCollapsible,
+/**
+ * Its width, a CSS length such as `18rem`, or the renderer's.
+ */
+width?: string | null,
+/**
+ * Its width collapsed to its icons, a CSS length, or the renderer's.
+ */
+collapsedWidth?: string | null,
+/**
+ * Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
+ */
+isCollapsed?: boolean, };
+
+/**
+ * How the sidebar collapses on a wide screen. On a narrow one, it opens over the page.
+ */
+export type SidebarCollapsible = "icon" | "offcanvas" | "none";
+
+/**
+ * The user menu of the logged-in user: where it shows, and its items in groups, which its theme
+ * choice and logout follow.
+ */
+export type UserMenu = {
+/**
+ * Where the menu shows, at the sidebar's foot unless set.
+ */
+position?: UserMenuPosition,
+/**
+ * The items that the user may see, in groups that dividers part.
+ */
+groups?: Array<Array<MenuItem>>, };
+
+/**
+ * Where the user menu shows.
+ */
+export type UserMenuPosition = "sidebar" | "topbar";
+
+/**
+ * An item of the user menu: a link, such as to the user's profile, or an action that runs for the
+ * user, such as clearing their drafts, which posts to `{panel}/user-menu/actions/{name}`.
  */
 export type MenuItem = {
 /**
- * The link's text.
+ * The item's text.
  */
 label: string,
 /**
- * Where the link leads.
+ * Where the link leads, for a link.
  */
-url: string,
+url?: string | null,
 /**
- * The icon before the link's text.
+ * Whether the link opens in a new tab.
  */
-icon?: Icon | null, };
+shouldOpenUrlInNewTab?: boolean,
+/**
+ * The action that the item runs, for an action, with its modal.
+ */
+action?: Action | null,
+/**
+ * The icon before the item's text.
+ */
+icon?: Icon | null,
+/**
+ * The item's color, such as `danger` for one that deletes.
+ */
+color?: Color | null, };
+
+/**
+ * The theme of the panel's pages, which the user menu's theme choice picks among.
+ */
+export type ThemeMode = "light" | "dark" | "system";
 
 /**
  * A place in the panel's layout where a component of an asset module renders, as Filament's

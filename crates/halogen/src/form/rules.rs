@@ -661,7 +661,8 @@ impl<M: 'static> Form<M> {
     /// an import sets, and its update writes nothing else, so that the record keeps what the file
     /// lacks.
     /// Fails with a `422` on the fields whose conditions never settle, and before anything, with a
-    /// `413` when a repeater's input holds more items than it processes.
+    /// `413` when a repeater's input holds more items than it processes, or a `422` when another list
+    /// input holds more values than its field processes.
     pub(crate) fn resolve(
         &self,
         operation: Operation,
@@ -671,6 +672,7 @@ impl<M: 'static> Form<M> {
         imported: &[&str],
     ) -> laravel::Result<(FieldStates, Map<String, Value>)> {
         self.check_items_for_processing(&input)?;
+        self.check_lists_for_processing(&input)?;
         let fields: Vec<&Field> = self.fields().filter(|field| !field.is_hidden_on(operation)).collect();
         let mut values = input.clone();
         for field in &fields {

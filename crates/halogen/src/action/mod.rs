@@ -80,6 +80,7 @@ mod page;
 mod relationships;
 pub(crate) mod trigger;
 mod url;
+mod user_menu;
 
 use std::any::TypeId;
 use std::collections::BTreeMap;
@@ -103,6 +104,8 @@ pub(crate) use self::relationships::unrelated_selects;
 pub use self::url::UrlAction;
 pub(crate) use self::url::kebab_case;
 use self::url::{UrlFn, safe_url};
+pub(crate) use self::user_menu::MenuAction;
+pub use self::user_menu::UserMenuAction;
 use crate::form::{Form, Operation};
 use crate::http::PanelUser;
 pub use crate::relation_manager::{AssociateAction, AttachAction, CreateAction, DetachAction, DissociateAction};

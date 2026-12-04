@@ -1,9 +1,14 @@
 import './css/app.css';
+import { CSPProvider } from '@base-ui/react/csp-provider';
 import { Tooltip } from '@base-ui/react/tooltip';
 import type { Page } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createElement, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { initializeAppearance } from '@/hooks/use-appearance';
+import { cspNonce } from '@/lib/csp';
+import { refusalToast } from '@/lib/errors';
+import { translator } from '@/lib/i18n';
+import { isMember } from '@/lib/member';
 import { loadAssetModules, registeredPage, type CustomPage, type CustomPageProps } from '@/lib/registry';
 import { hasToasts, subscribeToToasts, toast } from '@/lib/toast';
 import type { LayoutProps, SharedData } from '@/types';
@@ -23,9 +28,12 @@ const layouts = {
 };
 const loadedLayouts: Partial<Record<keyof typeof layouts, ComponentType<LayoutProps & { children: ReactNode }>>> = {};
 
-/** The persistent layout of a page: it stays mounted across visits between pages that share it. */
-function layoutOf(name: string): keyof typeof layouts | null {
-    if (name === 'Halogen/Error') return null;
+/**
+ * The persistent layout of a page: it stays mounted across visits between pages that share it. A member's error page
+ * renders in the panel's layout, and anyone else's on its own.
+ */
+function layoutOf(name: string, page?: Page<SharedData>): keyof typeof layouts | null {
+    if (name === 'Halogen/Error') return page && isMember(page.props) ? 'app' : null;
     return name.startsWith('Halogen/Auth/') ? 'auth' : 'app';
 }
 
@@ -51,8 +59,12 @@ async function hostPage(name: string): Promise<ComponentType> {
     return wrapper as ComponentType;
 }
 
+/** The shared props of the page shown, which a failed visit's toast is worded in. */
+let current: Partial<SharedData> = {};
+
 /** Keeps `<html lang dir>`, which the server writes on the first page, on the locale of the page a visit shows. */
 function followLocale({ detail: { page } }: { detail: { page: Page<SharedData> } }) {
+    current = page.props;
     const { panel, translations } = page.props;
     document.documentElement.lang = panel?.locale ?? 'en';
     document.documentElement.dir = translations?.['layout.direction'] ?? 'ltr';
@@ -65,8 +77,12 @@ router.on('flash', ({ detail: { flash } }) => void (flash.toast && toast(flash.t
 // rather than the error page that the response renders.
 router.on('httpException', ({ detail: { response } }) => {
     const flash = typeof response.data === 'object' ? (response.data as Partial<Page>).flash : undefined;
-    if (response.status !== 429 || !flash?.toast) return;
-    void toast(flash.toast);
+    const notification =
+        response.status === 429 && flash?.toast
+            ? flash.toast
+            : refusalToast(current.panel, translator(current), response.status);
+    if (!notification) return;
+    void toast(notification);
     return false;
 });
 
@@ -84,7 +100,7 @@ function Toasts() {
 
 void createInertiaApp({
     resolve: async (name, page) => {
-        const layout = layoutOf(name);
+        const layout = layoutOf(name, page);
         // The host's components and pages render in the panel's layout, whose pages wait for its asset modules, and in
         // the login pages' only through the render hooks that guests get.
         const hasModules = layout === 'app' || (layout === 'auth' && !!page?.props.panel?.renderHooks?.length);
@@ -99,20 +115,25 @@ void createInertiaApp({
         ]);
         return component;
     },
-    layout: (name) => {
-        const layout = layoutOf(name);
+    layout: (name, page) => {
+        const layout = layoutOf(name, page as Page<SharedData>);
         return layout ? loadedLayouts[layout] : null;
     },
     title: (title) => title,
     strictMode: true,
     progress: { color: 'var(--primary)' },
+    // The progress bar's and the error dialog's `<style>` elements, which the strict `style-src-elem` refuses without it.
+    nonce: cspNonce,
     withApp(app) {
         return (
-            // The primitive, not `ui/tooltip`'s provider, which would pull `cn` into the shell chunk.
-            <Tooltip.Provider delay={0}>
-                {app}
-                <Toasts />
-            </Tooltip.Provider>
+            // Base UI's own `<style>` elements, such as the one that hides a dialog's scroll bar, carry the nonce.
+            <CSPProvider nonce={cspNonce}>
+                {/* The primitive, not `ui/tooltip`'s provider, which would pull `cn` into the shell chunk. */}
+                <Tooltip.Provider delay={0}>
+                    {app}
+                    <Toasts />
+                </Tooltip.Provider>
+            </CSPProvider>
         );
     },
 });

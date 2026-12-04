@@ -17,7 +17,7 @@ Halogen is "Filament, but type-safe and a real SPA", for applications written in
 
 | | laravel-rust-admin 0.1.1 | Halogen |
 |---|---|---|
-| Laravel for Rust | `laravel-rust` 0.1 ([Cargo.toml:63-66][lra-cargo]), "only run on SQLite so far" ([README:56][lra-readme]) | 0.2.0 or later, below 0.3, tested on PostgreSQL ([Version support](version-support.md)) |
+| Laravel for Rust | `laravel-rust` 0.1 ([Cargo.toml:63-66][lra-cargo]), "only run on SQLite so far" ([README:56][lra-readme]) | 0.2.0 or later, below 0.3, tested on PostgreSQL, MySQL, MariaDB and SQLite ([Installation](installation.md#requirements)) |
 | Framework API | Calls `laravel::model::__query` and `__delete`, which Laravel for Rust exports but doesn't document ([src/model.rs][lra-model], [README:290][lra-readme]) | Documented API only; the macros generate typed code in your crate ([Resources](resources.md)) |
 | Columns and fields | Named by strings, as `Column::text("number")` and `Field::select("status")` ([README:187, 213][lra-readme]) | Typed columns, as `TextColumn::new(Post::title)`: a wrong column or type fails to compile ([Fields](fields.md)) |
 | What a save may write | The `#[laravel::input]` structs that a resource names ([README:117][lra-readme]) | The form's fields, validated and written through the model's setters ([Fields](fields.md#validation)) |
@@ -40,7 +40,7 @@ Filament 6 is an unreleased hardening release of Filament on Livewire 4: its `6.
 | Rendering | "Built on Livewire, Alpine.js, and Tailwind CSS", as a server-driven UI ([introduction:14][f6-intro]). `spa()` makes the server-rendered panel feel like a single-page application through Livewire's `wire:navigate` ([panel configuration:181][f6-panel]) | One Inertia app: every page, resource CRUD included, is a React page of the bundle, which the schema in its props drives |
 | Columns and fields | Named by strings, as `TextInput::make('name')` ([resources:147][f6-resources]) | Typed columns, so a field on a column that doesn't exist, or of a type it can't edit, fails to compile ([Fields](fields.md)) |
 | Client-side conditions | `visibleJs` and `hiddenJs` take JavaScript that the browser evaluates with `eval()` ([CanBeHidden.php:209-223][f6-hidden]) | Typed conditions, as `field(Post::published).is_true()`, which the browser interprets and the server evaluates again ([Fields](fields.md#conditions)) |
-| Content Security Policy | `script-src` still needs `'unsafe-eval'` for Alpine.js and Livewire, and Filament has no strict `style-src` ([security:516][f6-security]) | A nonce-based `script-src` without `'unsafe-eval'` or `'unsafe-inline'`, on every response; `style-src` keeps `'unsafe-inline'` ([Security](security.md#content-security-policy)) |
+| Content Security Policy | `script-src` still needs `'unsafe-eval'` for Alpine.js and Livewire, and Filament has no strict `style-src` ([security:516][f6-security]) | A nonce-based `script-src` without `'unsafe-eval'` or `'unsafe-inline'`, on every response, a nonce-based `style-src-elem`, with `'unsafe-inline'` on `style` attributes alone, and violation reports to the panel ([Security](security.md#content-security-policy)) |
 | A missing policy method | Allows the operation, unless strict authorization mode is on ([resources:666][f6-resources]) | A compile error that names it ([Resources](resources.md#authorization)) |
 | Bulk delete | Checks `deleteAny()` once, unless `authorizeIndividualRecords()` ([resources:660][f6-resources]) | Checks `delete` on each selected record, and skips those it denies ([Actions](actions.md#bulk-actions)) |
 | Safe defaults | Filament 6 adds file-path tamper protection, spreadsheet formula protection and processing caps ([upgrade guide:112-160][f6-upgrade]) | The same protections, with no opt-out for file paths, and a selection cap of 1,000 rather than 10,000 ([Security](security.md)) |
@@ -68,7 +68,6 @@ Filament has years of features, plugins and users behind it. Halogen has no rele
 - global search, multi-factor authentication, several panels and tenancy;
 - inline editing in tables, reorderable records, soft deletes and undo;
 - realtime updates, saved table views and an activity log of every write;
-- MySQL, MariaDB and SQLite as production databases beside PostgreSQL;
 - Halogen's own design system, in the Precision direction.
 
 ## Sources

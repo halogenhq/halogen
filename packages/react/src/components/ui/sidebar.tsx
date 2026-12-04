@@ -11,8 +11,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslator } from '@/lib/i18n';
 import { PanelLeftIcon } from 'lucide-react';
 
+// The server reads the cookie to render the next page's sidebar as the user left it.
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+/** The id of the sidebar, which its toggle controls. */
+const SIDEBAR_ID = 'halogen-sidebar';
 const SIDEBAR_WIDTH = '16rem';
 const SIDEBAR_WIDTH_MOBILE = '18rem';
 const SIDEBAR_WIDTH_ICON = '3rem';
@@ -69,7 +72,7 @@ function SidebarProvider({
             }
 
             // This sets the cookie to keep the sidebar state.
-            document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+            document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; samesite=lax`;
         },
         [setOpenProp, open],
     );
@@ -168,7 +171,8 @@ function Sidebar({
                     data-sidebar="sidebar"
                     data-slot="sidebar"
                     data-mobile="true"
-                    className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+                    id={SIDEBAR_ID}
+                    className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground"
                     style={
                         {
                             '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
@@ -207,7 +211,9 @@ function Sidebar({
                         : 'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
                 )}
             />
-            <div
+            <aside
+                id={SIDEBAR_ID}
+                aria-label={t('layout.sidebar.heading')}
                 data-slot="sidebar-container"
                 data-side={side}
                 className={cn(
@@ -227,19 +233,23 @@ function Sidebar({
                 >
                     {children}
                 </div>
-            </div>
+            </aside>
         </div>
     );
 }
 
 function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
-    const { toggleSidebar } = useSidebar();
+    const { toggleSidebar, isMobile, open, openMobile } = useSidebar();
     const t = useTranslator();
+    const expanded = isMobile ? openMobile : open;
 
     return (
         <Button
             data-sidebar="trigger"
             data-slot="sidebar-trigger"
+            aria-expanded={expanded}
+            // The mobile sheet is in the page only while it is open.
+            aria-controls={isMobile && !expanded ? undefined : SIDEBAR_ID}
             variant="ghost"
             size="icon-sm"
             className={cn(className)}

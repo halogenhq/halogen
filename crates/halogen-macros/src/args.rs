@@ -16,7 +16,8 @@ pub struct Args {
     /// An `Icon`, such as `Icon::Users`.
     pub navigation_icon: Option<Expr>,
     /// The label of the sidebar group that the resource's item is in.
-    pub navigation_group: Option<LitStr>,
+    /// A value of the host's type of groups, such as `Desk::Newsroom`.
+    pub navigation_group: Option<Expr>,
     /// The item's place in its group, an `i32`.
     pub navigation_sort: Option<LitInt>,
     /// Whether the sidebar has an item for the resource.
@@ -41,13 +42,12 @@ impl Args {
     pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut model, mut policy, mut user, mut version) = (None, None, None, None);
         let (mut without_projection, mut without_version_check) = (false, false);
-        let (mut navigation_icon, mut navigation_sort) = (None, None);
-        let mut strings: [(&str, Option<LitStr>); 6] = [
+        let (mut navigation_icon, mut navigation_group, mut navigation_sort) = (None, None, None);
+        let mut strings: [(&str, Option<LitStr>); 5] = [
             ("slug", None),
             ("model_label", None),
             ("plural_model_label", None),
             ("navigation_label", None),
-            ("navigation_group", None),
             ("record_title_attribute", None),
         ];
         let mut bools: [(&str, Option<LitBool>); 3] =
@@ -82,6 +82,13 @@ impl Args {
                     ));
                 }
                 navigation_icon = Some(icon);
+                return Ok(());
+            }
+            if meta.path.is_ident("navigation_group") {
+                if navigation_group.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                navigation_group = Some(crate::args::navigation_group(meta.value()?.parse()?)?);
                 return Ok(());
             }
             if meta.path.is_ident("navigation_sort") {
@@ -158,7 +165,6 @@ impl Args {
             model_label,
             plural_model_label,
             navigation_label,
-            navigation_group,
             record_title_attribute,
         ] = strings.map(|(_, value)| value);
         let [view, database_transactions, navigation] = bools.map(|(_, value)| value.map(|value| value.value));
@@ -182,4 +188,16 @@ impl Args {
             without_version_check,
         })
     }
+}
+
+/// The `navigation_group` argument, a value of the host's type of groups rather than its label, so
+/// that a misspelt group doesn't compile.
+pub fn navigation_group(group: Expr) -> syn::Result<Expr> {
+    if let Expr::Lit(ExprLit { lit: Lit::Str(_), .. }) = group {
+        return Err(syn::Error::new_spanned(
+            group,
+            "`navigation_group` takes a group of the panel's type of groups, such as `navigation_group = Desk::Newsroom`, which `halogen::HasLabel` names",
+        ));
+    }
+    Ok(group)
 }

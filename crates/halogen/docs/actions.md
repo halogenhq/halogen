@@ -15,7 +15,7 @@
 
 An action is an operation that a user runs from the panel, such as publishing a post. It is a type, not a string: `#[derive(halogen::Action)]` names it on the wire by its type's name in kebab case, `publish-selected` for `PublishSelected`, and implementing `Action<PostResource>` makes it an action of the posts resource, whose records it receives typed. Lists and tests name it by its type, as `actions.add::<Publish>()` and `call_action::<PostResource, Publish>(..)`, so an action that isn't one of the resource's fails to compile.
 
-There are four kinds: record actions run on one record, [bulk actions](#bulk-actions) on the selected ones, [page actions](#page-actions) on no record, from a schema page's header, and [URL actions](#url-actions) only open a page. All but URL actions implement `authorize`, a required method, so none can be added without its authorization.
+There are five kinds: record actions run on one record, [bulk actions](#bulk-actions) on the selected ones, [page actions](#page-actions) on no record, from a schema page's header, [user menu actions](#user-menu-actions) on no record, from the user menu, and [URL actions](#url-actions) only open a page. All but URL actions implement `authorize`, a required method, so none can be added without its authorization.
 
 A run of a record action finds the record in the resource's `query` scope, checks that the record offers the action to the user, validates the modal's input, and runs `handle`, inside a transaction when the panel wraps its writes in one (see [Requests and writes](panel.md#requests-and-writes)). It then dispatches `halogen::events::ActionRan` with the changes to the form's columns (see [Transactions and write events](resources.md#transactions-and-write-events)).
 
@@ -199,7 +199,7 @@ impl Action<CommentResource> for MarkAsSpam {
 
 ## Results and notifications
 
-`handle` returns an `ActionResult`: the `notification` that the run shows as a toast, if any, and the page it goes to, `redirect`, if any, such as `ResourcePage::Edit(&post.id).url::<User>("posts")?` (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)); without one, the user stays on the page the action ran from. A `Notification` has a title, a `body`, a `status` (`Success`, `Warning`, `Danger` or `Info`, which is the default) that gives its color and icon, an `icon` and `icon_color` that replace them, and a `duration`, or `persistent()` to keep the toast until the user closes it or follows its link. `actions([NotificationAction::new("View post").url(url)])` adds links under the body, which open in the browser and never run on the server. `send_to_database(&user).await` keeps the notification in a user's [database notifications](panel.md#database-notifications), as The Forge tells a contributor that an editor published their post.
+`handle` returns an `ActionResult`: the `notification` that the run shows as a toast, if any, and the page it goes to, `redirect`, if any, such as `PostResource::url(ResourcePage::Edit(&post.id))?` (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)); without one, the user stays on the page the action ran from. A `Notification` has a title, a `body`, a `status` (`Success`, `Warning`, `Danger` or `Info`, which is the default) that gives its color and icon, an `icon` and `icon_color` that replace them, and a `duration`, or `persistent()` to keep the toast until the user closes it or follows its link. `actions([NotificationAction::new("View post").url(url)])` adds links under the body, which open in the browser and never run on the server. `send_to_database(&user).await` keeps the notification in a user's [database notifications](panel.md#database-notifications), as The Forge tells a contributor that an editor published their post.
 
 ## Listing a resource's actions
 
@@ -433,6 +433,59 @@ impl PageAction<SettingsPage> for SendTestEmail {
         mail::to(&input.to).send(message).await?;
         Ok(ActionResult {
             notification: Some(Notification::new(format!("Test email sent to {}.", input.to)).status(Status::Success)),
+            ..ActionResult::default()
+        })
+    }
+}
+# fn main() {}
+```
+
+### User menu actions
+
+A user menu action runs from the [user menu](panel.md#navigation), for the logged-in user and on no record, at `{panel}/user-menu/actions/{name}`. It implements `UserMenuAction<User>`, as a page action implements `PageAction<P>`, and the panel adds it with `user_menu_items([MenuItem::action::<ClearMyDrafts>()])`. A user whom its `authorize` denies doesn't see it, and its confirmation or modal shows before it runs. The Forge's writers clear their drafts, after they confirm:
+
+```rust
+# use app::*;
+use halogen::action::UserMenuAction;
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification, Status};
+use laravel::auth::Access;
+
+use crate::models::{Post, PostPolicy, User};
+
+#[derive(Action)]
+pub struct ClearMyDrafts;
+
+impl UserMenuAction<User> for ClearMyDrafts {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+            .label("Clear my drafts")
+            .icon(Icon::Trash)
+            .color(Color::Danger)
+            .requires_confirmation()
+            .modal_description("Your unpublished posts are deleted. Your published posts stay.")
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(match user.role.is_writer() {
+            true => Access::allow(),
+            false => Access::deny("Only writers keep drafts here."),
+        })
+    }
+
+    async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        let drafts = Post::query()
+            .filter(Post::user_id.eq(user.id) & Post::published.eq(false))
+            .get()
+            .await?;
+        let count = drafts.len();
+        for draft in drafts {
+            PostPolicy::delete(user, &draft).authorize()?;
+            draft.delete().await?;
+        }
+        Ok(ActionResult {
+            notification: Some(Notification::new(format!("Deleted {count} drafts.")).status(Status::Success)),
             ..ActionResult::default()
         })
     }

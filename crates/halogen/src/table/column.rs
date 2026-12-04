@@ -34,6 +34,33 @@ pub struct Column {
     description: Option<&'static str>,
     /// Where the files whose paths the column holds are, which the list shows by their URLs.
     storage: Option<FileStorage>,
+    nulls: Nulls,
+    collation: Collation,
+    search_folded: bool,
+}
+
+/// Where a sort puts the records without a value (D41).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Nulls {
+    /// Before the others, in both directions.
+    First,
+    /// After the others, in both directions: the default on every database.
+    #[default]
+    Last,
+}
+
+/// How a sort orders a text column's values (D41).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Collation {
+    /// Alphabetically, upper and lower case together: the database's own collation on Postgres,
+    /// MySQL and MariaDB, which a UTF-8 database orders by language, and `NOCASE` on SQLite, which
+    /// folds the case of ASCII letters only until SQLite folds Unicode (U23). A cursor-paginated
+    /// table keeps the database's own collation on SQLite too, which its cursor compares with.
+    #[default]
+    CaseInsensitive,
+    /// By code point, which tells case apart and puts upper case first, as for paths and codes:
+    /// `"C"` on Postgres, `utf8mb4_bin` on MySQL and MariaDB, and SQLite's own `BINARY`.
+    Binary,
 }
 
 /// Where a column's value comes from.
@@ -86,6 +113,9 @@ impl Column {
             sort_columns: Vec::new(),
             description: None,
             storage: None,
+            nulls: Nulls::Last,
+            collation: Collation::CaseInsensitive,
+            search_folded: true,
         }
     }
 
@@ -107,6 +137,22 @@ impl Column {
     /// Whether the table's search looks in the column.
     pub fn is_searchable(&self) -> bool {
         self.searchable
+    }
+
+    /// Whether the table's search ignores case and accents in the column, as it does unless
+    /// `without_search_folding` asks for the exact text.
+    pub fn is_search_folded(&self) -> bool {
+        self.search_folded
+    }
+
+    /// Where a sort by the column puts the records without a value.
+    pub fn nulls(&self) -> Nulls {
+        self.nulls
+    }
+
+    /// How a sort by the column orders text.
+    pub fn collation(&self) -> Collation {
+        self.collation
     }
 
     /// Whether the column shows what it computes from the record, rather than one of its attributes.
@@ -216,6 +262,18 @@ impl Column {
 
     pub(crate) fn set_searchable(&mut self) {
         self.searchable = true;
+    }
+
+    pub(crate) fn set_search_folded(&mut self, folded: bool) {
+        self.search_folded = folded;
+    }
+
+    pub(crate) fn set_nulls(&mut self, nulls: Nulls) {
+        self.nulls = nulls;
+    }
+
+    pub(crate) fn set_collation(&mut self, collation: Collation) {
+        self.collation = collation;
     }
 
     pub(crate) fn set_toggleable(&mut self, hidden_by_default: bool) {
@@ -331,6 +389,13 @@ macro_rules! column {
             /// Shows `tooltip` on hover or focus of the header.
             pub fn header_tooltip(mut self, tooltip: impl Into<String>) -> Self {
                 self.column.set_header_tooltip(tooltip.into());
+                self
+            }
+
+            /// Puts the records without a value first when the table is sorted by this column, in
+            /// both directions, with `Nulls::First`. They come last by default, on every database.
+            pub fn sort_nulls(mut self, nulls: $crate::table::Nulls) -> Self {
+                self.column.set_nulls(nulls);
                 self
             }
         }

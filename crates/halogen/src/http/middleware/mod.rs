@@ -7,7 +7,8 @@ mod require_verified_email;
 mod set_locale;
 
 pub use authenticate::Authenticate;
-pub use handle_appearance::{COOKIE, HandleAppearance, is_dark};
+pub(crate) use authenticate::note_denial;
+pub use handle_appearance::{COOKIE, HandleAppearance, SCHEME_COOKIE, appearance, is_dark};
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use page_expired::PageExpired;
 pub use redirect_if_authenticated::RedirectIfAuthenticated;

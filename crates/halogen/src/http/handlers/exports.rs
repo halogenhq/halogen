@@ -1,27 +1,53 @@
+use laravel::inertia;
 use laravel::prelude::*;
+use laravel::rate_limit::Limit;
+use laravel::{cache, url};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
-use crate::http::PanelUser;
+use crate::export::owner;
+use crate::http::{PanelUser, throttle};
 use crate::schema::Status;
 use crate::{Notification, Panel, TableQuery};
 
-/// Exports the list's records, as the list's query string, the same as the list page's, selects
-/// them: its search, filters, tab and sort, with the table's defaults (see [`crate::export`]).
+/// Exports one user starts a minute, across the panel's resources.
+const START_LIMIT: Limit = Limit::per_minute(10);
+
+/// How long the link to a streamed export works, once.
+const STREAM_LIFETIME_MINUTES: i64 = 5;
+
+/// A streamed export that a user started and hasn't downloaded yet, which its one-time link names.
+#[derive(Serialize, Deserialize)]
+struct PendingStream {
+    owner: String,
+    resource: String,
+    query: String,
+}
+
+/// Starts an export of the list's records: `POST {panel}/{resource}/exports`, with the list's query
+/// string, the same as the list page's, as `query` in the body. It selects the records as the list
+/// does: its search, filters, tab and sort, with the table's defaults (see [`crate::export`]). A
+/// write, so that a cross-site page can't start one: `PreventRequestForgery` lets every `GET`
+/// through. Each user starts at most ten a minute.
 ///
-/// The resource reads and streams a CSV file a page at a time during the request. A list that
-/// matches more records than the export's row cap, and an export that is always queued, run over a
+/// A list within the export's row cap streams a CSV file during the request: the answer sends the
+/// browser to a signed link, which works once, within five minutes, for the user who started it. A
+/// list that matches more records than the row cap, and an export that is always queued, run over a
 /// queue batch instead: the list opens again with a toast, and a database notification links the
 /// user to the file once it is written. Without the panel's database notifications, a list above the
 /// row cap isn't exported, and the toast asks to narrow it. The panel's access rule is checked again
-/// before the first byte or the batch, since counting the records may have taken long enough for it
-/// to change.
-pub async fn show<U: PanelUser>(
+/// before the batch, since counting the records may have taken long enough for it to change.
+pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
-    request: Request,
+    mut request: Request,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
-    let query_string = request.uri().query().unwrap_or_default();
+    request.load_input().await?;
+    let input: Map<String, Value> = request.parse()?;
+    let query_string = input.get("query").and_then(Value::as_str).unwrap_or_default();
+    throttle(&panel, &format!("halogen.exports:{}", owner(&user)), START_LIMIT).await?;
     let query = TableQuery::parse(query_string).with_defaults(&resource.schema().table, query_string);
     let export = resource
         .export(&user, query)
@@ -32,8 +58,15 @@ pub async fn show<U: PanelUser>(
         query => format!("/{slug}?{query}"),
     };
     if !export.is_queued() {
-        panel.access.check(&user).await?.authorize()?;
-        return Ok(export.download(format!("{slug}.csv")).into_response());
+        let token = laravel::str::ulid().to_string();
+        let pending = PendingStream {
+            owner: owner(&user),
+            resource: slug.clone(),
+            query: query_string.to_owned(),
+        };
+        cache::put(&stream_key(&token), pending, STREAM_LIFETIME_MINUTES.minutes()).await?;
+        let link = url::temporary_signed_route(streams::show::<U>, STREAM_LIFETIME_MINUTES.minutes(), (slug, token))?;
+        return Ok(inertia::location(link)?.into_response());
     }
     if panel.database_notifications.is_none() {
         if export.is_always_queued() {
@@ -49,7 +82,8 @@ pub async fn show<U: PanelUser>(
         return Ok(Redirect::to(panel.url(&list)).into_response());
     }
     panel.access.check(&user).await?.authorize()?;
-    resource.queue_export(&user, export.into_queued(&slug, &user)).await?;
+    let queued = export.into_queued(&slug, &user, panel.files_disk.as_deref());
+    resource.queue_export(&user, queued).await?;
     Notification::new(panel.trans("exports.queued.title", &[]))
         .body(panel.trans("exports.queued.body", &[]))
         .status(Status::Info)
@@ -57,13 +91,67 @@ pub async fn show<U: PanelUser>(
     Ok(Redirect::to(panel.url(&list)).into_response())
 }
 
+/// The cache key of the streamed export that the link `token` names.
+fn stream_key(token: &str) -> String {
+    format!("halogen.exports.stream:{token}")
+}
+
+pub mod streams {
+    use laravel::cache;
+    use laravel::prelude::*;
+
+    use super::{PendingStream, stream_key};
+    use crate::events::{ExportDownloaded, dispatch_security};
+    use crate::export::owner;
+    use crate::http::PanelUser;
+    use crate::{Panel, TableQuery};
+
+    /// Streams the CSV file of an export that [`store`](super::store) started: `GET
+    /// {panel}/{resource}/exports/streams/{token}`, behind `ValidateSignature`. The link works once,
+    /// for the user who started the export: a second visit, another user's or one through another
+    /// resource's URL is a `404`. The records are read again, in the user's scope, and the panel's
+    /// access rule is checked before the first byte.
+    pub async fn show<U: PanelUser>(
+        panel: Inject<Panel<U>>,
+        Authenticated(user): Authenticated<U>,
+        Params((slug, token)): Params<(String, String)>,
+    ) -> laravel::Result<Response> {
+        let key = stream_key(&token);
+        // Another user's visit leaves the link to its owner. The owner's takes it, once: of visits at
+        // the same time, only the one whose delete removes the entry goes on.
+        let pending = cache::get::<PendingStream>(&key)
+            .await?
+            .filter(|pending| pending.owner == owner(&user) && pending.resource == slug)
+            .ok_or_else(|| laravel::abort(404))?;
+        if !cache::forget(&key).await? {
+            return Err(laravel::abort(404));
+        }
+        let resource = panel.find(&slug)?;
+        let query = TableQuery::parse(&pending.query).with_defaults(&resource.schema().table, &pending.query);
+        let export = resource
+            .export(&user, query)
+            .await?
+            .ok_or_else(|| laravel::abort(404))?;
+        panel.access.check(&user).await?.authorize()?;
+        dispatch_security(ExportDownloaded {
+            panel: panel.path.to_owned(),
+            resource: slug.clone(),
+            actor: serde_json::to_value(user.auth_id())?,
+            file: None,
+        })
+        .await;
+        Ok(export.download(format!("{slug}.csv")).into_response())
+    }
+}
+
 pub mod files {
     use laravel::http::Download;
     use laravel::prelude::*;
-    use laravel::storage;
 
     use crate::Panel;
+    use crate::events::{ExportDownloaded, dispatch_security};
     use crate::export::{ExportFormat, file_path, owner};
+    use crate::form::disk;
     use crate::http::PanelUser;
 
     /// Downloads a file that a queued export wrote: `GET {panel}/{resource}/exports/{file}`, the link
@@ -84,12 +172,20 @@ pub mod files {
         if !resource.can_view_any(&user).await? {
             return Err(laravel::abort(404));
         }
-        download(
+        let download = download(
+            resource.export_file_disk().or(panel.files_disk.as_deref()),
             &file_path(&owner(&user), resource.slug(), &file),
             format!("{slug}.{}", format.extension()),
         )
-        .await
-        .map(|download| download.content_type(format.content_type()).into_response())
+        .await?;
+        dispatch_security(ExportDownloaded {
+            panel: panel.path.to_owned(),
+            resource: slug,
+            actor: serde_json::to_value(user.auth_id())?,
+            file: Some(file),
+        })
+        .await;
+        Ok(download.content_type(format.content_type()).into_response())
     }
 
     /// Whether `id` is a ULID, as the panel names the files it writes.
@@ -97,12 +193,13 @@ pub mod files {
         id.len() == 26 && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
     }
 
-    /// The download of the default disk's file at `path`, named `name`. A `404` when there is none.
-    pub(crate) async fn download(path: &str, name: String) -> laravel::Result<Download> {
-        let disk = storage::default_disk()?;
+    /// The download of the file at `path` of the files disk `files`, named `name`, streamed from the
+    /// disk whatever its size. A `404` when there is none.
+    pub(crate) async fn download(files: Option<&str>, path: &str, name: String) -> laravel::Result<Download> {
+        let disk = disk(files)?;
         if !disk.exists(path).await? {
             return Err(laravel::abort(404));
         }
-        Ok(Download::new(name, disk.get(path).await?))
+        Ok(Download::try_stream(name, disk.read_stream(path).await?.stream))
     }
 }

@@ -1,11 +1,12 @@
 use std::any::type_name;
+use std::collections::HashSet;
 
 use laravel::validation::InvalidInput;
 use serde_json::Value;
 
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, as_text};
-use crate::form::{Field, Form, FormValue};
+use crate::form::{Field, Form, FormValue, List};
 use crate::model_column::{HasQuery, HasRelation, ModelColumn, Searchable};
 use crate::schema::SelectOption;
 use crate::{RecordOptions, Resource};
@@ -48,7 +49,9 @@ impl<M> Select<M, RelatedKeys> {
     /// transaction: a sync that fails rolls the write back. The edit page starts with the records
     /// the record links. Each record that the save adds must exist and, when the panel has the
     /// related model's resource, be one that the select offers, for a user whom it allows to
-    /// `view_any`.
+    /// `view_any`, which one `in (..)` query checks for all of them. A save that sends more than
+    /// [`MAX_ITEMS_FOR_PROCESSING`](crate::form::MAX_ITEMS_FOR_PROCESSING) keys is a `422` before
+    /// anything reads them (see [`max_items_for_processing`](Self::max_items_for_processing)).
     pub fn belongs_to_many<Rel, Q, T>(
         _relation: Rel,
         title: T,
@@ -208,6 +211,10 @@ impl FormValue for RelatedKeys {
     }
 }
 
+/// A `#[belongs_to_many]` field chooses several records, so it takes `min_items`, `max_items` and
+/// `max_items_for_processing` as a multiple select does.
+impl List for RelatedKeys {}
+
 /// The name of the relation method `R`, such as `tags` for `Post::tags`: the last segment of its
 /// type's name. No public laravel-rust item gives it, and `#[halogen::resource]`, which reads the
 /// relation's path in `form()` and `table()`, fails the panel's boot when a field's name differs
@@ -224,14 +231,15 @@ pub(crate) fn attached(value: &Value, linked: Option<&Value>) -> Option<Vec<Stri
     let Value::Array(keys) = value else {
         return None;
     };
-    let linked: Vec<String> = match linked {
+    let linked: HashSet<String> = match linked {
         Some(Value::Array(linked)) => linked.iter().cloned().filter_map(as_text).collect(),
-        _ => Vec::new(),
+        _ => HashSet::new(),
     };
-    let mut attached: Vec<String> = Vec::new();
+    let mut seen = HashSet::with_capacity(keys.len());
+    let mut attached = Vec::new();
     for key in keys {
         let key = as_text(key.clone())?;
-        if !linked.contains(&key) && !attached.contains(&key) {
+        if !linked.contains(&key) && seen.insert(key.clone()) {
             attached.push(key);
         }
     }
@@ -274,10 +282,12 @@ pub fn option_of(record: &Value, key: &str, title: &str) -> SelectOption {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use std::time::{Duration, Instant};
+
+    use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::FormComponent;
+    use crate::form::{FormComponent, Operation};
     use crate::model_column::fixtures::{Post, Tag, User};
 
     fn schema<V: 'static, R: 'static>(select: &Select<Post, V, R>) -> Value {
@@ -390,5 +400,31 @@ mod tests {
         assert_eq!(attached(&json!(["5"]), None), Some(vec!["5".into()]));
         assert_eq!(attached(&json!("5"), None), None);
         assert_eq!(attached(&json!([null]), None), None);
+    }
+
+    /// 100k keys, as a 1.9 MB request carries: a `422` before anything reads them, in well under the
+    /// second that the acceptance allows, and a set that de-duplicates them in linear time.
+    #[test]
+    fn a_hundred_thousand_keys_are_a_quick_422() {
+        let keys: Vec<Value> = (0..100_000).map(|key| json!(key.to_string())).collect();
+        let form = Form::<Post>::new().components((Select::belongs_to_many(Post::tags, Tag::NAME),));
+        let input = Map::from_iter([("tags".to_owned(), Value::Array(keys.clone()))]);
+        let started = Instant::now();
+        let error = form.dehydrate(Operation::Edit, input, None).unwrap_err();
+        assert_eq!(error.status().as_u16(), 422);
+        assert_eq!(error.to_string(), "The tags field has more than 500 items.");
+
+        let linked = Value::Array(keys[..50_000].to_vec());
+        let added = attached(&Value::Array([keys.clone(), keys].concat()), Some(&linked)).unwrap();
+        assert_eq!(added.len(), 50_000);
+        assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+
+        let capped = Select::belongs_to_many(Post::tags, Tag::NAME).max_items_for_processing(2);
+        let form = Form::<Post>::new().components((capped,));
+        let three = Map::from_iter([("tags".to_owned(), json!(["1", "2", "3"]))]);
+        assert!(form.dehydrate(Operation::Edit, three.clone(), None).is_err());
+        let uncapped = Select::belongs_to_many(Post::tags, Tag::NAME).without_max_items_for_processing();
+        let form = Form::<Post>::new().components((uncapped,));
+        assert!(form.dehydrate(Operation::Edit, three, None).is_ok());
     }
 }

@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 
 use laravel::http::UploadedFile;
-use laravel::lottery::Lottery;
 use laravel::storage::{self, Disk};
 use laravel::stream::TryStreamExt;
 use laravel::time::ToSpan;
@@ -16,12 +15,12 @@ use crate::form::{Field, Form, FormValue, List, field};
 use crate::model_column::{FilePath, ModelColumn};
 use crate::schema;
 
-/// Where uploads wait on the default disk until a save stores them, as Livewire's `livewire-tmp`.
-const TEMPORARY_DIRECTORY: &str = "halogen-tmp";
+/// Where uploads wait on the panel's files disk until a save stores them, as Livewire's `livewire-tmp`.
+pub(crate) const TEMPORARY_DIRECTORY: &str = "halogen-tmp";
 
-/// How long an upload waits for a save: a token older than this is stale, and a later upload deletes
+/// How long an upload waits for a save: a token older than this is stale, and `halogen:prune` deletes
 /// its file.
-const UPLOAD_LIFETIME_HOURS: i64 = 24;
+pub(crate) const UPLOAD_LIFETIME_HOURS: i64 = 24;
 
 /// How long the URL of a private file's preview lasts, as Filament's.
 const PREVIEW_LIFETIME_MINUTES: i64 = 30;
@@ -63,10 +62,7 @@ impl FileStorage {
 
     /// The disk, or the default disk when none is named.
     fn disk(&self) -> laravel::Result<Disk> {
-        match &self.disk {
-            Some(name) => storage::disk(name),
-            None => storage::default_disk(),
-        }
+        disk(self.disk.as_deref())
     }
 
     /// The URL of the file at `path`: its public URL, or for a private file, a signed URL that lasts
@@ -184,7 +180,7 @@ impl FileRules {
 /// with a list column, such as `Json<Vec<String>>`, the paths of several files.
 ///
 /// Each file uploads on its own to `POST {panel}/uploads`, which validates it, keeps it on the
-/// default disk for a day, and answers a token that the form submits in its place. A save takes only
+/// panel's files disk for a day, and answers a token that the form submits in its place. A save takes only
 /// the tokens that this session uploaded for the field, and the paths that the record being edited
 /// already holds: any other value, such as another record's path, is a `422`, as Filament 6 rejects
 /// tampered paths. The save copies each upload to the field's disk and directory within its
@@ -290,27 +286,43 @@ impl<M, V> FileUpload<M, V> {
 
 field!(FileUpload<V>);
 
-/// What an upload's token holds: where the upload waits, the field it was uploaded for, the session
-/// it was uploaded in, and until when a save takes it, in seconds since the epoch.
+/// What an upload's token holds: the files disk and the path where the upload waits, the field it was
+/// uploaded for, the session it was uploaded in, and until when a save takes it, in seconds since the
+/// epoch.
 #[derive(Debug, Serialize, Deserialize)]
 struct Token {
+    disk: Option<String>,
     path: String,
     field: String,
     session: String,
     expires: i64,
 }
 
-/// Keeps `file`, uploaded for the field `field` of the resource `resource`, until a save stores it,
-/// and returns the token that the form submits in its place: the upload's details, encrypted with
-/// the application's key, bound to the session through its CSRF token. Once in a while, it deletes
-/// the uploads that no save took within a day.
-pub(crate) async fn keep_upload(resource: &str, field: &str, file: &UploadedFile) -> laravel::Result<String> {
-    let disk = storage::default_disk()?;
-    if Lottery::odds(1, 100).draw() {
-        delete_stale_uploads(&disk).await?;
+/// The disk named `name`, or the default disk.
+pub(crate) fn disk(name: Option<&str>) -> laravel::Result<Disk> {
+    match name {
+        Some(name) => storage::disk(name),
+        None => storage::default_disk(),
     }
-    let path = disk.put_file(TEMPORARY_DIRECTORY, file).await?;
+}
+
+/// Keeps `file`, uploaded by the user `owner` for the field `field` of the resource `resource`, in
+/// that user's own directory of the files disk `files` until a save stores it, and returns the token
+/// that the form submits in its place: the upload's details, encrypted with the application's key,
+/// bound to the session through its CSRF token. `halogen:prune` deletes the uploads that no save took
+/// within a day.
+pub(crate) async fn keep_upload(
+    files: Option<&str>,
+    owner: &str,
+    resource: &str,
+    field: &str,
+    file: &UploadedFile,
+) -> laravel::Result<String> {
+    let path = disk(files)?
+        .put_file(&format!("{TEMPORARY_DIRECTORY}/{owner}"), file)
+        .await?;
     laravel::crypt::encrypt(Token {
+        disk: files.map(str::to_owned),
         path,
         field: format!("{resource}.{field}"),
         session: laravel::session::csrf_token()?,
@@ -318,19 +330,31 @@ pub(crate) async fn keep_upload(resource: &str, field: &str, file: &UploadedFile
     })
 }
 
-async fn delete_stale_uploads(disk: &Disk) -> laravel::Result<()> {
-    let stale = laravel::now().timestamp().as_second() - UPLOAD_LIFETIME_HOURS * 3600;
-    let paths: Vec<String> = disk.files(TEMPORARY_DIRECTORY).try_collect().await?;
+/// The bytes of the uploads of the user `owner` on the files disk `files` that no save has taken yet,
+/// and that are still within their day.
+pub(crate) async fn pending_upload_bytes(files: Option<&str>, owner: &str) -> laravel::Result<u64> {
+    let disk = disk(files)?;
+    let paths: Vec<String> = disk
+        .files(&format!("{TEMPORARY_DIRECTORY}/{owner}"))
+        .try_collect()
+        .await?;
+    let mut bytes = 0;
     for path in paths {
-        let modified = disk.last_modified(&path).await?.and_then(|time| {
-            let since = time.duration_since(std::time::UNIX_EPOCH).ok()?;
-            i64::try_from(since.as_secs()).ok()
-        });
-        if modified.is_some_and(|modified| modified < stale) {
-            disk.delete(&path).await?;
+        if !is_older_than(&disk, &path, UPLOAD_LIFETIME_HOURS * 3600).await? {
+            bytes += disk.size(&path).await?;
         }
     }
-    Ok(())
+    Ok(bytes)
+}
+
+/// Whether the file at `path` was last written more than `seconds` ago.
+pub(crate) async fn is_older_than(disk: &Disk, path: &str, seconds: i64) -> laravel::Result<bool> {
+    let cutoff = now() - seconds;
+    let modified = disk.last_modified(path).await?.and_then(|time| {
+        let since = time.duration_since(std::time::UNIX_EPOCH).ok()?;
+        i64::try_from(since.as_secs()).ok()
+    });
+    Ok(modified.is_some_and(|modified| modified < cutoff))
 }
 
 fn now() -> i64 {
@@ -342,8 +366,8 @@ fn now() -> i64 {
 #[derive(Debug, Default)]
 #[must_use = "a save commits or discards the files it stored"]
 pub struct StoredFiles {
-    /// The uploads, which the save copied to `stored`.
-    uploads: Vec<String>,
+    /// The uploads, on their files disks, which the save copied to `stored`.
+    uploads: Vec<(Option<String>, String)>,
     stored: Vec<(FileStorage, String)>,
     /// The files that the record no longer holds.
     replaced: Vec<(FileStorage, String)>,
@@ -353,9 +377,12 @@ impl StoredFiles {
     /// Deletes the uploads that the save stored and the files that the record no longer holds. A
     /// file that can't be deleted is reported, as the record is already saved.
     pub async fn commit(self) -> laravel::Result<()> {
-        let uploads = storage::default_disk()?;
-        for path in &self.uploads {
-            if let Err(error) = uploads.delete(path).await {
+        for (files, path) in &self.uploads {
+            let deleted = match disk(files.as_deref()) {
+                Ok(disk) => disk.delete(path).await,
+                Err(error) => Err(error),
+            };
+            if let Err(error) = deleted {
                 laravel::report(error);
             }
         }
@@ -401,9 +428,8 @@ pub(crate) async fn store_files<M: 'static>(
         return Ok(StoredFiles::default());
     }
     let session = laravel::session::csrf_token()?;
-    let uploads = storage::default_disk()?;
     let mut errors = InvalidInput::new();
-    let mut pending: Vec<(FileStorage, String, String)> = Vec::new();
+    let mut pending: Vec<(FileStorage, Token, String)> = Vec::new();
     let mut replaced = Vec::new();
     for field in form.fields() {
         let (Some(upload), Some(value)) = (field.upload(), values.get_mut(field.name())) else {
@@ -432,15 +458,18 @@ pub(crate) async fn store_files<M: 'static>(
                 add_invalid_choice(&mut errors, form, field.name());
                 break;
             };
-            if !uploads.exists(&token.path).await? {
+            if !disk(token.disk.as_deref())?.exists(&token.path).await? {
                 add_invalid_choice(&mut errors, form, field.name());
                 break;
             }
-            let destination = match pending.iter().find(|(_, temporary, _)| *temporary == token.path) {
+            let waiting = pending
+                .iter()
+                .find(|(_, other, _)| other.disk == token.disk && other.path == token.path);
+            let destination = match waiting {
                 Some((_, _, destination)) => destination.clone(),
                 None => {
                     let destination = upload.destination(&token.path);
-                    pending.push((upload.storage.clone(), token.path, destination.clone()));
+                    pending.push((upload.storage.clone(), token, destination.clone()));
                     destination
                 }
             };
@@ -469,15 +498,15 @@ pub(crate) async fn store_files<M: 'static>(
         ..StoredFiles::default()
     };
     for (storage, temporary, destination) in pending {
-        let copied = match storage.disk() {
-            Ok(disk) => uploads.copy_to_disk_as(&disk, &temporary, &destination).await,
-            Err(error) => Err(error),
+        let copied = match (disk(temporary.disk.as_deref()), storage.disk()) {
+            (Ok(uploads), Ok(disk)) => uploads.copy_to_disk_as(&disk, &temporary.path, &destination).await,
+            (Err(error), _) | (_, Err(error)) => Err(error),
         };
         if let Err(error) = copied {
             files.discard().await;
             return Err(error);
         }
-        files.uploads.push(temporary);
+        files.uploads.push((temporary.disk, temporary.path));
         files.stored.push((storage, destination));
     }
     Ok(files)

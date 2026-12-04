@@ -5,10 +5,11 @@ mod columns;
 mod filter;
 mod filters;
 mod pagination;
+mod search;
 mod tab;
 
-pub use column::Column;
 pub(crate) use column::column;
+pub use column::{Collation, Column, Nulls};
 pub use columns::icon_column::IconColumn;
 pub use columns::image_column::{Described, ImageColumn, Undescribed, resolve_image_urls};
 pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
@@ -19,6 +20,7 @@ pub use filters::query_filter::QueryFilter;
 pub use filters::select_filter::{EMPTY_OPTION, MAX_RELATIONSHIP_OPTIONS, SelectFilter, option_text};
 pub use filters::ternary_filter::TernaryFilter;
 pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
+pub use search::{contains_pattern, quote_identifier};
 pub use tab::Tab;
 
 pub use crate::model_column::{RelationKey, RelationValue};
@@ -484,6 +486,14 @@ impl<M: 'static> Table<M> {
         columns
     }
 
+    /// Whether the search ignores case and accents in the searchable column `name`, as it does
+    /// unless the column is [`without_search_folding`](TextColumn::without_search_folding).
+    pub fn is_search_folded(&self, name: &str) -> bool {
+        self.iter_columns()
+            .find(|column| column.name() == name)
+            .is_none_or(Column::is_search_folded)
+    }
+
     /// The terms of `search`, each of which a record must match in one of the
     /// [`searchable_columns`](Self::searchable_columns): its words, or with
     /// `split_search_terms(false)`, the whole search. A quoted phrase, as in `"rust release" notes`, is
@@ -536,14 +546,29 @@ impl<M: 'static> Table<M> {
     /// orders by in turn: the column itself, or those that a computed column is `sortable_by`. None
     /// when the table can't be sorted by `sort`.
     pub fn sort_columns(&self, sort: &str) -> Option<Vec<&'static str>> {
-        let column = self
-            .iter_columns()
-            .find(|column| column.is_sortable() && column.name() == sort);
-        match (column, self.shown_default_sort()) {
+        match (self.sorted_column(sort), self.shown_default_sort()) {
             (Some(column), _) => Some(column.sort_columns()),
             (None, Some((column, _))) if column == sort => Some(vec![column]),
             _ => None,
         }
+    }
+
+    /// Where a sort by `sort` puts the records without a value: the column's
+    /// [`sort_nulls`](TextColumn::sort_nulls), or last.
+    pub fn sort_nulls(&self, sort: &str) -> Nulls {
+        self.sorted_column(sort).map_or(Nulls::Last, Column::nulls)
+    }
+
+    /// How a sort by `sort` orders text: the column's [`sort_collation`](TextColumn::sort_collation),
+    /// or alphabetically, upper and lower case together.
+    pub fn sort_collation(&self, sort: &str) -> Collation {
+        self.sorted_column(sort)
+            .map_or(Collation::CaseInsensitive, Column::collation)
+    }
+
+    fn sorted_column(&self, sort: &str) -> Option<&Column> {
+        self.iter_columns()
+            .find(|column| column.is_sortable() && column.name() == sort)
     }
 
     /// The values that the table's computed columns compute from `record`, by column name, which

@@ -32,11 +32,11 @@ The same fields build an [action's modal](actions.md#modals-and-input), a [schem
 | `TextInput` | `String`, a number, `PasswordHash`, or an `Option` of one | `email`, `password`, `revealable`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`, `default`; on a number, `min_value`, `max_value`, `step`, `multiple_of`, `gt`, `gte`, `lt`, `lte`; the [text rules](#validation) |
 | `TextInput::virtual_field("password_confirmation")` | None: the form validates it and never writes it | as `TextInput` on a `String` |
 | `Textarea` | `String`, `Option<String>` | `rows`, `autosize`, `default`, the text rules |
-| `Select` | Any column a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `disable_option_when`, `options_from`, `default`, `default_for`, `searchable`; on a list, `multiple`, `min_items`, `max_items`; on a `bool`, `boolean` |
+| `Select` | Any column a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `disable_option_when`, `options_from`, `default`, `default_for`, `searchable`; on a list, `multiple`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key | `searchable`, `preload`, `modify_query`, `searchable_columns`, `option_label`, `ignore_record` |
-| `Select::belongs_to_many(Post::tags, Tag::name)` | None: a `#[belongs_to_many]` relation | as `Select::relationship` |
-| `CheckboxList` | A list | `options`, `enum_options`, `default`, `columns`, `bulk_toggleable` |
-| `CheckboxList::belongs_to_many(User::categories, Category::name)` | None: a `#[belongs_to_many]` relation | `columns`, `bulk_toggleable` |
+| `Select::belongs_to_many(Post::tags, Tag::name)` | None: a `#[belongs_to_many]` relation | as `Select::relationship`, and `min_items`, `max_items`, `max_items_for_processing` |
+| `CheckboxList` | A list | `options`, `enum_options`, `default`, `columns`, `bulk_toggleable`, `max_items_for_processing` |
+| `CheckboxList::belongs_to_many(User::categories, Category::name)` | None: a `#[belongs_to_many]` relation | `columns`, `bulk_toggleable`, `max_items_for_processing` |
 | `Radio` | Any column a form writes, except a list | `options`, `enum_options`, `descriptions`, `inline`, `default`; on a `bool`, `boolean` |
 | `ToggleButtons` | Any column a form writes | `options`, `colors`, `icons`, `grouped`, `default`; on a list, `multiple`; on a `bool`, `boolean` |
 | `Toggle` | `bool` | `on_icon`, `off_icon`, `on_color`, `off_color`, `inline`, `default` |
@@ -49,7 +49,7 @@ The same fields build an [action's modal](actions.md#modals-and-input), a [schem
 | `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `accepted_file_types`, `max_size_kb`; on a list, `reorderable` |
 | `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
 | `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `default`, the text rules |
-| `TagsInput` | A list of text, or with `TagsInput::separated(column, ",")` a `String` | `suggestions` |
+| `TagsInput` | A list of text, or with `TagsInput::separated(column, ",")` a `String` | `suggestions`, `max_items_for_processing` |
 | `KeyValue` | `Json<BTreeMap<String, String>>`, or an `Option` of one | `key_label`, `value_label`, `key_placeholder`, `value_placeholder` |
 | `Repeater` | A `Json<Vec<T>>` of a struct that derives `halogen::Input`, or an `Option` of one | `schema`, `item_label`, `add_action_label`, `min_items`, `max_items`, `cloneable`, `collapsible`, `collapsed`, `without_reordering`, `without_adding`, `without_deleting`, `max_items_for_processing`, `without_max_items_for_processing` |
 | `Repeater::has_many(Meetup::agenda_items)` | None: a `#[has_many]` relation | as `Repeater`, and `order_column` |
@@ -126,7 +126,7 @@ pub enum Stage {
 # fn main() {}
 ```
 
-`Stage::options()` gives the same pairs, for `ToggleButtons::options`, a column's `labels` or a filter's `options`. On a `bool` column, `boolean()` offers "Yes" and "No". `option_groups` puts options under headings, `disable_option_when` shows some without letting a user, or a write, choose them, and on a list column `multiple()` chooses several, bounded by `min_items` and `max_items`. A meetup's form chooses its kind, level and languages:
+`Stage::options()` gives the same pairs, for `ToggleButtons::options`, a column's `labels` or a filter's `options`. On a `bool` column, `boolean()` offers "Yes" and "No". `option_groups` puts options under headings, `disable_option_when` shows some without letting a user, or a write, choose them, and on a list column `multiple()` chooses several, bounded by `min_items` and `max_items`. A write that sends a multiple select, a checkbox list or a tags input more than 500 values is a `422` on the field before any value is read; `max_items_for_processing` changes that cap and `without_max_items_for_processing()` lifts it. A meetup's form chooses its kind, level and languages:
 
 ```rust
 # use app::*;
@@ -185,7 +185,7 @@ impl MeetupResource {
 
 ## Relationships
 
-`Select::relationship(Post::user_id, User::name)` chooses a related record for a foreign key, labelled by the related model's text column. Its options come from the panel's resource of the related model, which the panel fails to boot without: only the records of that resource's `query` scope, and only for a user whom its `view_any` allows. A write that chooses any other record is a field error. `Select::belongs_to_many(Post::tags, Tag::name)` and `CheckboxList::belongs_to_many(User::categories, Category::name)` choose several records of a `#[belongs_to_many]` relation, which the save syncs in its transaction; the checkbox list shows the first 50 records by title.
+`Select::relationship(Post::user_id, User::name)` chooses a related record for a foreign key, labelled by the related model's text column. Its options come from the panel's resource of the related model, which the panel fails to boot without: only the records of that resource's `query` scope, and only for a user whom its `view_any` allows. A write that chooses any other record is a field error. `Select::belongs_to_many(Post::tags, Tag::name)` and `CheckboxList::belongs_to_many(User::categories, Category::name)` choose several records of a `#[belongs_to_many]` relation, which the save syncs in its transaction; the checkbox list shows the first 50 records by title. Their writes take the 500-value cap of the other list inputs, drop repeated keys, and check the new keys with one query.
 
 ```rust
 # use app::*;
@@ -272,7 +272,7 @@ impl MeetupResource {
 
 ## Files and rich content
 
-A `FileUpload` uploads each file as the user picks it, to `{panel}/uploads`, which validates it with the field's rules (`image`, `accepted_file_types`, `max_size_kb`) and keeps it on the default disk for a day. The form submits the upload's token, bound to the session, in the file's place. The save copies the file to the field's disk and directory in its transaction, and once it commits, deletes the upload and any file the record no longer holds. A save takes only those tokens, `null`, and the paths the record already holds: another record's path, or a forged token, is a `422`. The edit and View pages preview the files, those of a private disk through signed URLs that last 30 minutes. The disk named `public` is public and every other disk private, unless `visibility(FileVisibility::Public)` or `FileVisibility::Private` says otherwise. On a list column, a `FileUpload` takes several files, which `reorderable()` lets the user order.
+A `FileUpload` uploads each file as the user picks it, to `{panel}/uploads`, which validates it with the field's rules (`image`, `accepted_file_types`, `max_size_kb`) and keeps it on the panel's [files disk](panel.md#requests-and-writes) for a day. The form submits the upload's token, bound to the session, in the file's place. The save copies the file to the field's disk and directory in its transaction, and once it commits, deletes the upload and any file the record no longer holds. A save takes only those tokens, `null`, and the paths the record already holds: another record's path, or a forged token, is a `422`. The edit and View pages preview the files, those of a private disk through signed URLs that last 30 minutes. The disk named `public` is public and every other disk private, unless `visibility(FileVisibility::Public)` or `FileVisibility::Private` says otherwise. On a list column, a `FileUpload` takes several files, which `reorderable()` lets the user order.
 
 A `RichEditor` is a TipTap editor that writes HTML to a text column, or TipTap's JSON document to a `Json<Value>` column. The server sanitizes every save against the elements, attributes and URL schemes that the editor writes, whatever the browser sends, so a `<script>`, an `onerror` attribute or a `javascript:` link never reaches the database. Its images upload as a `FileUpload`'s files do, images of up to 12 MB on the default disk unless its `file_attachments_*` options say otherwise. The content holds each image's path in `data-id`: the save rejects an ID that is neither an upload of the field nor an image the record already holds, and deletes the images that the content no longer holds.
 

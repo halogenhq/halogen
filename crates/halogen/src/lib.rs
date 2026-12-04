@@ -14,6 +14,7 @@ pub mod custom;
 mod dashboard;
 mod database_notifications;
 pub mod entries;
+mod errors;
 pub mod events;
 pub mod export;
 pub mod form;
@@ -45,13 +46,13 @@ pub use halogen_macros::{
     Action, Blocks, HasLabel, HasOptions, Input, database_notification, page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
-pub use halogen_schema::{Color, Icon, Status};
+pub use halogen_schema::{Color, Icon, Status, ThemeMode, UserMenuPosition};
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
     Boolean, DateTime, FilePath, HasQuery, HasRelation, HasUniqueRule, ModelColumn, Numeric, RichContent, Searchable,
     Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
-pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem};
+pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasLabel, HasOptions};
 pub use page::Page;

@@ -25,7 +25,10 @@ use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
 use crate::form::{Field, FormValue, field};
 use crate::http::PanelUser;
 use crate::model_column::ModelColumn;
+use crate::navigation::Badge;
+use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation};
+use crate::plugin::Versioned;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Custom, Icon};
 use crate::table::{Column, TableColumn, column};
@@ -306,8 +309,9 @@ pub trait CustomPage: Send + Sync + 'static {
     /// The icon of its sidebar item, if any.
     const NAVIGATION_ICON: Option<Icon> = None;
 
-    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, by label.
-    const NAVIGATION_GROUP: Option<&'static str> = None;
+    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, such as `Some(&Desk::Newsroom)`, a
+    /// value of the host's type of groups, which [`HasLabel`] names.
+    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = None;
 
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
@@ -321,6 +325,19 @@ pub trait CustomPage: Send + Sync + 'static {
 
     /// What the page component receives for `user`.
     fn props(user: &Self::User) -> impl Future<Output = laravel::Result<Self::Props>> + Send;
+
+    /// The badge of its item for `user`, such as a count, which loads after the page: `None`, by
+    /// default, for no badge, or a future of the badge, which may still find none:
+    ///
+    /// ```ignore
+    /// fn navigation_badge(user: &User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
+    ///     Some(async move { Ok(Some(Badge::new(count(user).await?))) })
+    /// }
+    /// ```
+    fn navigation_badge(user: &Self::User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
+        let _ = user;
+        None::<std::future::Ready<laravel::Result<Option<Badge>>>>
+    }
 }
 
 /// The custom page `P`, which [`Panel::custom_page`](crate::Panel::custom_page) registered.
@@ -354,6 +371,10 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         })
     }
 
+    fn navigation_badge<'a>(&'a self, user: &'a P::User) -> Option<BoxFuture<'a, Option<Badge>>> {
+        P::navigation_badge(user).map(|badge| Box::pin(badge) as BoxFuture<'a, Option<Badge>>)
+    }
+
     fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
         Box::pin(async move { Ok(P::authorize(user).await?.allowed()) })
     }
@@ -384,16 +405,21 @@ const SHARED_MODULES: [(&str, &str); 6] = [
 ];
 
 /// What the first page's `<head>` adds before Halogen's script for a panel with asset `modules`:
-/// the import map of the [`SHARED_MODULES`], which must precede every module script, and a
-/// `modulepreload` of each module, which the renderer imports before the first page of the
-/// panel's layout. Nothing without modules.
-pub(crate) fn head(modules: &[&str]) -> Html {
+/// the import map, which must precede every module script, of the [`SHARED_MODULES`] and of the
+/// files that the modules import, each at its content hash, and a `modulepreload` of each module,
+/// which the renderer imports before the first page of the panel's layout, at its versioned URL.
+/// Nothing without modules.
+pub(crate) fn head(modules: &[Versioned]) -> Html {
     if modules.is_empty() {
         return Html::raw("");
     }
-    let imports: serde_json::Map<String, Value> = SHARED_MODULES
+    let shared = SHARED_MODULES
         .into_iter()
-        .map(|(specifier, path)| (specifier.into(), laravel::url::vendor_asset("halogen", path).into()))
+        .map(|(specifier, path)| (specifier.to_owned(), laravel::url::vendor_asset("halogen", path)));
+    let imported = modules.iter().flat_map(|module| module.imports.iter().cloned());
+    let imports: serde_json::Map<String, Value> = shared
+        .chain(imported)
+        .map(|(specifier, url)| (specifier, url.into()))
         .collect();
     // `<` would end the script early, and JSON reads `<` as `<`.
     let map = json!({ "imports": imports }).to_string().replace('<', "\\u003c");
@@ -404,7 +430,7 @@ pub(crate) fn head(modules: &[&str]) -> Html {
     for module in modules {
         head.push_str(&format!(
             r#"<link rel="modulepreload" href="{}"{nonce}>"#,
-            attribute(module)
+            attribute(&module.url)
         ));
     }
     Html::raw(head)

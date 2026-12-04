@@ -13,6 +13,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("slug").unique();
             table.string("color").length(7).nullable();
             table.timestamps();
+
+            // A section's subsections, and the Categories list's sort.
+            table.index(["parent_id"]);
+            table.index(["name"]);
         })
         .await
 }

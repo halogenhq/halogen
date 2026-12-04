@@ -14,6 +14,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.timestamp("send_at").nullable();
             table.timestamp("sent_at").nullable();
             table.timestamps();
+
+            // The Issues list's sorts.
+            table.index(["send_at"]);
+            table.index(["sent_at"]);
         })
         .await
 }

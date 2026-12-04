@@ -1,3 +1,4 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use laravel::http::Request;
@@ -7,8 +8,9 @@ use serde_json::{Value, json};
 
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
-use crate::http::middleware::is_dark;
-use crate::{Panel, i18n, navigation, render_hook, schema};
+use crate::http::middleware::{appearance, is_dark};
+use crate::plugin::Versioned;
+use crate::{AssetModule, Panel, i18n, navigation, render_hook, schema};
 
 pub struct HandleInertiaRequests<U>(pub Panel<U>);
 
@@ -18,13 +20,22 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         page.view("halogen::app")
             .with_html("class", Html::raw(class))
-            .with_html("branding", self.0.branding.head())
-            .with_html("asset_modules", crate::custom::head(&self.0.asset_modules))
+            .with_html("branding", self.0.branding.head(self.0.path, is_dark()))
+            .with_html("appearance", Html::raw(appearance()))
+            .with_html("asset_modules", crate::custom::head(&self.versioned_modules()))
             .render()
     }
 
+    /// The content hashes of Halogen's script and stylesheet and of the asset modules, folded into
+    /// one: a deploy that changes any of them reloads the pages that browsers have open. It holds no
+    /// origin, so that every host name of the application agrees on it.
     fn version(&self) -> Option<String> {
-        Some(laravel::url::vendor_asset("halogen", "app.js"))
+        let halogen = ["app.js", "app.css"].map(|file| {
+            let url = laravel::url::vendor_asset("halogen", file);
+            url.split_once("?id=").map(|(_, hash)| hash.to_owned())
+        });
+        let modules = self.0.asset_modules.iter().map(|module| module.versioned().version);
+        Some(version(halogen.into_iter().chain(modules)))
     }
 
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
@@ -35,12 +46,12 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             Some(user) if self.may_use_panel(user).await? => Some(user.clone()),
             _ => None,
         };
-        let (navigation, user_menu_items) = match &member {
+        let (navigation, user_menu) = match &member {
             Some(user) => (
                 navigation::navigation(&self.0, user).await?,
                 navigation::user_menu(&self.0, user).await?,
             ),
-            None => (Vec::new(), Vec::new()),
+            None => (Vec::new(), None),
         };
         let locale = i18n::locale();
         // The browser keeps the catalog until the locale or a message changes.
@@ -55,13 +66,22 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             brand_logo: self.0.branding.logo.map(Into::into),
             dark_mode_brand_logo: self.0.branding.dark_mode_logo.map(Into::into),
             brand_logo_height: self.0.branding.logo_height.map(Into::into),
+            brand_logo_collapsed: self.0.branding.logo_collapsed.map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
             locale,
             navigation,
-            user_menu_items,
+            // The browser writes the cookie, `false` once the user collapses the sidebar.
+            sidebar: self
+                .0
+                .shell
+                .sidebar
+                .to_schema(request.cookie(navigation::SIDEBAR_COOKIE).as_deref() == Some("false")),
+            user_menu,
+            default_theme_mode: self.0.branding.theme.default_mode,
+            without_theme_switcher: !self.0.branding.theme.has_switcher,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
-            asset_modules: self.0.asset_modules.iter().map(|&url| url.into()).collect(),
+            asset_modules: self.versioned_modules().into_iter().map(|module| module.url).collect(),
             render_hooks: render_hook::visible(&self.0.render_hooks, member.is_some()),
             database_notifications: self
                 .0
@@ -73,6 +93,10 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
                         .database_notifications_polling_interval
                         .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
                 }),
+            login_url: user.is_none().then(|| self.0.login_url()),
+            without_breadcrumbs: self.0.shell.without_breadcrumbs,
+            error_notifications: self.0.error_notifications.statuses().clone(),
+            without_error_notifications: !self.0.error_notifications.is_enabled(),
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.
@@ -106,6 +130,11 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 }
 
 impl<U: PanelUser> HandleInertiaRequests<U> {
+    /// The asset modules, as the page loads them.
+    fn versioned_modules(&self) -> Vec<Versioned> {
+        self.0.asset_modules.iter().map(AssetModule::versioned).collect()
+    }
+
     /// Whether the panel's access rule lets `user` in and, with
     /// [`email_verification`](Panel::email_verification), they have verified their address, as
     /// [`Authenticate`](super::Authenticate) and [`RequireVerifiedEmail`](super::RequireVerifiedEmail) ask.
@@ -146,6 +175,16 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
     }
 }
 
+/// The Inertia version of the content `hashes`, in order: a hash of them all, in hex. An asset whose
+/// hash is unknown counts as such.
+fn version(hashes: impl IntoIterator<Item = Option<String>>) -> String {
+    let mut hasher = DefaultHasher::new();
+    for hash in hashes {
+        hash.hash(&mut hasher);
+    }
+    format!("{:016x}", hasher.finish())
+}
+
 /// The notifications that the drawer pages through, as Filament's `DatabaseNotifications` does.
 const NOTIFICATIONS_PER_PAGE: u64 = 20;
 /// The query parameter of the drawer's cursor, apart from the page's own.
@@ -165,4 +204,26 @@ fn database_notifications<U: PanelUser>(props: Props, store: Arc<dyn UserNotific
             inertia::scroll_with(async move || store.page(&user, NOTIFICATIONS_PER_PAGE, NOTIFICATIONS_CURSOR).await)
                 .optional(),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_changed_module_hash_changes_the_version() {
+        let hashes = |module: &str| [Some("app".into()), Some("css".into()), Some(module.into())];
+        let current = version(hashes("3f9a"));
+        assert_eq!(current, version(hashes("3f9a")));
+        assert_ne!(current, version(hashes("b71c")));
+        assert_ne!(
+            current,
+            version([Some("app".into()), Some("css".into())]),
+            "a new module changes it"
+        );
+        assert!(
+            current.len() == 16 && current.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "{current}"
+        );
+    }
 }

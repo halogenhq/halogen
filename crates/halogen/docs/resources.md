@@ -65,6 +65,7 @@ use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction
 use halogen::form::{ColorPicker, Derive, Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
+use crate::admin::navigation::Desk;
 use crate::models::{Category, CategoryPolicy};
 
 /// The magazine's sections, in a tree.
@@ -72,7 +73,7 @@ use crate::models::{Category, CategoryPolicy};
     model = Category,
     policy = CategoryPolicy,
     navigation_icon = Icon::Folder,
-    navigation_group = "Newsroom",
+    navigation_group = Desk::Newsroom,
     navigation_sort = 3,
     record_title_attribute = "name"
 )]
@@ -127,7 +128,7 @@ The macro's arguments:
 | `slug` | The plural of the model's name in kebab case, as `categories` or `agenda-items`: the resource's URL segment. |
 | `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "category", "categories", "Categories". |
 | `navigation_icon` | None. Any [Lucide icon](https://lucide.dev/icons), as `Icon::Folder`. |
-| `navigation_group` | None. The label of the sidebar group the resource is in, such as `"Newsroom"`. |
+| `navigation_group` | None. The sidebar group the resource is in, a value of the panel's type of groups, such as `Desk::Newsroom`, which `halogen::HasLabel` names (see [Navigation](panel.md#navigation)). |
 | `navigation_sort` | None. The resource's place in its group, lowest first; the items without one follow, in the panel's order. |
 | `navigation` | `true`. `navigation = false` leaves the resource out of the sidebar, and its pages stay reachable. |
 | `record_title_attribute` | None. The column that names a record in titles, messages and searches, such as `name`. |
@@ -180,6 +181,7 @@ use halogen::Icon;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 
+use crate::admin::navigation::Desk;
 use crate::models::{User, UserPolicy};
 
 #[halogen::resource(
@@ -190,7 +192,7 @@ use crate::models::{User, UserPolicy};
     plural_model_label = "staff",
     navigation_label = "Staff",
     navigation_icon = Icon::Users,
-    navigation_group = "Administration",
+    navigation_group = Desk::Administration,
     record_title_attribute = "name"
 )]
 impl StaffResource {
@@ -377,6 +379,8 @@ Two people editing one record never overwrite each other's work silently. The ed
 
 The version is the integer column that `version = Post::lock_version` names, which each save increments, or else `updated_at`, or else a hash of the edit page's record. A counter catches two saves within the same second, which `updated_at` may miss, so The Forge's posts, which a writer and an editor co-edit, count their saves. `without_version_check` turns the check off for a resource.
 
+The check holds on every database. SQLite has no row locks, so there each of the panel's write transactions takes the database's write lock before it reads: two saves at once wait for each other, and the second finds the record changed rather than failing as busy.
+
 ## Transactions and write events
 
 `Panel::database_transactions()` runs each write of the panel in a database transaction, with its hooks, its relationship syncs and its write event's `at_dispatch` listeners, so an error anywhere rolls the whole write back. A resource opts out with `database_transactions = false`: The Forge's subscribers do, because their `after_create` mails the double opt-in, which must not wait on a transaction.
@@ -537,21 +541,22 @@ A CSV export streams as it is written, with no queue worker, up to `max_rows` (5
 
 `fn import` puts an Import button over the list. Its dialog takes a CSV file and maps the file's headers to the import's columns, guessing each by its name or label. Each row is written through the resource's form, as the create and edit pages write: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records it may update, and the hooks and write events run. `resolve_record(Post::canonical_url)` updates the record whose column matches the row and creates one otherwise, and `fill_on_create(Subscriber::source, "import")` sets a column that only a created record gets. An import runs over a queue batch in chunks of `chunk_size` rows (100), refuses a file of more than `max_rows` rows (10,000), and notifies the user when it finishes, with a CSV of the rows that failed and why. `laravel make:halogen-importer Post` writes `fn import` with a column for each field of the form.
 
-[Security](security.md#exports-and-imports) covers formula injection and who reaches the files.
+The files of queued exports and imports live on the panel's [files disk](panel.md#requests-and-writes), or on the disk that `file_disk("exports")` names on the `ExportAction` or `ImportAction`, until the scheduled [`halogen:prune`](deployment.md#uploads-and-files) deletes them a week later. [Security](security.md#exports-and-imports) covers formula injection, who reaches the files and the disks they may live on.
 
 ## Linking to a resource's pages
 
-`ResourcePage::Edit(&post.id).url::<User>("posts")` gives the absolute URL of one of a resource's pages, from the panel's user type and the resource's slug, following the panel's path. `ResourcePage::Index`, `Create`, `Edit(&key)` and `View(&key)` name the pages:
+`PostResource::url(ResourcePage::Edit(&post.id))` gives the absolute URL of one of the resource's pages, with the key typed as the model's route key, so a key of another type doesn't compile. `ResourcePage::Index`, `Create`, `Edit(&key)` and `View(&key)` name the pages, and the URL follows the panel's path:
 
 ```rust
 # use app::*;
 use halogen::{Icon, Notification, NotificationAction, ResourcePage, Status};
 
-use crate::models::{Post, User};
+use crate::admin::resources::PostResource;
+use crate::models::Post;
 
 /// `notification` about `post`, with a link to its edit page, where its writer and reviewer work.
 pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result<Notification> {
-    let url = ResourcePage::Edit(&post.id).url::<User>("posts")?;
+    let url = PostResource::url(ResourcePage::Edit(&post.id))?;
     Ok(notification
         .body(post.title.clone())
         .status(Status::Info)
@@ -560,6 +565,8 @@ pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result
 }
 # fn main() {}
 ```
+
+`ResourcePage::Edit(&key).url::<User>("posts")` takes the panel's user type and the resource's slug instead, for code that doesn't name the resource.
 
 ## How a request goes through Halogen
 

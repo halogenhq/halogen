@@ -9,26 +9,33 @@ use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
 use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use laravel::mail::Address;
+use laravel::rate_limit::Limit;
 use laravel::routing::Router;
 use serde::Serialize;
 
 use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors};
+use crate::console::PanelFiles;
 use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
+use crate::errors::ErrorNotifications;
 use crate::http::handlers::password_resets;
 use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
-use crate::navigation::{MenuItem, NavigationGroup, NavigationItem};
+use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, Registered};
-use crate::plugin::{AnyPlugin, AssetModule, Plugin};
+use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::resource::{BoxAbility, Resource};
 use crate::schema::{self, Icon};
 
 const ASSETS: Embedded = laravel::embed!("dist");
+
+/// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
+/// address to five a minute (`Login::authenticate`); a success doesn't count here.
+const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
 
 /// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
 const DATABASE_NOTIFICATIONS_POLLING_INTERVAL: Duration = Duration::from_secs(30);
@@ -49,16 +56,19 @@ pub struct Panel<U> {
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
-    pub(crate) asset_modules: Vec<&'static str>,
+    pub(crate) asset_modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<schema::RenderHookComponent>,
     /// The plugins that the panel registers as it registers itself.
     pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U>>>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
-    pub(crate) user_menu_items: Vec<MenuItem<U>>,
+    /// The user menu's items, in the groups that `user_menu_items` adds.
+    pub(crate) user_menu_groups: Vec<Vec<MenuItem<U>>>,
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
+    pub(crate) shell: Shell,
+    pub(crate) error_notifications: ErrorNotifications,
     /// The store of the users' notifications, which [`database_notifications`](Self::database_notifications) chose.
     pub(crate) database_notifications: Option<Arc<dyn UserNotifications<U>>>,
     pub(crate) database_notifications_polling_interval: Option<Duration>,
@@ -70,6 +80,16 @@ pub struct Panel<U> {
     pub(crate) translator: Arc<Translator>,
     /// What the builder found wrong with what it added, which the panel's boot reports.
     pub(crate) checks: BootChecks,
+    /// Failed logins from one IP address, whatever the login, which [`login_rate_limit`](Self::login_rate_limit) sets.
+    pub(crate) login_rate_limit: Limit,
+    /// The bytes of the uploads that one user's saves haven't taken yet, at most.
+    pub(crate) max_pending_upload_bytes: Option<u64>,
+    /// The disk of the panel's own files, which [`files_disk`](Self::files_disk) names, or else the
+    /// default disk.
+    pub(crate) files_disk: Option<String>,
+    /// Whether the disks of the panel's files may be public, as
+    /// [`allow_public_files_disk`](Self::allow_public_files_disk) lets them.
+    pub(crate) allows_public_files_disk: bool,
 }
 
 /// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
@@ -114,10 +134,12 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             plugins: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
-            user_menu_items: Vec::new(),
+            user_menu_groups: Vec::new(),
             user_name: None,
             user_avatar: None,
             unsaved_changes_alerts: false,
+            shell: Shell::default(),
+            error_notifications: ErrorNotifications::default(),
             database_notifications: None,
             database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
             middleware: MiddlewareGroup::new(),
@@ -127,6 +149,10 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             locale_resolver: None,
             translator: Arc::default(),
             checks: BootChecks::default(),
+            login_rate_limit: LOGIN_RATE_LIMIT,
+            max_pending_upload_bytes: None,
+            files_disk: None,
+            allows_public_files_disk: false,
         }
     }
 
@@ -378,12 +404,20 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// map, so the host builds the module with those left external, and its components share the
     /// panel's React, Inertia and form state.
     ///
-    /// A [`Plugin`]'s module lists what it registers, which its boot checks:
-    /// `AssetModule::new("/build/redirects.js").components(["RedirectsNotice"])`.
+    /// `url` is a file of the application's `public` directory, whose content hash the page loads it
+    /// with, as `?id=`, and which a deploy that changes it reloads the open pages for. A [`Plugin`]
+    /// embeds its bundle with [`AssetModule::embedded`] instead, and lists what its module registers,
+    /// which its boot checks:
+    /// `AssetModule::embedded("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])`.
+    ///
+    /// The panel fails to boot when the module's file isn't in the public directory or the bundle.
     pub fn asset_module(mut self, module: impl Into<AssetModule>) -> Self {
         let module = module.into();
         self.checks.asset_module(&module);
-        self.asset_modules.push(module.url);
+        for problem in module.problems() {
+            self.checks.problem(problem);
+        }
+        self.asset_modules.push(module);
         self
     }
 
@@ -417,21 +451,6 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             );
         }
         self.navigation_items.push(item);
-        self
-    }
-
-    /// Adds links to the user menu, such as to the user's profile, above its appearance choice. The
-    /// panel fails to boot when an item has no [`url`](MenuItem::url).
-    pub fn user_menu_items(mut self, items: impl IntoIterator<Item = MenuItem<U>>) -> Self {
-        for item in items {
-            if !item.has_url() {
-                self.checks.problem(
-                    "a user menu item has no URL: give it one, as in `MenuItem::new(\"Profile\").url(\"/profile\")`"
-                        .to_owned(),
-                );
-            }
-            self.user_menu_items.push(item);
-        }
         self
     }
 
@@ -526,6 +545,49 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// in.
     pub fn auth_middleware(mut self, middleware: impl IntoMiddleware) -> Self {
         self.auth_middleware.append(middleware);
+        self
+    }
+
+    /// Throttles the failed logins from one IP address, whatever login they try, to `limit`, rather
+    /// than five a minute, as in `login_rate_limit(Limit::per_minute(10))`. Above it, every attempt
+    /// from the address, a right password's too, is a `429` until the limit lets one through. A
+    /// success doesn't count, so staff who share an office's address don't lock each other out.
+    /// The address is `request.ip()`: behind a load balancer, trust it with
+    /// `middleware.trust_proxies([..])`, or every user shares its address.
+    pub fn login_rate_limit(mut self, limit: Limit) -> Self {
+        self.login_rate_limit = limit;
+        self
+    }
+
+    /// Refuses an upload, with a `422` on the file, once the uploads that one user's saves haven't
+    /// taken yet would hold more than `bytes`. Without it, the per-user throttle of 60 uploads a
+    /// minute and each field's `max_size_kb` bound them.
+    pub fn max_pending_upload_bytes(mut self, bytes: u64) -> Self {
+        self.max_pending_upload_bytes = Some(bytes);
+        self
+    }
+
+    /// Keeps the panel's own files on the disk named `disk`, as `config/filesystems` configures it,
+    /// rather than on the default disk: the uploads that wait for a save, and the files of the exports
+    /// and imports whose `file_disk` names no other. The panel serves them only through its own
+    /// authorized downloads, so the disk must be private: the panel fails to boot when it isn't
+    /// configured, or when anyone may download its files, as from the `public` disk, a local disk
+    /// marked `public()` or a public Laravel Cloud bucket, unless
+    /// [`allow_public_files_disk`](Self::allow_public_files_disk). An S3 bucket's policy, which the
+    /// panel can't read, decides whether its files are public.
+    ///
+    /// `halogen:prune`, which the application schedules, deletes the stale files.
+    pub fn files_disk(mut self, disk: impl Into<String>) -> Self {
+        self.files_disk = Some(disk.into());
+        self
+    }
+
+    /// Lets the panel's [`files_disk`](Self::files_disk), and an export's or import's `file_disk`,
+    /// be a public disk, whose files anyone with their URL downloads: the users' uploads, exports of
+    /// the records they may list and the rows their imports failed on. Only for a disk whose public
+    /// URLs nobody can guess or list.
+    pub fn allow_public_files_disk(mut self) -> Self {
+        self.allows_public_files_disk = true;
         self
     }
 
@@ -635,6 +697,7 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         app.views().namespace("halogen", laravel::embed!("resources/views"));
         app.routing().assets("halogen", ASSETS);
         app.instance(panel.clone());
+        app.instance(PanelFiles::of(&panel));
         if let Some(store) = &panel.database_notifications {
             store.register(app);
         }
@@ -644,19 +707,30 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         if panel.check().is_err() {
             return;
         }
+        for module in &panel.asset_modules {
+            if let Source::Embedded { namespace, files, .. } = module.source {
+                app.routing().assets(namespace, files);
+            }
+        }
         // The policy's nonce comes first in the host's middleware, which may read it.
         let mut routed = panel.clone();
         routed.middleware = MiddlewareGroup::new()
-            .with(SendContentSecurityPolicy(Arc::clone(&panel.content_security_policy)))
+            .with(SendContentSecurityPolicy(
+                Arc::clone(&panel.content_security_policy),
+                panel.path,
+            ))
             .with(panel.middleware.clone());
         app.routing().routes(move |route| crate::routes::routes(route, &routed));
     }
 
     /// Fails with a report of every problem that keeps the panel, with its plugins, from booting
-    /// (see [`assert_panel_boots`](crate::testing::assert_panel_boots)).
+    /// (see [`assert_panel_boots`](crate::testing::assert_panel_boots)), and of its files disks, which
+    /// the final configuration names.
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         let panel = app.resolve::<Self>().await?;
-        panel.check().map_err(|error| laravel::Error::msg(error.to_string()))
+        panel
+            .check_with(Some(app.config()))
+            .map_err(|error| laravel::Error::msg(error.to_string()))
     }
 }
 
@@ -692,10 +766,12 @@ impl<U> Clone for Panel<U> {
             plugins: self.plugins.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
-            user_menu_items: self.user_menu_items.clone(),
+            user_menu_groups: self.user_menu_groups.clone(),
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),
             unsaved_changes_alerts: self.unsaved_changes_alerts,
+            shell: self.shell.clone(),
+            error_notifications: self.error_notifications.clone(),
             database_notifications: self.database_notifications.clone(),
             database_notifications_polling_interval: self.database_notifications_polling_interval,
             middleware: self.middleware.clone(),
@@ -705,6 +781,10 @@ impl<U> Clone for Panel<U> {
             locale_resolver: self.locale_resolver.clone(),
             translator: Arc::clone(&self.translator),
             checks: self.checks.clone(),
+            login_rate_limit: self.login_rate_limit,
+            max_pending_upload_bytes: self.max_pending_upload_bytes,
+            files_disk: self.files_disk.clone(),
+            allows_public_files_disk: self.allows_public_files_disk,
         }
     }
 }

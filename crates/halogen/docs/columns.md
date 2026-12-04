@@ -23,7 +23,7 @@ The list's state lives in the URL, as `/admin/posts?search=rust&sort=-published_
 
 | Column | Column types | Options of its own |
 |---|---|---|
-| `TextColumn` | Any | `sortable`, `searchable` (text only), `description`, `limit`, `wrap`, `line_clamp`, `copyable`, `badge`, `color`, `colors`, `labels`, `prefix`, `suffix`, `placeholder`, `default`, `icon`, `tooltip`; on a number, `numeric(0)`, `money("VND")`; on a `Timestamp` or `civil::Date`, `date`, `date_time`, `time`, `since`; on a list such as `Json<Vec<String>>`, `list`, `limit_list(2)` |
+| `TextColumn` | Any | `sortable`, `searchable` (text only), `without_search_folding`, `sort_collation`, `description`, `limit`, `wrap`, `line_clamp`, `copyable`, `badge`, `color`, `colors`, `labels`, `prefix`, `suffix`, `placeholder`, `default`, `icon`, `tooltip`; on a number, `numeric(0)`, `money("VND")`; on a `Timestamp` or `civil::Date`, `date`, `date_time`, `time`, `since`; on a list such as `Json<Vec<String>>`, `list`, `limit_list(2)` |
 | `TextColumn::relationship(Post::user, User::name)` | A column of a related record | as `TextColumn`; `sortable` through a `#[belongs_to]` relation |
 | `TextColumn::count(Post::comments)` | How many records a relation relates | as `TextColumn` |
 | `TextColumn::exists`, `sum(User::posts, Post::fee)`, `avg` | Whether a relation relates any record, or the sum or average of their column | as `TextColumn`, without `sortable` and `searchable` |
@@ -35,7 +35,7 @@ A column of your own, whose cell is your React, is a [custom column](plugins.md#
 
 ## Options of every column
 
-Every column has `label`, which defaults to the column's name in sentence case, `toggleable`, which lets users hide it, `toggleable_hidden_by_default`, `alignment(Alignment::Center)`, `width("8rem")`, `visible_from(Breakpoint::Md)`, `header_tooltip`, `hidden()` and `visible_when(PostPolicy::view_fee)`. The browser remembers which columns each user hid, per panel and resource.
+Every column has `label`, which defaults to the column's name in sentence case, `toggleable`, which lets users hide it, `toggleable_hidden_by_default`, `alignment(Alignment::Center)`, `width("8rem")`, `visible_from(Breakpoint::Md)`, `header_tooltip`, `sort_nulls(Nulls::First)`, `hidden()` and `visible_when(PostPolicy::view_fee)`. The browser remembers which columns each user hid, per panel and resource.
 
 `visible_when` shows a column only to the users whom a `#[policy]` method without a record allows, and `hidden()` to nobody. A column that the user may not see leaves the page whole: its values leave the records, and the table can't be searched, sorted or filtered by it, so The Forge's writers never receive what the magazine pays them.
 
@@ -186,11 +186,43 @@ impl VenueResource {
 
 ## Search
 
-A list with searchable columns has a search box, and a list without any has none. The search ignores case and splits into words, and a record matches when each word, or each `"quoted phrase"`, is in one of the searchable columns, so "rust release" finds "Release notes for Rust". `.split_search_terms(false)` searches for the whole text instead, as The Forge's moderators paste an exact spam phrase. `.searchable((Post::id, Post::slug))` on the table searches more columns, shown or not: a text column for the words it contains, and any other column for a word that decodes as its type and equals its value, such as a post's ID. Only text columns are searchable in a column's own `searchable()`. The search is cut to 1,000 characters, and one of more than 50 words is searched for as a whole.
+A list with searchable columns has a search box, and a list without any has none. The search splits into words, and a record matches when each word, or each `"quoted phrase"`, is in one of the searchable columns, so "rust release" finds "Release notes for Rust". `.split_search_terms(false)` searches for the whole text instead, as The Forge's moderators paste an exact spam phrase. `.searchable((Post::id, Post::slug))` on the table searches more columns, shown or not: a text column for the words it contains, and any other column for a word that decodes as its type and equals its value, such as a post's ID. Only text columns are searchable in a column's own `searchable()`. The search is cut to 1,000 characters, and one of more than 50 words is searched for as a whole.
+
+The search ignores case and accents, so "pho" and "PHỞ" both find "Phở", and "huong" finds the posts of Trần Thị Hương through the author column. Postgres does it with the `unaccent` extension, which a migration creates:
+
+```rust
+use laravel::db::{AnyTransaction, Driver};
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    if tx.driver() == Driver::Postgres {
+        tx.query("CREATE EXTENSION IF NOT EXISTS unaccent").statement().await?;
+    }
+    Ok(())
+}
+# fn main() {}
+```
+
+MySQL and MariaDB compare with an accent- and case-insensitive collation, `utf8mb4_0900_ai_ci` and `utf8mb4_uca1400_ai_ci`. SQLite's `LIKE` ignores the case of ASCII letters only, so on SQLite "pho" finds "Pho" but neither "Phở" nor "PHỞ": laravel-rust offers no way to fold Unicode text on SQLite's connections. `without_search_folding()` searches a text column for the exact text, telling case and accents apart, as The Forge's old links are paths:
+
+```rust
+# use app::models::Redirect;
+use halogen::table::{Collation, TextColumn};
+
+# fn columns() {
+TextColumn::new(Redirect::from_path)
+    .searchable()
+    .without_search_folding()
+    .sortable()
+    .sort_collation(Collation::Binary);
+# }
+# fn main() {}
+```
 
 ## Sorting
 
 `sortable()` lets users sort by a column, which the URL spells `sort=title`, or `sort=-title` for descending. `.default_sort(Comment::created_at, SortDirection::Desc)` sorts a list whose URL asks for no sort, with the header showing its arrow, and lets the list be sorted by that column whether or not it is `sortable()`. A computed column sorts by the model columns that `sortable_by([Subscriber::last_name])` names, in turn; calling it again adds a tie-breaker of another type.
+
+A sort orders the same way on every database. The records without a value come last in both directions, so The Forge's drafts, which have no publication date, follow the published posts whichever way Published at sorts; `sort_nulls(Nulls::First)` puts them first, as the newsletter's unscheduled issues come before the scheduled ones. Text sorts alphabetically, upper and lower case together: in the database's collation on Postgres, MySQL and MariaDB, which a UTF-8 database orders by language, and with `NOCASE` on SQLite, which folds ASCII letters only. `sort_collation(Collation::Binary)` sorts a text column by code point, upper case first, as for paths and codes. A cursor-paginated table compares its sort's columns as they are, so it keeps the database's own order of text there.
 
 ## Pagination
 

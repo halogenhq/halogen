@@ -52,7 +52,7 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `TextInput::make('title')` | `TextInput::new(Post::title)` |
 | `->maxLength(255)`, `->hiddenOn(Operation::Edit)` | `.max_length(255)`, `.hidden_on(Operation::Edit)` |
 | `->components([...])`, `->schema([...])` | `.components((...))`, `.schema((...))`, with a tuple |
-| `protected static ?string $model = Post::class;`, `$recordTitleAttribute`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`, `$slug`, `$modelLabel` | `#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title", navigation_icon = Icon::Newspaper, navigation_group = "Newsroom", navigation_sort = 1, slug = "articles", model_label = "article")]` on `impl PostResource` |
+| `protected static ?string $model = Post::class;`, `$recordTitleAttribute`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`, `$slug`, `$modelLabel` | `#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title", navigation_icon = Icon::Newspaper, navigation_group = Desk::Newsroom, navigation_sort = 1, slug = "articles", model_label = "article")]` on `impl PostResource` |
 | `Heroicon::OutlinedNewspaper` | `Icon::Newspaper`, a [lucide](https://lucide.dev/icons) icon |
 | `public static function form(Schema $schema): Schema` | `fn form(form: Form<Post>) -> Form<Post>` |
 | `public static function table(Table $table): Table` | `fn table(table: Table<Post>) -> Table<Post>` |
@@ -88,7 +88,10 @@ A resource is an `impl` block with `form` and `table` in `src/admin/resources/`,
 # // The samples compile against the demo app, The Forge, as if they were its own code.
 # mod models { pub use app::models::*; }
 # mod policies { pub use app::policies::*; }
-# mod admin { pub mod resources { pub use app::admin::resources::*; } }
+# mod admin {
+#     pub mod navigation { pub use app::admin::navigation::*; }
+#     pub mod resources { pub use app::admin::resources::*; }
+# }
 # fn main() {}
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::form::{DateTimePicker, Form, Operation, Section, Select, TextInput, Toggle, field};
@@ -96,6 +99,7 @@ use halogen::table::{FilterValue, IconColumn, QueryFilter, SelectFilter, Table, 
 use halogen::{HasOptions, Icon, Panel};
 use laravel::db::Builder;
 
+use crate::admin::navigation::Desk;
 use crate::admin::resources::StaffResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 use crate::policies::AdminPolicy;
@@ -104,7 +108,7 @@ use crate::policies::AdminPolicy;
     model = Post,
     policy = PostPolicy,
     navigation_icon = Icon::Newspaper,
-    navigation_group = "Newsroom",
+    navigation_group = Desk::Newsroom,
     record_title_attribute = "title"
 )]
 impl PostResource {

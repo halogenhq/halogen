@@ -1,10 +1,11 @@
 use halogen::form::{Form, Select, TextInput};
-use halogen::table::{SortDirection, Table, TextColumn};
+use halogen::table::{Collation, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon};
 use laravel::validation::Rule;
 use serde_json::Value;
 
 use super::page::path_of;
+use crate::admin::navigation::Desk;
 use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
 
 /// The website's old links and where each leads: those that the plugin keeps as posts are renamed,
@@ -13,7 +14,7 @@ use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
     model = Redirect,
     policy = RedirectPolicy,
     navigation_icon = Icon::ArrowRightLeft,
-    navigation_group = "Administration",
+    navigation_group = Desk::Administration,
     record_title_attribute = "from_path"
 )]
 impl RedirectResource {
@@ -46,15 +47,22 @@ impl RedirectResource {
         ))
     }
 
-    /// Newest first, which puts the links of the posts renamed last on top.
+    /// Newest first, which puts the links of the posts renamed last on top. A path tells case and
+    /// accents apart, so the links are searched and sorted as written.
     fn table(table: Table<Redirect>) -> Table<Redirect> {
         table
             .columns((
                 TextColumn::new(Redirect::from_path)
                     .label("Old link")
                     .searchable()
+                    .without_search_folding()
+                    .sortable()
+                    .sort_collation(Collation::Binary)
                     .copyable(),
-                TextColumn::new(Redirect::to_path).label("Leads to").searchable(),
+                TextColumn::new(Redirect::to_path)
+                    .label("Leads to")
+                    .searchable()
+                    .without_search_folding(),
                 TextColumn::new(Redirect::status)
                     .badge()
                     .labels(RedirectStatus::options())

@@ -56,6 +56,7 @@ pub struct Field {
     relationship: Option<RecordOptions>,
     upload: Option<Upload>,
     items: Option<Items>,
+    max_items_for_processing: Option<usize>,
     is_virtual: bool,
     unique_where: Option<UniqueWhere>,
 }
@@ -96,6 +97,7 @@ impl Field {
             relationship: None,
             upload: None,
             items: None,
+            max_items_for_processing: None,
             is_virtual: false,
             unique_where: None,
         }
@@ -502,6 +504,16 @@ impl Field {
 
     pub(crate) fn set_items(&mut self, items: Items) {
         self.items = Some(items);
+    }
+
+    /// How many values a list input, such as a multiple select's, holds at most before anything
+    /// reads them (see [`Form::check_lists_for_processing`](crate::form::Form)).
+    pub(crate) fn max_items_for_processing(&self) -> Option<usize> {
+        self.max_items_for_processing
+    }
+
+    pub(crate) fn set_max_items_for_processing(&mut self, items: Option<usize>) {
+        self.max_items_for_processing = items;
     }
 
     /// Whether a policy method decides who may see or change the field.

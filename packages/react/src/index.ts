@@ -1,7 +1,8 @@
 /**
  * The library entry of `@halogenhq/react`, for host code that renders inside the panel: the persistent layout and the
  * contract of what a page passes it, the server-driven table, the form renderer with its store, the hooks, the
- * translator and the schema types that `halogen-schema` generates.
+ * translator, the formatter of dates and numbers that the panel's columns and entries use, and the schema types that
+ * `halogen-schema` generates.
  */
 
 export { DataTable, type EmbeddedTable } from '@/components/data-table';
@@ -18,6 +19,7 @@ export { useRouteFocus } from '@/hooks/use-route-focus';
 export { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 export { default as AppLayout } from '@/layouts/app-layout';
 export { useFormStore, type FormEndpoint, type FormStore, type FormStoreValues } from '@/lib/form-store';
+export { formatDate, formatNumber, type FormattedDate } from '@/lib/format';
 export { translator, useTranslator, type MessageKey, type Replacements, type Translator } from '@/lib/i18n';
 export type {
     CustomColumnProps,

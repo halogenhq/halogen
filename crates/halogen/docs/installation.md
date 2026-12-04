@@ -10,7 +10,8 @@
 
 ## Requirements
 
-- **A Laravel for Rust application** on `laravel-rust` 0.2.0 or later, below 0.3, with a database driver feature. Halogen's own tests run on PostgreSQL, with `database-postgres`. This page starts from the application that `laravel new example-app --rust` creates, as the [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) shows: a `User` model in `src/models/user.rs`, a library named `app`, and session authentication configured in `src/app.rs`.
+- **A Laravel for Rust application** on `laravel-rust` 0.2.0 or later, below 0.3, with the database driver feature of PostgreSQL, MySQL, MariaDB or SQLite, such as `database-postgres`. This page starts from the application that `laravel new example-app --rust` creates, as the [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) shows: a `User` model in `src/models/user.rs`, a library named `app`, and session authentication configured in `src/app.rs`.
+- **On PostgreSQL, the `unaccent` extension**, with which the tables' search ignores accents: a migration of yours creates it, as [Search](columns.md#search) shows.
 - **Rust 1.99** or later, which Laravel for Rust needs too.
 - **No Node.** The panel's frontend ships inside the crate, so the panel needs no Vite config and no frontend build. Your application may still use Node for a frontend of its own.
 

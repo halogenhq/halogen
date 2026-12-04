@@ -55,7 +55,7 @@ The documentation is Markdown in [`crates/halogen/docs`](crates/halogen/docs/REA
 
 ## Requirements
 
-- A Laravel for Rust application on `laravel-rust` 0.2.0 or later, below 0.3, with a database driver feature. Halogen is tested on PostgreSQL.
+- A Laravel for Rust application on `laravel-rust` 0.2.0 or later, below 0.3, with a database driver feature. Halogen is tested on PostgreSQL, MySQL, MariaDB and SQLite.
 - Rust 1.99 or later.
 - No Node for the panel.
 

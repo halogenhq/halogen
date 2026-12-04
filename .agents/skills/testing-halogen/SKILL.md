@@ -1,6 +1,6 @@
 ---
 name: testing-halogen
-description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests, the schema's generated types and corpus, feature tests in the examples/demo host app against Postgres, and headless-browser E2E on a private port — plus the safety rules around the maintainer's own dev app and database. Use before committing any lane or phase, and when a test fails mysteriously.
+description: Tests Halogen changes — unit tests, compile-fail (trybuild) tests, the schema's generated types and corpus, feature tests in the examples/demo host app against PostgreSQL, MySQL, MariaDB and SQLite, and headless-browser E2E on a private port — plus the safety rules around the maintainer's own dev app and database. Use before committing any lane or phase, and when a test fails mysteriously.
 ---
 
 # Testing Halogen
@@ -17,13 +17,14 @@ The framework's test API (`#[laravel::test]`, `acting_as`, factories, fakes) is 
 | Schema corpus (D31) | `crates/halogen/tests/corpus.rs` writes `crates/halogen-schema/fixtures/components/v{VERSION}` from the builders; `packages/react/src/corpus.test.tsx` renders every version with axe | `cargo test -p halogen --test corpus`, `npm --prefix packages/react test -- corpus` |
 | Docs | `crates/halogen/tests/docs.rs` checks the guide's links and anchors; `examples/demo/src/docs.rs` compiles the samples of the guide, the READMEs and the bundled agent skill as doctests | `cargo test -p halogen --test docs`, `cargo test -p halogen-demo --doc` |
 | Feature | `examples/demo/tests/<area>/`, in the feature's domain area | `cargo test -p halogen-demo`, or one area with `--test posts` |
-| Other databases | The demo's `on_every_database` tests, which CI's `aggregates` job runs on MySQL and SQLite | `DATABASE_URL='sqlite:///tmp/halogen_demo.sqlite?mode=rwc' cargo test -p halogen-demo --features laravel-rust/database-sqlite --test pages on_every_database` |
+| Other databases | The whole feature suite on MySQL, MariaDB or SQLite, which CI's `databases` job runs on each engine's oldest and newest supported release, with an E2E smoke | `cargo test -p halogen-demo --no-default-features --features mysql` with a `mysql://` or `mariadb://` `DATABASE_URL`, or `--features sqlite` with `sqlite::memory:` (`examples/demo/README.md`) |
 | Frontend | `packages/react` | `npm --prefix packages/react run types:check` and `npm --prefix packages/react test` (Vitest) |
 | E2E | `examples/demo/e2e`, headless Chromium against the served demo | below |
 
 - The generated files rewrite themselves when stale and fail the test, so a second run passes; commit what they wrote. A frozen corpus file only fails: the change broke a released schema (`crates/halogen-schema/src/corpus.rs`).
 - Compile-fail snapshots carry the compiler's and laravel-rust's wording. Bless them with `TRYBUILD=overwrite` on the toolchain that `.github/workflows/tests.yml` pins for its `minimum` leg and the committed `Cargo.lock`. CI compares them on that leg only; `HALOGEN_SKIP_COMPILE_FAIL=1` skips them elsewhere.
-- The feature tests need `DATABASE_URL` pointing at Postgres. `refresh_database` gives each test its own database (`<name>_1`, `<name>_2`, …), so they run in parallel and never touch the database they were pointed at.
+- The feature tests need `DATABASE_URL`, PostgreSQL's unless a Cargo feature picks another driver. `refresh_database` gives each test its own database (`<name>_1`, `<name>_2`, …), so they run in parallel and never touch the database they were pointed at; on SQLite each test builds an in-memory database instead, since the file copies lock each other in parallel (U31).
+- A test that compares an order or a search result must hold on every engine: NULLs sort last everywhere, but MySQL and MariaDB compare text through an accent- and case-insensitive collation, and SQLite folds ASCII case only (D41).
 
 ## Feature tests in the reference app
 
@@ -40,7 +41,7 @@ The demo is The Forge, the reference app (`AGENTS.md`, Demo). `examples/demo/REA
 
 `examples/demo/e2e` is a `@playwright/test` package. The E2E section of `examples/demo/README.md` says how to build the demo, give it an `APP_KEY` and run the scenarios, and lists them. Without an `APP_KEY` every request gets 400.
 
-- Run them against a database you created for the run, never one another agent or the maintainer uses, and on a free port from 8001 up with `E2E_PORT`. The config runs `migrate:fresh --seed --force`, serves the demo with `QUEUE_CONNECTION=sync`, and writes its stderr, where the `log` mailer writes links, to `SERVER_LOG`.
+- Run them against a database you created for the run, never one another agent or the maintainer uses, and on a free port from 8001 up with `E2E_PORT`. `DATABASE_URL` must be in the environment: the config refuses to start the demo without it, so a run never empties the database of `.env`. Build the demo with the engine's feature first. The config runs `migrate:fresh --seed --force`, serves the demo with `QUEUE_CONNECTION=sync`, and writes its stderr, where the `log` mailer writes links, to `SERVER_LOG`.
 - The scenarios share one seed and run one at a time. A scenario reads the seed's records, creates what it changes under names unique to the run (the `run` fixture of `support.ts`), counts relative to what it read and saves a seeded record only unchanged, so the set passes in any order. Data a scenario needs goes into the deterministic seed, where the domain explains it.
 - Each scenario says at its top what it covers and what it changes. `support.ts` holds `test` with its `errors` and `run` fixtures, `expect`, `logIn` and `audit`. The `errors` fixture fails a test on any console error, uncaught exception or request to a Vite port; a test allows the ones it causes on purpose with `errors.allow(/…/)`. `audit` runs axe against WCAG 2.2 A and AA and fails on serious or critical findings; axe opens a page of its own, so audit pages of a `browser.newContext()`, never `browser.newPage()`.
 - A Vietnamese user's panel is in Vietnamese, so a scenario that logs one in reads its labels from `examples/demo/resources/lang/halogen/vi.json`.

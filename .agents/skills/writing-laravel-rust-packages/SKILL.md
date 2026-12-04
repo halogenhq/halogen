@@ -26,7 +26,9 @@ fn register(&self, app: &mut Registrar) {
     app.views().namespace("halogen", laravel::embed!("resources/views"));    // view "halogen::app"
     app.routing().assets("halogen", ASSETS);                                 // embed!("dist") at /vendor/halogen/*
     app.instance(panel.clone());                                             // handlers take Inject<Panel<U>>
-    // … the database notifications' store, then the routes, unless the panel fails its boot check
+    app.instance(PanelFiles::of(&panel));                                    // the disks that `halogen:prune` cleans
+    // … the database notifications' store; then, unless the panel fails its boot check, each plugin's
+    // embedded asset module at /vendor/{namespace}/* and the routes
     app.routing().routes(move |route| crate::routes::routes(route, &routed));
 }
 ```
@@ -42,16 +44,17 @@ Under `web()`, the panel's routes would inherit the host's Inertia middleware, w
 
 ```rust
 MiddlewareGroup::new()
-    .with(EncryptCookies::except([COOKIE])) // the browser writes the `appearance` cookie in plain text
+    .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE])) // the browser writes these in plain text
     .with(StartSession)                     // before Inertia, which reads the session
     .with(SetLocale(panel.clone()))         // after the session, which holds the user; before anything that shows text
-    .with(HandleAppearance)                 // the first page's theme, from the cookie (D30)
+    .with(HandleAppearance(panel.branding.theme)) // the first page's theme, from the cookies (D30)
     .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
     .with(PageExpired(panel.clone()))       // wraps `PreventRequestForgery`; inside Inertia, which flashes its toast
     .with(panel.middleware.clone())         // `SendContentSecurityPolicy`, then the host's `Panel::middleware`
 ```
 
 - Apply it with `route.prefix(panel.path).middleware(web).with_head(head).group(..)`. Nested groups add `RedirectIfAuthenticated` for guests, and `Authenticate` with the host's `Panel::auth_middleware`, then `RequireVerifiedEmail` for the panel's pages.
+- `POST {panel}/csp-reports`, when the policy reports to the panel, sits outside the stack, with only a throttle and a body limit: browsers send reports without the page's cookies or CSRF token.
 - `route.fallback(..)` inside the prefix group keeps unknown `/admin/*` paths out of the host's fallback.
 - Register handlers as named fn items, not closures, so that they show in `route:list` and work with `route!()` and `Redirect::intended(handler, ())`. Generic handlers work: `resources::index::<U>`.
 - Registering the same method and path twice is a startup error.
@@ -61,7 +64,7 @@ MiddlewareGroup::new()
 `HandleInertiaRequests` (`crates/halogen/src/http/middleware/handle_inertia_requests.rs`) implements `inertia::Middleware`:
 
 - `root_view` renders `halogen::app` with the theme's class, the branding and the asset modules' import map.
-- `version` is `Some(laravel::url::vendor_asset("halogen", "app.js"))`. Never leave it `None`: the default is the host's Vite hash.
+- `version` hashes the content hashes of the bundle's `app.js` and `app.css`, which `laravel::url::vendor_asset` puts in their URLs, with the version of each asset module, so a deploy that changes any of them reloads open pages. Never leave it `None`: the default is the host's Vite hash.
 - `share` gives `panel` (the typed `schema::Panel`, with the navigation the user may see), `translations` (lazy, cached once per locale and catalog) and `auth.user` (the typed `schema::PanelUser`, never the serialized model), and the badges and database notifications when the panel has them.
 - `configure` encrypts history unless `Panel::without_history_encryption()`; `auth::logout` calls `inertia::clear_history()`.
 - `error_page` is `Some("Halogen/Error")`.

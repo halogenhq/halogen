@@ -11,6 +11,7 @@ use laravel::rate_limit::Limit;
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
+use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
 use crate::http::{PanelUser, throttle};
 use crate::{Notification, Panel, Status};
 
@@ -68,6 +69,12 @@ where
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
     let login = validated_login::<U>(&input).await?;
+    dispatch_security(PasswordResetRequested {
+        panel: panel.path.to_owned(),
+        login: login.to_owned(),
+        ip: request.ip().to_string(),
+    })
+    .await;
 
     passwords
         .send_reset_link_with(login, async |user, token| {
@@ -131,17 +138,21 @@ pub async fn reset_password<U: PanelUser>(
     let form: ResetPassword = request.validate().await?;
     let login = validated_login::<U>(&input).await?;
 
-    let user = passwords.validate(login, &form.token).await?;
-    let is_allowed = match &user {
-        Some(user) => panel.access.check(user).await?.allowed(),
-        None => false,
+    let user = match passwords.validate(login, &form.token).await? {
+        Some(user) if panel.access.check(&user).await?.allowed() => user,
+        _ => {
+            return Err(InvalidInput::new()
+                .with(U::LOGIN_FIELD, panel.trans("auth.password_reset.reset.invalid", &[]))
+                .into());
+        }
     };
-    if !is_allowed {
-        return Err(InvalidInput::new()
-            .with(U::LOGIN_FIELD, panel.trans("auth.password_reset.reset.invalid", &[]))
-            .into());
-    }
     passwords.reset(login, &form.token, &form.password).await?;
+    dispatch_security(PasswordReset {
+        panel: panel.path.to_owned(),
+        actor: serde_json::to_value(user.auth_id())?,
+        ip: request.ip().to_string(),
+    })
+    .await;
 
     Notification::new(panel.trans("auth.password_reset.reset.done", &[]))
         .status(Status::Success)

@@ -21,10 +21,10 @@ Nobody deletes themselves, a published post must be unpublished before it is del
 
 The panel, "The Forge", opens on the dashboard, then:
 
-- **Newsroom:** Posts, Comments (with the pending count), Categories and the Calendar. Tags are managed from a post.
+- **Newsroom:** Posts, New post, Comments (with the pending count), Categories and the Calendar (with the week's meetups). Tags are managed from a post.
 - **Events:** Meetups and Venues. The meetup form writes its agenda items.
 - **Audience:** Subscribers and the newsletter's Issues.
-- **Administration:** Staff, Redirects, Settings, Check a link, and Analytics and Search Console, external links. The Redirects plugin adds Redirects, Check a link and Search Console.
+- **Administration**, folded until opened: Staff, Redirects, Settings, Check a link, and Analytics and Search Console, external links that open in a new tab. The Redirects plugin adds Redirects, Check a link and Search Console.
 
 ## Logins
 
@@ -53,12 +53,14 @@ The seed is deterministic: fixed rows, with dates at fixed offsets from the day 
   - `components/`: the venue's map picker, column and entry.
   - `dashboard.rs` and `widgets/`: the dashboard, its filters and every widget, including those above and below a resource's pages.
   - `profile.rs`: the profile page.
-  - `plugins/redirects/`: the Redirects plugin, with its config section, resource, page, render hook and the listener that keeps a renamed post's old link.
+  - `navigation.rs`: `Desk`, the magazine's desks, which group the sidebar.
+  - `plugins/redirects/`: the Redirects plugin, with its config section, resource, page, render hook, the listener that keeps a renamed post's old link, and its built module in `dist/`, which it embeds.
 - `src/listeners.rs` and `src/jobs.rs`: the audit log that each write commits with, and `ReindexPost`.
 - `src/http/`: the website's own handlers, such as the newsletter's double opt-in link.
+- `src/console/mod.rs`: the schedule, which runs `halogen:prune` hourly.
 - `src/docs.rs`: Halogen's guide, its READMEs and its agent skill, whose code samples compile as doctests of The Forge, so that every example comes from its domain.
 - `database/`: the squashed migrations and the seeders, one per desk (`staff.rs`, `newsroom.rs`, `events.rs`, `audience.rs`), with their media.
-- `public/`: the theme (`css/admin.css`), the logos, the staff's portraits, the asset module (`build/halogen-extensions.js`, with its components in `build/halogen/`) and the Redirects plugin's module (`build/redirects.js`).
+- `public/`: the theme (`css/admin.css`), the logos, the staff's portraits and the asset module (`build/halogen-extensions.js`, with its components in `build/halogen/`).
 - `resources/js/halogen/`: the components' prop types, which ts-rs generates from their Rust structs.
 - `resources/lang/halogen/vi.json`: the panel's Vietnamese messages.
 - `tests/`: the feature tests, one crate per domain area: `posts`, `comments`, `taxonomy`, `events`, `audience`, `staff`, `pages` (the dashboard, Settings and the Calendar) and `panel` (login, the shell, navigation, notifications, i18n and routes), sharing `tests/support`. `tests/install.rs` runs `halogen:install` on the skeleton in `tests/fixtures`.
@@ -66,14 +68,24 @@ The seed is deterministic: fixed rows, with dates at fixed offsets from the day 
 
 ## Running the tests
 
-The feature tests need Postgres. `DATABASE_URL` is read from the environment, and each test gets its own copy of the database:
+The demo runs on PostgreSQL, MySQL, MariaDB and SQLite. A Cargo feature picks the driver: `postgres`, the default, `mysql`, which also serves MariaDB, or `sqlite`. `DATABASE_URL` in the environment picks the database, and each test gets its own copy of it, which `refresh_database` creates on the server, so the database user needs permission to create databases:
 
 ```sh
-export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_demo
-cargo test -p halogen-demo
+# PostgreSQL
+DATABASE_URL=postgres://postgres@127.0.0.1/halogen_demo cargo test -p halogen-demo
+# MySQL
+DATABASE_URL=mysql://root@127.0.0.1/halogen_demo cargo test -p halogen-demo --no-default-features --features mysql
+# MariaDB, whose scheme tells the query builder to write MariaDB's SQL
+DATABASE_URL=mariadb://root@127.0.0.1/halogen_demo cargo test -p halogen-demo --no-default-features --features mysql
+# SQLite, an in-memory database per test
+DATABASE_URL=sqlite::memory: cargo test -p halogen-demo --no-default-features --features sqlite
 ```
 
+On SQLite each test builds its own in-memory database, because the file copies that `refresh_database` makes lock each other when tests run in parallel (upstream ask U31). The tests compare URLs on `http://localhost`, which `src/testing.rs` sets as `APP_URL` whatever the `.env` serves the demo on.
+
 ## Serving the app
+
+`.env.example` has a preset per engine, `DB_CONNECTION` and `DATABASE_URL`: keep the one for the driver the demo is built with, and pass the same feature to `cargo run`, as in `cargo run --no-default-features --features sqlite -- serve`.
 
 ```sh
 cp examples/demo/.env.example examples/demo/.env
@@ -89,19 +101,20 @@ Log in at `http://127.0.0.1:8001/admin` with one of the logins above.
 
 `e2e/` is a [Playwright](https://playwright.dev) package. Each `*.spec.ts` says at its top what it covers and what it changes, and `support.ts` holds what they share: the seeded logins, a name unique to each test for the records it creates, axe-core, which fails a page on any serious or critical WCAG 2.2 AA violation, and a check that fails a test on any console error, uncaught exception or request to a Vite dev server that the test doesn't expect.
 
-The scenarios run one at a time on a single `migrate:fresh --seed`, with no SQL file. A scenario reads the seed's records, creates what it changes under its own names and counts relative to what it read, so the set passes in any order. Playwright builds nothing: build the demo, give it an `.env` with an `APP_KEY` (see above) and point `DATABASE_URL` at a database the scenarios may wipe. The config then runs `migrate:fresh --seed` and serves the demo on port 8001, or on `E2E_PORT`, with `QUEUE_CONNECTION=sync`, `APP_URL` set to its own URL and its stderr in `SERVER_LOG`, where the `log` mailer writes the links that `auth-pages.spec.ts` follows:
+The scenarios run one at a time on a single `migrate:fresh --seed`, with no SQL file. A scenario reads the seed's records, creates what it changes under its own names and counts relative to what it read, so the set passes in any order. Playwright builds nothing: build the demo with the engine's feature, give it an `.env` with an `APP_KEY` (see above) and point `DATABASE_URL`, in the environment, at a database the scenarios may wipe; the config refuses to start the demo without one, so a run never empties the database of `.env`. The config then runs `migrate:fresh --seed` and serves the demo on port 8001, or on `E2E_PORT`, with `QUEUE_CONNECTION=sync`, `APP_URL` set to its own URL and its stderr in `SERVER_LOG`, where the `log` mailer writes the links that `auth-pages.spec.ts` follows:
 
 ```sh
-cargo build -p halogen-demo
+cargo build -p halogen-demo            # or --no-default-features --features mysql or sqlite
 cd examples/demo/e2e
 npm ci
 npx playwright install chromium
+export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_e2e
 npx playwright test                    # every scenario
 npx playwright test reactivity         # one of them
 E2E_PORT=8002 npx playwright test      # on another port
 ```
 
-`BASE_URL` points the scenarios at a demo that is already running instead, freshly seeded and with its stderr in `SERVER_LOG`. CI runs every scenario against Postgres on each change (`.github/workflows/tests.yml`), and keeps the traces of those that fail.
+`BASE_URL` points the scenarios at a demo that is already running instead, freshly seeded and with its stderr in `SERVER_LOG`. CI runs every scenario against PostgreSQL on each change (`.github/workflows/tests.yml`), and keeps the traces of those that fail. Its `databases` job runs the feature tests and a smoke of four scenarios (`posts-table`, `relation-managers`, `conflict-merge` and `dashboard`) on each engine's oldest and newest supported release.
 
 | Scenario | Covers |
 |---|---|
@@ -119,16 +132,19 @@ E2E_PORT=8002 npx playwright test      # on another port
 | `table-defaults.spec.ts` | Create another, default sorts and prefetch on Comments, Issues and Posts. |
 | `locale.spec.ts` | A Vietnamese browser and the editor's language. |
 | `panel-shell.spec.ts` | The first paint's theme, leaving a dirty form and an expired CSRF token. |
+| `shell-navigation.spec.ts` | The sidebar collapsed and its groups folded across a reload, its menus when collapsed, and a viewer's 403 inside the layout with axe gating `region`. |
 | `accessibility.spec.ts` | axe in light and dark mode on the login, posts, comments, venue and subscriber View pages, Settings, the Calendar and each step of the Issue wizard, and the focus after visits, saves, dialogs and deletes. |
 | `auth-pages.spec.ts` | Password reset, email verification and the profile, for a new staff member. |
 | `dashboard.spec.ts` | The dashboard's widgets, filters and who sees which, and the posts' weekly chart. |
 | `database-notifications.spec.ts` | The bell and its drawer, for a contributor whose drafts an editor publishes. |
 | `import-export.spec.ts` | A partner's feed imported into Posts through the list's dialog, and the subscribers' queued workbook linked from its notification. |
-| `csp.spec.ts` | The panel's strict script CSP through the dashboard, the lists, the rich and Markdown editors, the Calendar, the map, the Issue wizard and Settings. |
+| `csp.spec.ts` | The panel's strict CSP, scripts and style elements with the nonce, through every kind of page: the auth pages, the dashboard, the lists, the View page, the rich and Markdown editors, the Calendar, the map, the Redirects plugin, the Issue wizard, Settings, a 404 and a viewer's 403, the bell, a modal, the import dialog and the collapsed sidebar. |
 
 ## Coverage map
 
 Every row names one place in the domain and why the feature belongs there, and links the page of [Halogen's docs](../../crates/halogen/docs/README.md) that documents it. A change that adds, moves or removes a feature updates its row in the same commit. [Planned phases](#planned-phases) names the places of the features that the roadmap still has to build, and [Not placed](#not-placed) lists the features that have no honest place in a magazine.
+
+**Runs on:** PostgreSQL 15 to 19, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3 and SQLite, each with one command under [Running the tests](#running-the-tests) and a preset in `.env.example`; CI runs the whole feature suite and an E2E smoke on each (`databases` in `.github/workflows/tests.yml`). On SQLite, the smoke leaves out `conflict-merge`, whose merged save loses its toast now and then with database sessions until U19.
 
 ### Panel (`src/admin/mod.rs`)
 
@@ -136,20 +152,51 @@ Every row names one place in the domain and why the feature belongs there, and l
 |---|---|---|---|
 | `Panel::new(AdminPolicy::view_panel)`, `email_verification()` | The panel | Staff enter once their email is verified; the seeded invitee waits on the prompt. | [Panel](../../crates/halogen/docs/panel.md#authentication-pages) |
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `favicon` | The panel | "The Forge" wordmark in both themes; the name titles pages and is the logo's text alternative. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
+| `brand_logo_collapsed` | The panel, `/logo-mark.svg` | The anvil alone, where the collapsed sidebar has no room for the wordmark. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
 | `colors` | The panel | The magazine's blue, at a checked 4.5:1 contrast. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
+| `touch_icon`, `manifest`, `theme_color` | The panel, `/apple-touch-icon.png` | Staff add the panel to their phones' home screens, where it opens as an app in the page's colors. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
+| The system theme on the first paint without a client hint | Login in Safari or Firefox with a dark system theme | The scheme that the bundle found keeps the next page from flashing light. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
 | `theme_stylesheet("/css/admin.css")` | The panel | The magazine's tighter `--radius` and ink `--sidebar`. | [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) |
 | `database_transactions()` | The panel | Each write commits with its audit entry; Subscribers opt out. | [Panel](../../crates/halogen/docs/panel.md#requests-and-writes) |
-| `navigation_groups`, `NavigationGroup::icon`, `collapsible` | Newsroom, Events, Audience, Administration | The four desks of the magazine. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
-| `navigation_item`, `NavigationItem::url`, `icon`, `group`, `visible` | "Analytics" in Administration, `visible(AdminPolicy::view_analytics)` | Editors and admins read traffic in an external tool. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
-| `user_menu_items`, `MenuItem::visible` | "Style guide", `visible(AdminPolicy::view_style_guide)` | Writers (authors, contributors, editors) follow the house style. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
+| `navigation_groups`, typed groups (`Desk`, `src/admin/navigation.rs`), `NavigationGroup::icon`, `collapsible`, `collapsed` | Newsroom, Events, Audience, Administration; Administration starts folded | The four desks of the magazine. Each role works at one or two of them and folds the others away; most staff work at the first ones. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
+| `navigation_item`, `NavigationItem::url`, `open_url_in_new_tab`, `icon`, `group`, `visible` | "Analytics" in Administration, `visible(AdminPolicy::view_analytics)` | Editors and admins read traffic in an external tool, beside the panel. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
+| `NavigationItem::url_using` with a typed target, `sort` | "New post" in the Newsroom, `PostResource::url(ResourcePage::Create)`, `visible(PostPolicy::create)` | Writers start a post from wherever they are. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
+| The sidebar collapsed to its icons, kept across visits, and its groups' folded state | Every page | Editors give the posts list the width of the screen. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
+| `user_menu_items`, `MenuItem::visible`, `open_url_in_new_tab` | "Style guide", `visible(AdminPolicy::view_style_guide)` | Writers (authors, contributors, editors) follow the house style, beside the panel. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
+| A second `user_menu_items` group, `MenuItem::action`, `UserMenuAction` with a confirmation and `Color::Danger` | "Clear my drafts", for writers (`src/admin/actions/clear_my_drafts.rs`) | Writers start their pitches over; their published posts stay. | [Actions](../../crates/halogen/docs/actions.md#user-menu-actions) |
 | `user_name`, `user_avatar` | The panel | The name with the role's label; the avatar from `User::avatar` on the `public` disk. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
 | `unsaved_changes_alerts()` | The panel | Posts and issues are long forms. | [Panel](../../crates/halogen/docs/panel.md#requests-and-writes) |
+| The error page inside the layout, with breadcrumbs and Go back | A viewer opening a post's edit URL (`403`); an unknown post key (`404`) | Viewers read posts but edit none; a link to a deleted post. | [Panel](../../crates/halogen/docs/panel.md#errors-and-breadcrumbs) |
+| `error_notification(StatusCode::PAYLOAD_TOO_LARGE, ..)` | The panel | Writers attach photos straight from their cameras, over the server's 16 MB. | [Panel](../../crates/halogen/docs/panel.md#errors-and-breadcrumbs) |
+| Breadcrumbs, the record crumb linked to View | Every record page; a post's edit page leads to its View page | Editors move between a post's View and edit pages. | [Panel](../../crates/halogen/docs/panel.md#errors-and-breadcrumbs) |
 | `middleware`, `auth_middleware` | `CacheHeaders`: `private, no-cache` on every panel page, `no-store` once logged in | Revalidate panel pages; never store a logged-in user's. | [Panel](../../crates/halogen/docs/panel.md#requests-and-writes) |
 | `translations("vi", ..)`, `locale_using` | The panel | A Hanoi newsroom: the user's `locale`, else the browser's `Accept-Language`. | [Panel](../../crates/halogen/docs/panel.md#languages) |
 | `dashboard`, `resource`, `page`, `custom_page`, `profile`, `database_notifications`, `asset_module` | The panel | Every page below; the asset module `/build/halogen-extensions.js`. | [Panel](../../crates/halogen/docs/panel.md#reference) |
 | The boot check, `halogen::testing::assert_panel_boots` | The panel, in `tests/panel/boot_check.rs`, which runs the `panel_boots` test that `halogen:install` writes | Each resource, page and relationship the magazine adds is checked by `cargo test` before a deploy boots it: slugs, labels, related models' resources and what each resource's `new` finds. | [Testing](../../crates/halogen/docs/testing.md#the-boot-check) |
-| The strict script Content Security Policy, with a nonce on each response | Every panel response; `e2e/csp.spec.ts` fails on any violation | The panel runs only its own scripts. `style-src` keeps `'unsafe-inline'`, because the chart's and the rich editor's styles and sonner's stylesheet are injected. | [Security](../../crates/halogen/docs/security.md#content-security-policy) |
+| The strict Content Security Policy, with a nonce on each response for scripts and style elements, and `'unsafe-inline'` on `style` attributes alone | Every panel response; `e2e/csp.spec.ts` fails on any violation | The panel runs only its own scripts and style elements: the chart's, the rich editor's, Base UI's and the progress bar's styles carry the nonce, and sonner's stylesheet is in `app.css`. | [Security](../../crates/halogen/docs/security.md#content-security-policy) |
+| `content_security_policy(\|csp\| csp.report_to_panel())`, the throttled `POST /admin/csp-reports` that logs | The panel; `tests/panel/csp.rs` | The newsroom's log shows what the strict policy refused, as when a plugin's update adds a style without the nonce. | [Security](../../crates/halogen/docs/security.md#violation-reports) |
+| The login's second bucket, five failed attempts a minute from one IP address whatever the login (`login_rate_limit`'s default) | The login page | The whole newsroom logs in from the office's one address, so a success doesn't count, while a password sprayed over the staff's accounts stops after the fifth. | [Security](../../crates/halogen/docs/security.md#panel-access) |
+| Exports started by a `POST` with a one-time signed link, and per-user throttles on export and import starts | The Posts and Subscribers exports, the Posts import | A cross-site page can't make an editor's browser export the archive or queue a workbook. | [Security](../../crates/halogen/docs/security.md#exports-and-imports) |
+| Uploads that need `create`, or `update` of the record named, the per-user throttle (60 a minute) and `max_pending_upload_bytes` | The Post cover and the content's images; 64 MB a writer | A viewer reads every post and uploads nothing, and abandoned drafts can't fill the newsroom's disk. | [Security](../../crates/halogen/docs/security.md#file-uploads-and-rich-editor-attachments) |
+| The security events and `assert_security_event` | The login, logout and password reset in `tests/panel/security_events.rs`, a viewer's denied create page, the Posts and Subscribers export downloads and the Posts import | The newsroom's trail of who logged in, was refused or took the archive away; P53's activity log records them. | [Security](../../crates/halogen/docs/security.md#security-events) |
+| `files_disk("local")`, private, which the boot checks | The Post cover's uploads that wait for a save, and the Subscribers export's workbook | Licensed photos and readers' addresses stay on the private disk, which a deploy points at a private bucket. | [Security](../../crates/halogen/docs/security.md#exports-and-imports) |
+| `halogen:prune` in the schedule (`src/console/mod.rs`, hourly) | The Post cover's abandoned uploads after a day; the subscribers' workbooks after a week | Abandoned drafts don't fill the disk, and readers' addresses don't linger in old workbooks. | [Deployment](../../crates/halogen/docs/deployment.md#uploads-and-files) |
+| Asset modules and the files they import at their content hashes (`?id=`, through the import map), folded into the Inertia version | `/build/halogen-extensions.js` and the `halogen/*.js` files it imports, hashed from `public`; the Redirects plugin's embedded `redirects.js` and its `redirects-notice.js`; `tests/panel/routes.rs` | A deploy that changes the map picker, the Calendar or the Redirects notice reloads the editors' open pages, and their browsers never run a stale file. | [Plugins](../../crates/halogen/docs/plugins.md#asset-modules) |
 | `path`, `locale`, `without_login` | P16's second panel, the contributors' portal at `/write`, Vietnamese only, through the host's own login page | One panel can't show a second path, a fixed locale and its own login at once. | [Panel](../../crates/halogen/docs/panel.md#reference) |
+
+### Indexes (`database/migrations`)
+
+A list sorts, filters and counts in the database, so each place below has the index it reads. Every foreign key has one, which MySQL and MariaDB add for a constraint but PostgreSQL and SQLite don't, and so does every column a list sorts or filters on, apart from the text that search matches anywhere in a value. Each is named `{table}_{columns}_index`.
+
+| Index | Place | Why there |
+|---|---|---|
+| `posts`: `user_id, published`; `reviewer_id`; `category_id`; `subcategory_id` | A writer's posts and drafts, a reviewer's posts, the Category filter and the sections' counts | The keys of a post, which the Staff managers, the doughnut chart and a deleted section's posts read. |
+| `posts`: `title`, `stage`, `cover`, `published_at`, `created_at`, `published, published_at`; `slug` | The posts list's sorts and filters, the Calendar, the weekly chart and the writer fees; `after_save`'s check of the slug | The list's every page and the dashboard read them. |
+| `post_tag`: `tag_id`; `category_user`: `user_id`; `categories`: `parent_id`, `name` | A tag's posts, a staff member's beats, a section's subsections, the Categories list's sort | The other side of each pivot's unique index, and the taxonomy's lists. |
+| `comments`: `post_id`; `status, created_at`; `created_at` | The posts list's comment counts and a post's delete; the queue's tabs and the Received filter and sort | The posts list counts each page's comments, and a moderator works the queue all day. |
+| `meetups`: `venue_id`, `title`, `starts_at`; `agenda_items`: `meetup_id, position`; `venues`: `name`, `city`, `capacity` | A venue's meetups and the Meetups list's sorts and Upcoming filter; a meetup's programme in its order; the Venues list's sorts | The events desk's lists and managers. |
+| `subscribers`: `status, created_at`, `created_at`, `first_name`, `last_name`, `confirmed_at`; `issues`: `send_at`, `sent_at` | The subscribers' Status filter and its default sort, the other sorts and filters of a long list; the Issues list's sorts | The audience desk's lists. |
+| `users`: `name`, `email_verified_at`; `redirects`: `post_id`, `created_at`; `notifications`: `user_id, created_at, id`, `user_id, read_at` | The Staff list's sort and Verified filter; a post's old links and the Redirects list's sort; the bell's pages and unread count | The administration's lists and the shell's bell. |
 
 ### Resources (`#[halogen::resource]`)
 
@@ -162,6 +209,7 @@ Every row names one place in the domain and why the feature belongs there, and l
 | `view = true` with an infolist | Posts, Venues, Subscribers | A published post read by colleagues; a venue's logistics; a subscriber looked up by support. | [Resources](../../crates/halogen/docs/resources.md#the-view-page) |
 | `view = true` without an infolist | Staff | A colleague's profile is the read-only form. | [Resources](../../crates/halogen/docs/resources.md#the-view-page) |
 | `version = Post::lock_version` | Posts | Writer and editor co-edit a post; a counter survives same-second saves. | [Resources](../../crates/halogen/docs/resources.md#stale-saves) |
+| A write transaction that takes SQLite's write lock before its check | The post form's conflict dialog | Two saves at once end in one save and one conflict on SQLite too. | [Resources](../../crates/halogen/docs/resources.md#stale-saves) |
 | `updated_at` version token (the default) | Staff and the rest | The default needs no column. | [Resources](../../crates/halogen/docs/resources.md#stale-saves) |
 | `database_transactions = false` | Subscribers | `after_create` sends the double opt-in mail, which must not wait on a transaction. Its signed link (`ValidateSignature`) confirms the subscription once. | [Resources](../../crates/halogen/docs/resources.md#transactions-and-write-events) |
 | `query` | Posts, Staff | Authors and contributors reach only their own posts and their own staff record. | [Resources](../../crates/halogen/docs/resources.md#scoping-the-records) |
@@ -209,6 +257,7 @@ Every row names one place in the domain and why the feature belongs there, and l
 | `preload`, `option_label` | Meetup `venue_id` | Few venues, named with their city. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
 | `searchable` on a relationship | Comment `post_id` | Thousands of posts. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
 | `Select::belongs_to_many` | Post `tags` | Synced in the save's transaction. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
+| A list input's default `max_items_for_processing` (500), with its keys de-duplicated and checked in one query | Post `tags` | A crafted save of 100k tag keys is a `422` before any is read, so it can't hold a worker. | [Security](../../crates/halogen/docs/security.md#processing-caps) |
 | `CheckboxList::enum_options`, `columns`, `bulk_toggleable` | Meetup `audiences` | | [Fields](../../crates/halogen/docs/fields.md#choices) |
 | `CheckboxList::options` | Subscriber `interests` | The newsletter's editions. | [Fields](../../crates/halogen/docs/fields.md#choices) |
 | `CheckboxList::belongs_to_many` | Staff `categories` ("Beats") | An editor's few sections. | [Fields](../../crates/halogen/docs/fields.md#relationships) |
@@ -324,6 +373,10 @@ Every row names one place in the domain and why the feature belongs there, and l
 | `max_selectable_records(500)` | Comments | Bulk moderation is capped. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
 | `without_record_url` | Comments | Moderation happens in the row's actions. | [Columns](../../crates/halogen/docs/columns.md#rows-and-selection) |
 | `Table::searchable([Post::id, Post::slug])` | Posts | Find a post by its ID or its URL. | [Columns](../../crates/halogen/docs/columns.md#search) |
+| A search that ignores case and accents (D41), with Postgres's `unaccent` from `0001_01_01_000018_create_unaccent_extension` | Posts by title and author; Subscribers by name | Vietnamese titles and names, typed with or without accents: "pho" finds "Phở", "huong tran" finds Trần Hương. SQLite folds ASCII case only until U23. | [Columns](../../crates/halogen/docs/columns.md#search) |
+| `without_search_folding`, `sort_collation(Collation::Binary)` | Redirects: Old link and Leads to | A path tells case and accents apart, so the links are searched and sorted as written; the columns are `utf8mb4_bin` on MySQL and MariaDB. | [Columns](../../crates/halogen/docs/columns.md#search) |
+| NULLs last in both directions, and text sorted with upper and lower case together, on every engine (D41) | Posts by Published at and by Title | Drafts have no publication date and follow the published posts either way; titles sort alike on SQLite. | [Columns](../../crates/halogen/docs/columns.md#sorting) |
+| `sort_nulls(Nulls::First)` | Issues by Sends | The issues no one has scheduled yet come first, either way. | [Columns](../../crates/halogen/docs/columns.md#sorting) |
 | Number pages (default) | Posts, Comments, and the rest | Tabs count by number. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
 | `cursor_paginate` | Subscribers; the Reviews relation manager | No count on a large list. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
 | `select_current_page_only` | Subscribers | Cursor pages have no total to select across. | [Columns](../../crates/halogen/docs/columns.md#pagination) |
@@ -398,8 +451,10 @@ Every row names one place in the domain and why the feature belongs there, and l
 | Feature | Place | Why there | Docs |
 |---|---|---|---|
 | `#[halogen::page]`: `components`, `mount`, `submit`, `header_actions`, `policy`, `navigation_group` | `SettingsPage` (the `Setting` row) | A singular resource: the publication's settings. | [Panel](../../crates/halogen/docs/panel.md#schema-pages) |
-| `CustomPage`, typed `Props` exported with ts-rs | `CalendarPage` ("Calendar") | The month's published and scheduled posts, in the Posts resource's scope, and its meetups need a calendar that no schema page renders. | [Plugins](../../crates/halogen/docs/plugins.md#custom-pages) |
+| `CustomPage`, typed `Props` exported with ts-rs | `CalendarPage` ("Calendar"): a month grid, Monday first, of `CalendarDay`s whose `CalendarEvent`s carry a `CalendarEventKind` and a link to the page the reader may open (a post's View page, a contributor's own edit page, a meetup's edit page for its organisers) | The month's published posts, in the Posts resource's scope, and its meetups need a calendar that no schema page renders. Its days are UTC's until the panel has a time zone (P35 T35.4). | [Plugins](../../crates/halogen/docs/plugins.md#custom-pages) |
+| A custom page's `navigation_badge`, `Badge::tooltip` | The Calendar: the meetups of the next seven days, "Meetups this week" | Organisers and writers plan around the week's meetups. | [Panel](../../crates/halogen/docs/panel.md#navigation) |
 | `asset_module` with `registerHalogenComponent` and `registerHalogenPage` | `public/build/halogen-extensions.js` | Registers `MapPicker`, `LocationColumn`, `LocationEntry`, the dashboard's `NextMeetup` and `Calendar`. | [Plugins](../../crates/halogen/docs/plugins.md#asset-modules) |
+| `formatDate` and `formatNumber` from `@halogenhq/react` | `NextMeetup`'s start, and the Calendar's days and times | A host component shows a date as the panel's columns and entries do, in the viewer's language. | [Plugins](../../crates/halogen/docs/plugins.md#asset-modules) |
 | `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan`, `BulkActionRan`, `#[listener(at_dispatch)]` | `src/listeners.rs` → `AuditEntry` | The magazine keeps an audit log that commits with each write. | [Resources](../../crates/halogen/docs/resources.md#transactions-and-write-events) |
 | `halogen::events::{ACTOR, PANEL}` in a job | `ReindexPost`, dispatched by `after_save` | The site's search index learns who saved. | [Resources](../../crates/halogen/docs/resources.md#transactions-and-write-events) |
 | `HasLabel`, `HasOptions`, `#[label]`, `Input`, `Blocks`, `Action`, `halogen::TS` derives | The enums, `Speaker`, `IssueSection`, action inputs, custom props | | [Fields](../../crates/halogen/docs/fields.md#choices) |
@@ -412,9 +467,9 @@ Every row names one place in the domain and why the feature belongs there, and l
 | A `#[derive(Section)]` config section | `RedirectsConfig`: `REDIRECTS_POST_PATH`, `/posts/` by default | Where the website serves a post is the deploy's to set; the listener, the page and the notice build links from it. | [Plugins](../../crates/halogen/docs/plugins.md#writing-a-plugin) |
 | A plugin's resource | `RedirectResource` (`Redirect`) in Administration, under `RedirectPolicy`: editors and admins keep the links, viewers read them. The old link's `dehydrate_state` keeps a pasted link as its path, as Check a link reads one | Editors add the links that no rename made, such as the old feed's (`/rss` → `/feed`, 308). | [Plugins](../../crates/halogen/docs/plugins.md#writing-a-plugin) |
 | A plugin's page with a `PageAction` | Check a link (`CheckLinkPage`), whose `CheckLink` takes a reader's link whole and tells where it leads | Support answers readers whose bookmark no longer works. | [Plugins](../../crates/halogen/docs/plugins.md#writing-a-plugin) |
-| A plugin's `navigation_item` with `visible` | Search Console in Administration, `visible(RedirectPolicy::create)` | Where the editors find the links that readers no longer reach. | [Plugins](../../crates/halogen/docs/plugins.md#writing-a-plugin) |
-| `render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, ..)`, `HookComponent` with typed props exported by ts-rs | The end of the sidebar's navigation, for every staff member | A writer reads that a better headline breaks no link. | [Plugins](../../crates/halogen/docs/plugins.md#render-hooks) |
-| `AssetModule::new(..).components([..])`, the manifest the boot checks | `public/build/redirects.js`, the plugin's own module, which registers `RedirectsNotice` | The plugin ships the renderer of each component it declares, or the panel doesn't boot. | [Plugins](../../crates/halogen/docs/plugins.md#asset-modules) |
+| A plugin's `navigation_item` with `visible`, `url_using` and `open_url_in_new_tab` | Search Console in Administration, at the property that `REDIRECTS_SEARCH_CONSOLE_PROPERTY` sets, `visible(RedirectPolicy::create)` | Where the editors find the links that readers no longer reach. | [Plugins](../../crates/halogen/docs/plugins.md#writing-a-plugin) |
+| `render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, ..)`, `HookComponent` with typed props exported by ts-rs | The end of the sidebar's navigation, for every staff member | A writer reads that a better headline breaks no link. It belongs on the post's edit page, where the writer changes the headline, which P18 T18.4's hooks scoped by resource and page allow. | [Plugins](../../crates/halogen/docs/plugins.md#render-hooks) |
+| `AssetModule::embedded(..).components([..])`, the manifest the boot checks | `src/admin/plugins/redirects/dist/redirects.js`, the plugin's own module, which it embeds and which registers `RedirectsNotice` | The plugin ships the renderer of each component it declares, or the panel doesn't boot. | [Plugins](../../crates/halogen/docs/plugins.md#asset-modules) |
 | `RecordUpdated` and `RecordCreated` from a plugin, `#[listener(at_dispatch)]` | `keep_old_post_links`: a post's new headline keeps its old link, leads earlier links straight to the new one, and frees the new one when it was the post's own. It and `reserve_old_links` refuse a headline whose link is another post's old link or an editor's redirect | The link commits or rolls back with the save, and a writer can't take over the readers of another post's old link. | [Resources](../../crates/halogen/docs/resources.md#transactions-and-write-events) |
 | `assert_plugin_conforms`, and the boot report that names the plugin | `tests/panel/plugins.rs` | `cargo test` checks the plugin against the contract before a deploy boots it. | [Plugins](../../crates/halogen/docs/plugins.md#what-the-boot-checks) |
 
@@ -422,8 +477,8 @@ Every row names one place in the domain and why the feature belongs there, and l
 
 | Feature | Place | Why there | Docs |
 |---|---|---|---|
-| Login, logout, throttle, CSRF and 419 toast, `appearance` cookie, history encryption, uploads, field and filter option endpoints, Precognition | The panel's routes | Exercised by the areas above and `tests/panel`. | [Security](../../crates/halogen/docs/security.md#panel-access) |
-| The E2E scenarios in CI | `e2e/`, on P43's seed, in the `e2e` job of `.github/workflows/tests.yml` | Every scenario above runs against Postgres with axe on each pull request. | [Contributing](../../crates/halogen/docs/contributing.md#the-reference-app) |
+| Login, logout, throttles, CSRF and 419 toast, the `appearance`, `prefers_color_scheme` and `sidebar_state` cookies, history encryption, uploads, field and filter option endpoints, Precognition | The panel's routes | Exercised by the areas above and `tests/panel`. | [Security](../../crates/halogen/docs/security.md#panel-access) |
+| The E2E scenarios in CI | `e2e/`, on P43's seed, in the `e2e` job of `.github/workflows/tests.yml`, and a smoke in its `databases` job | Every scenario above runs against PostgreSQL with axe on each pull request, and the smoke on every engine. | [Contributing](../../crates/halogen/docs/contributing.md#the-reference-app) |
 | Generators (`halogen:install`, `make:halogen-*`) | `tests/install.rs` on the skeleton fixture; `make:halogen-exporter` and `make:halogen-importer` add to a users resource there, which compiles against the demo's `User` | They write into a fresh app, not the demo. | [Installation](../../crates/halogen/docs/installation.md#installing-the-panel) |
 | The agent skill that `halogen:install --agents` writes | Its samples, a posts resource, `Publish` and a test of both, compile as doctests of `src/docs.rs` against the newsroom's `Post`, `PostResource` and `StaffResource` | The skill teaches a coding agent the magazine's own resource, action and test, so a sample that drifts from Halogen fails `cargo test`. | [Installation](../../crates/halogen/docs/installation.md#coding-agents) |
 
@@ -450,13 +505,13 @@ Every row names one place in the domain and why the feature belongs there, and l
 
 ### Planned phases
 
-Each phase below lands its feature in the place that its row names, as the phase's spec does. Three features of built phases wait on a task in the same way: a save's toast from a write hook (the subscribers' `after_create`, "Confirmation email sent", P13 T13.6), a relationship select among the dashboard's filters (Category, P11 T11.5), and a reset link that a page action sends (`InviteStaff`, P51 T51.6).
+Each phase below lands its feature in the place that its row names, as the phase's spec does. Six features of built phases wait on a task in the same way: a save's toast from a write hook (the subscribers' `after_create`, "Confirmation email sent", P13 T13.6), a relationship select among the dashboard's filters (Category, P11 T11.5), a reset link that a page action sends (`InviteStaff`, P51 T51.6), the charts' axes in Halogen's date format (the new subscribers' days and the posts' weeks, P11 T11.6's locale bucket labels), the Redirects notice on the post's edit page only (P18 T18.4's scoped render hooks), and the Calendar's previous and next months (P34 T34.4's route parameters and partial props on custom pages).
 
 | Phase | Place in the domain |
 |---|---|
 | P12 global search | Posts (title, excerpt), Staff (name, email), Subscribers (email, name), Meetups and Venues; contributors' results never link to a post's View page. |
 | P15 MFA | Required for admins and editors; each staff member sets it up on their profile, with recovery codes; the Staff form's Security tab shows whether a colleague has it, with an admin's reset. |
-| P16 panels and tenancy | The contributors' portal at `/write` (`path`, `locale("vi")`, `without_login`); a `Publication` tenant (The Forge and its sister title, The Anvil) owns posts, taxonomy, issues and subscribers, and comments through their post; staff and events are shared. |
+| P16 panels and tenancy | The contributors' portal at `/write` (`path`, `locale("vi")`, `without_login`), which a "Contributor portal" item of the user menu links writers to; a `Publication` tenant (The Forge and its sister title, The Anvil) owns posts, taxonomy, issues and subscribers, and comments through their post; staff and events are shared. |
 | P26 inline editing | `SelectColumn` on Comment `status`, `ToggleColumn` on Post `featured`, `CheckboxColumn` on Post `comments_enabled`, `TextInputColumn` on Post `reading_time`; `reorderable(Category::position)`, on a column P26 adds, orders the website's menu; a fee summary on the posts table for admins. |
 | P37 soft deletes and undo | Comments: moderators delete, editors restore, admins force-delete; a bulk Approve undone from its toast. |
 | P38 realtime | A broadcast toast when an editor publishes a contributor's post; the Comments list goes live; presence and the "someone else saved" banner on the post form; the benchmark on subscribers at 10k and 1M rows. |
@@ -488,6 +543,7 @@ The feature tests use every `halogen::testing` helper in the area that owns its 
 | `form_field` | Each area's form tests | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `assert_record_allowed`, `assert_record_forbidden` | `tests/posts` (roles) | [Testing](../../crates/halogen/docs/testing.md#asserting-on-pages) |
 | `assert_write_event` | `tests/posts` (writes and actions) | [Testing](../../crates/halogen/docs/testing.md#write-events) |
+| `assert_security_event` | `tests/panel` (logins, logouts, password resets and a viewer's denied create page), `tests/posts` and `tests/audience` (export downloads and the import) | [Testing](../../crates/halogen/docs/testing.md#security-events) |
 | `assert_database_notification_sent` | `tests/posts` (reviewer chosen) | [Testing](../../crates/halogen/docs/testing.md#database-notifications) |
 | `export`, `import`, `assert_export_queued`, `assert_import_queued` | `tests/posts`, `tests/audience` | [Testing](../../crates/halogen/docs/testing.md#exports-and-imports) |
 
@@ -500,8 +556,12 @@ These have no honest place in the domain. Each is decided:
 - **Layout and limit knobs:** `column_span` and `column_start` (the forms span whole rows or follow their grid), a text column's `wrap` (`line_clamp` wraps), a column's unconditional `hidden()`, `Table::record_url`, `Repeater` and `Builder` `without_adding` and `without_deleting`, `max_items_for_processing` and `without_max_items_for_processing` (the default 500 cap is tested on the meetup's speakers), `TableWidget::per_page` (the moderation queue keeps the comments table's own size), `ExportAction::max_rows` and `timeout`, `ImportAction::max_rows` and `chunk_size` (the posts and subscribers keep the defaults, which their tests reach), and `ExportAction::queued` (the posts stream below the row cap and the subscribers' workbook is always queued, over the same batch). [The docs](../../crates/halogen/docs/README.md) and crate tests.
 - **The other render hooks and a plugin's custom page:** `HeadEnd`, `BodyEnd`, `LoginFormBefore`, `LoginFormAfter`, `SidebarNavStart`, `ContentBefore`, `ContentAfter`, `UserMenuBefore` and `UserMenuAfter` share `SidebarNavEnd`'s code path, and `AssetModule::pages` that of `components`. The magazine needs no second notice, and the Calendar is the host's own page. Crate unit tests (`plugin.rs`, `render_hook.rs`) and Vitest (`render-hook.test.tsx`) cover them.
 - **The boot checks that a plugin can't fail on the domain:** a schema version mismatch, a component that no module of the plugin lists and an unset config section. The Redirects plugin is built with the demo and lists its component, so each check's fixture is a misused plugin of the crate's unit tests (`crates/halogen/src/plugin.rs`). The Redirects plugin added twice and a slug that it takes fail in `tests/panel/plugins.rs`, and so do a dashboard's and a resource's custom widget that no module of the plugin lists, whose fixtures are a plugin and a resource of that test.
+- **Shell knobs:** `Panel::sidebar(..)` (`fully_collapsible`, `without_collapsing`, `width`, `collapsed_width`), a schema page's `navigation_badge` (beside the Calendar's, on the same code path) and `NavigationItem::badge`. The Forge keeps the default sidebar, and no other item counts anything; crate unit tests (`navigation.rs`) cover them, and [Panel](../../crates/halogen/docs/panel.md#navigation) documents them.
+- **Theme and user menu knobs:** `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode`, `user_menu_position(UserMenuPosition::Topbar)` and `without_user_menu`. The Forge's staff choose their theme and keep the menu at the sidebar's foot; crate unit tests (`handle_appearance.rs`) and the schema's tests cover them, and [Panel](../../crates/halogen/docs/panel.md#branding-and-theme) documents them.
+- **Shell opt-outs:** `without_breadcrumbs` and `without_error_notifications`. The Forge keeps its breadcrumbs and its toasts; crate unit tests (`errors.rs`) and the schema's tests cover them, and [Panel](../../crates/halogen/docs/panel.md#errors-and-breadcrumbs) documents them.
 - **Security opt-outs:** `without_projection`, `without_version_check`, `without_history_encryption`, `any_user`, `ExportColumn::without_formula_injection_protection`. The reference app keeps the secure defaults, so their tests use fixtures of their own.
-- **Sources added to the Content Security Policy:** `Panel::content_security_policy` and `ContentSecurityPolicy::add`. The Forge serves its logos, avatars, map and scripts from its own origin, so its policy needs no other source. Crate tests in `csp.rs`.
+- **Disks of their own for exports and imports, and a public files disk:** `ExportAction::file_disk`, `ImportAction::file_disk` and `Panel::allow_public_files_disk`. The Forge keeps every working file on the panel's one private disk. Crate tests in `boot.rs` cover the public disk that fails the boot.
+- **Sources added to the Content Security Policy, and a report-only policy:** `ContentSecurityPolicy::add`, `report_to` and `report_only`. The Forge serves its logos, avatars, map and scripts from its own origin, so its policy needs no other source, and it enforces the policy, whose reports its own log keeps. Crate tests in `csp.rs`.
 - **The version hash fallback:** every demo model has `updated_at`, as a real app's do; P22's unit test covers it.
 - **The macro's `user` argument and the relation manager's `model_label`, `plural_model_label`, `version` and `database_transactions`:** the demo has one user model and its managers inherit their resources' settings. Crate tests and [Resources](../../crates/halogen/docs/resources.md#defining-a-resource).
 - **Tenant billing hooks,** which P16 T16.8 adds (D44): `Panel::tenant_billing_provider`, `requires_tenant_subscription` and the resource argument of the same name. The Forge and The Anvil belong to one publisher, which doesn't bill itself, so P16 tests them in the crate, with a provider fixture.
