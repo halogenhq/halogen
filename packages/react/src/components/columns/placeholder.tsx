@@ -11,6 +11,7 @@ export function Placeholder({ text }: { text?: string | null }) {
     );
 }
 
+/** Whether a cell has no value to show: none, empty text or an empty list. */
 export function isBlank(value: unknown) {
-    return value === null || value === undefined || value === '';
+    return value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
 }
