@@ -38,7 +38,7 @@
 - **Actions are URLs.** Filament's result actions open a URL or dispatch a Livewire event (`10-global-search.md:90-132`); an SPA has no Livewire event, and running a typed action (D26) from a result would need its modal outside its page, which is later work.
 - **No sidebar position.** Filament's `GlobalSearchPosition::Sidebar` moves an inline field; Halogen's search lives in the palette dialog, opened from the header trigger or the key binding.
 - **Tenancy comes free.** P16's tenant scope is part of each resource's scope, so a tenant panel's search never crosses tenants; P16's isolation suite covers the endpoint.
-- **Shared wiring.** `panel.rs`, `routes.rs`, `handle_inertia_requests.rs`, `en.json` and `crates/halogen-macros/src/resource.rs` are also touched by P15, P37 and P41 in the same row; the README's scheduling notes give each to one lane.
+- **Shared wiring.** `panel.rs`, `routes.rs`, `handle_inertia_requests.rs`, `en.json` and `crates/halogen-macros/src/resource.rs` are also touched by P15, P18 and P38 in wave P; the README's scheduling notes give each to one lane.
 
 **v1 audit notes**
 - **The top bar (UX-08):** a search field in the top bar opens P42's palette, so search is visible, not only a shortcut.
