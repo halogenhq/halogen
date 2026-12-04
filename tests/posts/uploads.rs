@@ -1,8 +1,9 @@
 //! The post's licensed cover and the images of its content, which stay on the private `local` disk:
-//! uploads that wait for a save, signed previews and the files a save replaces.
+//! uploads that wait for a save, who may upload, how often and how much, signed previews and the
+//! files a save replaces.
 
 use app::admin::resources::PostResource;
-use app::models::{Post, User};
+use app::models::{Post, Role, User};
 use halogen::testing::prelude::*;
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -13,7 +14,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
 use crate::edit_of;
-use crate::support::new_post;
+use crate::support::{Masthead, new_post, staff};
 
 /// Uploads `file` for the post form's `field` as `user`, in a session of its own.
 async fn upload(app: &Application, user: &User, field: &str, file: Attachment) -> TestResponse {
@@ -31,7 +32,7 @@ fn token(upload: &TestResponse) -> String {
 }
 
 async fn waiting_uploads(local: &FakeDisk) -> laravel::Result<Vec<String>> {
-    local.files("halogen-tmp").try_collect().await
+    local.all_files("halogen-tmp").try_collect().await
 }
 
 /// A post of `writer`'s whose licensed cover is at `cover`.
@@ -412,5 +413,120 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     local.assert_missing(path).await;
+    Ok(())
+}
+
+/// Uploads `file` for the post form's `field` as `user` on the edit page of the post `record`.
+async fn upload_for(app: &Application, user: &User, field: &str, record: i64, file: Attachment) -> TestResponse {
+    let record = record.to_string();
+    app.post("/admin/uploads")
+        .acting_as(user)
+        .header("accept", "application/json")
+        .form([("resource", "posts"), ("field", field), ("record", &record)])
+        .attach("file", file)
+        .await
+}
+
+#[laravel::test]
+async fn an_upload_needs_a_create_or_an_update_of_the_record_it_names(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let Masthead { author, viewer, .. } = Masthead::hire().await?;
+    let mine = create!(Post::factory() { user: &author, title: "Mine" }).await?;
+    let colleague = staff(Role::Author).await?;
+    let theirs = create!(Post::factory() { user: &colleague, title: "Theirs" }).await?;
+
+    // A viewer reads every post, and uploads neither a cover nor an image of its content.
+    for field in ["cover", "content"] {
+        upload(&app, &viewer, field, Attachment::fake_image("cover.png", 16, 16))
+            .await
+            .assert_forbidden();
+        upload_for(
+            &app,
+            &viewer,
+            field,
+            mine.id,
+            Attachment::fake_image("cover.png", 16, 16),
+        )
+        .await
+        .assert_forbidden();
+    }
+    // An author uploads for their own post, and another author's is outside their scope.
+    upload_for(
+        &app,
+        &author,
+        "cover",
+        mine.id,
+        Attachment::fake_image("cover.png", 16, 16),
+    )
+    .await
+    .assert_ok();
+    upload_for(
+        &app,
+        &author,
+        "cover",
+        theirs.id,
+        Attachment::fake_image("cover.png", 16, 16),
+    )
+    .await
+    .assert_not_found();
+    assert_eq!(waiting_uploads(&local).await?.len(), 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_writer_uploads_at_most_sixty_files_a_minute(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let author = staff(Role::Author).await?;
+    for _ in 0..60 {
+        upload(&app, &author, "cover", Attachment::fake_image("cover.png", 8, 8))
+            .await
+            .assert_ok();
+    }
+    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 8, 8))
+        .await
+        .assert_status(429)
+        .assert_header_present("retry-after");
+    Ok(())
+}
+
+#[laravel::test]
+async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let author = staff(Role::Author).await?;
+    let first = upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64)).await;
+    let cover = token(&first);
+    let bytes = local.size(&waiting_uploads(&local).await?[0]).await?;
+    app.swap(app::admin::panel().max_pending_upload_bytes(bytes * 2));
+
+    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64))
+        .await
+        .assert_ok();
+    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64))
+        .await
+        .assert_unprocessable()
+        .assert_invalid_messages(&[(
+            "file",
+            "Your uploads that no save has taken yet are too large. Save or remove them, then try again.",
+        )]);
+
+    // A save takes an upload, which frees its bytes, and another writer has a quota of their own.
+    app.halogen()
+        .store::<PostResource>(
+            new_post(&author, "Covered")
+                .set(Post::cover, &cover)
+                .set(Post::cover_licensed, true),
+        )
+        .acting_as(&author)
+        .with_cookies_from(&first)
+        .await
+        .assert_redirect_contains("/edit");
+    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64))
+        .await
+        .assert_ok();
+    let colleague = staff(Role::Author).await?;
+    upload(&app, &colleague, "cover", Attachment::fake_image("cover.png", 64, 64))
+        .await
+        .assert_ok();
+    assert_eq!(waiting_uploads(&local).await?.len(), 3);
     Ok(())
 }

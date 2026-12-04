@@ -62,6 +62,36 @@ async fn logins_are_throttled(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn one_address_that_tries_many_accounts_is_throttled_after_the_fifth(app: Application) -> laravel::Result<()> {
+    // The whole newsroom logs in from the office's one address: a success doesn't count.
+    for _ in 0..6 {
+        let member = staff(Role::Author).await?;
+        app.post("/admin/login")
+            .json(json!({ "email": member.email, "password": "password" }))
+            .await
+            .assert_redirect_to("/admin");
+    }
+
+    // A password tried on 30 accounts, a bcrypt each, stops after the fifth, whatever the account.
+    let editor = staff(Role::Editor).await?;
+    for attempt in 0..30 {
+        let response = app
+            .post("/admin/login")
+            .json(json!({ "email": format!("staff{attempt}@theforge.example"), "password": "password" }))
+            .await;
+        match attempt {
+            0..5 => response.assert_unprocessable(),
+            _ => response.assert_status(429),
+        };
+    }
+    app.post("/admin/login")
+        .json(json!({ "email": editor.email, "password": "password" }))
+        .await
+        .assert_status(429);
+    Ok(())
+}
+
+#[laravel::test]
 async fn make_halogen_user_creates_a_staff_member_who_logs_in(app: Application) -> laravel::Result<()> {
     app.command_args([
         "make:halogen-user",
