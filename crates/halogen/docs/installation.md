@@ -132,7 +132,7 @@ The command finds the `User` struct through your crate's modules, from `src/lib.
 - writes `UserPolicy` in `src/policies/user.rs`, unless the crate has a `UserPolicy` already, and exports it from `src/policies/mod.rs`.
 - writes `UserResource` in `src/admin/resources/users.rs`, exports it from `src/admin/resources/mod.rs`, and adds it to the panel in `src/admin/mod.rs`.
 
-`--generate` (`-G`) gives the resource a form field, a table column and a filter for each column that Halogen can show, chosen from the column's Rust type:
+`--generate` (`-G`) gives the resource a form field, a table column and a filter for each column that Halogen can show, chosen from the column's Rust type and the model's relations:
 
 | Model column | Form field | Table column | Filter |
 |---|---|---|---|
@@ -143,15 +143,22 @@ The command finds the `User` struct through your crate's modules, from `src/lib.
 | `i16`, `i32` or `i64` | `TextInput`, a number input | sortable `TextColumn::numeric(0)` | |
 | `f32` or `f64` | `TextInput`, a number input | sortable `TextColumn::numeric(2)` | |
 | `Json<Vec<String>>` or `Vec<String>` | `TagsInput` | `TextColumn` with `badge()` | |
-| A `*_id` named after another model, such as `user_id` | `Select::relationship` | | `SelectFilter::relationship`, through the model's `#[belongs_to]` relation when it has one |
+| An enum of your crate whose variants hold no data, such as `Role` | `Select` of its variants, with `enum_options()` when it derives `HasOptions` | sortable `TextColumn` with `badge()` and the variants' labels | `SelectFilter` of its variants |
+| The key of a `#[belongs_to]` relation, such as `user_id` | `Select::relationship`, which labels the related records by their text column | | `SelectFilter::relationship` through the relation |
+| `PasswordHash` | `TextInput` with `password().revealable()`, which the create page requires | | |
 
-A field is `required()` when its column is neither an `Option` nor `#[default]`. The columns the framework manages, such as `id` and the timestamps, get a table column but no field. The password gets a password input that the create page requires, and the remember token is left out. The command names each column it gives no field, so you can add one by hand. Without `--generate`, the form and the table start empty. The other options:
+A field is `required()` when its column is neither an `Option` nor `#[default]`. The columns the framework manages, such as `id` and the timestamps, get a table column but no field, and the remember token is left out. The command names each column it gives no field, so you can add one by hand. Without `--generate`, the form and the table start empty.
+
+`--generate` writes two more things. Each `#[has_many]` or `#[belongs_to_many]` relation to another model of your crate gets a [relation manager](resources.md#relation-managers), which the command writes as `make:halogen-relation-manager` does and lists in the resource's `fn relation_managers`; it leaves a relation manager file that exists already as it is, and says so. And `tests/users_resource.rs` holds the resource's [smoke test and schema snapshot](testing.md#smoke-tests), which run as a user from `User::factory()` on records from the model's factory; the command warns when a model has no factory yet. The snapshot test's first run writes the snapshot for you to review and commit.
+
+The other options:
 
 - `--model User` names the model in place of the argument. Without either, the command asks for one.
 - `--path src/domain/user.rs` reads the model from a file that your modules don't lead to.
 - `--record-title-attribute email` names the column that labels the records. By default a text column such as `name` or `title` does.
 - `--view` authorizes the View page with the policy's own `view` method rather than `update`.
-- `--force` (`-F`) overwrites an existing resource, which the command otherwise never does.
+- `--all` writes a resource for each model of your crate that has none, with `--generate`, `--view` and `--force` applied to each. It names each model it skips and why, such as Halogen's database notifications, whose slug is one of the panel's own paths, and it takes no model, `--path` or `--record-title-attribute`.
+- `--force` (`-F`) overwrites an existing resource, its test and its relation managers, which the command otherwise never does.
 
 ### The policy
 
@@ -296,10 +303,10 @@ Each generator writes a starting point that you then edit as your own code:
 
 | Command | What it writes |
 |---|---|
-| `make:halogen-resource Post` | A resource, its policy when the model has none, and its place in the panel, as [above](#your-first-resource) |
+| `make:halogen-resource Post` | A resource, its policy when the model has none, and its place in the panel, as [above](#your-first-resource), or with `--all` one for each model that has none |
 | `make:halogen-relation-manager Post tags` | A [relation manager](resources.md#relation-managers) of the model's relation, added to its resource |
 | `make:halogen-exporter Post` | The resource's [`fn export`](resources.md#exports-and-imports), with `--xlsx` for an Excel workbook |
-| `make:halogen-importer Post` | The resource's [`fn import`](resources.md#exports-and-imports), with a column for each field of the form |
+| `make:halogen-importer Post` | The resource's [`fn import`](resources.md#exports-and-imports), with a column for each of the model's columns that a field of the form writes, including the fields of the functions that `fn form` calls |
 | `make:halogen-page Settings` | A [schema page](panel.md#schema-pages), or with `--react` a [custom page](plugins.md#custom-pages) and its component, or with `--profile` the user's profile |
 | `make:halogen-widget PostsOverview` | A stats overview [widget](panel.md#widgets), or with `--chart` a chart, or with `--table --resource PostResource` a table |
 | `make:halogen-component MapPicker` | A [custom field](plugins.md#custom-fields-columns-and-entries) and its React component, or with `--column` or `--entry` a column or an entry |

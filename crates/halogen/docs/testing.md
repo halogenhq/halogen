@@ -6,6 +6,7 @@
 - [Visiting pages](#visiting-pages)
 - [Asserting on pages](#asserting-on-pages)
 - [Schema snapshots](#schema-snapshots)
+- [Smoke tests](#smoke-tests)
 - [Writing records](#writing-records)
 - [Form input](#form-input)
 - [Validation errors](#validation-errors)
@@ -28,6 +29,7 @@ Halogen's pages are ordinary Inertia responses, so a panel is tested with the fe
 - Request helpers named after a resource's handlers, such as `app.halogen().edit::<PostResource>(post.id)`, so tests don't spell out the panel's URLs, and `FormData`, the input of a create or an update, typed by the model's columns.
 - `assert_halogen()`, which reads a Halogen page and asserts on what it shows: its table's records, columns and filters, what the user may do to its records, its form's fields and errors, and its notification. The assertions take Filament's names in snake case, such as `assert_can_see_table_records` and `assert_notified`.
 - `assert_schema_snapshot`, which keeps what each role may see of a resource in a file of its own, so that a change to one role's view shows in that file's diff.
+- `assert_resource_smoke`, which walks a resource through its list, its pages and its writes in one test, and checks that its policy refuses the users it denies.
 - Checks of the panel's boot and of a plugin, and assertions on write events, database notifications and queued exports and imports, over the framework's fakes.
 
 Test authorization end to end, with a user of each role, through the panel's routes, as The Forge's feature tests do.
@@ -287,6 +289,30 @@ The snapshot is redacted before it is compared, so that it holds from run to run
 | The default that a field's `default_for` gives the user, such as their own key as a post's author | `[default_for]` |
 | The value of a key that names a CSRF token, a password, a secret or an API key: one that ends in `token`, `csrf`, `xsrf`, `password`, `secret` or `apikey`, in any case and with or without `_` and `-`, such as `_token`, `csrfToken`, `client_secret` or `api_key` | `[redacted]` |
 | A URL's `signature` parameter | `signature=[redacted]` |
+
+## Smoke tests
+
+`assert_resource_smoke::<PostResource>(&app, &user, denied, factory)` runs a resource end to end, as a user whom its policy allows every ability, on records that `factory` creates. It visits the list sorted both ways by each sortable column, with each filter applied and on each tab; visits the create page and a record's edit page; saves the record with what its edit page's form submits; deletes it with `DeleteAction`, after which its edit page is a `404`; and creates a record from the deleted one's values as the create page's form submits them, with each password field filled in and no upload. Each write must succeed and redirect where the panel's own pages go.
+
+Each user in `denied` must be denied one ability at least, by the resource's policy or by the panel's. The test asks the policy what it denies them and checks that the panel refuses each: the list for `view_any`, the create page and a create for `create`, the edit page and a save for `update`, and `DeleteAction` for `delete`, on a fresh record from `factory`. A page they are refused answers `403`, or `404` when the policy hides the record with `Access::deny_as_not_found` or the query scope leaves it out; a write they are refused answers the same or goes back with the panel's error toast, and saves nothing.
+
+```rust,no_run,test_harness
+use app::admin::resources::PostResource;
+use app::models::{Post, User};
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn editors_run_the_posts_that_viewers_read(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().editor().create().await?;
+    let viewer = User::factory().viewer().create().await?;
+    // A new post's author is the staff member who writes it, so the posts are the editor's.
+    let post = async || Post::factory().for_(Post::user, &editor).create().await;
+    assert_resource_smoke::<PostResource>(&app, &editor, [&viewer], post).await
+}
+```
+
+A failure panics with the step, the status and the location it answered, and the start of the response's body, as "the `posts` smoke test failed at an update with the edit page's input, which answered 422". The test checks that a resource works at all, so keep the tests that assert what each field, column and action does next to it. `make:halogen-resource --generate` writes a smoke test and a schema snapshot for the resource it writes, in `tests/<records>_resource.rs`, such as `tests/posts_resource.rs`, with no denied users until you add them.
 
 ## Writing records
 
@@ -812,4 +838,4 @@ async fn a_stale_save_conflicts(app: Application) -> laravel::Result<()> {
 
 `search(text)`, `sort(column)`, `filter(name, value)` and `query(pairs)` add to the query string of each of them, and `path(path)` sets the panel's path. `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the URLs of the pages, for `from` and `submitted_from`.
 
-The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude brings them with `FormData`, `assert_schema_snapshot`, `assert_write_event`, `assert_security_event`, `assert_panel_boots` and `assert_plugin_conforms`.
+The traits behind the prelude are `InteractsWithHalogen` (`app.halogen()`), `AssertsHalogenPages` (`response.assert_halogen()`), `SubmitsHalogenForms` (`request.submitted_from(page)`), `DatabaseNotificationAssertions` (`notifications.assert_database_notification_sent::<T>(&user, matches)` on the notification fake) and `BatchAssertions` (`queue.assert_export_queued::<R, _>(jobs)` on the queue fake). The prelude brings them with `FormData`, `assert_schema_snapshot`, `assert_resource_smoke`, `assert_write_event`, `assert_security_event`, `assert_panel_boots` and `assert_plugin_conforms`.
