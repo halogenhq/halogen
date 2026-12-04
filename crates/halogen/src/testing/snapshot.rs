@@ -60,14 +60,15 @@ where
     let directory = std::env::var_os("CARGO_MANIFEST_DIR").map_or_else(PathBuf::new, PathBuf::from);
     let path = directory.join("tests/snapshots").join(format!("{slug}.{role}.json"));
     let expected = serde_json::to_string_pretty(&snapshot)? + "\n";
-    let actual = std::fs::read_to_string(&path).unwrap_or_default();
-    if actual != expected {
+    let actual = std::fs::read_to_string(&path).ok();
+    if actual.as_deref() != Some(expected.as_str()) {
         std::fs::create_dir_all(path.parent().unwrap_or(&directory))?;
         std::fs::write(&path, &expected)?;
-        panic!(
-            "{} was stale and has been rewritten; review and commit it",
-            path.display()
-        );
+        let what = match actual {
+            Some(_) => "was stale and has been rewritten",
+            None => "didn't exist and has been written",
+        };
+        panic!("{} {what}; review and commit it", path.display());
     }
     Ok(())
 }
