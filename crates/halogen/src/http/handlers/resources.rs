@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use super::relation_managers::manager_props;
 use crate::form::{FieldAccess, file_urls};
 use crate::http::PanelUser;
+use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::resource::key_segment;
 use crate::schema::{self, Operation, Status};
@@ -425,6 +426,9 @@ pub(super) fn respond<U: PanelUser, T>(
     };
     if status.is_server_error() {
         laravel::report(error);
+    }
+    if status == StatusCode::FORBIDDEN {
+        note_denial();
     }
     toast.send()?;
     Ok(Redirect::back().into_response())

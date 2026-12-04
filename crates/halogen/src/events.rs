@@ -37,7 +37,7 @@
 //! | [`LoggedOut`] | A logout | `info` |
 //! | [`PasswordResetRequested`] | A request for a reset link, whether or not the login has an account | `info` |
 //! | [`PasswordReset`] | A new password set through a reset link | `info` |
-//! | [`AuthorizationDenied`] | A `403` to a logged-in user | `warn` |
+//! | [`AuthorizationDenied`] | A `403` to a logged-in user, or a denied save that goes back to its form | `warn` |
 //! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
 //! | [`ImportStarted`] | An import that the panel queued | `info` |
 //!
@@ -285,8 +285,9 @@ impl SecurityEvent for PasswordReset {
     }
 }
 
-/// The panel answered a logged-in user's request with a `403`: its access rule, a policy, a field
-/// they may not change or a signed link that doesn't hold. Logged at `warn`.
+/// The panel denied a logged-in user's request: a `403` from its access rule, a policy, a field they
+/// may not change or a signed link that doesn't hold, or a save that the policy denies, which goes
+/// back to its form with the denial as a toast. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct AuthorizationDenied {
     /// The path of the panel, such as `/admin`.

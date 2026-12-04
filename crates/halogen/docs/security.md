@@ -157,7 +157,7 @@ The panel dispatches an event from `halogen::events` at each edge that a securit
 | `LoggedIn`, `LoggedOut` | A login, a logout | `info` |
 | `PasswordResetRequested` | A request for a reset link, whether or not the login has an account | `info` |
 | `PasswordReset` | A new password set through a reset link | `info` |
-| `AuthorizationDenied` | A `403` to a logged-in user, with the request's method and path | `warn` |
+| `AuthorizationDenied` | A `403` to a logged-in user, or a denied save that goes back to its form with a toast, with the request's method and path | `warn` |
 | `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | `info` |
 | `ImportStarted` | An import queued, with its rows | `info` |
 
