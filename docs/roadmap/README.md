@@ -109,7 +109,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3, M6 | P8, P22 | todo |
 | [P10](phases/p10-test-helpers.md) | Test helpers | M3, M6 | P5, R3 | todo |
 | [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3, M6 | R1, R2, R4 | todo |
-| [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3, M5 | R2, R4 | todo |
+| [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3, M5 | R2, R4 | in progress |
 | [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3, M6 | R3, P22, S5 | todo |
 | [P25](phases/p25-table-filters-and-pagination.md) | Table filters, pagination and list states | M3, M6 | R3 | todo |
 | [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3, M6 | R4 | todo |
@@ -124,7 +124,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | todo |
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | todo |
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | todo |
-| [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | todo |
+| [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | in progress |
 | [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4, M6 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | todo |
 | [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | done |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4, M6, M7 | P34, P35, P36 | todo |
@@ -139,8 +139,8 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P41](phases/p41-operability-and-developer-kit.md) | Operability and developer kit: doctor, spans, snapshots, smoke tests | M5 | P36, P18 | todo |
 | [P42](phases/p42-spa-speed-and-power-user-ux.md) | SPA speed and power-user UX: drafts, instant create, key bindings, command palette, column manager | M6 | R4, P22, P23, P8, P24, P35 | todo |
 | [P44](phases/p44-design-system.md) | Design system: three directions for the maintainer to choose, then tokens, components and host theming | M5, M6 | the maintainer's choice (T44.2); P23 and P35 for the build | todo |
-| [P45](phases/p45-multiple-databases.md) | Multiple databases: MySQL, MariaDB and SQLite as first-class targets, the full suite and E2E on every engine | M5 | P43, P36, P22 | todo |
-| [P46](phases/p46-production-security-and-reliability.md) | Production security and reliability: input caps, edge throttles and authorization, private files, security events, versioned assets, strict CSP | M5 | P17, P30, P14, P36, P18 | todo |
+| [P45](phases/p45-multiple-databases.md) | Multiple databases: MySQL, MariaDB and SQLite as first-class targets, the full suite and E2E on every engine | M5 | P43, P36, P22 | in progress |
+| [P46](phases/p46-production-security-and-reliability.md) | Production security and reliability: input caps, edge throttles and authorization, private files, security events, versioned assets, strict CSP | M5 | P17, P30, P14, P36, P18 | review |
 | [P47](phases/p47-request-efficiency.md) | Request efficiency: lazy props, lean queries, keyset exports, a static icon set | M5 | P22, P25, P11, P13 | todo |
 | [P48](phases/p48-table-layouts-and-presentation.md) | Table layouts and presentation: sticky chrome, pinned columns, cards on phones, Split and Stack, column options | M6 | P23, P24, P44, P8 | todo |
 | [P49](phases/p49-table-query-power-and-custom-data.md) | Table query power and custom data: grouping, query builder, custom and deferred filters, per-column search, multi-sort, `TableSource`, lenses, saved views | M6 | P25, P48, P8, P42 | todo |
