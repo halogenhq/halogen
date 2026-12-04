@@ -118,6 +118,8 @@ E2E_PORT=8002 npx playwright test      # on another port
 | `auth-pages.spec.ts` | Password reset, email verification and the profile, for a new staff member. |
 | `dashboard.spec.ts` | The dashboard's widgets, filters and who sees which, and the posts' weekly chart. |
 | `database-notifications.spec.ts` | The bell and its drawer, for a contributor whose drafts an editor publishes. |
+| `import-export.spec.ts` | A partner's feed imported into Posts through the list's dialog, and the subscribers' queued workbook linked from its notification. |
+| `csp.spec.ts` | The panel's strict script CSP through the dashboard, the lists, the rich and Markdown editors, the Calendar, the map, the Issue wizard and Settings. |
 
 ## Coverage map
 
