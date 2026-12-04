@@ -519,8 +519,10 @@ fn user_command(user: &Model) -> Result<String, String> {
     }
     let (name, verified) = (has("name", Kind::Text), has("email_verified_at", Kind::Timestamp));
     let mut out = String::from(
-        "use laravel::console::{Console, command};
+        "use halogen::json::{Map, Value};
+use laravel::console::{Console, command};
 use laravel::model::create;
+use laravel::validation::{DatabaseRules, Rule, Rules, ValidationError};
 
 use crate::models::User;
 
@@ -554,20 +556,32 @@ pub async fn make_halogen_user(
     }
     out += "    let email = match email {
         Some(email) => email,
-        None => console.ask(\"Email address\").required(true).validate(|email: &String| is_email(email)).await?,
+        None => console.ask(\"Email address\").required(true).await?,
     };
-    if let Err(message) = is_email(&email) {
-        console.error(message);
-        return Ok(1);
-    }
-    if User::query().filter(User::email.eq(&email)).exists().await? {
-        console.error(format!(\"A user with the email address {email} already exists.\"));
-        return Ok(1);
-    }
     let password = match password {
         Some(password) => password,
         None => console.password(\"Password\").required(true).await?,
     };
+
+    // The email rule of the panel's forms, and the application's password rule, which the panel's
+    // password reset and profile enforce.
+    let input = Map::from_iter([
+        (\"email\".to_owned(), Value::from(email.as_str())),
+        (\"password\".to_owned(), Value::from(password.as_str())),
+    ]);
+    let rules = Rules::new()
+        .field(\"email\", (Rule::required(), Rule::email(), Rule::unique(User::email)))
+        .field(\"password\", [Rule::required(), Rule::password()]);
+    match rules.validate(&input).await {
+        Ok(()) => {}
+        Err(ValidationError::Invalid(errors)) => {
+            for message in errors.errors().values().flatten() {
+                console.error(message);
+            }
+            return Ok(1);
+        }
+        Err(ValidationError::Failed(error)) => return Err(error),
+    }
 
     create!(User {
 ";
@@ -582,13 +596,6 @@ pub async fn make_halogen_user(
     .await?;
     console.success(format!(\"Created {email}.\"));
     Ok(0)
-}
-
-fn is_email(email: &str) -> Result<(), &'static str> {
-    match email.contains('@') {
-        true => Ok(()),
-        false => Err(\"Enter an email address.\"),
-    }
 }
 ";
     Ok(out)
