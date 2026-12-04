@@ -126,7 +126,7 @@ With `--generate` (`-G`), the resource gets a form field, a table column and a f
 
 ### The policy
 
-A resource's policy needs four methods: `view_any` for the list, `create`, `update` for the edit page and its writes, and `delete`. The generated `UserPolicy` lets every panel user do everything, as the command warns, so narrow it. Nobody at The Forge deletes themselves, and only admins delete staff:
+A resource's policy needs four methods: `view_any` for the list, `create`, `update` for the edit page and its writes, and `delete`. The generated `UserPolicy` lets every panel user do everything, as the command warns, so narrow it. At The Forge, staff edit their own record, nobody deletes themselves, and only admins delete staff or decide their roles:
 
 ```rust
 # use app::*;
@@ -162,15 +162,19 @@ impl UserPolicy {
             Access::deny("Only admins delete staff.")
         }
     }
+
+    pub fn assign_role(user: &User) -> bool {
+        user.role == Role::Admin
+    }
 }
 # fn main() {}
 ```
 
-A method returns a `bool`, or a `laravel::auth::Access`, whose denial's message the panel shows.
+A method returns a `bool`, or a `laravel::auth::Access`, whose denial's message the panel shows. A policy may hold more methods than the four, such as `assign_role`, which the resource below gives the role field.
 
 ### The resource
 
-The generated resource is a starting point to edit. Here is The Forge's staff resource, cut down to its profile fields, with a minimum password length and a filter on verified staff:
+The generated resource is a starting point to edit. Here is The Forge's staff resource, cut down to its profile fields, with a minimum password length and a filter on verified staff. Since staff may edit their own record, the role field is `editable_by(UserPolicy::assign_role)`: fields are editable by every user who may update the record, so without it a writer could make themselves an admin. Anyone else sees the role read-only, and the server ignores a role that their save sends:
 
 ```rust
 # use app::*;
@@ -195,7 +199,11 @@ impl StaffResource {
         form.components((
             TextInput::new(User::name).required().max_length(255),
             TextInput::new(User::email).email().required().unique(),
-            Select::new(User::role).enum_options().required().default(Role::Author),
+            Select::new(User::role)
+                .enum_options()
+                .required()
+                .default(Role::Author)
+                .editable_by(UserPolicy::assign_role),
             TextInput::new(User::password)
                 .password()
                 .required_on(Operation::Create)
