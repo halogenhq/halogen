@@ -260,18 +260,14 @@ fn main() {
     };
     assert_eq!((input.user_id, input.r#type), (7, None));
 
-    std::panic::set_hook(Box::new(|_| {}));
-    let panic = std::panic::catch_unwind(IndirectResource::new).err().expect("`new` panics");
     assert_eq!(
-        panic.downcast_ref::<String>().map(String::as_str),
-        Some("IndirectResource can't save the form field `title`: write its column as `Post::title` in `form()`")
+        Resource::<User>::problems(&IndirectResource::new())[0],
+        "IndirectResource can't save the form field `title`: write its column as `Post::title` in `form()`"
     );
-    let panic = std::panic::catch_unwind(UserResource::new).err().expect("`new` panics");
     assert_eq!(
-        panic.downcast_ref::<String>().map(String::as_str),
-        Some("UserResource can't check that `password` is unique: `Rule::unique` can't look up its column's type")
+        Resource::<User>::problems(&UserResource::new()),
+        ["UserResource can't check that `password` is unique: `Rule::unique` can't look up its column's type"]
     );
-    let _ = std::panic::take_hook();
 
     let categories = CategoryResource::new();
     assert_eq!(Resource::<User>::schema(&categories).record_route_key_name, "slug");

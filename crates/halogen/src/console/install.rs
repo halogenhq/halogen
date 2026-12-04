@@ -23,6 +23,7 @@ const MIGRATIONS: &str = "database/migrations";
 const NOTIFICATIONS_MIGRATION: &str = "_create_notifications_table.rs";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
+const PANEL_TEST: &str = "tests/panel_boots.rs";
 
 const PANEL_STUB: &str = "pub mod resources;
 
@@ -38,8 +39,20 @@ pub fn panel() -> Panel<User> {
 
 const PROVIDER: &str = "providers.add(admin::panel());";
 
-/// Scaffold the admin panel, its policy and the `make:halogen-user` command, and register the panel
-/// in `src/app.rs`.
+/// The test that the panel boots, which a resource added later must keep passing. The laravel-rust
+/// skeleton names the application's library `app`.
+const PANEL_TEST_STUB: &str =
+    "//! The panel's resources and pages fit together, as its boot checks: their slugs, their labels,
+//! the resources of their relationships' models, and what each resource's builders found wrong.
+
+#[test]
+fn panel_boots() {
+    halogen::testing::assert_panel_boots(&app::admin::panel());
+}
+";
+
+/// Scaffold the admin panel, its policy, the test that it boots and the `make:halogen-user` command,
+/// and register the panel in `src/app.rs`.
 #[command("halogen:install")]
 pub async fn install(
     /// Also write the model and the migration of the users' database notifications.
@@ -79,6 +92,7 @@ pub(crate) fn scaffold(base: &Path, notifications: bool) -> Result<Vec<Note>, St
         .is_some_and(|user| user.fields.iter().any(|f| f.name == "email_verified_at"));
     project.policy(verified, &mut notes)?;
     project.panel(&mut notes)?;
+    project.panel_test(&mut notes)?;
     project.declare_modules(&mut notes)?;
     project.register(&mut notes)?;
     project.user_command(user.as_deref(), &mut notes)?;
@@ -162,6 +176,17 @@ impl Project<'_> {
         if !self.exists(RESOURCES) {
             self.write(RESOURCES, "")?;
             notes.push(Note::Done(format!("Created {RESOURCES}.")));
+        }
+        Ok(())
+    }
+
+    /// Writes `tests/panel_boots.rs`, which runs the checks of the panel's boot in a test.
+    fn panel_test(&self, notes: &mut Vec<Note>) -> Result<(), String> {
+        if !self.exists(PANEL_TEST) {
+            self.write(PANEL_TEST, PANEL_TEST_STUB)?;
+            notes.push(Note::Done(format!(
+                "Created {PANEL_TEST}, whose `panel_boots` test fails on what would stop the panel from booting."
+            )));
         }
         Ok(())
     }
@@ -759,6 +784,7 @@ pub struct User {
         );
         assert_eq!(project.read(PANEL), PANEL_STUB);
         assert_eq!(project.read(RESOURCES), "");
+        assert_eq!(project.read(PANEL_TEST), PANEL_TEST_STUB);
         assert_eq!(
             project.read(CONSOLE),
             "mod inspire;\nmod make_halogen_user;\n\nuse laravel::schedule::{self, Schedule};\n"

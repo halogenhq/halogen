@@ -87,6 +87,10 @@ pub trait Resource<U>: Send + Sync {
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
 
+    /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
+    /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
+    fn problems(&self) -> &[String];
+
     /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
     /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
     /// and a filter's by its relation.

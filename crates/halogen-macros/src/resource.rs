@@ -381,15 +381,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
         }
     });
-    let assert_no_version_field = version_check.then(|| {
+    let check_version_field = version_check.then(|| {
         quote! {
-            ::core::assert!(
-                form.fields().all(|field| field.name() != "version"),
-                "{} can't show a field named `version`: the edit page's record holds the record's version there. Add \
-                 `without_version_check` to `{}`",
-                ::core::stringify!(#resource),
-                #attribute,
-            );
+            if form.fields().any(|field| field.name() == "version") {
+                problems.push(::std::format!(
+                    "{} can't show a field named `version`: the edit page's record holds the record's version there. \
+                     Add `without_version_check` to `{}`",
+                    ::core::stringify!(#resource),
+                    #attribute,
+                ));
+            }
         }
     });
 
@@ -676,7 +677,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         Some(_) => quote!(),
     };
 
-    let construct_fields = quote!(#construct_fields infolist, export, import,);
+    let construct_fields = quote!(#construct_fields infolist, export, import, problems,);
     let projection = if *without_projection {
         Projection::whole(&construct_fields)
     } else {
@@ -1092,6 +1093,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             export: ::core::option::Option<::halogen::export::ExportAction<#model>>,
             import: ::core::option::Option<::halogen::import::ImportAction<#model>>,
             labels: ::halogen::Labels,
+            /// What `new` found wrong with the resource, which the panel reports at boot.
+            problems: ::std::vec::Vec<::std::string::String>,
             #action_fields
             #attributes_fields
         }
@@ -1124,12 +1127,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             impl #resource {
                 #resource_items
 
-                /// Builds the form and table. Panics when a form field's column isn't written as
-                /// `Model::field`, because the resource couldn't save it, when a unique field's
-                /// column can't be looked up, when a create could leave a required column
-                /// without a value (see `Form::check`), and when a cursor-paginated table can be
-                /// sorted by a nullable column, which a cursor can't hold.
+                /// Builds the form and table, and notes what keeps the resource from booting, which
+                /// the panel reports: a form field whose column isn't written as `Model::field`,
+                /// because the resource couldn't save it, a unique field whose column can't be
+                /// looked up, a create that could leave a required column without a value (see
+                /// `Form::check`), a cursor-paginated table that can be sorted by a nullable
+                /// column, which a cursor can't hold, and the like.
                 pub fn new() -> Self {
+                    let mut problems: ::std::vec::Vec<::std::string::String> = ::std::vec::Vec::new();
                     let form = Self::form(::halogen::form::Form::new());
                     let columns: &[&str] = &[
                         #(::laravel::model::Column::name(&ResourceModel::#columns),)*
@@ -1137,80 +1142,82 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #(#child_names,)*
                     ];
                     for field in form.fields() {
-                        ::core::assert!(
-                            columns.contains(&field.name()) || field.is_virtual(),
-                            "{} can't save the form field `{}`: write its column as `{}::{}` in `form()`",
-                            ::core::stringify!(#resource),
-                            field.name(),
-                            ::core::stringify!(#model_name),
-                            field.name(),
-                        );
-                        ::core::assert!(
-                            !field.is_unique() || unique_rule(field.name()).is_some(),
-                            "{} can't check that `{}` is unique: `Rule::unique` can't look up its column's type",
-                            ::core::stringify!(#resource),
-                            field.name(),
-                        );
+                        if !columns.contains(&field.name()) && !field.is_virtual() {
+                            problems.push(::std::format!(
+                                "{} can't save the form field `{}`: write its column as `{}::{}` in `form()`",
+                                ::core::stringify!(#resource),
+                                field.name(),
+                                ::core::stringify!(#model_name),
+                                field.name(),
+                            ));
+                        }
+                        if field.is_unique() && unique_rule(field.name()).is_none() {
+                            problems.push(::std::format!(
+                                "{} can't check that `{}` is unique: `Rule::unique` can't look up its column's type",
+                                ::core::stringify!(#resource),
+                                field.name(),
+                            ));
+                        }
                     }
-                    #assert_no_version_field
+                    #check_version_field
                     #child_checks
                     if let ::core::result::Result::Err(error) = form.check(&required()) {
-                        ::core::panic!("{}: {error}", ::core::stringify!(#resource));
+                        problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
                     }
                     let table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
                     #relation_checks
                     let relation_filters: &[&str] = &[#(#relation_filter_names),*];
                     for filter in table.to_schema().filters {
                         let relation = filter.props.get("relationship").and_then(|relationship| relationship.get("name"));
-                        if let ::core::option::Option::Some(Value::String(relation)) = relation {
-                            ::core::assert!(
-                                relation_filters.contains(&relation.as_str()),
+                        if let ::core::option::Option::Some(Value::String(relation)) = relation
+                            && !relation_filters.contains(&relation.as_str())
+                        {
+                            problems.push(::std::format!(
                                 "{} can't filter through `{relation}`: write its relation as `{}::{relation}` in `table()`",
                                 ::core::stringify!(#resource),
                                 ::core::stringify!(#model_name),
-                            );
+                            ));
                         }
                     }
                     let filters: &[&str] = &[#(#filter_names),*];
                     let query_filters = table.query_filters();
-                    for name in &query_filters {
-                        ::core::assert!(
-                            filters.contains(name),
+                    for name in query_filters.iter().copied().filter(|name| !filters.contains(name)) {
+                        problems.push(::std::format!(
                             "{} can't apply `QueryFilter::new({name:?})`: add a `#[filter({name:?})]` method",
                             ::core::stringify!(#resource),
-                        );
+                        ));
                     }
-                    for name in filters {
-                        ::core::assert!(
-                            query_filters.contains(name),
+                    for name in filters.iter().copied().filter(|name| !query_filters.contains(name)) {
+                        problems.push(::std::format!(
                             "{}'s `#[filter({name:?})]` method applies no filter: add `QueryFilter::new({name:?})` to `table()`",
                             ::core::stringify!(#resource),
-                        );
+                        ));
                     }
-                    for name in table.searchable_columns() {
-                        ::core::assert!(
-                            can_search(name),
+                    for name in table.searchable_columns().into_iter().filter(|name| !can_search(name)) {
+                        problems.push(::std::format!(
                             "{} can't search `{name}`: write its column as `{}::{name}` in `table()`",
                             ::core::stringify!(#resource),
                             ::core::stringify!(#model_name),
-                        );
+                        ));
                     }
                     if table.pagination_mode() == ::halogen::table::PaginationMode::Cursor {
                         let counts: &[&str] = &[#(#counts),*];
                         for sortable in table.sortable_columns() {
                             for column in table.sort_columns(sortable).unwrap_or_default() {
-                                ::core::assert!(
-                                    !is_nullable(column),
-                                    "{} can't sort by `{column}`: a cursor-paginated table can't sort by a column that \
-                                     holds NULL. Remove `sortable()` or `cursor_paginate()`",
-                                    ::core::stringify!(#resource),
-                                );
-                                ::core::assert!(
-                                    !counts.contains(&column),
-                                    "{} can't sort by `{column}`: a cursor-paginated table can't sort by a count. \
-                                     Remove `sortable()` or `cursor_paginate()`",
-                                    ::core::stringify!(#resource),
-                                );
+                                if is_nullable(column) {
+                                    problems.push(::std::format!(
+                                        "{} can't sort by `{column}`: a cursor-paginated table can't sort by a column \
+                                         that holds NULL. Remove `sortable()` or `cursor_paginate()`",
+                                        ::core::stringify!(#resource),
+                                    ));
+                                }
+                                if counts.contains(&column) {
+                                    problems.push(::std::format!(
+                                        "{} can't sort by `{column}`: a cursor-paginated table can't sort by a count. \
+                                         Remove `sortable()` or `cursor_paginate()`",
+                                        ::core::stringify!(#resource),
+                                    ));
+                                }
                             }
                         }
                     }
@@ -1219,7 +1226,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let export = #export_action;
                     let import: ::core::option::Option<::halogen::import::ImportAction<#model>> = #import_action;
                     if let ::core::option::Option::Some(::core::result::Result::Err(error)) = import.as_ref().map(|import| import.check(&form)) {
-                        ::core::panic!("{}: {error}", ::core::stringify!(#resource));
+                        problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
                     }
                     let labels = #labels;
                     #action_lists
@@ -2301,6 +2308,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     ::core::any::TypeId::of::<ResourceModel>()
                 }
 
+                fn problems(&self) -> &[::std::string::String] {
+                    &self.problems
+                }
+
                 fn relationships(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
                     ::std::vec![#(#relationship_types,)* #(#link_types,)* #(#child_types,)*]
                 }
@@ -3365,13 +3376,12 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                     }
                 ));
                 checks.push(quote! {
-                    if name == #key {
-                        ::core::assert!(
-                            foreign_key(#relation_name).is_some(),
+                    if name == #key && foreign_key(#relation_name).is_none() {
+                        problems.push(::std::format!(
                             "{} can't sort by `{name}`: a table sorts by a related record's column through a \
                              `#[belongs_to]` relation, whose foreign key the record holds",
                             ::core::stringify!(#resource),
-                        );
+                        ));
                     }
                 });
                 // A record without a related record has NULL in the joined column.
@@ -3941,15 +3951,14 @@ fn has_many_code(resource: &Ident, user: &syn::Path, repeaters: &[HasManyRepeate
         quote! {
             if let ::core::option::Option::Some(field) = form.has_many(#name) {
                 let columns: &[&str] = &[#columns];
-                for item in field.fields() {
-                    ::core::assert!(
-                        columns.contains(item),
+                for item in field.fields().iter().filter(|item| !columns.contains(*item)) {
+                    problems.push(::std::format!(
                         "{} can't save the `{item}` field of the `{}` repeater's items: write its column as `{}::{item}` \
                          in the repeater's `schema`",
                         ::core::stringify!(#resource),
                         #name,
                         #related,
-                    );
+                    ));
                 }
             }
         }
@@ -4368,22 +4377,24 @@ impl Projection {
                         .table
                         .iter_columns()
                         .any(|column| column.is_computed() && column.name() == name);
-                    ::core::assert!(
-                        name == route_key || index_keys.contains(&name.as_str()) || is_computed,
-                        "{} can't show `{name}` on the list page: write its column as `{}::{name}` in `table()`",
-                        ::core::stringify!(#resource),
-                        ::core::stringify!(#model),
-                    );
+                    if name != route_key && !index_keys.contains(&name.as_str()) && !is_computed {
+                        resource.problems.push(::std::format!(
+                            "{} can't show `{name}` on the list page: write its column as `{}::{name}` in `table()`",
+                            ::core::stringify!(#resource),
+                            ::core::stringify!(#model),
+                        ));
+                    }
                 }
                 resource.edit_attributes = ::halogen::edit_attributes(&schema);
                 let edit_keys: &[&str] = &[#(#edit_keys),*];
                 for name in &resource.edit_attributes {
-                    ::core::assert!(
-                        name == route_key || edit_keys.contains(&name.as_str()),
-                        "{} can't show `{name}` on the edit page: write its column as `{}::{name}` in `form()`",
-                        ::core::stringify!(#resource),
-                        ::core::stringify!(#model),
-                    );
+                    if name != route_key && !edit_keys.contains(&name.as_str()) {
+                        resource.problems.push(::std::format!(
+                            "{} can't show `{name}` on the edit page: write its column as `{}::{name}` in `form()`",
+                            ::core::stringify!(#resource),
+                            ::core::stringify!(#model),
+                        ));
+                    }
                 }
                 resource
             },

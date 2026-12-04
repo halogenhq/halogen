@@ -125,6 +125,8 @@ pub(crate) struct FieldRules {
     input_mode: Option<InputMode>,
     /// Where `rules` holds the options' rule, which new options replace.
     options: Option<usize>,
+    /// The `regex` patterns that don't compile, with why, which [`Form::check`] reports.
+    invalid_patterns: Vec<(String, String)>,
 }
 
 /// The patterns that the browser checks a value against for the text rules that have one. Each
@@ -239,10 +241,16 @@ impl FieldRules {
         self.add(RuleKind::MinLength, Rule::min_length(min));
     }
 
-    #[track_caller]
     pub(crate) fn regex(&mut self, pattern: &str) {
-        let rule = Rule::regex(pattern).unwrap_or_else(|error| panic!("invalid regex `{pattern}`: {error}"));
-        self.add_with_pattern(RuleKind::Regex, rule, pattern);
+        match Rule::regex(pattern) {
+            Ok(rule) => self.add_with_pattern(RuleKind::Regex, rule, pattern),
+            Err(error) => self.invalid_patterns.push((pattern.to_owned(), error.to_string())),
+        }
+    }
+
+    /// The first `regex` pattern that doesn't compile, with why.
+    pub(crate) fn invalid_pattern(&self) -> Option<&(String, String)> {
+        self.invalid_patterns.first()
     }
 
     pub(crate) fn alpha(&mut self) {
@@ -402,10 +410,7 @@ macro_rules! text_rules {
             /// The browser compiles it with JavaScript's `v` flag, which rejects some patterns Rust
             /// accepts, such as an unescaped `-` at the end of a class: write `[a-z\-]`.
             ///
-            /// # Panics
-            ///
-            /// When `pattern` isn't a valid regex, so that the panel fails to boot.
-            #[track_caller]
+            /// A pattern that isn't a valid regex keeps the panel from booting.
             pub fn regex(mut self, pattern: &str) -> Self
             $(where $v: $bound)?
             {
@@ -717,6 +722,7 @@ impl<M: 'static> Form<M> {
     /// - The conditions that hide or disable its fields don't read one another in a cycle, as in
     ///   `TextInput::new(Post::title).disabled_when(field(Post::title).filled())`: they could never
     ///   settle which fields the form submits.
+    /// - Each field's `regex` pattern compiles.
     /// - A create can't leave out a column in `required`, the columns that the model requires a
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
@@ -728,6 +734,15 @@ impl<M: 'static> Form<M> {
         let fields: Vec<&Field> = self.fields().collect();
         if let Some(cycle) = condition_cycle(&fields) {
             return Err(SchemaError::ConditionCycle(cycle));
+        }
+        for field in &fields {
+            if let Some((pattern, error)) = field.field_rules().invalid_pattern() {
+                return Err(SchemaError::InvalidRegex {
+                    field: [field.name()],
+                    pattern: pattern.clone(),
+                    error: error.clone(),
+                });
+            }
         }
         let fields: Vec<_> = fields
             .into_iter()
@@ -752,6 +767,15 @@ pub enum SchemaError {
     /// The conditions that hide or disable these fields read one another in a cycle: each field's
     /// read the next one's value, and the last one's the first's.
     ConditionCycle(Vec<&'static str>),
+    /// The field's `regex` pattern doesn't compile.
+    InvalidRegex {
+        /// The field.
+        field: [&'static str; 1],
+        /// The pattern.
+        pattern: String,
+        /// Why it doesn't compile.
+        error: String,
+    },
 }
 
 impl SchemaError {
@@ -759,6 +783,7 @@ impl SchemaError {
     pub fn fields(&self) -> &[&'static str] {
         match self {
             Self::RequiredColumns(fields) | Self::ConditionCycle(fields) => fields,
+            Self::InvalidRegex { field, .. } => field,
         }
     }
 }
@@ -789,6 +814,9 @@ impl fmt::Display for SchemaError {
                 names(fields, " → "),
                 fields[0]
             ),
+            Self::InvalidRegex { field, pattern, error } => {
+                write!(f, "`{}` has an invalid regex `{pattern}`: {error}", field[0])
+            }
         }
     }
 }
@@ -1199,9 +1227,14 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "invalid regex `(`")]
-    fn an_invalid_regex_fails_at_boot() {
-        let _ = TextInput::new(Post::TITLE).regex("(");
+    fn an_invalid_regex_keeps_the_form_from_booting() {
+        let form = Form::<Post>::new().components((TextInput::new(Post::TITLE).regex("("),));
+        let error = form.check(&[]).unwrap_err();
+        assert_eq!(error.fields(), ["title"]);
+        assert!(
+            error.to_string().starts_with("`title` has an invalid regex `(`: "),
+            "{error}"
+        );
     }
 
     #[test]

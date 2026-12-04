@@ -3,6 +3,7 @@
 #![warn(missing_docs)]
 
 pub mod action;
+mod boot;
 mod branding;
 mod console;
 pub mod csp;

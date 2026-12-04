@@ -104,8 +104,8 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 ///   `view` when the resource declares `view = true`, and under `update` otherwise.
 /// - Search, sort and filters whitelisted from the table. A
 ///   `SelectFilter::relationship(Post::user, User::name)` constrains through its relation with a
-///   correlated `exists` on the related model's key, so both must be written as paths; `new` panics
-///   on a relationship filter whose relation it can't read.
+///   correlated `exists` on the related model's key, so both must be written as paths; the panel
+///   fails to boot on a relationship filter whose relation `new` can't read.
 /// - Records found by the model's route key, which the schema advertises as `recordRouteKeyName`.
 /// - Pages that receive only the attributes they show, as a struct the macro declares beside the
 ///   resource: each row of the list is a `PostIndexRow` of the route key, the
@@ -117,7 +117,7 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 ///   `#[serde(skip)]` field never reaches a page either. The list also receives `can`, the
 ///   abilities (`view`, `update`, `delete`) that the policy allows on each row, by route key.
 /// - The table's columns must be written as `Post::field` inside `columns(..)`, so that the macro
-///   sees them; `new` panics otherwise.
+///   sees them; the panel fails to boot otherwise.
 /// - Writes through the model's own setters, one per form field, so model hooks and events run.
 ///   Each field's column must be written as `Post::field`, as the first argument of the field's
 ///   constructor.
@@ -162,7 +162,7 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// Each `QueryFilter::new("mine")` of the table needs a method marked `#[filter("mine")]`, of the
 /// form `fn mine(query: Builder<Post>, user: &User, value: &FilterValue) -> Builder<Post>`, which
 /// constrains the list's query while the filter is on. A `QueryFilter::new` with a literal name
-/// and no such method is a compile error, and `new` panics on any other mismatch.
+/// and no such method is a compile error, and the panel fails to boot on any other mismatch.
 ///
 /// Optional hooks run inside the write, and its transaction when the panel has one: `before_create(user)`,
 /// `after_create(record, user)`, and on an update `before_save(record, user)` and

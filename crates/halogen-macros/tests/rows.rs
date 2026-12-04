@@ -7,6 +7,7 @@ mod models {
     pub use super::support::User;
 }
 
+use halogen::Resource;
 use halogen::entries::TextEntry;
 use halogen::form::{Form, Select, TextInput, Textarea};
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
@@ -186,12 +187,14 @@ fn a_row_leaves_out_what_the_model_does_not_serialize() {
 }
 
 #[test]
-#[should_panic(
-    expected = "IndirectColumnResource can't show `published` on the list page: write its column as `Post::published` \
-                in `table()`"
-)]
 fn a_shown_column_must_be_written_as_a_column_of_the_model() {
-    IndirectColumnResource::new();
+    assert_eq!(
+        IndirectColumnResource::new().problems(),
+        [
+            "IndirectColumnResource can't show `published` on the list page: write its column as `Post::published` in \
+          `table()`"
+        ]
+    );
 }
 
 /// An article with an author and replies, which the relation columns below show.
@@ -321,11 +324,14 @@ impl CursorCountResource {
 }
 
 #[test]
-#[should_panic(
-    expected = "CursorCountResource can't sort by `replies_count`: a cursor-paginated table can't sort by a count"
-)]
 fn a_cursor_paginated_table_cant_sort_by_a_count() {
-    CursorCountResource::new();
+    assert_eq!(
+        CursorCountResource::new().problems(),
+        [
+            "CursorCountResource can't sort by `replies_count`: a cursor-paginated table can't sort by a count. Remove \
+          `sortable()` or `cursor_paginate()`"
+        ]
+    );
 }
 
 #[halogen::resource(model = Article, policy = ArticlePolicy)]
@@ -343,7 +349,7 @@ impl CursorAuthorResource {
 
 #[test]
 fn a_cursor_paginated_table_sorts_by_a_required_relationships_column() {
-    CursorAuthorResource::new();
+    assert!(CursorAuthorResource::new().problems().is_empty());
 }
 
 #[halogen::resource(model = Article, policy = ArticlePolicy)]
@@ -358,10 +364,12 @@ impl SortedRepliesResource {
 }
 
 #[test]
-#[should_panic(
-    expected = "SortedRepliesResource can't sort by `replies__votes`: a table sorts by a related record's column \
-                through a `#[belongs_to]` relation"
-)]
 fn a_table_sorts_by_a_related_column_only_through_a_belongs_to_relation() {
-    SortedRepliesResource::new();
+    assert_eq!(
+        SortedRepliesResource::new().problems(),
+        [
+            "SortedRepliesResource can't sort by `replies__votes`: a table sorts by a related record's column through a \
+          `#[belongs_to]` relation, whose foreign key the record holds"
+        ]
+    );
 }

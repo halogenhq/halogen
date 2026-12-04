@@ -327,16 +327,7 @@ pub trait CustomPage: Send + Sync + 'static {
 pub(crate) struct RegisteredPage<P>(PhantomData<fn() -> P>);
 
 impl<P: CustomPage> RegisteredPage<P> {
-    /// # Panics
-    ///
-    /// When the page's component is empty or in Halogen's own `Halogen/` namespace.
     pub(crate) fn new() -> Self {
-        assert!(
-            !P::COMPONENT.starts_with("Halogen/"),
-            "the custom page component `{}` is in Halogen's own `Halogen/` namespace: give it a name of its own",
-            P::COMPONENT,
-        );
-        component_name(P::COMPONENT);
         Self(PhantomData)
     }
 }

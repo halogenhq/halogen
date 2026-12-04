@@ -125,6 +125,11 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
         "{app_rs}"
     );
     assert!(app_rs.contains("use crate::admin;\n"), "{app_rs}");
+    // The test that the panel boots, which the demo's panel passes in `tests/panel/boot_check.rs`.
+    assert_eq!(
+        skeleton.read("tests/panel_boots.rs"),
+        include_str!("fixtures/installed/tests/panel_boots.rs")
+    );
 
     // The application's own `make:halogen-user`, which the demo's `src/console/make_halogen_user.rs`
     // runs with the staff member's role added.
