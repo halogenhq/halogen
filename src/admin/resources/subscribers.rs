@@ -10,6 +10,7 @@ use laravel::mail::{self, Message};
 use serde_json::Value;
 
 use crate::admin::actions::UnsubscribeSelected;
+use crate::admin::navigation::Desk;
 use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
 use crate::http::handlers::subscriptions;
 use crate::models::{EDITIONS, Subscriber, SubscriberPolicy, SubscriberStatus, User};
@@ -25,7 +26,7 @@ const LOCALES: [(&str, &str); 2] = [("en", "English"), ("vi", "Vietnamese")];
     view = true,
     database_transactions = false,
     navigation_icon = Icon::Mail,
-    navigation_group = "Audience",
+    navigation_group = Desk::Audience,
     navigation_sort = 1,
     record_title_attribute = "email"
 )]

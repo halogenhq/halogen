@@ -5,6 +5,7 @@ use laravel::validation::Rule;
 use serde_json::Value;
 
 use super::page::path_of;
+use crate::admin::navigation::Desk;
 use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
 
 /// The website's old links and where each leads: those that the plugin keeps as posts are renamed,
@@ -13,7 +14,7 @@ use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
     model = Redirect,
     policy = RedirectPolicy,
     navigation_icon = Icon::ArrowRightLeft,
-    navigation_group = "Administration",
+    navigation_group = Desk::Administration,
     record_title_attribute = "from_path"
 )]
 impl RedirectResource {
