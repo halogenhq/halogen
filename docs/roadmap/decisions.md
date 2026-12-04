@@ -114,7 +114,7 @@ The response is never 409 or 423: Inertia reserves 409 for version and location 
 
 `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` are dispatched inside the P22 transaction, so `#[listener(at_dispatch)]` listeners commit or roll back with the write (`LR/docs/events.md:376-396`). They carry a projected diff, with `PasswordHash` and `Encrypted<T>` values masked by type, and the actor from `context::add_hidden("halogen.actor")`.
 
-Panel writes stay instance writes, because bulk query writes fire no events (`LR/docs/models.md:1638-1642`). The event shape is plugin API and is frozen by P18. Audit storage and the timeline UI are not in core (D34).
+Panel writes stay instance writes, because bulk query writes fire no events (`LR/docs/models.md:1638-1642`). The event shape is plugin API and is frozen by P18. On 2026-12-04 the maintainer put the audit trail in core (D34): P53's activity log stores the events, with a timeline and diffs on View pages and a filterable panel page; until then audit storage and the timeline UI were left to a paid plugin.
 
 ### D26: Actions are typed items
 
@@ -183,9 +183,9 @@ Every phase listed in `docs/roadmap/README.md` gates publishing. On 2026-12-04 t
 
 ### D34: Open-core boundary
 
-Core ships complete contracts and the features users reach for daily, free: write events (D25), `Resource<U>`, per-viewer table layout and saved views, private or shared through the server (D22). The paid plugins planned in `commercial.md` build on core's contracts: the audit timeline and the AI assistant. An MCP gateway is not in v1, because it exposes real permissions to prompt-injected agents and needs its own token and scope design. Whether it ships in core or in the paid AI plugin is still open; the research recommends the plugin.
+Core ships complete contracts and the features users reach for daily, free: write events (D25) and the activity log built on them (P53), `Resource<U>`, per-viewer table layout and saved views, private or shared through the server (D22). The paid plugins planned in `commercial.md` build on core's contracts: the AI assistant. An MCP gateway is not in v1, because it exposes real permissions to prompt-injected agents and needs its own token and scope design. Whether it ships in core or in the paid AI plugin is still open; the research recommends the plugin.
 
-On 2026-12-04 the maintainer moved named saved views and per-user layouts into core (D22, P49 T49.6); they had been planned as a paid plugin.
+On 2026-12-04 the maintainer moved two planned paid plugins into core: named saved views and per-user layouts (D22, P49 T49.6), and the audit trail: recording who did what to which record, its timeline and diff UI, and its filters (D25, P53).
 
 ### D5: v0.1.0 date
 

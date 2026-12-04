@@ -23,11 +23,11 @@ P21's spec, not yet written, must include its additions from section 5 of the pa
 | **M3** | Parity core: resource scoping and View page, fields, layouts, actions, relation managers, table breadth, files, rich text, repeaters, infolists, custom pages, i18n and a11y, navigation | P6–P10, P22–P25, P27–P35 | done (2026-12-03); the v1 audit reopens these phases for its additions in M5 and M6 |
 | **M4** | Platform: widgets, notifications, auth pages, the reference demo app, import/export, hardening, plugin API and the schema corpus | P11, P13, P14, P43, P17, P18, P36 | done (2026-12-04); P19 moves to M7 |
 | **M5** | Production foundations: the design directions, multiple databases, security and reliability, request efficiency, a shell that holds at every width, type coverage and diagnostics, the benchmark and operability | P44 (T44.1–T44.2), P45, P46, P47, P52, P23 (T23.4–T23.7), P38 (T38.2, T38.4), P41, P43 (T43.9) | todo |
-| **M6** | Complete v1: the design system, the reopened parity phases, the former 1.x phases and the new parity phases | P44 (T44.3–T44.6), P6–P11, P12–P17, P18 (T18.4–T18.5), P22, P24–P35, P37, P38 (T38.1, T38.3), P39, P40, P42, P48–P51 | todo |
+| **M6** | Complete v1: the design system, the reopened parity phases, the former 1.x phases, the new parity phases and the activity log | P44 (T44.3–T44.6), P6–P11, P12–P17, P18 (T18.4–T18.5), P22, P24–P35, P37, P38 (T38.1, T38.3), P39, P40, P42, P48–P51, P53 | todo |
 | **M7** | Release candidate: the demo's full coverage, the docs, the schema v1 re-freeze | P43 (T43.10), P19, P18 (T18.6) | todo |
 | **Launch** | Publish after the gate | P21 | todo |
 
-**Why the gate moved.** Until 2026-12-04 the gate followed M4, and P12, P15, P16, P20, P26 and P37–P42 were should-v1 work for 1.x minors. The maintainer's decision of 2026-12-04 made v1 complete and production ready, so those phases (except P20, dropped the same day, D43), the v1 audit's additions to done phases and the new phases P44–P52 all come before the gate. Schema v1 stays open until then: phases after P18 extend the v1 corpus, and T18.6 freezes it again at the gate.
+**Why the gate moved.** Until 2026-12-04 the gate followed M4, and P12, P15, P16, P20, P26 and P37–P42 were should-v1 work for 1.x minors. The maintainer's decision of 2026-12-04 made v1 complete and production ready, so those phases (except P20, dropped the same day, D43), the v1 audit's additions to done phases the new phases P44–P52 and the activity log (P53) all come before the gate. Schema v1 stays open until then: phases after P18 extend the v1 corpus, and T18.6 freezes it again at the gate.
 
 ## Order
 
@@ -57,7 +57,7 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     O  P50 resource structure ‖ P34 pages and extensions ‖ P26 inline editing ‖ P37 soft deletes
        ‖ P40 search and counts
     P  P38 T38.1, T38.3 realtime ‖ P39 durable work ‖ P12 global search ‖ P15 MFA
-       ‖ P18 T18.4–T18.5 extension points
+       ‖ P18 T18.4–T18.5 extension points ‖ P53 activity log
     Q  P51 accounts
     R  P16 panels and tenancy
 M7  S  P43 T43.10 coverage ─▶ P19 docs and agent skill ─▶ P18 T18.6 schema v1 re-freeze
@@ -70,16 +70,17 @@ Phases in one row own disjoint files and run together in one workflow call.
 - **Done waves.** R0 to F and M4 are done; their notes are in git history. The waves from G on are the v1 audit's plan (`docs/research/v1-audit-2026-12-04.md`, section 7).
 - **The design choice gates P44's build, not the plan.** T44.1 presents three directions in wave G, and the maintainer chooses in T44.2. P44's build (T44.3–T44.6) runs in wave I once the choice is made. If the choice comes later, waves I to K run without it and P8 T8.11's color mapping waits for it, and P44 must still land before wave L, because P48 and P11's palette use its tokens.
 - **Layout defaults come with the choice (D39).** T44.2 also fixes the content width, the default form columns and width and the sidebar's breakpoint, so P23 T23.4 runs in wave H, after the choice, and P29 T29.4 in wave L builds on it. If the choice comes after wave H, T23.4 moves to wave I beside P44's build. Until T44.3 lands, the phases' visual fixes change layout and semantics only, on today's tokens.
-- **Why this order.** M5 fixes what every later phase stands on: one semantics on three databases (P45), the security edges (P46), lean requests (P47), a shell that doesn't overflow (P23) and types that cover the skeleton (P52), with the bench (P38 T38.2) proving it. In M6, P7's live patch comes before P8's form actions (T8.8), P42's column layout before P49's saved views, P8 before every phase that places actions (P9, P11, P13, P29, P33, P48, P50), P30's upload route before P32's item uploads, P27 before P6 (both change `text_input.rs`), P6's picker before P25's date filter, P48 before P49, P49's `TableSource` and `search_using` before P34's page tables and P40's modes, P15 before P51's step-up confirmation, and P51 before P16, which moves every logged-in route under the tenant.
+- **Why this order.** M5 fixes what every later phase stands on: one semantics on three databases (P45), the security edges (P46), lean requests (P47), a shell that doesn't overflow (P23) and types that cover the skeleton (P52), with the bench (P38 T38.2) proving it. In M6, P7's live patch comes before P8's form actions (T8.8), P42's column layout before P49's saved views, P8 before every phase that places actions (P9, P11, P13, P29, P33, P48, P50), P30's upload route before P32's item uploads, P27 before P6 (both change `text_input.rs`), P6's picker before P25's date filter, P48 before P49, P49's `TableSource` and `search_using` before P34's page tables, P40's modes and P53's Activity page, P15 before P51's step-up confirmation, and P51 before P16, which moves every logged-in route under the tenant.
 - **Shared files.** Phases in one row own disjoint files except these, each given to one lane in its run:
   - `crates/halogen-macros/src/resource.rs`: P45 in G; P52 and P47 in H; P8 and P22 in J; P27 and P9 in K; P17 in M; P49 in N; P50, P26, P37 and P40 in O;
-  - `crates/halogen/src/panel.rs` and `crates/halogen/src/routes.rs`: P46 and P23 in G; P52, P41 and P23 (T23.4) in H; P7 and P35 in I; P8 in J; P14 in K; P50 and P34 in O; P15 and P18 in P;
+  - `crates/halogen/src/panel.rs` and `crates/halogen/src/routes.rs`: P46 and P23 in G; P52, P41 and P23 (T23.4) in H; P7 and P35 in I; P8 in J; P14 in K; P50 and P34 in O; P15, P18 and P53 in P;
+  - `crates/halogen-macros/src/{lib,args}.rs` and `crates/halogen/resources/lang/en.json`: P12, P15 and P53 in P;
   - `packages/react/vite.config.ts`: P47, P38 and P41 in H;
   - `packages/react/src/components/ui/**`: P44 in I, which also takes P35 T35.5's dialog focus changes;
   - `packages/react/src/components/data-table.tsx`: P8 and P42 in J; P24 in K; P48 in L; P49 in N;
   - `crates/halogen/src/page.rs` and `crates/halogen/src/custom.rs`: P50 and P34 in O; P18 in P;
   - the demo's `src/admin/mod.rs` and `README.md` (the coverage map): every phase that lands a feature edits them, so each row gives them to one lane.
-- **Cross-phase hooks.** P22 T22.6 adds `fill_on_create` to P52 T52.2's required-column check. P17 T17.8's retention is pruned by P46 T46.3's `halogen:prune`. P13 T13.6's typed notification actions carry P37 T37.2's Restore. P42 T42.5's pinning sits on top of P48 T48.1's default pinning, and P49 T49.6's saved views keep P42 T42.5's column layout.
+- **Cross-phase hooks.** P22 T22.6 adds `fill_on_create` to P52 T52.2's required-column check. P17 T17.8's and P53 T53.4's retention are pruned by P46 T46.3's `halogen:prune`, and P53 records P46 T46.4's security events. P13 T13.6's typed notification actions carry P37 T37.2's Restore. P42 T42.5's pinning sits on top of P48 T48.1's default pinning, and P49 T49.6's saved views keep P42 T42.5's column layout.
 - **Schema v1 stays open until the gate.** Every phase from wave G adds to the v1 corpus (D31); P18 T18.6 regenerates and freezes it after wave R. Nothing is published before then, so there are no compatibility aliases (D36).
 - **P16 runs alone** in wave R: T16.1 makes every handler and middleware generic over the panel type, and T16.2 moves the logged-in routes, those of P12, P15 and P51 included, under the tenant. T16.1 lands before the other P16 tasks.
 - **P43 T43.10 and P19 run last**, so the coverage map and the docs describe what ships.
@@ -146,6 +147,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P50](phases/p50-resource-structure-and-navigation.md) | Resource structure and navigation: sub-navigation, relation pages, clusters, nested, simple and configurable resources, record pages | M6 | P8, P9, P22, P23, P34 | todo |
 | [P51](phases/p51-accounts.md) | Accounts: registration, email change verification, step-up confirmation, social login, impersonation, guest panels | M6 | P14, P15, P34, P27 | todo |
 | [P52](phases/p52-type-coverage-and-diagnostics.md) | Type coverage, diagnostics and API ergonomics: every column type, typed rules and relations, boot checks, diagnostics | M5 | P2, P22, P10 | todo |
+| [P53](phases/p53-activity-log.md) | Activity log: who did what to which record, a timeline with diffs on View pages, a filterable panel page | M6 | P22, P8, P33, P49, P46 | todo |
 | [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M7 | P18; runs after the last M6 phase | todo |
 | P21 | Launch | Launch | gate | todo |
 
@@ -155,7 +157,6 @@ What the demo needs that Halogen can't do yet, and that no phase owns. A gap tha
 
 | Gap | Place in the demo | Found in |
 |---|---|---|
-| A core audit trail of panel writes and actions (Nova ships an action log), against D34, which keeps the timeline paid. Waits on the maintainer's decision; the write events already carry the data | A record's Activity section on its View page, replacing the demo's hand-written `AuditEntry` display (`src/listeners.rs`) | v1 audit ACT-27 |
 | Tenant billing: a `BillingProvider` trait and a subscription middleware (Filament's Spark integration). Waits on the maintainer's decision | none yet; The Forge and The Anvil if publications become paid | v1 audit AUTH-20 |
 | Undo for bulk updates other than deletes, through server-issued inverse patches (`docs/research/rust-first-differentiators-2026-12-02.md`, section 2.10). Waits on the maintainer's decision | Comments: undo a bulk approve | v1 audit NTF-03 |
 
