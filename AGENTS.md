@@ -71,7 +71,7 @@ Rebuild and commit `crates/halogen/dist` whenever `packages/react` changes; CI f
     - as an upstream ask when laravel-rust is what's missing.
   - Personas are the `Role` enum in the policies, never email addresses. The seed is deterministic and serves every E2E scenario, with no SQL file.
 - **Repo:**
-  - Markdown file names are lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE` and `SKILL`.
+  - Markdown file names are lowercase kebab-case, except `README`, `CHANGELOG`, `UPGRADE`, `LICENSE*`, `AGENTS`, `CLAUDE` and `SKILL`.
   - Branch names are lowercase.
   - Commit subjects are imperative.
 

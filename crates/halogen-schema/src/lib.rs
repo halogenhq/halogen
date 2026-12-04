@@ -2,6 +2,22 @@
 //!
 //! The builders in `halogen` produce these types, they travel to the browser as Inertia props, and
 //! `@halogenhq/react` renders them from the TypeScript generated into `packages/react/src/types/schema.gen.ts`.
+//!
+//! # Versions
+//!
+//! Every [`Resource`] and [`Page`] carries the schema [`VERSION`] as `v`, which changes only when the
+//! shape of the schema breaks. Version 1 is frozen: its keys are the contract that renderers and
+//! plugin components depend on. It includes the keys reserved for later features, which are absent
+//! until a feature sets them: [`Table::live`] and [`NavigationItem::live`], [`Action::queued`] and
+//! [`Action::key_bindings`], the `version` of an edited record and [`Flash::conflict`]. It also
+//! includes the write events that the panel dispatches, `halogen::events::RecordCreated`,
+//! `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan`, with their `FieldChange`s.
+//!
+//! Within a version, a change only adds keys that a payload may leave out. From 1.0 on, a key that is
+//! renamed keeps its old name for one minor release: the field reads it as a `#[serde(alias)]`, the
+//! renderer reads both, and the upgrade guide says what to change. The renderer also renders the version before the
+//! current one: `fixtures/components/v{n}` holds a corpus of every built-in in each of its states,
+//! generated from the builders, which CI renders for each version and keeps read-only once frozen.
 
 #![warn(missing_docs)]
 
@@ -16,6 +32,8 @@ use ts_rs::TS;
 mod action;
 mod color;
 mod components;
+#[cfg(test)]
+mod corpus;
 mod expr;
 mod flash;
 mod icon;
@@ -35,7 +53,8 @@ pub use navigation::{MenuItem, NavigationBadge, NavigationGroup, NavigationItem}
 pub use notification::{DatabaseNotification, Notification, NotificationDuration, Status};
 pub use render_hook::{RenderHook, RenderHookComponent};
 
-/// The schema version carried by every [`Resource`] as `v`.
+/// The schema version carried by every [`Resource`] and [`Page`] as `v`. Version 1 is frozen, as
+/// the [crate documentation](crate#versions) describes.
 pub const VERSION: u32 = 1;
 
 /// The `v` marker of a payload. It always serializes as [`VERSION`] and rejects any other version.

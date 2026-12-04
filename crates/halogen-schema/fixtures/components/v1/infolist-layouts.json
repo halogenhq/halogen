@@ -1,0 +1,129 @@
+{
+    "description": "An infolist's layouts.",
+    "cases": [
+        {
+            "name": "entries in sections, a lazy section, a fieldset, a grid, a group and tabs",
+            "infolist": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "label": "Title",
+                                "name": "title"
+                            }
+                        ],
+                        "heading": "Details"
+                    },
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "label": "Comments",
+                                "name": "comments"
+                            }
+                        ],
+                        "heading": "Activity",
+                        "lazy": "activity"
+                    },
+                    {
+                        "component": "Fieldset",
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "numeric": {
+                                    "currency": "USD"
+                                },
+                                "name": "fee",
+                                "label": "Fee"
+                            }
+                        ],
+                        "label": "Money",
+                        "columns": {
+                            "sm": 2
+                        }
+                    },
+                    {
+                        "component": "Grid",
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "label": "Slug",
+                                "name": "slug"
+                            },
+                            {
+                                "component": "TextEntry",
+                                "label": "Status",
+                                "name": "status"
+                            }
+                        ],
+                        "columns": {
+                            "sm": 2
+                        }
+                    },
+                    {
+                        "component": "Group",
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "label": "Keywords",
+                                "name": "keywords"
+                            }
+                        ]
+                    },
+                    {
+                        "component": "Tabs",
+                        "children": [
+                            {
+                                "component": "Tab",
+                                "children": [
+                                    {
+                                        "component": "TextEntry",
+                                        "label": "Excerpt",
+                                        "name": "excerpt"
+                                    }
+                                ],
+                                "key": "search",
+                                "label": "Search"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "title": "Rust in production",
+                "fee": 1250.5,
+                "slug": "rust-in-production",
+                "status": "published",
+                "keywords": "rust",
+                "excerpt": "A year of Rust."
+            },
+            "expect": [
+                {
+                    "role": "heading",
+                    "name": "Details"
+                },
+                {
+                    "role": "heading",
+                    "name": "Activity"
+                },
+                {
+                    "role": "group",
+                    "name": "Money"
+                },
+                {
+                    "role": "tab",
+                    "name": "Search"
+                },
+                {
+                    "text": "Rust in production"
+                }
+            ]
+        }
+    ]
+}

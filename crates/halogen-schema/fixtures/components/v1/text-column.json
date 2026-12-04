@@ -1,0 +1,503 @@
+{
+    "description": "TextColumn.",
+    "cases": [
+        {
+            "name": "sortable and searchable text, a badge, dates, money and a description",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": true,
+                            "searchable": true,
+                            "toggleable": false,
+                            "description": "excerpt",
+                            "wrap": true,
+                            "lineClamp": 2
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "badge": true,
+                            "colors": [
+                                {
+                                    "value": "draft",
+                                    "color": "gray"
+                                },
+                                {
+                                    "value": "published",
+                                    "color": "success"
+                                }
+                            ],
+                            "labels": [
+                                {
+                                    "value": "published",
+                                    "label": "Live"
+                                }
+                            ]
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "published_at",
+                            "label": "Published at",
+                            "sortable": true,
+                            "searchable": false,
+                            "toggleable": false,
+                            "format": "dateTime",
+                            "placeholder": "Not yet"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "created_at",
+                            "label": "Created at",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "format": "since"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "embargo_on",
+                            "label": "Embargo on",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "format": "date"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "fee",
+                            "label": "Fee",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alignment": "end",
+                            "numeric": {
+                                "currency": "USD"
+                            }
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "reading_time",
+                            "label": "Reading time",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alignment": "end",
+                            "numeric": {
+                                "decimalPlaces": 0
+                            },
+                            "suffix": " min"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "searchable": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "columnheader",
+                    "name": "Title"
+                },
+                {
+                    "text": "Rust in production"
+                },
+                {
+                    "text": "Live"
+                },
+                {
+                    "text": "Not yet"
+                },
+                {
+                    "text": "$1,250.50"
+                },
+                {
+                    "text": "7 min"
+                }
+            ]
+        },
+        {
+            "name": "a list, an icon, a tooltip, a copy button, a default and a computed state",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "tags",
+                            "label": "Tags",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "list": true,
+                            "limitList": 1
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "slug",
+                            "label": "Slug",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "limit": 20,
+                            "copyable": true,
+                            "color": "primary",
+                            "icon": "link",
+                            "tooltip": "The post's URL"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "prefix": "Status: ",
+                            "default": "draft"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "words",
+                            "label": "Words",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "alignment": "end",
+                            "numeric": {
+                                "decimalPlaces": 0
+                            }
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "columnheader",
+                    "name": "Tags"
+                },
+                {
+                    "role": "columnheader",
+                    "name": "Words"
+                },
+                {
+                    "text": "rust"
+                }
+            ]
+        },
+        {
+            "name": "a related record's attribute, a count and a sum",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "author__name",
+                            "label": "Author",
+                            "sortable": true,
+                            "searchable": true,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "author_count",
+                            "label": "Authors",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "author_sum_id",
+                            "label": "Author ids",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "searchable": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "author__name": "Ada Lovelace",
+                    "author_count": 1,
+                    "author_sum_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "columnheader",
+                    "name": "Author"
+                },
+                {
+                    "text": "Ada Lovelace"
+                }
+            ]
+        },
+        {
+            "name": "columns that the user toggles, a width, a breakpoint and a header tooltip",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": true,
+                            "width": "40%"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "slug",
+                            "label": "Slug",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": true,
+                            "toggledHiddenByDefault": true
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "status",
+                            "label": "Status",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "visibleFrom": "md",
+                            "headerTooltip": "Where the post is in its review"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "columnheader",
+                    "name": "Title"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.columns"
+                    }
+                },
+                {
+                    "text": "Rust in production"
+                }
+            ]
+        }
+    ]
+}

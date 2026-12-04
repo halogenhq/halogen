@@ -1,0 +1,63 @@
+{
+    "description": "Radio.",
+    "cases": [
+        {
+            "name": "options with descriptions, and a yes or no choice on one line",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Radio",
+                        "descriptions": {
+                            "draft": "Only staff see it.",
+                            "published": "Everyone sees it."
+                        },
+                        "name": "status",
+                        "label": "Status",
+                        "required": false,
+                        "default": "draft",
+                        "options": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            }
+                        ]
+                    },
+                    {
+                        "component": "Radio",
+                        "inline": true,
+                        "name": "sponsored",
+                        "label": "Sponsored",
+                        "required": false,
+                        "boolean": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "radiogroup",
+                    "name": "Status"
+                },
+                {
+                    "role": "radio",
+                    "name": "Draft"
+                },
+                {
+                    "text": "Only staff see it."
+                },
+                {
+                    "role": "radiogroup",
+                    "name": "Sponsored"
+                }
+            ]
+        }
+    ]
+}

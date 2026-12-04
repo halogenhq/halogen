@@ -1,0 +1,100 @@
+{
+    "description": "ToggleButtons.",
+    "cases": [
+        {
+            "name": "options with colors and icons, grouped",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "ToggleButtons",
+                        "grouped": true,
+                        "name": "status",
+                        "label": "Status",
+                        "required": false,
+                        "default": "draft",
+                        "options": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            }
+                        ],
+                        "colors": {
+                            "draft": "gray",
+                            "published": "success"
+                        },
+                        "icons": {
+                            "draft": "pencil",
+                            "published": "check"
+                        }
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Draft"
+                },
+                {
+                    "role": "button",
+                    "name": "Published"
+                }
+            ]
+        },
+        {
+            "name": "several choices, and a yes or no choice",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "ToggleButtons",
+                        "multiple": true,
+                        "name": "channels",
+                        "label": "Channels",
+                        "required": false,
+                        "default": [],
+                        "options": [
+                            {
+                                "value": "web",
+                                "label": "Website"
+                            },
+                            {
+                                "value": "newsletter",
+                                "label": "Newsletter"
+                            }
+                        ]
+                    },
+                    {
+                        "component": "ToggleButtons",
+                        "boolean": true,
+                        "name": "sponsored",
+                        "label": "Sponsored",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Website"
+                },
+                {
+                    "role": "button",
+                    "name": "Newsletter"
+                }
+            ]
+        }
+    ]
+}

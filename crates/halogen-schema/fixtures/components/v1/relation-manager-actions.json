@@ -1,0 +1,224 @@
+{
+    "description": "A relation manager's built-in create, attach, associate, edit, delete, detach and dissociate.",
+    "cases": [
+        {
+            "name": "a many-to-many manager's create, attach, edit and detach",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "detach",
+                            "label": "Detach",
+                            "icon": "link-off",
+                            "color": "danger",
+                            "requiresConfirmation": true
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [
+                        {
+                            "name": "create",
+                            "label": "New",
+                            "icon": "plus",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "attach",
+                            "label": "Attach",
+                            "icon": "link",
+                            "requiresConfirmation": false
+                        }
+                    ],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.create"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.attach"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.edit"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.detach"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "a one-to-many manager's associate, delete and dissociate",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true
+                        },
+                        {
+                            "name": "dissociate",
+                            "label": "Dissociate",
+                            "icon": "link-off",
+                            "color": "danger",
+                            "requiresConfirmation": true
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [
+                        {
+                            "name": "associate",
+                            "label": "Associate",
+                            "icon": "link",
+                            "requiresConfirmation": false
+                        }
+                    ],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.associate"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.delete"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "actions.dissociate"
+                    }
+                }
+            ]
+        }
+    ]
+}

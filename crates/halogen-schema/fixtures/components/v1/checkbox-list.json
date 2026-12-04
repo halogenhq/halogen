@@ -1,0 +1,60 @@
+{
+    "description": "CheckboxList.",
+    "cases": [
+        {
+            "name": "options in columns that can all be checked at once",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "CheckboxList",
+                        "bulkToggleable": true,
+                        "name": "channels",
+                        "label": "Channels",
+                        "required": false,
+                        "default": [],
+                        "options": [
+                            {
+                                "value": "web",
+                                "label": "Website"
+                            },
+                            {
+                                "value": "newsletter",
+                                "label": "Newsletter"
+                            },
+                            {
+                                "value": "social",
+                                "label": "Social media"
+                            }
+                        ],
+                        "columns": {
+                            "sm": 2
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "channels": [
+                    "web"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "checkbox",
+                    "name": "Website"
+                },
+                {
+                    "role": "checkbox",
+                    "name": "Newsletter"
+                },
+                {
+                    "role": "checkbox",
+                    "name": "Social media"
+                }
+            ]
+        }
+    ]
+}

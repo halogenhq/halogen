@@ -1,0 +1,60 @@
+{
+    "description": "TagsInput.",
+    "cases": [
+        {
+            "name": "tags with suggestions, and tags kept as text",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TagsInput",
+                        "suggestions": [
+                            "rust",
+                            "ops",
+                            "web"
+                        ],
+                        "name": "tags",
+                        "label": "Tags",
+                        "required": false,
+                        "default": []
+                    },
+                    {
+                        "component": "TagsInput",
+                        "separator": ",",
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false
+                    }
+                ]
+            },
+            "record": {
+                "tags": [
+                    "rust"
+                ],
+                "keywords": [
+                    "async",
+                    "traits"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Tags"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Keywords"
+                },
+                {
+                    "text": "rust"
+                },
+                {
+                    "text": "async"
+                }
+            ]
+        }
+    ]
+}

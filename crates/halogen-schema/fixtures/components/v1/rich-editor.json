@@ -1,0 +1,124 @@
+{
+    "description": "RichEditor.",
+    "cases": [
+        {
+            "name": "the full toolbar",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "RichEditor",
+                        "fileAttachmentsMaxSize": 12288,
+                        "name": "content",
+                        "label": "Content",
+                        "required": false,
+                        "nullable": true,
+                        "toolbarButtons": [
+                            [
+                                "bold",
+                                "italic",
+                                "underline",
+                                "strike",
+                                "subscript",
+                                "superscript",
+                                "link"
+                            ],
+                            [
+                                "h2",
+                                "h3"
+                            ],
+                            [
+                                "alignStart",
+                                "alignCenter",
+                                "alignEnd"
+                            ],
+                            [
+                                "blockquote",
+                                "codeBlock",
+                                "bulletList",
+                                "orderedList"
+                            ],
+                            [
+                                "attachFiles"
+                            ],
+                            [
+                                "undo",
+                                "redo"
+                            ]
+                        ],
+                        "fileAttachmentsAcceptedFileTypes": [
+                            "image/png",
+                            "image/jpeg",
+                            "image/gif",
+                            "image/webp"
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "content": "<p>Rust in <strong>production</strong>.</p>"
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Content"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.bold"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "a toolbar of its own, without links",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "RichEditor",
+                        "fileAttachmentsMaxSize": 12288,
+                        "name": "excerpt",
+                        "label": "Excerpt",
+                        "required": false,
+                        "nullable": true,
+                        "toolbarButtons": [
+                            [
+                                "bold"
+                            ],
+                            [
+                                "bulletList"
+                            ]
+                        ],
+                        "fileAttachmentsAcceptedFileTypes": [
+                            "image/png",
+                            "image/jpeg",
+                            "image/gif",
+                            "image/webp"
+                        ]
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Excerpt"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.bold"
+                    }
+                }
+            ]
+        }
+    ]
+}

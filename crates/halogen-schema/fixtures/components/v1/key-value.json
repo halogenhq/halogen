@@ -1,0 +1,46 @@
+{
+    "description": "KeyValue.",
+    "cases": [
+        {
+            "name": "pairs with their labels and placeholders",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "KeyValue",
+                        "valuePlaceholder": "https://",
+                        "name": "sources",
+                        "label": "Sources",
+                        "required": false,
+                        "default": {},
+                        "keyLabel": "Outlet",
+                        "valueLabel": "Link",
+                        "keyPlaceholder": "The Forge"
+                    }
+                ]
+            },
+            "record": {
+                "sources": {
+                    "Rust blog": "https://blog.rust-lang.org"
+                }
+            },
+            "expect": [
+                {
+                    "text": "Outlet"
+                },
+                {
+                    "text": "Link"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.key_value.add"
+                    }
+                }
+            ]
+        }
+    ]
+}

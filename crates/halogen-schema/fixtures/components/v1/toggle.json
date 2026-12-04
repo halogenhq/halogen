@@ -1,0 +1,46 @@
+{
+    "description": "Toggle.",
+    "cases": [
+        {
+            "name": "a toggle with its icons and colors, and one beside its label",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Toggle",
+                        "offColor": "danger",
+                        "name": "published",
+                        "label": "Published",
+                        "required": false,
+                        "default": true,
+                        "onIcon": "eye",
+                        "offIcon": "eye-off",
+                        "onColor": "success"
+                    },
+                    {
+                        "component": "Toggle",
+                        "inline": false,
+                        "name": "sponsored",
+                        "label": "Sponsored",
+                        "required": false,
+                        "default": false
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "switch",
+                    "name": "Published"
+                },
+                {
+                    "role": "switch",
+                    "name": "Sponsored"
+                }
+            ]
+        }
+    ]
+}
