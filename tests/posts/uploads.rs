@@ -532,6 +532,28 @@ async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> 
 }
 
 #[laravel::test]
+async fn uploads_sent_at_once_share_one_quota(app: Application) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let author = staff(Role::Author).await?;
+    upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64))
+        .await
+        .assert_ok();
+    let bytes = local.size(&waiting_uploads(&local).await?[0]).await?;
+    app.swap(app::admin::panel().max_pending_upload_bytes(bytes * 2));
+
+    // Three covers dropped at once, with room left for one: each counts the uploads before it.
+    let cover = || upload(&app, &author, "cover", Attachment::fake_image("cover.png", 64, 64));
+    let (first, second, third) = task::join!(cover(), cover(), cover());
+    let stored = [&first, &second, &third]
+        .into_iter()
+        .filter(|response| response.status().is_success())
+        .count();
+    assert_eq!(stored, 1);
+    assert_eq!(waiting_uploads(&local).await?.len(), 2);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_cover_that_no_save_took_leaves_the_disk_after_a_day(app: Application) -> laravel::Result<()> {
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;

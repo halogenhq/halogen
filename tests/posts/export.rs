@@ -9,7 +9,7 @@ use halogen::testing::prelude::*;
 use halogen::{Panel, any_user};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::{event, queue};
+use laravel::{event, queue, task};
 
 use crate::support::{draft, pending_comment, staff};
 
@@ -335,8 +335,15 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
     app.get(link.as_str()).acting_as(&colleague).await.assert_not_found();
     let tampered = link.replace("signature=", "signature=0");
     app.get(tampered.as_str()).acting_as(&editor).await.assert_forbidden();
-    let file = app.get(link.as_str()).acting_as(&editor).await;
+    // Two visits at once, as a double click sends them: one downloads, the other finds the link used.
+    let visit = || app.get(link.as_str()).acting_as(&editor).into_future();
+    let (first, second) = task::join!(visit(), visit());
+    let (file, used) = match first.status().is_success() {
+        true => (first, second),
+        false => (second, first),
+    };
     file.assert_ok().assert_download("posts.csv");
+    used.assert_not_found();
     assert_eq!(column(&rows(&file.text()), "Title"), ["Weekly plan"]);
     app.get(link.as_str()).acting_as(&editor).await.assert_not_found();
     assert_security_event::<ExportDownloaded>(&events, |event| {
