@@ -11,6 +11,7 @@ mod crud;
 mod export;
 mod fields;
 mod form;
+mod import;
 mod infolist;
 mod notifications;
 mod relation_managers;

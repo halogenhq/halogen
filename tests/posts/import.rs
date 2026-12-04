@@ -1,0 +1,176 @@
+//! The partners' syndicated articles, which the editors import from the spreadsheets of their feeds:
+//! each is filed under its original URL, which a second import of the feed updates by, and a row the
+//! form or the policy refuses comes back in a file of failed rows.
+
+use std::sync::Mutex;
+
+use app::admin::resources::PostResource;
+use app::models::{Category, Post, Role};
+use halogen::testing::prelude::*;
+use halogen::{Notification, Status};
+use laravel::model::create;
+use laravel::notification;
+use laravel::testing::prelude::*;
+
+use crate::support::staff;
+
+async fn syndicated(url: &str) -> laravel::Result<Vec<Post>> {
+    Post::query().filter(Post::canonical_url.eq(url)).get().await
+}
+
+#[laravel::test]
+async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_import_updates_by(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let rust = create!(Category::factory() { name: "Rust", slug: "rust" }).await?;
+    let notifications = notification::fake();
+    let feed = "Headline,Original URL,Teaser,Section\r\n\
+                Async traits land,https://partner.example/async-traits,What changes for libraries,Rust\r\n\
+                Zero-cost errors,https://partner.example/errors,,\r\n";
+
+    // The Original URL column is the import column's label; the others are mapped in the dialog.
+    app.halogen()
+        .import::<PostResource>(
+            feed,
+            [("title", "Headline"), ("excerpt", "Teaser"), ("category_id", "Section")],
+        )
+        .acting_as(&editor)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("toast.title", "Import started")
+        .flash(
+            "toast.body",
+            "2 rows are being imported. You'll get a notification once they're done.",
+        )
+        .flash("toast.status", "info");
+
+    let [post] = <[Post; 1]>::try_from(syndicated("https://partner.example/async-traits").await?).expect("one post");
+    assert_eq!(post.title, "Async traits land");
+    assert_eq!(post.excerpt.as_deref(), Some("What changes for libraries"));
+    assert_eq!(post.category_id, Some(rust.id));
+    assert_eq!(
+        post.user_id, editor.id,
+        "the importer is the author, as on the create page"
+    );
+    assert_eq!(syndicated("https://partner.example/errors").await?[0].category_id, None);
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        notification.title == "Import finished"
+            && notification.body.as_deref() == Some("2 rows imported.")
+            && notification.status == Status::Success
+            && notification.actions.is_empty()
+    });
+
+    let feed = "Title,Original URL\r\nAsync traits are stable,https://partner.example/async-traits\r\n";
+    app.halogen()
+        .import::<PostResource>(feed, [])
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+    let updated = syndicated("https://partner.example/async-traits").await?;
+    assert_eq!(updated.len(), 1, "the post is updated rather than filed twice");
+    assert_eq!(updated[0].id, post.id);
+    assert_eq!(updated[0].title, "Async traits are stable");
+    assert_eq!(
+        updated[0].excerpt, post.excerpt,
+        "a column the file lacks keeps its value"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let other = staff(Role::Editor).await?;
+    let notifications = notification::fake();
+    let feed = "Title,Original URL,Category\r\n\
+                Kept,https://partner.example/kept,\r\n\
+                Broken link,not a link,\r\n\
+                \"=HYPERLINK(\"\"https://evil.example\"\")\",https://partner.example/formula,Gardening\r\n";
+
+    app.halogen()
+        .import::<PostResource>(feed, [])
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+
+    assert_eq!(syndicated("https://partner.example/kept").await?.len(), 1);
+    assert!(syndicated("not a link").await?.is_empty());
+    assert!(syndicated("https://partner.example/formula").await?.is_empty());
+    let failures = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        let action = &notification.actions[0];
+        *failures.lock().unwrap() = action.url.clone().unwrap_or_default();
+        notification.body.as_deref() == Some("1 row imported. 2 rows failed.")
+            && notification.status == Status::Warning
+            && action.label == "Download failed rows"
+            && action.should_mark_as_read
+            && action.should_open_url_in_new_tab
+    });
+    let url = failures.into_inner().unwrap();
+    assert!(url.contains("/admin/posts/imports/"), "{url}");
+
+    let file = app.get(url.as_str()).acting_as(&editor).await;
+    file.assert_ok()
+        .assert_download("posts-failures.csv")
+        .assert_header("content-type", "text/csv; charset=utf-8");
+    let text = file.text();
+    let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+    assert_eq!(lines[0], "Title,Original URL,Category,Error");
+    assert!(
+        lines[1].starts_with("Broken link,not a link,,") && lines[1].contains("URL"),
+        "{}",
+        lines[1]
+    );
+    assert_eq!(
+        lines[2],
+        "\"'=HYPERLINK(\"\"https://evil.example\"\")\",https://partner.example/formula,Gardening,\
+         \"No record matches \"\"Gardening\"\" in the Category column.\"",
+        "a cell that a spreadsheet would run stays text"
+    );
+    assert_eq!(lines.len(), 3);
+
+    // The file is the importer's alone.
+    app.get(url.as_str()).acting_as(&other).await.assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_viewers_rows_are_refused_by_the_policy(app: Application) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .import::<PostResource>("Title,Original URL\r\nLeaked,https://partner.example/leaked\r\n", [])
+        .acting_as(&viewer)
+        .await
+        .assert_redirect();
+
+    assert!(syndicated("https://partner.example/leaked").await?.is_empty());
+    notifications.assert_database_notification_sent::<Notification>(&viewer, |notification| {
+        notification.body.as_deref() == Some("0 rows imported. 1 row failed.")
+    });
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+
+    let response = app
+        .halogen()
+        .import::<PostResource>("Title,Link\r\nOrphan,https://partner.example/orphan\r\n", [])
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .await;
+    response.assert_unprocessable();
+    assert_eq!(
+        response.json()["errors"]["mapping.canonical_url"][0],
+        "Choose the file's column for Original URL."
+    );
+    assert!(syndicated("https://partner.example/orphan").await?.is_empty());
+    Ok(())
+}
