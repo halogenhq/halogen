@@ -1,6 +1,6 @@
 //! The boot check: The Forge's panel boots, and misuse that the domain must not model fails at boot
 //! with one report of every problem. Each fixture is a resource of this test: an empty label, a slug
-//! that the panel or another resource has, a nullable cursor sort, a modal relationship select that
+//! that the panel or another resource has, nullable cursor sorts, a modal relationship select that
 //! the form doesn't have, a rule on a column that the form doesn't have, and a relationship select of
 //! a column that no relation holds its key in.
 
@@ -73,6 +73,8 @@ impl CategoryTreeResource {
             .columns((
                 TextColumn::new(Category::name),
                 TextColumn::new(Category::parent_id).sortable(),
+                TextColumn::computed("accent", |category: &Category| category.color.clone())
+                    .sortable_by([Category::color]),
             ))
             .cursor_paginate()
     }
@@ -174,6 +176,8 @@ fn every_misuse_fails_the_boot_in_one_report() {
          label, as in `.label(\"Title\")`
 - CategoryTreeResource can't sort by `parent_id`: a cursor-paginated table can't sort by a column that holds NULL. \
          Remove `sortable()` or `cursor_paginate()`
+- CategoryTreeResource can't sort `accent` by `color`: a cursor-paginated table can't sort by a column that holds \
+         NULL. Sort it by columns that hold none, or remove `cursor_paginate()`
 - RuledCategoryResource's `rules` checks `parent_id`, which the form has no field for, so the rule never sees a \
          value that the form writes: add the field, or remove the rule
 - PaidPostResource's relationship select of `fee` writes a related record's key in a column that no \
