@@ -1,6 +1,7 @@
-//! Halogen's guide, `crates/halogen/docs`, and its READMEs, whose code samples compile here as
-//! doctests against The Forge's models: `halogen` builds without a database driver, so its own
-//! doctests can't declare a model. `crates/halogen/tests/docs.rs` checks that every page is listed.
+//! Halogen's guide, `crates/halogen/docs`, its READMEs and the agent skill that `halogen:install --agents`
+//! writes, whose code samples compile here as doctests against The Forge's models: `halogen` builds
+//! without a database driver, so its own doctests can't declare a model. `crates/halogen/tests/docs.rs`
+//! checks that every page is listed.
 
 macro_rules! pages {
     ($($page:ident = $file:literal,)*) => {
@@ -31,4 +32,5 @@ pages! {
     VersionSupport = "crates/halogen/docs/version-support.md",
     Contributing = "crates/halogen/docs/contributing.md",
     Positioning = "crates/halogen/docs/positioning.md",
+    AgentSkill = "crates/halogen/resources/agents/halogen/SKILL.md",
 }

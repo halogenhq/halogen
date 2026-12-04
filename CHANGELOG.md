@@ -31,6 +31,7 @@ The first public release.
 - **UI:** a prebuilt React renderer (shadcn/ui on Base UI, TanStack Table) embedded in the crate. It has a sidebar with persistent layouts, dark mode, toasts and per-page code splitting. The host app needs no Node.
 - **Commands**
   - `halogen:install` scaffolds the panel and its access policy.
+  - `halogen:install --agents` writes an agent skill that translates Filament into Halogen, with a script that finds the docs bundled in the installed crate.
   - `make:halogen-resource {model} --generate` writes a resource from the model struct.
   - Register them with `HalogenServiceProvider`.
 

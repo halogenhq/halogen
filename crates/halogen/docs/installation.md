@@ -58,6 +58,14 @@ The command creates the panel, its policy, a test that it boots and a command to
 
 It leaves the files that exist as they are, so running it again changes nothing. When it can't edit a file safely, it prints the code to add instead. You can keep `HalogenServiceProvider` registered: the panel registers the same commands, so the two don't conflict.
 
+### Coding agents
+
+```shell
+laravel halogen:install --agents
+```
+
+`--agents` also writes the `halogen` agent skill to `.agents/skills/halogen/`. It teaches a coding agent Halogen's conventions and the Halogen name of each Filament concept, and its `scripts/docs-path.sh` prints the directory of these pages as they ship with the Halogen version in your `Cargo.lock`. A skill file you have edited is left as it is; delete it and run the command again to take the bundled one.
+
 ## Who may enter the panel
 
 Only the users that a policy method allows may enter the panel. `halogen:install` wrote this one in `src/policies/admin.rs`:
