@@ -15,11 +15,13 @@
 
 ## Introduction
 
-A panel is a Laravel for Rust service provider that mounts its pages, its login page and its assets at `/admin`, under its own middleware stack: cookies, the session, CSRF protection and Inertia. `Panel::new` takes the access rule, a policy method without a record, which runs on every request of a logged-in user, so a user who loses access is out on their next click. Register the panel in `src/app.rs` with `providers.add(admin::panel())`, which `halogen:install` writes, and never in your `web` routes.
+A panel is a Laravel for Rust service provider that mounts its pages, its login page and its assets at `/admin`, under a middleware stack of its own: cookies, the session, CSRF protection and Inertia. The application registers it in `src/app.rs` with `providers.add(admin::panel())`, which `halogen:install` writes, and never in its `web` routes (see [Installation](installation.md)).
 
-`Panel<User>` is typed by the user model, which logs in through your application's session guard, by the model's login field and password. `halogen::any_user` lets every logged-in user in, for development only.
+`Panel<User>` is typed by the user model, which logs in through the application's session guard with the model's login field and password. `Panel::new` takes the access rule, a policy method without a record, such as `AdminPolicy::view_panel`. It runs on every request of a logged-in user, so a user who loses access is out on their next click. `halogen::any_user` lets every logged-in user in, for development only.
 
 ## The Forge's panel
+
+The Forge's panel, with three of its ten resources and without its Vietnamese messages, which [Languages](#languages) adds:
 
 ```rust
 # use app::*;
@@ -90,52 +92,50 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-It also adds the Vietnamese messages from `resources/lang/halogen/vi.json` with `.translations("vi", include_str!(..))` (see [Languages](#languages)). The sections below take its options in turn, and [the reference](#reference) lists them all.
+The sections below take its options in turn, and [the reference](#reference) lists them all.
 
 ## Branding and theme
 
-`brand_name` names the panel in the sidebar and the page titles, "Admin" by default. `brand_logo` shows a logo instead, on the login page too, `dark_mode_brand_logo` another one in dark mode, and `brand_logo_height` their height, `1.5rem` by default; the brand name stays the logo's text alternative. `favicon` sets the icon of the panel's tabs.
+`brand_name` names the panel in the sidebar and the page titles, "Admin" by default. `brand_logo` shows a logo in its place, on the login page too, `dark_mode_brand_logo` another one in dark mode, and `brand_logo_height` sets their height, `1.5rem` by default; the brand name stays the logo's text alternative. `favicon` sets the icon of the panel's browser tabs.
 
-`colors` replaces the primary color and the color of the text on it, in light and dark mode; a string is the same color in both. `theme_stylesheet("/css/admin.css")` adds a stylesheet after Halogen's, which can override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or `--sidebar`. A color refuses `;`, `{`, `}`, `<` and `>`, which would break out of its declaration.
+`colors` replaces the primary color and the color of text on it, in light and dark mode; `ThemeColor::new` alone gives one color for both. A color that holds `;`, `{`, `}`, `<` or `>`, which would break out of its CSS declaration, fails the boot. `theme_stylesheet("/css/admin.css")` adds a stylesheet after Halogen's, which can override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or `--sidebar`, and the `colors` apply after it.
 
-The user menu switches between the light, dark and system themes. The choice is kept in an `appearance` cookie, which the panel reads to render each page in its theme from the start, with no script in `<head>`.
+The user menu switches between the light, dark and system themes. The choice lives in an `appearance` cookie, which the panel reads to render each page in its theme from the first paint, with no script in `<head>`.
 
 ## Navigation
 
-The sidebar lists the dashboard, then each resource and page in the panel's order, in the groups that their `navigation_group` names. `navigation_groups` orders the groups and gives them an icon, and `collapsible()` lets users fold one. A resource's or page's `navigation_sort` places it in its group, lowest first, and `navigation = false` leaves it out, its pages staying.
+The sidebar lists the dashboard, then each resource and page in the order the panel adds them, inside the groups that their `navigation_group` names. `navigation_groups` orders the groups and gives them icons, and `collapsible()` lets users fold one; a group that it leaves out follows, without either. Within a group, the items with a `navigation_sort` come first, lowest first. `navigation = false` leaves a resource or page out of the sidebar, and its pages stay reachable.
 
-`navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort` and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `user_menu_items` adds links to the user menu, above its theme choice and logout, each with its own `visible`. `user_name` names the logged-in user in the user menu, instead of the model's `name`, and `user_avatar` shows an image's URL instead of their initials. A resource's [navigation badge](resources.md#labels-urls-and-navigation) loads after the page.
+`navigation_item(NavigationItem::new("Analytics").url(..))` adds a link of your own, with an `icon`, a `group`, a `sort`, and `visible(AdminPolicy::view_analytics)`, which shows it only to the users whom the policy method allows. `user_menu_items` adds links to the user menu, above its theme choice and logout, each with its own `visible`. An item without a `url` fails the boot. `user_name` names the logged-in user in the user menu, in place of the model's `name`, and `user_avatar` gives the URL of their image, in place of their initials. A resource's [navigation badge](resources.md#labels-urls-and-navigation) loads after the page.
 
 ## Languages
 
-The panel speaks English unless you add a locale's messages. `translations("vi", include_str!(..))` adds them, or rewords some of Halogen's English: the file is a JSON object over the keys of Halogen's `en` catalog, [`resources/lang/en.json`](../resources/lang/en.json), such as `{ "resources.created": "Đã tạo." }`. A key it leaves out keeps its English message, and a misspelt key fails at boot. A plural message has a form per CLDR category (`key.one`, `key.other`, …), and `layout.direction` sets `<html dir>`.
+Halogen's own messages are English, from its `en` catalog, [`resources/lang/en.json`](../resources/lang/en.json). `translations(locale, json)` adds a locale's messages, or with `en`, rewords some of the English ones: the JSON is an object over the catalog's keys, such as `{ "resources.created": "Đã tạo." }`. A key that it leaves out keeps its English message, and a misspelt key fails the boot. A plural message has a form per CLDR category (`key.one`, `key.other`, …), and `layout.direction` sets `<html dir>`. The Forge adds its Vietnamese messages with `.translations("vi", include_str!("../../resources/lang/halogen/vi.json"))`.
 
-`locale("vi")` shows the whole panel in a locale whose messages you added, `en` by default. `locale_using(|request, user| ..)` picks each request's locale, such as from the user's settings or the `Accept-Language` header; a locale without messages, or `None`, falls back to `locale`, and `vi-VN` takes `vi`'s messages. The Forge is a Hanoi newsroom: each staff member's language, or else the browser's.
+`locale("vi")` shows the whole panel in a locale whose messages the panel has, `en` by default. `locale_using(|request, user| ..)` picks each request's locale, such as from the user's settings or the `Accept-Language` header. A locale without messages, or `None`, falls back to `locale`, and a regional tag takes its language's messages, as `vi-VN` takes `vi`'s. The Forge is a Hanoi newsroom: each staff member's language, or else the browser's.
 
-Labels that you set, such as a field's `label` or a resource's `model_label`, are yours to translate.
+The labels that you set, such as a field's `label` or a resource's `model_label`, are your application's to translate.
 
 ## Authentication pages
 
-The panel has its own login page at `{panel}/login`, which logs a user in when the access rule lets them in, and otherwise shows the message of a wrong password, so that it doesn't tell who has an account. Failed attempts are throttled. `without_login()` sends guests to your application's own login page instead, the handler marked `#[laravel::auth::page(login)]`.
+The panel has its own login page at `{panel}/login`. It logs a user in when the access rule lets them in, and otherwise answers as for a wrong password, so it doesn't tell who has an account; failed attempts are throttled. `without_login()` sends guests to the application's own login page instead, the handler marked `#[laravel::auth::page(login)]`.
 
-- `password_reset()` adds a "Forgot password?" link to the login page: `{panel}/forgot-password` emails a link to `{panel}/reset-password/{token}`, laravel-rust's `ResetPasswordEmail`, which the queue sends, so a worker must run. Every request gets the same answer. A link works once, for 60 minutes, and a reset logs the user out of their other sessions.
-- `email_verification()` keeps users who haven't verified their email address on `{panel}/verify-email`, which offers to send them a new link, until they have. The user model derives `MustVerifyEmail`, and the link opens your application's page marked `#[laravel::auth::page(verify_email)]`, which brings the user back to the panel.
-- `profile::<ProfilePage>()` adds a [schema page](#schema-pages) that leads the user menu and edits the user's own record. Below its form, the page offers to change the password, which asks for the current one and logs the user out of their other sessions. `laravel make:halogen-page Profile --profile` writes one.
+- `password_reset()` adds a "Forgot password?" link to the login page. `{panel}/forgot-password` emails a link to `{panel}/reset-password/{token}` with laravel-rust's `ResetPasswordEmail`, which the queue sends, so a worker must run. Every request gets the same answer. A link works once, for 60 minutes, and a reset logs the user out of their other sessions.
+- `email_verification()` keeps users who haven't verified their email address on `{panel}/verify-email`, which offers to send them a new link, until they have. The user model derives `MustVerifyEmail`, and the link opens the application's page marked `#[laravel::auth::page(verify_email)]`, which brings the user back to the panel.
+- `profile::<ProfilePage>()` adds a [schema page](#schema-pages) that edits the user's own record, first in the user menu. Below its form, the page offers to change the password, which asks for the current one and logs the user out of their other sessions. With `email_verification()`, a save that leaves the email unverified sends a link at once. `laravel make:halogen-page Profile --profile` writes one.
 
 ## Requests and writes
 
-- `database_transactions()` runs each write of the panel, with its hooks, relationship syncs and write events' listeners, in a database transaction (see [Resources](resources.md#transactions-and-write-events)).
-- `unsaved_changes_alerts()` asks before leaving a create or edit form whose changes aren't saved, by a link or by closing or reloading the tab.
-- `middleware(..)` adds middleware to every panel route, after Halogen's own, and `auth_middleware(..)` to the routes of logged-in users only, as The Forge's pages are never stored for a logged-in user.
+- `database_transactions()` runs each write of the panel in a database transaction, with its hooks, relationship syncs and write events' `at_dispatch` listeners (see [Resources](resources.md#transactions-and-write-events)).
+- `unsaved_changes_alerts()` asks before leaving a create or edit form with unsaved changes, by a link or by closing or reloading the tab.
+- `middleware(..)` adds middleware to every panel route, the login page included, after Halogen's own, so it can read the request's CSP nonce. `auth_middleware(..)` adds middleware to the routes of logged-in users only: The Forge never lets the browser store a logged-in user's pages.
 - `content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))` adds sources to the panel's strict Content Security Policy (see [Security](security.md#content-security-policy)).
 - `without_history_encryption()` keeps the pages unencrypted in the browser's history, for a panel served over plain HTTP (see [Security](security.md#history-encryption)).
 - `path("/backoffice")` mounts the panel somewhere other than `/admin`.
 
 ## The dashboard
 
-The dashboard is the panel's home page: widgets in a grid, which may read filters of their own. It implements `Dashboard`, and the panel adds it with `.dashboard::<AdminDashboard>()`.
-
-The filters are a struct that derives `halogen::Input`, as an action's input is:
+The dashboard is the panel's home page: widgets in a grid, which may read filters of their own. A type that implements `Dashboard` lists them, and the panel shows it with `.dashboard::<AdminDashboard>()`; without one, the home page links to the panel's pages. The filters are a struct that derives `halogen::Input`, as an action's input does:
 
 ```rust
 use laravel::time::civil;
@@ -196,22 +196,22 @@ impl Dashboard for AdminDashboard {
 # fn main() {}
 ```
 
-The widgets are The Forge's own, each of whose `Widget::Filters` is the dashboard's `DashboardFilters`, so that it reads the days they name.
+The widgets are The Forge's own, and each one's `Widget::Filters` is `DashboardFilters`, so it reads the days they name. `const TITLE` replaces the dashboard's heading, "Dashboard", and `fn columns()` the grid's columns, two from the `md` breakpoint up.
 
 ### Dashboard filters
 
-The filters' form is a schema page's form of the `Filters` struct, which derives `halogen::Input`: the query string carries its values as `filters[from]`, and every request validates them with the fields' rules, which fill in their defaults, before any widget reads them. A request whose filters are invalid shows their errors, and its widgets read the defaults. A dashboard without filters has `type Filters = ()`.
+The filters' form is a schema page's form of the `Filters` struct. The query string carries its values, as `filters[from]`, and every request validates them with the fields' rules, which fill in their defaults, before any widget reads them. A request whose filters are invalid shows their errors, and its widgets read the defaults. A dashboard without filters has `type Filters = ()`.
 
 ## Widgets
 
-A widget is a type that implements `Widget`, whose `content` computes what it shows from a `Context`: the user, the dashboard's filters, and on a resource's page, its table's query or its record's key. `laravel make:halogen-widget PostsOverview` writes one, a stats overview by default, or with `--chart`, or `--table --resource PostResource`.
+A widget is a type that implements `Widget`. Its `Content` names what it shows, its `HEADING` and `DESCRIPTION` head it, and its `content` computes it from a `Context`: the user, the dashboard's filters, and on a resource's page, the list's table query or the record's key. `context.scope::<Post>(Post::query())` narrows a query to the user's scope of the posts resource, so a widget counts only what the user may list. `laravel make:halogen-widget PostsOverview` writes a stats overview, or with `--chart` a chart, or with `--table --resource PostResource` a table.
 
 | Content | Shows |
 |---|---|
 | `StatsOverviewWidget::new([..])` | Figures side by side: each `Stat`, with a `description`, a `description_icon`, a `color`, a `chart` of a trend, and `money("VND")`. `Stat::count::<Post>()`, `sum`, `avg`, `min` and `max` compute one, over the model's query or `.query(..)`. |
 | `ChartWidget::line()`, `bar()`, `area()`, `pie()`, `doughnut()` | A chart of `labels` and `dataset`s, or of a `trend`, which `Trend::count(query, Post::created_at).per(Interval::Day).last(30)` computes. |
 | `TableWidget::<CommentResource>::new()` | A resource's table, under its own query string, with `filter`, `default_sort` and `per_page`, authorized by the resource's `view_any`. |
-| A struct that implements `CustomWidget` | A component of the host's asset module, which receives the struct as typed props (see [Plugins](plugins.md#custom-fields-columns-and-entries)). |
+| A struct that implements `CustomWidget` | A component of the application's asset module, which receives the struct as `data` (see [Plugins](plugins.md#custom-fields-columns-and-entries)). |
 
 ```rust
 # use app::*;
@@ -262,14 +262,14 @@ impl Widget for NewSubscribers {
 # fn main() {}
 ```
 
-A page authorizes each widget for the user before it computes anything, and loads each widget's data as a prop of its own right after the page, so that a slow widget holds up none of the others, and one that fails shows its failure while the rest of the page renders. The options that `add_with` sets:
+A page authorizes each widget for the user before it computes anything. Each widget's data is a page prop of its own, which loads right after the page, so a slow widget holds up none of the others, and one that fails shows its failure while the rest of the page renders. `add_with` sets a widget's options:
 
 | Option | Does |
 |---|---|
 | `can_view(PostPolicy::view_fee)` | Shows the widget only to the users whom the policy method allows: anyone else neither sees it nor receives its data, and its content never runs for them. |
 | `eager()` | Sends its data with the page, rather than right after it. |
-| `poll(Duration::from_secs(30))` | Reloads its data every interval while the page is open. |
-| `cache(10.minutes(), 1.hour())` | Caches its data: fresh for the first span, and until the second still shown while it is computed again in the background. The cache key holds the widget, the filters, the table query or record, and the user. |
+| `poll(Duration::from_secs(30))` | Reloads its data at that interval while the page is open. |
+| `cache(10.minutes(), 1.hour())` | Caches its data: fresh for the first span, and until the second, shown while it is computed again in the background. The cache key holds the widget, the filters, the table query or record, and the user. |
 | `column_span(2)`, `column_span_full()` | The grid columns it spans. |
 
 A resource lists widgets above and below its list and its record's pages with `header_widgets` and `footer_widgets`, as The Forge's posts list shows the posts published each week.
@@ -348,9 +348,16 @@ impl SettingsPage {
 # fn main() {}
 ```
 
-The page is at `{panel}/{slug}`, `settings` here, and has a sidebar item for the users whom its policy method allows; anyone else gets a `403`. `components` lays out its form, typed by its data's struct. `mount(user)`, optional and possibly `async`, gives the data the form starts from, or else the fields' defaults. `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules validated, after the values of the fields that the user may not change are taken from `mount`, and returns the toast, "Saved." unless set, and the page it leads to; without it, the page shows its form read-only. `header_actions` lists its [page actions](actions.md#page-actions). The macro takes `policy` (required), `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort` and `navigation = false`. `laravel make:halogen-page Settings` writes one.
+The page is at `{panel}/{slug}`, `settings` here, with a sidebar item for the users whom its policy method allows; anyone else gets a `403`. Its functions:
 
-A page that a form can't express, such as The Forge's calendar of the month's posts and meetups, is a [custom page](plugins.md#custom-pages) of your own React.
+- `components` lays out its form, typed by its data's struct, which derives `halogen::Input`, or `Form<()>` for a page without data.
+- `mount(user)`, optional and possibly `async`, gives the data the form starts from; without it, the form starts from the fields' defaults.
+- `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules validated, with the values of the fields that the user may not change taken from `mount`. It returns an `ActionResult`: the toast, "Saved." unless set, and the page it leads to, the page itself unless set. Without `submit`, the page shows its form read-only.
+- `header_actions` lists its [page actions](actions.md#page-actions).
+
+The macro takes `policy` (required), `user`, `slug` and `title`, derived from the type's name without `Page`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort` and `navigation = false`. `laravel make:halogen-page Settings` writes one.
+
+A page that a form can't express, such as The Forge's calendar of the month's posts and meetups, is a [custom page](plugins.md#custom-pages) in React.
 
 ## Database notifications
 
@@ -376,13 +383,13 @@ pub async fn tell_author(author: &User, post: &Post) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-A notification stored inside a write's transaction is stored only when the write commits. The bell reloads the unread count every 30 seconds, or at the interval that `database_notifications_polling_interval` sets, or only with each page after `without_database_notifications_polling()`. A queued export and an import notify their user this way, with a link to the file. [Testing](testing.md#database-notifications) shows how to assert on them.
+A notification sent inside a write's transaction is stored only when the write commits. The bell reloads the unread count every 30 seconds, at the interval that `database_notifications_polling_interval` sets, or only with each page after `without_database_notifications_polling()`. Queued exports and imports notify their user this way, with a link to the file. [Testing](testing.md#database-notifications) shows how to assert on notifications.
 
 ## Reference
 
 | Method | Effect |
 |---|---|
-| `Panel::new(AdminPolicy::view_panel)` | Lets in the users that the policy method allows. |
+| `Panel::new(AdminPolicy::view_panel)` | Lets in the users whom the policy method allows. |
 | `path("/backoffice")` | Mounts the panel somewhere other than `/admin`. |
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `favicon` | [Branding](#branding-and-theme). |
 | `colors`, `theme_stylesheet` | The [theme](#branding-and-theme). |
@@ -394,6 +401,6 @@ A notification stored inside a write's transaction is stored only when the write
 | `resource` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |
 | `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling` | [Database notifications](#database-notifications). |
-| `asset_module`, `plugin` | Loads an [asset module](plugins.md#asset-modules), and registers a [plugin](plugins.md). |
+| `asset_module`, `render_hook`, `plugin` | Loads an [asset module](plugins.md#asset-modules), renders a component in a [render hook](plugins.md#render-hooks), and registers a [plugin](plugins.md#writing-a-plugin). |
 
-The panel checks its resources and pages when the application boots, and fails it with a list of every problem rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
+The panel checks its resources and pages when the application boots, and fails the boot with a list of every problem rather than serve a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).

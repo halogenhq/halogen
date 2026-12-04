@@ -12,11 +12,11 @@
 
 ## Introduction
 
-An entry shows a value of a record and writes nothing. A resource's `infolist` lays out entries on its View page, instead of the read-only form, and a [form](fields.md) shows entries beside its fields, where they are never validated or written. An entry takes a typed column, such as `Post::title`, as a field does, and its options compile only for the column types they fit: `date_time()` on a timestamp, `money("VND")` on a number.
+An entry shows a value of a record and writes nothing. A resource's `infolist` lays out entries on its View page, and a [form](fields.md) can show entries beside its fields. An entry takes a typed column, such as `Post::title`, as a field does, and its options compile only for the column types they fit: `date_time()` on a timestamp, `money("VND")` on a number. Entries format values as [columns](columns.md) do, with the same names.
 
 ## The infolist
 
-A resource's `infolist` shows its View page as entries. The Forge's colleagues read a published post this way, with its author and tags through their relations, its stage as a badge and its dates in the reader's time zone:
+A resource's [View page](resources.md#the-view-page) shows its form read-only, or the entries of its `infolist` when it has one. The View page receives only the values that the infolist shows. The Forge's colleagues read a published post this way, with its author and tags through their relations, its stage as a badge and its dates in the reader's time zone:
 
 ```rust
 # use app::*;
@@ -94,29 +94,29 @@ impl PostResource {
 # fn main() {}
 ```
 
-`infolist.columns(2)` lays the entries in two columns, as a venue's page does. Each entry's value reaches the page projected, as a form's fields do: only what the infolist shows, and never a password.
+`infolist.columns(2)` lays the entries out in two columns, as a venue's page does below.
 
 ## Available entries
 
 | Entry | Column types | Options of its own |
 |---|---|---|
 | `TextEntry` | Any | `badge`, `color`, `colors`, `labels`, `icon`, `prefix`, `suffix`, `limit`, `line_clamp`, `copyable`; on a number, `numeric`, `money`; on a timestamp or a date, `date`, `date_time`, `time`, `since`; on a list, `list`, `bulleted`, `limit_list` |
-| `TextEntry::relationship(Post::user, User::name)` | A related record's column, through a `#[belongs_to]` or `#[belongs_to_many]` relation | as `TextEntry` |
+| `TextEntry::relationship(Post::user, User::name)` | A column of a related record, or of each related record | as `TextEntry` |
 | `TextEntry::state("word_count", \|post: &Post\| ..)` | What the closure computes from the record | as `TextEntry` |
 | `IconEntry` | Any | `icons`, `colors`; on a `bool`, `boolean`, `true_icon`, `false_icon`, `true_color`, `false_color` |
-| `ImageEntry` | An image's URL or path, or a list of them, or an `Option` of one | `alt` or `decorative`, which it needs; `circular`, `size`, `default_url`, `disk`, `visibility`; on a list, `stacked`, `limit` |
+| `ImageEntry` | An image's URL or path, a list of them, or an `Option` of one | `alt` or `decorative`, which it needs; `circular`, `size`, `default_url`, `disk`, `visibility`; on a list, `stacked`, `limit` |
 | `KeyValueEntry` | `Json<BTreeMap<String, String>>` | `key_label`, `value_label` |
-| `RepeatableEntry::relationship(Post::comments)` | A `#[has_many]` relation's records | `schema`, `grid`, `columns`, `max_items_for_processing` |
+| `RepeatableEntry::relationship(Post::comments)` | The records of a relation that relates many | `schema`, `columns`, `grid`, `max_items_for_processing`, `without_max_items_for_processing` |
 
 An entry of your own, whose content is your React, is a [custom entry](plugins.md#custom-fields-columns-and-entries).
 
 ## Options of every entry
 
-Every entry has `label`, `hidden_label`, `inline_label`, which shows the label beside the value, `placeholder`, which shows for an empty value, `helper_text`, `tooltip`, `alignment`, `url(|record| ..)` with `open_url_in_new_tab()`, the grid options `column_span`, `column_span_full` and `column_start`, and `hidden_on` and `visible_on`. An entry's `url` links only to a relative URL or an `http`, `https`, `mailto` or `tel` one.
+Every entry has `label`, which defaults to its name in sentence case, `hidden_label`, which screen readers still read, `inline_label`, which shows the label beside the value rather than above it, `placeholder`, which shows for an empty value, `helper_text`, `tooltip`, `alignment`, the grid options `column_span`, `column_span_full` and `column_start`, and `hidden_on` and `visible_on`, which leave it off a page, with its value. `url(|record| ..)` links the value, and `open_url_in_new_tab()` opens the link in a new tab; it links only to a relative URL or an `http`, `https`, `mailto` or `tel` one.
 
 ## Text entries
 
-`TextEntry` formats a value as a [text column](columns.md#text-columns) does: in the viewer's locale and time zone, with the same `badge`, `colors` and `labels`. `TextEntry::state` shows what a closure computes from the record, such as a post's word count, and with `list()` and `bulleted()` a list of them, as a subscriber's editions:
+`TextEntry` formats a value as a [text column](columns.md#text-columns) does, in the viewer's locale and time zone, with the same `badge`, `colors` and `labels`. `TextEntry::state` shows what a closure computes from the record, under a name of its own, such as a post's word count, and `list()` with `bulleted()` shows a list one item per line, as a subscriber's editions:
 
 ```rust
 # use app::*;
@@ -164,7 +164,9 @@ impl SubscriberResource {
 
 ## Relationships and lists
 
-`TextEntry::relationship(Post::tags, Tag::handle)` shows a related record's column, or each related record's for a `#[belongs_to_many]` relation, which `limit_list` cuts. `RepeatableEntry::relationship(Venue::meetups)` repeats a schema of entries for each record of a `#[has_many]` relation, in a grid with `grid(2)`, and a repeatable entry processes at most 1,000 items. A venue's page lists its meetups:
+`TextEntry::relationship(Post::user, User::name)` shows a column of the record that a relation relates, and `TextEntry::relationship(Post::tags, Tag::handle)` the column of each record that a relation of many relates, as a list that `limit_list` cuts. `RepeatableEntry::relationship(Venue::meetups)` repeats its `schema` of entries for each record that a relation of many relates: `columns(2)` lays out each item's entries in two columns, and `grid(2)` lays out the items themselves. An entry of more than 1,000 related records fails the View page with a `413` rather than showing some of them, unless `max_items_for_processing` raises the limit or `without_max_items_for_processing` lifts it.
+
+The View page loads each relation that its entries show with one query, through the model's relation as it is declared, not through the related model's resource: its `query` scope and policy don't narrow what the entries show. Show through a relation only what every user who may view the record may see. A venue's page lists its meetups:
 
 ```rust
 # use app::*;
@@ -222,15 +224,15 @@ impl VenueResource {
 # fn main() {}
 ```
 
-The related records keep to the panel's resource of the related model: its `query` scope and its policy's `view_any`.
+`KeyValueEntry` shows a JSON map of text as a table of keys and values, as a [`KeyValue`](fields.md#lists-and-blocks) field edits it.
 
 ## Icons, images and maps
 
-`IconEntry` and `ImageEntry` show a value as an [icon or image column](columns.md#icon-and-image-columns) does, and an `ImageEntry` needs `alt` or `decorative` too. A file on a private disk shows through a signed URL that lasts 30 minutes. A venue's static map is a [custom entry](plugins.md#custom-fields-columns-and-entries) of The Forge's own React.
+`IconEntry` and `ImageEntry` show a value as an [icon or image column](columns.md#icon-and-image-columns) does, with the same options, and an `ImageEntry` needs `alt` or `decorative` too. A file on a private disk shows through a signed URL that lasts 30 minutes. A venue's static map is a [custom entry](plugins.md#custom-fields-columns-and-entries) of The Forge's own React.
 
 ## Sections and lazy loading
 
-Layouts arrange entries as they arrange fields: `Section`, `Grid`, `Fieldset`, `Group` and `Tabs`. `Section::lazy()` loads its entries once the section scrolls into view, rather than with the record, so that a post's comments don't hold up its page:
+Layouts arrange entries as they arrange fields: `Section`, `Grid`, `Fieldset`, `Group` and `Tabs` (see [Layouts](fields.md#layouts)). `Section::lazy()` loads its entries once the section scrolls into view, rather than with the record, so that a post's comments don't hold up its page; a lazy section inside it loads its own entries in turn:
 
 ```rust
 # use app::*;
@@ -273,7 +275,7 @@ impl PostResource {
 
 ## Entries in forms
 
-A form shows entries beside its fields: the record's value of a column, or what a closure computes from it. They are never validated or written, and `hidden_on(Operation::Create)` leaves them off the create page, which has no record yet. A post's edit page shows when it was created and how many words it has:
+A form shows entries beside its fields: the record's value of a column, or what a closure computes from it. They are never validated or written, and their names must differ from the fields' names. `hidden_on(Operation::Create)` leaves them off the create page, which has no record yet. A relationship entry needs the relation that the View page loads, so only an infolist holds one. A post's edit page shows when it was created and how many words it has:
 
 ```rust
 # use app::*;

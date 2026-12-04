@@ -10,9 +10,9 @@
 
 ## Introduction
 
-A table's `.filters((..))` narrows its records. Each filter takes a typed column, or a relation, and reads its state from the URL as `filter[name]`, so `/admin/posts?filter[published]=1&filter[stage][]=draft` is a list that can be bookmarked and shared. The list endpoint applies only the filters that the table declares, whatever else the URL holds.
+A table's `.filters((..))` narrows its records. Each filter takes a typed column, a relation, or a query of the resource's own, and reads its state from the URL as `filter[name]`, so `/admin/posts?filter[published]=1&filter[stage][]=draft` is a list that can be bookmarked and shared. The list applies only the filters that the table declares, and ignores any other `filter[..]` and any value a filter doesn't offer.
 
-Every filter has `name`, the key it reads, which defaults to its column's name, and `label`. A filter's `default` filters the list while its URL sets no filter, as when it first opens. Each active filter shows a chip above the table that removes it, beside a Reset.
+Every filter has a `name`, the key it reads, which defaults to its column's name, and a `label`, which defaults to that name in sentence case. A filter's `default` filters the list while the URL sets none of the table's filters, as when the list first opens. Each active filter shows a chip above the table that removes it, beside a Reset that removes them all. A filter on a column that the user may not see, through the column's `visible_when`, leaves the table with the column (see [Options of every column](columns.md#options-of-every-column)).
 
 ## Available filters
 
@@ -20,21 +20,20 @@ Every filter has `name`, the key it reads, which defaults to its column's name, 
 |---|---|---|
 | `TernaryFilter` | `bool` or `Option<bool>` on its value; any other `Option` on whether it is set | `placeholder`, `true_label`, `false_label`, `default(true)` |
 | `SelectFilter` | The columns a `Select` writes | `options`, `placeholder`, `multiple`, `searchable`, `has_empty_option`, `empty_option_label`, `default(value)` |
-| `SelectFilter::relationship(Post::category, Category::name)` | A `#[belongs_to]` relation, and a text column of its related model | as `SelectFilter`, and `preload` |
-| `DateFilter` | `Timestamp`, `civil::Date`, or an `Option` of one | None: it keeps the records from one day, until another, or both |
-| `QueryFilter::new("mine")` | None: the resource's `#[filter("mine")]` method | `toggle`, `default()` |
+| `SelectFilter::relationship(Post::category, Category::name)` | A relation, and a text column of its related model | as `SelectFilter`, and `preload` |
+| `DateFilter` | `Timestamp`, `civil::Date`, or an `Option` of one | None |
+| `QueryFilter::new("upcoming")` | None: the resource's `#[filter("upcoming")]` method | `toggle`, `default()` |
 
 ## Ternary filters
 
-A `TernaryFilter` on a `bool` filters on its value: yes, no, or either. On any other nullable column, such as a post's cover or a subscriber's confirmation time, it filters on whether the column is set:
+A `TernaryFilter` offers yes, no and either. On a `bool` column it filters on the value; on any other nullable column, such as a post's cover, it filters on whether the column is set. `placeholder`, `true_label` and `false_label` name the three choices, which read "All", "Yes" and "No" without them:
 
 ```rust
 # use app::*;
 use halogen::form::{Form, TextInput};
-use halogen::table::{SelectFilter, Table, TernaryFilter, TextColumn};
-use halogen::HasOptions;
+use halogen::table::{Table, TernaryFilter, TextColumn};
 
-use crate::models::{Category, Post, PostPolicy, Stage, User};
+use crate::models::{Post, PostPolicy};
 
 #[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
 impl PostResource {
@@ -52,16 +51,6 @@ impl PostResource {
                     .placeholder("With or without a cover")
                     .true_label("With a cover")
                     .false_label("Without a cover"),
-                SelectFilter::new(Post::stage)
-                    .options(Stage::options())
-                    .multiple()
-                    .placeholder("Any stage"),
-                SelectFilter::relationship(Post::user, User::name).label("Author"),
-                SelectFilter::relationship(Post::category, Category::name)
-                    .label("Category")
-                    .preload()
-                    .has_empty_option()
-                    .empty_option_label("Uncategorized"),
             ))
     }
 }
@@ -70,13 +59,47 @@ impl PostResource {
 
 ## Select filters
 
-A `SelectFilter` keeps the records whose column holds the chosen option, or with `multiple()` one of the chosen options, as `filter[stage][]=draft&filter[stage][]=ready`. A filter takes at most 1,000 values.
+A `SelectFilter` keeps the records whose column holds the chosen option, or with `multiple()`, one of the chosen options, as `filter[stage][]=draft&filter[stage][]=ready`. Only the values of its `options` filter the list, and a filter reads at most 1,000 values. `searchable()` lets the user narrow the options by typing, and `has_empty_option()` adds a choice for the records without a value, which `empty_option_label` names; a filter can't be both `multiple` and have an empty option.
 
-`SelectFilter::relationship(Post::category, Category::name)` filters through a `#[belongs_to]` relation, as `filter[category]=3`, and offers the related records that the panel's resource of the related model lets the viewer see, under its `query` scope and its `view_any`. It searches them on the server as the user types, or with `preload()` loads few with the page; the chip of an active filter shows the chosen records' labels. `has_empty_option()` adds an option for the records without a related record, which `empty_option_label` names.
+`SelectFilter::relationship(Post::category, Category::name)` filters through a relation, as `filter[category]=3`, and is named after it. It offers the related records that the panel's resource of the related model lets the user see, from that resource's `query` scope and only to a user whom its `view_any` allows: the first 1,000 by the title column, or with `searchable()`, those that the server finds as the user types, which `preload()` starts with the first ones. The chip of an active filter shows the chosen records' titles. The Forge's posts list filters by stage, author and category:
+
+```rust
+# use app::*;
+use halogen::form::{Form, TextInput};
+use halogen::table::{FiltersLayout, SelectFilter, Table, TextColumn};
+use halogen::HasOptions;
+
+use crate::models::{Category, Post, PostPolicy, Stage, User};
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = "title")]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((TextInput::new(Post::title).required().max_length(255),))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+            .columns((TextColumn::new(Post::title).sortable().searchable(),))
+            .filters((
+                SelectFilter::new(Post::stage)
+                    .options(Stage::options())
+                    .multiple()
+                    .placeholder("Any stage"),
+                SelectFilter::relationship(Post::user, User::name).label("Author").searchable(),
+                SelectFilter::relationship(Post::category, Category::name)
+                    .label("Category")
+                    .has_empty_option()
+                    .empty_option_label("Uncategorized"),
+            ))
+            .filters_layout(FiltersLayout::AboveContent)
+    }
+}
+# fn main() {}
+```
 
 ## Date filters
 
-A `DateFilter` keeps the records from one day, until another, or between both, as `filter[created_at]=2026-01-01..2026-01-31`. The moderation queue filters comments by when they arrived, and support filters subscribers by when they subscribed, confirmed ones first:
+A `DateFilter` keeps the records from one day, until another, or between both, inclusive, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. On a timestamp column the days are UTC's. The Forge's support team filters subscribers by when they subscribed, and opens the list on the confirmed subscribers:
 
 ```rust
 # use app::*;
@@ -112,7 +135,7 @@ impl SubscriberResource {
 
 ## Query filters
 
-A `QueryFilter` runs a query of the resource's own, in a method marked `#[filter("name")]`, which takes the list's query, the user and the filter's value. `toggle()` makes it a switch, and `default()` turns it on until the URL says otherwise. A `QueryFilter::new` with a literal name and no such method is a compile error, and the panel fails to boot on any other mismatch. The Forge's organisers plan ahead, so the meetups list shows upcoming meetups unless asked otherwise:
+A `QueryFilter` applies a query of the resource's own, in a method marked `#[filter("name")]` that takes the list's query, the user and the filter's value. It shows as a checkbox, or with `toggle()` as a switch, and `default()` turns it on until the URL says otherwise. `#[halogen::resource]` checks that the two match: a `QueryFilter::new` with no method of its name fails to compile, and a method that no filter applies fails the boot. The Forge's organisers plan ahead, so the meetups list shows upcoming meetups unless asked otherwise:
 
 ```rust
 # use app::*;
@@ -147,4 +170,4 @@ impl MeetupResource {
 
 ## Layout
 
-Up to three filters show above the table, and more in a Filters popover, unless `.filters_layout(FiltersLayout::AboveContent)` shows them all above it, as The Forge's posts list does, or `FiltersLayout::Dropdown` puts them all in the popover, as its subscribers list does.
+Up to three filters show above the table, and the rest in a popover behind a Filters button. `.filters_layout(FiltersLayout::AboveContent)` shows them all above the table, as The Forge's posts list does, and `FiltersLayout::Dropdown` puts them all in the popover, as its subscribers list does.

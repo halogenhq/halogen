@@ -13,9 +13,11 @@
 
 ## Introduction
 
-An action is an operation that a user runs from the panel, such as publishing a post. It is a type, not a string: `#[derive(halogen::Action)]` names it on the wire by its type's name in kebab case, `publish-selected` for `PublishSelected`, and implementing `Action<PostResource>` makes it an action of the posts resource, whose records it receives typed. Lists, tests and the request that runs it name it by its type, as `actions.add::<Publish>()` and `call_action::<PostResource, Publish>(..)`, so an action that isn't one of the resource's fails to compile.
+An action is an operation that a user runs from the panel, such as publishing a post. It is a type, not a string: `#[derive(halogen::Action)]` names it on the wire by its type's name in kebab case, `publish-selected` for `PublishSelected`, and implementing `Action<PostResource>` makes it an action of the posts resource, whose records it receives typed. Lists and tests name it by its type, as `actions.add::<Publish>()` and `call_action::<PostResource, Publish>(..)`, so an action that isn't one of the resource's fails to compile.
 
-`authorize` is a required method, so an action can't be added without its authorization. A run finds the record in the resource's `query` scope, checks that the record offers the action to the user, validates the modal's input, and runs `handle` inside the resource's write transaction when the panel has one, then dispatches `halogen::events::ActionRan` with the changes to the form's columns.
+There are four kinds: record actions run on one record, [bulk actions](#bulk-actions) on the selected ones, [page actions](#page-actions) on no record, from a schema page's header, and [URL actions](#url-actions) only open a page. All but URL actions implement `authorize`, a required method, so none can be added without its authorization.
+
+A run of a record action finds the record in the resource's `query` scope, checks that the record offers the action to the user, validates the modal's input, and runs `handle`, inside a transaction when the panel wraps its writes in one (see [Requests and writes](panel.md#requests-and-writes)). It then dispatches `halogen::events::ActionRan` with the changes to the form's columns (see [Transactions and write events](resources.md#transactions-and-write-events)).
 
 ## Record actions
 
@@ -77,9 +79,15 @@ impl Action<PostResource> for Publish {
 
 ## Modals and input
 
-`type Input = ()` runs the action without a modal, or after a confirmation with `requires_confirmation()`. A struct that derives `halogen::Input`, `Serialize` and `Deserialize` is what a modal collects: the derive gives each of its fields a typed key, such as `PublishInput::published_at`, which the modal's [fields](fields.md) take in `schema((..))`, as a resource's form fields take a model's columns. The server validates the input with the fields' rules, decodes it into the struct, and passes it to `handle`; a value that doesn't decode is its field's error.
+`type Input = ()` runs the action without a modal, or after a confirmation with `requires_confirmation()`. A struct that derives `halogen::Input`, `Serialize` and `Deserialize` is what a modal collects: the derive gives each of its fields a typed key, such as `PublishInput::published_at`, which the modal's [fields](fields.md) take in `schema((..))`, as a resource's form fields take a model's columns. The server validates the input with the fields' rules, as a create form's, decodes it into the struct, and passes it to `handle`; a value that doesn't decode is its field's error.
 
-Every field works in a modal, conditions and relationship selects included, except `unique`, which an input has no table to check against. Handing a post to another writer chooses among the staff that the posts' author select offers:
+A modal's fields work as a form's do, conditions included, within these limits:
+
+- A field can't be `unique`, since an input has no table to check it against; the panel fails to boot.
+- A relationship select chooses among the records that the resource's form offers on the column of the same name and title, so both keep to the same scope and policy. The panel fails to boot when the form has no such select.
+- A file field uploads for a field of a resource's form, so a modal holds none.
+
+Handing a post to another writer chooses among the staff that the post form's author select offers:
 
 ```rust
 # use app::*;
@@ -132,7 +140,7 @@ impl Action<PostResource> for ChangeAuthor {
 # fn main() {}
 ```
 
-`slide_over()` opens the modal as a panel that slides over the page, which a long form, such as a `Repeater` of speakers, needs. `modal_heading`, `modal_description`, `modal_submit_action_label`, `modal_icon` and `modal_width` shape the modal.
+`modal_heading`, which defaults to the action's label, `modal_description`, `modal_submit_action_label`, which defaults to "Confirm" or "Submit", `modal_icon` and `modal_width` shape the modal. `slide_over()` opens it as a panel that slides over from the side of the page, which leaves room for a long form, such as The Forge's `Repeater` of speakers.
 
 ## How an action shows
 
@@ -144,8 +152,8 @@ impl Action<PostResource> for ChangeAuthor {
 | `visible(\|record\| ..)` | Hides the action on the records for which the closure is false. |
 | `disabled(\|record\| ..)` | Shows it disabled on the records for which the closure is true. |
 | `authorization_tooltip()` | Shows it disabled, with `authorize`'s denial as its tooltip, rather than hiding it from a user it denies. |
-| `requires_confirmation()` | Asks before running an action without input, or shows the modal of one with input. |
-| `rate_limit(5)` | Runs at most that many times a minute for each user, on each record; above it a `429` with a toast. |
+| `requires_confirmation()` | Asks before running an action without input. |
+| `rate_limit(5)` | Runs at most that many times a minute for each user, on each record; above it, a `429` with a toast that says when to try again. |
 
 A record that hides or disables an action rejects a request that runs it anyway with a `403`, since the page never sends that request. The moderation queue's actions are one click each, and a viewer sees why they can't mark a comment as spam:
 
@@ -191,11 +199,11 @@ impl Action<CommentResource> for MarkAsSpam {
 
 ## Results and notifications
 
-`handle` returns an `ActionResult`: the `notification` that the run shows as a toast, if any, and the page it goes to, `redirect`, if any; without one, the user stays on the page the action ran from. A `Notification` has a `title`, a `body`, a `status` (`Success`, `Warning`, `Danger` or `Info`) and an `icon`, and `actions([NotificationAction::new("View post").url(url)])` adds links to it. `persistent()` keeps the toast until the user closes it or follows its link. The same notification goes to a user's [database notifications](panel.md#database-notifications) with `send_to_database(&user)`, as The Forge tells a contributor that an editor published their post.
+`handle` returns an `ActionResult`: the `notification` that the run shows as a toast, if any, and the page it goes to, `redirect`, if any, such as `ResourcePage::Edit(&post.id).url::<User>("posts")?` (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)); without one, the user stays on the page the action ran from. A `Notification` has a title, a `body`, a `status` (`Success`, `Warning`, `Danger` or `Info`, which is the default) that gives its color and icon, an `icon` and `icon_color` that replace them, and a `duration`, or `persistent()` to keep the toast until the user closes it or follows its link. `actions([NotificationAction::new("View post").url(url)])` adds links under the body, which open in the browser and never run on the server. `send_to_database(&user).await` keeps the notification in a user's [database notifications](panel.md#database-notifications), as The Forge tells a contributor that an editor published their post.
 
 ## Listing a resource's actions
 
-A resource lists its actions in `record_actions`, in the order the rows show them, and groups some in a dropdown menu with `ActionGroup`; `toolbar_actions` lists its bulk actions, which `BulkActionGroup` groups. `add_with` changes a definition as it adds the action, such as a built-in one's. An action compiles in a resource's list only when it is that resource's. The moderation queue approves a comment, or the selected ones, with one click:
+A resource lists its actions in `record_actions`, in the order the rows show them, and groups some in a dropdown menu with `ActionGroup`; `toolbar_actions` lists its bulk actions, which `BulkActionGroup` groups. `add_with` changes a definition as it adds the action, such as a built-in one's. An action compiles in a resource's list only when it is that resource's, and two actions of one name, or a modal that can't be submitted, such as one whose conditions read each other in a cycle, fail the boot. Without `record_actions`, each row offers Edit and Delete in a group, and without `toolbar_actions`, the list offers a bulk delete. The moderation queue approves a comment, or the selected ones, with one click:
 
 ```rust
 # use app::*;
@@ -284,11 +292,9 @@ impl BulkAction<CommentResource> for ApproveSelected {
 # fn main() {}
 ```
 
-Without `record_actions`, each row offers Edit and Delete in a group, and without `toolbar_actions`, the list offers a bulk delete. Two actions of one name, or a modal that can't be submitted, such as one whose conditions read each other in a cycle, fail the boot.
-
 ## URL actions
 
-A `UrlAction` opens a page rather than running on the server: `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, and `open_url_in_new_tab()` opens it in a new tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action. A URL action has no `authorize`, since it writes nothing: link only to what the user may see. A syndicated post links to where it first ran:
+A `UrlAction` opens a page rather than running on the server, so it needs no action type, handler or endpoint of its own. `url(|post| ..)` gives each record's URL, or `None` to hide the action on that record, `visible` hides it on others, and `open_url_in_new_tab()` opens it in a new tab. Only a relative URL or an `http`, `https`, `mailto` or `tel` one opens; any other hides the action. A URL action has no `authorize`, since it writes nothing: link only to what the user may see. `add_url` lists it, in a group or on its own. A syndicated post links to where it first ran:
 
 ```rust
 # use app::*;
@@ -331,7 +337,7 @@ impl PostResource {
 
 ## Bulk actions
 
-A bulk action runs on the selected records, each on its own. It is declared as an action is, implementing `BulkAction<R>`, whose `handle` takes one record and the input by reference:
+A bulk action runs on the selected records, each on its own. It is declared as an action is, implementing `BulkAction<R>`, whose `handle` takes one record and the input, validated once, by reference:
 
 ```rust
 # use app::*;
@@ -375,11 +381,11 @@ impl BulkAction<PostResource> for PublishSelected {
 # fn main() {}
 ```
 
-The panel authorizes each record: one that `authorize` denies, or that `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record that allows one of the table's bulk actions can be selected. Each record runs in its own transaction, when the panel has them, and dispatches `BulkActionRan`; an error from `handle` rolls that record back and counts it as failed. The toast sums up the run: a success when it ran on every record, a warning when it skipped some, and a danger when it ran on none. `deselect_records_after_completion()` clears the selection afterwards; it stays by default, so that another bulk action can run on the same records. A selection runs on at most the table's `max_selectable_records`, 1,000 by default. `BulkActionGroup` groups bulk actions in a dropdown menu, and the built-in `DeleteBulkAction` deletes each record that the policy's `delete` allows.
+The panel authorizes each record: one that `authorize` denies, or that `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record that allows one of the table's bulk actions can be selected. Each record runs in its own transaction, when the panel wraps its writes in them, and dispatches `BulkActionRan`; an error from `handle` rolls that record back and counts it as failed. The toast sums up the run: a success when it ran on every record, a warning when it skipped some, and a danger when it ran on none. `deselect_records_after_completion()` clears the selection afterwards; it stays by default, so that another bulk action can run on the same records. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 by default, runs on none.
 
 ## Page actions
 
-A page action runs from the header of a [schema page](panel.md#schema-pages), on no record. It implements `PageAction<P>`, whose `authorize` takes only the user, and the page lists it in `header_actions`. The Forge's Settings page checks the publication's mail settings:
+A page action runs from the header of a [schema page](panel.md#schema-pages), on no record. It implements `PageAction<P>`, whose `authorize` takes only the user and hides the action from a user it denies, and the page lists it in `header_actions`. Its `definition` is an `ActionDefinition<(), I>`, and its modal holds no relationship select, which needs a resource's form. The Forge's Settings page checks the publication's mail settings:
 
 ```rust
 # use app::*;
@@ -442,8 +448,8 @@ impl PageAction<SettingsPage> for SendTestEmail {
 | `ViewAction` | Rows | Opens the record's View page, or with `in_modal()` shows it in a modal over the list. |
 | `DeleteAction` | Rows, the edit page's header, relation managers | Deletes the record, after the policy's `delete` allows it and the user confirms. |
 | `DeleteBulkAction` | The toolbar | Deletes each selected record that the policy's `delete` allows. |
-| `CreateAction` | A relation manager's header | Creates a related record through the relation. |
-| `AttachAction`, `DetachAction` | A `#[belongs_to_many]` relation manager | Links existing records to the owner, and unlinks them. |
+| `CreateAction` | A relation manager's header | Creates a related record through the relation, in a modal of the manager's form. |
+| `AttachAction`, `DetachAction` | A `#[belongs_to_many]` relation manager | Links existing records to the owner, and unlinks them, leaving the records themselves. |
 | `AssociateAction`, `DissociateAction` | A relation manager with a `foreign_key` | Sets existing records' foreign key to the owner, and clears it. |
 
-They are types like any other action, so `actions.add::<DeleteAction>()` lists one, `add_with::<ViewAction>(|definition| definition.in_modal())` changes one, and `halogen::testing` runs them as it runs yours (see [Testing](testing.md#actions)). A delete redirects to the list page, with the search, filters and page it came from.
+The first four are in `halogen::action`, and the relation managers' in `halogen::relation_manager` (see [Relation managers](resources.md#relation-managers)). They are types like any other action, so `actions.add::<DeleteAction>()` lists one, `add_with::<ViewAction>(|definition| definition.in_modal())` changes one, and `halogen::testing` runs them as it runs yours (see [Testing](testing.md#actions)). A delete goes back to the list page, with the search, filters and page it came from.
