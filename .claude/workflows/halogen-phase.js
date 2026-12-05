@@ -47,8 +47,9 @@ const LANE_PLAN = {
     specs: { type: 'array', items: { type: 'string' } },
     owns: { type: 'array', items: { type: 'string' } },
     instructions: { type: 'string', description: 'The full text of every task in the lane, verbatim, in order' },
+    hours: { type: 'number', description: "Estimated agent hours for the lane's tasks" },
   },
-  required: ['id', 'tasks', 'title', 'specs', 'owns', 'instructions'],
+  required: ['id', 'tasks', 'title', 'specs', 'owns', 'instructions', 'hours'],
 }
 const PLAN = {
   type: 'object',
@@ -128,11 +129,16 @@ ${RULES}
 2. Check each phase's dependencies are done (README status column). If not, list blockers and stop.
 3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}).
 4. Collect every task not marked done${only ? ` whose id is in ${JSON.stringify(only)}` : ''}.
-5. Order the tasks into as few waves as possible: start a new wave only when a task depends on another task's result or must own a file that an earlier task owns. Independent tasks of different phases share a wave. Then pack each wave into as few lanes as do the work in parallel, one agent each. Every agent pays a fixed cost to read context, build, run the checks and merge, so:
+5. Order the tasks into as few waves as possible. Waves run one after another, so each extra wave adds its slowest lane to the phase's time:
+   - when a task depends on another task's result, put both in one lane, in order, rather than in two waves;
+   - start a new wave only when that would make the lane far heavier than the others in its wave, or when the dependent task must own a file that a lane of the earlier wave owns;
+   - independent tasks of different phases share a wave.
+   Then pack each wave into as few lanes as do the work in parallel, one agent each. Every agent pays a fixed cost to read context, build, run the checks and merge, so:
    - never give a small task (under about half a day) its own lane: add it to a lane that owns related files, or to the lightest lane of its wave;
    - group closely related tasks (same crate, module or component family) in one lane, up to about two days of work;
    - keep only a large or risky task alone;
    - use at most 4 lanes per wave; 1 or 2 is right for a small wave.
+   A wave lasts as long as its heaviest lane, so balance them: estimate each lane's hours from its tasks (code, tests, docs pages to rewrite) and move or split tasks until no lane is more than about 1.5 times the lightest lane of its wave, unless one large task alone sets the floor.
    Lanes in a wave must not own the same files. Copy each task's text verbatim into the lane's instructions.
 6. Warm the build seed (incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in it run CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then remove the worktree. A failure here is not a blocker.
 Return the plan, with every phase's acceptance criteria in "acceptance". Implement nothing.`,
@@ -143,6 +149,7 @@ if (plan.blockers.length) return { phase: P, blocked: plan.blockers }
 const laneCount = plan.waves.reduce((n, wave) => n + wave.length, 0)
 const taskCount = plan.waves.reduce((n, wave) => n + wave.reduce((m, lane) => m + lane.tasks.length, 0), 0)
 log(`${P}: ${taskCount} task(s) in ${laneCount} lane(s) over ${plan.waves.length} wave(s); ${plan.skipped.length} already done`)
+plan.waves.forEach((wave, w) => log(`wave ${w + 1}: ${wave.map((lane) => `${lane.id} ~${lane.hours}h`).join(', ')}`))
 if (laneCount === 0) return { phase: P, nothingToDo: true, skipped: plan.skipped }
 
 const lanes = []
