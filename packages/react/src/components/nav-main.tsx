@@ -131,7 +131,7 @@ export function NavMain() {
     ];
 
     return (
-        <nav aria-label={t('layout.navigation')}>
+        <nav aria-label={t('layout.navigation')} data-halogen-navigation="">
             <SidebarGroup>
                 <NavLinks
                     path={path}

@@ -427,7 +427,7 @@ export function DataTable({
     const [importing, setImporting] = useState(false);
 
     return (
-        <div className="flex flex-col gap-4">
+        <div data-halogen-table="" className="flex flex-col gap-4">
             {tabs.length > 0 && tab !== undefined && (
                 <DataTableTabs
                     tabs={tabs}
