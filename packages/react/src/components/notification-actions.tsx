@@ -22,8 +22,9 @@ type NotificationActionsProps = {
 
 /**
  * The links under a notification's body, which show as links unless they say otherwise. A toast shows them outside
- * Inertia's context, which the panel's `Button` reads its messages from, so they are UI SDK's buttons in its styles. The server refuses a
- * notification whose action opens a URL outside the allowed schemes, and the renderer leaves such an action out too.
+ * Inertia's context, which the panel's `Button` reads its messages from, so they are UI SDK's buttons in its styles.
+ * The server refuses a notification whose action opens a URL outside the allowed schemes, and the renderer leaves such
+ * an action out too.
  */
 export function NotificationActions({ actions, panelPath, onAction }: NotificationActionsProps) {
     const shown = actions.filter((action) => !action.url || isSafeUrl(action.url));
