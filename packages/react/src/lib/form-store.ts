@@ -5,7 +5,7 @@ import { derive } from '@/lib/derive';
 import { resolveFields, type FieldState } from '@/lib/expr';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import { failed } from '@/lib/writes';
+import { failed, useIsWriting } from '@/lib/writes';
 import {
     isBuiltin,
     isContent,
@@ -47,11 +47,16 @@ export type FormStore = {
     /** What the live fields' `after_state_updated` changed in how the page shows each field, by field. */
     patches: Record<string, FieldPatch>;
     /**
-     * Sends the form's state to the server as the live field `name` changed, whose `after_state_updated` answers with
-     * what it changed: the store merges the values it set and its `patches`, unless a later change overtook it. A store
-     * without a `live` endpoint has none.
+     * Sends the form's state to the server as the live field `name` changed, at once, or once its value has stopped
+     * changing for `wait` milliseconds, or with `Infinity`, once `flushState` sends it. Its `after_state_updated`
+     * answers with what it changed: the store merges its `patches`, and the values it set into the fields that the user
+     * hasn't edited since, unless a later change or a save overtook it. One change waits at a time, and another field's
+     * change sends the waiting one first. A save sends a waiting change and waits for the answers, and a change waits
+     * for the save, as the two requests would race for the session. A store without a `live` endpoint has none.
      */
-    updateState?: (name: string) => void;
+    updateState?: (name: string, wait?: number) => void;
+    /** Sends the change of the live field `name` that waits, if one does. */
+    flushState?: (name: string) => void;
     /** The values the form would submit now, which the conditions of a layout or a callout read. */
     submitted: FormStoreValues;
     /** The server's errors, and the error of each field whose conditions never settle. */
@@ -141,13 +146,22 @@ export function useFormStore(
         values: submitted,
     } = useMemo(() => resolveForm(fields, data, operation, patches), [fields, data, operation, patches]);
     const t = useTranslator();
-    // The live field whose change waits to be sent, once the store shows the value it changed to.
+    const writing = useIsWriting();
+    // The live field whose change goes to the server once the store shows the value it changed to and no save runs.
     const [changed, setChanged] = useState<{ name: string } | null>(null);
+    // The live field whose change waits for the user to stop typing or to leave it.
+    const waiting = useRef<{ name: string; timer?: ReturnType<typeof setTimeout> } | null>(null);
+    // How many live requests wait for their answers, the latest of them, which the only answer the store takes is
+    // to, and the user's edits: how many there were, and the latest of each field.
+    const [asking, setAsking] = useState(0);
     const latest = useRef(0);
+    const edits = useRef({ count: 0, last: new Map<string, number>() });
     // The form's defaults, which Inertia doesn't expose, and the version of the record they are the values of.
     const base = useRef<FormStoreValues>(data);
     const version = useRef(record?.version as Conflict['version'] | undefined);
     const [conflicts, setConflicts] = useState<FieldConflict[]>([]);
+    // A save that waits: for the save it merged to finish and the form to show the merged values, or for the live
+    // changes before it to be answered.
     const [resubmit, setResubmit] = useState<Submission | null>(null);
     const [uploads, setUploads] = useState(0);
     const last = useRef<Submission | null>(null);
@@ -157,13 +171,41 @@ export function useFormStore(
     const startFrom = (values: FormStoreValues, from: FormStoreValues) => {
         base.current = values;
         following.current = followers(fields, from);
+        // An answer to a request about the values before is stale.
+        latest.current++;
         form.setDefaults(values);
         form.setData(from);
     };
 
+    /** Sends the change that waits, of the field `name` only when it is given, and says whether one did. */
+    const flushState = (name?: string) => {
+        const next = waiting.current;
+        if (!next || (name !== undefined && next.name !== name)) return false;
+        clearTimeout(next.timer);
+        waiting.current = null;
+        setChanged({ name: next.name });
+        return true;
+    };
+
+    const updateState = (name: string, wait?: number) => {
+        if (waiting.current?.name !== name) flushState();
+        clearTimeout(waiting.current?.timer);
+        waiting.current = null;
+        if (wait === undefined) {
+            setChanged({ name });
+        } else {
+            waiting.current = { name, timer: Number.isFinite(wait) ? setTimeout(flushState, wait) : undefined };
+        }
+    };
+
+    useEffect(() => () => clearTimeout(waiting.current?.timer), []);
+
     useEffect(() => {
-        if (!changed || !live) return;
+        if (!changed || !live || writing) return;
+        setChanged(null);
         const request = ++latest.current;
+        const sent = edits.current.count;
+        setAsking((count) => count + 1);
         // Inertia's client, which sends the XSRF token and runs the app's request handlers.
         http.getClient()
             .request({
@@ -173,10 +215,12 @@ export function useFormStore(
                 headers: { Accept: 'application/json' },
             })
             .then((response) => {
-                // An answer that a later change overtook is stale.
+                // An answer that a later change or a save overtook is stale.
                 if (request !== latest.current) return;
                 const patch = JSON.parse(response.data) as FormStatePatch;
                 const set = Object.entries(patch.state ?? {}).flatMap(([name, value]) => {
+                    // A field that the user edited after the request was sent keeps the user's value.
+                    if ((edits.current.last.get(name) ?? 0) > sent) return [];
                     const field = fields.find((candidate) => candidate.name === name);
                     const shown = field && initialValue(field, value);
                     return shown === undefined ? [] : [[name, shown]];
@@ -187,12 +231,19 @@ export function useFormStore(
             .catch((failure: unknown) => {
                 if (request !== latest.current || !(failure instanceof HttpResponseError)) return;
                 void toast({ status: 'danger', title: responseMessage(failure) ?? t('errors.error') });
-            });
-        // The change, not the values it was sent with, sends the state.
-    }, [changed]);
+            })
+            .finally(() => setAsking((count) => count - 1));
+        // The change, not the values it was sent with, sends the state, once no save runs.
+    }, [changed, writing]);
 
     const submit: FormStore['submit'] = (method, url, options, wrap) => {
         if (uploads > 0) return;
+        // A live change that waits, or one that waits for its answer, goes first, as the two requests would race for
+        // the session: the save follows once the form shows the answers.
+        if (flushState() || changed || asking > 0) {
+            setResubmit({ method, url, options, wrap });
+            return;
+        }
         last.current = { method, url, options, wrap };
         const mine = data;
         transform((values: FormStoreValues) => {
@@ -234,9 +285,10 @@ export function useFormStore(
         });
     };
 
-    // The merged form saves again once the save it merged has finished and the form shows the merged values.
+    // A save that waits goes once the save it merged has finished, or the live changes before it were answered, and the
+    // form shows the values they left.
     useEffect(() => {
-        if (resubmit && !processing) {
+        if (resubmit && !processing && !changed && asking === 0) {
             setResubmit(null);
             submit(resubmit.method, resubmit.url, resubmit.options, resubmit.wrap);
         }
@@ -250,7 +302,8 @@ export function useFormStore(
         values: data,
         states,
         patches,
-        updateState: live && ((name) => setChanged({ name })),
+        updateState: live && updateState,
+        flushState: live && ((name) => void flushState(name)),
         submitted,
         // A field whose conditions never settle is left out, as the server rejects it.
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
@@ -270,6 +323,8 @@ export function useFormStore(
         setValue: (name, value) => {
             following.current.delete(name);
             const derived = derivedValues(fields, following.current, name, value);
+            const edit = ++edits.current.count;
+            for (const edited of [name, ...Object.keys(derived)]) edits.current.last.set(edited, edit);
             setData((current: FormStoreValues) => ({ ...current, ...derived, [name]: value }));
         },
         submit,

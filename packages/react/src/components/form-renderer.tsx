@@ -353,10 +353,15 @@ function BuiltinField({
         case 'Textarea':
             return <textarea.TextareaField component={component} {...props} />;
         case 'Select': {
+            // Options that a live field's hook set replace the select's own, including those it would search or load.
             const options = store.patches[name]?.options;
             return (
                 <select.SelectField
-                    component={options ? { ...component, options, optionGroups: [] } : component}
+                    component={
+                        options
+                            ? { ...component, options, optionGroups: [], relationship: null, optionsFrom: null }
+                            : component
+                    }
                     {...props}
                     optionsUrl={resourceUrl}
                     optionLabel={optionLabels[name]}

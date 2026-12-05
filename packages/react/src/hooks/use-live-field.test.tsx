@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { http } from '@inertiajs/react';
+import { http, router } from '@inertiajs/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { mergePatches, resolveForm, useFormStore, type FormStore, type LiveEndpoint } from '@/lib/form-store';
@@ -98,6 +98,62 @@ describe('a live field', () => {
         await answer(pending[1], { state: { capacity: 80 } });
         await answer(pending[0], { state: { capacity: 120 } });
         expect(store.current.values.capacity).toBe(80);
+    });
+
+    it('keeps what the user edited while the answer was on its way', async () => {
+        const store = renderForm();
+        fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Toong' } });
+        fireEvent.change(screen.getByLabelText('Capacity'), { target: { value: '30' } });
+        await answer(pending[0], { state: { capacity: 120, notes: 'Bring a badge' } });
+        expect(store.current.values.capacity, 'the newer edit stands').toBe(30);
+        expect(store.current.values.notes, 'a field the user left alone takes the answer').toBe('Bring a badge');
+    });
+
+    it('saves once a waiting change is sent and answered', async () => {
+        const store = renderForm(components({ live: { debounce: 500 } }));
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Toong' } });
+        expect(pending).toHaveLength(0);
+        act(() => store.current.submit('post', '/admin/meetups'));
+        expect(
+            pending.map(({ body }) => body.state.venue),
+            'the save sends the waiting change',
+        ).toEqual(['Toong']);
+        expect(post, 'and waits for its answer').not.toHaveBeenCalled();
+        await answer(pending[0], { state: { capacity: 120 } });
+        expect(post).toHaveBeenCalledOnce();
+        expect(post.mock.calls[0][1]).toMatchObject({ venue: 'Toong', capacity: 120 });
+    });
+
+    it('waits for a save to finish before it sends a change', () => {
+        renderForm();
+        const fire = (name: 'start' | 'finish') =>
+            act(() => {
+                document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method: 'post' } } }));
+            });
+        fire('start');
+        fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Toong' } });
+        expect(pending).toHaveLength(0);
+        fire('finish');
+        expect(pending.map(({ body }) => body.state.venue)).toEqual(['Toong']);
+    });
+
+    it("offers the options that the hook set in place of a relationship's records", async () => {
+        renderForm([
+            ...components(),
+            {
+                component: 'Select',
+                name: 'host_id',
+                label: 'Host',
+                required: false,
+                relationship: { titleAttribute: 'name' },
+            } as AnyComponent,
+        ]);
+        fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Toong' } });
+        await answer(pending[0], { fields: { host_id: { options: [{ value: '7', label: 'Toong staff' }] } } });
+        fireEvent.click(screen.getByRole('combobox', { name: 'Host' }));
+        expect(await screen.findByRole('option', { name: 'Toong staff' })).toBeTruthy();
+        expect(pending, 'the select searches no records').toHaveLength(1);
     });
 
     it('waits for the user to leave it', () => {

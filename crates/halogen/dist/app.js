@@ -1,1 +1,1 @@
-import"./assets/app-CGKs-HuE.js";
+import"./assets/app-DFFBugni.js";
