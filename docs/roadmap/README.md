@@ -7,11 +7,12 @@ Status legend: `todo` · `in progress` · `review` · `done` · `blocked`
 - **v1 is complete, not a minimum.** On 2026-12-04 the maintainer decided that v1 ships complete and production ready: every former 1.x phase is in v1, with full Filament 6.x parity (5.x where 6.x changed), what Nova, React-Admin and Refine do better, a design system of Halogen's own, and Postgres, MySQL, MariaDB and SQLite as production targets, in English only. No hacks, workarounds or quick wins. So the gate now follows M5, M6 and M7.
 - The repository stays private until launch, and all work lands through pull requests. The local `v0.1.0` tag marks milestone M1 and is not a release.
 
-Four research documents shape the roadmap:
+Five research documents shape the roadmap:
 - The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defined the first must-v1 set, the redo phases (R1–R4), the phases P22–P38, and the scope additions for P6–P21.
 - The Rust-first research (D23) is in [`docs/research/rust-first-differentiators-2026-12-02.md`](../research/rust-first-differentiators-2026-12-02.md). It amends the parity set with what Halogen's stack does better: the S5 typed-relations spike, stale-write protection and typed write events (P22), typed actions (P8), typed plugins and a schema corpus (P18), and the phases P39–P42. Decisions D24–D35 record it.
 - The v1 audit is in [`docs/research/v1-audit-2026-12-04.md`](../research/v1-audit-2026-12-04.md). Nine audits of parity, UI/UX, DX and production found 428 gaps. Each is a task in the phase that owns it (reopening done phases where needed) or in one of the new phases P44–P52, and its section 8 records the product decisions it left open, which the maintainer answered on 2026-12-04 (D38–D44, and amendments to D1, D13, D16, D22, D25 and D34).
 - The AI and MCP research is in [`docs/research/ai-and-mcp-2026-12-05.md`](../research/ai-and-mcp-2026-12-05.md). It records the maintainer's decisions of 2026-12-05 after Taylor Otwell's post about a free, AI-forward first-party admin: Halogen stays independent and puts AI in core (D46–D52, and amendments to D16, D25 and D34). It adds the phases P54–P57 and the upstream asks U33–U41, and schedules what the Rust-first research left in its backlog: "the MCP gateway and agent tokens" (P54, P55) and "an AI query bar" (P56's assistant).
+- The UI SDK research is in [`docs/research/ui-sdk-2026-12-05.md`](../research/ui-sdk-2026-12-05.md). It records the maintainer's decision of 2026-12-05 to move the renderer from shadcn on Base UI to shadcn's UI SDK base (D54), and adds P58 between waves J and K.
 
 P21's spec, not yet written, must include its additions from section 5 of the parity research, and the first npm release of `@halogenhq/react`: `make:halogen-theme` and panel.md's host theming tell a host to `npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react`, which works only once the package is published (the demo links it with `file:`). P13 and P14 run before P43, which moves their demo usage there.
 
@@ -24,7 +25,7 @@ P21's spec, not yet written, must include its additions from section 5 of the pa
 | **M3** | Parity core: resource scoping and View page, fields, layouts, actions, relation managers, table breadth, files, rich text, repeaters, infolists, custom pages, i18n and a11y, navigation | P6–P10, P22–P25, P27–P35 | done (2026-12-03); the v1 audit reopens these phases for its additions in M5 and M6 |
 | **M4** | Platform: widgets, notifications, auth pages, the reference demo app, import/export, hardening, plugin API and the schema corpus | P11, P13, P14, P43, P17, P18, P36 | done (2026-12-04); P19 moves to M7 |
 | **M5** | Production foundations: the design directions, multiple databases, security and reliability, request efficiency, a shell that holds at every width, type coverage and diagnostics, the benchmark and operability | P44 (T44.1–T44.2), P45, P46, P47, P52, P23 (T23.4–T23.7), P38 (T38.2, T38.4–T38.6), P41, P43 (T43.9) | todo |
-| **M6** | Complete v1: the design system, the reopened parity phases, the former 1.x phases, the new parity phases and the activity log | P44 (T44.3–T44.6), P6–P11, P12–P17, P18 (T18.4–T18.5), P22, P24–P35, P37, P38 (T38.1, T38.3), P39, P40, P42, P48–P51, P53 | todo |
+| **M6** | Complete v1: the design system, the reopened parity phases, the former 1.x phases, the new parity phases, the activity log and the renderer on shadcn's UI SDK base | P44 (T44.3–T44.6), P6–P11, P12–P17, P18 (T18.4–T18.5), P22, P24–P35, P37, P38 (T38.1, T38.3), P39, P40, P42, P48–P51, P53, P58 | todo |
 | **M7** | Release candidate: the demo's full coverage, the docs, the schema v1 re-freeze | P43 (T43.10), P19, P18 (T18.6) | todo |
 | **Launch** | Publish after the gate | P21 | todo |
 | **After v1** | AI: access, the MCP server, generative UI and the assistant, dev-time MCP (D53) | P54–P57 | after the launch |
@@ -52,6 +53,7 @@ M5  G  P44 T44.1–T44.2 design directions ‖ P45 multiple databases ‖ P46 se
 M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zones, focus, announcements
        ‖ P10 test helpers
     J  P8 actions ‖ P22 write lifecycle ‖ P42 SPA speed and power-user UX
+    J2 P58 the renderer on shadcn's UI SDK base (alone)
     K  P27 field behaviour ‖ P9 relation managers ‖ P13 notifications ‖ P14 auth pages ‖ P24 columns
     L  P6 fields ‖ P28 choice inputs ‖ P29 layouts ‖ P48 table layouts ‖ P33 infolists
     M  P30 uploads ‖ P31 editors ‖ P17 import/export ‖ P11 widgets ‖ P25 filter UX
@@ -74,13 +76,14 @@ Phases in one row own disjoint files and run together in one workflow call.
 - **The design choice gates P44's build, not the plan.** T44.1 presents three directions in wave G, and the maintainer chooses in T44.2. P44's build (T44.3–T44.6) runs in wave I once the choice is made. If the choice comes later, waves I to K run without it and P8 T8.11's color mapping waits for it, and P44 must still land before wave L, because P48 and P11's palette use its tokens.
 - **Layout defaults come with the choice (D39).** T44.2 also fixes the content width, the default form columns and width and the sidebar's breakpoint, so P23 T23.4 runs in wave H, after the choice, and P29 T29.4 in wave L builds on it. If the choice comes after wave H, T23.4 moves to wave I beside P44's build. Until T44.3 lands, the phases' visual fixes change layout and semantics only, on today's tokens.
 - **Why this order.** M5 fixes what every later phase stands on: one semantics on every database (P45), the security edges (P46), lean requests (P47), a shell that doesn't overflow (P23) and types that cover the skeleton (P52), with the bench (P38 T38.2) proving it. In M6, P7's live patch comes before P8's form actions (T8.8), P42's column layout before P49's saved views, P8 before every phase that places actions (P9, P11, P13, P29, P33, P48, P50), P30's upload route before P32's item uploads, P27 before P6 (both change `text_input.rs`), P6's picker before P25's date filter, P48 before P49, P49's `TableSource` and `search_using` before P34's page tables, P40's modes and P53's Activity page, P15 before P51's step-up confirmation, and P51 before P16, which moves every logged-in route under the tenant.
+- **P58 runs alone, between J and K (D54).** Wave J2 holds only P58, which moves every primitive to shadcn's UI SDK base and rewrites the components on it, so waves K–S build on the new base and write each field, table and page once. It starts when wave J has merged. For its run it owns `packages/react/src/components/ui/**`, `packages/react/components.json` and `packages/react/vite.config.ts`, and in practice all of `packages/react/src`, `crates/halogen/dist` and the E2E, so no other phase runs beside it.
 - **AI comes after v1 (D53).** P54–P57 run after the launch, in the order P57 ‖ P54 ─▶ P55 ─▶ P56: P54 before P55, whose tools take its credentials and access check, and P55 before P56, whose assistant and views call its tools. They then stand on the finished policies, actions (P8), queued work (P39), search (P12), log (P53), design (P44) and tenancy (P16). Their upstream asks (U33–U41) stay tracked and don't gate v1.
 - **Shared files.** Phases in one row own disjoint files except these, each given to one lane in its run:
   - `crates/halogen-macros/src/resource.rs`: P45 in G; P52 and P47 in H; P8 and P22 in J; P27 and P9 in K; P17 in M; P49 in N; P50, P26, P37 and P40 in O;
   - `crates/halogen/src/panel.rs` and `crates/halogen/src/routes.rs`: P46 and P23 in G; P52, P41 and P23 (T23.4) in H; P7 and P35 in I; P8 in J; P14 in K; P50 and P34 in O; P15, P18 and P53 in P;
   - `crates/halogen-macros/src/{lib,args}.rs` and `crates/halogen/resources/lang/en.json`: P12, P15 and P53 in P;
-  - `packages/react/vite.config.ts`: P47, P38 and P41 in H;
-  - `packages/react/src/components/ui/**`: P44 in I, which also takes P35 T35.5's dialog focus changes;
+  - `packages/react/vite.config.ts`: P47, P38 and P41 in H; P58 in J2;
+  - `packages/react/src/components/ui/**` and `packages/react/components.json`: P44 in I, which also takes P35 T35.5's dialog focus changes; P58 in J2;
   - `packages/react/src/components/data-table.tsx`: P8 and P42 in J; P24 in K; P48 in L; P49 in N;
   - `crates/halogen/src/page.rs` and `crates/halogen/src/custom.rs`: P50 and P34 in O; P18 in P;
   - the demo's `src/admin/mod.rs` and `README.md` (the coverage map): every phase that lands a feature edits them, so each row gives them to one lane.
@@ -89,7 +92,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 - **P16 runs alone** in wave R: T16.1 makes every handler and middleware generic over the panel type, and T16.2 moves the logged-in routes, those of P12, P15 and P51 included, under the tenant. T16.1 lands before the other P16 tasks.
 - **P43 T43.10 and P19 run last** (wave S), so the coverage map and the docs describe what ships.
 
-**Must-v1 set:** every phase in the table below except P21, the launch itself, and the AI phases P54–P57, which come after v1 (D53). Under the 2026-12-04 decision nothing slips to a later release: the earlier list of differentiators that could move to should-v1 is withdrawn, and a gap found later becomes a task in the phase that owns it.
+**Must-v1 set:** every phase in the table below except P21, the launch itself, and the AI phases P54–P57, which come after v1 (D53). P58 joined the set on 2026-12-05 (D54). Under the 2026-12-04 decision nothing slips to a later release: the earlier list of differentiators that could move to should-v1 is withdrawn, and a gap found later becomes a task in the phase that owns it.
 
 ## Phases
 
@@ -152,6 +155,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P51](phases/p51-accounts.md) | Accounts: registration, email change verification, step-up confirmation, social login, impersonation, guest panels | M6 | P14, P15, P34, P27 | todo |
 | [P52](phases/p52-type-coverage-and-diagnostics.md) | Type coverage, diagnostics and API ergonomics: every column type, typed rules and relations, boot checks, diagnostics | M5 | P2, P22, P10 | in progress |
 | [P53](phases/p53-activity-log.md) | Activity log: who did what to which record, a timeline with diffs on View pages, a filterable panel page | M6 | P22, P8, P33, P49, P46 | todo |
+| [P58](phases/p58-ui-sdk-base.md) | The renderer on shadcn's UI SDK base: every primitive regenerated on `ui-sdk-nova` in the Precision design, Base UI, cmdk and tinykeys removed | M6 | P8, P22, P42 (wave J merged), P44, P46, P35 | todo |
 | [P54](phases/p54-ai-access.md) | AI access: scopes, personal access tokens, the MCP resource server, OAuth 2.1 with a consent screen, enterprise-managed authorization | After v1 | P14, P51, P46, P53, P16 | todo |
 | [P55](phases/p55-mcp-server.md) | MCP server: generic tools over every resource, per-resource AI access, confirmation through elicitation, tasks, origin and limits | After v1 | P54, P8, P22, P27, P33, P12, P39, P53, P46, P41 | todo |
 | [P56](phases/p56-generative-ui-and-assistant.md) | Generative UI and the assistant: MCP App views, model-composed screens in Halogen's schema, an in-panel assistant on the host's provider | After v1 | P55, P44, P11, P49, P42, P18, P34, P47 | todo |
