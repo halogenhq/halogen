@@ -60,7 +60,12 @@ export function FilterCombobox({ filter, value, onChange, labels, optionsUrl }: 
     const content = (
         <>
             <ComboboxTrigger
-                render={<Button variant="outline" className="w-48 justify-between font-normal" />}
+                render={
+                    <Button
+                        variant="outline"
+                        className="w-48 justify-between border-input-border bg-input font-normal"
+                    />
+                }
                 aria-label={filter.label}
             >
                 <span className="truncate">{t('table.filters.indicator', { label: filter.label, value: shown })}</span>

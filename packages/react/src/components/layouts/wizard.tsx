@@ -75,7 +75,7 @@ export function WizardLayout({ steps, renderStep, validate, validating, processi
                                 disabled={position > reached}
                                 aria-current={position === index ? 'step' : undefined}
                                 onClick={() => go(position)}
-                                className="flex items-center gap-3 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
+                                className="flex items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default"
                             >
                                 <span
                                     className={cn(

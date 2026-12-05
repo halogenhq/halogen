@@ -13,7 +13,7 @@ function Switch({
             data-slot="switch"
             data-size={size}
             className={cn(
-                'peer group/switch relative hit-area inline-flex shrink-0 items-center rounded-full border border-transparent transition-colors duration-(--duration-base) ease-out outline-none group-has-[:focus-visible]/field-label:outline-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-invalid:border-danger data-[size=default]:h-4.5 data-[size=default]:w-7.5 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-checked:bg-primary data-unchecked:bg-input-border data-disabled:cursor-not-allowed data-disabled:opacity-50',
+                'peer group/switch relative hit-area inline-flex shrink-0 items-center rounded-full border border-transparent transition-colors duration-(--duration-base) ease-out group-has-[:focus-visible]/field-label:outline-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-invalid:border-danger data-[size=default]:h-4.5 data-[size=default]:w-7.5 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-checked:bg-primary data-unchecked:bg-input-border data-disabled:cursor-not-allowed data-disabled:opacity-50',
                 className,
             )}
             {...props}

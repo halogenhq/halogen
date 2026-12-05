@@ -59,7 +59,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                         {!locked && (
                             <button
                                 type="button"
-                                className="inline-flex size-4 items-center justify-center rounded-full outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50"
+                                className="inline-flex size-4 items-center justify-center rounded-full hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring"
                                 aria-label={t('forms.fields.tags.remove', { label: tag })}
                                 onClick={() => remove(tag)}
                             >
