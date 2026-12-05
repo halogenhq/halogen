@@ -41,6 +41,18 @@ jobs:
             echo "::error::crates/halogen/dist is stale. Run 'npm --prefix packages/react run build' and commit the result."
             exit 1
           fi
+      # The demo's theme compiles against the preset and is committed, as the crate's dist is.
+      - run: npm ci
+        working-directory: examples/demo
+      - run: npm run build:theme
+        working-directory: examples/demo
+      - name: Check that the demo's theme matches the source
+        run: |
+          if [ -n "$(git status --porcelain -- examples/demo/public/build/halogen)" ]; then
+            git status --porcelain -- examples/demo/public/build/halogen
+            echo "::error::The demo's theme is stale. Run 'npm --prefix examples/demo run build:theme' and commit the result."
+            exit 1
+          fi
       # size-limit fails above the gzip budgets in package.json.
       - run: npm run size
         working-directory: packages/react
