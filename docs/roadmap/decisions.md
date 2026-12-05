@@ -308,10 +308,10 @@ The maintainer decided the assistant in core on the host's provider on 2026-12-0
 Coding agents get Halogen's context through MCP while a developer builds a panel (P57). It is local-only (stdio), read-only, and fails closed outside `local` and `testing`, as Laravel Boost does.
 
 - **What it serves:** a search of Halogen's version-matched docs that the crate bundles (P19 T19.2); each resource's declaration (fields, columns, filters, actions and the policy matrix); the schema a page emits for a role (P41 T41.4); `halogen:doctor`'s report (P41 T41.1); and the bundled agent skill.
-- **Through Laravel Boost:** Halogen's guidelines and skill ship as Boost package resources, as PHP packages ship theirs (U40), and its tools run on its own local server through the framework's MCP (U33) until Boost lets a package add tools to its server.
+- **On rmcp first, then the framework's MCP and Laravel Boost:** the tools run on Halogen's own local server, over rmcp's stdio transport behind `halogen:mcp` until the framework's MCP lands (U33), then through it, until Boost lets a package add tools to its server. Halogen's guideline and skill ship as Boost package resources once Boost takes them, as PHP packages ship theirs (U39, U40); until then `halogen:install --agents` writes the skill (D38's first case).
 - **Never records:** the dev server reads code, schema and configuration. Records go only through the runtime server, under D48 and D49.
 
-The maintainer decided on 2026-12-05 that dev-time MCP is in v1.
+The maintainer decided on 2026-12-05 that dev-time MCP is in v1, and the same day that it runs early, in wave I after P41's doctor: it needs nothing else that isn't done, and only its move onto the framework's MCP and Boost (P57 T57.5) waits for upstream.
 
 ## Release
 
