@@ -858,9 +858,7 @@
             "hasRecordModal": true
           }
         ],
-        "keyBindings": [
-          "alt+shift+p"
-        ]
+        "keyBindings": "alt+shift+p"
       },
       {
         "group": [

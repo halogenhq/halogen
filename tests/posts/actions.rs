@@ -42,7 +42,7 @@ async fn the_list_offers_the_record_actions(app: Application) -> laravel::Result
         .equals("resource.table.recordActions.0.schema.0.name", "published_at")
         .equals("resource.table.recordActions.0.schema.0.label", "Publish at")
         .equals("resource.table.recordActions.0.schema.0.minDate", "2019-04-01")
-        .equals("resource.table.recordActions.0.keyBindings", json!(["alt+shift+p"]));
+        .equals("resource.table.recordActions.0.keyBindings", "alt+shift+p");
     Ok(())
 }
 
