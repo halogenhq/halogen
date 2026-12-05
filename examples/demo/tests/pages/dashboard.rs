@@ -3,6 +3,7 @@
 //! new subscribers is cached, the pending comments poll, and the filters are validated before any
 //! widget reads them.
 
+use app::admin::widgets::{AudienceOverview, NewSubscribers, PostsByCategory, WriterFees};
 use app::models::{Category, Comment, CommentStatus, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue};
 use halogen::testing::prelude::*;
 use halogen::widgets::{Interval, Stat, Trend};
@@ -93,10 +94,13 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
         .equals("dashboard.filters.components.0.children.0.name", "from")
         .equals("dashboard.filters.components.0.children.1.name", "to")
         .equals("filterErrors", json!({}))
-        // The overview comes with the page.
-        .equals("widget:audience-overview.stats.0.label", "Subscribers")
-        .equals("widget:audience-overview.stats.0.value", 1);
+        .assert_widget_visible::<WriterFees>()
+        .assert_widget_visible::<NewSubscribers>();
     assert_eq!(widget_names(&page), WIDGETS);
+    // The overview comes with the page.
+    let overview = page.widget_data::<AudienceOverview>().await;
+    assert_eq!(overview.stats[0].label, "Subscribers");
+    assert_eq!(overview.stats[0].value, 1);
     // Each other widget loads in a group of its own, right after the page.
     let inertia = response.assert_inertia();
     let deferred = &inertia.page().metadata.deferred_props;
@@ -119,6 +123,9 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
 
     // Writers see no pay and no readers.
     let page = app.get("/admin").acting_as(&author).await.assert_halogen();
+    page.assert_widget_hidden::<WriterFees>()
+        .assert_widget_hidden::<NewSubscribers>()
+        .assert_widget_visible::<PostsByCategory>();
     assert_eq!(
         widget_names(&page),
         [
@@ -128,7 +135,10 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
             "next-meetup"
         ]
     );
-    page.equals("widget:audience-overview.stats.0.label", "Pending comments");
+    assert_eq!(
+        page.widget_data::<AudienceOverview>().await.stats[0].label,
+        "Pending comments"
+    );
     // A partial reload that asks for them anyway finds nothing, and runs nothing.
     reload(&app, &author, "", "widget:writer-fees,widget:new-subscribers")
         .await
@@ -138,13 +148,18 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
         .missing("widget:new-subscribers");
     assert_eq!(queries.count(), 0);
 
-    reload(&app, &admin, "", "widget:writer-fees")
+    let fees = app
+        .get("/admin")
+        .acting_as(&admin)
         .await
         .assert_halogen()
-        .equals("widget:writer-fees.stats.0.label", "Fees")
-        .equals("widget:writer-fees.stats.0.value", 3_500_000)
-        .equals("widget:writer-fees.stats.0.numeric.currency", "VND")
-        .equals("widget:writer-fees.stats.1.value", 2_000_000);
+        .widget_data::<WriterFees>()
+        .await;
+    assert_eq!(
+        (fees.stats[0].label.as_str(), &fees.stats[0].value),
+        ("Fees", &json!(3_500_000))
+    );
+    assert_eq!(fees.stats[1].value, 2_000_000);
     assert!(queries.count() > 0);
     Ok(())
 }

@@ -48,7 +48,7 @@ use crate::form::{OPTIONS_LIMIT, tuples};
 use crate::resource::TableQuery;
 use crate::schema::Icon;
 use crate::url::is_safe_url;
-use crate::{ModelColumn, schema};
+use crate::{IntoModelColumns, ModelColumn, schema};
 use pagination::Pagination;
 
 /// A column of a `Table<M>`.
@@ -374,7 +374,7 @@ impl<M: 'static> Table<M> {
     /// searchable column does. Any other column matches a word that decodes as its type and equals
     /// its value: `42` finds the post whose `id` is 42, and `abc` none. Pass a tuple of up to 32 to
     /// mix column types, or an array or `Vec` of one type.
-    pub fn searchable(mut self, columns: impl IntoSearchColumns<M>) -> Self {
+    pub fn searchable(mut self, columns: impl IntoModelColumns<M>) -> Self {
         for name in columns.into_names() {
             if !self.searched_columns.contains(&name) {
                 self.searched_columns.push(name);
@@ -759,19 +759,6 @@ pub trait IntoColumns<M> {
     fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>>;
 }
 
-/// Model columns that [`Table::searchable`] accepts: a tuple of up to 32 columns, or an array or
-/// `Vec` of one column type.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` isn't a list of columns of this table's model",
-    label = "expected a tuple, array or `Vec` of this table's model's columns",
-    note = "write the columns as a tuple to mix types: `searchable((Post::id, Post::slug))`",
-    note = "a tuple holds up to 32 columns: call `.searchable(..)` again with the rest"
-)]
-pub trait IntoSearchColumns<M> {
-    /// The columns' names.
-    fn into_names(self) -> Vec<&'static str>;
-}
-
 /// Filters that [`Table::filters`] accepts: a tuple of up to 32 filters, or an array or `Vec` of one
 /// filter type.
 #[diagnostic::on_unimplemented(
@@ -796,18 +783,6 @@ impl<M: 'static, C: TableColumn<M>> IntoColumns<M> for Vec<C> {
         self.into_iter()
             .map(|column| Box::new(column) as Box<dyn TableColumn<M>>)
             .collect()
-    }
-}
-
-impl<M, C: ModelColumn<M>, const N: usize> IntoSearchColumns<M> for [C; N] {
-    fn into_names(self) -> Vec<&'static str> {
-        self.iter().map(ModelColumn::name).collect()
-    }
-}
-
-impl<M, C: ModelColumn<M>> IntoSearchColumns<M> for Vec<C> {
-    fn into_names(self) -> Vec<&'static str> {
-        self.iter().map(ModelColumn::name).collect()
     }
 }
 
@@ -840,14 +815,6 @@ macro_rules! tuple_lists {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;
                 vec![$(Box::new($c)),+]
-            }
-        }
-
-        impl<M, $($c: ModelColumn<M>),+> IntoSearchColumns<M> for ($($c,)+) {
-            fn into_names(self) -> Vec<&'static str> {
-                #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
-                let ($($c,)+) = self;
-                vec![$($c.name()),+]
             }
         }
     };

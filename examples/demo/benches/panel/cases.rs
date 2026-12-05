@@ -65,12 +65,17 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     .await;
     run.measure("subscribers: sort by name", async |_| {
         Ok(visit(
-            panel().sort("name").index::<SubscriberResource>().acting_as(&moderator),
+            panel()
+                .sort_computed("name", SortDirection::Asc)
+                .index::<SubscriberResource>()
+                .acting_as(&moderator),
         ))
     })
     .await;
     run.measure("subscribers: filter", async |_| {
-        let list = panel().filter("status", "pending").filter("confirmed_at", 0);
+        let list = panel()
+            .filter(Subscriber::status, SubscriberStatus::Pending)
+            .filter(Subscriber::confirmed_at, false);
         Ok(visit(list.index::<SubscriberResource>().acting_as(&moderator)))
     })
     .await;
@@ -138,12 +143,20 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     })
     .await;
     run.measure("posts: sort by title", async |_| {
-        Ok(visit(panel().sort("title").index::<PostResource>().acting_as(&admin)))
+        Ok(visit(
+            panel()
+                .sort(Post::title, SortDirection::Asc)
+                .index::<PostResource>()
+                .acting_as(&admin),
+        ))
     })
     .await;
     run.measure("posts: filter", async |_| {
         Ok(visit(
-            panel().filter("published", 1).index::<PostResource>().acting_as(&admin),
+            panel()
+                .filter(Post::published, true)
+                .index::<PostResource>()
+                .acting_as(&admin),
         ))
     })
     .await;

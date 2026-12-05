@@ -53,7 +53,7 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
 
     // Turning the filter off lists the past meetups too.
     app.halogen()
-        .filter("upcoming", 0)
+        .filter_named("upcoming", false)
         .index::<MeetupResource>()
         .acting_as(&viewer)
         .await

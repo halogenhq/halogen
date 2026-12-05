@@ -26,6 +26,6 @@ pub use table::TableWidget;
 #[cfg(feature = "custom-components")]
 pub use widget::CustomWidget;
 pub use widget::{Context, Data, Widget, WidgetConfiguration, WidgetContent, WidgetOptions, Widgets};
-pub(crate) use widget::{Location, props, resource_props};
+pub(crate) use widget::{Location, name, prop_name, props, resource_props};
 
 pub use crate::schema::ChartType;

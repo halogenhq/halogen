@@ -1,53 +1,79 @@
 use std::collections::HashSet;
-use std::fmt::Display;
+use std::fmt::{self, Display};
+use std::marker::PhantomData;
 use std::ops::Deref;
 
+use laravel::http::StatusCode;
 use laravel::inertia::AssertablePage;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::RecordAbility;
-use crate::action::ActionName;
-use crate::schema::{self, Expr, Operation, Status};
+use super::WidgetData;
+use crate::action::{ActionName, UrlAction};
+use crate::schema::{self, Color, Expr, Operation, Status};
+use crate::widgets::{self, Widget};
+use crate::{IntoModelColumns, ModelColumn, ModelResource, RecordAbility, Resource};
 
-/// A page that Halogen rendered, such as a resource's list or edit page. Each assertion panics with
-/// a descriptive message when it fails.
+/// The props that a failed assertion leaves out of the page it prints: the translation catalog, the
+/// panel's config and the document's head, which every page shares.
+const REDACTED_PROPS: [&str; 3] = ["translations", "panel", "head"];
+
+/// A page that Halogen rendered, such as a resource's list or edit page. Each assertion panics when
+/// it fails, with the response's status, the error's or the toast's message, the page's component
+/// and URL first, then what it expected, then the page's own props.
 ///
-/// The page dereferences to the framework's `AssertablePage` for the other Inertia assertions, and
-/// repeats the common ones so that they chain with Halogen's: `.resource("posts").equals(…)`.
-#[derive(Clone, Debug)]
-pub struct AssertableHalogenPage {
+/// [`resource::<PostResource>()`](Self::resource) asserts the page's resource and types the page by
+/// it, `R`, so that the assertions that name its model's columns take them typed:
+/// `assert_table_column_exists(Post::title)`. The page dereferences to the framework's
+/// `AssertablePage` for the other Inertia assertions, and repeats the common ones so that they
+/// chain with Halogen's: `.equals(…)`, `.has(…)`.
+pub struct AssertableHalogenPage<R = ()> {
     page: AssertablePage,
+    status: StatusCode,
+    resource: PhantomData<fn() -> R>,
 }
 
 impl AssertableHalogenPage {
-    pub(super) fn new(page: AssertablePage) -> Self {
-        Self { page }
+    pub(super) fn new(page: AssertablePage, status: StatusCode) -> Self {
+        Self {
+            page,
+            status,
+            resource: PhantomData,
+        }
     }
+}
 
+impl<R> AssertableHalogenPage<R> {
     /// Assert the page component, such as `Halogen/Resources/Index`. Unlike `AssertablePage`'s, it
     /// doesn't look for a page file in the host's `resources/js/pages`.
     #[track_caller]
     pub fn component(&self, expected: &str) -> &Self {
         let actual = &self.page.page().component;
-        assert!(
-            actual == expected,
-            "expected the Halogen page `{expected}`, but it's `{actual}`\n\n{:#}",
-            self.props()
-        );
-        self
+        self.check(actual == expected, || {
+            format!("expected the Halogen page `{expected}`, but it's `{actual}`")
+        })
     }
 
-    /// Assert that the page belongs to the resource with the given slug, such as `posts`.
+    /// Assert that the page belongs to the resource `S`, and type it by `S`, whose model's columns
+    /// the assertions on its table and form then take: `.resource::<PostResource>()`.
     #[track_caller]
-    pub fn resource(&self, slug: &str) -> &Self {
+    pub fn resource<S>(&self) -> AssertableHalogenPage<S>
+    where
+        S: Resource<S::User> + ModelResource + Default,
+    {
+        let slug = S::default().slug().to_owned();
         let actual = self.expect("resource.slug").as_str();
-        assert!(
-            actual == Some(slug),
-            "expected the page of the `{slug}` resource, but it's of `{}`",
-            actual.unwrap_or_default()
-        );
-        self
+        self.check(actual == Some(slug.as_str()), || {
+            format!(
+                "expected the page of the `{slug}` resource, but it's of `{}`",
+                actual.unwrap_or_default()
+            )
+        });
+        AssertableHalogenPage {
+            page: self.page.clone(),
+            status: self.status,
+            resource: PhantomData,
+        }
     }
 
     /// Assert that the table shows the records whose route keys are `keys`: ids, or slugs when the
@@ -56,10 +82,9 @@ impl AssertableHalogenPage {
     pub fn assert_can_see_table_records(&self, keys: impl IntoIterator<Item = impl Display>) -> &Self {
         let shown = self.table_record_keys();
         for key in keys.into_iter().map(|key| key.to_string()) {
-            assert!(
-                shown.contains(&key),
-                "expected the table to show the record `{key}`, but it shows {shown:?}"
-            );
+            self.check(shown.contains(&key), || {
+                format!("expected the table to show the record `{key}`, but it shows {shown:?}")
+            });
         }
         self
     }
@@ -69,10 +94,9 @@ impl AssertableHalogenPage {
     pub fn assert_can_not_see_table_records(&self, keys: impl IntoIterator<Item = impl Display>) -> &Self {
         let shown = self.table_record_keys();
         for key in keys.into_iter().map(|key| key.to_string()) {
-            assert!(
-                !shown.contains(&key),
-                "expected the table not to show the record `{key}`, but it shows {shown:?}"
-            );
+            self.check(!shown.contains(&key), || {
+                format!("expected the table not to show the record `{key}`, but it shows {shown:?}")
+            });
         }
         self
     }
@@ -86,33 +110,20 @@ impl AssertableHalogenPage {
             Some(total) => total as usize,
             None => self.table_records().len(),
         };
-        assert!(
-            actual == count,
-            "expected the table to have {count} records, but it has {actual}"
-        );
-        self
+        self.check(actual == count, || {
+            format!("expected the table to have {count} records, but it has {actual}")
+        })
     }
 
-    /// Assert that the resource's table has the column `name`.
-    #[track_caller]
-    pub fn assert_table_column_exists(&self, name: &str) -> &Self {
-        let names = component_names(self.expect("resource.table.columns"));
-        assert!(
-            names.contains(&name),
-            "expected the table to have the column `{name}`, but it has {names:?}"
-        );
-        self
-    }
-
-    /// Assert that the resource's table has the filter `name`, which reads `filter[name]`.
+    /// Assert that the resource's table has the filter `name`, which reads `filter[name]`: a column's
+    /// filter is named after the column, a relationship's after the relation, and a `QueryFilter`
+    /// as it is constructed.
     #[track_caller]
     pub fn assert_table_filter_exists(&self, name: &str) -> &Self {
         let names = component_names(self.expect("resource.table.filters"));
-        assert!(
-            names.contains(&name),
-            "expected the table to have the filter `{name}`, but it has {names:?}"
-        );
-        self
+        self.check(names.contains(&name), || {
+            format!("expected the table to have the filter `{name}`, but it has {names:?}")
+        })
     }
 
     /// Assert that the resource's form has the field `name`, inside a layout component or not.
@@ -126,11 +137,10 @@ impl AssertableHalogenPage {
     /// for the user.
     #[track_caller]
     pub fn assert_form_field_does_not_exist(&self, name: &str) -> &Self {
-        assert!(
-            find_field(self.expect("resource.form.components"), name).is_none(),
-            "expected the form not to have the field `{name}`, but it has"
-        );
-        self
+        let found = find_field(self.expect("resource.form.components"), name).is_some();
+        self.check(!found, || {
+            format!("expected the form not to have the field `{name}`, but it has")
+        })
     }
 
     /// Assert that the page hides its form's field `name`: `hidden_on` hides it, or a layout around
@@ -142,12 +152,12 @@ impl AssertableHalogenPage {
     pub fn assert_form_field_hidden(&self, name: &str) -> &Self {
         self.form_field(name);
         let form = self.form_state();
-        assert!(
-            form.is_hidden(name),
-            "expected the form to hide the field `{name}` on the {} page, but it shows it",
-            form.operation.as_str()
-        );
-        self
+        self.check(form.is_hidden(name), || {
+            format!(
+                "expected the form to hide the field `{name}` on the {} page, but it shows it",
+                form.operation.as_str()
+            )
+        })
     }
 
     /// Assert that the page shows its form's field `name`, as
@@ -156,12 +166,12 @@ impl AssertableHalogenPage {
     pub fn assert_form_field_visible(&self, name: &str) -> &Self {
         self.form_field(name);
         let form = self.form_state();
-        assert!(
-            !form.is_hidden(name),
-            "expected the form to show the field `{name}` on the {} page, but it hides it",
-            form.operation.as_str()
-        );
-        self
+        self.check(!form.is_hidden(name), || {
+            format!(
+                "expected the form to show the field `{name}` on the {} page, but it hides it",
+                form.operation.as_str()
+            )
+        })
     }
 
     /// Assert that the page shows its form's field `name` disabled: `disabled` or `disabled_on`
@@ -170,12 +180,12 @@ impl AssertableHalogenPage {
     pub fn assert_form_field_disabled(&self, name: &str) -> &Self {
         self.form_field(name);
         let form = self.form_state();
-        assert!(
-            form.is_disabled(name),
-            "expected the form to disable the field `{name}` on the {} page, but it doesn't",
-            form.operation.as_str()
-        );
-        self
+        self.check(form.is_disabled(name), || {
+            format!(
+                "expected the form to disable the field `{name}` on the {} page, but it doesn't",
+                form.operation.as_str()
+            )
+        })
     }
 
     /// Assert that the page doesn't disable its form's field `name`, as
@@ -184,49 +194,75 @@ impl AssertableHalogenPage {
     pub fn assert_form_field_enabled(&self, name: &str) -> &Self {
         self.form_field(name);
         let form = self.form_state();
-        assert!(
-            !form.is_disabled(name),
-            "expected the form to enable the field `{name}` on the {} page, but it disables it",
-            form.operation.as_str()
-        );
-        self
+        self.check(!form.is_disabled(name), || {
+            format!(
+                "expected the form to enable the field `{name}` on the {} page, but it disables it",
+                form.operation.as_str()
+            )
+        })
     }
 
     /// Assert that the page shows its form's field `name` read-only, as `read_only` does, or
     /// `editable_by` for a user whom the policy doesn't let change it.
     #[track_caller]
     pub fn assert_form_field_read_only(&self, name: &str) -> &Self {
-        assert!(
-            self.form_field(name)["readOnly"] == true,
-            "expected the form's field `{name}` to be read-only, but it isn't"
-        );
-        self
-    }
-
-    /// Assert that the page shows validation errors on the form's fields `names`, as it does after a
-    /// write that [`submitted_from`](super::SubmitsHalogenForms::submitted_from) a page redirects
-    /// back to it.
-    #[track_caller]
-    pub fn assert_has_form_errors<'a>(&self, names: impl IntoIterator<Item = &'a str>) -> &Self {
-        let errors = self.form_errors();
-        for name in names {
-            assert!(
-                errors.contains(&name),
-                "expected the form to have an error on `{name}`, but it has errors on {errors:?}"
-            );
-        }
-        self
+        let read_only = self.form_field(name)["readOnly"] == true;
+        self.check(read_only, || {
+            format!("expected the form's field `{name}` to be read-only, but it isn't")
+        })
     }
 
     /// Assert that the page shows no validation error.
     #[track_caller]
     pub fn assert_has_no_form_errors(&self) -> &Self {
         let errors = self.form_errors();
-        assert!(
-            errors.is_empty(),
-            "expected the form to have no errors, but it has errors on {errors:?}"
-        );
+        self.check(errors.is_empty(), || {
+            format!("expected the form to have no errors, but it has errors on {errors:?}")
+        })
+    }
+
+    /// Assert that the infolist of a View page, or the form of another page, has the entry `name`, the
+    /// name of its column, as `title`, of its relationship's column, as `user__name`, or of its
+    /// `TextEntry::state`.
+    #[track_caller]
+    pub fn assert_infolist_entry_exists(&self, name: &str) -> &Self {
+        self.entry(name);
         self
+    }
+
+    /// Assert that the page hides the entry `name`: `hidden_on` or `visible_on` leaves it out of the
+    /// page's operation, or a layout around it, so that the page receives nothing of it.
+    #[track_caller]
+    pub fn assert_infolist_entry_hidden(&self, name: &str) -> &Self {
+        self.entry(name);
+        self.check(self.is_entry_hidden(name), || {
+            format!("expected the page to hide the entry `{name}`, but it shows it")
+        })
+    }
+
+    /// Assert that the page shows the entry `name` with the state `expected`, as the record's value
+    /// of the column or the entry's `state` gives it. A lazy section's entries load once it shows,
+    /// apart from the page: assert on the page that `reload_only(&["lazyEntries.activity"])` gives,
+    /// at `lazyEntries.activity.values.<name>`.
+    #[track_caller]
+    pub fn assert_infolist_entry_state(&self, name: &str, expected: impl Serialize) -> &Self {
+        if let (_, Some(section)) = self.entry(name) {
+            self.fail(format!(
+                "expected the state of the entry `{name}`, whose lazy section loads once it shows: assert on \
+                 `lazyEntries.{section}.values.{name}` of `reload_only(&[\"lazyEntries.{section}\"])`"
+            ));
+        }
+        self.check(!self.is_entry_hidden(name), || {
+            format!("expected the page to show the entry `{name}`, but it hides it")
+        });
+        let expected = self.json(expected);
+        let actual = self.page.prop(&format!("record.{name}"));
+        self.check(actual == Some(&expected), || {
+            format!(
+                "expected the entry `{name}` to show {expected}, but it shows {}",
+                actual.map_or_else(|| "nothing".to_owned(), Value::to_string)
+            )
+        })
     }
 
     /// Assert that the list lets the user `ability` the record whose route key is `key`, as its
@@ -234,11 +270,9 @@ impl AssertableHalogenPage {
     #[track_caller]
     pub fn assert_record_allowed(&self, ability: RecordAbility, key: impl Display) -> &Self {
         let (key, ability, abilities) = self.record_abilities(ability, key);
-        assert!(
-            abilities.contains(&ability),
-            "expected the user to be allowed to {ability} the record `{key}`, but they may {abilities:?}"
-        );
-        self
+        self.check(abilities.contains(&ability), || {
+            format!("expected the user to be allowed to {ability} the record `{key}`, but they may {abilities:?}")
+        })
     }
 
     /// Assert that the list doesn't let the user `ability` the record whose route key is `key`: the
@@ -246,11 +280,9 @@ impl AssertableHalogenPage {
     #[track_caller]
     pub fn assert_record_forbidden(&self, ability: RecordAbility, key: impl Display) -> &Self {
         let (key, ability, abilities) = self.record_abilities(ability, key);
-        assert!(
-            !abilities.contains(&ability),
-            "expected the user to be forbidden to {ability} the record `{key}`, but they may {abilities:?}"
-        );
-        self
+        self.check(!abilities.contains(&ability), || {
+            format!("expected the user to be forbidden to {ability} the record `{key}`, but they may {abilities:?}")
+        })
     }
 
     /// Assert that the record whose route key is `key` shows the action `A`, enabled or not: a row
@@ -259,13 +291,13 @@ impl AssertableHalogenPage {
     pub fn assert_record_action_visible<A: ActionName>(&self, key: impl Display) -> &Self {
         let key = key.to_string();
         let actions = self.record_actions(&key);
-        assert!(
-            actions.contains_key(A::NAME),
-            "expected the record `{key}` to show the action `{}`, but it shows {:?}",
-            A::NAME,
-            actions.keys().collect::<Vec<_>>()
-        );
-        self
+        self.check(actions.contains_key(A::NAME), || {
+            format!(
+                "expected the record `{key}` to show the action `{}`, but it shows {:?}",
+                A::NAME,
+                actions.keys().collect::<Vec<_>>()
+            )
+        })
     }
 
     /// Assert that the record whose route key is `key` hides the action `A`: its `visible` closure,
@@ -274,12 +306,272 @@ impl AssertableHalogenPage {
     pub fn assert_record_action_hidden<A: ActionName>(&self, key: impl Display) -> &Self {
         let key = key.to_string();
         let actions = self.record_actions(&key);
-        assert!(
-            !actions.contains_key(A::NAME),
-            "expected the record `{key}` to hide the action `{}`, but it shows it",
-            A::NAME
-        );
-        self
+        self.check(!actions.contains_key(A::NAME), || {
+            format!(
+                "expected the record `{key}` to hide the action `{}`, but it shows it",
+                A::NAME
+            )
+        })
+    }
+
+    /// Assert that the record whose route key is `key` shows the action `A` disabled, with `tooltip`
+    /// on it, or none: its `disabled` closure disables it, or its policy does once
+    /// `authorization_tooltip` shows the denial's message.
+    #[track_caller]
+    pub fn assert_record_action_disabled<A: ActionName>(&self, key: impl Display, tooltip: Option<&str>) -> &Self {
+        let key = key.to_string();
+        let state = self.record_action_state::<A>(&key);
+        self.check(state["disabled"] == true, || {
+            format!(
+                "expected the record `{key}` to disable the action `{}`, but it doesn't",
+                A::NAME
+            )
+        });
+        let actual = state["tooltip"].as_str();
+        self.check(actual == tooltip, || {
+            format!(
+                "expected the action `{}` of the record `{key}` to have the tooltip {tooltip:?}, but it has {actual:?}",
+                A::NAME
+            )
+        })
+    }
+
+    /// Assert that the record whose route key is `key` shows the action `A` enabled.
+    #[track_caller]
+    pub fn assert_record_action_enabled<A: ActionName>(&self, key: impl Display) -> &Self {
+        let key = key.to_string();
+        let state = self.record_action_state::<A>(&key);
+        self.check(state["disabled"] != true, || {
+            format!(
+                "expected the record `{key}` to enable the action `{}`, but it disables it",
+                A::NAME
+            )
+        })
+    }
+
+    /// Assert that the record whose route key is `key` shows the URL action `action`, the resource's
+    /// own, as `open_original()` gives it, opening `url`.
+    #[track_caller]
+    pub fn assert_record_action_has_url<M>(&self, action: &UrlAction<M>, key: impl Display, url: &str) -> &Self {
+        let key = key.to_string();
+        let actions = self.record_actions(&key);
+        let actual = actions.get(&action.name).map(|state| &state["url"]);
+        self.check(actual.and_then(Value::as_str) == Some(url), || match actual {
+            Some(actual) => format!(
+                "expected the action `{}` of the record `{key}` to open `{url}`, but it opens {actual}",
+                action.name
+            ),
+            None => format!(
+                "expected the record `{key}` to show the action `{}`, but it shows {:?}",
+                action.name,
+                actions.keys().collect::<Vec<_>>()
+            ),
+        })
+    }
+
+    /// Assert that the list offers the bulk action `A` on the selected records: its toolbar holds
+    /// `A`, in a group or not, and a record of the page allows it.
+    #[track_caller]
+    pub fn assert_bulk_action_visible<A: ActionName>(&self) -> &Self {
+        let (listed, allowed) = self.bulk_action::<A>();
+        self.check(listed && allowed, || match listed {
+            true => format!(
+                "expected a record of the page to allow the bulk action `{}`, but none does",
+                A::NAME
+            ),
+            false => format!(
+                "expected the table's toolbar to hold the bulk action `{}`, but it holds {:?}",
+                A::NAME,
+                action_names(self.expect("resource.table.toolbarActions"))
+            ),
+        })
+    }
+
+    /// Assert that the list doesn't offer the bulk action `A`: no record of the page allows it.
+    #[track_caller]
+    pub fn assert_bulk_action_hidden<A: ActionName>(&self) -> &Self {
+        let (listed, allowed) = self.bulk_action::<A>();
+        self.check(!(listed && allowed), || {
+            format!(
+                "expected the list not to offer the bulk action `{}`, but a record allows it",
+                A::NAME
+            )
+        })
+    }
+
+    /// Assert that the header of an edit or View page shows the action `A`, such as `DeleteAction` on
+    /// the edit page: the policy lets the user run it on the record.
+    #[track_caller]
+    pub fn assert_header_action_visible<A: ActionName>(&self) -> &Self {
+        let shown = self.header_actions();
+        self.check(shown.contains(&A::NAME), || {
+            format!(
+                "expected the page's header to show the action `{}`, but it shows {shown:?}",
+                A::NAME
+            )
+        })
+    }
+
+    /// Assert that the header of an edit or View page hides the action `A`.
+    #[track_caller]
+    pub fn assert_header_action_hidden<A: ActionName>(&self) -> &Self {
+        let shown = self.header_actions();
+        self.check(!shown.contains(&A::NAME), || {
+            format!(
+                "expected the page's header to hide the action `{}`, but it shows it",
+                A::NAME
+            )
+        })
+    }
+
+    /// Assert that the header of a schema page shows its action `A`, a `PageAction` of the page that
+    /// the user may run.
+    #[track_caller]
+    pub fn assert_page_action_visible<A: ActionName>(&self) -> &Self {
+        let shown = self.page_actions();
+        self.check(shown.contains(&A::NAME), || {
+            format!(
+                "expected the page's header to show the action `{}`, but it shows {shown:?}",
+                A::NAME
+            )
+        })
+    }
+
+    /// Assert that the header of a schema page hides its action `A`: the action's `authorize` denies
+    /// the user, or its `visible` hides it.
+    #[track_caller]
+    pub fn assert_page_action_hidden<A: ActionName>(&self) -> &Self {
+        let shown = self.page_actions();
+        self.check(!shown.contains(&A::NAME), || {
+            format!(
+                "expected the page's header to hide the action `{}`, but it shows it",
+                A::NAME
+            )
+        })
+    }
+
+    /// Assert the label of the action `A`, wherever the page shows it: the table's record or bulk
+    /// actions, or the header's.
+    #[track_caller]
+    pub fn assert_action_has_label<A: ActionName>(&self, label: &str) -> &Self {
+        let actual = self.action::<A>()["label"].as_str();
+        self.check(actual == Some(label), || {
+            format!(
+                "expected the action `{}` to be labelled {label:?}, but it's {actual:?}",
+                A::NAME
+            )
+        })
+    }
+
+    /// Assert the color of the action `A`, as [`assert_action_has_label`](Self::assert_action_has_label)
+    /// finds it.
+    #[track_caller]
+    pub fn assert_action_has_color<A: ActionName>(&self, color: Color) -> &Self {
+        let expected = self.json(color);
+        let actual = &self.action::<A>()["color"];
+        self.check(*actual == expected, || {
+            format!("expected the action `{}` to be {expected}, but it's {actual}", A::NAME)
+        })
+    }
+
+    /// Assert the notification that the page shows as a toast, such as
+    /// `assert_notified(Status::Success, "Saved.")`, without a body. A write flashes its
+    /// notification for the page it redirects to.
+    #[track_caller]
+    pub fn assert_notified(&self, status: Status, title: &str) -> &Self {
+        let expected = self.json(schema::Notification {
+            title: title.into(),
+            body: None,
+            status,
+            icon: None,
+            icon_color: None,
+            duration: None,
+            actions: Vec::new(),
+        });
+        let actual = self.page.page().flash.get("toast");
+        self.check(actual == Some(&expected), || match actual {
+            Some(actual) => format!("expected the toast {expected}, but the page shows {actual}"),
+            None => format!("expected the toast {expected}, but the page shows none"),
+        })
+    }
+
+    /// Assert that the page shows no toast: the write it followed notified nobody.
+    #[track_caller]
+    pub fn assert_not_notified(&self) -> &Self {
+        let actual = self.page.page().flash.get("toast");
+        self.check(actual.is_none(), || {
+            format!(
+                "expected no toast, but the page shows {}",
+                actual.unwrap_or(&Value::Null)
+            )
+        })
+    }
+
+    /// Assert that the action that the page followed halted: it went back to the page with a danger
+    /// toast, which keeps its modal open with what the user entered. Its `handle` failed with a
+    /// client error, such as `laravel::abort_with(409, "..")`, which rolled its writes back, or its
+    /// result is `ActionResult::danger`.
+    #[track_caller]
+    pub fn assert_action_halted(&self) -> &Self {
+        let toast = self.page.page().flash.get("toast");
+        let halted = toast.is_some_and(|toast| toast["status"] == "danger");
+        self.check(halted, || match toast {
+            Some(toast) => format!("expected the action to halt with a danger toast, but the page shows {toast}"),
+            None => "expected the action to halt with a danger toast, but the page shows none".to_owned(),
+        })
+    }
+
+    /// Assert that the page shows the widget `W`: the dashboard's or a resource page's, which its
+    /// `can_view` and its table's resource let the user see.
+    #[track_caller]
+    pub fn assert_widget_visible<W: Widget>(&self) -> &Self {
+        let name = widgets::name::<W>();
+        let shown = self.widget_names();
+        self.check(shown.contains(&name.as_str()), || {
+            format!("expected the page to show the widget `{name}`, but it shows {shown:?}")
+        })
+    }
+
+    /// Assert that the page hides the widget `W` from the user, who then receives nothing of it.
+    #[track_caller]
+    pub fn assert_widget_hidden<W: Widget>(&self) -> &Self {
+        let name = widgets::name::<W>();
+        let shown = self.widget_names();
+        self.check(!shown.contains(&name.as_str()), || {
+            format!("expected the page to hide the widget `{name}`, but it shows it")
+        });
+        self.missing(&widgets::prop_name(&name))
+    }
+
+    /// What the widget `W` shows on the page, typed by its content: a `StatsOverview` for a
+    /// `StatsOverviewWidget`, a `Chart` for a `ChartWidget`, and a custom widget's own props. A
+    /// widget's data loads right after the page, which this reloads it for, unless it is eager.
+    ///
+    /// # Panics
+    ///
+    /// When the page doesn't show the widget, or its data failed.
+    #[track_caller]
+    pub fn widget_data<W>(&self) -> impl Future<Output = <W::Content as WidgetData>::Data> + use<'_, R, W>
+    where
+        W: Widget,
+        W::Content: WidgetData,
+    {
+        self.assert_widget_visible::<W>();
+        let prop = widgets::prop_name(&widgets::name::<W>());
+        let reload = match self.page.prop(&prop) {
+            Some(_) => None,
+            None => Some(self.reload_only(&[&prop])),
+        };
+        async move {
+            let reloaded = match reload {
+                Some(reload) => Some(reload.await),
+                None => None,
+            };
+            let page = reloaded.as_ref().unwrap_or(self);
+            let data = page.expect(&prop).clone();
+            serde_json::from_value(data)
+                .unwrap_or_else(|error| page.fail(format!("expected the data of the widget in `{prop}`: {error}")))
+        }
     }
 
     /// The form field `name`, with its props, such as `field["maxLength"]`. Fields inside layout
@@ -296,59 +588,68 @@ impl AssertableHalogenPage {
             None => {
                 let mut names = Vec::new();
                 field_names(components, &mut names);
-                panic!("expected the form to have the field `{name}`, but it has {names:?}")
+                self.fail(format!(
+                    "expected the form to have the field `{name}`, but it has {names:?}"
+                ))
             }
         }
     }
 
-    /// Assert the notification that the page shows as a toast, such as
-    /// `assert_notified(Status::Success, "Saved.")`, without a body. A write flashes its
-    /// notification for the page it redirects to.
-    #[track_caller]
-    pub fn assert_notified(&self, status: Status, title: &str) -> &Self {
-        let toast = schema::Notification {
-            title: title.into(),
-            body: None,
-            status,
-            icon: None,
-            icon_color: None,
-            duration: None,
-            actions: Vec::new(),
-        };
-        self.page.flash("toast", toast);
-        self
+    /// Reloads the props `props` alone, as a lazy section, a widget or a poll does, and asserts on the
+    /// page that it gives.
+    pub fn reload_only(&self, props: &[&str]) -> impl Future<Output = Self> + Send + use<R> {
+        let reload = self.page.reload_only(props);
+        async move {
+            Self {
+                page: reload.await,
+                status: StatusCode::OK,
+                resource: PhantomData,
+            }
+        }
     }
 
     /// Assert that the prop exists.
     #[track_caller]
     pub fn has(&self, path: &str) -> &Self {
-        self.page.has(path);
-        self
+        self.check(self.page.prop(path).is_some(), || {
+            format!("expected the prop `{path}`, but the page has none")
+        })
     }
 
     /// Assert the number of items in the prop, such as `has_count("records.data", 2)`.
     #[track_caller]
     pub fn has_count(&self, path: &str, count: usize) -> &Self {
-        self.page.has_count(path, count);
-        self
+        let actual = match self.expect(path) {
+            Value::Array(items) => items.len(),
+            Value::Object(items) => items.len(),
+            other => self.fail(format!("expected `{path}` to hold {count} items, but it's {other}")),
+        };
+        self.check(actual == count, || {
+            format!("expected `{path}` to hold {count} items, but it holds {actual}")
+        })
     }
 
     /// Assert that the prop doesn't exist.
     #[track_caller]
     pub fn missing(&self, path: &str) -> &Self {
-        self.page.missing(path);
-        self
+        let actual = self.page.prop(path);
+        self.check(actual.is_none(), || {
+            format!("expected no prop `{path}`, but it's {}", actual.unwrap_or(&Value::Null))
+        })
     }
 
     /// Assert the prop's value.
     #[track_caller]
     pub fn equals(&self, path: &str, expected: impl Serialize) -> &Self {
-        self.page.equals(path, expected);
-        self
+        let expected = self.json(expected);
+        let actual = self.page.prop(path);
+        self.check(actual == Some(&expected), || match actual {
+            Some(actual) => format!("expected `{path}` to be {expected}, but it's {actual}"),
+            None => format!("expected `{path}` to be {expected}, but the page has no such prop"),
+        })
     }
 
     /// The names of the fields that the page's `errors` prop has a validation error on.
-    #[track_caller]
     fn form_errors(&self) -> Vec<&str> {
         match self.page.prop("errors").and_then(Value::as_object) {
             Some(errors) => errors.keys().map(String::as_str).collect(),
@@ -368,14 +669,14 @@ impl AssertableHalogenPage {
         };
         let can = match self.page.prop("can").and_then(Value::as_object) {
             Some(can) => can,
-            None => panic!("expected a list page, with the prop `can`\n\n{:#}", self.props()),
+            None => self.fail("expected a list page, with the prop `can`".to_owned()),
         };
         let abilities = match can.get(&key).and_then(Value::as_array) {
             Some(abilities) => abilities.iter().filter_map(Value::as_str).collect(),
-            None => panic!(
+            None => self.fail(format!(
                 "expected the table to show the record `{key}`, but it shows {:?}",
                 self.table_record_keys()
-            ),
+            )),
         };
         (key, ability, abilities)
     }
@@ -387,26 +688,146 @@ impl AssertableHalogenPage {
         if let Some(rows) = self.page.prop("recordActions").and_then(Value::as_object) {
             return match rows.get(key).and_then(Value::as_object) {
                 Some(actions) => actions,
-                None => panic!(
+                None => self.fail(format!(
                     "expected the table to show the record `{key}`, but it shows {:?}",
                     self.table_record_keys()
-                ),
+                )),
             };
         }
         let Some(actions) = self.page.prop("actionStates").and_then(Value::as_object) else {
-            panic!(
-                "expected a list, edit or View page, with the prop `recordActions` or `actionStates`\n\n{:#}",
-                self.props()
-            );
+            self.fail("expected a list, edit or View page, with the prop `recordActions` or `actionStates`".to_owned());
         };
         let key_name = self.expect("resource.recordRouteKeyName").as_str().unwrap_or("id");
         let shown = self.expect("record").get(key_name).and_then(key_string);
-        assert!(
-            shown.as_deref() == Some(key),
-            "expected the page of the record `{key}`, but it's of `{}`",
-            shown.unwrap_or_default()
-        );
+        self.check(shown.as_deref() == Some(key), || {
+            format!(
+                "expected the page of the record `{key}`, but it's of `{}`",
+                shown.as_deref().unwrap_or_default()
+            )
+        });
         actions
+    }
+
+    /// The state of the action `A` on the record whose route key is `key`, which must show it.
+    #[track_caller]
+    fn record_action_state<A: ActionName>(&self, key: &str) -> &Value {
+        let actions = self.record_actions(key);
+        match actions.get(A::NAME) {
+            Some(state) => state,
+            None => self.fail(format!(
+                "expected the record `{key}` to show the action `{}`, but it shows {:?}",
+                A::NAME,
+                actions.keys().collect::<Vec<_>>()
+            )),
+        }
+    }
+
+    /// Whether the table's toolbar holds the bulk action `A`, and whether a record of the page
+    /// allows it.
+    #[track_caller]
+    fn bulk_action<A: ActionName>(&self) -> (bool, bool) {
+        let listed = action_names(self.expect("resource.table.toolbarActions")).contains(&A::NAME);
+        let allowed = self.expect("bulkActions").as_object().is_some_and(|records| {
+            records.values().any(|names| {
+                names
+                    .as_array()
+                    .is_some_and(|names| names.iter().any(|name| name == A::NAME))
+            })
+        });
+        (listed, allowed)
+    }
+
+    /// The names of the actions that the header of an edit or View page shows: those that have a
+    /// state on the record.
+    #[track_caller]
+    fn header_actions(&self) -> Vec<&str> {
+        let states = self.expect("actionStates");
+        action_names(self.expect("headerActions"))
+            .into_iter()
+            .filter(|name| states.get(name).is_some())
+            .collect()
+    }
+
+    /// The names of the actions that the header of a schema page shows, which leaves them out when
+    /// the user may run none.
+    #[track_caller]
+    fn page_actions(&self) -> Vec<&str> {
+        self.expect("page");
+        self.page
+            .prop("page.headerActions")
+            .map(action_names)
+            .unwrap_or_default()
+    }
+
+    /// The action `A` as the page's table or header lists it.
+    #[track_caller]
+    fn action<A: ActionName>(&self) -> &Value {
+        let lists = [
+            "resource.table.recordActions",
+            "resource.table.toolbarActions",
+            "resource.table.headerActions",
+            "headerActions",
+            "page.headerActions",
+        ];
+        let mut actions = Vec::new();
+        for list in lists.into_iter().filter_map(|list| self.page.prop(list)) {
+            flatten_actions(list, &mut actions);
+        }
+        match actions.iter().find(|action| action["name"] == A::NAME) {
+            Some(action) => action,
+            None => self.fail(format!(
+                "expected the page to show the action `{}`, but it shows {:?}",
+                A::NAME,
+                actions
+                    .iter()
+                    .filter_map(|action| action["name"].as_str())
+                    .collect::<Vec<_>>()
+            )),
+        }
+    }
+
+    /// The names of the widgets that the page shows: the dashboard's, or a resource page's header
+    /// and footer widgets.
+    #[track_caller]
+    fn widget_names(&self) -> Vec<&str> {
+        let lists = ["dashboard.widgets", "headerWidgets", "footerWidgets"].map(|list| self.page.prop(list));
+        if lists.iter().all(Option::is_none) {
+            self.fail("expected the dashboard or a resource's page, with its widgets".to_owned());
+        }
+        lists.into_iter().flatten().flat_map(component_names).collect()
+    }
+
+    /// The components of the page that hold its entries: a View page's infolist, or else the form.
+    #[track_caller]
+    fn entry_components(&self) -> &Value {
+        match self.page.prop("resource.infolist.components") {
+            Some(components) if self.page.page().component == "Halogen/Resources/View" => components,
+            _ => self.expect("resource.form.components"),
+        }
+    }
+
+    /// The entry `name`, and the key of the lazy section that loads its state, if any.
+    #[track_caller]
+    fn entry(&self, name: &str) -> (&Value, Option<&str>) {
+        let components = self.entry_components();
+        match find_entry(components, name, None) {
+            Some(found) => found,
+            None => {
+                let mut names = Vec::new();
+                entry_names(components, &mut names);
+                self.fail(format!(
+                    "expected the page to have the entry `{name}`, but it has {names:?}"
+                ))
+            }
+        }
+    }
+
+    /// Whether the page hides the entry `name`.
+    #[track_caller]
+    fn is_entry_hidden(&self, name: &str) -> bool {
+        let mut shown = Vec::new();
+        shown_components(self.entry_components(), self.operation(), &mut shown);
+        !shown.iter().any(|component| component["name"] == name)
     }
 
     /// What the page's form would submit on `operation`'s page started with the page's record, once
@@ -417,18 +838,24 @@ impl AssertableHalogenPage {
         FormState::new(self.expect("resource.form.components"), operation, record).submitted
     }
 
+    /// The operation of the page: the list carries the form as the create page shows it.
+    #[track_caller]
+    fn operation(&self) -> Operation {
+        match self.page.page().component.as_str() {
+            "Halogen/Resources/Edit" => Operation::Edit,
+            "Halogen/Resources/View" => Operation::View,
+            "Halogen/Resources/Create" | "Halogen/Resources/Index" => Operation::Create,
+            component => self.fail(format!(
+                "expected a page of a resource's record or list, but it's `{component}`"
+            )),
+        }
+    }
+
     /// The page's form as the page starts it, for the assertions on its fields' states.
     #[track_caller]
     fn form_state(&self) -> FormState<'_> {
-        let operation = match self.page.page().component.as_str() {
-            "Halogen/Resources/Edit" => Operation::Edit,
-            "Halogen/Resources/View" => Operation::View,
-            // The list carries the form as the create page shows it.
-            "Halogen/Resources/Create" | "Halogen/Resources/Index" => Operation::Create,
-            component => panic!("expected a page with the resource's form, but it's `{component}`"),
-        };
         let record = self.page.prop("record").and_then(Value::as_object);
-        FormState::new(self.expect("resource.form.components"), operation, record)
+        FormState::new(self.expect("resource.form.components"), self.operation(), record)
     }
 
     /// The route keys of the records the table shows.
@@ -445,10 +872,7 @@ impl AssertableHalogenPage {
     fn table_records(&self) -> &Vec<Value> {
         match self.page.prop("records.data").and_then(Value::as_array) {
             Some(records) => records,
-            None => panic!(
-                "expected a list page, with the prop `records.data`\n\n{:#}",
-                self.props()
-            ),
+            None => self.fail("expected a list page, with the prop `records.data`".to_owned()),
         }
     }
 
@@ -456,24 +880,136 @@ impl AssertableHalogenPage {
     fn expect(&self, path: &str) -> &Value {
         match self.page.prop(path) {
             Some(value) => value,
-            None => panic!(
-                "expected a resource's page, with the prop `{path}`, but it's `{}`\n\n{:#}",
-                self.page.page().component,
-                self.props()
-            ),
+            None => self.fail(format!("expected the prop `{path}`, but the page has none")),
         }
     }
 
-    fn props(&self) -> Value {
-        Value::Object(self.page.page().props.clone())
+    #[track_caller]
+    fn json(&self, value: impl Serialize) -> Value {
+        serde_json::to_value(value)
+            .unwrap_or_else(|error| self.fail(format!("the expected value doesn't serialize: {error}")))
+    }
+
+    /// Fails with `message` unless `holds`, on the page, which chains on.
+    #[track_caller]
+    fn check(&self, holds: bool, message: impl FnOnce() -> String) -> &Self {
+        if !holds {
+            self.fail(message());
+        }
+        self
+    }
+
+    /// Fails with `message`, after what the response was, and before the page's props.
+    #[track_caller]
+    fn fail(&self, message: String) -> ! {
+        panic!("{}\n\n{message}\n\n{}", Summary(self), Props(self))
     }
 }
 
-impl Deref for AssertableHalogenPage {
+impl<R: ModelResource> AssertableHalogenPage<R> {
+    /// Assert that the resource's table has the column of `column`, a column of the resource's model:
+    /// `assert_table_column_exists(Post::title)`.
+    #[track_caller]
+    pub fn assert_table_column_exists<C: ModelColumn<R::Model>>(&self, column: C) -> &Self {
+        let name = column.name();
+        let names = component_names(self.expect("resource.table.columns"));
+        self.check(names.contains(&name), || {
+            format!("expected the table to have the column `{name}`, but it has {names:?}")
+        })
+    }
+
+    /// Assert that the resource's table has the computed column `name`, which
+    /// `TextColumn::computed("name", ..)` named, as no column of the model does.
+    #[track_caller]
+    pub fn assert_computed_column_exists(&self, name: &str) -> &Self {
+        let names = component_names(self.expect("resource.table.columns"));
+        self.check(names.contains(&name), || {
+            format!("expected the table to have the computed column `{name}`, but it has {names:?}")
+        })
+    }
+
+    /// Assert that the page shows validation errors on the form's fields of `columns`, columns of the
+    /// resource's model, as `[Post::title]`, or a tuple to mix their types, as it does after a write
+    /// that [`submitted_from`](super::SubmitsHalogenForms::submitted_from) a page redirects back to it.
+    #[track_caller]
+    pub fn assert_has_form_errors(&self, columns: impl IntoModelColumns<R::Model>) -> &Self {
+        let errors = self.form_errors();
+        for name in columns.into_names() {
+            self.check(errors.contains(&name), || {
+                format!("expected the form to have an error on `{name}`, but it has errors on {errors:?}")
+            });
+        }
+        self
+    }
+}
+
+impl<R> Clone for AssertableHalogenPage<R> {
+    fn clone(&self) -> Self {
+        Self {
+            page: self.page.clone(),
+            status: self.status,
+            resource: PhantomData,
+        }
+    }
+}
+
+impl<R> fmt::Debug for AssertableHalogenPage<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AssertableHalogenPage")
+            .field("status", &self.status)
+            .field("page", &self.page)
+            .finish()
+    }
+}
+
+impl<R> Deref for AssertableHalogenPage<R> {
     type Target = AssertablePage;
 
     fn deref(&self) -> &AssertablePage {
         &self.page
+    }
+}
+
+/// What a failed assertion says of the response first: its status, the error's or the toast's
+/// message, and the page's component and URL.
+struct Summary<'a, R>(&'a AssertableHalogenPage<R>);
+
+impl<R> Display for Summary<'_, R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let page = self.0.page.page();
+        write!(f, "{}", self.0.status)?;
+        let message = page
+            .props
+            .get("error")
+            .and_then(|error| error["message"].as_str())
+            .or_else(|| page.flash.get("toast").and_then(|toast| toast["title"].as_str()));
+        if let Some(message) = message {
+            write!(f, ": {message}")?;
+        }
+        write!(f, "\n`{}` at {}", page.component, page.url)
+    }
+}
+
+/// The page's props as a failed assertion prints them, without those that every page shares.
+struct Props<'a, R>(&'a AssertableHalogenPage<R>);
+
+impl<R> Display for Props<'_, R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let props: Map<String, Value> = self
+            .0
+            .page
+            .page()
+            .props
+            .iter()
+            .filter(|(name, _)| !REDACTED_PROPS.contains(&name.as_str()))
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect();
+        write!(
+            f,
+            "props, without {}:\n{:#}",
+            REDACTED_PROPS.join(", "),
+            Value::Object(props)
+        )
     }
 }
 
@@ -746,6 +1282,51 @@ fn field_names<'a>(components: &'a Value, names: &mut Vec<&'a str>) {
     }
 }
 
+/// Whether `component` is an entry, which shows a value and writes nothing.
+fn is_entry(component: &Value) -> bool {
+    component["component"]
+        .as_str()
+        .is_some_and(|name| name.ends_with("Entry"))
+}
+
+/// The entry `name` among `components`, or among the children of a layout component, with the key
+/// of the innermost lazy section around it, starting from `lazy`.
+fn find_entry<'a>(components: &'a Value, name: &str, lazy: Option<&'a str>) -> Option<(&'a Value, Option<&'a str>)> {
+    components.as_array()?.iter().find_map(|component| {
+        if component["name"] == name && is_entry(component) {
+            Some((component, lazy))
+        } else {
+            find_entry(&component["children"], name, component["lazy"].as_str().or(lazy))
+        }
+    })
+}
+
+fn entry_names<'a>(components: &'a Value, names: &mut Vec<&'a str>) {
+    for component in components.as_array().into_iter().flatten() {
+        if is_entry(component) {
+            names.extend(component["name"].as_str());
+        }
+        entry_names(&component["children"], names);
+    }
+}
+
+/// The actions of a list of action items, those of their groups included.
+fn flatten_actions<'a>(items: &'a Value, actions: &mut Vec<&'a Value>) {
+    for item in items.as_array().into_iter().flatten() {
+        match item.get("group") {
+            Some(group) => flatten_actions(group, actions),
+            None => actions.push(item),
+        }
+    }
+}
+
+/// The names of the actions of a list of action items, those of their groups included.
+fn action_names(items: &Value) -> Vec<&str> {
+    let mut actions = Vec::new();
+    flatten_actions(items, &mut actions);
+    actions.iter().filter_map(|action| action["name"].as_str()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -753,9 +1334,7 @@ mod tests {
     use super::*;
 
     fn page(props: Value) -> AssertableHalogenPage {
-        let body =
-            json!({ "component": "Halogen/Resources/Index", "props": props, "url": "/admin/posts", "version": "1" });
-        AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()))
+        page_of("Halogen/Resources/Index", props)
     }
 
     fn resource(key: &str) -> Value {
@@ -777,7 +1356,6 @@ mod tests {
     fn table_records_are_found_by_their_route_key() {
         page(json!({ "resource": resource("slug"), "records": { "data": [{ "id": 1, "slug": "news" }, { "id": 2, "slug": "tips" }] } }))
             .component("Halogen/Resources/Index")
-            .resource("categories")
             .assert_can_see_table_records(["news", "tips"])
             .assert_can_not_see_table_records([1, 2]);
     }
@@ -791,11 +1369,10 @@ mod tests {
     }
 
     #[test]
-    fn columns_filters_and_fields_are_found_by_name() {
+    fn filters_and_fields_are_found_by_name() {
         let page = page(json!({ "resource": resource("id") }));
         page.assert_form_field_exists("name")
             .assert_form_field_exists("slug")
-            .assert_table_column_exists("name")
             .assert_table_filter_exists("verified");
         assert_eq!(page.form_field("slug")["component"], "TextInput");
     }
@@ -833,8 +1410,8 @@ mod tests {
     }
 
     fn page_of(component: &str, props: Value) -> AssertableHalogenPage {
-        let body = json!({ "component": component, "props": props, "url": "/admin/posts/1/edit", "version": "1" });
-        AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()))
+        let body = json!({ "component": component, "props": props, "url": "/admin/posts", "version": "1" });
+        AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
     }
 
     fn form(components: Value) -> Value {
@@ -977,15 +1554,8 @@ mod tests {
     }
 
     #[test]
-    fn form_errors_are_read_from_the_errors_prop() {
-        page(json!({ "errors": { "title": "The title field is required." } })).assert_has_form_errors(["title"]);
+    fn no_form_errors_are_read_from_the_errors_prop() {
         page(json!({ "errors": {} })).assert_has_no_form_errors();
-    }
-
-    #[test]
-    #[should_panic(expected = "expected the form to have an error on `body`, but it has errors on [\"title\"]")]
-    fn a_missing_error_names_the_errors_there_are() {
-        page(json!({ "errors": { "title": "Required." } })).assert_has_form_errors(["title", "body"]);
     }
 
     #[test]
@@ -1050,5 +1620,150 @@ mod tests {
     #[should_panic(expected = "expected the record `1` to show the action `archive`, but it shows [\"publish\"]")]
     fn a_hidden_action_names_the_shown_ones() {
         page(json!({ "recordActions": { "1": { "publish": {} } } })).assert_record_action_visible::<Archive>(1);
+    }
+
+    #[test]
+    fn a_failure_tells_the_status_message_component_and_url_first_without_the_shared_props() {
+        let body = json!({
+            "component": "Halogen/Error",
+            "props": {
+                "error": { "status": 403, "message": "Only editors change the settings." },
+                "translations": { "actions.delete": "Delete" },
+                "panel": { "path": "/admin" },
+                "head": ["<title>Forbidden</title>"],
+                "auth": { "user": null },
+            },
+            "url": "/admin/settings",
+            "version": "1",
+        });
+        let page = AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::FORBIDDEN);
+        let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            page.component("Halogen/Pages/Show");
+        }))
+        .expect_err("the component differs");
+        let message = failure.downcast_ref::<String>().expect("a formatted message");
+        let mut lines = message.lines();
+        assert_eq!(lines.next(), Some("403 Forbidden: Only editors change the settings."));
+        assert_eq!(lines.next(), Some("`Halogen/Error` at /admin/settings"));
+        assert_eq!(
+            lines.nth(1),
+            Some("expected the Halogen page `Halogen/Pages/Show`, but it's `Halogen/Error`")
+        );
+        assert!(message.contains("\"auth\""), "{message}");
+        for shared in ["actions.delete", "/admin\"", "<title>"] {
+            assert!(!message.contains(shared), "{message}");
+        }
+    }
+
+    #[test]
+    fn a_toast_is_asserted_by_its_status_and_title_or_its_absence() {
+        let body = |flash: Value| json!({ "component": "Halogen/Resources/Index", "props": {}, "url": "/admin/posts", "version": "1", "flash": flash });
+        let page =
+            |flash| AssertableHalogenPage::new(AssertablePage::from_body(&body(flash).to_string()), StatusCode::OK);
+        page(json!({ "toast": { "title": "Saved.", "status": "success" } })).assert_notified(Status::Success, "Saved.");
+        page(json!({ "toast": { "title": "Gone.", "status": "danger" } })).assert_action_halted();
+        page(json!({})).assert_not_notified();
+    }
+
+    #[test]
+    #[should_panic(expected = "expected the action to halt with a danger toast, but the page shows")]
+    fn a_success_is_not_a_halt() {
+        let body = json!({
+            "component": "Halogen/Resources/Index", "props": {}, "url": "/admin/posts", "version": "1",
+            "flash": { "toast": { "title": "Saved.", "status": "success" } },
+        });
+        AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK).assert_action_halted();
+    }
+
+    #[test]
+    fn a_record_action_is_disabled_with_its_tooltip() {
+        page(json!({ "recordActions": { "1": { "publish": { "disabled": true, "tooltip": "Not yours." }, "archive": {} } } }))
+            .assert_record_action_disabled::<Publish>(1, Some("Not yours."))
+            .assert_record_action_enabled::<Archive>(1);
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "expected the action `publish` of the record `1` to have the tooltip None, but it has Some(\"Not yours.\")"
+    )]
+    fn a_disabled_actions_tooltip_is_compared() {
+        page(json!({ "recordActions": { "1": { "publish": { "disabled": true, "tooltip": "Not yours." } } } }))
+            .assert_record_action_disabled::<Publish>(1, None);
+    }
+
+    #[test]
+    fn actions_are_found_in_groups_with_their_label_and_color() {
+        let toolbar = json!([{ "group": [{ "name": "publish", "label": "Publish", "color": "success" }] }]);
+        page(json!({
+            "resource": { "table": { "toolbarActions": toolbar } },
+            "bulkActions": { "1": ["publish"], "2": [] },
+        }))
+        .assert_bulk_action_visible::<Publish>()
+        .assert_bulk_action_hidden::<Archive>()
+        .assert_action_has_label::<Publish>("Publish")
+        .assert_action_has_color::<Publish>(Color::Success);
+        page(json!({ "resource": { "table": { "toolbarActions": toolbar } }, "bulkActions": {} }))
+            .assert_bulk_action_hidden::<Publish>();
+    }
+
+    #[test]
+    fn header_and_page_actions_are_shown_by_their_states() {
+        page_of(
+            "Halogen/Resources/Edit",
+            json!({ "headerActions": [{ "name": "publish" }, { "name": "archive" }], "actionStates": { "publish": {} } }),
+        )
+        .assert_header_action_visible::<Publish>()
+        .assert_header_action_hidden::<Archive>();
+        page_of(
+            "Halogen/Pages/Show",
+            json!({ "page": { "headerActions": [{ "name": "archive" }] } }),
+        )
+        .assert_page_action_visible::<Archive>()
+        .assert_page_action_hidden::<Publish>();
+    }
+
+    #[test]
+    fn entries_are_found_in_the_view_pages_infolist_with_their_states() {
+        let infolist = json!({ "components": [
+            { "component": "TextEntry", "name": "title" },
+            { "component": "TextEntry", "name": "created_at", "hiddenOn": ["view"] },
+            { "component": "Section", "lazy": "activity", "children": [{ "component": "TextEntry", "name": "word_count" }] },
+        ] });
+        let view = page_of(
+            "Halogen/Resources/View",
+            json!({
+                "resource": { "infolist": infolist, "form": { "components": [] } },
+                "record": { "title": "Hello" },
+            }),
+        );
+        view.assert_infolist_entry_exists("word_count")
+            .assert_infolist_entry_hidden("created_at")
+            .assert_infolist_entry_state("title", "Hello");
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "whose lazy section loads once it shows: assert on `lazyEntries.activity.values.word_count` of `reload_only(&[\"lazyEntries.activity\"])`"
+    )]
+    fn a_lazy_entrys_state_waits_for_its_section() {
+        let infolist = json!({ "components": [
+            { "component": "Section", "lazy": "activity", "children": [{ "component": "TextEntry", "name": "word_count" }] },
+        ] });
+        page_of(
+            "Halogen/Resources/View",
+            json!({ "resource": { "infolist": infolist }, "record": {} }),
+        )
+        .assert_infolist_entry_state("word_count", 3);
+    }
+
+    #[test]
+    #[should_panic(expected = "expected the page to have the entry `views`, but it has [\"title\"]")]
+    fn a_missing_entry_names_the_entries_there_are() {
+        let form = json!({ "components": [
+            { "component": "TextInput", "name": "slug" },
+            { "component": "TextEntry", "name": "title" },
+        ] });
+        page_of("Halogen/Resources/Edit", json!({ "resource": { "form": form } }))
+            .assert_infolist_entry_exists("views");
     }
 }

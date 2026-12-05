@@ -19,7 +19,7 @@ pub(super) type UrlFn<M> = dyn Fn(&M) -> Option<String> + Send + Sync;
 /// A record whose URL is `None`, or whose URL has a scheme other than `http`, `https`, `mailto` or
 /// `tel`, hides the action. Its name is its label in kebab case, such as `view-on-blog`.
 pub struct UrlAction<M> {
-    pub(super) name: String,
+    pub(crate) name: String,
     trigger: Trigger,
     pub(super) url: Option<Box<UrlFn<M>>>,
     open_url_in_new_tab: bool,

@@ -120,7 +120,7 @@ async fn a_resource_without_navigation_is_still_reachable(app: Application) -> l
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .resource("tags");
+        .resource::<TagResource>();
     Ok(())
 }
 

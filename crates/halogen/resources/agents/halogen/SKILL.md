@@ -76,10 +76,13 @@ Halogen reuses Filament's names in Rust's form. Translate the concept, not the P
 | `php artisan make:filament-resource Post --generate` | `laravel make:halogen-resource Post --generate`. The other generators are `make:halogen-relation-manager`, `make:halogen-exporter`, `make:halogen-importer`, `make:halogen-page`, `make:halogen-widget`, `make:halogen-component`, `make:halogen-action` and `make:halogen-plugin`, which share the flags `--model`, `--path`, `--generate` (`-G`) and `--force` (`-F`) and refuse the ones they have no use for |
 | A `ClassGenerator` of yours that changes what a `make:filament-*` command writes | `laravel halogen:stubs`, which copies the generators' templates to `stubs/halogen/` for you to edit |
 | `livewire(ListPosts::class)->assertCanSeeTableRecords($posts)` | `app.halogen().index::<PostResource>().acting_as(&user).await.assert_halogen().assert_can_see_table_records([post.id])` |
-| `->searchTable('rust')`, `->sortTable('title', 'desc')`, `->filterTable('published')` | `.search("rust")`, `.sort("-title")`, `.filter("published", 1)`, before `.index::<PostResource>()` |
+| `->searchTable('rust')`, `->sortTable('title', 'desc')`, `->filterTable('published')` | `.search("rust")`, `.sort(Post::title, SortDirection::Desc)`, `.filter(Post::published, true)`, before `.index::<PostResource>()` |
+| `->assertTableColumnExists('title')`, `->assertHasFormErrors(['title'])` | `.resource::<PostResource>()`, which types the page by the resource, then `.assert_table_column_exists(Post::title)` and `.assert_has_form_errors([Post::title])` |
 | `->fillForm([...])->call('create')` | `.store::<PostResource>(FormData::new().set(Post::title, "Hello"))` |
 | `->callAction('publish')` | `.call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })` |
-| `->assertHasFormErrors(['title'])`, `->assertNotified()` | `.assert_has_form_errors(["title"])`, `.assert_notified(Status::Success, "Published.")` |
+| `->assertActionDisabled(TestAction::make('publish')->table($post))`, `->assertActionHasLabel('publish', 'Publish')` | `.assert_record_action_disabled::<Publish>(post.id, Some("tooltip"))`, `.assert_action_has_label::<Publish>("Publish")` |
+| `->assertNotified()`, `->assertNotNotified()`, `->assertActionHalted('publish')` | `.assert_notified(Status::Success, "Published.")`, `.assert_not_notified()`, `.assert_action_halted()` |
+| `livewire(AudienceOverview::class)`, a widget tested as a Livewire component | `.assert_widget_visible::<AudienceOverview>()` on the page that shows it, and `.widget_data::<AudienceOverview>().await`, the widget's data typed by its content |
 
 A Filament feature that is in neither the table nor the docs may not exist in Halogen. Say so rather than invent an API or work around it.
 
@@ -233,7 +236,7 @@ List it in the resource's `record_actions` with `actions.add::<Publish>()`. An a
 
 ## 5. Tests
 
-Write feature tests in `tests/`, as the framework's tests are. `halogen::testing` adds request helpers named after the resource's pages, and `assert_halogen()` with Filament's assertion names in snake case:
+Write feature tests in `tests/`, as the framework's tests are. `halogen::testing` adds request helpers named after the resource's pages, and `assert_halogen()` with Filament's assertion names in snake case. Like the builders, they take the model's columns, the resource, the actions and the widgets as typed values, so a test that names another model's column fails to compile; a failed assertion starts with the page's status, message, component and URL:
 
 ```rust
 # // The samples compile against the demo app, The Forge. A doctest leaves `#[test]` functions out.
@@ -258,7 +261,8 @@ async fn an_author_writes_and_publishes_a_post(app: Application) -> laravel::Res
         .acting_as(&author)
         .await
         .assert_halogen()
-        .assert_table_column_exists("title")
+        .resource::<PostResource>()
+        .assert_table_column_exists(Post::title)
         .assert_can_see_table_records([draft.id]);
 
     app.halogen()

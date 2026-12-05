@@ -364,53 +364,20 @@ impl QueuedImport {
         let rows: Vec<Vec<String>> = disk.json(&self.input_path(chunk)).await?;
         let mut failures = Vec::new();
         for row in rows {
-            let written = self.write_row(&panel, resource, importer, &related, user, &row).await;
+            let row = Row {
+                headers: &self.headers,
+                mapping: &self.mapping,
+                cells: &row,
+            };
+            let written = write_row(&panel, resource, importer, &related, user, &row).await;
             if let Err(error) = written {
                 failures.push(Failure {
                     error: reason(&panel, &error),
-                    row,
+                    row: row.cells.to_vec(),
                 });
             }
         }
         disk.put(&self.failures_path(chunk), serde_json::to_vec(&failures)?)
-            .await
-    }
-
-    async fn write_row<U: PanelUser>(
-        &self,
-        panel: &Panel<U>,
-        resource: &dyn Resource<U>,
-        importer: &Importer,
-        related: &[(&str, &dyn Resource<U>)],
-        user: &U,
-        row: &[String],
-    ) -> laravel::Result<()> {
-        let mut input = Map::new();
-        for (name, index) in &self.mapping {
-            let column = importer
-                .column(name)
-                .ok_or_else(|| laravel::Error::msg(format!("the import has no `{name}` column")))?;
-            let cell = row.get(*index).map_or("", String::as_str);
-            let mut value = column.value(cell);
-            if let Some(title) = column.related
-                && !value.is_null()
-            {
-                let (_, resource) = related
-                    .iter()
-                    .find(|(key, _)| *key == column.name)
-                    .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
-                value = resource.find_key(user, title, value).await?.ok_or_else(|| {
-                    let header = self.headers.get(*index).map_or(column.name, String::as_str);
-                    InvalidInput::new().with(
-                        column.name,
-                        panel.trans("imports.row.no_match", &[("column", &header), ("value", &cell.trim())]),
-                    )
-                })?;
-            }
-            input.insert(name.clone(), value);
-        }
-        resource
-            .import_row(user, input, related, panel.database_transactions)
             .await
     }
 
@@ -496,6 +463,54 @@ impl QueuedImport {
     }
 }
 
+/// A row of an import's file: its cells, the file's headers, and which cell each of the import's
+/// columns reads, by the column's name.
+pub(crate) struct Row<'a> {
+    pub(crate) headers: &'a [String],
+    pub(crate) mapping: &'a [(String, usize)],
+    pub(crate) cells: &'a [String],
+}
+
+/// Writes `row` as `user` through `resource`'s form, as a job of the import does: each column's
+/// cell decoded as its field writes it, and a relationship column's looked up among `user`'s
+/// records of the related resource.
+pub(crate) async fn write_row<U: PanelUser>(
+    panel: &Panel<U>,
+    resource: &dyn Resource<U>,
+    importer: &Importer,
+    related: &[(&str, &dyn Resource<U>)],
+    user: &U,
+    row: &Row<'_>,
+) -> laravel::Result<()> {
+    let mut input = Map::new();
+    for (name, index) in row.mapping {
+        let column = importer
+            .column(name)
+            .ok_or_else(|| laravel::Error::msg(format!("the import has no `{name}` column")))?;
+        let cell = row.cells.get(*index).map_or("", String::as_str);
+        let mut value = column.value(cell);
+        if let Some(title) = column.related
+            && !value.is_null()
+        {
+            let (_, resource) = related
+                .iter()
+                .find(|(key, _)| *key == column.name)
+                .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
+            value = resource.find_key(user, title, value).await?.ok_or_else(|| {
+                let header = row.headers.get(*index).map_or(column.name, String::as_str);
+                InvalidInput::new().with(
+                    column.name,
+                    panel.trans("imports.row.no_match", &[("column", &header), ("value", &cell.trim())]),
+                )
+            })?;
+        }
+        input.insert(name.clone(), value);
+    }
+    resource
+        .import_row(user, input, related, panel.database_transactions)
+        .await
+}
+
 /// The name of the file of the failed rows of the import `id`.
 pub(crate) fn failures_name(id: &str) -> String {
     format!("{id}-failures.csv")
@@ -504,7 +519,7 @@ pub(crate) fn failures_name(id: &str) -> String {
 /// Why a row wasn't written, as the failures' file says it: the messages of the fields that failed
 /// validation, a client error's message, or for a server error, which may hold what the user mustn't
 /// see, that the row failed.
-fn reason<U: PanelUser>(panel: &Panel<U>, error: &laravel::Error) -> String {
+pub(crate) fn reason<U: PanelUser>(panel: &Panel<U>, error: &laravel::Error) -> String {
     if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
         let messages: Map<String, Value> = match serde_json::to_value(invalid) {
             Ok(Value::Object(messages)) => messages,
