@@ -233,6 +233,7 @@
     "forms.layouts.section.save": "Save",
     "forms.layouts.errors.one": ":count error",
     "forms.layouts.errors.other": ":count errors",
+    "forms.layouts.tabs": "Tabs",
     "forms.layouts.tab_errors.one": ":label, :count error",
     "forms.layouts.tab_errors.other": ":label, :count errors",
     "forms.wizard.steps": "Steps",

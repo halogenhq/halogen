@@ -52,7 +52,11 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
             onValueChange={(value) => value !== null && setOpen(value)}
             orientation={component.vertical ? 'vertical' : 'horizontal'}
         >
-            <TabsList className={component.vertical ? 'shrink-0' : 'max-w-full justify-start overflow-x-auto'}>
+            {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. */}
+            <TabsList
+                aria-label={t('forms.layouts.tabs')}
+                className={component.vertical ? 'shrink-0' : 'max-w-full justify-start overflow-x-auto'}
+            >
                 {tabs.map(({ tab, errors }) => (
                     <TabsTrigger
                         key={tab.key}
