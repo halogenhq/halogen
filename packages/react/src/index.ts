@@ -41,7 +41,6 @@ export {
     ComboboxChip,
     ComboboxChips,
     ComboboxChipsInput,
-    ComboboxCollection,
     ComboboxContent,
     ComboboxEmpty,
     ComboboxGroup,
