@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { resourceCacheTag } from '@/lib/cache-tags';
-import { useFormStore, type FormEndpoint, type LiveEndpoint } from '@/lib/form-store';
+import { useFormStore, type ActionsEndpoint, type FormEndpoint, type LiveEndpoint } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { recordKey, recordUrl } from '@/lib/record';
 import { failed } from '@/lib/writes';
@@ -16,6 +16,7 @@ import {
     type AnyComponent,
     type FileUrls,
     type OptionLabels,
+    type RecordActionState,
     type Resource,
     type ResourceRecord,
 } from '@/types';
@@ -27,6 +28,8 @@ type Props = {
     fileUrls?: FileUrls;
     /** The URLs that the record's entries link to, by name. */
     entryUrls?: Record<string, string>;
+    /** What each of the form's actions that run on the server is for the user, by name. */
+    formActions?: Record<string, RecordActionState>;
 };
 
 /** The name of the submit button that creates the record and returns to a blank create form. */
@@ -39,7 +42,7 @@ const ANOTHER = 'another';
  * outside the form element. A form with a wizard shows its buttons in the wizard, and its submit buttons on the last
  * step only.
  */
-export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUrls }: Props) {
+export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUrls, formActions = {} }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
@@ -50,7 +53,8 @@ export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUr
     const live: LiveEndpoint = record
         ? { url: `${base}/form-state`, action: 'update', key: recordKey(resource, record) }
         : { url: `${base}/form-state`, action: 'create' };
-    const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record, endpoint, live);
+    const actions: ActionsEndpoint = { ...live, url: `${base}/form-actions`, states: formActions };
+    const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record, endpoint, live, actions);
     useUnsavedChanges(store.isDirty);
 
     const submit = (

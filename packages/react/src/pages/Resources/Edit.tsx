@@ -28,6 +28,8 @@ type Props = {
     /** The header's actions, the built-in Delete, and what each is on the record. */
     headerActions: ActionItem[];
     actionStates: Record<string, RecordActionState>;
+    /** What each of the form's actions that run on the server is on the record. */
+    formActions: Record<string, RecordActionState>;
     /** Whether the user may open the record's View page, which its breadcrumb then links to. */
     canView: boolean;
     /** The tabs of the record's relation managers, under the form. */
@@ -43,6 +45,7 @@ export default function Edit({
     optionLabels,
     fileUrls,
     entryUrls,
+    formActions,
     relationManagers,
     headerWidgets,
     footerWidgets,
@@ -56,6 +59,7 @@ export default function Edit({
                 optionLabels={optionLabels}
                 fileUrls={fileUrls}
                 entryUrls={entryUrls}
+                formActions={formActions}
             />
             {relationManagers.length > 0 && (
                 <RelationManagers tabs={relationManagers} resource={resource} record={record} />

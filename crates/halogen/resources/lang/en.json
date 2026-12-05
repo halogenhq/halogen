@@ -212,6 +212,8 @@
 
     "forms.unsettled": "This field's conditions never settle.",
     "forms.unknown_component": "Unknown component",
+    "forms.actions.copied": "Copied to the clipboard",
+    "forms.actions.copy_failed": "The value couldn't be copied.",
     "forms.layouts.section.save": "Save",
     "forms.layouts.errors.one": ":count error",
     "forms.layouts.errors.other": ":count errors",

@@ -11,7 +11,7 @@ import { DataTable } from '@/components/data-table';
 import { FormRenderer } from '@/components/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore, type ActionsEndpoint } from '@/lib/form-store';
 import { translator, type MessageKey } from '@/lib/i18n';
 import type {
     ActionItem,
@@ -21,6 +21,7 @@ import type {
     OptionLabels,
     Operation,
     RecordAbilities,
+    RecordActionState,
     RecordActionStates,
     Resource,
     ResourceRecord,
@@ -50,8 +51,16 @@ type Case = {
     expect: Query[];
     /** What to click before the expectations, the first element the query finds, such as an action's trigger. */
     click?: Extract<Query, { role: ByRoleMatcher }>;
-    /** The page's props beside the schema, such as the entries' URLs, and the errors of a failed save. */
-    props?: { entryUrls?: Record<string, string>; optionLabels?: OptionLabels; errors?: Record<string, string> };
+    /**
+     * The page's props beside the schema, such as the entries' URLs, the errors of a failed save and what the form's
+     * actions that run on the server are for the user.
+     */
+    props?: {
+        entryUrls?: Record<string, string>;
+        optionLabels?: OptionLabels;
+        errors?: Record<string, string>;
+        formActions?: Record<string, RecordActionState>;
+    };
 } & (
     | { form: Form; operation: Operation; record: ResourceRecord }
     | { infolist: Infolist; record: ResourceRecord }
@@ -167,7 +176,19 @@ function Page({ testCase }: { testCase: Case }) {
 
 function FormPage({ testCase }: { testCase: Extract<Case, { form: Form }> }) {
     const { form, operation, record } = testCase;
-    const store = useFormStore(form.components, operation, operation === 'create' ? undefined : record);
+    const actions: ActionsEndpoint = {
+        url: '/admin/posts/form-actions',
+        action: 'create',
+        states: testCase.props?.formActions ?? {},
+    };
+    const store = useFormStore(
+        form.components,
+        operation,
+        operation === 'create' ? undefined : record,
+        undefined,
+        undefined,
+        actions,
+    );
     const errors = testCase.props?.errors;
     return (
         <FormRenderer
