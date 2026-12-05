@@ -1,5 +1,6 @@
-//! The newsroom's posts: the resource's list, form, View page, actions, Tags manager, header widget,
-//! the notifications its writes send and the old links that the Redirects plugin keeps.
+//! The newsroom's posts: the resource's list, form, View page and the related records it shows,
+//! actions, Tags manager, header widget, the notifications its writes send and the old links that
+//! the Redirects plugin keeps.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -14,11 +15,15 @@ mod form;
 mod import;
 mod infolist;
 mod notifications;
+mod query_counts;
 mod redirects;
 mod relation_managers;
 mod scoping;
+mod snapshots;
+mod spans;
 mod table;
 mod uploads;
+mod view;
 mod widgets;
 mod write_events;
 

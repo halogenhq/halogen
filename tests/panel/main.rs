@@ -8,6 +8,7 @@ mod support;
 mod auth_pages;
 mod boot_check;
 mod csp;
+mod doctor;
 mod history;
 mod i18n;
 mod login;

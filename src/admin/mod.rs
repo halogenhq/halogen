@@ -21,8 +21,8 @@ use crate::policies::AdminPolicy;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
 pub fn panel() -> Panel<User> {
+    // The panel takes the magazine's name, "The Forge", from `APP_NAME`.
     Panel::new(AdminPolicy::view_panel)
-        .brand_name("The Forge")
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")
         .brand_logo_height("2rem")
@@ -106,22 +106,22 @@ pub fn panel() -> Panel<User> {
             }
         })
         .dashboard::<dashboard::AdminDashboard>()
-        .resource(resources::PostResource::new())
-        .resource(resources::CommentResource::new())
-        .resource(resources::CategoryResource::new())
-        .resource(resources::TagResource::new())
-        .resource(resources::MeetupResource::new())
-        .resource(resources::AgendaItemResource::new())
-        .resource(resources::VenueResource::new())
-        .resource(resources::SubscriberResource::new())
-        .resource(resources::IssueResource::new())
-        .resource(resources::StaffResource::new())
+        .resource::<resources::PostResource>()
+        .resource::<resources::CommentResource>()
+        .resource::<resources::CategoryResource>()
+        .resource::<resources::TagResource>()
+        .resource::<resources::MeetupResource>()
+        .resource::<resources::AgendaItemResource>()
+        .resource::<resources::VenueResource>()
+        .resource::<resources::SubscriberResource>()
+        .resource::<resources::IssueResource>()
+        .resource::<resources::StaffResource>()
         .page::<pages::SettingsPage>()
         .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
         // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node.
         .asset_module("/build/halogen-extensions.js")
-        .plugin(plugins::Redirects)
+        .plugin::<plugins::Redirects>()
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)
@@ -130,4 +130,7 @@ pub fn panel() -> Panel<User> {
         // Licensed covers that wait for a save and the subscribers' workbooks stay on the private disk,
         // which the deploy points at a private bucket.
         .files_disk("local")
+        // The deploy sends traffic to a release once its tables, its disk and its queue pass the
+        // checks of `halogen:doctor`.
+        .readiness_route()
 }

@@ -1,5 +1,5 @@
 use halogen::action::UserMenuAction;
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 use laravel::db;
 
@@ -51,9 +51,6 @@ impl UserMenuAction<User> for ClearMyDrafts {
             1 => "Deleted 1 draft.".to_owned(),
             count => format!("Deleted {count} drafts."),
         };
-        Ok(ActionResult {
-            notification: Some(Notification::new(message).status(Status::Success)),
-            ..ActionResult::default()
-        })
+        Ok(ActionResult::success(message))
     }
 }

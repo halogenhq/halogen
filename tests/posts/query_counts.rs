@@ -1,0 +1,201 @@
+//! What the posts' pages ask the database for: a partial reload of the list, such as the bell's,
+//! the sidebar's badges' or the weekly chart's, runs only its own prop's queries, and a visit from
+//! a page that has the sidebar and the same schema sends neither again, though the list reads its
+//! filters' related records on each visit.
+
+use std::sync::{Arc, Mutex};
+
+use app::admin::resources::PostResource;
+use app::models::{Category, Post, Tag, User};
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+
+use crate::support::names;
+
+/// The SQL of the queries from now on, read as `Queries` reads it: in lowercase, with its
+/// identifiers unquoted, so that one assertion fits every engine.
+struct Log(Arc<Mutex<Vec<String>>>);
+
+impl Log {
+    fn start() -> Self {
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&log);
+        laravel::db::listen(move |query| {
+            let sql = query.sql.to_lowercase().replace(['"', '`'], "");
+            seen.lock().unwrap().push(sql);
+        });
+        Self(log)
+    }
+
+    /// The queries since the last call, each of which must read one of `tables`, and each of
+    /// `tables` once.
+    #[track_caller]
+    fn assert_read(&self, tables: &[&str]) {
+        let queries = std::mem::take(&mut *self.0.lock().unwrap());
+        assert_eq!(queries.len(), tables.len(), "{queries:#?}");
+        for table in tables {
+            assert_eq!(
+                queries.iter().filter(|sql| names(sql, table)).count(),
+                1,
+                "one query reads {table}: {queries:#?}"
+            );
+        }
+    }
+
+    /// The queries since the last call.
+    fn take(&self) -> Vec<String> {
+        std::mem::take(&mut *self.0.lock().unwrap())
+    }
+}
+
+/// An editor, their published post, and the posts list as they see it.
+async fn list(app: &Application) -> laravel::Result<(User, Post, AssertableHalogenPage)> {
+    let editor = User::factory().editor().create().await?;
+    let post = create!(Post::factory().published() { user: &editor }).await?;
+    let page = app
+        .halogen()
+        .index::<PostResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    Ok((editor, post, page))
+}
+
+#[laravel::test]
+async fn the_bell_counts_only_the_unread_notifications(app: Application) -> laravel::Result<()> {
+    let (_, _, list) = list(&app).await?;
+    let log = Log::start();
+    list.reload_only(&["unreadDatabaseNotificationsCount"])
+        .await
+        .equals("unreadDatabaseNotificationsCount", 0);
+    log.assert_read(&["notifications"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_badges_count_only_what_they_show(app: Application) -> laravel::Result<()> {
+    let (_, _, list) = list(&app).await?;
+    let log = Log::start();
+    list.reload_only(&["navigationBadges"]).await.has("navigationBadges");
+    // The Comments badge counts the comments to review, and the Calendar's this week's meetups.
+    log.assert_read(&["comments", "meetups"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_weekly_chart_counts_only_its_posts(app: Application) -> laravel::Result<()> {
+    let (_, _, list) = list(&app).await?;
+    let log = Log::start();
+    list.reload_only(&["widget:posts-per-week"])
+        .await
+        .has("widget:posts-per-week");
+    log.assert_read(&["posts"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_tags_are_labelled_with_one_query(app: Application) -> laravel::Result<()> {
+    let (editor, post, _) = list(&app).await?;
+    let mut tags = Vec::new();
+    for (name, handle) in [("Rust", "rust"), ("Laravel", "laravel"), ("React", "react")] {
+        tags.push(
+            create!(Tag {
+                name: name,
+                handle: handle
+            })
+            .await?,
+        );
+    }
+    post.tags()
+        .attach(tags.iter().map(|tag| tag.id).collect::<Vec<_>>())
+        .await?;
+    let edit = app
+        .halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+
+    let log = Log::start();
+    edit.reload_only(&["optionLabels"])
+        .await
+        .has_count("optionLabels.tags", 3);
+    // The edit page reads the linked tags through the join table; their labels, one `in (..)` query.
+    let labels: Vec<String> = log
+        .take()
+        .into_iter()
+        .filter(|sql| names(sql, "tags") && !names(sql, "post_tag"))
+        .collect();
+    assert_eq!(labels.len(), 1, "{labels:#?}");
+    assert!(labels[0].contains(" in ("), "{labels:#?}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
+    app: Application,
+) -> laravel::Result<()> {
+    let (editor, post, list) = list(&app).await?;
+    let page = list.page();
+    for prop in ["resource", "panel.navigation", "panel.userMenu"] {
+        assert!(
+            page.metadata.once_props.values().any(|state| state.prop == prop),
+            "the browser keeps {prop}"
+        );
+    }
+    let mut kept: Vec<String> = page.metadata.once_props.keys().cloned().collect();
+    let visit = |url: String, kept: &[String]| {
+        app.get(url)
+            .acting_as(&editor)
+            .header("x-inertia", "true")
+            .header("x-inertia-version", &page.version)
+            .header("x-inertia-except-once-props", kept.join(","))
+    };
+
+    // A post's pages send the list's schema, which the browser keeps, and the sidebar.
+    let edit = visit(app.halogen().edit_url::<PostResource>(post.id), &kept)
+        .await
+        .assert_halogen();
+    edit.missing("resource")
+        .has("record")
+        .missing("panel.navigation")
+        .missing("panel.userMenu");
+    kept.extend(edit.page().metadata.once_props.keys().cloned());
+    visit(app.halogen().create_url::<PostResource>(), &kept)
+        .await
+        .assert_halogen()
+        .missing("resource");
+
+    // Back on the list, the schema isn't sent again, but its filters offer the sections as they are
+    // now: one filed since, one renamed and one deleted.
+    let mut news = Category::create().name("News").slug("news").await?;
+    let opinion = Category::create().name("Opinion").slug("opinion").await?;
+    let back = || async {
+        visit(app.halogen().index_url::<PostResource>(), &kept)
+            .await
+            .assert_halogen()
+    };
+    let categories = |list: &AssertableHalogenPage| {
+        list.prop("filters")
+            .and_then(Value::as_array)
+            .and_then(|filters| filters.iter().find(|filter| filter["name"] == "category"))
+            .map(|filter| filter["options"].clone())
+    };
+    let list = back().await;
+    list.missing("resource")
+        .missing("panel.navigation")
+        .has_count("records.data", 1);
+    assert_eq!(
+        categories(&list),
+        Some(json!({ news.id.to_string(): "News", opinion.id.to_string(): "Opinion" }))
+    );
+    news.update().name("Newsroom").await?;
+    opinion.delete().await?;
+    assert_eq!(
+        categories(&back().await),
+        Some(json!({ news.id.to_string(): "Newsroom" }))
+    );
+    Ok(())
+}
