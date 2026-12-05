@@ -37,7 +37,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Halogen has typed fields, layouts and conditions; tables with search, sorting, filters, tabs and pagination; typed actions, View pages, relation managers, imports and exports; a dashboard of widgets, schema and custom pages, database notifications and auth pages; plugins, test helpers, and `halogen:doctor`, which checks your tables and defaults before a release. Your policies authorize all of it.
+Halogen has typed fields, layouts and conditions; tables with search, sorting, filters, tabs and pagination; typed actions, View pages, relation managers, imports and exports; a dashboard of widgets, schema and custom pages, database notifications and auth pages; plugins and generators; test helpers; and `halogen:doctor`, which checks your tables and the panel's defaults before a release. Your policies authorize all of it.
 
 ## Documentation
 
