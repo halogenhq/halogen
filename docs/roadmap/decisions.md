@@ -334,7 +334,7 @@ MariaDB joined the production targets later on 2026-12-04 (the v1 audit's open d
 
 The maintainer also accepted the scope as the gate the same day: about 380 lane-days by the v1 audit's estimate (section 8, decision 16), with the answers to its open decisions.
 
-On 2026-12-05 the maintainer added AI to the set (D46): the AI access, MCP server, generative UI and assistant, and dev-time MCP phases (P54–P57), about 58 lane-days more by their specs' estimates.
+On 2026-12-05 the maintainer added AI to the set (D46): the AI access, MCP server, generative UI and assistant, and dev-time MCP phases (P54–P57), about 64 lane-days more by their specs' estimates (P54 19, P55 18, P56 20, P57 7), with Halogen's own authorization server in case U37 hasn't merged and enterprise-managed authorization (D48).
 
 ### D34: Open-core boundary
 

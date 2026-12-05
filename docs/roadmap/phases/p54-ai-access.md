@@ -1,7 +1,7 @@
 # P54: AI access
 
 - **Status:** todo
-- **Effort:** about 14 d (estimate)
+- **Effort:** about 19 d (estimate), with about 2 d for building T54.5's server in Halogen if U37 hasn't merged, and about 3 d for T54.7
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 2, 4 and 5); D46, D48, D49
 
 - **Milestone:** M6
