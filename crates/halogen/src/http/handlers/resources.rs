@@ -22,7 +22,7 @@ use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, Status};
 use crate::table::{FilterValue, TAB};
 use crate::widgets::{Location, resource_props};
-use crate::{Notification, NotificationAction, Panel, RedirectPage, Resource};
+use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
 
 /// The list: the resource's schema, its filters with their related records, a page of its records
 /// with what the user may do to each, its header's actions with what each is for the user, its
@@ -571,6 +571,18 @@ fn saved_path(slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
         _ if view => format!("/{slug}/{key}"),
         _ => format!("/{slug}"),
     }
+}
+
+/// The result of a [`ReplicateAction`](crate::ReplicateAction)'s run that created `saved`, a copy
+/// of a record of `resource`: the create's toast, then the copy's edit page, or else the page of it
+/// that the user may open.
+pub async fn replicated<U: PanelUser>(resource: &dyn Resource<U>, saved: SavedRecord) -> laravel::Result<ActionResult> {
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    let result = match saved_toast(&panel, resource, &saved, "resources.notifications.created") {
+        Some(toast) => ActionResult::notify(toast),
+        None => ActionResult::none(),
+    };
+    Ok(result.redirect(saved_url(&panel, resource.slug(), &saved, RedirectPage::Edit)))
 }
 
 /// The toast of a saved record: the one that the resource's hook gives, or else `message`, which

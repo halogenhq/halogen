@@ -9,6 +9,7 @@ use crate::Notification;
 /// The flash data a page receives after a redirect, by key.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
 pub struct Flash {
     /// The toast to show, such as "Saved.".
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -16,6 +17,9 @@ pub struct Flash {
     /// The save that another save overtook, which the form merges.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conflict: Option<Conflict>,
+    /// The URL that an action's run opens in a new tab, while the page stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_url: Option<String>,
 }
 
 /// A save that another user's save overtook: nothing was written, and the form merges the record's
@@ -50,7 +54,7 @@ mod tests {
                 duration: None,
                 actions: Vec::new(),
             }),
-            conflict: None,
+            ..Flash::default()
         });
         assert_eq!(toast, json!({ "toast": { "title": "Saved.", "status": "success" } }));
     }
@@ -65,10 +69,20 @@ mod tests {
                 theirs,
                 version: json!(4),
             }),
+            ..Flash::default()
         });
         assert_eq!(
             flash,
             json!({ "conflict": { "theirs": { "title": "Theirs" }, "version": 4 } })
         );
+    }
+
+    #[test]
+    fn a_url_to_open_in_a_new_tab_is_camel_cased() {
+        let flash = round_trip(Flash {
+            open_url: Some("https://pay.example.com/invoices/1".into()),
+            ..Flash::default()
+        });
+        assert_eq!(flash, json!({ "openUrl": "https://pay.example.com/invoices/1" }));
     }
 }

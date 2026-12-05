@@ -125,6 +125,12 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .get("/{resource}/exports/streams/{token}", exports::streams::show::<U>)
                     .middleware(ValidateSignature);
                 route.get("/{resource}/exports/{file}", exports::files::show::<U>);
+                route
+                    .get(
+                        "/{resource}/action-downloads/{token}",
+                        action_runs::downloads::show::<U>,
+                    )
+                    .middleware(ValidateSignature);
                 route.post("/{resource}/import", imports::store::<U>);
                 route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U>);
                 route

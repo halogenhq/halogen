@@ -631,6 +631,10 @@ pub trait ModelResource: Send + Sync + 'static {
         ability: RecordAbility,
     ) -> impl Future<Output = laravel::Result<Access>> + Send;
 
+    /// Whether `user` may create a record under the resource's policy, which a copy of a record
+    /// asks.
+    fn check_create(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
+
     /// The URL of the list.
     fn index_url() -> laravel::Result<String>;
 

@@ -1,7 +1,7 @@
 //! The subscribers: a long list that pages by cursor and opens on the confirmed readers, the double
 //! opt-in that a new reader gets, the View page that support reads, and the list's charts.
 
-use app::admin::actions::UnsubscribeSelected;
+use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, UnsubscribeSelected};
 use app::admin::resources::SubscriberResource;
 use app::models::{Role, Subscriber, SubscriberStatus, User};
 use halogen::testing::prelude::*;
@@ -330,6 +330,48 @@ async fn unsubscribe_selected_stops_the_newsletter_of_the_readers_chosen(app: Ap
         .await
         .assert_redirect();
     assert_eq!(status(&chi).await?, SubscriberStatus::Subscribed);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let ann = reader("ann@example.com", SubscriberStatus::Subscribed).await?;
+    let bao = reader("bao@example.com", SubscriberStatus::Bounced).await?;
+    let chi = reader("chi@example.com", SubscriberStatus::Subscribed).await?;
+    let mail = mail::fake();
+    let input = || EmailSubscribersInput {
+        subject: "Your issue was delayed".into(),
+        message: "The printer broke; the issue goes out on Monday.".into(),
+    };
+
+    let emailed = app
+        .halogen()
+        .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([ann.id, bao.id], input())
+        .acting_as(&moderator)
+        .from(&app.halogen().index_url::<SubscriberResource>())
+        .follow_redirects()
+        .await;
+    emailed
+        .assert_halogen()
+        .assert_notification(Notification::new("Emailed 2 readers.").status(halogen::Status::Success));
+    mail.assert_queued_times::<Message>(1);
+    mail.assert_queued_where::<Message>(|queued| {
+        queued.has_to(&moderator.email)
+            && queued.has_bcc("ann@example.com")
+            && queued.has_bcc("bao@example.com")
+            && !queued.has_bcc("chi@example.com")
+            && queued.subject() == "Your issue was delayed"
+    });
+
+    // A writer may write to no reader, so their selection emails nobody.
+    let writer = staff(Role::Author).await?;
+    app.halogen()
+        .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([chi.id], input())
+        .acting_as(&writer)
+        .await
+        .assert_redirect();
+    mail.assert_queued_times::<Message>(1);
     Ok(())
 }
 

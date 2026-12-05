@@ -381,6 +381,8 @@
     "bulk_actions.ran_and_skipped": ":label: done for :count, skipped :skipped.",
     "bulk_actions.deleted": "Deleted :deleted.",
     "bulk_actions.deleted_and_skipped": "Deleted :deleted, skipped :skipped.",
+    "bulk_actions.skipped_because": ":count skipped: :reason.",
+    "bulk_actions.failed_because": ":count failed: :reason.",
 
     "widgets.loading": "Loading :heading",
     "widgets.failed": "This widget could not be loaded.",

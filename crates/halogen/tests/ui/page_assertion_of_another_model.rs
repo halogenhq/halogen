@@ -18,6 +18,10 @@ impl ModelResource for PostResource {
         unimplemented!()
     }
 
+    async fn check_create(_: &User) -> laravel::Result<Access> {
+        unimplemented!()
+    }
+
     fn index_url() -> laravel::Result<String> {
         unimplemented!()
     }

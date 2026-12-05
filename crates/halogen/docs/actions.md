@@ -13,28 +13,34 @@
   - [When the policy denies](#when-the-policy-denies)
   - [Rate limits](#rate-limits)
 - [Results and notifications](#results-and-notifications)
+  - [Leaving the page](#leaving-the-page)
+  - [Downloads](#downloads)
 - [Listing a resource's actions](#listing-a-resources-actions)
   - [Groups](#groups)
   - [Linking to an action](#linking-to-an-action)
 - [Resource actions](#resource-actions)
 - [URL actions](#url-actions)
 - [Bulk actions](#bulk-actions)
+  - [Skipped and failed records](#skipped-and-failed-records)
+  - [All or nothing](#all-or-nothing)
+  - [Collection actions](#collection-actions)
 - [Page actions](#page-actions)
   - [User menu actions](#user-menu-actions)
 - [Form actions](#form-actions)
   - [Where a form runs its actions](#where-a-form-runs-its-actions)
   - [Client actions](#client-actions)
 - [Built-in actions](#built-in-actions)
+  - [Copying a record](#copying-a-record)
 
 ## Introduction
 
 An action is an operation that a user runs from the panel, such as publishing a post. It is a type, not a string: `#[derive(halogen::Action)]` names it on the wire by its type's name in kebab case, `publish-selected` for `PublishSelected`, and implementing `Action<PostResource>` makes it an action of the posts resource, whose records it receives typed. Lists and tests name it by its type, as `actions.add::<Publish>()` and `call_action::<PostResource, Publish>(..)`, so an action that isn't one of the resource's fails to compile.
 
-An action is one of six kinds:
+An action is one of seven kinds:
 
 - A record action runs on one record, from its row or the header of its edit or View page.
 - A [resource action](#resource-actions) runs on no record, from the header of any of a resource's pages or from its table's toolbar.
-- A [bulk action](#bulk-actions) runs on the records selected in the list.
+- A [bulk action](#bulk-actions) runs on the records selected in the list, on each one or on all of them at once.
 - A [page action](#page-actions) runs on no record, from a schema page's header.
 - A [user menu action](#user-menu-actions) runs on no record, from the user menu.
 - A [form action](#form-actions) runs on a form's unsaved state, beside a field or among the form's components.
@@ -435,10 +441,76 @@ A bulk action's limit counts each run of it by a user, whichever records are sel
 | `ActionResult::danger("Nothing to send.")` | A danger toast, for a run that did nothing the user asked for. |
 | `ActionResult::notify(notification)` | The notification with its own status, such as a warning or an info toast that tells what the run found. |
 | `ActionResult::none()` | No toast of its own; a [schema page's](panel.md#schema-pages) `submit` then shows "Saved.". |
-
-`.redirect(url)` sends the user to another page after any of them, as `ActionResult::success("Duplicated.").redirect(PostResource::url(ResourcePage::Edit(&copy.id))?)` opens a copy's edit page (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)). Without it, the user stays on the page the action ran from.
+| `ActionResult::download(download)` | A file that the browser saves while the page stays (see [Downloads](#downloads)). |
 
 A `Notification` has a title and a `body`, and a `status`, `Success`, `Warning`, `Danger` or `Info`, the default, which gives its color and icon; `icon` and `icon_color` replace them. Its toast closes on its own after the panel's usual time or the `duration` it sets, and `persistent()` keeps it until the user dismisses it. `actions([NotificationAction::new("View post").url(url)])` adds links under the body, which open in the browser and never run on the server; a link whose URL isn't relative or `http`, `https`, `mailto` or `tel` keeps the notification from being sent. `send_to_database(&user).await` keeps the notification in a user's [database notifications](panel.md#database-notifications), as The Forge tells a contributor that an editor published their post, and its links can open an action on a record (see [Linking to an action](#linking-to-an-action)).
+
+### Leaving the page
+
+Without more, the user stays on the page the action ran from. A result goes elsewhere with one of these:
+
+| Method | Goes |
+|---|---|
+| `.redirect(url)` | To another page with an Inertia visit, as `ActionResult::success("Duplicated.").redirect(PostResource::url(ResourcePage::Edit(&copy.id))?)` opens a copy's edit page (see [Linking to a resource's pages](resources.md#linking-to-a-resources-pages)). A redirect to the list that the run came from keeps the list's search, filters and page. |
+| `.redirect_external(url)` | To another site's page with a full page load, through `inertia::location`, such as a payment provider's checkout. |
+| `.open_in_new_tab()` | Opens the redirect's URL in a new tab instead, while the page stays and shows the run's toast. |
+
+A URL that the run leaves for by a full page load or a new tab is relative, or its scheme is `http`, `https`, `mailto` or `tel`, as a notification's links are. Any other, such as a `javascript:` URL, which could run script in the panel, fails the run with a `500` and leaves the page as it was. A [form action](#form-actions) and a schema page's `submit` only visit a page, so a full page load, a new tab or a download fails their run too.
+
+### Downloads
+
+A record action whose definition says `downloads()` answers with a file, which `ActionResult::download` takes as a `laravel::http::Download`: bytes the action already has, through `Download::new`, or a file that it writes as it sends it, through `Download::stream` or `Download::try_stream`. The browser can't save a file from an Inertia visit, so the run takes two requests, as the [export](resources.md#exports-and-imports) does:
+
+1. The trigger's request authorizes the action on the record and validates the modal's input, as any run does, then answers with a signed link to the file, which works once, within five minutes, for the user who ran the action.
+2. The browser follows the link, which saves the file and leaves the page as it is, with the action's modal closed. The link reads the record again, then authorizes, [rate-limits](#rate-limits) and runs the action, and streams the file that `handle` returns. A download shows no toast.
+
+A second visit to the link, another user's, or one through another resource's URL is a `404`, and only the link's run counts against the rate limit and dispatches `ActionRan`. An action that answers with a file without `downloads()`, or that declares it but answers without one, fails its run with a `500`. Only a record action downloads, so the panel fails to boot when a bulk action declares it. The Forge's admins download what the magazine owes a freelance writer from the staff list, as a statement whose rows stream as they are read:
+
+```rust
+# use app::*;
+use halogen::{Action, ActionDefinition, ActionResult, Icon};
+use laravel::auth::Access;
+use laravel::http::Download;
+use laravel::stream::{self, StreamExt};
+
+use crate::admin::resources::StaffResource;
+use crate::models::{Post, PostPolicy, User};
+
+#[derive(Action)]
+pub struct DownloadFeeStatement;
+
+impl Action<StaffResource> for DownloadFeeStatement {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<User>) -> ActionDefinition<User> {
+        definition
+            .label("Download fee statement")
+            .icon(Icon::Download)
+            .downloads()
+    }
+
+    async fn authorize(user: &User, _member: &User) -> laravel::Result<Access> {
+        Ok(match PostPolicy::view_fee(user) {
+            true => Access::allow(),
+            false => Access::deny("Only admins see what the magazine pays."),
+        })
+    }
+
+    async fn handle(member: &mut User, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        let header = stream::iter([Ok("Title,Fee (VND)\n".to_owned())]);
+        let rows = Post::query()
+            .filter(Post::user_id.eq(member.id))
+            .filter(Post::fee.is_not_null())
+            .cursor()
+            .map(|post| post.map(|post| format!("{},{}\n", post.title, post.fee.unwrap_or_default())));
+        let statement = Download::try_stream(format!("{} fee statement.csv", member.name), header.chain(rows));
+        Ok(ActionResult::download(statement))
+    }
+}
+# fn main() {}
+```
+
+The Forge's own statement quotes each line with the `csv` crate, since a title may hold a comma.
 
 ## Listing a resource's actions
 
@@ -453,7 +525,7 @@ A resource lists its actions by where they show, each list in the order it shows
 | `edit_header_actions(actions: Actions<Self>)` | The edit page's header | View and Delete |
 | `view_header_actions(actions: Actions<Self>)` | The View page's header | Edit |
 
-Each function returns the list it is given, with `add::<A>()` for a record or bulk action, `add_resource_action::<A>()` for a [resource action](#resource-actions), `add_url` for a [URL action](#url-actions), and `add_export()` and `add_import()` for the list's [export and import](resources.md#exports-and-imports). `ActionGroup` and `BulkActionGroup` gather some in a dropdown menu (see [Groups](#groups)), and `add_with` changes a definition as it adds the action, such as a built-in action's. A list that a resource declares replaces the default whole, so the edit page keeps Delete only when `edit_header_actions` adds it.
+Each function returns the list it is given, with `add::<A>()` for a record or bulk action, `add_collection::<A>()` for a bulk [collection action](#collection-actions), `add_resource_action::<A>()` for a [resource action](#resource-actions), `add_url` for a [URL action](#url-actions), and `add_export()` and `add_import()` for the list's [export and import](resources.md#exports-and-imports). `ActionGroup` and `BulkActionGroup` gather some in a dropdown menu (see [Groups](#groups)), and `add_with` changes a definition as it adds the action, such as a built-in action's. A list that a resource declares replaces the default whole, so the edit page keeps Delete only when `edit_header_actions` adds it.
 
 An action compiles in a resource's list only when it is that resource's. The panel fails to boot when an action shows where it can't run, and names the place: a record action in the header of the list or the create page, which have no record; a resource action in a row; the export or the import anywhere but the list's header or the toolbar, or placed without the `fn export` or `fn import` that configures it, or configured and placed nowhere. Two actions of one name in one place, or a modal that can't be submitted, such as one whose fields' conditions read each other in a cycle, fail the boot too.
 
@@ -775,15 +847,15 @@ A bulk action runs on the selected records, each on its own. It is declared as a
 
 ```rust
 # use app::*;
-use halogen::{Action, ActionDefinition, BulkAction, Icon};
+use halogen::{Action, ActionDefinition, BulkAction, Icon, Skip};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
-/// Publishes the selected drafts at once. A post that is already published, or that the user may
-/// not publish, is skipped.
+/// Publishes the selected posts at once. A post that is already published, or that the user may
+/// not publish, is skipped, and so is one that its review hasn't made ready.
 #[derive(Action)]
 pub struct PublishSelected;
 
@@ -794,7 +866,7 @@ impl BulkAction<PostResource> for PublishSelected {
         definition
             .icon(Icon::Send)
             .requires_confirmation()
-            .modal_description("Readers see the selected drafts at once.")
+            .modal_description("Readers see the selected posts that are ready at once.")
             .deselect_records_after_completion()
             .rate_limit(10)
             .visible(|post| !post.published)
@@ -805,19 +877,140 @@ impl BulkAction<PostResource> for PublishSelected {
     }
 
     async fn handle(post: &mut Post, _user: &User, _input: &()) -> laravel::Result<()> {
-        post.update()
-            .stage(Stage::Ready)
-            .published(true)
-            .published_at(Timestamp::now())
-            .await
+        if post.stage != Stage::Ready {
+            return Err(Skip("not ready".into()).into());
+        }
+        post.update().published(true).published_at(Timestamp::now()).await
     }
 }
 # fn main() {}
 ```
 
-The panel authorizes each record: one that `authorize` denies, or that `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record that allows one of the table's bulk actions can be selected. Each record runs in its own transaction, when the panel wraps its writes in them, and dispatches `BulkActionRan`; an error from `handle` rolls that record back and counts it as failed. The toast sums up the run: a success when it ran on every record, a warning when it skipped or failed on some, and a danger when it ran on none.
+The panel authorizes each record: one that `authorize` denies, or that `visible` hides or `disabled` disables, is skipped rather than failing the run, and only a record that allows one of the table's bulk actions can be selected. Each record is read again, locked and authorized again, then runs in its own transaction, when the panel wraps its writes in them, and dispatches `BulkActionRan`. The toast sums up the run: a success when it ran on every record, a warning when it skipped or failed on some, and a danger when it ran on none.
 
 `deselect_records_after_completion()` clears the selection after the run; by default it stays, so that another bulk action can run on the same records. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on none. A Precognition request to a bulk action's endpoint validates its input once, whatever the selection.
+
+### Skipped and failed records
+
+An error from `handle` rolls its record back and counts it as failed. Two errors say why, and the toast's body counts the records that each reason held back:
+
+| Error | Counts the record as |
+|---|---|
+| `Err(Skip("not ready".into()).into())` | Skipped, as "3 skipped: not ready." |
+| `Err(Fail("the mail server refused it".into()).into())` | Failed, as "1 failed: the mail server refused it." |
+
+`halogen::Skip` and `halogen::Fail` hold the reason, which reads after a count. Any other error fails its record without a reason. Two titles replace the toast's count of the run:
+
+| Method | Titles the toast |
+|---|---|
+| `success_notification_title("..")` | When the run wrote every selected record. |
+| `failure_notification_title("..")` | When it skipped or failed on some. |
+
+The body still counts the reasons under either. In The Forge, "Publish selected" on four posts, of which the author may publish two and one is still a draft, says "Publish selected: done for 1, skipped 3." over "1 skipped: not ready.".
+
+### All or nothing
+
+`atomic()` runs a bulk action on every selected record or on none: the records run in one transaction, each in a savepoint of it, so that a `Skip` rolls back its own record alone, while a `Fail` or any other error rolls back the whole run and fails every record that it didn't skip. The panel's [transactions](panel.md#requests-and-writes) carry it, so a resource that runs its writes without them rolls nothing back. The Forge adds a touring speaker's dates to every selected meetup or to none, since a tour is announced whole, and a meetup whose lineup the speakers would take past eight fails it:
+
+```rust
+# use app::*;
+use halogen::{Action, ActionDefinition, BulkAction, Fail};
+use laravel::auth::Access;
+use laravel::db::Json;
+
+use crate::admin::actions::AddSpeakersInput;
+use crate::admin::resources::MeetupResource;
+use crate::models::{Meetup, MeetupPolicy, User};
+
+#[derive(Action)]
+pub struct AddSpeakersToSelected;
+
+impl BulkAction<MeetupResource> for AddSpeakersToSelected {
+    type Input = AddSpeakersInput;
+
+    fn definition(
+        definition: ActionDefinition<Meetup, AddSpeakersInput>,
+    ) -> ActionDefinition<Meetup, AddSpeakersInput> {
+        definition
+            .label("Add speakers")
+            .atomic()
+            .failure_notification_title("Not every meetup got the speakers")
+    }
+
+    async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
+        Ok(MeetupPolicy::update(user, meetup))
+    }
+
+    async fn handle(meetup: &mut Meetup, _user: &User, input: &AddSpeakersInput) -> laravel::Result<()> {
+        if meetup.speakers.0.len() + input.speakers.len() > 8 {
+            return Err(Fail(format!("{}'s lineup is full", meetup.title)).into());
+        }
+        let mut speakers = meetup.speakers.0.clone();
+        speakers.extend_from_slice(&input.speakers);
+        meetup.update().speakers(Json(speakers)).await
+    }
+}
+# fn main() {}
+```
+
+### Collection actions
+
+A bulk collection action handles the selected records together, once, such as one email to every selected reader. It implements `BulkCollectionAction<R>`, as a bulk action implements `BulkAction<R>`, and a resource lists it with `add_collection::<A>()`, in its toolbar or in a `BulkActionGroup`. Its `handle` receives every selected record that the user may run it on, and returns an `ActionResult`, whose toast and redirect stand in for the panel's count; without a toast of its own, the toast counts the records.
+
+The panel authorizes each record as it does a bulk action's, under the same selection cap, then reads the allowed records again, locked and authorized again in one transaction, and runs `handle` once. Each record dispatches `BulkActionRan` with what `handle` changed in it, and an error from `handle` rolls every record back. A collection action runs once already, so the panel fails to boot when one is `atomic()`. `halogen::testing` runs one on the records whose route keys it is given, with `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([reader.id], input)` (see [Testing](testing.md#actions)). The Forge's community team writes to the selected readers in one email, whose readers are blind copies:
+
+```rust
+# use app::*;
+use halogen::form::{TextInput, Textarea};
+use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Icon, Input};
+use laravel::auth::Access;
+use laravel::mail::{self, Message};
+use serde::{Deserialize, Serialize};
+
+use crate::admin::resources::SubscriberResource;
+use crate::models::{Subscriber, SubscriberPolicy, User};
+
+#[derive(Action)]
+pub struct EmailSelectedSubscribers;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct EmailSubscribersInput {
+    pub subject: String,
+    pub message: String,
+}
+
+impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
+    type Input = EmailSubscribersInput;
+
+    fn definition(
+        definition: ActionDefinition<Subscriber, EmailSubscribersInput>,
+    ) -> ActionDefinition<Subscriber, EmailSubscribersInput> {
+        definition
+            .label("Email the selected subscribers")
+            .icon(Icon::Mail)
+            .schema((
+                TextInput::new(EmailSubscribersInput::subject).required().max_length(150),
+                Textarea::new(EmailSubscribersInput::message).required(),
+            ))
+    }
+
+    async fn authorize(user: &User, subscriber: &Subscriber) -> laravel::Result<Access> {
+        Ok(SubscriberPolicy::update(user, subscriber))
+    }
+
+    async fn handle(
+        subscribers: &mut [Subscriber],
+        user: &User,
+        input: &EmailSubscribersInput,
+    ) -> laravel::Result<ActionResult> {
+        let readers: Vec<&str> = subscribers.iter().map(|subscriber| subscriber.email.as_str()).collect();
+        let message = Message::new().subject(input.subject.clone()).text(input.message.clone());
+        mail::to(user).bcc(readers).queue(message).await?;
+        Ok(ActionResult::success(format!("Emailed {} readers.", subscribers.len())))
+    }
+}
+# fn main() {}
+```
 
 ## Page actions
 
@@ -1020,6 +1213,7 @@ A field shows one with `hint_client_action`, and a `TextInput` with `prefix_clie
 | `EditAction` | Rows, the View page's header, relation managers | Opens the record's edit page, or a relation manager's edit modal. |
 | `ViewAction` | Rows, the edit page's header | Opens the record's View page, or with `in_modal()` shows it in a modal over the list. |
 | `DeleteAction` | Rows, the edit page's header, relation managers | Deletes the record, after the policy's `delete` allows it and the user confirms. |
+| `ReplicateAction` | Rows, the edit and View pages' headers | Creates a copy of the record through the resource's form, after the policy's `create` allows it and the user confirms (see [Copying a record](#copying-a-record)). |
 | `DeleteBulkAction` | The toolbar | Deletes each selected record that the policy's `delete` allows. |
 | The export, `add_export()` | The list's header or the toolbar | Downloads the records that the list's search, filters, tab and sort select, as the resource's `fn export` configures it. |
 | The import, `add_import()` | The list's header or the toolbar | Opens the dialog of the resource's `fn import`, which writes records from a CSV file. |
@@ -1027,4 +1221,45 @@ A field shows one with `hint_client_action`, and a `TextInput` with `prefix_clie
 | `AttachAction`, `DetachAction` | A `#[belongs_to_many]` relation manager | Links existing records to the owner, and unlinks them, leaving the records themselves. |
 | `AssociateAction`, `DissociateAction` | A relation manager with a `foreign_key` | Sets existing records' foreign key to the owner, and clears it. |
 
-The first four are in `halogen::action`, and the relation managers' in `halogen::relation_manager` (see [Relation managers](resources.md#relation-managers)). They are types like any other action, so `actions.add::<DeleteAction>()` lists one, `add_with::<ViewAction>(|definition| definition.in_modal())` changes one, and `halogen::testing` runs them as it runs yours (see [Testing](testing.md#actions)). The export and the import run at the list's own endpoints, under the checks that [Exports and imports](resources.md#exports-and-imports) describes. A delete goes back to the list page, with the search, filters and page it came from.
+The first five are in `halogen::action`, and the relation managers' in `halogen::relation_manager` (see [Relation managers](resources.md#relation-managers)). They are types like any other action, so `actions.add::<DeleteAction>()` lists one, `add_with::<ViewAction>(|definition| definition.in_modal())` changes one, and `halogen::testing` runs them as it runs yours (see [Testing](testing.md#actions)). The export and the import run at the list's own endpoints, under the checks that [Exports and imports](resources.md#exports-and-imports) describes. A delete goes back to the list page, with the search, filters and page it came from.
+
+### Copying a record
+
+`ReplicateAction` starts the copy from the record's values of the form's fields, as its edit page shows them, so a password field, whose input starts blank, and a has-many repeater's records, which stay the record's own, aren't copied. Its definition shapes the copy:
+
+| Method | Does |
+|---|---|
+| `excluded_attributes((Meetup::slides,))` | Leaves the columns' values out, so that the form's defaults fill them. |
+| `mutate_record_data_using(\|data, record\| ..)` | Changes the values through a `FormData` of the model, as `data.set(Meetup::starts_at, ..)`, reading the record it copies. |
+
+The copy is then created as the create page creates a record: the policy's `create`, the form's validation, the resource's hooks and its own transaction, and `RecordCreated` rather than `ActionRan`. An invalid copy, such as one whose unique slug the record holds, is a `422` that writes nothing, so a resource with a unique column changes it in `mutate_record_data_using`. The run then shows the create's toast and opens the copy's edit page, or else the page of it that the user may open. The Forge's organisers plan next month's meetup from this one:
+
+```rust
+# use app::*;
+use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ReplicateAction};
+use laravel::time::{Dates, Timestamp, ToSpan};
+
+use crate::admin::resources::MeetupResource;
+use crate::models::Meetup;
+
+fn record_actions(actions: Actions<MeetupResource>) -> Actions<MeetupResource> {
+    actions.group(
+        ActionGroup::new()
+            .add::<EditAction>()
+            .add_with::<ReplicateAction>(|definition| {
+                definition
+                    .label("Duplicate as next month's meetup")
+                    .excluded_attributes((Meetup::slides,))
+                    .mutate_record_data_using(|data, meetup: &Meetup| {
+                        let next_month = |at: Timestamp| at.plus(1.month());
+                        data.set(Meetup::starts_at, next_month(meetup.starts_at));
+                        data.set(Meetup::ends_at, meetup.ends_at.map(next_month));
+                    })
+            })
+            .add::<DeleteAction>(),
+    )
+}
+# fn main() {}
+```
+
+Only `ReplicateAction` makes a copy, so the panel fails to boot when another action's definition sets either method.

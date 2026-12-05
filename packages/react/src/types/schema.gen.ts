@@ -442,7 +442,11 @@ toast?: Notification | null,
 /**
  * The save that another save overtook, which the form merges.
  */
-conflict?: Conflict | null, };
+conflict?: Conflict | null,
+/**
+ * The URL that an action's run opens in a new tab, while the page stays.
+ */
+openUrl?: string | null, };
 
 /**
  * A save that another user's save overtook: nothing was written, and the form merges the record's

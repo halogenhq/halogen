@@ -930,7 +930,7 @@
         "label": "Publish selected",
         "icon": "send",
         "requiresConfirmation": true,
-        "modalDescription": "Readers see the selected drafts at once.",
+        "modalDescription": "Readers see the selected posts that are ready at once.",
         "deselectRecordsAfterCompletion": true
       },
       {

@@ -186,6 +186,10 @@ impl ModelResource for Posts {
         Ok(Access::allow())
     }
 
+    async fn check_create(_: &Editor) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
     fn index_url() -> laravel::Result<String> {
         Ok("/admin/posts".into())
     }
