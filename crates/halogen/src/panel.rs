@@ -232,15 +232,19 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Adds the host's theme, the stylesheet at `url` that `make:halogen-theme`'s entry compiles into the
-    /// public directory, such as `/build/halogen/theme.css`, after Halogen's own. Tailwind compiles it
-    /// against Halogen's tokens (`@halogenhq/react/tailwind-preset.css`), so it holds the utilities of
-    /// the host's components, and it may override any of the tokens under `:root` and `.dark`, such as
-    /// `--radius`. The [`colors`](Self::colors) and the [`font`](Self::font)s apply after it.
+    /// Replaces Halogen's stylesheet with the host's theme, the stylesheet at `url` that
+    /// `make:halogen-theme`'s entry compiles into the public directory, such as
+    /// `/build/halogen/theme.css`, as Filament's `viteTheme`. The entry imports Halogen's stylesheet
+    /// (`@halogenhq/react/app.css`), with its tokens and the sources of Halogen's components, and adds
+    /// the host's components as sources, so that Tailwind compiles the panel's utilities and the host's
+    /// in one pass and in its own order, against the same tokens. It may override any of the tokens
+    /// under `:root` and `.dark`, such as `--radius`. Halogen's fonts load from a stylesheet of their
+    /// own beside it, and the [`colors`](Self::colors) and the [`font`](Self::font)s apply after it.
     ///
     /// The page loads the file at its content hash, which joins the panel's Inertia version, as an
     /// [`asset_module`](Self::asset_module)'s does. The panel fails to boot when `url` isn't a path of
-    /// the public directory, or its file isn't there.
+    /// the public directory, or its file isn't there. Rebuild the theme whenever Halogen is updated, so
+    /// that it holds the classes of Halogen's components.
     pub fn theme(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         let theme = HostTheme::new(url.into());
         if let Some(problem) = theme.problem() {

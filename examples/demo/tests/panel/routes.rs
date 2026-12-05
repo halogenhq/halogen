@@ -43,11 +43,11 @@ async fn the_panel_shows_the_magazines_branding(app: Application) {
         .equals("panel.brandLogo", "/logo.svg")
         .equals("panel.darkModeBrandLogo", "/logo-dark.svg")
         .equals("panel.brandLogoHeight", "2rem");
-    // The accent's shades follow Halogen's stylesheet, so that they override its tokens, and carry the
-    // page's nonce.
+    // The accent's shades follow the page's stylesheet, The Forge's theme, so that they override its
+    // tokens, and carry the page's nonce.
     let html = login.text();
     let (stylesheet, favicon, colors) = (
-        html.find("/vendor/halogen/app.css").unwrap(),
+        html.find("/build/halogen/theme.css").unwrap(),
         html.find(r#"<link rel="icon" href="/favicon.ico">"#).unwrap(),
         html.find(":root{--primary:#").unwrap(),
     );
@@ -113,7 +113,9 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
     login.assert_ok().assert_header("content-encoding", "gzip");
 
     let html = app.get("/admin/login").await.text();
-    let start = html.find("/vendor/halogen/app.css?id=").expect("a versioned app.css");
+    let start = html
+        .find("/vendor/halogen/fonts.css?id=")
+        .expect("a versioned fonts.css");
     let stylesheet = &html[start..start + html[start..].find('"').expect("a closing quote")];
     app.get(stylesheet)
         .header("accept-encoding", "br")
@@ -123,7 +125,7 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
         .assert_header_contains("cache-control", "immutable")
         .assert_header("content-encoding", "br");
     // The stylesheet keeps its name, so only its hash makes it immutable.
-    app.get("/vendor/halogen/app.css")
+    app.get("/vendor/halogen/fonts.css")
         .await
         .assert_ok()
         .assert_header("cache-control", "no-cache")

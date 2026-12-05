@@ -30,9 +30,9 @@ pub(crate) struct Branding {
 }
 
 /// The host's theme ([`Panel::theme`](crate::Panel::theme)): the stylesheet that `make:halogen-theme`'s
-/// entry compiles into the application's `public` directory, which the page loads at its content
-/// hash, as `?id=`, and whose hash joins the panel's Inertia version, so that a deploy that changes it
-/// reloads the pages that browsers have open.
+/// entry compiles into the application's `public` directory, which the page loads in place of
+/// Halogen's `app.css` at its content hash, as `?id=`, and whose hash joins the panel's Inertia
+/// version, so that a deploy that changes it reloads the pages that browsers have open.
 #[derive(Debug, Clone)]
 pub(crate) struct HostTheme {
     url: Cow<'static, str>,
@@ -204,10 +204,21 @@ impl<U: PanelUser> Panel<U> {
 }
 
 impl Branding {
-    /// The tags that the first page's `<head>` adds after Halogen's stylesheet, so that the fonts, the
-    /// host's theme and the colors override its tokens, and the page's icons and theme color in the
-    /// mode it paints in, `dark` or not. They stay outside Inertia's head, whose client-side updates
-    /// would remove them.
+    /// The page's stylesheet: the host's theme, which compiles Halogen's stylesheet with the host's
+    /// utilities and so replaces it, or Halogen's own `app.css`. Loading both would put two compiles'
+    /// utilities in two `utilities` layers, where the theme's `border` would beat Halogen's
+    /// `data-checked:border-4` by coming later.
+    pub(crate) fn stylesheet(&self) -> Html {
+        let url = match &self.host_theme {
+            Some(theme) => theme.versioned_url(),
+            None => laravel::url::vendor_asset("halogen", "app.css"),
+        };
+        Html::raw(format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&url)))
+    }
+
+    /// The tags that the first page's `<head>` adds after the page's stylesheet, so that the fonts and
+    /// the colors override its tokens, and the page's icons and theme color in the mode it paints in,
+    /// `dark` or not. They stay outside Inertia's head, whose client-side updates would remove them.
     pub(crate) fn head(&self, path: &str, dark: bool) -> Html {
         let mut head = String::new();
         if let Some(favicon) = &self.favicon {
@@ -235,13 +246,6 @@ impl Branding {
         }
         for url in self.fonts.urls() {
             let _ = write!(head, r#"<link rel="stylesheet" href="{}">"#, attribute(url));
-        }
-        if let Some(theme) = &self.host_theme {
-            let _ = write!(
-                head,
-                r#"<link rel="stylesheet" href="{}">"#,
-                attribute(&theme.versioned_url())
-            );
         }
         if let Some(css) = self.css() {
             let nonce = laravel::view::csp_nonce()
@@ -398,8 +402,8 @@ impl Colors {
 /// A font family that replaces one of Halogen's, with the URL of the stylesheet of its
 /// `@font-face` rules: `Font::new("Lexend").url("/fonts/lexend.css")`. The panel's Content Security
 /// Policy loads styles and fonts from its own origin, so the host serves both, such as from a
-/// Fontsource package's CSS and `woff2` files; a font that the system has, or that the
-/// host's [`theme`](crate::Panel::theme) loads, needs no URL.
+/// Fontsource package's CSS and `woff2` files; a font that the system has, or whose `@font-face`
+/// rules the host's [`theme`](crate::Panel::theme) holds, needs no URL.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Font {
     family: Cow<'static, str>,
@@ -423,8 +427,8 @@ impl Font {
         Self { family, url: None }
     }
 
-    /// The stylesheet of the font's `@font-face` rules, which the panel adds before the host's
-    /// theme, such as `/fonts/lexend.css`.
+    /// The stylesheet of the font's `@font-face` rules, which the panel adds after its own
+    /// stylesheet, such as `/fonts/lexend.css`.
     pub fn url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         self.url = Some(url.into());
         self

@@ -15,8 +15,8 @@ const URL: &str = "/build/halogen/theme.css";
 
 const PANEL: &str = "src/admin/mod.rs";
 
-/// Create the panel's theme: the Tailwind entry that compiles your components' utilities against
-/// Halogen's tokens, which the panel loads with `Panel::theme`.
+/// Create the panel's theme: the Tailwind entry that compiles Halogen's stylesheet with your
+/// components' utilities, which the panel loads in place of its own with `Panel::theme`.
 #[command("make:halogen-theme")]
 pub async fn make_theme(#[command(flatten)] flags: Flags, console: &mut Console) -> u8 {
     let base = laravel::config().app.base_path.clone();
@@ -90,19 +90,17 @@ mod tests {
                           .resource::<resources::PostResource>()\n}\n";
 
     #[test]
-    fn the_theme_compiles_against_the_preset_and_loads_in_the_panel() {
+    fn the_theme_compiles_halogens_stylesheet_and_loads_in_the_panel() {
         let project = Scratch::new("new", SOURCE);
 
         let notes = make(&project.0, false).unwrap();
 
         let theme = project.read(ENTRY);
-        assert!(theme.contains("@import 'tailwindcss/utilities.css' layer(utilities) source(none);"));
-        assert!(theme.contains("@import '@halogenhq/react/tailwind-preset.css';"));
+        // One compile of Halogen's stylesheet and the host's sources, with no second `tailwindcss` import,
+        // whose utilities would come after Halogen's and beat its variants.
+        assert!(theme.contains("@import '@halogenhq/react/app.css';"));
         assert!(theme.contains("@source '../../js/halogen';"));
-        assert!(
-            !theme.contains("preflight"),
-            "Halogen's stylesheet has the base styles: {theme}"
-        );
+        assert!(!theme.contains("@import 'tailwindcss"), "{theme}");
         assert!(theme.contains(&format!("-i {ENTRY} -o {OUTPUT}")), "{theme}");
         assert!(project.read(PANEL).contains(
             "        .resource::<resources::PostResource>()\n        .theme(\"/build/halogen/theme.css\")\n"

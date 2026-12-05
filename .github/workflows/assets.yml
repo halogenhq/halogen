@@ -41,7 +41,8 @@ jobs:
             echo "::error::crates/halogen/dist is stale. Run 'npm --prefix packages/react run build' and commit the result."
             exit 1
           fi
-      # The demo's theme compiles against the preset and is committed, as the crate's dist is.
+      # The demo's theme compiles Halogen's stylesheet with the demo's components, so it changes with packages/react,
+      # and is committed, as the crate's dist is.
       - run: npm ci
         working-directory: examples/demo
       - run: npm run build:theme

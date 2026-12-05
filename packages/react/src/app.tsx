@@ -1,4 +1,3 @@
-import './css/app.css';
 import { CSPProvider } from '@base-ui/react/csp-provider';
 import { Tooltip } from '@base-ui/react/tooltip';
 import type { Page } from '@inertiajs/core';

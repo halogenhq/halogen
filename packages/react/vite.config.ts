@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { createRequire } from 'node:module';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -67,7 +68,6 @@ export default defineConfig({
     build: {
         outDir: '../../crates/halogen/dist',
         emptyOutDir: true,
-        cssCodeSplit: false,
         // Every font is a file of its own: the panel's `font-src 'self'` refuses a `data:` URL.
         assetsInlineLimit: 0,
         // An icon chunk needs only the icon runtime, which the sidebar has loaded, so the map of every icon lists no
@@ -77,6 +77,10 @@ export default defineConfig({
             preserveEntrySignatures: 'strict',
             input: {
                 app: '/src/app.tsx',
+                // The stylesheets are entries of their own, as a Laravel app's are, so that no script loads them: the
+                // panel links `fonts.css` and `app.css`, or the host's theme in place of `app.css` (`Panel::theme`).
+                stylesheet: '/src/css/app.css',
+                fonts: '/src/css/fonts.css',
                 ...runtime,
                 ...Object.fromEntries(
                     Object.entries(reactRuntime).map(([name, specifier]) => [name, reactPrefix + specifier]),
@@ -86,8 +90,11 @@ export default defineConfig({
                 entryFileNames: '[name].js',
                 chunkFileNames: (chunk) =>
                     isIcon(chunk) ? 'assets/icons/[name]-[hash].js' : 'assets/[name]-[hash].js',
-                assetFileNames: (asset) =>
-                    asset.names?.[0]?.endsWith('.css') ? 'app.css' : 'assets/[name]-[hash][extname]',
+                // The stylesheets keep their sources' names, which the panel loads at their `?id=` hashes.
+                assetFileNames: (asset) => {
+                    const source = asset.originalFileNames?.[0];
+                    return source?.startsWith('src/css/') ? basename(source) : 'assets/[name]-[hash][extname]';
+                },
                 codeSplitting: {
                     groups: [
                         { name: 'icon-runtime', test: lucideRuntime, priority: 1 },

@@ -3,8 +3,8 @@
  * contract of what a page passes it, the server-driven table, the form renderer with its store, the hooks, the
  * translator, the formatter of dates and numbers that the panel's columns and entries use, the schema types that
  * `halogen-schema` generates, and the panel's own UI primitives in the Precision tokens, which are stable API: a host
- * component composes them as the panel's pages do, and styles itself with utilities that its theme compiles against
- * the same tokens (`tailwind-preset.css`).
+ * component composes them as the panel's pages do, and styles itself with utilities that its theme compiles with the
+ * panel's own stylesheet (`@halogenhq/react/app.css`), against the same tokens.
  */
 
 export { DataTable, type EmbeddedTable } from '@/components/data-table';

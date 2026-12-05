@@ -6,7 +6,6 @@ use laravel::inertia::{self, Config, IntoProps, Props, RootPage, props};
 use laravel::view::Html;
 use serde_json::{Value, json};
 
-use crate::branding::HostTheme;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::http::middleware::{appearance, is_dark, panel_access};
@@ -21,23 +20,29 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         page.view("halogen::app")
             .with_html("class", Html::raw(class))
+            .with_html("stylesheet", self.0.branding.stylesheet())
             .with_html("branding", self.0.branding.head(&self.0.path, is_dark()))
             .with_html("appearance", Html::raw(appearance()))
             .with_html("asset_modules", crate::plugin::head(&self.versioned_modules()))
             .render()
     }
 
-    /// The content hashes of Halogen's script and stylesheet, of the asset modules and of the host's
-    /// theme, folded into one: a deploy that changes any of them reloads the pages that browsers have
-    /// open. It holds no origin, so that every host name of the application agrees on it.
+    /// The content hashes of Halogen's script and fonts, of the page's stylesheet, Halogen's or the
+    /// host's theme that replaces it, and of the asset modules, folded into one: a deploy that changes
+    /// any of them reloads the pages that browsers have open. It holds no origin, so that every host
+    /// name of the application agrees on it.
     fn version(&self) -> Option<String> {
-        let halogen = ["app.js", "app.css"].map(|file| {
+        let halogen = |file| {
             let url = laravel::url::vendor_asset("halogen", file);
             url.split_once("?id=").map(|(_, hash)| hash.to_owned())
-        });
+        };
+        let stylesheet = match &self.0.branding.host_theme {
+            Some(theme) => theme.version(),
+            None => halogen("app.css"),
+        };
+        let bundle = [halogen("app.js"), halogen("fonts.css"), stylesheet];
         let modules = self.0.asset_modules.iter().map(|module| module.versioned().version);
-        let theme = self.0.branding.host_theme.as_ref().map(HostTheme::version);
-        Some(version(halogen.into_iter().chain(modules).chain(theme)))
+        Some(version(bundle.into_iter().chain(modules)))
     }
 
     /// The props of every page. Each prop that reads more than the panel and the user is a closure,
