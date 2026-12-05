@@ -124,7 +124,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | todo |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | todo |
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | todo |
-| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3, M6 | R2 | todo |
+| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility | M3, M6 | R2 | done |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | todo |
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | todo |
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | todo |
