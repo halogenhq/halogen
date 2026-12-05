@@ -1,0 +1,1 @@
+import{tt as e}from"./inertValue-CbBOd3si.js";import{n as t}from"./DialogTitle-DhCdSI4s.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

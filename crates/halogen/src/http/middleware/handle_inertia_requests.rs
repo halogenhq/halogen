@@ -80,6 +80,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             without_theme_switcher: !self.0.branding.theme.has_switcher,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
+            icons: self.0.icons.clone(),
             asset_modules: self.versioned_modules().into_iter().map(|module| module.url).collect(),
             render_hooks: render_hook::visible(&self.0.render_hooks, member.is_some()),
             database_notifications: self

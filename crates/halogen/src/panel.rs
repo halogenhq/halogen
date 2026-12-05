@@ -1,5 +1,6 @@
 use std::any::TypeId;
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::sync::Arc;
 use std::time::Duration;
@@ -32,7 +33,7 @@ use crate::navigation::{MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, Registered};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
 use crate::resource::{BoxAbility, Resource};
-use crate::schema::{self, Icon, Width};
+use crate::schema::{self, Icon, IconAlias, Width};
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
 /// address to five a minute (`Login::authenticate`); a success doesn't count here.
@@ -62,6 +63,8 @@ pub struct Panel<U> {
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
     pub(crate) asset_modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<schema::RenderHookComponent>,
+    /// The icons that replace the panel's own, which [`icons`](Self::icons) sets.
+    pub(crate) icons: BTreeMap<IconAlias, Icon>,
     /// The plugins that the panel registers as it registers itself.
     pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U>>>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
@@ -143,6 +146,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             dashboard: None,
             asset_modules: Vec::new(),
             render_hooks: Vec::new(),
+            icons: BTreeMap::new(),
             plugins: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
@@ -231,6 +235,21 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             self.checks.problem(problem);
         }
         self.branding.host_theme = Some(theme);
+        self
+    }
+
+    /// Replaces the icons that the panel shows of its own, by the place they show in, with lucide's
+    /// or with icons that an [`asset_module`](Self::asset_module) registers, as Filament's
+    /// `FilamentIcon::register`:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).icons([
+    ///     (IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil")),
+    ///     (IconAlias::TablesSearchField, Icon::TextSearch),
+    /// ])
+    /// ```
+    pub fn icons(mut self, icons: impl IntoIterator<Item = (IconAlias, Icon)>) -> Self {
+        self.icons.extend(icons);
         self
     }
 
@@ -844,6 +863,7 @@ impl<U> Clone for Panel<U> {
             dashboard: self.dashboard.clone(),
             asset_modules: self.asset_modules.clone(),
             render_hooks: self.render_hooks.clone(),
+            icons: self.icons.clone(),
             plugins: self.plugins.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),

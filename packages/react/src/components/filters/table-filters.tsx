@@ -4,6 +4,7 @@ import type { FilterProps } from '@/components/filters/filter-select';
 import { QueryFilter } from '@/components/filters/query-filter';
 import { SelectFilter } from '@/components/filters/select-filter';
 import { TernaryFilter } from '@/components/filters/ternary-filter';
+import { AliasedIcon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -60,7 +61,7 @@ export function TableFilters({ filters, layout, values, labels, optionsUrl, onCh
     return (
         <Popover>
             <PopoverTrigger render={<Button variant="outline" />}>
-                <FilterIcon />
+                <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
                 {t('table.filters.label')}
                 {active > 0 && (
                     <Badge variant="secondary" className="h-5 min-w-5 px-1">

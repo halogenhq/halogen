@@ -1,7 +1,7 @@
 import { EyeIcon, LinkIcon, PencilIcon, PlusIcon, Trash2Icon, UnlinkIcon, type LucideIcon } from 'lucide-react';
-import { Icon } from '@/components/icon';
+import { AliasedIcon, Icon } from '@/components/icon';
 import type { MessageKey, Translator } from '@/lib/i18n';
-import type { Action, BuiltinActionName } from '@/types';
+import type { Action, BuiltinActionName, IconAlias } from '@/types';
 
 /** The built-in actions' labels, in the panel's words, on a record and on the selected records. */
 const LABELS: Record<BuiltinActionName, MessageKey> = {
@@ -16,16 +16,19 @@ const LABELS: Record<BuiltinActionName, MessageKey> = {
 };
 const BULK_LABELS: Partial<Record<BuiltinActionName, MessageKey>> = { delete: 'table.selection.delete' };
 
-/** The built-in actions' icons, which the renderer always shows, so they aren't loaded as icon chunks. */
-const ICONS: Record<BuiltinActionName, LucideIcon> = {
-    edit: PencilIcon,
-    view: EyeIcon,
-    delete: Trash2Icon,
-    create: PlusIcon,
-    attach: LinkIcon,
-    detach: UnlinkIcon,
-    associate: LinkIcon,
-    dissociate: UnlinkIcon,
+/**
+ * The built-in actions' icons, which the renderer always shows, so they aren't loaded as icon chunks, with the place
+ * whose icon `Panel::icons` replaces.
+ */
+const ICONS: Record<BuiltinActionName, [IconAlias, LucideIcon]> = {
+    edit: ['editAction', PencilIcon],
+    view: ['viewAction', EyeIcon],
+    delete: ['deleteAction', Trash2Icon],
+    create: ['createAction', PlusIcon],
+    attach: ['attachAction', LinkIcon],
+    detach: ['detachAction', UnlinkIcon],
+    associate: ['associateAction', LinkIcon],
+    dissociate: ['dissociateAction', UnlinkIcon],
 };
 
 /** The name of a built-in action, such as `delete`, or `undefined` for one of the host's. */
@@ -44,8 +47,8 @@ export function actionLabel(action: Action, t: Translator, bulk = false) {
 export function ActionIcon({ action, className }: { action: Action; className?: string }) {
     const builtin = builtinName(action);
     if (builtin) {
-        const BuiltinIcon = ICONS[builtin];
-        return <BuiltinIcon className={className} />;
+        const [alias, fallback] = ICONS[builtin];
+        return <AliasedIcon alias={alias} fallback={fallback} className={className} />;
     }
     return action.icon ? <Icon name={action.icon} className={className} /> : null;
 }
