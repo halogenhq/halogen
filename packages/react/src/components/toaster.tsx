@@ -37,7 +37,11 @@ const statuses: Record<Status, { icon: typeof InfoIcon; color: string }> = {
 export function Toaster() {
     const t = toastTranslator();
     return (
-        <ToastRegion toaster={toaster} aria-label={t('notifications.heading')} pendingAnnouncement={t('controls.pending')}>
+        <ToastRegion
+            toaster={toaster}
+            aria-label={t('notifications.heading')}
+            pendingAnnouncement={t('controls.pending')}
+        >
             {(item) => {
                 const { status, icon, iconColor, actions } = item.data as ToastData;
                 const StatusIcon = statuses[status].icon;
