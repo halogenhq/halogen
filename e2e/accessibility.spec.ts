@@ -1,10 +1,12 @@
-// The accessibility baseline (WCAG 2.2 AA): axe finds no serious or critical violation, in light and dark mode, on
-// the login page; the posts' list, create, edit and View pages; the Comments queue; the Venue and Subscriber View
-// pages; the Settings page; the Calendar; and each step of the Issue wizard. Then the skip link; the focus and the
-// announcement after a visit; the focus on the first invalid field after a failed save; `aria-sort`; the focus
-// returning to a dialog's trigger; and the focus after a delete. Every control is a target of at least 24 px, and of
-// 44 px on a phone's coarse pointer (WCAG 2.5.8, DS-10), and under reduced motion popups neither slide nor zoom and
-// nothing moves on the dashboard. It creates three categories named for the run, and deletes them.
+// The accessibility baseline (WCAG 2.2 AA): axe, whose WCAG 2.2 AA rules include its target-size check, finds no
+// serious or critical violation, in light and dark mode, on the login page; the posts' list, create, edit and View
+// pages; the Comments queue; the Venue and Subscriber View pages; the Settings page; the Calendar; and each step of the
+// Issue wizard. Then the skip link; the focus and the announcement after a visit; the focus on the first invalid field
+// after a failed save; `aria-sort`; the focus returning to a dialog's trigger; and the focus after a delete. axe has no
+// rule for non-text contrast (WCAG 1.4.11), so the scenarios measure it: in both modes every field's, select's, box's
+// and switch's boundary, and the ring of every stop that Tab reaches, stand out at 3:1. Every control is a target of
+// at least 24 px, and of 44 px on a phone's coarse pointer (WCAG 2.5.8, DS-10), and under reduced motion popups neither
+// slide nor zoom and nothing moves on the dashboard. It creates three categories named for the run, and deletes them.
 import type { Page } from '@playwright/test';
 
 import { audit, expect, logIn, test } from './support';
@@ -227,6 +229,146 @@ function smallTargets(page: Page, min: number) {
 }
 
 /**
+ * The controls whose look identifies them, apart from a text label: fields, selects, checkboxes, radios and switches.
+ * A disabled control is exempt from WCAG 1.4.11.
+ */
+const BOUNDED = [
+    'input:not([type="hidden"])',
+    'select',
+    'textarea',
+    '[role="checkbox"]',
+    '[role="radio"]',
+    '[role="switch"]',
+    '[role="combobox"]',
+]
+    .map((selector) => `${selector}:not(:disabled, [aria-disabled="true"], [data-disabled])`)
+    .join(', ');
+
+/**
+ * What falls under 3:1 against the colors around it (WCAG 1.4.11), each named with its ratio: with `focus`, the ring
+ * of the element that has the focus, against what is behind it; otherwise every visible control's boundary, its border
+ * or, where that is transparent, its fill (a switch's track, a checked box), against what is behind it. An input in an
+ * input group or among a combobox's chips is bounded by the group. Colors are read through a canvas, which turns any
+ * CSS color into sRGB.
+ */
+function faintIndicators(page: Page, focus = false) {
+    return page.evaluate(
+        async ([selector, focus]) => {
+            // The transitions that the focus starts begin with the next frame.
+            for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+            await Promise.all(
+                document
+                    .getAnimations()
+                    .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+                    .map((animation) => animation.finished.catch(() => {})),
+            );
+            const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+            const rgba = (color: string) => {
+                context.clearRect(0, 0, 1, 1);
+                context.fillStyle = color;
+                context.fillRect(0, 0, 1, 1);
+                const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+                return [r, g, b, a / 255];
+            };
+            const over = ([r, g, b, a]: number[], [R, G, B]: number[]) => [
+                r * a + R * (1 - a),
+                g * a + G * (1 - a),
+                b * a + B * (1 - a),
+                1,
+            ];
+            /** The opaque color behind `element`: its ancestors' backgrounds, laid over one another. */
+            const behind = (element: Element) => {
+                const layers: number[][] = [];
+                for (let node = element.parentElement; node; node = node.parentElement) {
+                    const layer = rgba(getComputedStyle(node).backgroundColor);
+                    if (layer[3] > 0) layers.push(layer);
+                    if (layer[3] >= 1) break;
+                }
+                return layers.reduceRight((below, layer) => over(layer, below), [255, 255, 255, 1]);
+            };
+            const luminance = (color: number[]) => {
+                const [r, g, b] = color.map((channel) => {
+                    const value = channel / 255;
+                    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            const ratio = (a: number[], b: number[]) => {
+                const [x, y] = [luminance(a), luminance(b)];
+                return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+            };
+            const name = (element: Element) => {
+                const label = element.getAttribute('aria-label') || element.textContent?.trim() || element.id;
+                return `${element.getAttribute('role') ?? element.tagName.toLowerCase()} "${label.slice(0, 40)}"`;
+            };
+
+            if (focus) {
+                const element = document.activeElement;
+                if (!element || element === document.body) return [];
+                // The last stop in a date field is its picker's button, which the browser rings itself.
+                if (
+                    element.matches(
+                        'input:is([type="date"], [type="datetime-local"], [type="time"]):not(:focus-visible)',
+                    )
+                )
+                    return [];
+                /** An outline, or else a shadow with a spread and no blur, as a field's ring is. */
+                const ringOf = (node: Element) => {
+                    const style = getComputedStyle(node);
+                    if (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0)
+                        return style.outlineColor;
+                    return style.boxShadow
+                        .split(/,(?![^(]*\))/)
+                        .map((layer) => /^(.+\))\s+\S+\s+\S+\s+0px\s+([\d.]+)px$/.exec(layer.trim()))
+                        .find((layer) => layer && Number(layer[2]) > 0 && rgba(layer[1])[3] > 0)?.[1];
+                };
+                // An input group, a combobox's chips or an editor's frame rings the field inside it.
+                let ringed: Element | null = element;
+                let ring: string | undefined;
+                for (let depth = 0; ringed && depth < 4 && !ring; depth++) {
+                    ring = ringOf(ringed);
+                    if (!ring) ringed = ringed.parentElement;
+                }
+                if (!ring || !ringed) return [`${name(element)} shows no focus`];
+                const back = behind(ringed);
+                const value = ratio(over(rgba(ring), back), back);
+                return value >= 2.995 ? [] : [`${name(element)}'s focus ring ${value.toFixed(2)}:1`];
+            }
+
+            return [...document.querySelectorAll<HTMLElement>(selector)]
+                .filter((element) => !element.closest('[aria-hidden="true"], [inert]') && element.checkVisibility())
+                .flatMap((element) => {
+                    // A visually hidden input stands in for the control that Base UI draws beside it.
+                    const own = element.getBoundingClientRect();
+                    if (own.width <= 1 || own.height <= 1) return [];
+                    const box = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]') ?? element;
+                    const style = getComputedStyle(box);
+                    const back = behind(box);
+                    const border = rgba(style.borderTopColor);
+                    const edge =
+                        Number.parseFloat(style.borderTopWidth) > 0 && border[3] > 0
+                            ? border
+                            : rgba(style.backgroundColor);
+                    const value = ratio(over(edge, back), back);
+                    return value >= 2.995 ? [] : [`${name(element)}'s boundary ${value.toFixed(2)}:1`];
+                });
+        },
+        [BOUNDED, focus] as const,
+    );
+}
+
+/** Tabs through up to `stops` stops of the view, and returns every focus ring under 3:1 on the way. */
+async function faintFocusRings(page: Page, stops = 40) {
+    const faint = new Set<string>();
+    await page.locator('body').focus();
+    for (let stop = 0; stop < stops; stop++) {
+        await page.keyboard.press('Tab');
+        for (const finding of await faintIndicators(page, true)) faint.add(finding);
+    }
+    return [...faint];
+}
+
+/**
  * Walks the views that hold every kind of control: the dashboard, the posts' list with its pagination, a row's
  * actions menu and the Publish dialog, the post form with its toggle, radios and toggle buttons, the Staff form's tabs and
  * its Role select's options, and the Settings page. `check` measures each view.
@@ -261,6 +403,22 @@ async function walkControls(page: Page, check: (view: string) => Promise<void>) 
     await page.keyboard.press('Escape');
     await page.goto('/admin/settings');
     await check('the Settings page');
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`in ${colorScheme} mode`, () => {
+        test.use({ colorScheme });
+
+        test('boundaries and focus rings stand out at 3:1', async ({ page }) => {
+            await logIn(page);
+            await walkControls(page, async (view) => {
+                expect.soft(await faintIndicators(page), `every boundary on ${view} is 3:1`).toEqual([]);
+                // Tabbing on would close a popup, whose items show focus as a fill rather than a ring.
+                if (/menu|options/.test(view)) return;
+                expect.soft(await faintFocusRings(page), `every focus ring on ${view} is 3:1`).toEqual([]);
+            });
+        });
+    });
 }
 
 test('no control is under 24 px', async ({ page }) => {
