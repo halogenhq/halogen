@@ -57,7 +57,15 @@ test("the host's page, field, column, entry, icon and theme", async ({ page, run
     await expect(calendar.getByText('Meetup', { exact: true }).first(), `and the meetups of ${month}`).toBeVisible();
     await expect(page.locator('[data-halogen-page-header]'), 'the page header').toContainText('Calendar');
 
-    // The demo's theme compiles the utilities of its components, which Halogen's stylesheet doesn't have.
+    // The demo's theme compiles Halogen's stylesheet with the utilities of its components, which Halogen's own doesn't
+    // have, and replaces it, so that every utility comes from one compile, in Tailwind's order.
+    const stylesheets = await page.evaluate(() =>
+        [...document.styleSheets].flatMap((sheet) => (sheet.href ? [new URL(sheet.href).pathname] : [])),
+    );
+    expect(stylesheets, "Halogen's fonts and the theme in place of Halogen's stylesheet").toEqual([
+        '/vendor/halogen/fonts.css',
+        '/build/halogen/theme.css',
+    ]);
     await expect(calendar, "the theme's utility lays the grid out").toHaveCSS('table-layout', 'fixed');
     await expect(calendar.locator('td').first(), "and its days' cells").toHaveCSS('vertical-align', 'top');
     const sheets = await page.evaluate(() => {
