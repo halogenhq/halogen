@@ -1,3 +1,5 @@
+use std::cmp::Ordering;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -43,6 +45,60 @@ pub enum Expr {
         /// The name of the field whose value it reads.
         field: String,
     },
+    /// The value is greater than `than`. Numbers compare with numbers, and a string that writes one
+    /// in plain decimal is one, as for [`Eq`](Self::Eq). Dates and times compare with dates and
+    /// times: text as `YYYY-MM-DD`, or as `YYYY-MM-DDTHH:MM` with `:SS` and a fraction of a second
+    /// of 1 to 9 digits optionally, and then `Z` optionally. They compare by their digits, a date
+    /// alone as its midnight, since the field's column type keeps instants and wall times apart. Any
+    /// other value, such as `null` or a number and a date, compares with nothing, so it fails.
+    Gt {
+        /// The name of the field whose value it reads.
+        field: String,
+        /// What it compares with.
+        than: Operand,
+    },
+    /// The value is greater than or equal to `than`, as [`Gt`](Self::Gt) compares them.
+    Gte {
+        /// The name of the field whose value it reads.
+        field: String,
+        /// What it compares with.
+        than: Operand,
+    },
+    /// The value is less than `than`, as [`Gt`](Self::Gt) compares them.
+    Lt {
+        /// The name of the field whose value it reads.
+        field: String,
+        /// What it compares with.
+        than: Operand,
+    },
+    /// The value is less than or equal to `than`, as [`Gt`](Self::Gt) compares them.
+    Lte {
+        /// The name of the field whose value it reads.
+        field: String,
+        /// What it compares with.
+        than: Operand,
+    },
+    /// The value is text that holds `value`, case-sensitively. Any other value fails.
+    Contains {
+        /// The name of the field whose value it reads.
+        field: String,
+        /// The text it looks for.
+        value: String,
+    },
+    /// The value is text that starts with `value`, case-sensitively. Any other value fails.
+    StartsWith {
+        /// The name of the field whose value it reads.
+        field: String,
+        /// The text it starts with.
+        value: String,
+    },
+    /// The value is a list of more than `count` items. Any other value, such as `null`, fails.
+    CountGt {
+        /// The name of the field whose value it reads.
+        field: String,
+        /// The number of items that the list must exceed.
+        count: u32,
+    },
     /// Every condition holds. With none, it holds.
     And {
         /// The conditions.
@@ -60,10 +116,26 @@ pub enum Expr {
     },
 }
 
+/// What an [`Expr`] compares a field's value with: a value, `{ "value": 3 }`, or the value of another
+/// field, `{ "field": "capacity" }`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum Operand {
+    /// A value.
+    Value(Value),
+    /// The value of the field of this name.
+    Field(String),
+}
+
 impl Expr {
     /// Whether the condition holds over `values`, the form's values by field name.
     pub fn evaluate(&self, values: &Map<String, Value>) -> bool {
         let read = |field: &str| values.get(field).unwrap_or(&Value::Null);
+        let compare = |field: &str, than: &Operand| match than {
+            Operand::Value(value) => compare(read(field), value),
+            Operand::Field(other) => compare(read(field), read(other)),
+        };
         match self {
             Self::IsTrue { field } => read(field) == &Value::Bool(true),
             Self::Eq { field, value } => equals(read(field), value),
@@ -78,6 +150,17 @@ impl Expr {
                     .any(|item| values.iter().any(|candidate| equals(item, candidate)))
             }
             Self::Filled { field } => is_filled(read(field)),
+            Self::Gt { field, than } => compare(field, than).is_some_and(Ordering::is_gt),
+            Self::Gte { field, than } => compare(field, than).is_some_and(Ordering::is_ge),
+            Self::Lt { field, than } => compare(field, than).is_some_and(Ordering::is_lt),
+            Self::Lte { field, than } => compare(field, than).is_some_and(Ordering::is_le),
+            Self::Contains { field, value } => read(field).as_str().is_some_and(|text| text.contains(value.as_str())),
+            Self::StartsWith { field, value } => read(field)
+                .as_str()
+                .is_some_and(|text| text.starts_with(value.as_str())),
+            Self::CountGt { field, count } => read(field)
+                .as_array()
+                .is_some_and(|items| items.len() > *count as usize),
             Self::And { exprs } => exprs.iter().all(|expr| expr.evaluate(values)),
             Self::Or { exprs } => exprs.iter().any(|expr| expr.evaluate(values)),
             Self::Not { expr } => !expr.evaluate(values),
@@ -97,6 +180,56 @@ fn equals(a: &Value, b: &Value) -> bool {
         }
         (a, b) => a == b,
     }
+}
+
+/// How `a` compares with `b`: as numbers when both are, as dates and times when both are, and
+/// otherwise not at all.
+fn compare(a: &Value, b: &Value) -> Option<Ordering> {
+    if let (Some(a), Some(b)) = (number(a), number(b)) {
+        return a.partial_cmp(&b);
+    }
+    Some(date_time(a)?.cmp(&date_time(b)?))
+}
+
+/// A number, or text that writes one in plain decimal.
+fn number(value: &Value) -> Option<f64> {
+    match value {
+        Value::Number(number) => number.as_f64(),
+        Value::String(text) if is_decimal(text) => text.parse().ok(),
+        _ => None,
+    }
+}
+
+/// Text as `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM`, then `:SS` and then `.` and 1 to 9 digits
+/// optionally, then `Z` optionally, written as `YYYY-MM-DDTHH:MM:SS.fffffffff`, which orders as the
+/// dates and times do. A date alone is its midnight.
+fn date_time(value: &Value) -> Option<String> {
+    let text = value.as_str()?;
+    let shape = |part: &str| -> String {
+        part.chars()
+            .map(|char| if char.is_ascii_digit() { '0' } else { char })
+            .collect()
+    };
+    let (date, time) = match text.split_once('T') {
+        Some((date, time)) => (date, time.strip_suffix('Z').unwrap_or(time)),
+        None => (text, "00:00"),
+    };
+    let (clock, fraction) = match time.split_once('.') {
+        Some((clock, fraction))
+            if shape(clock) == "00:00:00"
+                && (1..=9).contains(&fraction.len())
+                && shape(fraction) == "0".repeat(fraction.len()) =>
+        {
+            (clock.to_owned(), fraction)
+        }
+        Some(_) => return None,
+        None => match shape(time).as_str() {
+            "00:00" => (format!("{time}:00"), ""),
+            "00:00:00" => (time.to_owned(), ""),
+            _ => return None,
+        },
+    };
+    (shape(date) == "0000-00-00").then(|| format!("{date}T{clock}.{fraction:0<9}"))
 }
 
 /// Whether `text` writes a number in plain decimal: `-?[0-9]+(\.[0-9]+)?`.
@@ -175,5 +308,44 @@ mod tests {
             assert!(!is_decimal(text), "{text}");
         }
         assert!(equals(&json!(-0.0), &json!("0")));
+    }
+
+    #[test]
+    fn dates_and_times_have_one_text() {
+        let text = |value: &str| date_time(&json!(value));
+        assert_eq!(text("2026-12-02").as_deref(), Some("2026-12-02T00:00:00.000000000"));
+        assert_eq!(
+            text("2026-12-02T09:30").as_deref(),
+            Some("2026-12-02T09:30:00.000000000")
+        );
+        assert_eq!(
+            text("2026-12-02T09:30:15Z").as_deref(),
+            Some("2026-12-02T09:30:15.000000000")
+        );
+        assert_eq!(
+            text("2026-12-02T09:30:15.5Z").as_deref(),
+            Some("2026-12-02T09:30:15.500000000")
+        );
+        assert_eq!(
+            text("2026-12-02T09:30:15.123456789").as_deref(),
+            Some("2026-12-02T09:30:15.123456789")
+        );
+        for value in [
+            "",
+            "2026-12-2",
+            "2026-12-02Z",
+            "2026-12-02T",
+            "2026-12-02T9:30",
+            "2026-12-02T09:30.5",
+            "2026-12-02T09:30:15.",
+            "2026-12-02T09:30:15.1234567890",
+            "2026-12-02T09:30:15+07:00",
+            "2026-12-02T09:30ZZ",
+            "2026-12-02 09:30",
+            "١٢٣٤-12-02",
+        ] {
+            assert_eq!(text(value), None, "{value}");
+        }
+        assert_eq!(date_time(&json!(20261202)), None);
     }
 }

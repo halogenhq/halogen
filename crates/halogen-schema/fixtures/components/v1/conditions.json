@@ -1,0 +1,161 @@
+{
+    "description": "Conditions that compare numbers, dates and fields, read text and count a list's items.",
+    "cases": [
+        {
+            "name": "fields shown by comparisons with values and other fields, by their text and by how many items a list holds",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "required": false,
+                        "name": "title",
+                        "label": "Title"
+                    },
+                    {
+                        "component": "TextInput",
+                        "inputMode": "numeric",
+                        "name": "reading_time",
+                        "label": "Reading time",
+                        "required": false,
+                        "type": "number",
+                        "nullable": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "inputMode": "decimal",
+                        "name": "fee",
+                        "label": "Fee",
+                        "required": false,
+                        "type": "number",
+                        "nullable": true
+                    },
+                    {
+                        "component": "TagsInput",
+                        "default": [],
+                        "name": "tags",
+                        "label": "Tags",
+                        "required": false
+                    },
+                    {
+                        "component": "DateTimePicker",
+                        "required": false,
+                        "name": "published_at",
+                        "label": "Published at"
+                    },
+                    {
+                        "component": "Callout",
+                        "visibleWhen": {
+                            "op": "gte",
+                            "field": "reading_time",
+                            "than": {
+                                "value": 20
+                            }
+                        },
+                        "heading": "A long read"
+                    },
+                    {
+                        "component": "Callout",
+                        "visibleWhen": {
+                            "op": "lt",
+                            "field": "fee",
+                            "than": {
+                                "field": "reading_time"
+                            }
+                        },
+                        "heading": "Free to read"
+                    },
+                    {
+                        "component": "TextInput",
+                        "nullable": true,
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false,
+                        "visibleWhen": {
+                            "op": "and",
+                            "exprs": [
+                                {
+                                    "op": "contains",
+                                    "field": "title",
+                                    "value": "Rust"
+                                },
+                                {
+                                    "op": "countGt",
+                                    "field": "tags",
+                                    "count": 1
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "component": "TextInput",
+                        "visibleWhen": {
+                            "op": "gt",
+                            "field": "published_at",
+                            "than": {
+                                "value": "2026-01-01T00:00:00Z"
+                            }
+                        },
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": false
+                    },
+                    {
+                        "component": "Textarea",
+                        "nullable": true,
+                        "name": "excerpt",
+                        "label": "Excerpt",
+                        "required": false,
+                        "visibleWhen": {
+                            "op": "or",
+                            "exprs": [
+                                {
+                                    "op": "startsWith",
+                                    "field": "title",
+                                    "value": "Learning"
+                                },
+                                {
+                                    "op": "not",
+                                    "expr": {
+                                        "op": "filled",
+                                        "field": "content"
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "title": "Learning Rust",
+                "reading_time": 25,
+                "fee": 0,
+                "tags": [
+                    "rust",
+                    "tutorial"
+                ],
+                "published_at": "2026-11-02T09:30:00Z"
+            },
+            "expect": [
+                {
+                    "text": "A long read"
+                },
+                {
+                    "text": "Free to read"
+                },
+                {
+                    "label": "Keywords"
+                },
+                {
+                    "label": "Slug"
+                },
+                {
+                    "label": "Excerpt"
+                }
+            ]
+        }
+    ]
+}

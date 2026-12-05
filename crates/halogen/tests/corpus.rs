@@ -730,6 +730,45 @@ fn live_fields() -> Vec<Value> {
     )]
 }
 
+fn conditions() -> Vec<Value> {
+    vec![form(
+        "fields shown by comparisons with values and other fields, by their text and by how many items a list holds",
+        Operation::Edit,
+        Form::<Post>::new().components((
+            TextInput::new(Post::title),
+            TextInput::new(Post::reading_time),
+            TextInput::new(Post::fee),
+            TagsInput::new(Post::tags),
+            DateTimePicker::new(Post::published_at),
+            Callout::new("A long read").visible_when(field(Post::reading_time).gte(20)),
+            Callout::new("Free to read").visible_when(field(Post::fee).lt(field(Post::reading_time))),
+            TextInput::new(Post::keywords)
+                .visible_when(field(Post::title).contains("Rust").and(field(Post::tags).count_gt(1))),
+            TextInput::new(Post::slug)
+                .visible_when(field(Post::published_at).gt("2026-01-01T00:00:00Z".parse::<Timestamp>().unwrap())),
+            Textarea::new(Post::excerpt).visible_when(
+                field(Post::title)
+                    .starts_with("Learning")
+                    .or(field(Post::content).blank()),
+            ),
+        )),
+        json!({
+            "title": "Learning Rust",
+            "reading_time": 25,
+            "fee": 0,
+            "tags": ["rust", "tutorial"],
+            "published_at": "2026-11-02T09:30:00Z",
+        }),
+        vec![
+            text("A long read"),
+            text("Free to read"),
+            label("Keywords"),
+            label("Slug"),
+            label("Excerpt"),
+        ],
+    )]
+}
+
 fn checkbox() -> Vec<Value> {
     vec![form(
         "a checked checkbox, and one that must be accepted",
@@ -1876,6 +1915,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "live-fields",
             "Live fields, which send the form's state to their `after_state_updated`.",
             live_fields(),
+        ),
+        (
+            "conditions",
+            "Conditions that compare numbers, dates and fields, read text and count a list's items.",
+            conditions(),
         ),
         ("checkbox-list", "CheckboxList.", checkbox_list()),
         ("radio", "Radio.", radio()),

@@ -1,4 +1,4 @@
-import type { Expr, FieldBase } from '@/types';
+import type { Expr, FieldBase, Operand } from '@/types';
 
 /**
  * A form's live values by field name, as the form would submit them. A field that submits nothing reads as
@@ -29,6 +29,26 @@ export function evaluate(expr: Expr, values: FormValues): boolean {
         }
         case 'filled':
             return filled(read(values, expr.field));
+        case 'gt':
+            return compare(read(values, expr.field), operand(values, expr.than)) > 0;
+        case 'gte':
+            return compare(read(values, expr.field), operand(values, expr.than)) >= 0;
+        case 'lt':
+            return compare(read(values, expr.field), operand(values, expr.than)) < 0;
+        case 'lte':
+            return compare(read(values, expr.field), operand(values, expr.than)) <= 0;
+        case 'contains': {
+            const value = read(values, expr.field);
+            return typeof value === 'string' && value.includes(expr.value);
+        }
+        case 'startsWith': {
+            const value = read(values, expr.field);
+            return typeof value === 'string' && value.startsWith(expr.value);
+        }
+        case 'countGt': {
+            const value = read(values, expr.field);
+            return Array.isArray(value) && value.length > expr.count;
+        }
         case 'and':
             return expr.exprs.every((operand) => evaluate(operand, values));
         case 'or':
@@ -92,8 +112,42 @@ function read(values: FormValues, field: string) {
     return Object.hasOwn(values, field) ? (values[field] ?? null) : null;
 }
 
+/** What `than` reads: its value, or another field's. */
+function operand(values: FormValues, than: Operand) {
+    return 'field' in than ? read(values, than.field) : than.value;
+}
+
+/**
+ * How `a` compares with `b`, as a negative number, zero or a positive one: as numbers when both are, as dates and times
+ * when both are, and otherwise `NaN`, for which no comparison holds.
+ */
+function compare(a: unknown, b: unknown): number {
+    const [x, y] = [number(a), number(b)];
+    if (x !== null && y !== null) return x < y ? -1 : x > y ? 1 : 0;
+    const [s, t] = [dateTime(a), dateTime(b)];
+    if (s === null || t === null) return NaN;
+    return s < t ? -1 : s > t ? 1 : 0;
+}
+
 /** A string that writes a number in plain decimal, which equals that number. */
 const DECIMAL = /^-?[0-9]+(\.[0-9]+)?$/;
+
+/** A number, or a string that writes one in plain decimal. */
+function number(value: unknown): number | null {
+    if (typeof value === 'number') return value;
+    return typeof value === 'string' && DECIMAL.test(value) ? Number(value) : null;
+}
+
+/** A date, or a date and a time with seconds and their fraction optionally, then `Z` optionally. */
+const DATE_TIME = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?Z?)?$/;
+
+/** A date or a date and time as `YYYY-MM-DDTHH:MM:SS.fffffffff`, which orders as they do. A date alone is its midnight. */
+function dateTime(value: unknown): string | null {
+    const match = typeof value === 'string' ? DATE_TIME.exec(value) : null;
+    if (!match) return null;
+    const [, date, clock = '00:00', seconds = '00', fraction = ''] = match;
+    return `${date}T${clock}:${seconds}.${fraction.padEnd(9, '0')}`;
+}
 
 function equals(a: unknown, b: unknown): boolean {
     if (typeof a === 'number' && typeof b === 'string') return DECIMAL.test(b) && Number(b) === a;

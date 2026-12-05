@@ -55,11 +55,12 @@ pub trait FormValue: Send + 'static {
 
 /// A column type that holds a list: a JSON column such as `Json<Vec<String>>`, or a `Vec`, or an
 /// `Option` of one. A multiple select, a checkbox list and a file upload of many files write it,
-/// `TextColumn::list` shows its items one per line and `ImageColumn::stacked` overlaps its images.
+/// `TextColumn::list` shows its items one per line, `ImageColumn::stacked` overlaps its images and
+/// a condition's `count_gt` counts its items.
 #[diagnostic::on_unimplemented(
     message = "a list modifier can't take a column of type `{Self}`",
     label = "this column isn't a list",
-    note = "`Select::multiple`, `CheckboxList::new`, `FileUpload::reorderable`, `TextColumn::list` and `ImageColumn::stacked` take a list column, such as `Json<Vec<String>>`; drop them to show one value"
+    note = "`Select::multiple`, `CheckboxList::new`, `FileUpload::reorderable`, `TextColumn::list`, `ImageColumn::stacked` and `count_gt` take a list column, such as `Json<Vec<String>>`; drop them to show one value"
 )]
 pub trait List: FormValue {}
 

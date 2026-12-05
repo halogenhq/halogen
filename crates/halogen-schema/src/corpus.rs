@@ -22,7 +22,9 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
-use crate::{ActionItem, BuiltinActionName, BuiltinColumn, BuiltinComponent, Expr, Form, Infolist, Resource, VERSION};
+use crate::{
+    ActionItem, BuiltinActionName, BuiltinColumn, BuiltinComponent, Expr, Form, Infolist, Operand, Resource, VERSION,
+};
 
 /// The newest frozen schema version: every version up to it is frozen. The renderer accepts schema N-1, so the
 /// version before the current one is frozen by the time the current one ships.
@@ -293,11 +295,25 @@ fn field_strategy() -> impl Strategy<Value = &'static str> {
 
 fn expr_strategy() -> impl Strategy<Value = Expr> {
     let field = || field_strategy().prop_map(String::from);
+    let than = || {
+        prop_oneof![
+            value_strategy().prop_map(Operand::Value),
+            field().prop_map(Operand::Field),
+        ]
+    };
+    let text = || prop::sample::select(vec!["", "dr", "draft", "2"]).prop_map(String::from);
     let leaf = prop_oneof![
         field().prop_map(|field| Expr::IsTrue { field }),
         (field(), value_strategy()).prop_map(|(field, value)| Expr::Eq { field, value }),
         (field(), vec(value_strategy(), 0..4)).prop_map(|(field, values)| Expr::IsIn { field, values }),
         field().prop_map(|field| Expr::Filled { field }),
+        (field(), than()).prop_map(|(field, than)| Expr::Gt { field, than }),
+        (field(), than()).prop_map(|(field, than)| Expr::Gte { field, than }),
+        (field(), than()).prop_map(|(field, than)| Expr::Lt { field, than }),
+        (field(), than()).prop_map(|(field, than)| Expr::Lte { field, than }),
+        (field(), text()).prop_map(|(field, value)| Expr::Contains { field, value }),
+        (field(), text()).prop_map(|(field, value)| Expr::StartsWith { field, value }),
+        (field(), 0..3u32).prop_map(|(field, count)| Expr::CountGt { field, count }),
     ];
     leaf.prop_recursive(3, 12, 3, |inner| {
         prop_oneof![
@@ -308,8 +324,8 @@ fn expr_strategy() -> impl Strategy<Value = Expr> {
     })
 }
 
-/// The values the evaluators most often disagree on: numbers against their text, blank text, and empty lists and
-/// objects.
+/// The values the evaluators most often disagree on: numbers against their text, dates in each of their shapes, blank
+/// text, and empty lists and objects.
 fn value_strategy() -> impl Strategy<Value = Value> {
     prop::sample::select(vec![
         json!(null),
@@ -321,6 +337,9 @@ fn value_strategy() -> impl Strategy<Value = Value> {
         json!("2"),
         json!("2.0"),
         json!("-0.5"),
+        json!("2026-12-02"),
+        json!("2026-12-02T09:30"),
+        json!("2026-12-02T00:00:00.000Z"),
         json!("draft"),
         json!(""),
         json!("  "),

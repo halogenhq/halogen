@@ -9,7 +9,7 @@ pub(crate) mod live;
 mod rules;
 pub(crate) mod state;
 
-pub use expr::{Condition, FieldRef, field};
+pub use expr::{Condition, FieldRef, IntoOperand, Ordered, TextCondition, field};
 pub use field::Field;
 pub(crate) use field::{OPERATIONS, derived, field};
 pub use fields::builder::{Block, BlockList, Blocks, Builder};

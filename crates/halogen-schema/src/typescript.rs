@@ -175,6 +175,7 @@ fn generate() -> String {
         ActionItem,
         RecordActionState,
         Expr,
+        Operand,
         Value
     );
     let lines: Vec<&str> = bindings.out.trim_end().lines().map(str::trim_end).collect();
