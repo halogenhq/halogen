@@ -18,10 +18,13 @@ export function EditorToolbar<T extends string>({
     renderTool: (tool: T) => ReactNode;
 }) {
     return (
-        <Toolbar aria-label={label} className="flex flex-wrap items-center gap-0.5 border-b border-input-border p-1">
+        <Toolbar
+            aria-label={label}
+            className="flex flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-input-border p-1"
+        >
             {groups.map((group, index) => (
                 <Fragment key={index}>
-                    {index > 0 && <ToolbarSeparator className="mx-0.5 h-5 w-px bg-input-border" />}
+                    {index > 0 && <ToolbarSeparator className="mx-0.5 w-px self-stretch bg-border" />}
                     {group.map(renderTool)}
                 </Fragment>
             ))}
