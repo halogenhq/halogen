@@ -47,13 +47,14 @@ async function publishDraft(page: Page, title: string) {
     const row = page.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) });
     await row.getByRole('button', { name: 'Publish', exact: true }).click();
     await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Confirm' }).click();
-    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Published.' });
+    const toast = page.locator('[data-slot="toast"]').filter({ hasText: 'Published.' });
     await toast.waitFor();
     return toast;
 }
 
 const bellOf = (page: Page) => page.getByRole('button', { name: new RegExp(`^${BELL}`) });
-const drawerOf = (page: Page) => page.getByRole('dialog', { name: BELL });
+// Exactly, since a toast is a dialog too, named by its title, such as the one that says notifications failed to update.
+const drawerOf = (page: Page) => page.getByRole('dialog', { name: BELL, exact: true });
 // The open drawer, a modal, hides the bell from the accessibility tree.
 const bellLabel = (page: Page) => page.getByRole('button', { name: new RegExp(`^${BELL}`), includeHidden: true });
 
@@ -189,10 +190,13 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     await editor.clock.fastForward(20_000);
     await expect(toast, 'a persistent toast stays').toBeVisible();
     await expect(toast.getByRole('button', { name: 'View post' }), 'with its action').toHaveCount(1);
-    await toast.getByRole('button', { name: 'Close toast' }).click();
+    // The close button reaches the accessibility tree once the toasts expand, on hover or focus.
+    await toast.hover();
+    await toast.getByRole('button', { name: 'Close' }).click();
     await expect(toast, 'closing the persistent toast dismisses it').toHaveCount(0);
-    await publishDraft(editor, titles[2]);
-    await editor.locator('[data-sonner-toast]').getByRole('button', { name: 'Close toast' }).click();
+    const next = await publishDraft(editor, titles[2]);
+    await next.hover();
+    await next.getByRole('button', { name: 'Close' }).click();
 
     // Mark all as read, then remove one: each at once, and after a reload.
     await page.goto('/admin');
