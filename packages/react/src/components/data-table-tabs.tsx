@@ -19,7 +19,7 @@ type Props = {
 export function DataTableTabs({ tabs, value, counts, label, onChange }: Props) {
     const t = useTranslator();
     return (
-        <Tabs value={value} onValueChange={(next) => onChange(String(next))}>
+        <Tabs value={value} onValueChange={(next) => next !== null && onChange(next)}>
             <TabsList aria-label={t('table.tabs', { label })} className="max-w-full overflow-x-auto">
                 {tabs.map((tab) => (
                     <TabsTrigger key={tab.name} value={tab.name}>

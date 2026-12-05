@@ -1,3 +1,4 @@
+import type { CheckedState } from '@ui-sdk/react/checkbox';
 import { useId } from 'react';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -8,7 +9,7 @@ import { Switch } from '@/components/ui/switch';
 export function QueryFilter({ filter, value, onChange }: FilterProps) {
     const id = useId();
     const on = value === '1' || value === 'true';
-    const change = (checked: boolean) => onChange(checked ? '1' : undefined);
+    const change = (checked: CheckedState) => onChange(checked === true ? '1' : undefined);
     return (
         <div className="flex h-9 items-center gap-2">
             {filter.toggle === true ? (

@@ -171,7 +171,7 @@ function Draft({ columns, draft, gridColumns, measure, onChange }: DraftProps) {
                                 id={`${id}-${index}`}
                                 checked={draft.columnVisibility[name] !== false}
                                 disabled={!column.toggleable}
-                                onCheckedChange={(checked) => onChange(withVisibility(draft, name, checked))}
+                                onCheckedChange={(checked) => onChange(withVisibility(draft, name, checked === true))}
                             />
                             <Label htmlFor={`${id}-${index}`} className="min-w-0 flex-1 truncate font-normal">
                                 {column.label}
@@ -218,8 +218,9 @@ function Draft({ columns, draft, gridColumns, measure, onChange }: DraftProps) {
                 variant="outline"
                 size="sm"
                 spacing={0}
+                deselectable={false}
                 value={[draft.density]}
-                onValueChange={([next]) => next && onChange({ ...draft, density: next as TableDensity })}
+                onValueChange={([next]) => onChange({ ...draft, density: next as TableDensity })}
             >
                 <ToggleGroupItem value="compact">{t('table.layout.compact')}</ToggleGroupItem>
                 <ToggleGroupItem value="comfortable">{t('table.layout.comfortable')}</ToggleGroupItem>
@@ -278,8 +279,8 @@ function WidthField({ width, label, placeholder, onChange }: WidthFieldProps) {
             step={WIDTH_STEP}
             aria-label={label}
             placeholder={placeholder}
-            value={typed ?? width ?? ''}
-            onChange={(event) => setTyped(event.target.value)}
+            value={typed ?? (width === undefined ? '' : String(width))}
+            onValueChange={setTyped}
             onBlur={commit}
             onKeyDown={(event) => event.key === 'Enter' && commit()}
             className="h-(--control-h-sm) w-20 px-2 text-xs"

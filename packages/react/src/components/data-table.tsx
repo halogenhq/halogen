@@ -156,7 +156,7 @@ const NO_QUERY_PROPS: string[] = [];
  * The selection column's cells. A checkbox is smaller than WCAG's 24px target, so it keeps that much space clear of
  * the row's link, which reaches into the next cell's padding.
  */
-const SELECT_CELL = 'w-10 [&:has([role=checkbox])]:pr-2';
+const SELECT_CELL = 'w-10 [&:has([role=checkbox])]:pe-2';
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
@@ -470,7 +470,7 @@ export function DataTable({
         isPinned(column) && cn('sticky z-1', surface, column.id === lastPinned && 'border-e');
     const cellClassName = (column: TableColumn) =>
         column.id === ACTIONS
-            ? 'w-px text-right whitespace-nowrap'
+            ? 'w-px text-end whitespace-nowrap'
             : column.id === SELECT
               ? SELECT_CELL
               : columnClassName(schemaColumns.get(column.id));
@@ -525,15 +525,15 @@ export function DataTable({
                         <AliasedIcon
                             alias="tablesSearchField"
                             fallback={SearchIcon}
-                            className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                            className="absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <Input
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onValueChange={setSearch}
                             placeholder={t('table.search')}
                             aria-label={t('table.search')}
                             maxLength={1000}
-                            className="pl-8"
+                            className="ps-8"
                         />
                     </div>
                 )}
@@ -550,14 +550,14 @@ export function DataTable({
                 {resource.table.columns.some((column) => column.toggleable) && (
                     <Suspense
                         fallback={
-                            <Button variant="outline" className="ml-auto">
+                            <Button variant="outline" className="ms-auto">
                                 <Columns3Icon />
                                 {t('table.columns')}
                             </Button>
                         }
                     >
                         <ColumnManager
-                            className="ml-auto"
+                            className="ms-auto"
                             columns={resource.table.columns}
                             layout={layout}
                             defaultLayout={tableLayout}
@@ -610,7 +610,7 @@ export function DataTable({
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            className={column?.alignment === 'end' ? '-mr-2' : '-ml-2'}
+                                            className={column?.alignment === 'end' ? '-me-2' : '-ms-2'}
                                             onClick={header.column.getToggleSortingHandler()}
                                         >
                                             <table.FlexRender header={header} />
@@ -757,9 +757,8 @@ function SelectPageCheckbox({ table }: { table: SelectableTable }) {
     return (
         <Checkbox
             aria-label={t('table.selection.select_page')}
-            checked={all}
-            indeterminate={!all && table.getIsSomePageRowsSelected()}
-            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked)}
+            checked={all || (table.getIsSomePageRowsSelected() && 'indeterminate')}
+            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked === true)}
         />
     );
 }
@@ -770,7 +769,7 @@ function SelectRowCheckbox({ row }: { row: SelectableRow }) {
         <Checkbox
             aria-label={t('table.selection.select_row')}
             checked={row.getIsSelected()}
-            onCheckedChange={(checked) => row.toggleSelected(checked)}
+            onCheckedChange={(checked) => row.toggleSelected(checked === true)}
         />
     );
 }
@@ -851,7 +850,7 @@ function HeaderTooltip({ text }: { text: string }) {
         <Tooltip>
             <TooltipTrigger
                 aria-label={text}
-                className="ml-1 inline-flex rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="ms-1 inline-flex rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
                 <CircleHelpIcon className="size-3.5" />
             </TooltipTrigger>
