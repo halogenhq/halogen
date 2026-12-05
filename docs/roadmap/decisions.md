@@ -226,7 +226,7 @@ The contract:
 - **Types from one source.** The shared props and each page's props are Rust types that ts-rs exports into core beside the schema's, and the Inertia page names are a typed `PageComponent`, so a renderer that misses a page or a renamed key fails `tsc`, as Filament's specification asks of a shared frontend. TypeScript is the contract's language: every renderer in view is written in it, and a renderer written in Rust would use `halogen-schema` itself, so v1 generates no JSON Schema of the UI schema.
 - **A renderer is a pair:** an npm package that renders the schema on one framework, and a Rust crate that embeds its built bundle and generator stubs and implements `halogen::Renderer`. In v1 they are `@halogenhq/react` and `halogen-react`, and `halogen` names no framework. A panel chooses by type, `.renderer::<React>()`, and fails to boot without one unless it serves no UI; `HalogenServiceProvider::<React>` gives the installer and the generators the renderer before a panel exists. The renderer selects the bundle, served at `/vendor/halogen-{id}/`, the framework half of the import map, the theme's stylesheet and the stubs. Halogen owns the neutral half of the import map (`@halogenhq/core`, its registry and `@inertiajs/core`).
 - **Plugins** without components of their own run on any renderer; components come in asset modules typed by their renderer (D32). Components and pages register by loaders and custom icons as lucide icon nodes, so a module's registrations read the same on every renderer.
-- **Framework-free components on Custom Elements,** Filament's `JsField` counterpart on the platform's standard: a field, column, entry, widget, render hook or page written as a custom element, in a module typed `CustomElements`, runs on every renderer, which hosts it with properties in and a `halogen-change` event out, in its light DOM. It goes through the plugin boot check and the conformance suite like a renderer's component, and the generators write it with `--element`. The Rust side keeps one type per kind; the module decides the technology.
+- **Framework-free components on Custom Elements,** Filament's `JsField` counterpart on the platform's standard: a field, column, entry, widget, render hook or page written as a custom element, in a module typed `CustomElements`, runs on every renderer, which hosts it with properties in and a `halogen-change` event out, in its light DOM. It goes through the plugin boot check and the conformance suite like a renderer's component, and the generators write it with `--element`. A custom page of either kind declares its header actions in Rust with P8's typed page actions, under the same authorization as a schema page's. The Rust side keeps one type per kind; the module decides the technology.
 - **The theme contract** is Tailwind 4 with core's preset, Precision's tokens and the frozen `data-halogen-*` hooks (P44 T44.5). A host theme targets nothing else, never `data-slot` or a renderer's classes.
 - **Conformance:** every renderer renders the schema corpus and hosts the suite's custom elements through `@halogenhq/conformance`, runs the demo's E2E scenarios as its own Playwright project, with selectors by role, label and text only and axe, and passes `halogen::testing::assert_renderer_conforms::<R>()`.
 - **A gate** in `npm run check` keeps framework names and imports out of `halogen`, `halogen-schema`, `halogen-macros`, core and the conformance package.
@@ -239,7 +239,7 @@ Amends:
 - **D6:** the crates and packages, the page files and the TS types rows name core and the renderer.
 - **D13:** the icon names follow a lucide release, not lucide-react's map, and each renderer draws them.
 - **D14, D15:** the form store's semantics and the custom components' props are core's; each renderer binds them.
-- **D16:** the must-v1 set adds P63, about 20.5 lane-days.
+- **D16:** the must-v1 set adds P63, about 21.5 lane-days.
 - **D18:** charts are the React renderer's choice; the schema's chart stays library-neutral.
 - **D31:** every renderer renders the corpus.
 - **D32:** asset modules are typed by renderer or as custom elements, and the boot check covers both.
@@ -422,7 +422,7 @@ Later on 2026-12-05 the maintainer made Filament's cross-language specification 
 
 Later on 2026-12-05 the maintainer added P58, the move to shadcn's UI SDK base (D54), between waves J and K.
 
-On 2026-12-06 the maintainer added P63, a renderer-neutral core and the renderer contract with React as v1's renderer (D57), about 20.5 lane-days, as wave J3 after P58.
+On 2026-12-06 the maintainer added P63, a renderer-neutral core and the renderer contract with React as v1's renderer (D57), about 21.5 lane-days, as wave J3 after P58.
 
 ### D34: Open-core boundary
 
