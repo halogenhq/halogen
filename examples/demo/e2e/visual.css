@@ -1,0 +1,11 @@
+/*
+ * The screenshots' styles: a date's text, and with it its width, follows the day and the minute of the run, so every
+ * `<time>` takes one width, which the mask then covers, and the layout around it holds.
+ */
+time {
+    display: inline-block;
+    width: 9rem;
+    overflow: hidden;
+    vertical-align: bottom;
+    white-space: nowrap;
+}
