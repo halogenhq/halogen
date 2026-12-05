@@ -243,6 +243,7 @@
     "forms.fields.editor.apply": "Apply",
     "forms.fields.editor.attach_files": "Attach images",
     "forms.fields.editor.uploading": "Uploading images…",
+    "forms.fields.editor.loading": "Loading :label…",
     "forms.fields.editor.heading": "Heading",
     "forms.fields.editor.table": "Table",
     "forms.fields.editor.write": "Write",
