@@ -36,8 +36,8 @@ import type { FieldProps, OptionLabels, Select, SelectOption } from '@/types';
  * The props of a select beside the field contract: the resource's URL, under which a relationship select searches its
  * options and a dependent select loads them, the label of the record that a relationship select starts with, or the
  * options of the records that a `belongs_to_many` select starts with, which the edit page preloads, the value of the
- * field that a dependent select's options depend on, and the route key of the record being edited, which a
- * relationship select that ignores it sends with its searches.
+ * field that a dependent select's options depend on, or a list of the values of the fields its `optionsFrom` names,
+ * and the route key of the record being edited, which a relationship select that ignores it sends with its searches.
  */
 type Props = FieldProps<Select> & {
     optionsUrl: string;
@@ -70,7 +70,7 @@ type Choice = {
 
 /**
  * A select whose value is the chosen option's, or `null` for no choice. A multiple select's value is a list, so
- * that clearing it writes `[]`. A select whose options depend on another field loads them for that field's value.
+ * that clearing it writes `[]`. A select whose options depend on other fields loads them for those fields' values.
  */
 export function SelectField(props: Props) {
     const { component, value, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue } = props;
@@ -80,7 +80,12 @@ export function SelectField(props: Props) {
     // A boolean select sends `true` and `false` rather than their keys.
     const onChange = (next: FormDataConvertible) =>
         props.onChange(boolean && typeof next === 'string' ? next === 'true' : next);
-    const dependent = useDependentOptions(optionsFrom ? url : null, toKey(parentValue), value, onChange);
+    const dependent = useDependentOptions(
+        optionsFrom ? url : null,
+        typeof optionsFrom === 'string' ? toKey(parentValue) : toKeys(parentValue),
+        value,
+        onChange,
+    );
     const t = useTranslator();
     const ungrouped: SelectOption[] = boolean
         ? [
@@ -156,29 +161,33 @@ export function SelectField(props: Props) {
     );
 }
 
-/** How long a dependent select waits for its parent's value to settle before it loads the options. */
+/** How long a dependent select waits for its parents' values to settle before it loads the options. */
 const DEBOUNCE_MS = 250;
 
 type DependentOptions = { options: SelectOption[]; loading: boolean; loaded: boolean; failed: boolean };
 
 /**
- * The options of a dependent select, from the field-options endpoint at `url` for the value of its parent: at once for
- * the value the form starts with, and a moment after the parent changes, which drops the choices that the new options
- * don't include. A parent without a value has no options. `null` for a select whose options don't depend on a field.
+ * The options of a dependent select, from the field-options endpoint at `url` for the value of its parent, which it
+ * sends as `?parent=3`, or for the values of its parents, which it sends as `?parent[]=3&parent[]=en`: at once for the
+ * values the form starts with, and a moment after a parent changes, which drops the choices that the new options don't
+ * include. While a parent has no value, `parents` is `null` and there are no options. `null` for a select whose
+ * options don't depend on a field.
  */
 function useDependentOptions(
     url: string | null,
-    parent: string | null,
+    parents: string | string[] | null,
     value: FormDataConvertible,
     onChange: (value: FormDataConvertible) => void,
 ): DependentOptions | null {
+    // The parents' values as one string, so that the effect runs again only when one of them changes.
+    const parent = parents === null ? null : JSON.stringify(parents);
     const [state, setState] = useState<DependentOptions>({
         options: [],
         loading: parent !== null,
         loaded: parent === null,
         failed: false,
     });
-    // The choice the form starts with stands until the parent changes, as the server keeps it alongside its parent.
+    // The choice the form starts with stands until a parent changes, as the server keeps it alongside its parents.
     const initial = useRef(parent);
     const changed = useRef(false);
     const latest = useRef({ value, onChange });
@@ -208,7 +217,7 @@ function useDependentOptions(
                     const response = await http.getClient().request({
                         method: 'get',
                         url,
-                        params: { parent },
+                        params: { parent: JSON.parse(parent) as string | string[] },
                         headers: { Accept: 'application/json' },
                         signal: controller.signal,
                     });
@@ -242,6 +251,12 @@ function offered(value: FormDataConvertible, options: SelectOption[]): FormDataC
 /** The option key of a value: its string, or `null` for none. */
 export function toKey(value: unknown) {
     return value === null || value === undefined || value === '' ? null : String(value);
+}
+
+/** The option keys of a list of values, or `null` when one of them has none. */
+function toKeys(values: unknown): string[] | null {
+    const keys = Array.isArray(values) ? values.map(toKey) : [];
+    return keys.length > 0 && keys.every((key) => key !== null) ? (keys as string[]) : null;
 }
 
 function toList(value: unknown) {

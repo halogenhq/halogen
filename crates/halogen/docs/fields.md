@@ -203,7 +203,7 @@ impl MeetupResource {
 
 `Radio::descriptions` explains each option below it, and `inline()` lays the options in a row. `ToggleButtons` shows the options as buttons, with `icons`, `colors` and `grouped()`. `Toggle` switches a `bool`, with `on_icon`, `off_icon`, `on_color` and `off_color`, and `Checkbox` checks one, which `accepted()` requires to be checked and `declined()` unchecked.
 
-`options_from(Post::category_id, subcategories)` loads a select's options from an async function of another field's value, as a post's subcategory follows its category. The function runs on the server, so it may query the database. The page loads the options again a moment after that value changes, which drops a choice that the options of the changed value don't include, and a write may choose only among the options of the value it writes.
+`options_from(Post::category_id, subcategories)` loads a select's options from an async function of another field's value, as a post's subcategory follows its category, and `options_from((Booking::venue_id, Booking::floor), rooms)` from a function of a tuple of up to four fields' values, such as `|(venue, floor): (i64, i32)| async move { .. }`. The function runs on the server, so it may query the database, and while a parent has no value there are no options and it isn't called. The page loads the options again a moment after a parent's value changes, which drops a choice that the new options don't include, and a write may choose only among the options of the values it writes.
 
 ## Relationships
 
@@ -532,7 +532,20 @@ A field that a page hides, disables or shows read-only submits nothing: the serv
 
 ## Conditions
 
-`visible_when`, `hidden_when`, `required_when` and `disabled_when` take a condition on the form's values, built with `halogen::form::field`: `field(Post::published).is_true()`, `field(Issue::status).eq("scheduled")`, `field(Post::stage).is_in(["in_review", "ready"])` or `field(Post::cover).filled()`, combined with `and`, `or` and `not`. A select's value compares as the text it submits, so `eq("ready")` matches the `Stage::Ready` option. The browser evaluates the conditions as the user edits the form, without a request and without evaluating code, and the server evaluates them again when it validates: a field that a condition hides or disables is neither validated nor written, and reads as `null` in the other conditions. Conditions that read each other in a cycle fail the boot. A layout's conditions show and hide every field it holds, as the `Group` below does.
+`visible_when`, `hidden_when`, `required_when` and `disabled_when` take a condition on the form's values, built with `halogen::form::field` and combined with `and`, `or` and `not`, or `!`. What a condition can ask of a field depends on its column's type, so one that doesn't fit the column doesn't compile, and the error's note names the columns it takes:
+
+| Condition | Column | Holds when the value |
+|---|---|---|
+| `field(Issue::status).eq("scheduled")`, `field(Post::stage).is_in(["in_review", "ready"])` | Any | Equals the value, or one of the values. A list holds `is_in` when one of its items does. |
+| `field(Post::cover).filled()`, `field(Post::cover).blank()` | Any | Is filled, or isn't: `null`, blank text, an empty list and an empty object are blank, while `false` and `0` are filled. |
+| `field(Post::published).is_true()` | `bool` | Is on. |
+| `field(Meetup::capacity).gt(100)`, `gte`, `lt`, `lte` | A number, a `Timestamp`, a `civil::Date` or a `civil::DateTime`, or an `Option` of one | Is greater than, at least, less than or at most a value or another field's value: `field(Meetup::reserved_seats).gte(field(Meetup::capacity))`. |
+| `field(Post::title).contains("Rust")`, `field(Meetup::stream_url).starts_with("https://")` | `String`, `Option<String>` | Holds the text, or starts with it, case-sensitively. |
+| `field(Meetup::languages).count_gt(1)` | A list | Holds more than that many items. |
+
+A comparison is bounded by the column's type: a number compares with a number of any type, or a number field, and a date with a value or a field of its own type, such as `field(Post::published_at).lt(Timestamp::now())`, so comparing a number with a date, or an instant with a calendar date, doesn't compile. A field without a value compares with nothing: every comparison fails for it, and its `not` holds. A select's value compares as the text it submits, so `eq("ready")` matches the `Stage::Ready` option, and a select of numbers compares as its numbers.
+
+The browser evaluates the conditions as the user edits the form, without a request and without evaluating code, and the server evaluates them again when it validates: a field that a condition hides or disables is neither validated nor written, and reads as `null` in the other conditions. Conditions that read each other in a cycle, including through a field that a comparison reads, fail the boot. A layout's conditions show and hide every field it holds, as the `Group` below does, and a `Callout` with a condition shows a notice only while it holds, as the meetup's warns once the sponsors' seats take the whole capacity.
 
 ```rust
 # use app::*;
@@ -574,6 +587,17 @@ impl MeetupResource {
                 .password()
                 .revealable()
                 .visible_when(field(Meetup::online).is_true().and(field(Meetup::stream_url).filled())),
+            TextInput::new(Meetup::capacity).min_value(1).placeholder("Unlimited"),
+            // Sponsors' seats come out of the capacity, which an unlimited meetup lacks.
+            TextInput::new(Meetup::reserved_seats)
+                .min_value(0)
+                .lte(Meetup::capacity)
+                .visible_when(field(Meetup::capacity).filled()),
+            Callout::new("Sponsors hold every seat")
+                .description("Public registration has no seats left until the capacity grows.")
+                .status(Status::Warning)
+                .visible_when(field(Meetup::reserved_seats).gte(field(Meetup::capacity)))
+                .column_span_full(),
             Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
             // A price only for paid entry.
             TextInput::new(Meetup::price)

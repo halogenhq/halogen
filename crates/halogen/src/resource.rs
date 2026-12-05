@@ -134,9 +134,10 @@ pub trait Resource<U>: Send + Sync {
         values: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
-    /// The options of the select on `field` whose options depend on another field, for that
-    /// field's value `parent` (see [`Select::options_from`](crate::form::Select::options_from)).
-    /// None when `field` isn't such a select.
+    /// The options of the select on `field` whose options depend on other fields, for `parent`,
+    /// the value of the one field or a list of the fields' values in order (see
+    /// [`Select::options_from`](crate::form::Select::options_from)). None when `field` isn't such a
+    /// select.
     fn dependent_options<'a>(
         &'a self,
         field: &'a str,

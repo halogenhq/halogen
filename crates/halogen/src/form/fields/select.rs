@@ -155,28 +155,36 @@ impl<M, V: FormValue> Select<M, V> {
         self
     }
 
-    /// Gets the options from the value of another field of the form, `parent`, such as the cities of
-    /// the chosen country: `options` returns them as `(value, label)` pairs for the parent's value,
-    /// as [`options`](Self::options) takes them. It runs on the server, so it may query the database.
+    /// Gets the options from the value of another field of the form, `parents`, such as the cities
+    /// of the chosen country, or from the values of several, as a tuple of columns, such as the
+    /// rooms of the chosen venue and floor: `options` returns them as `(value, label)` pairs for the
+    /// parent's value, or a tuple of the parents' values, as [`options`](Self::options) takes them.
+    /// It runs on the server, so it may query the database.
+    ///
+    /// ```ignore
+    /// Select::new(Post::subcategory_id).options_from(Post::category_id, |category: i64| async move { .. })
+    /// Select::new(Booking::room_id)
+    ///     .options_from((Booking::venue_id, Booking::floor), |(venue, floor): (i64, i32)| async move { .. })
+    /// ```
     ///
     /// The page loads the options from the panel's field-options endpoint, and again a moment after
-    /// the parent's value changes, which drops a choice that the new options don't include. A parent
-    /// without a value, such as `null` or empty text, has no options, and `options` isn't called.
+    /// a parent's value changes, which drops a choice that the new options don't include. While a
+    /// parent has no value, such as `null` or empty text, there are no options, and `options` isn't
+    /// called.
     ///
-    /// A write may only choose among the options of the parent's value that it writes, or on an edit
-    /// that leaves the parent out, of the record's: any other value is a field error, and nothing is
-    /// written. An edit may keep the choice and the parent that the record holds.
+    /// A write may only choose among the options of the parents' values that it writes, or on an
+    /// edit that leaves a parent out, of the record's: any other value is a field error, and nothing
+    /// is written. An edit may keep the choice and the parents that the record holds.
     ///
     /// # Panics
     ///
-    /// When the options are already set, or when `parent` is the select's own column, so that the
+    /// When the options are already set, or when a parent is the select's own column, so that the
     /// panel fails to boot.
     #[track_caller]
-    pub fn options_from<C, F, Fut, I, O, L>(mut self, parent: C, options: F) -> Self
+    pub fn options_from<P, K, F, Fut, I, O, L>(mut self, parents: P, options: F) -> Self
     where
-        C: ModelColumn<M>,
-        C::Value: ParentValue,
-        F: Fn(<C::Value as ParentValue>::Value) -> Fut + Send + Sync + 'static,
+        P: Parents<M, K>,
+        F: Fn(P::Value) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<I>> + Send + 'static,
         I: IntoIterator<Item = (O, L)>,
         O: Serialize,
@@ -192,16 +200,16 @@ impl<M, V: FormValue> Select<M, V> {
             self.disabled.is_none(),
             "the `{name}` select disables options, which `options_from` can't load"
         );
-        assert_ne!(
-            parent.name(),
-            name,
+        let names = parents.names();
+        assert!(
+            !names.contains(&name),
             "the options of the `{name}` select can't depend on the select itself"
         );
-        let load = move |parent: Value| -> BoxFuture<'static, Vec<SelectOption>> {
-            let Some(parent) = parent_value::<C::Value>(parent) else {
+        let load = move |parents: Vec<Value>| -> BoxFuture<'static, Vec<SelectOption>> {
+            let Some(parents) = P::values(parents) else {
                 return Box::pin(async { Ok(Vec::new()) });
             };
-            let options = options(parent);
+            let options = options(parents);
             Box::pin(async move {
                 options
                     .await?
@@ -222,7 +230,7 @@ impl<M, V: FormValue> Select<M, V> {
             })
         };
         self.field.set_options_from(OptionsFrom {
-            parent: parent.name(),
+            parents: names,
             load: Arc::new(load),
         });
         self
@@ -456,7 +464,13 @@ impl<M, V, R> Select<M, V, R> {
                 preload: self.preload,
                 ignore_record: options.is_ignoring_record(),
             }),
-            options_from: self.field.options_from().map(|options| options.parent.into()),
+            options_from: self
+                .field
+                .options_from()
+                .map(|options| match options.parents.as_slice() {
+                    [parent] => schema::OptionsFrom::Field((*parent).into()),
+                    parents => schema::OptionsFrom::Fields(parents.iter().map(|&parent| parent.into()).collect()),
+                }),
         }
     }
 }
@@ -523,45 +537,120 @@ fn parent_value<T: ParentValue>(value: Value) -> Option<T::Value> {
     T::filled(input?)
 }
 
-type LoadFn = dyn Fn(Value) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
+/// The fields of a `Form<M>` that a select's options depend on (see [`Select::options_from`]): one
+/// column whose type is a [`ParentValue`], such as `Post::category_id`, or a tuple of 2 to 4 of
+/// them, such as `(Booking::venue_id, Booking::floor)`. `K` only tells one column from a tuple, as
+/// `()` or the tuple's own type, and is always inferred.
+#[diagnostic::on_unimplemented(
+    message = "a select's options can't depend on `{Self}`",
+    label = "this isn't a column, or a tuple of 2 to 4 columns, that the options can depend on",
+    note = "`Select::options_from` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one, or a tuple of 2 to 4 such columns"
+)]
+pub trait Parents<M, K> {
+    /// What the options are loaded for: the column's [`ParentValue::Value`], or a tuple of them.
+    type Value;
 
-/// The options of a select that depend on the value of another field, its parent.
+    /// The parents' names, in order.
+    fn names(&self) -> Vec<&'static str>;
+
+    /// The parents' values, one input per parent, or `None` when the inputs aren't one per parent
+    /// or one of them has no value.
+    fn values(inputs: Vec<Value>) -> Option<Self::Value>;
+}
+
+impl<M, C> Parents<M, ()> for C
+where
+    C: ModelColumn<M>,
+    C::Value: ParentValue,
+{
+    type Value = <C::Value as ParentValue>::Value;
+
+    fn names(&self) -> Vec<&'static str> {
+        vec![self.name()]
+    }
+
+    fn values(inputs: Vec<Value>) -> Option<Self::Value> {
+        let [input] = <[Value; 1]>::try_from(inputs).ok()?;
+        parent_value::<C::Value>(input)
+    }
+}
+
+macro_rules! parents {
+    ($($column:ident $index:tt $input:ident),+) => {
+        impl<M, $($column),+> Parents<M, ($($column,)+)> for ($($column,)+)
+        where
+            $($column: ModelColumn<M>, $column::Value: ParentValue,)+
+        {
+            type Value = ($(<$column::Value as ParentValue>::Value,)+);
+
+            fn names(&self) -> Vec<&'static str> {
+                vec![$(self.$index.name()),+]
+            }
+
+            fn values(inputs: Vec<Value>) -> Option<Self::Value> {
+                let [$($input),+] = inputs.try_into().ok()?;
+                Some(($(parent_value::<$column::Value>($input)?,)+))
+            }
+        }
+    };
+}
+
+parents!(A 0 a, B 1 b);
+parents!(A 0 a, B 1 b, C 2 c);
+parents!(A 0 a, B 1 b, C 2 c, D 3 d);
+
+type LoadFn = dyn Fn(Vec<Value>) -> BoxFuture<'static, Vec<SelectOption>> + Send + Sync;
+
+/// The options of a select that depend on the values of other fields, its parents.
 #[derive(Clone)]
 pub(crate) struct OptionsFrom {
-    parent: &'static str,
+    parents: Vec<&'static str>,
     load: Arc<LoadFn>,
+}
+
+impl OptionsFrom {
+    /// The options for `parent`: the value of the one parent, or a list of the parents' values in
+    /// order, as the field-options endpoint gets them. Any other value has no options.
+    async fn options(&self, parent: Value) -> laravel::Result<Vec<SelectOption>> {
+        let inputs = match (self.parents.len(), parent) {
+            (1, parent) => vec![parent],
+            (_, Value::Array(parents)) => parents,
+            _ => Vec::new(),
+        };
+        (self.load)(inputs).await
+    }
 }
 
 impl fmt::Debug for OptionsFrom {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("OptionsFrom")
-            .field("parent", &self.parent)
+            .field("parents", &self.parents)
             .finish_non_exhaustive()
     }
 }
 
 impl<M: 'static> Form<M> {
-    /// The options of the select on `field` for the value `parent` of the field they depend on (see
-    /// [`Select::options_from`]), which the field-options endpoint serves. `None` when `field` isn't
-    /// such a select.
+    /// The options of the select on `field` for `parent`, the value of the field they depend on, or
+    /// a list of the values of the fields they depend on, in order (see [`Select::options_from`]),
+    /// which the field-options endpoint serves. `None` when `field` isn't such a select.
     pub async fn dependent_options(&self, field: &str, parent: Value) -> laravel::Result<Option<Vec<SelectOption>>> {
         let options = self
             .fields()
             .find(|candidate| candidate.name() == field)
             .and_then(Field::options_from);
         match options {
-            Some(options) => Ok(Some((options.load)(parent).await?)),
+            Some(options) => Ok(Some(options.options(parent).await?)),
             None => Ok(None),
         }
     }
 
-    /// Checks that each select whose options depend on another field chooses among the options of
-    /// that field's value: its value in `input`, the values that `operation` writes, or else on an
-    /// edit, in `record`, the record being edited. On an edit, a select that the input doesn't write
-    /// keeps the choice that `record` holds, which is checked too when the input changes the parent,
-    /// so that a category can't change under a subcategory of another. A select without a value
-    /// isn't checked, and neither is an edit that keeps both the choice and the parent that `record`
-    /// holds.
+    /// Checks that each select whose options depend on other fields chooses among the options of
+    /// those fields' values: each one's value in `input`, the values that `operation` writes, or
+    /// else on an edit, in `record`, the record being edited. On an edit, a select that the input
+    /// doesn't write keeps the choice that `record` holds, which is checked too when the input
+    /// changes a parent, so that a category can't change under a subcategory of another. A select
+    /// without a value isn't checked, and neither is an edit that keeps both the choice and every
+    /// parent that `record` holds.
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field.
@@ -588,15 +677,27 @@ impl<M: 'static> Form<M> {
             if chosen.is_empty() {
                 continue;
             }
-            let parent = input
-                .get(options.parent)
-                .or_else(|| stored(options.parent))
-                .cloned()
-                .unwrap_or(Value::Null);
-            if kept(field.name(), value) && kept(options.parent, &parent) {
+            let parents: Vec<Value> = options
+                .parents
+                .iter()
+                .map(|parent| {
+                    input
+                        .get(*parent)
+                        .or_else(|| stored(parent))
+                        .cloned()
+                        .unwrap_or(Value::Null)
+                })
+                .collect();
+            if kept(field.name(), value)
+                && options
+                    .parents
+                    .iter()
+                    .zip(&parents)
+                    .all(|(name, parent)| kept(name, parent))
+            {
                 continue;
             }
-            let offered = (options.load)(parent).await?;
+            let offered = (options.load)(parents).await?;
             if chosen
                 .iter()
                 .any(|value| offered.iter().all(|option| option.value != *value))
@@ -1088,6 +1189,89 @@ mod tests {
         assert!(check(json!({ "title": "cd", "cities": [] })));
         assert!(!check(json!({ "title": "ab", "cities": ["a", "c"] })));
         assert!(!check(json!({ "title": "cd", "cities": ["a"] })));
+    }
+
+    const FLOOR: Column<i32> = Column("floor", PhantomData);
+    const ROOM: Column<Option<String>> = Column("room", PhantomData);
+
+    /// The rooms of a city's floor: the city's id times the floor, as text.
+    fn room() -> Select<Post, Option<String>> {
+        Select::new(ROOM).options_from((CITY, FLOOR), |(city, floor): (i64, i32)| async move {
+            Ok((floor > 0).then(|| (format!("{city}-{floor}"), format!("Room {floor}"))))
+        })
+    }
+
+    #[test]
+    fn options_from_several_parents_are_those_of_every_value() {
+        let form = Form::<Post>::new().components((room(),));
+        let room = Some(vec![("10-2".into(), "Room 2".into())]);
+        assert_eq!(options(&form, "room", json!(["10", "2"])), room);
+        assert_eq!(options(&form, "room", json!([10, 2])), room);
+        assert_eq!(options(&form, "room", json!(["10", "0"])), Some(Vec::new()));
+        assert_eq!(
+            options(&form, "room", json!(["10", null])),
+            Some(Vec::new()),
+            "a parent without a value"
+        );
+        assert_eq!(
+            options(&form, "room", json!(["10"])),
+            Some(Vec::new()),
+            "too few parents"
+        );
+        assert_eq!(options(&form, "room", json!(["10", "2", "3"])), Some(Vec::new()));
+        assert_eq!(options(&form, "room", json!("10")), Some(Vec::new()), "a single value");
+
+        assert_eq!(schema(self::room())["optionsFrom"], json!(["city_id", "floor"]));
+
+        let form = Form::<Post>::new().components((self::room(),));
+        let check = |input: Value, record: Option<Value>| {
+            let (Value::Object(input), record) = (
+                input,
+                record.map(|record| match record {
+                    Value::Object(record) => record,
+                    _ => unreachable!(),
+                }),
+            ) else {
+                unreachable!()
+            };
+            let operation = if record.is_some() {
+                Operation::Edit
+            } else {
+                Operation::Create
+            };
+            ready(form.check_dependent_options(operation, &input, record.as_ref())).is_ok()
+        };
+        assert!(check(json!({ "city_id": 10, "floor": 2, "room": "10-2" }), None));
+        assert!(
+            !check(json!({ "city_id": 11, "floor": 2, "room": "10-2" }), None),
+            "another city"
+        );
+        assert!(
+            !check(json!({ "city_id": 10, "floor": 3, "room": "10-2" }), None),
+            "another floor"
+        );
+        assert!(!check(json!({ "floor": 2, "room": "10-2" }), None), "a parent left out");
+        let record = || Some(json!({ "city_id": 10, "floor": 2, "room": "10-2" }));
+        assert!(check(json!({ "floor": 2 }), record()));
+        assert!(
+            !check(json!({ "floor": 3 }), record()),
+            "a kept room under a changed floor"
+        );
+        let moved = || Some(json!({ "city_id": 10, "floor": 0, "room": "10-2" }));
+        assert!(
+            check(json!({ "room": "10-2" }), moved()),
+            "an edit that keeps the room and every parent"
+        );
+        assert!(!check(
+            json!({ "city_id": 10, "room": "10-2" }),
+            Some(json!({ "city_id": 11, "floor": 0, "room": "10-2" }))
+        ));
+    }
+
+    #[test]
+    #[should_panic(expected = "the options of the `room` select can't depend on the select itself")]
+    fn several_parents_dont_include_the_select() {
+        let _ = Select::<Post, _>::new(ROOM).options_from((CITY, ROOM), |_| async { Ok([("a", "A")]) });
     }
 
     #[test]

@@ -554,6 +554,36 @@ describe('SelectField with options from another field', () => {
         await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('Paris'));
         expect(onChange).not.toHaveBeenCalled();
     });
+
+    it('loads the options of several parents for all their values, and none while one has no value', async () => {
+        const rooms = { ...base, name: 'room', nullable: true, optionsFrom: ['city_id', 'floor'] };
+        const request = vi.fn(async ({ params }: { params: { parent: string[] } }) => ({
+            data: JSON.stringify([{ value: params.parent.join('-'), label: `Room ${params.parent[1]}` }]),
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        let set: (parents: FormDataConvertible[]) => void = () => {};
+        function Room(props: Contract) {
+            const [parents, setParents] = useState<FormDataConvertible[]>([10, 2]);
+            set = setParents;
+            return <SelectField component={rooms} optionsUrl={url} parentValue={parents} {...props} />;
+        }
+        const { onChange } = controlled('10-2', (props) => <Room {...props} />);
+        const parents = () => request.mock.calls.map(([config]) => config.params.parent);
+        await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('Room 2'));
+        expect(parents()).toEqual([['10', '2']]);
+
+        act(() => set([10, null]));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
+        expect(parents()).toEqual([['10', '2']]);
+
+        act(() => set([10, 3]));
+        await waitFor(() =>
+            expect(parents()).toEqual([
+                ['10', '2'],
+                ['10', '3'],
+            ]),
+        );
+    });
 });
 
 describe('ToggleButtonsField', () => {

@@ -50,7 +50,7 @@ mod width;
 pub use action::{Action, ActionGroup, ActionItem, ActionView, BuiltinActionName, RecordActionState};
 pub use color::Color;
 pub use components::*;
-pub use expr::Expr;
+pub use expr::{Expr, Operand};
 pub use flash::{Conflict, Flash};
 pub use form_state::{FieldPatch, FormStatePatch};
 pub use icon::{Icon, IconAlias};

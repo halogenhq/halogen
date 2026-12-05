@@ -1295,10 +1295,10 @@ maxItems?: number | null,
  */
 relationship?: Relationship | null,
 /**
- * The field whose value the options depend on, which the renderer loads them for from the
+ * The fields whose values the options depend on, which the renderer loads them for from the
  * field-options endpoint.
  */
-optionsFrom?: string | null,
+optionsFrom?: OptionsFrom | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -1420,6 +1420,13 @@ label: string,
  * The options in the group, in order.
  */
 options: Array<SelectOption>, };
+
+/**
+ * The fields whose values the options of a [`Select`] depend on: one field, sent to the
+ * field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
+ * order.
+ */
+export type OptionsFrom = string | Array<string>;
 
 /**
  * The related model that a [`Select`] chooses a record of.
@@ -5216,7 +5223,63 @@ values: Array<JsonValue>, } | { "op": "filled",
 /**
  * The name of the field whose value it reads.
  */
-field: string, } | { "op": "and",
+field: string, } | { "op": "gt",
+/**
+ * The name of the field whose value it reads.
+ */
+field: string,
+/**
+ * What it compares with.
+ */
+than: Operand, } | { "op": "gte",
+/**
+ * The name of the field whose value it reads.
+ */
+field: string,
+/**
+ * What it compares with.
+ */
+than: Operand, } | { "op": "lt",
+/**
+ * The name of the field whose value it reads.
+ */
+field: string,
+/**
+ * What it compares with.
+ */
+than: Operand, } | { "op": "lte",
+/**
+ * The name of the field whose value it reads.
+ */
+field: string,
+/**
+ * What it compares with.
+ */
+than: Operand, } | { "op": "contains",
+/**
+ * The name of the field whose value it reads.
+ */
+field: string,
+/**
+ * The text it looks for.
+ */
+value: string, } | { "op": "startsWith",
+/**
+ * The name of the field whose value it reads.
+ */
+field: string,
+/**
+ * The text it starts with.
+ */
+value: string, } | { "op": "countGt",
+/**
+ * The name of the field whose value it reads.
+ */
+field: string,
+/**
+ * The number of items that the list must exceed.
+ */
+count: number, } | { "op": "and",
 /**
  * The conditions.
  */
@@ -5229,5 +5292,11 @@ exprs: Array<Expr>, } | { "op": "not",
  * The condition.
  */
 expr: Expr, };
+
+/**
+ * What an [`Expr`] compares a field's value with: a value, `{ "value": 3 }`, or the value of another
+ * field, `{ "field": "capacity" }`.
+ */
+export type Operand = { "value": JsonValue } | { "field": string };
 
 export type JsonValue = number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null;

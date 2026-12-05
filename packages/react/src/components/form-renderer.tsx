@@ -360,7 +360,11 @@ function BuiltinField({
                     {...props}
                     optionsUrl={resourceUrl}
                     optionLabel={optionLabels[name]}
-                    parentValue={component.optionsFrom ? store.values[component.optionsFrom] : undefined}
+                    parentValue={
+                        typeof component.optionsFrom === 'string'
+                            ? store.values[component.optionsFrom]
+                            : component.optionsFrom?.map((parent) => store.values[parent])
+                    }
                     recordKey={recordKey}
                 />
             );
