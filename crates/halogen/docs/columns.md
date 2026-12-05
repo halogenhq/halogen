@@ -12,6 +12,7 @@
 - [Tabs](#tabs)
 - [Empty states and polling](#empty-states-and-polling)
 - [Rows and selection](#rows-and-selection)
+- [The viewer's layout](#the-viewers-layout)
 
 ## Introduction
 
@@ -40,7 +41,7 @@ When none of these fits, a [custom column](plugins.md#custom-fields-columns-and-
 These options apply to every kind of column:
 
 - `label` replaces the header, which is the column's name in sentence case unless set. It takes words, or a key of the application's [catalog](panel.md#languages) for a header in the user's language. `header_tooltip` adds an explanation to the header.
-- `toggleable()` lets users hide the column from the table's column menu, and `toggleable_hidden_by_default()` keeps it hidden until they show it. The browser remembers each user's choice per panel and resource.
+- `toggleable()` lets users hide the column in the table's Columns menu, and `toggleable_hidden_by_default()` keeps it hidden until they show it (see [The viewer's layout](#the-viewers-layout)).
 - `alignment(Alignment::Center)` aligns the cells, `width("8rem")` fixes the column's width, and `visible_from(Breakpoint::Md)` hides the column on screens narrower than the breakpoint.
 - `sort_nulls(Nulls::First)` places the records without a value first when the list is sorted (see [Sorting](#sorting)).
 - `visible_when(PostPolicy::view_fee)` shows the column only to the users whom a `#[policy]` method without a record allows, and `hidden()` shows it to no one.
@@ -377,6 +378,20 @@ A list with no records at all shows an empty state headed by the resource's plur
 
 ## Rows and selection
 
-A row links to its record's edit page, or to its View page for a user who may only view the record. The page behind the link is prefetched as the pointer passes over the row, or, on a page of more than 50 rows, when the mouse button goes down. `.record_url(|post: &Post| ..)` links each row to a URL of your own, which may be relative or use `http`, `https`, `mailto` or `tel`; a row whose URL is `None`, or has another scheme, isn't a link. `.without_record_url()` leaves every row unlinked, as in the moderation queue, which works through its row actions. The create page offers "Create & create another", which saves and opens a blank form, unless the table sets `.without_create_another()`.
+A row links to its record's edit page, or to its View page for a user who may only view the record. The page behind the link is prefetched when the mouse button goes down on the row, so it is often on its way before the click completes, and a pointer that sweeps across the rows fetches nothing. The row the user chose is marked at once while its page loads. `.record_url(|post: &Post| ..)` links each row to a URL of your own, which may be relative or use `http`, `https`, `mailto` or `tel`; a row whose URL is `None`, or has another scheme, isn't a link. `.without_record_url()` leaves every row unlinked, as in the moderation queue, which works through its row actions. The list's New button paints the create page's empty form at once, from the schema the list already holds, and the server's answer fills in the rest without disturbing what the user has typed. The create page offers "Create & create another", which saves and opens a blank form, unless the table sets `.without_create_another()`.
 
 The checkboxes of the rows select records for the [bulk actions](actions.md#bulk-actions), on the current page or across every record the list matches. A bulk action runs on at most 1,000 records, or the number that `.max_selectable_records(500)` sets, and on none when the selection holds more; the list offers to select every matching record only when they fit that limit. `.select_current_page_only()` removes that offer, so a selection holds only rows that the user ticked page by page, which suits a cursor-paginated table, since it has no total to select.
+
+## The viewer's layout
+
+The table's Columns menu lets each user arrange the list for their own work, with no code in the resource:
+
+- show or hide each `toggleable()` column;
+- pin columns to the start of the table, where they stay in view as the rest scroll sideways, with the selection checkboxes before them;
+- move a column up or down, among the pinned columns or among the others;
+- give a column a width in pixels, from 48 to 960, or clear the width to let the column fit its content; a pinned column keeps the width it had when it was pinned;
+- choose compact or comfortable rows.
+
+The browser keeps this layout per panel and resource, so it survives a reload and every later visit, and Reset layout returns to the columns as the resource declares them. The layout belongs to the browser and never reaches the server. A column that the resource no longer has, after a deploy that removes or renames it, drops out of the stored layout while the rest of it stays; a browser that keeps no storage, as in some private windows, shows the declared layout each time. Every control in the menu is a checkbox, a button or a number field, so the layout can be changed with a keyboard or a screen reader as well as a pointer.
+
+On The Forge's posts list, an editor pins the title, hides the slug and widens the stage, and the newsroom's admins each keep the columns they read most first.

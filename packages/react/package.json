@@ -101,7 +101,7 @@
             "name": "The posts list's page and table",
             "path": [
                 "../../crates/halogen/dist/assets/Index-*.js",
-                "../../crates/halogen/dist/assets/data-table-*.js"
+                "../../crates/halogen/dist/assets/data-table-????????.js"
             ],
             "gzip": true,
             "limit": "25 kB"

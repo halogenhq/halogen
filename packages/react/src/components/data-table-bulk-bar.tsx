@@ -6,43 +6,16 @@ import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { recordsTotal } from '@/components/data-table-pagination';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
 import type { Action, Records, RecordActionState, Resource, TableQuery } from '@/types';
 
-/** The parts of a TanStack table and row with `rowSelectionFeature` that selection needs. */
+/** The parts of a TanStack table with `rowSelectionFeature` that the bar needs. */
 type SelectableTable = {
     getSelectedRowIds: () => string[];
     getIsAllPageRowsSelected: () => boolean;
-    getIsSomePageRowsSelected: () => boolean;
     toggleAllPageRowsSelected: (value?: boolean) => void;
 };
-type SelectableRow = { getIsSelected: () => boolean; toggleSelected: (value?: boolean) => void };
-
-export function SelectPageCheckbox({ table }: { table: SelectableTable }) {
-    const t = useTranslator();
-    const all = table.getIsAllPageRowsSelected();
-    return (
-        <Checkbox
-            aria-label={t('table.selection.select_page')}
-            checked={all}
-            indeterminate={!all && table.getIsSomePageRowsSelected()}
-            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked)}
-        />
-    );
-}
-
-export function SelectRowCheckbox({ row }: { row: SelectableRow }) {
-    const t = useTranslator();
-    return (
-        <Checkbox
-            aria-label={t('table.selection.select_row')}
-            checked={row.getIsSelected()}
-            onCheckedChange={(checked) => row.toggleSelected(checked)}
-        />
-    );
-}
 
 type Props = {
     table: SelectableTable;
