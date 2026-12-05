@@ -42,6 +42,18 @@ describe('EntryView', () => {
         expect(screen.getByText('Since launch.')).toBeTruthy();
     });
 
+    it('describes its value with its tooltip, on a button or on its link', () => {
+        const component = { ...entry, tooltip: 'Since launch' };
+        render(<EntryView component={component} value={42} />);
+        const button = screen.getByRole('button', { name: '42' });
+        expect(screen.getByRole('tooltip', { hidden: true }).id).toBe(button.getAttribute('aria-describedby'));
+        cleanup();
+        render(<EntryView component={component} value={42} url="https://example.com/views" />);
+        const link = screen.getByRole('link', { name: '42' });
+        expect(screen.getByRole('tooltip', { hidden: true }).id).toBe(link.getAttribute('aria-describedby'));
+        expect(screen.queryByRole('button')).toBeNull();
+    });
+
     it('links its value to its URL, in a new tab when it asks', () => {
         render(<EntryView component={entry} value={42} url="https://example.com/views" />);
         const link = screen.getByRole('link', { name: '42' });

@@ -873,9 +873,12 @@ function ariaSort(direction: false | 'asc' | 'desc') {
     return 'none';
 }
 
-/** Whether a cell may be a link: one with its own button, such as a copyable text's, can't hold one. */
+/**
+ * Whether a cell may be a link: one with its own button, such as a copyable text's or the trigger of a text's tooltip,
+ * can't hold one.
+ */
 function isLinkable(column: Column) {
-    return column.copyable !== true;
+    return column.copyable !== true && !column.tooltip;
 }
 
 /** Where a row leads, and the cache tags of its prefetch. */

@@ -18,8 +18,8 @@ import type { TextColumn } from '@/types';
  * commas, or one per line with `list`, the first `limitList` of them. A `badge` shows each in a badge, and
  * `colors[value]` or `color` (gray by default) colors it. `limit` cuts the text with the whole text on hover, and
  * `wrap` and `lineClamp` let it run onto more lines. A missing value shows `default` as any other, or else the
- * `placeholder`. `icon` leads the value, the record's `description` attribute follows it, `tooltip` shows on hover,
- * and `copyable` adds a copy button.
+ * `placeholder`. `icon` leads the value, the record's `description` attribute follows it, `tooltip` shows on hover or
+ * focus of a button around the value, which keeps the cell from linking to its row, and `copyable` adds a copy button.
  */
 export function TextColumnCell({ column, value, record }: ColumnCellProps<TextColumn>) {
     const t = useTranslator();
@@ -50,7 +50,7 @@ export function TextColumnCell({ column, value, record }: ColumnCellProps<TextCo
     if (column.tooltip) {
         content = (
             <Tooltip>
-                <TooltipTrigger render={<span />}>{content}</TooltipTrigger>
+                <TooltipTrigger className="cursor-default text-start">{content}</TooltipTrigger>
                 <TooltipContent>{column.tooltip}</TooltipContent>
             </Tooltip>
         );

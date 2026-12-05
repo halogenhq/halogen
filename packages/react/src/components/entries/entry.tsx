@@ -35,16 +35,30 @@ type Props = {
 /**
  * An entry's value under its label, or beside it with `inlineLabel`, aligned by `alignment`, with its helper text. A
  * `hiddenLabel` is only read out. A URL links the value, with an Inertia visit to a page of the panel, a `copyable`
- * text entry has a copy button beside it, and `tooltip` shows on hover of the value. It has no control, and no value
- * in a form store.
+ * text entry has a copy button beside it, and `tooltip` shows on hover or focus of the value, whose link or a button
+ * around it is the tooltip's trigger. It has no control, and no value in a form store.
  */
 export function EntryView({ component, value, url, renderSchema }: Props) {
     const { panel } = usePage().props;
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
     const labelId = `${name}-label`;
-    let content: ReactNode = <EntryContent component={component} value={value} renderSchema={renderSchema} />;
-    if (url && isSafeUrl(url)) {
-        content = link(url, !!component.shouldOpenUrlInNewTab, panel.path, content);
+    const shown = <EntryContent component={component} value={value} renderSchema={renderSchema} />;
+    const href = url && isSafeUrl(url) ? url : undefined;
+    const newTab = !!component.shouldOpenUrlInNewTab;
+    let content: ReactNode = href ? link(href, newTab, panel.path, shown) : shown;
+    if (tooltip) {
+        // A tooltip shows on hover and on focus of its trigger, which it describes: the value's link, or a button.
+        content = (
+            <Tooltip>
+                <TooltipTrigger
+                    render={href ? link(href, newTab, panel.path) : undefined}
+                    className={href ? undefined : 'block min-w-0 cursor-default text-start'}
+                >
+                    {shown}
+                </TooltipTrigger>
+                <TooltipContent>{tooltip}</TooltipContent>
+            </Tooltip>
+        );
     }
     if (!isCustomEntry(component) && component.component === 'TextEntry' && component.copyable) {
         content = (
@@ -52,14 +66,6 @@ export function EntryView({ component, value, url, renderSchema }: Props) {
                 {content}
                 <CopyButton label={label} value={value} />
             </div>
-        );
-    }
-    if (tooltip) {
-        content = (
-            <Tooltip>
-                <TooltipTrigger render={<div />}>{content}</TooltipTrigger>
-                <TooltipContent>{tooltip}</TooltipContent>
-            </Tooltip>
         );
     }
     return (
@@ -100,7 +106,7 @@ function EntryContent({ component, value, renderSchema }: Omit<Props, 'url'>) {
 }
 
 /** `content` as a link to `url`, in a new tab, or with an Inertia visit when it is a page of the panel. */
-function link(url: string, newTab: boolean, panelPath: string, content: ReactNode) {
+function link(url: string, newTab: boolean, panelPath: string, content?: ReactNode) {
     const className = 'block min-w-0 underline-offset-4 hover:underline [&_p]:text-primary-text';
     if (newTab) {
         return (
