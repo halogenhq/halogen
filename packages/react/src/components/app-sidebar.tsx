@@ -1,6 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { HexagonIcon } from 'lucide-react';
-import { BrandLogo } from '@/components/brand-logo';
+import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { RenderHook } from '@/components/render-hook';
@@ -17,8 +16,10 @@ import {
 } from '@/components/ui/sidebar';
 
 /**
- * The panel's sidebar: the brand, the navigation and the user menu. It collapses as the panel's `sidebar` says, and,
- * collapsed to its icons, shows the `brandLogoCollapsed` instead of a logo it has no room for.
+ * The panel's sidebar: the brand, the navigation and the user menu, on the page's chrome tone apart from it by a
+ * hairline (D45). It collapses as the panel's `sidebar` says. Collapsed to its icons, it shows the
+ * `brandLogoCollapsed` instead of a logo it has no room for, or else the brand's monogram, which also stands beside
+ * the brand name of a panel without a logo.
  */
 export function AppSidebar() {
     const { panel } = usePage().props;
@@ -27,7 +28,7 @@ export function AppSidebar() {
     const collapsed = state === 'collapsed' && !isMobile;
 
     return (
-        <Sidebar collapsible={collapsible} variant="inset">
+        <Sidebar collapsible={collapsible}>
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
@@ -38,14 +39,14 @@ export function AppSidebar() {
                                     alt={panel.brandName}
                                     className="size-8 object-contain"
                                 />
-                            ) : panel.brandLogo ? (
+                            ) : panel.brandLogo && !collapsed ? (
                                 <BrandLogo panel={panel} className="max-w-full object-contain object-left" />
                             ) : (
                                 <>
-                                    <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                                        <HexagonIcon className="size-4" />
-                                    </div>
-                                    <span className="truncate font-semibold">{panel.brandName}</span>
+                                    <BrandMonogram panel={panel} />
+                                    <span className="truncate font-semibold text-sidebar-accent-foreground">
+                                        {panel.brandName}
+                                    </span>
                                 </>
                             )}
                         </SidebarMenuButton>

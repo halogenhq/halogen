@@ -1,7 +1,6 @@
 import { Head, usePage } from '@inertiajs/react';
-import { HexagonIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { BrandLogo } from '@/components/brand-logo';
+import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { RenderHook } from '@/components/render-hook';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { MAX_WIDTHS } from '@/lib/width';
@@ -15,22 +14,20 @@ export default function AuthLayout({ title, description, children }: LayoutProps
     const { panel } = usePage().props;
 
     return (
-        <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6">
+        <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-4 sm:p-6">
             <Head title={`${title} · ${panel.brandName}`} />
             <RenderHook hook="headEnd" />
             {panel.brandLogo ? (
                 <BrandLogo panel={panel} />
             ) : (
-                <div className="flex items-center gap-2 font-semibold">
-                    <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                        <HexagonIcon className="size-4" />
-                    </div>
+                <div className="flex items-center gap-2.5 text-sm font-semibold">
+                    <BrandMonogram panel={panel} />
                     {panel.brandName}
                 </div>
             )}
             <Card className={`w-full ${MAX_WIDTHS[panel.simplePageMaxContentWidth ?? 'sm']}`}>
                 <CardHeader className="text-center">
-                    <CardTitle className="text-xl">
+                    <CardTitle className="text-xl leading-7 tracking-[-0.015em]">
                         <h1>{title}</h1>
                     </CardTitle>
                     {description && <CardDescription>{description}</CardDescription>}

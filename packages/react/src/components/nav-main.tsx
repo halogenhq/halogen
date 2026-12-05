@@ -196,7 +196,7 @@ function NavGroup({
         <Collapsible open={open} onOpenChange={onOpenChange} render={<SidebarGroup />}>
             <SidebarGroupLabel
                 render={<CollapsibleTrigger />}
-                className="group/label w-full gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                className="group/label w-full gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground pointer-coarse:h-(--nav-item-h)"
             >
                 {label}
                 <ChevronRightIcon className="ml-auto transition-transform group-data-panel-open/label:rotate-90 rtl:rotate-180" />

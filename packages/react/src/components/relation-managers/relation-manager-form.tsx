@@ -64,7 +64,7 @@ export function RelationManagerForm({ resource, managerUrl, record, optionLabels
                         });
                     }}
                 >
-                    <FieldGroup className="max-h-[60vh] overflow-y-auto">
+                    <FieldGroup className="min-h-0 flex-1 overflow-y-auto">
                         <FormRenderer
                             store={store}
                             resourceUrl={managerUrl}

@@ -17,6 +17,9 @@
 
 /* Real variables, so that `Panel::font`, `mono_font` and `serif_font` replace them. */
 @theme {
+    /* Precision's base size, 13 / 20, for body text, table cells, labels and buttons. */
+    --text-sm: 0.8125rem;
+    --text-sm--line-height: calc(1.25 / 0.8125);
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
     --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
@@ -301,9 +304,23 @@
     }
 }
 
+/*
+ * The invisible hit area of a small control, such as a row's menu button, a checkbox or a switch: an `::after` box at
+ * least `--hit` square around the control's middle, so that it reaches 24 px with a mouse and 44 px on a coarse pointer
+ * without changing the layout (DS-10). The control must be positioned.
+ */
+@utility hit-area {
+    &::after {
+        content: '';
+        position: absolute;
+        inset: min(0px, calc((100% - var(--hit)) / 2));
+    }
+}
+
 @layer base {
+    /* Focus shows as a solid 2 px ring outside the control, at 3:1 or more on every surface. */
     * {
-        @apply border-border outline-ring/50;
+        @apply border-border outline-ring;
     }
     body {
         @apply bg-background text-foreground;

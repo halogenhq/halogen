@@ -155,7 +155,7 @@ function FormModal(props: ActionModalProps) {
                     {...props}
                     components={action.schema ?? []}
                     submit={text.submit}
-                    className="max-h-[60vh] overflow-y-auto"
+                    className="min-h-0 flex-1 overflow-y-auto"
                     footer={(buttons) => <DialogFooter>{buttons}</DialogFooter>}
                 />
             </DialogContent>
