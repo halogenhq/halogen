@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Alignment, Color, Component, EntryStates, Icon, Infolist, KeyBinding, Width};
+use crate::{Alignment, Breakpoint, Color, Component, EntryStates, Icon, Infolist, KeyBinding, NavigationBadge, Width};
 
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
 /// ID, which the server derives from the action's type, such as `publish-selected` for
@@ -31,6 +31,21 @@ pub struct Action {
     /// The trigger's tooltip. An icon button shows its label there unless this sets another.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
+    /// Whether a button shows its color as an outline on the card, rather than filled.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub outlined: bool,
+    /// The trigger's size, which defaults to `sm`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<ActionSize>,
+    /// Where the trigger's icon sits beside its label, which defaults to before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_position: Option<IconPosition>,
+    /// The breakpoint from which the trigger shows its label: below it, it is an icon button.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labeled_from: Option<Breakpoint>,
+    /// The badge on the trigger's corner, such as a count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<NavigationBadge>,
     /// Whether the action asks the user to confirm before it runs.
     pub requires_confirmation: bool,
     /// The components of the modal that collects the action's input before it runs.
@@ -205,7 +220,8 @@ impl BuiltinActionName {
     }
 }
 
-/// How an action's trigger shows, as Filament's `button()`, `link()` and `iconButton()` set it.
+/// How an action's trigger shows, as Filament's `button()`, `link()`, `iconButton()` and `badge()`
+/// set it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -216,15 +232,81 @@ pub enum ActionView {
     Link,
     /// The icon alone, named by the label, which is also its tooltip unless another is set.
     IconButton,
+    /// A badge with the label, in the subtle tint of its color.
+    Badge,
+}
+
+/// The size of an action's trigger, as Filament's `Size` sets it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+pub enum ActionSize {
+    /// Smaller than a table row's controls.
+    #[serde(rename = "xs")]
+    ExtraSmall,
+    /// A table row's or a toolbar's control.
+    #[serde(rename = "sm")]
+    Small,
+    /// A form's control.
+    #[serde(rename = "md")]
+    Medium,
+    /// Larger than a form's control.
+    #[serde(rename = "lg")]
+    Large,
+}
+
+/// Where an icon sits beside its label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum IconPosition {
+    /// Before the label.
+    Before,
+    /// After the label.
+    After,
+}
+
+/// Where a dropdown menu opens beside its trigger: on a side, and aligned with the trigger's start,
+/// center or end, as in `bottom-end`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum DropdownPlacement {
+    /// Above the trigger, centered.
+    Top,
+    /// Above the trigger, from its start.
+    TopStart,
+    /// Above the trigger, up to its end.
+    TopEnd,
+    /// Below the trigger, centered.
+    Bottom,
+    /// Below the trigger, from its start.
+    BottomStart,
+    /// Below the trigger, up to its end.
+    BottomEnd,
+    /// Left of the trigger, centered.
+    Left,
+    /// Left of the trigger, from its top.
+    LeftStart,
+    /// Left of the trigger, up to its bottom.
+    LeftEnd,
+    /// Right of the trigger, centered.
+    Right,
+    /// Right of the trigger, from its top.
+    RightStart,
+    /// Right of the trigger, up to its bottom.
+    RightEnd,
 }
 
 /// Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
-/// actions a button, unless `view` sets another.
+/// actions a button, unless `view` sets another. A group in the group is a section of the menu, set
+/// apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
+/// buttons instead of a menu.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
 pub struct ActionGroup {
-    /// The actions in the menu, in order.
-    pub group: Vec<Action>,
+    /// The actions in the menu, and its sections, in order.
+    pub group: Vec<ActionItem>,
     /// The trigger's label, which defaults to "Open actions", or for bulk actions "Bulk actions".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -240,6 +322,34 @@ pub struct ActionGroup {
     /// The trigger's tooltip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
+    /// Whether a button trigger shows its color as an outline on the card, rather than filled.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub outlined: bool,
+    /// The trigger's size, which defaults to `sm`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<ActionSize>,
+    /// Where the trigger's icon sits beside its label, which defaults to before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_position: Option<IconPosition>,
+    /// The breakpoint from which the trigger shows its label: below it, it is an icon button.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labeled_from: Option<Breakpoint>,
+    /// The badge on the trigger's corner, such as a count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<NavigationBadge>,
+    /// Where the menu opens beside its trigger, which defaults to below it, up to its end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropdown_placement: Option<DropdownPlacement>,
+    /// How wide the menu is, which defaults to its longest label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropdown_width: Option<Width>,
+    /// How tall the menu grows, in pixels, before it scrolls, which defaults to the room that the
+    /// page leaves it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_height: Option<u32>,
+    /// Whether the actions show as one row of joined buttons, rather than in a menu.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub button_group: bool,
 }
 
 /// An entry of a list of actions: an action, or a group of them.
@@ -259,6 +369,24 @@ impl From<Action> for ActionItem {
     }
 }
 
+impl ActionItem {
+    /// The entry's actions, in order: itself, or each action of the group and of its sections.
+    pub fn actions(&self) -> Vec<&Action> {
+        match self {
+            Self::Action(action) => vec![action],
+            Self::Group(group) => group.group.iter().flat_map(Self::actions).collect(),
+        }
+    }
+
+    /// The entry's actions, in order, to change, as [`actions`](Self::actions) lists them.
+    pub fn actions_mut(&mut self) -> Vec<&mut Action> {
+        match self {
+            Self::Action(action) => vec![action],
+            Self::Group(group) => group.group.iter_mut().flat_map(Self::actions_mut).collect(),
+        }
+    }
+}
+
 /// What an action is on one record, which the page receives per record beside the schema. A record
 /// that hides an action has no state for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -274,6 +402,22 @@ pub struct RecordActionState {
     /// The page that a URL action opens for the record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// The trigger's label on the record, in place of the action's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// The trigger's icon on the record, in place of the action's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// The trigger's color on the record, in place of the action's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    /// The badge on the trigger's corner on the record, in place of the action's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<NavigationBadge>,
+    /// The policy's denial, which the trigger shows as a danger toast instead of running the
+    /// action, for an action that the user may not run on the record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authorization_notification: Option<String>,
 }
 
 #[cfg(test)]
@@ -403,22 +547,77 @@ mod tests {
     }
 
     #[test]
-    fn a_group_holds_its_actions() {
+    fn a_group_holds_its_actions_and_sections() {
         let group = round_trip(ActionItem::Group(ActionGroup {
-            group: vec![publish()],
+            group: vec![publish().into()],
             ..ActionGroup::default()
         }));
         assert_eq!(group, json!({ "group": [round_trip(ActionItem::from(publish()))] }));
 
-        let labelled = round_trip(ActionItem::Group(ActionGroup {
-            group: vec![publish()],
+        let section = ActionGroup {
+            group: vec![
+                Action {
+                    name: "delete".into(),
+                    ..publish()
+                }
+                .into(),
+            ],
+            ..ActionGroup::default()
+        };
+        let mut nested = ActionItem::Group(ActionGroup {
+            group: vec![publish().into(), ActionItem::Group(section)],
             label: Some("More".into()),
             icon: Some(Icon::Send),
             view: Some(ActionView::Button),
+            outlined: true,
+            dropdown_placement: Some(DropdownPlacement::TopStart),
+            dropdown_width: Some(Width::Small),
+            max_height: Some(320),
+            button_group: true,
             ..ActionGroup::default()
+        });
+        let names = |item: &ActionItem| {
+            item.actions()
+                .iter()
+                .map(|action| action.name.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&nested), ["publish", "delete"]);
+        nested.actions_mut()[1].label = "Delete".into();
+
+        let json = round_trip(nested);
+        assert_eq!(json["label"], json!("More"));
+        assert_eq!(json["view"], json!("button"));
+        assert_eq!(json["outlined"], json!(true));
+        assert_eq!(json["dropdownPlacement"], json!("top-start"));
+        assert_eq!(json["dropdownWidth"], json!("sm"));
+        assert_eq!(json["maxHeight"], json!(320));
+        assert_eq!(json["buttonGroup"], json!(true));
+        assert_eq!(json["group"][1]["group"][0]["label"], json!("Delete"));
+    }
+
+    #[test]
+    fn a_trigger_carries_its_style_size_icon_position_and_badge() {
+        let action = round_trip(ActionItem::from(Action {
+            view: Some(ActionView::Badge),
+            color: Some(Color::Warning),
+            outlined: true,
+            size: Some(ActionSize::Large),
+            icon_position: Some(IconPosition::After),
+            labeled_from: Some(Breakpoint::Md),
+            badge: Some(NavigationBadge {
+                label: "3".into(),
+                color: Some(Color::Warning),
+                tooltip: None,
+            }),
+            ..publish()
         }));
-        assert_eq!(labelled["label"], json!("More"));
-        assert_eq!(labelled["view"], json!("button"));
+        assert_eq!(action["view"], json!("badge"));
+        assert_eq!(action["outlined"], json!(true));
+        assert_eq!(action["size"], json!("lg"));
+        assert_eq!(action["iconPosition"], json!("after"));
+        assert_eq!(action["labeledFrom"], json!("md"));
+        assert_eq!(action["badge"], json!({ "label": "3", "color": "warning" }));
     }
 
     #[test]
@@ -428,10 +627,32 @@ mod tests {
             disabled: true,
             tooltip: Some("Not yours.".into()),
             url: Some("/blog/hello".into()),
+            ..RecordActionState::default()
         };
         assert_eq!(
             round_trip(state),
             json!({ "disabled": true, "tooltip": "Not yours.", "url": "/blog/hello" })
+        );
+        let state = RecordActionState {
+            label: Some("Unfeature".into()),
+            icon: Some(Icon::PinOff),
+            color: Some(Color::Gray),
+            badge: Some(NavigationBadge {
+                label: "2".into(),
+                ..NavigationBadge::default()
+            }),
+            authorization_notification: Some("An editor features posts.".into()),
+            ..RecordActionState::default()
+        };
+        assert_eq!(
+            round_trip(state),
+            json!({
+                "label": "Unfeature",
+                "icon": "pin-off",
+                "color": "gray",
+                "badge": { "label": "2" },
+                "authorizationNotification": "An editor features posts.",
+            })
         );
     }
 }

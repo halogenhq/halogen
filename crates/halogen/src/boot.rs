@@ -502,10 +502,7 @@ fn unlabeled(schema: &schema::Resource) -> Vec<String> {
 
 /// Adds the actions of `items` with an empty label to `unlabeled`, and the fields of their modals.
 fn unlabeled_actions(items: &[ActionItem], unlabeled: &mut Vec<String>) {
-    let actions = items.iter().flat_map(|item| match item {
-        ActionItem::Action(action) => std::slice::from_ref(&**action),
-        ActionItem::Group(group) => &group.group[..],
-    });
+    let actions = items.iter().flat_map(ActionItem::actions);
     for action in actions {
         let owner = format!("the action `{}`", action.name);
         for component in action.schema.iter().flatten() {
@@ -605,7 +602,7 @@ mod tests {
             }
             .into(),
             ActionItem::Group(ActionGroup {
-                group: vec![action("archive", "")],
+                group: vec![action("archive", "").into()],
                 ..ActionGroup::default()
             }),
         ];

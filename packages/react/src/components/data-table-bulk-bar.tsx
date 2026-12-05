@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
-import { ActionGroupMenu } from '@/components/actions/action-group-menu';
+import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
@@ -107,9 +107,10 @@ export function DataTableBulkBar({ table, selection, resource, records, query, b
                             <ActionGroupMenu
                                 key={index}
                                 group={item}
-                                actions={item.group}
-                                states={Object.fromEntries(item.group.map((action) => [action.name, NO_STATE]))}
-                                running={item.group.find((action) => runner.running === url(action))?.name}
+                                states={Object.fromEntries(
+                                    actionsOf(item.group).map((action) => [action.name, NO_STATE]),
+                                )}
+                                running={actionsOf(item.group).find((action) => runner.running === url(action))?.name}
                                 onRun={run}
                                 bulk
                             />

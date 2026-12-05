@@ -1,0 +1,326 @@
+{
+    "description": "Record actions' triggers, badges, menu sections and placement, and button groups.",
+    "cases": [
+        {
+            "name": "a badge, an outlined large button with its icon after its label, a label from md up and a count badge",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "name": "feature",
+                            "label": "Feature",
+                            "icon": "star",
+                            "color": "info",
+                            "view": "badge",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "pin",
+                            "label": "Pin",
+                            "color": "primary",
+                            "view": "button",
+                            "outlined": true,
+                            "size": "lg",
+                            "iconPosition": "after",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "archive",
+                            "label": "Archive",
+                            "icon": "archive",
+                            "color": "warning",
+                            "view": "button",
+                            "tooltip": "Move to the archive",
+                            "labeledFrom": "md",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "duplicate",
+                            "label": "Duplicate",
+                            "icon": "copy",
+                            "badge": {
+                                "label": "3",
+                                "color": "warning"
+                            },
+                            "requiresConfirmation": false
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "Feature"
+                },
+                {
+                    "role": "button",
+                    "name": "Pin"
+                },
+                {
+                    "role": "button",
+                    "name": "Archive"
+                },
+                {
+                    "text": "3"
+                }
+            ]
+        },
+        {
+            "name": "a menu with a labelled section, placed above its trigger, narrow and short",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "group": [
+                                {
+                                    "name": "duplicate",
+                                    "label": "Duplicate",
+                                    "icon": "copy",
+                                    "requiresConfirmation": false
+                                },
+                                {
+                                    "group": [
+                                        {
+                                            "name": "unpublish",
+                                            "label": "Unpublish",
+                                            "color": "danger",
+                                            "requiresConfirmation": true
+                                        }
+                                    ],
+                                    "label": "Danger zone"
+                                }
+                            ],
+                            "dropdownPlacement": "top-start",
+                            "dropdownWidth": "sm",
+                            "maxHeight": 240
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "menuitem",
+                    "name": "Duplicate"
+                },
+                {
+                    "text": "Danger zone"
+                },
+                {
+                    "role": "menuitem",
+                    "name": "Unpublish"
+                }
+            ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.actions.open"
+                }
+            }
+        },
+        {
+            "name": "a button group",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [
+                        {
+                            "group": [
+                                {
+                                    "name": "pin",
+                                    "label": "Pin",
+                                    "color": "primary",
+                                    "view": "button",
+                                    "requiresConfirmation": false
+                                },
+                                {
+                                    "name": "archive",
+                                    "label": "Archive",
+                                    "icon": "archive",
+                                    "color": "warning",
+                                    "view": "iconButton",
+                                    "tooltip": "Move to the archive",
+                                    "requiresConfirmation": false
+                                }
+                            ],
+                            "buttonGroup": true
+                        }
+                    ],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                }
+            ],
+            "expect": [
+                {
+                    "role": "group"
+                },
+                {
+                    "role": "button",
+                    "name": "Pin"
+                },
+                {
+                    "role": "button",
+                    "name": "Archive"
+                }
+            ]
+        }
+    ]
+}

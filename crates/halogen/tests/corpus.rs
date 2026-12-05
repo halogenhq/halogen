@@ -30,13 +30,16 @@ use halogen::form::{
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions, RecordActions};
-use halogen::schema::{self, Alignment, Breakpoint, Breakpoints, FiltersLayout};
+use halogen::schema::{
+    self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
+};
 use halogen::table::{
     DateFilter, IconColumn, ImageColumn, QueryFilter, RelationKey, RelationValue, SelectFilter, Table, TernaryFilter,
     TextColumn,
 };
 use halogen::{
-    ActionDefinition, ActionResult, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status, Width,
+    ActionDefinition, ActionResult, Badge, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status,
+    Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
@@ -1846,6 +1849,69 @@ fn record_actions() -> Vec<Value> {
     ]
 }
 
+fn action_presentation() -> Vec<Value> {
+    let table = |actions: Actions<Posts>| {
+        let mut table = Table::<Post>::new()
+            .columns((TextColumn::new(Post::title),))
+            .to_schema();
+        table.record_actions = actions.to_schema();
+        table
+    };
+    let first = || json!([posts()[0].clone()]);
+    vec![
+        list(
+            "a badge, an outlined large button with its icon after its label, a label from md up and a count badge",
+            table(
+                Actions::new()
+                    .add_with::<Feature>(|definition| definition.badge().color(Color::Info))
+                    .add_with::<Pin>(|definition| {
+                        definition
+                            .outlined()
+                            .size(ActionSize::Large)
+                            .icon_position(IconPosition::After)
+                    })
+                    .add_with::<Archive>(|definition| definition.button().labeled_from(Breakpoint::Md))
+                    .add_with::<Duplicate>(|definition| definition.count_badge(Badge::new(3).color(Color::Warning))),
+            ),
+            first(),
+            vec![
+                role("button", "Feature"),
+                role("button", "Pin"),
+                role("button", "Archive"),
+                text("3"),
+            ],
+        ),
+        clicking(
+            list(
+                "a menu with a labelled section, placed above its trigger, narrow and short",
+                table(
+                    Actions::new().group(
+                        ActionGroup::new()
+                            .add::<Duplicate>()
+                            .group(ActionGroup::new().label("Danger zone").add::<Unpublish>())
+                            .dropdown_placement(DropdownPlacement::TopStart)
+                            .dropdown_width(Width::Small)
+                            .max_height(240),
+                    ),
+                ),
+                first(),
+                vec![
+                    role("menuitem", "Duplicate"),
+                    text("Danger zone"),
+                    role("menuitem", "Unpublish"),
+                ],
+            ),
+            role_named("button", "table.actions.open"),
+        ),
+        list(
+            "a button group",
+            table(Actions::new().group(ActionGroup::new().button_group().add::<Pin>().add::<Archive>())),
+            first(),
+            vec![any("group"), role("button", "Pin"), role("button", "Archive")],
+        ),
+    ]
+}
+
 fn toolbar_actions() -> Vec<Value> {
     let table = |actions: BulkActions<Posts>| {
         let mut table = Table::<Post>::new()
@@ -2000,6 +2066,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "record-actions",
             "Record actions: the built-ins, triggers, modals, URL actions and groups.",
             record_actions(),
+        ),
+        (
+            "action-presentation",
+            "Record actions' triggers, badges, menu sections and placement, and button groups.",
+            action_presentation(),
         ),
         (
             "toolbar-actions",

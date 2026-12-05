@@ -3,13 +3,14 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
-use laravel::rate_limit::Limit;
 use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
 use super::definition::RecordFn;
-use super::trigger::{Trigger, trigger_methods};
-use super::{ActionDefinition, ActionName, Input, Relationships, check_modal, modal_for, throttle, validate};
+use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
+use super::{
+    ActionDefinition, ActionName, Input, RateLimit, Relationships, check_modal, modal_for, throttle, validate,
+};
 use crate::form::Form;
 use crate::http::PanelUser;
 use crate::resource::{BoxFuture, ModelResource};
@@ -165,11 +166,11 @@ impl<R: ModelResource> BulkActions<R> {
             items.push(match entry {
                 BulkEntry::Action(action) => action.schema_for(user).await?.into(),
                 BulkEntry::Group(group) => {
-                    let mut schema = group.to_schema();
-                    for (action, action_schema) in group.actions.iter().zip(&mut schema.group) {
-                        *action_schema = action.schema_for(user).await?;
+                    let mut item = schema::ActionItem::Group(group.to_schema());
+                    for (action, schema) in group.actions.iter().zip(item.actions_mut()) {
+                        *schema = action.schema_for(user).await?;
                     }
-                    schema::ActionItem::Group(schema)
+                    item
                 }
             });
         }
@@ -234,6 +235,8 @@ impl<R: ModelResource> BulkActionGroup<R> {
 
     trigger_methods!();
 
+    trigger_style_methods!();
+
     /// Adds the bulk action `A` to the menu.
     ///
     /// # Panics
@@ -247,12 +250,8 @@ impl<R: ModelResource> BulkActionGroup<R> {
 
     fn to_schema(&self) -> schema::ActionGroup {
         schema::ActionGroup {
-            group: self.actions.iter().map(|action| action.schema.clone()).collect(),
-            label: self.trigger.label.as_ref().map(crate::i18n::Label::text),
-            icon: self.trigger.icon,
-            color: self.trigger.color,
-            view: self.trigger.view,
-            tooltip: self.trigger.tooltip.clone(),
+            group: self.actions.iter().map(|action| action.schema.clone().into()).collect(),
+            ..self.trigger.to_group()
         }
     }
 }
@@ -274,7 +273,7 @@ pub struct BulkRecordAction<R: ModelResource> {
     schema: schema::Action,
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
-    rate_limit: Option<Limit>,
+    rate_limit: Option<RateLimit>,
     runner: Box<dyn BulkRunner<R>>,
 }
 
@@ -334,7 +333,7 @@ impl<R: ModelResource<User: PanelUser>> BulkRecordAction<R> {
     /// Counts a run by `user` on the selected records of the resource `slug`, whichever they are,
     /// against the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
     pub async fn throttle(&self, user: &R::User, slug: &str) -> laravel::Result<()> {
-        throttle(self.rate_limit, user, &format!("{slug}|{}", self.name())).await
+        throttle(self.rate_limit.as_ref(), user, &format!("{slug}|{}", self.name())).await
     }
 }
 

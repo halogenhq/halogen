@@ -1,4 +1,5 @@
 import { usePage } from '@inertiajs/react';
+import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -14,11 +15,14 @@ type Props = {
     states: Record<string, RecordActionState>;
 };
 
-/** The actions in a record page's header, as buttons that wrap, with the modal they open. */
+/**
+ * The actions in a record page's header, as buttons that wrap, with the modal they open, which the page's address may
+ * name as a deep link.
+ */
 export function HeaderActions({ resource, record, actions, states }: Props) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
-    const runner = useActionRunner(resource.slug, base);
+    const runner = useActionRunner(resource.slug, base, actions);
     const items = useFoldedActions(actions, (action) => !!states[action.name]);
     return (
         <>
@@ -43,7 +47,7 @@ export function HeaderActions({ resource, record, actions, states }: Props) {
  */
 export function useFoldedActions(items: ActionItem[], isShown: (action: Action) => boolean): ActionItem[] {
     const isNarrow = useIsMobile('sm');
-    const shown = items.filter((item) => ('group' in item ? item.group.some(isShown) : isShown(item)));
+    const shown = items.filter((item) => ('group' in item ? actionsOf(item.group).some(isShown) : isShown(item)));
     if (!isNarrow || shown.length < 3) return items;
-    return [shown[0], { group: shown.slice(1).flatMap((item) => ('group' in item ? item.group : [item])) }];
+    return [shown[0], { group: actionsOf(shown.slice(1)) }];
 }

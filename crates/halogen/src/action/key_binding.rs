@@ -82,10 +82,7 @@ pub(crate) fn page_problems<'a>(name: &str, lists: impl IntoIterator<Item = &'a 
 
 /// The actions of `items`, those of its groups included.
 fn actions(items: &[ActionItem]) -> impl Iterator<Item = &schema::Action> {
-    items.iter().flat_map(|item| match item {
-        ActionItem::Action(action) => std::slice::from_ref(&**action),
-        ActionItem::Group(group) => &group.group[..],
-    })
+    items.iter().flat_map(ActionItem::actions)
 }
 
 #[cfg(test)]
@@ -126,11 +123,14 @@ mod tests {
             [KeyBinding::new(Key::A), KeyBinding::primary(Key::P).shift()],
         );
         let grouped = ActionItem::Group(ActionGroup {
-            group: vec![Action {
-                name: "feature".into(),
-                key_bindings: vec![KeyBinding::new(Key::A)],
-                ..Action::default()
-            }],
+            group: vec![
+                Action {
+                    name: "feature".into(),
+                    key_bindings: vec![KeyBinding::new(Key::A)],
+                    ..Action::default()
+                }
+                .into(),
+            ],
             ..ActionGroup::default()
         });
         assert_eq!(

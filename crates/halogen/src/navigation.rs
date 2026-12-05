@@ -354,7 +354,8 @@ impl<U> Clone for NavigationItem<U> {
 }
 
 /// A short text, such as a count, beside an item of the sidebar, which a resource's or a page's
-/// `navigation_badge` function returns, or an item's [`badge`](NavigationItem::badge):
+/// `navigation_badge` function returns, or an item's [`badge`](NavigationItem::badge), or on the
+/// corner of an action's trigger, as its definition's `count_badge` or `badge_with` sets it:
 ///
 /// ```ignore
 /// async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
@@ -369,6 +370,11 @@ impl<U> Clone for NavigationItem<U> {
 pub struct Badge(schema::NavigationBadge);
 
 impl Badge {
+    /// The badge as the schema has it.
+    pub(crate) fn into_schema(self) -> schema::NavigationBadge {
+        self.0
+    }
+
     /// A badge that shows `label`.
     pub fn new(label: impl Display) -> Self {
         Self(schema::NavigationBadge {

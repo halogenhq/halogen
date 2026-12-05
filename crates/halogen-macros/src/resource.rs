@@ -3585,6 +3585,18 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                     data,
                 ))
             }
+
+            /// The URL of the list that opens the modal of the record action `A` on the record whose
+            /// route key is `key`, as in `PostResource::action_url::<Publish>(&post.id)`: the list
+            /// opens it once the server authorizes it as it would the run, and opens nothing for an
+            /// action without a modal, so that a link never runs one.
+            pub fn action_url<A: ::halogen::Action<Self>>(key: &RouteKey) -> ::laravel::Result<::std::string::String> {
+                ::core::result::Result::Ok(::halogen::macro_support::action_url(
+                    ::halogen::ResourcePage::<RouteKey>::Index.url::<#user>(&#labels.slug)?,
+                    A::NAME,
+                    key,
+                ))
+            }
         },
         action_fields: quote! {
             record_actions: ::halogen::action::Actions<#resource>,

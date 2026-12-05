@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
-import { http, router } from '@inertiajs/react';
+import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
+import { ActionTrigger } from '@/components/actions/action-trigger';
 import { RecordActions } from '@/components/actions/record-actions';
-import type { Action, ActionItem, RecordActionState, Resource } from '@/types';
+import { toast } from '@/lib/toast';
+import type { Action, ActionItem, ActionView, Color, RecordActionState, Resource } from '@/types';
+
+vi.mock('@/lib/toast', async (original) => ({
+    ...(await original<typeof import('@/lib/toast')>()),
+    toast: vi.fn(),
+}));
 
 afterEach(() => {
     cleanup();
@@ -173,15 +180,7 @@ describe('RecordActions', () => {
 
     it('shows a bulk group as a "Bulk actions" button, with the labels of actions on the selection', async () => {
         const onRun = vi.fn();
-        render(
-            <ActionGroupMenu
-                group={{ group: [destroy] }}
-                actions={[destroy]}
-                states={{ delete: {} }}
-                onRun={onRun}
-                bulk
-            />,
-        );
+        render(<ActionGroupMenu group={{ group: [destroy] }} states={{ delete: {} }} onRun={onRun} bulk />);
         await openMenu(screen.getByRole('button', { name: 'Bulk actions' }));
         const [item] = await screen.findAllByRole('menuitem');
         expect(item.textContent).toBe('Delete selected');
@@ -226,5 +225,234 @@ describe('RecordActions', () => {
                 headers: expect.objectContaining({ 'X-Inertia-Partial-Component': 'Halogen/Resources/View' }),
             }),
         );
+    });
+});
+
+/** The classes of the trigger of `action` in `view`. */
+function triggerClasses(action: Action, view: ActionView) {
+    render(<ActionTrigger action={action} state={{}} view={view} running={false} onRun={() => {}} />);
+    const trigger = screen.getByRole('button', { name: action.label ?? '' });
+    cleanup();
+    return trigger.className;
+}
+
+const COLORS: Color[] = ['primary', 'gray', 'success', 'warning', 'danger', 'info'];
+
+describe('ActionTrigger', () => {
+    it.each(COLORS)('fills a button in %s, or outlines it with `outlined`', (color) => {
+        expect(triggerClasses({ ...archive, color }, 'button')).toContain(`bg-${color} text-${color}-foreground`);
+        const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button');
+        expect(outlined).toContain(`border-${color} text-${color}-text`);
+        expect(outlined).not.toContain(`bg-${color} `);
+    });
+
+    it('outlines a button without a color on the card', () => {
+        expect(triggerClasses(archive, 'button')).toContain('border-border bg-card');
+    });
+
+    it.each(COLORS)('colors the text of a link and an icon button in %s', (color) => {
+        expect(triggerClasses({ ...archive, color }, 'link')).toContain(`text-${color}-text`);
+        expect(triggerClasses({ ...archive, color, icon: 'pencil' }, 'iconButton')).toContain(`text-${color}-text`);
+    });
+
+    it.each(COLORS)('tints a badge in %s, and in gray without a color', (color) => {
+        expect(triggerClasses({ ...archive, color }, 'badge')).toContain(`bg-${color}-subtle text-${color}-text`);
+        expect(triggerClasses(archive, 'badge')).toContain('bg-gray-subtle text-gray-text');
+    });
+
+    it('sizes a trigger, puts its icon after its label, and shows a count on its corner', () => {
+        render(
+            <ActionTrigger
+                action={{
+                    ...archive,
+                    icon: 'pencil',
+                    size: 'lg',
+                    iconPosition: 'after',
+                    badge: { label: '3', color: 'warning', tooltip: 'Three waiting' },
+                }}
+                state={{}}
+                view="button"
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: /Archive/ });
+        expect(trigger.className).toContain('h-(--control-h-lg)');
+        expect(trigger.firstElementChild?.textContent).toBe('Archive');
+        expect(trigger.children[1].tagName.toLowerCase()).toBe('svg');
+        const badge = trigger.lastElementChild as HTMLElement;
+        expect(badge.textContent).toBe('3 Three waiting');
+        expect(badge.className).toContain('bg-warning-subtle');
+    });
+
+    it('shows the label from `labeledFrom` up, and names the trigger by it below', () => {
+        render(
+            <ActionTrigger
+                action={{ ...archive, icon: 'pencil', labeledFrom: 'md' }}
+                state={{}}
+                view="button"
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: 'Archive' });
+        expect(trigger.querySelector('span')?.className).toBe('hidden md:inline');
+    });
+
+    it("words, draws and colors the trigger as the record's state says", () => {
+        const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false, icon: 'pin' };
+        render(
+            <ActionTrigger
+                action={feature}
+                state={{ label: 'Unfeature', icon: 'pin-off', color: 'gray', badge: { label: '1' } }}
+                view="button"
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: /Unfeature/ });
+        expect(trigger.className).toContain('bg-gray');
+        expect(trigger.textContent).toBe('Unfeature1');
+    });
+});
+
+describe('ActionGroupMenu', () => {
+    it('sets its sections apart, headed by their labels, and opens where the group places it', async () => {
+        render(
+            <ActionGroupMenu
+                group={{
+                    group: [archive, { group: [publish], label: 'Review' }, destroy],
+                    dropdownPlacement: 'top-start',
+                    dropdownWidth: 'sm',
+                    maxHeight: 200,
+                }}
+                states={{ archive: {}, publish: {}, delete: {} }}
+                onRun={() => {}}
+            />,
+        );
+        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
+        const menu = await screen.findByRole('menu');
+        expect(menu.className).toContain('w-sm!');
+        expect(menu.style.maxHeight).toBe('min(200px, var(--available-height))');
+        expect(menu.getAttribute('data-side')).toBe('top');
+        expect(menu.getAttribute('data-align')).toBe('start');
+        expect(screen.getAllByRole('separator')).toHaveLength(2);
+        expect(screen.getByText('Review')).not.toBeNull();
+        expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+            'Archive',
+            'Publish',
+            'Delete',
+        ]);
+    });
+
+    it('leaves out a section whose actions the record shows none of', async () => {
+        render(
+            <ActionGroupMenu
+                group={{ group: [archive, { group: [publish], label: 'Review' }] }}
+                states={{ archive: {} }}
+                onRun={() => {}}
+            />,
+        );
+        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
+        await screen.findByRole('menu');
+        expect(screen.queryByRole('separator')).toBeNull();
+        expect(screen.queryByText('Review')).toBeNull();
+    });
+
+    it('shows a button group as joined buttons that run their actions, its icon buttons outlined', () => {
+        const onRun = vi.fn();
+        const approve: Action = { ...archive, icon: 'check', view: 'iconButton', color: 'success' };
+        render(
+            <ActionGroupMenu
+                group={{ group: [approve, publish], buttonGroup: true }}
+                states={{ archive: {}, publish: {} }}
+                onRun={onRun}
+            />,
+        );
+        expect(screen.getByRole('group').getAttribute('data-slot')).toBe('button-group');
+        expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('border-success text-success-text');
+        fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+        expect(onRun).toHaveBeenCalledWith(publish, expect.anything());
+    });
+});
+
+describe('Authorization notification', () => {
+    it("shows the policy's denial as a toast rather than running the action", () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([archive], { archive: { authorizationNotification: 'Only editors archive posts.' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+        expect(post).not.toHaveBeenCalled();
+        expect(toast).toHaveBeenCalledWith({ status: 'danger', title: 'Only editors archive posts.' });
+    });
+});
+
+describe('Deep links', () => {
+    /** Renders the list's runner at `address`, with the record actions `actions`. */
+    function renderAt(address: string, actions: ActionItem[]) {
+        window.history.replaceState({}, '', address);
+        function List() {
+            const runner = useActionRunner('posts', '/admin/posts', actions);
+            return <>{runner.modal}</>;
+        }
+        render(<List />);
+    }
+
+    /** Gives the page the list's address and component, until the returned function puts the shared page back. */
+    function mockPage() {
+        const page = vi.mocked(usePage).getMockImplementation()!;
+        vi.mocked(usePage).mockImplementation(() => ({
+            ...page(),
+            url: '/admin/posts',
+            component: 'Halogen/Resources/Index',
+        }));
+        return () => vi.mocked(usePage).mockImplementation(page);
+    }
+
+    it("opens the action's modal on the record once the page authorizes it, and drops the link", async () => {
+        const restore = mockPage();
+        const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
+        const request = vi.fn().mockResolvedValue({
+            data: JSON.stringify({ component: 'Halogen/Resources/Index', props: { actionModal: {} } }),
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        try {
+            renderAt('/admin/posts?page=2&action=publish&record=12', [archive, { group: [publish] }]);
+            expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts?page=2' }));
+            expect(await screen.findByRole('alertdialog')).not.toBeNull();
+            expect(request).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    url: '/admin/posts?action=publish&record=12',
+                    headers: expect.objectContaining({ 'X-Inertia-Partial-Data': 'actionModal' }),
+                }),
+            );
+        } finally {
+            restore();
+        }
+    });
+
+    it('shows a refusal, and no modal, when the page denies the action', async () => {
+        const restore = mockPage();
+        vi.spyOn(router, 'replace').mockImplementation(() => {});
+        const request = vi.fn().mockRejectedValue(new Error('403'));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        try {
+            renderAt('/admin/posts?action=publish&record=12', [publish]);
+            await act(async () => {});
+            expect(toast).toHaveBeenCalledWith(expect.objectContaining({ status: 'danger' }));
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+        } finally {
+            restore();
+        }
+    });
+
+    it('never runs an action without a modal from an address', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        vi.spyOn(router, 'replace').mockImplementation(() => {});
+        const getClient = vi.spyOn(http, 'getClient');
+        renderAt('/admin/posts?action=archive&record=12', [archive]);
+        await act(async () => {});
+        expect(post).not.toHaveBeenCalled();
+        expect(getClient).not.toHaveBeenCalled();
+        expect(screen.queryByRole('alertdialog')).toBeNull();
     });
 });

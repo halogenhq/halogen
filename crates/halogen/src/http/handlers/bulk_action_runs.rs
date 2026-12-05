@@ -69,12 +69,9 @@ pub async fn store<U: PanelUser>(
         .await?;
     let label = table
         .toolbar_actions
-        .into_iter()
-        .flat_map(|item| match item {
-            ActionItem::Action(candidate) => vec![*candidate],
-            ActionItem::Group(group) => group.group,
-        })
-        .find_map(|candidate| (candidate.name == action).then_some(candidate.label))
+        .iter()
+        .flat_map(ActionItem::actions)
+        .find_map(|candidate| (candidate.name == action).then(|| candidate.label.clone()))
         .unwrap_or_default();
     summary(&panel, &action, &label, outcome).send()?;
     Ok(Redirect::back().into_response())

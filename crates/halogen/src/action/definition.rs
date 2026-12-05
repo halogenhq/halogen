@@ -1,14 +1,18 @@
 use std::any::{Any, TypeId};
+use std::sync::Arc;
 
+use laravel::auth::Access;
 use laravel::rate_limit::Limit;
+use laravel::time::ExactDuration;
 
 use super::modal::{Modal, RecordModal};
-use super::trigger::{Trigger, trigger_methods};
+use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::url::UrlFn;
 use super::{Action, Footer, FooterAction, RecordAction};
-use crate::ModelResource;
 use crate::form::{Form, FormComponent, IntoComponents, Step, Wizard};
+use crate::i18n::Label;
 use crate::schema::{self, KeyBinding};
+use crate::{Badge, Color, Icon, ModelResource, Notification};
 
 /// A closure that decides something about a record, such as whether it shows the action.
 pub(super) type RecordFn<M> = dyn Fn(&M) -> bool + Send + Sync;
@@ -21,6 +25,90 @@ pub(super) struct Fill<M, I> {
     pub(super) user: TypeId,
     pub(super) user_type: &'static str,
     pub(super) fill: Box<AnyUserFill<M, I>>,
+}
+
+/// A value that an action reads from a record.
+type FromRecord<M, T> = dyn Fn(&M) -> T + Send + Sync;
+
+/// How a record action shows on each record: its label, icon, color and badge, from the record.
+pub(super) struct PerRecord<M> {
+    label: Option<Box<FromRecord<M, Label>>>,
+    icon: Option<Box<FromRecord<M, Icon>>>,
+    color: Option<Box<FromRecord<M, Color>>>,
+    badge: Option<Box<FromRecord<M, Option<Badge>>>>,
+}
+
+impl<M> Default for PerRecord<M> {
+    fn default() -> Self {
+        Self {
+            label: None,
+            icon: None,
+            color: None,
+            badge: None,
+        }
+    }
+}
+
+impl<M> PerRecord<M> {
+    fn is_set(&self) -> bool {
+        self.label.is_some() || self.icon.is_some() || self.color.is_some() || self.badge.is_some()
+    }
+
+    /// Sets the trigger's keys of `state` that the action takes from `record`.
+    pub(super) fn apply(&self, record: &M, state: &mut schema::RecordActionState) {
+        state.label = self.label.as_ref().map(|label| label(record).text());
+        state.icon = self.icon.as_ref().map(|icon| icon(record));
+        state.color = self.color.as_ref().map(|color| color(record));
+        state.badge = self
+            .badge
+            .as_ref()
+            .and_then(|badge| badge(record))
+            .map(Badge::into_schema);
+    }
+}
+
+/// What a record shows of an action that the user may not run on it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Denied {
+    /// Nothing: the record hides the action.
+    #[default]
+    Hidden,
+    /// The action, disabled, with the denial as its tooltip.
+    Tooltip,
+    /// The action, whose trigger shows the denial as a danger toast instead of running it.
+    Notification,
+}
+
+/// How a record shows an action that the user may not run on it, and with which message.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Authorization {
+    pub(super) denied: Denied,
+    /// The message of a denial that gives none of its own.
+    pub(super) message: Option<String>,
+}
+
+impl Authorization {
+    /// The message that a record shows of `access`'s denial: its own, or else the fallback, or none
+    /// when the record hides the action. A denial gives no message of its own when the policy
+    /// returned `false`, or denied with a status, such as a `404`, rather than with words.
+    pub(super) fn message(&self, access: Access) -> Option<String> {
+        if self.denied == Denied::Hidden {
+            return None;
+        }
+        let own = (access != Access::from(false))
+            .then(|| access.authorize().err())
+            .flatten()
+            .filter(|denial| denial.status().as_u16() == 403)
+            .map(|denial| denial.to_string());
+        own.or_else(|| self.message.clone())
+    }
+}
+
+/// A rate limit on an action's runs, and the toast of a run over it.
+#[derive(Clone)]
+pub(crate) struct RateLimit {
+    pub(super) limit: Limit,
+    pub(super) notification: Option<Arc<dyn Fn(ExactDuration) -> Notification + Send + Sync>>,
 }
 
 /// An action of [`extra_footer_action`](ActionDefinition::extra_footer_action), as the [`Footer`]
@@ -43,6 +131,7 @@ pub(super) struct FooterEntry {
 /// ```
 pub struct ActionDefinition<M, I = ()> {
     trigger: Trigger,
+    pub(super) per_record: PerRecord<M>,
     requires_confirmation: bool,
     pub(super) modal: Modal,
     pub(super) record_modal: RecordModal<M>,
@@ -52,10 +141,10 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) footers: Vec<FooterEntry>,
     pub(super) visible: Option<Box<RecordFn<M>>>,
     pub(super) disabled: Option<Box<RecordFn<M>>>,
-    pub(super) authorization_tooltip: bool,
+    pub(super) authorization: Authorization,
     deselect_records_after_completion: bool,
     pub(super) in_modal: bool,
-    pub(super) rate_limit: Option<Limit>,
+    pub(super) rate_limit: Option<RateLimit>,
     /// The page that a built-in action, such as `EditAction`, opens for a record instead of running.
     pub(super) url: Option<Box<UrlFn<M>>>,
     pub(super) key_bindings: Vec<KeyBinding>,
@@ -66,6 +155,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     pub(super) fn new() -> Self {
         Self {
             trigger: Trigger::default(),
+            per_record: PerRecord::default(),
             requires_confirmation: false,
             modal: Modal::default(),
             record_modal: RecordModal::default(),
@@ -75,7 +165,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             footers: Vec::new(),
             visible: None,
             disabled: None,
-            authorization_tooltip: false,
+            authorization: Authorization::default(),
             deselect_records_after_completion: false,
             in_modal: false,
             rate_limit: None,
@@ -85,6 +175,38 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     }
 
     trigger_methods!();
+
+    trigger_style_methods!();
+
+    /// The trigger's label on each record, in place of [`label`](Self::label), as one action that
+    /// features a post or unfeatures it reads "Feature" or "Unfeature". The modal's heading follows
+    /// it unless the modal sets its own. Only a record action has a record to read it from.
+    pub fn label_with<L: Into<Label>>(mut self, label: impl Fn(&M) -> L + Send + Sync + 'static) -> Self {
+        self.per_record.label = Some(Box::new(move |record| label(record).into()));
+        self
+    }
+
+    /// The trigger's icon on each record, in place of [`icon`](Self::icon). Only a record action has a
+    /// record to read it from.
+    pub fn icon_with(mut self, icon: impl Fn(&M) -> Icon + Send + Sync + 'static) -> Self {
+        self.per_record.icon = Some(Box::new(icon));
+        self
+    }
+
+    /// The trigger's color on each record, in place of [`color`](Self::color). Only a record action
+    /// has a record to read it from.
+    pub fn color_with(mut self, color: impl Fn(&M) -> Color + Send + Sync + 'static) -> Self {
+        self.per_record.color = Some(Box::new(color));
+        self
+    }
+
+    /// The badge on the trigger's corner on each record, in place of
+    /// [`count_badge`](Self::count_badge), or none. Only a record action has a record to read it
+    /// from.
+    pub fn badge_with(mut self, badge: impl Fn(&M) -> Option<Badge> + Send + Sync + 'static) -> Self {
+        self.per_record.badge = Some(Box::new(badge));
+        self
+    }
 
     /// Asks the user to confirm before the action runs.
     pub fn requires_confirmation(mut self) -> Self {
@@ -205,9 +327,28 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     }
 
     /// Shows the action disabled, with the message of `authorize`'s denial as its tooltip, on the
-    /// records that the user may not run it on, instead of hiding it there.
+    /// records that the user may not run it on, instead of hiding it there. A denial without a
+    /// message of its own, such as a policy's `false`, still hides it, unless
+    /// [`authorization_message`](Self::authorization_message) gives one.
     pub fn authorization_tooltip(mut self) -> Self {
-        self.authorization_tooltip = true;
+        self.authorization.denied = Denied::Tooltip;
+        self
+    }
+
+    /// Shows the action on the records that the user may not run it on, instead of hiding it there,
+    /// and shows the message of `authorize`'s denial as a danger toast when the user clicks it,
+    /// without running it. A denial without a message of its own still hides it, unless
+    /// [`authorization_message`](Self::authorization_message) gives one.
+    pub fn authorization_notification(mut self) -> Self {
+        self.authorization.denied = Denied::Notification;
+        self
+    }
+
+    /// The message that [`authorization_tooltip`](Self::authorization_tooltip) and
+    /// [`authorization_notification`](Self::authorization_notification) show for a denial that
+    /// gives none of its own, such as a policy's `false`.
+    pub fn authorization_message(mut self, message: impl Into<String>) -> Self {
+        self.authorization.message = Some(message.into());
         self
     }
 
@@ -233,8 +374,41 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///
     /// When `attempts` is zero.
     #[track_caller]
-    pub fn rate_limit(mut self, attempts: u32) -> Self {
-        self.rate_limit = Some(Limit::per_minute(attempts));
+    pub fn rate_limit(self, attempts: u32) -> Self {
+        self.rate_limit_with(Limit::per_minute(attempts))
+    }
+
+    /// Lets each user run the action as often as `limit` allows, such as `Limit::per_day(3)`, on
+    /// each record for a record action, as [`rate_limit`](Self::rate_limit) counts it.
+    pub fn rate_limit_with(mut self, limit: Limit) -> Self {
+        let notification = self.rate_limit.take().and_then(|rate_limit| rate_limit.notification);
+        self.rate_limit = Some(RateLimit { limit, notification });
+        self
+    }
+
+    /// The toast of a run over the action's rate limit, in place of the panel's "Too many
+    /// attempts", from how long the user waits before the next run, with the status it sets:
+    ///
+    /// ```ignore
+    /// definition.rate_limit_with(Limit::per_day(3)).rate_limited_notification(|wait| {
+    ///     Notification::new("Three test emails a day")
+    ///         .body(format!("Send the next one in {} hours.", wait.as_secs().div_ceil(3600)))
+    ///         .status(Status::Warning)
+    /// })
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// When the action has no rate limit to go over.
+    pub fn rate_limited_notification(
+        mut self,
+        notification: impl Fn(ExactDuration) -> Notification + Send + Sync + 'static,
+    ) -> Self {
+        let rate_limit = self
+            .rate_limit
+            .as_mut()
+            .expect("`rate_limited_notification` follows `rate_limit` or `rate_limit_with`");
+        rate_limit.notification = Some(Arc::new(notification));
         self
     }
 
@@ -249,25 +423,18 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///
     /// # Panics
     ///
-    /// When the definition fills its modal from a record, words it or shows content per record, or
-    /// offers footer actions, which only a record action has: a record action takes them out first.
+    /// When the definition fills its modal from a record, words it, draws its trigger or shows
+    /// content per record, or offers footer actions, which only a record action has: a record action
+    /// takes them out first.
     pub(super) fn to_schema(&self, name: &str) -> schema::Action {
         assert!(
-            self.fill.is_none() && !self.record_modal.is_set() && self.footers.is_empty(),
+            self.fill.is_none() && !self.record_modal.is_set() && self.footers.is_empty() && !self.per_record.is_set(),
             "the action `{name}` has no one record for `fill`, `content`, `modal_heading_with`, \
-             `modal_description_with` or `extra_footer_action`: only a record action has one",
+             `modal_description_with`, `extra_footer_action`, `label_with`, `icon_with`, `color_with` \
+             or `badge_with`: only a record action has one",
         );
         let mut action = schema::Action {
             name: name.to_owned(),
-            label: self
-                .trigger
-                .label
-                .as_ref()
-                .map_or_else(|| default_label(name), crate::i18n::Label::text),
-            icon: self.trigger.icon,
-            color: self.trigger.color,
-            view: self.trigger.view,
-            tooltip: self.trigger.tooltip.clone(),
             requires_confirmation: self.requires_confirmation,
             schema: self.form.as_ref().map(|form| form.to_schema().components),
             deselect_records_after_completion: self.deselect_records_after_completion,
@@ -275,6 +442,12 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             key_bindings: self.key_bindings.clone(),
             ..schema::Action::default()
         };
+        let label = self
+            .trigger
+            .label
+            .as_ref()
+            .map_or_else(|| default_label(name), Label::text);
+        self.trigger.apply(&mut action, label);
         self.modal.apply(&mut action);
         action
     }
@@ -344,5 +517,85 @@ mod tests {
         assert_eq!(icon["view"], json!("iconButton"));
         assert_eq!(icon["label"], json!("Publish"));
         assert_eq!(icon["tooltip"], json!("Publish now"));
+    }
+
+    #[test]
+    fn a_trigger_shows_as_a_badge_outlined_sized_and_labeled_from_a_breakpoint() {
+        use crate::schema::{ActionSize, Breakpoint, IconPosition};
+
+        let schema = |definition: ActionDefinition<()>| serde_json::to_value(definition.to_schema("pending")).unwrap();
+        let badge = schema(
+            ActionDefinition::new()
+                .badge()
+                .color(Color::Warning)
+                .count_badge(Badge::new(12).color(Color::Warning)),
+        );
+        assert_eq!(badge["view"], json!("badge"));
+        assert_eq!(badge["badge"], json!({ "label": "12", "color": "warning" }));
+        let button = schema(
+            ActionDefinition::new()
+                .icon(Icon::Send)
+                .outlined()
+                .size(ActionSize::Large)
+                .icon_position(IconPosition::After)
+                .labeled_from(Breakpoint::Md),
+        );
+        assert_eq!(button["outlined"], json!(true));
+        assert_eq!(button["size"], json!("lg"));
+        assert_eq!(button["iconPosition"], json!("after"));
+        assert_eq!(button["labeledFrom"], json!("md"));
+    }
+
+    #[test]
+    #[should_panic(expected = "only a record action has one")]
+    fn only_a_record_action_words_its_trigger_per_record() {
+        let _ = ActionDefinition::<(), ()>::new()
+            .label_with(|()| "Pin")
+            .to_schema("pin");
+    }
+
+    #[test]
+    fn a_rate_limit_takes_any_limit_and_keeps_its_toast() {
+        let toast = |_| Notification::new("Three a day");
+        let definition = ActionDefinition::<(), ()>::new()
+            .rate_limit(5)
+            .rate_limited_notification(toast)
+            .rate_limit_with(Limit::per_day(3));
+        let rate_limit = definition.rate_limit.unwrap();
+        assert_eq!(rate_limit.limit, Limit::per_day(3));
+        let wait = ExactDuration::from(std::time::Duration::from_secs(60));
+        assert_eq!(
+            rate_limit.notification.map(|toast| toast(wait)),
+            Some(Notification::new("Three a day"))
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "`rate_limited_notification` follows `rate_limit` or `rate_limit_with`")]
+    fn a_rate_limited_toast_needs_a_rate_limit() {
+        let _ = ActionDefinition::<(), ()>::new().rate_limited_notification(|_| Notification::new("Slow down"));
+    }
+
+    #[test]
+    fn a_denial_without_words_of_its_own_takes_the_fallback() {
+        let shown = |authorization: &Authorization, access: Access| authorization.message(access);
+        let hidden = Authorization::default();
+        assert_eq!(shown(&hidden, Access::deny("Not yours.")), None);
+        let tooltip = Authorization {
+            denied: Denied::Tooltip,
+            message: None,
+        };
+        assert_eq!(shown(&tooltip, Access::deny("Not yours.")), Some("Not yours.".into()));
+        assert_eq!(shown(&tooltip, Access::from(false)), None);
+        let fallback = Authorization {
+            denied: Denied::Notification,
+            message: Some("Ask an editor.".into()),
+        };
+        assert_eq!(shown(&fallback, Access::from(false)), Some("Ask an editor.".into()));
+        assert_eq!(
+            shown(&fallback, Access::deny_as_not_found()),
+            Some("Ask an editor.".into())
+        );
+        assert_eq!(shown(&fallback, Access::deny("Not yours.")), Some("Not yours.".into()));
     }
 }

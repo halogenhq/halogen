@@ -201,8 +201,9 @@ shouldOpenUrlInNewTab?: boolean,
 live?: Live | null, };
 
 /**
- * A short text, such as a count, beside a navigation item's label. The badges load after the page,
- * as the optional prop `navigationBadges`, keyed by the items' URLs.
+ * A short text, such as a count, beside a navigation item's label or on the corner of an action's
+ * trigger. The navigation's badges load after the page, as the optional prop `navigationBadges`,
+ * keyed by the items' URLs.
  */
 export type NavigationBadge = {
 /**
@@ -5063,6 +5064,26 @@ view?: ActionView | null,
  */
 tooltip?: string | null,
 /**
+ * Whether a button shows its color as an outline on the card, rather than filled.
+ */
+outlined?: boolean,
+/**
+ * The trigger's size, which defaults to `sm`.
+ */
+size?: ActionSize | null,
+/**
+ * Where the trigger's icon sits beside its label, which defaults to before it.
+ */
+iconPosition?: IconPosition | null,
+/**
+ * The breakpoint from which the trigger shows its label: below it, it is an icon button.
+ */
+labeledFrom?: Breakpoint | null,
+/**
+ * The badge on the trigger's corner, such as a count.
+ */
+badge?: NavigationBadge | null,
+/**
  * Whether the action asks the user to confirm before it runs.
  */
 requiresConfirmation: boolean,
@@ -5179,9 +5200,26 @@ keyBindings?: Array<KeyBinding>, };
 export type KeyBinding = string;
 
 /**
- * How an action's trigger shows, as Filament's `button()`, `link()` and `iconButton()` set it.
+ * How an action's trigger shows, as Filament's `button()`, `link()`, `iconButton()` and `badge()`
+ * set it.
  */
-export type ActionView = "button" | "link" | "iconButton";
+export type ActionView = "button" | "link" | "iconButton" | "badge";
+
+/**
+ * The size of an action's trigger, as Filament's `Size` sets it.
+ */
+export type ActionSize = "xs" | "sm" | "md" | "lg";
+
+/**
+ * Where an icon sits beside its label.
+ */
+export type IconPosition = "before" | "after";
+
+/**
+ * Where a dropdown menu opens beside its trigger: on a side, and aligned with the trigger's start,
+ * center or end, as in `bottom-end`.
+ */
+export type DropdownPlacement = "top" | "top-start" | "top-end" | "bottom" | "bottom-start" | "bottom-end" | "left" | "left-start" | "left-end" | "right" | "right-start" | "right-end";
 
 /**
  * The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
@@ -5201,13 +5239,15 @@ export type Width = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | 
 
 /**
  * Actions shown together in one dropdown menu, whose trigger is an icon button, or for bulk
- * actions a button, unless `view` sets another.
+ * actions a button, unless `view` sets another. A group in the group is a section of the menu, set
+ * apart from the others by a divider. With `buttonGroup`, the actions show as one row of joined
+ * buttons instead of a menu.
  */
 export type ActionGroup = {
 /**
- * The actions in the menu, in order.
+ * The actions in the menu, and its sections, in order.
  */
-group: Array<Action>,
+group: Array<ActionItem>,
 /**
  * The trigger's label, which defaults to "Open actions", or for bulk actions "Bulk actions".
  */
@@ -5227,7 +5267,44 @@ view?: ActionView | null,
 /**
  * The trigger's tooltip.
  */
-tooltip?: string | null, };
+tooltip?: string | null,
+/**
+ * Whether a button trigger shows its color as an outline on the card, rather than filled.
+ */
+outlined?: boolean,
+/**
+ * The trigger's size, which defaults to `sm`.
+ */
+size?: ActionSize | null,
+/**
+ * Where the trigger's icon sits beside its label, which defaults to before it.
+ */
+iconPosition?: IconPosition | null,
+/**
+ * The breakpoint from which the trigger shows its label: below it, it is an icon button.
+ */
+labeledFrom?: Breakpoint | null,
+/**
+ * The badge on the trigger's corner, such as a count.
+ */
+badge?: NavigationBadge | null,
+/**
+ * Where the menu opens beside its trigger, which defaults to below it, up to its end.
+ */
+dropdownPlacement?: DropdownPlacement | null,
+/**
+ * How wide the menu is, which defaults to its longest label.
+ */
+dropdownWidth?: Width | null,
+/**
+ * How tall the menu grows, in pixels, before it scrolls, which defaults to the room that the
+ * page leaves it.
+ */
+maxHeight?: number | null,
+/**
+ * Whether the actions show as one row of joined buttons, rather than in a menu.
+ */
+buttonGroup?: boolean, };
 
 /**
  * An entry of a list of actions: an action, or a group of them.
@@ -5250,7 +5327,28 @@ tooltip?: string | null,
 /**
  * The page that a URL action opens for the record.
  */
-url?: string | null, };
+url?: string | null,
+/**
+ * The trigger's label on the record, in place of the action's.
+ */
+label?: string | null,
+/**
+ * The trigger's icon on the record, in place of the action's.
+ */
+icon?: Icon | null,
+/**
+ * The trigger's color on the record, in place of the action's.
+ */
+color?: Color | null,
+/**
+ * The badge on the trigger's corner on the record, in place of the action's.
+ */
+badge?: NavigationBadge | null,
+/**
+ * The policy's denial, which the trigger shows as a danger toast instead of running the
+ * action, for an action that the user may not run on the record.
+ */
+authorizationNotification?: string | null, };
 
 /**
  * The side of the page that a slide-over enters from: its start, the left in a left-to-right

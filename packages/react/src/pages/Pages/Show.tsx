@@ -92,14 +92,7 @@ function HeaderActions({ page }: { page: Page }) {
         <div className="flex flex-wrap items-center gap-3">
             {items.map((item, index) =>
                 'group' in item ? (
-                    <ActionGroupMenu
-                        key={index}
-                        group={item}
-                        actions={item.group}
-                        states={states}
-                        running={running}
-                        onRun={run}
-                    />
+                    <ActionGroupMenu key={index} group={item} states={states} running={running} onRun={run} />
                 ) : (
                     <ActionTrigger
                         key={item.name}

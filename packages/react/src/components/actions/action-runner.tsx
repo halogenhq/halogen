@@ -1,8 +1,9 @@
 import { router } from '@inertiajs/react';
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { actionsOf } from '@/components/actions/action-group-menu';
 import { resourceCacheTag } from '@/lib/cache-tags';
 import { failed } from '@/lib/writes';
-import type { Action } from '@/types';
+import type { Action, ActionItem } from '@/types';
 
 // Loaded when a modal first opens, since it brings the form renderer and its fields, which a list doesn't show.
 const ActionModal = lazy(() =>
@@ -26,6 +27,11 @@ export type RunOptions = {
     onSuccess?: () => void;
     /** The page props that the page the run comes back to reloads, such as a relation manager's table alone. */
     only?: string[];
+    /**
+     * Whether the modal shows only once the page has authorized the action on its record, as it does for a deep link:
+     * a refusal shows as a toast, and no modal.
+     */
+    authorize?: boolean;
 };
 
 /** Runs the actions of a page's records, and holds the one modal that they open. */
@@ -56,14 +62,33 @@ type Opened = {
  * The runner of the actions of the resource `slug`, whose relationship selects search under `resourceUrl`. A run
  * invalidates the resource's cached pages, and the server's toast tells how it went.
  *
+ * A page whose address names one of its record actions `deepLinks` and a record, as `?action=publish&record=12` does,
+ * opens that action's modal on the record once the page has authorized it, as a link in a notification asks. An action
+ * without a modal never runs from an address. The page's address drops the two, so that the modal opens once.
+ *
  * The modal lives with the page rather than with its trigger: the run re-renders the record, which may remount the
  * trigger's cell or take the trigger away. The focus then goes to the first control of the trigger's row, or of the
  * row that took the place of a deleted one, or else to the table's caption.
  */
-export function useActionRunner(slug: string, resourceUrl: string): ActionRunner {
+export function useActionRunner(slug: string, resourceUrl: string, deepLinks?: ActionItem[]): ActionRunner {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [open, setOpen] = useState(false);
     const [running, setRunning] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!deepLinks) return;
+        const url = new URL(window.location.href);
+        const [name, key] = [url.searchParams.get('action'), url.searchParams.get('record')];
+        if (name === null || key === null) return;
+        url.searchParams.delete('action');
+        url.searchParams.delete('record');
+        router.replace({ url: url.pathname + url.search + url.hash, preserveState: true, preserveScroll: true });
+        const action = actionsOf(deepLinks).find((action) => action.name === name);
+        if (!action || action.inModal || !opensModal(action)) return;
+        const endpoint = `${resourceUrl}/${encodeURIComponent(key)}/actions/${encodeURIComponent(action.name)}`;
+        setOpened({ action, url: endpoint, trigger: null, scope: null, index: -1, options: { authorize: true } });
+        setOpen(true);
+    }, []);
 
     // The props of either modal: the URL it opens or runs, and where the focus goes once it closes.
     const shared = (opened: Opened) => ({

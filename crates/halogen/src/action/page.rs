@@ -4,11 +4,12 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
-use laravel::rate_limit::Limit;
 use serde_json::{Map, Value};
 
 use super::definition::RecordFn;
-use super::{ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin, check_modal};
+use super::{
+    ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin, check_modal,
+};
 use crate::form::Form;
 use crate::page::Page;
 use crate::resource::BoxFuture;
@@ -152,7 +153,7 @@ impl<P: Page> PageActions<P> {
             return Err(laravel::abort(403));
         }
         action.runner.authorize(user).await?.authorize()?;
-        super::throttle(action.rate_limit, user, &format!("page:{}|{name}", P::SLUG)).await?;
+        super::throttle(action.rate_limit.as_ref(), user, &format!("page:{}|{name}", P::SLUG)).await?;
         action.runner.run(user, input).await
     }
 }
@@ -168,7 +169,7 @@ struct HeaderAction<P: Page> {
     schema: schema::Action,
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
-    rate_limit: Option<Limit>,
+    rate_limit: Option<RateLimit>,
     runner: Box<dyn Runner<P>>,
 }
 

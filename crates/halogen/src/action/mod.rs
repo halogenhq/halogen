@@ -86,7 +86,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
-use laravel::rate_limit::Limit;
+use laravel::rate_limit;
 use serde_json::{Map, Value};
 
 use self::builtin::assert_not_builtin;
@@ -94,7 +94,8 @@ pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, SaveSectionA
 pub(crate) use self::bulk::BulkOutcome;
 pub use self::bulk::{BulkAction, BulkActionGroup, BulkActions, BulkRecordAction};
 pub use self::definition::ActionDefinition;
-use self::definition::{Fill, RecordFn};
+pub(crate) use self::definition::RateLimit;
+use self::definition::{Authorization, Denied, Fill, PerRecord, RecordFn};
 pub use self::group::ActionGroup;
 #[cfg(test)]
 pub(crate) use self::input::decode_input;
@@ -280,6 +281,23 @@ enum Entry<R: ModelResource> {
     Group(ActionGroup<R>),
 }
 
+impl<R: ModelResource> Entry<R> {
+    /// The entry's actions: itself, or every action of the group, in its sections or not.
+    fn actions(&self) -> Vec<&RecordAction<R>> {
+        match self {
+            Self::Action(action) => vec![action],
+            Self::Group(group) => group.actions(),
+        }
+    }
+
+    fn to_schema(&self) -> schema::ActionItem {
+        match self {
+            Self::Action(action) => action.schema.clone().into(),
+            Self::Group(group) => schema::ActionItem::Group(group.to_schema()),
+        }
+    }
+}
+
 impl<R: ModelResource> Actions<R> {
     /// No actions.
     pub fn new() -> Self {
@@ -330,7 +348,7 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// When the resource has an action of the same name as one of the group's.
     pub fn group(mut self, group: ActionGroup<R>) -> Self {
-        for action in &group.actions {
+        for action in group.actions() {
             assert_new(self.actions(), action.name());
         }
         self.entries.push(Entry::Group(group));
@@ -339,13 +357,7 @@ impl<R: ModelResource> Actions<R> {
 
     /// The actions as the table's `recordActions`, with every field of their modals.
     pub fn to_schema(&self) -> Vec<schema::ActionItem> {
-        self.entries
-            .iter()
-            .map(|entry| match entry {
-                Entry::Action(action) => action.schema.clone().into(),
-                Entry::Group(group) => schema::ActionItem::Group(group.to_schema()),
-            })
-            .collect()
+        self.entries.iter().map(Entry::to_schema).collect()
     }
 
     /// The actions as `user` sees them, which the pages receive: their modals without the fields that
@@ -354,16 +366,11 @@ impl<R: ModelResource> Actions<R> {
     pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
         let mut items = Vec::with_capacity(self.entries.len());
         for entry in &self.entries {
-            items.push(match entry {
-                Entry::Action(action) => action.schema_for(user).await?.into(),
-                Entry::Group(group) => {
-                    let mut schema = group.to_schema();
-                    for (action, action_schema) in group.actions.iter().zip(&mut schema.group) {
-                        *action_schema = action.schema_for(user).await?;
-                    }
-                    schema::ActionItem::Group(schema)
-                }
-            });
+            let mut item = entry.to_schema();
+            for (action, schema) in entry.actions().into_iter().zip(item.actions_mut()) {
+                *schema = action.schema_for(user).await?;
+            }
+            items.push(item);
         }
         Ok(items)
     }
@@ -444,10 +451,7 @@ impl<R: ModelResource> Actions<R> {
 
     /// Every action, in groups or not.
     fn actions(&self) -> impl Iterator<Item = &RecordAction<R>> {
-        self.entries.iter().flat_map(|entry| match entry {
-            Entry::Action(action) => std::slice::from_ref(&**action),
-            Entry::Group(group) => &group.actions[..],
-        })
+        self.entries.iter().flat_map(Entry::actions)
     }
 }
 
@@ -470,8 +474,9 @@ pub struct RecordAction<R: ModelResource> {
     schema: schema::Action,
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
-    authorization_tooltip: bool,
-    rate_limit: Option<Limit>,
+    authorization: Authorization,
+    per_record: PerRecord<R::Model>,
+    rate_limit: Option<RateLimit>,
     fill: Option<Box<FillFn<R>>>,
     record_modal: RecordModal<R::Model>,
     kind: Kind<R>,
@@ -497,6 +502,12 @@ pub enum ActionState {
         /// Why the action is disabled, if the row says.
         tooltip: Option<String>,
     },
+    /// The row shows the action, whose trigger shows the policy's denial as a toast rather than
+    /// running it (see [`ActionDefinition::authorization_notification`]).
+    Denied {
+        /// Why the user may not run the action.
+        message: String,
+    },
     /// The row doesn't show the action.
     Hidden,
 }
@@ -516,6 +527,7 @@ impl<R: ModelResource> RecordAction<R> {
             .take()
             .map(|fill| erase_fill::<R, A::Input>(A::NAME, fill));
         let record_modal = std::mem::take(&mut definition.record_modal);
+        let per_record = std::mem::take(&mut definition.per_record);
         let footers: Vec<Footer<R, A::Input>> = std::mem::take(&mut definition.footers)
             .into_iter()
             .map(|entry| {
@@ -541,7 +553,8 @@ impl<R: ModelResource> RecordAction<R> {
             schema,
             visible: definition.visible,
             disabled: definition.disabled,
-            authorization_tooltip: definition.authorization_tooltip,
+            authorization: definition.authorization,
+            per_record,
             rate_limit: definition.rate_limit,
             fill,
             record_modal,
@@ -562,7 +575,8 @@ impl<R: ModelResource> RecordAction<R> {
             schema,
             visible: action.visible,
             disabled: None,
-            authorization_tooltip: false,
+            authorization: Authorization::default(),
+            per_record: PerRecord::default(),
             rate_limit: None,
             fill: None,
             record_modal: RecordModal::default(),
@@ -647,9 +661,9 @@ impl<R: ModelResource> RecordAction<R> {
     }
 
     /// Whether `record` offers the action to `user`: hidden when its `visible` closure says so, or
-    /// when `authorize` denies, unless the action shows the denial as a tooltip; disabled when its
-    /// `disabled` closure says so. A URL action is hidden on the records that it gives no URL that
-    /// it may open.
+    /// when `authorize` denies, unless the action shows the denial as a tooltip or a notification
+    /// and the denial has a message; disabled when its `disabled` closure says so. A URL action is
+    /// hidden on the records that it gives no URL that it may open.
     pub async fn state(&self, user: &R::User, record: &R::Model) -> laravel::Result<ActionState> {
         if !self.is_visible(record) {
             return Ok(ActionState::Hidden);
@@ -663,12 +677,12 @@ impl<R: ModelResource> RecordAction<R> {
                 });
             }
         };
-        if let Err(denial) = runner.authorize(user, record).await?.authorize() {
-            return Ok(match self.authorization_tooltip {
-                true => ActionState::Disabled {
-                    tooltip: Some(denial.to_string()),
-                },
-                false => ActionState::Hidden,
+        let access = runner.authorize(user, record).await?;
+        if !access.allowed() {
+            return Ok(match (self.authorization.denied, self.authorization.message(access)) {
+                (Denied::Tooltip, Some(message)) => ActionState::Disabled { tooltip: Some(message) },
+                (Denied::Notification, Some(message)) => ActionState::Denied { message },
+                _ => ActionState::Hidden,
             });
         }
         Ok(match self.is_disabled(record) {
@@ -685,21 +699,27 @@ impl<R: ModelResource> RecordAction<R> {
         user: &R::User,
         record: &R::Model,
     ) -> laravel::Result<Option<schema::RecordActionState>> {
-        Ok(match self.state(user, record).await? {
-            ActionState::Hidden => None,
-            ActionState::Disabled { tooltip } => Some(schema::RecordActionState {
+        let mut state = match self.state(user, record).await? {
+            ActionState::Hidden => return Ok(None),
+            ActionState::Disabled { tooltip } => schema::RecordActionState {
                 disabled: true,
                 tooltip,
-                url: None,
-            }),
-            ActionState::Enabled => Some(schema::RecordActionState {
+                ..schema::RecordActionState::default()
+            },
+            ActionState::Denied { message } => schema::RecordActionState {
+                authorization_notification: Some(message),
+                ..schema::RecordActionState::default()
+            },
+            ActionState::Enabled => schema::RecordActionState {
                 url: match &self.kind {
                     Kind::Url(url) | Kind::Run(_, Some(url)) => safe_url(url, record),
                     Kind::Run(_, None) => None,
                 },
                 ..schema::RecordActionState::default()
-            }),
-        })
+            },
+        };
+        self.per_record.apply(record, &mut state);
+        Ok(Some(state))
     }
 
     /// Checks that `record` offers the action to `user`. A request for an action that the record
@@ -744,21 +764,30 @@ impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
     /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
     /// the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
     pub async fn throttle(&self, user: &R::User, slug: &str, key: &str) -> laravel::Result<()> {
-        throttle(self.rate_limit, user, &format!("{slug}|{}|{key}", self.name())).await
+        throttle(self.rate_limit.as_ref(), user, &format!("{slug}|{}|{key}", self.name())).await
     }
 }
 
-/// Counts a run of an action by `user` against its `limit`, under the panel, the user and `scope`,
-/// which names the resource, the action and its records. A run over the limit is a `429` with a
-/// toast, as [`throttle`](crate::http::throttle) answers it. A Precognition request runs nothing, so
-/// it isn't counted: the Precognition middleware's own throttle bounds it.
-async fn throttle<U: PanelUser>(limit: Option<Limit>, user: &U, scope: &str) -> laravel::Result<()> {
-    let (Some(limit), None) = (limit, Precognition::current()) else {
+/// Counts a run of an action by `user` against its `rate_limit`, under the panel, the user and
+/// `scope`, which names the resource, the action and its records. A run over the limit is a `429`
+/// with the action's [`rate_limited_notification`](ActionDefinition::rate_limited_notification), or
+/// else the toast that [`throttle`](crate::http::throttle) answers it with. A Precognition request
+/// runs nothing, so it isn't counted: the Precognition middleware's own throttle bounds it.
+async fn throttle<U: PanelUser>(rate_limit: Option<&RateLimit>, user: &U, scope: &str) -> laravel::Result<()> {
+    let (Some(rate_limit), None) = (rate_limit, Precognition::current()) else {
         return Ok(());
     };
     let (path, actor) = crate::macro_support::origin(user)?;
-    let panel = laravel::resolve::<Panel<U>>().await?;
-    crate::http::throttle(&panel, &format!("halogen.action:{path}|{scope}|{actor}"), limit).await
+    let key = format!("halogen.action:{path}|{scope}|{actor}");
+    let Some(notification) = &rate_limit.notification else {
+        let panel = laravel::resolve::<Panel<U>>().await?;
+        return crate::http::throttle(&panel, &key, rate_limit.limit).await;
+    };
+    let Err(too_many) = rate_limit::attempt(&key, rate_limit.limit).await? else {
+        return Ok(());
+    };
+    notification(too_many.retry_after()).send()?;
+    Err(too_many.into())
 }
 
 /// The typed half of a [`RecordAction`]: the action's own `authorize` and `handle`.
@@ -960,6 +989,7 @@ mod tests {
     use super::*;
     use crate::form::TextInput;
     use crate::resource::{RecordAbility, RecordPage};
+    use crate::{Color, Icon};
 
     /// Runs a future that never waits, as these actions and their validation don't.
     fn ready<F: Future>(future: F) -> F::Output {
@@ -1734,5 +1764,145 @@ mod tests {
             ..BulkOutcome::new(5)
         };
         assert_eq!(outcome.unprocessed(), 3);
+    }
+
+    struct Pin;
+
+    impl ActionName for Pin {
+        const NAME: &'static str = "pin";
+    }
+
+    impl Action<Notes> for Pin {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
+            definition
+        }
+
+        async fn authorize(_user: &(), note: &Note) -> laravel::Result<Access> {
+            Ok(match note.title.as_str() {
+                "theirs" => Access::deny("Not yours."),
+                "anyone's" => Access::from(false),
+                "gone" => Access::deny_as_not_found(),
+                _ => Access::allow(),
+            })
+        }
+
+        async fn handle(_note: &mut Note, _user: &(), _input: ()) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::none())
+        }
+    }
+
+    #[test]
+    fn a_record_words_draws_and_badges_the_trigger_of_its_action() {
+        let actions = Actions::<Notes>::new().add_with::<Pin>(|definition| {
+            definition
+                .label("Pin")
+                .label_with(|note| if note.title == "pinned" { "Unpin" } else { "Pin" })
+                .icon_with(|note| {
+                    if note.title == "pinned" {
+                        Icon::PinOff
+                    } else {
+                        Icon::Pin
+                    }
+                })
+                .color_with(|note| {
+                    if note.title == "pinned" {
+                        Color::Gray
+                    } else {
+                        Color::Primary
+                    }
+                })
+                .badge_with(|note| (note.title == "pinned").then(|| crate::Badge::new(1)))
+        });
+        let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
+        assert_eq!(
+            states("pinned"),
+            json!({ "pin": { "label": "Unpin", "icon": "pin-off", "color": "gray", "badge": { "label": "1" } } })
+        );
+        assert_eq!(
+            states("mine"),
+            json!({ "pin": { "label": "Pin", "icon": "pin", "color": "primary" } })
+        );
+        assert_eq!(
+            serde_json::to_value(actions.to_schema()).unwrap()[0]["label"],
+            json!("Pin")
+        );
+    }
+
+    #[test]
+    fn a_denial_shows_as_a_toast_or_a_tooltip_with_its_own_message_or_the_fallback() {
+        let notified = Actions::<Notes>::new().add_with::<Pin>(ActionDefinition::authorization_notification);
+        let states = |actions: &Actions<Notes>, title: &str| {
+            serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap()
+        };
+        assert_eq!(
+            states(&notified, "theirs"),
+            json!({ "pin": { "authorizationNotification": "Not yours." } })
+        );
+        assert_eq!(states(&notified, "anyone's"), json!({}));
+        assert_eq!(states(&notified, "gone"), json!({}));
+        assert_eq!(states(&notified, "mine"), json!({ "pin": {} }));
+        let denial = ready(notified.find("pin").unwrap().authorize(&(), &note("theirs"))).unwrap_err();
+        assert_eq!(denial.status().as_u16(), 403);
+
+        let fallback = Actions::<Notes>::new().add_with::<Pin>(|definition| {
+            definition
+                .authorization_tooltip()
+                .authorization_message("Ask an editor.")
+        });
+        assert_eq!(
+            states(&fallback, "anyone's"),
+            json!({ "pin": { "disabled": true, "tooltip": "Ask an editor." } })
+        );
+        assert_eq!(
+            states(&fallback, "theirs"),
+            json!({ "pin": { "disabled": true, "tooltip": "Not yours." } })
+        );
+        let hidden = Actions::<Notes>::new().add_with::<Pin>(ActionDefinition::authorization_tooltip);
+        assert_eq!(states(&hidden, "anyone's"), json!({}));
+    }
+
+    #[test]
+    fn a_group_holds_sections_of_its_own() {
+        let actions = Actions::<Notes>::new().group(
+            ActionGroup::new()
+                .add::<Publish>()
+                .group(ActionGroup::new().label("Danger zone").add::<Archive>())
+                .dropdown_placement(schema::DropdownPlacement::TopEnd)
+                .dropdown_width(crate::Width::Small)
+                .max_height(240),
+        );
+        let schema = serde_json::to_value(actions.to_schema()).unwrap();
+        assert_eq!(schema[0]["group"][0]["name"], json!("publish"));
+        assert_eq!(schema[0]["group"][1]["label"], json!("Danger zone"));
+        assert_eq!(schema[0]["group"][1]["group"][0]["name"], json!("archive"));
+        assert_eq!(schema[0]["dropdownPlacement"], json!("top-end"));
+        assert_eq!(schema[0]["dropdownWidth"], json!("sm"));
+        assert_eq!(schema[0]["maxHeight"], json!(240));
+        assert!(actions.find("archive").is_ok());
+        let states = serde_json::to_value(ready(actions.states(&(), &note("mine"))).unwrap()).unwrap();
+        assert!(states.get("archive").is_some() && states.get("publish").is_some());
+        let shown = serde_json::to_value(ready(actions.to_schema_for(&())).unwrap()).unwrap();
+        assert_eq!(shown[0]["group"][1]["group"][0]["name"], json!("archive"));
+    }
+
+    #[test]
+    #[should_panic(expected = "the action `archive` is added twice")]
+    fn a_section_does_not_repeat_its_group() {
+        let _ = ActionGroup::<Notes>::new()
+            .add::<Archive>()
+            .group(ActionGroup::new().add::<Archive>());
+    }
+
+    #[test]
+    fn a_button_group_shows_its_actions_in_a_row() {
+        let schema = serde_json::to_value(
+            Actions::<Notes>::new()
+                .group(ActionGroup::new().button_group().add::<Publish>())
+                .to_schema(),
+        )
+        .unwrap();
+        assert_eq!(schema[0]["buttonGroup"], json!(true));
     }
 }
