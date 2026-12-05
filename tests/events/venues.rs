@@ -109,7 +109,8 @@ async fn the_list_and_the_view_page_show_the_location_with_host_components(app: 
         .await
         .assert_halogen();
     index
-        .assert_table_column_exists("location")
+        .resource::<VenueResource>()
+        .assert_table_column_exists(Venue::location)
         .equals("records.data.0.location", &location);
     let column = index.prop("resource.table.columns.4").expect("the location column");
     assert_eq!(

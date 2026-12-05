@@ -34,7 +34,10 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
     app.halogen()
         .import::<PostResource>(
             feed,
-            [("title", "Headline"), ("excerpt", "Teaser"), ("category_id", "Section")],
+            ImportMapping::new()
+                .column(Post::title, "Headline")
+                .column(Post::excerpt, "Teaser")
+                .column(Post::category_id, "Section"),
         )
         .acting_as(&editor)
         .follow_redirects()
@@ -65,7 +68,7 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
 
     let feed = "Title,Original URL\r\nAsync traits are stable,https://partner.example/async-traits\r\n";
     app.halogen()
-        .import::<PostResource>(feed, [])
+        .import::<PostResource>(feed, ImportMapping::new())
         .acting_as(&editor)
         .await
         .assert_redirect();
@@ -93,7 +96,7 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
                 \"=HYPERLINK(\"\"https://evil.example\"\")\",https://partner.example/formula,Gardening\r\n";
 
     app.halogen()
-        .import::<PostResource>(feed, [])
+        .import::<PostResource>(feed, ImportMapping::new())
         .acting_as(&editor)
         .await
         .assert_redirect();
@@ -146,7 +149,10 @@ async fn a_viewers_rows_are_refused_by_the_policy(app: Application) -> laravel::
     let events = event::fake();
 
     app.halogen()
-        .import::<PostResource>("Title,Original URL\r\nLeaked,https://partner.example/leaked\r\n", [])
+        .import::<PostResource>(
+            "Title,Original URL\r\nLeaked,https://partner.example/leaked\r\n",
+            ImportMapping::new(),
+        )
         .acting_as(&viewer)
         .await
         .assert_redirect();
@@ -168,7 +174,10 @@ async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Applic
 
     let response = app
         .halogen()
-        .import::<PostResource>("Title,Link\r\nOrphan,https://partner.example/orphan\r\n", [])
+        .import::<PostResource>(
+            "Title,Link\r\nOrphan,https://partner.example/orphan\r\n",
+            ImportMapping::new(),
+        )
         .acting_as(&editor)
         .header("accept", "application/json")
         .await;
@@ -186,7 +195,10 @@ async fn an_editor_starts_at_most_five_imports_a_minute(app: Application) -> lar
     let editor = staff(Role::Editor).await?;
     let import = || {
         app.halogen()
-            .import::<PostResource>("Title,Link\r\nOrphan,https://partner.example/orphan\r\n", [])
+            .import::<PostResource>(
+                "Title,Link\r\nOrphan,https://partner.example/orphan\r\n",
+                ImportMapping::new(),
+            )
             .acting_as(&editor)
             .header("accept", "application/json")
     };
@@ -194,5 +206,39 @@ async fn an_editor_starts_at_most_five_imports_a_minute(app: Application) -> lar
         import().await.assert_unprocessable();
     }
     import().await.assert_status(429).assert_header_present("retry-after");
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_row_is_written_or_refused_as_the_imports_jobs_write_it(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let viewer = staff(Role::Viewer).await?;
+    let row = |url| [("Headline", "Async traits land"), ("Original URL", url)];
+    let mapping = || ImportMapping::new().column(Post::title, "Headline");
+
+    let imported = app
+        .halogen()
+        .import_row::<PostResource>(&editor, row("https://partner.example/async-traits"), mapping())
+        .await?;
+    assert_eq!(imported, ImportOutcome::Imported);
+    assert_eq!(
+        syndicated("https://partner.example/async-traits").await?[0].title,
+        "Async traits land"
+    );
+
+    let broken = app
+        .halogen()
+        .import_row::<PostResource>(&editor, row("not a link"), mapping())
+        .await?;
+    assert_eq!(
+        broken,
+        ImportOutcome::Failed("The canonical URL field must be a valid URL.".into())
+    );
+    let refused = app
+        .halogen()
+        .import_row::<PostResource>(&viewer, row("https://partner.example/leaked"), mapping())
+        .await?;
+    assert_eq!(refused, ImportOutcome::Failed("You don't write posts.".into()));
+    assert!(syndicated("https://partner.example/leaked").await?.is_empty());
     Ok(())
 }

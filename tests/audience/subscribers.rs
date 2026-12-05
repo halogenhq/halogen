@@ -39,9 +39,10 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
         .await
         .assert_ok()
         .assert_halogen()
-        .assert_table_column_exists("email")
-        .assert_table_column_exists("name")
-        .assert_table_column_exists("status")
+        .resource::<SubscriberResource>()
+        .assert_table_column_exists(Subscriber::email)
+        .assert_computed_column_exists("name")
+        .assert_table_column_exists(Subscriber::status)
         .assert_table_filter_exists("status")
         .assert_table_filter_exists("confirmed_at")
         .assert_table_filter_exists("created_at")
@@ -81,7 +82,7 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
 
     // A list that sets its filters drops the defaults.
     app.halogen()
-        .filter("status", "pending")
+        .filter(Subscriber::status, SubscriberStatus::Pending)
         .index::<SubscriberResource>()
         .acting_as(&moderator)
         .await
@@ -131,7 +132,7 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
 
     let page = app
         .halogen()
-        .sort("name")
+        .sort_computed("name", SortDirection::Asc)
         .index::<SubscriberResource>()
         .acting_as(&moderator)
         .await

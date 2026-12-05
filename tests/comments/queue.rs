@@ -119,7 +119,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
     assert_eq!(chosen, json!([{ "value": go.id.to_string(), "label": "Go news" }]));
 
     app.halogen()
-        .filter("post", go.id)
+        .filter_relationship(Comment::post, go.id)
         .index::<CommentResource>()
         .acting_as(&moderator)
         .await
@@ -150,7 +150,7 @@ async fn the_date_filter_keeps_the_comments_of_a_range_of_days(app: Application)
         ("2000-01-01..2000-01-31".to_owned(), 0),
     ] {
         app.halogen()
-            .filter("created_at", &range)
+            .filter(Comment::created_at, &range)
             .index::<CommentResource>()
             .acting_as(&moderator)
             .await
