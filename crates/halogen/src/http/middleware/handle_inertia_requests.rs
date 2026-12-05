@@ -68,6 +68,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             brand_logo_collapsed: self.0.branding.logo_collapsed.as_deref().map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
             locale: locale.clone(),
+            timezone: i18n::timezone_name(),
             navigation: Vec::new(),
             // The browser writes the cookie, `false` once the user collapses the sidebar.
             sidebar: self

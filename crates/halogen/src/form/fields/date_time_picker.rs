@@ -1,6 +1,7 @@
 use std::marker::PhantomData;
+use std::sync::{Arc, OnceLock};
 
-use laravel::time::tz::{Offset, TimeZone};
+use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 use serde::Serialize;
@@ -9,14 +10,16 @@ use serde_json::Value;
 use crate::form::input::is_date;
 use crate::form::rules::date_rules;
 use crate::form::{Field, FormValue, RuleKind, field};
+use crate::i18n;
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema::{self, Icon};
 
 /// A date and time input, bound to a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an
 /// `Option` of one.
 ///
-/// On a `Timestamp` column, the browser shows the instant in its own time zone, which it names next
-/// to the input, and sends it back as an RFC 3339 string. On a `civil::DateTime` column, it picks a
+/// On a `Timestamp` column, the browser shows the instant in the panel's
+/// [time zone](crate::Panel::timezone), which it names next to the input, and sends it back as an
+/// RFC 3339 string. On a `civil::DateTime` column, it picks a
 /// wall time, a date and a time of day that no time zone shifts, and sends it as
 /// `YYYY-MM-DDTHH:MM:SS`. On a `Date` column, or with [`without_time`](Self::without_time), it picks
 /// a date only and sends it as `YYYY-MM-DD`. An empty input sends `null`.
@@ -30,7 +33,9 @@ pub struct DateTimePicker<M, V> {
     without_time: bool,
     without_timezone: bool,
     without_seconds: bool,
-    timezone: Option<String>,
+    /// The zone that [`timezone`](Self::timezone) sets, which the bounds that the picker added before
+    /// it read too.
+    timezone: Arc<OnceLock<String>>,
     min_date: Option<civil::Date>,
     max_date: Option<civil::Date>,
     prefix_icon: Option<Icon>,
@@ -73,7 +78,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
             without_time: V::WITHOUT_TIME,
             without_timezone: V::WITHOUT_TIMEZONE,
             without_seconds: false,
-            timezone: None,
+            timezone: Arc::default(),
             min_date: None,
             max_date: None,
             prefix_icon: None,
@@ -122,15 +127,17 @@ impl<M, V> DateTimePicker<M, V> {
     }
 
     /// Shows an instant in the IANA time zone `zone`, such as `"Asia/Ho_Chi_Minh"`, rather than in
-    /// the browser's, which the input names beside it. The browser still sends the instant in UTC,
-    /// so only what the user reads and types changes.
+    /// the panel's, which the input names beside it, and reads its [`min_date`](Self::min_date) and
+    /// [`max_date`](Self::max_date) there. The browser still sends the instant in UTC, so only what
+    /// the user reads and types changes.
     ///
     /// # Panics
     ///
     /// When `zone` isn't a time zone of the IANA database, or the column is a `civil::Date` or
-    /// `civil::DateTime`, which no time zone shifts, so that the panel fails to boot.
+    /// `civil::DateTime`, which no time zone shifts, or the picker has a zone already, so that the
+    /// panel fails to boot.
     #[track_caller]
-    pub fn timezone(mut self, zone: &str) -> Self {
+    pub fn timezone(self, zone: &str) -> Self {
         let name = self.field.name();
         assert!(
             !self.without_timezone,
@@ -139,7 +146,9 @@ impl<M, V> DateTimePicker<M, V> {
         if let Err(error) = TimeZone::get(zone) {
             panic!("`{zone}` isn't a time zone: {error}");
         }
-        self.timezone = Some(zone.to_owned());
+        if self.timezone.set(zone.to_owned()).is_err() {
+            panic!("the `{name}` picker has a time zone already");
+        }
         self
     }
 
@@ -156,14 +165,12 @@ impl<M, V> DateTimePicker<M, V> {
     }
 
     /// Rejects dates before `date`. The browser's picker doesn't offer them either. An instant's date
-    /// is its date in UTC, where a date without a time is stored too, and a wall time's date is its
-    /// own. Each call adds a bound, so the
-    /// latest of them holds.
+    /// is its date in the picker's [`timezone`](Self::timezone), or else in the panel's, and a wall
+    /// time's date is its own. Each call adds a bound, so the latest of them holds.
     pub fn min_date(mut self, date: civil::Date) -> Self {
         self.min_date = self.min_date.max(Some(date));
-        self.field
-            .rules_mut()
-            .add(RuleKind::MinDate, Rule::custom(Bound::Min(date)));
+        let bound = Bound::new(Limit::Min(date), &self.timezone);
+        self.field.rules_mut().add(RuleKind::MinDate, Rule::custom(bound));
         self
     }
 
@@ -171,9 +178,8 @@ impl<M, V> DateTimePicker<M, V> {
     /// adds a bound, so the earliest of them holds.
     pub fn max_date(mut self, date: civil::Date) -> Self {
         self.max_date = Some(self.max_date.map_or(date, |max| max.min(date)));
-        self.field
-            .rules_mut()
-            .add(RuleKind::MaxDate, Rule::custom(Bound::Max(date)));
+        let bound = Bound::new(Limit::Max(date), &self.timezone);
+        self.field.rules_mut().add(RuleKind::MaxDate, Rule::custom(bound));
         self
     }
 
@@ -186,7 +192,7 @@ impl<M, V> DateTimePicker<M, V> {
             min_date: self.min_date.map(|date| date.to_string()),
             max_date: self.max_date.map(|date| date.to_string()),
             without_seconds: self.without_seconds,
-            timezone: self.timezone.clone(),
+            timezone: self.timezone.get().cloned(),
             prefix_icon: self.prefix_icon,
             suffix_icon: self.suffix_icon,
         }
@@ -205,13 +211,37 @@ fn midnight(value: Value, zone: &str) -> Value {
     }
 }
 
-/// The earliest or latest date a picker accepts. laravel-rust's `after_or_equal` and
-/// `before_or_equal` compare with another field, never with a literal date. Input that is neither a
-/// date nor an instant is left for the column to reject.
+/// The earliest or latest date a picker accepts, with the picker's own zone, if it sets one, which
+/// an instant's date is read in. laravel-rust's `after_or_equal` and `before_or_equal` compare with
+/// another field, never with a literal date. Input that is neither a date nor an instant is left for
+/// the column to reject.
+#[derive(Debug, Clone)]
+struct Bound {
+    limit: Limit,
+    zone: Arc<OnceLock<String>>,
+}
+
 #[derive(Debug, Clone, Copy)]
-enum Bound {
+enum Limit {
     Min(civil::Date),
     Max(civil::Date),
+}
+
+impl Bound {
+    fn new(limit: Limit, zone: &Arc<OnceLock<String>>) -> Self {
+        Self {
+            limit,
+            zone: Arc::clone(zone),
+        }
+    }
+
+    /// The zone of an instant's date: the picker's own, or else the request's.
+    fn zone(&self) -> TimeZone {
+        self.zone
+            .get()
+            .and_then(|zone| TimeZone::get(zone).ok())
+            .unwrap_or_else(i18n::timezone)
+    }
 }
 
 impl ValidationRule for Bound {
@@ -223,16 +253,16 @@ impl ValidationRule for Bound {
             text.parse::<civil::Date>().ok()
         } else {
             text.parse::<Timestamp>()
-                .map(|at| Offset::UTC.to_datetime(at).date())
+                .map(|at| at.to_zoned_datetime(self.zone()).date())
                 .or_else(|_| text.parse::<civil::DateTime>().map(|at| at.date()))
                 .ok()
         };
-        match (*self, date) {
-            (Self::Min(min), Some(date)) if date < min => Err(field.reject(
+        match (self.limit, date) {
+            (Limit::Min(min), Some(date)) if date < min => Err(field.reject(
                 Message::new("The :attribute field must be a date after or equal to :date.")
                     .with("date", min.to_string()),
             )),
-            (Self::Max(max), Some(date)) if date > max => Err(field.reject(
+            (Limit::Max(max), Some(date)) if date > max => Err(field.reject(
                 Message::new("The :attribute field must be a date before or equal to :date.")
                     .with("date", max.to_string()),
             )),
@@ -455,8 +485,9 @@ mod tests {
         }
     }
 
+    /// Outside a request, the panel's zone is UTC.
     #[test]
-    fn instants_are_bounded_by_their_date_in_utc() {
+    fn instants_are_bounded_by_their_date_in_the_panels_zone() {
         let form = Form::<Post>::new().components((DateTimePicker::new(Post::PUBLISHED_AT)
             .min_date(civil::date(2026, 1, 1))
             .max_date(civil::date(2026, 12, 31)),));
@@ -480,5 +511,29 @@ mod tests {
             errors(&form, json!({ "published_at": "2027-01-01T00:00:00Z" })),
             ["The published at field must be a date before or equal to 2026-12-31."]
         );
+    }
+
+    #[test]
+    fn instants_are_bounded_by_their_date_in_the_pickers_own_zone() {
+        let form = Form::<Post>::new().components((DateTimePicker::new(Post::PUBLISHED_AT)
+            .min_date(civil::date(2026, 1, 1))
+            .timezone("Asia/Ho_Chi_Minh"),));
+        assert_eq!(
+            errors(&form, json!({ "published_at": "2025-12-31T17:00:00Z" })),
+            Vec::<String>::new(),
+            "midnight in Hanoi is on the bound's day"
+        );
+        assert_eq!(
+            errors(&form, json!({ "published_at": "2025-12-31T16:59:59Z" })),
+            ["The published at field must be a date after or equal to 2026-01-01."]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the `published_at` picker has a time zone already")]
+    fn a_picker_has_one_time_zone() {
+        let _ = DateTimePicker::new(Post::PUBLISHED_AT)
+            .timezone("Asia/Ho_Chi_Minh")
+            .timezone("Europe/Berlin");
     }
 }

@@ -8,6 +8,7 @@
 - [Navigation](#navigation)
 - [Layout](#layout)
 - [Languages](#languages)
+- [Time zones](#time-zones)
 - [Authentication pages](#authentication-pages)
 - [Requests and writes](#requests-and-writes)
 - [Errors and breadcrumbs](#errors-and-breadcrumbs)
@@ -98,6 +99,8 @@ pub fn panel() -> Panel<User> {
         .database_notifications::<DatabaseNotification>()
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
+        .timezone("Asia/Ho_Chi_Minh")
+        .timezone_using(|user: &User| user.timezone.clone())
         .locale_using(|request, user: Option<&User>| match user {
             Some(user) => Some(user.locale.clone()),
             None => {
@@ -120,7 +123,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Each resource, page, dashboard and plugin joins the panel by its type, as `.resource::<PostResource>()` and `.plugin::<Redirects>()`, and the panel builds it. The options that a deployment may set, such as the path, the brand name, a logo's, a font's or the theme's URL, the locale, a navigation item's or a user menu item's label and URL, the sidebar's widths and an asset module's URL, take a `&'static str` or an owned `String`, so that their values can come from the configuration or the environment. The sections below take the options in turn, and [the reference](#reference) lists them all.
+Each resource, page, dashboard and plugin joins the panel by its type, as `.resource::<PostResource>()` and `.plugin::<Redirects>()`, and the panel builds it. The options that a deployment may set, such as the path, the brand name, a logo's, a font's or the theme's URL, the locale, the time zone, a navigation item's or a user menu item's label and URL, the sidebar's widths and an asset module's URL, take a `&'static str` or an owned `String`, so that their values can come from the configuration or the environment. The sections below take the options in turn, and [the reference](#reference) lists them all.
 
 ## Branding and theme
 
@@ -233,6 +236,14 @@ Halogen's own messages are English, from its `en` catalog, [`resources/lang/en.j
 `locale("vi")` shows the whole panel in a locale whose messages the panel has, `en` by default. `locale_using(|request, user| ..)` picks each request's locale, such as from the user's settings or the `Accept-Language` header. A locale without messages, or `None`, falls back to `locale`, and a regional tag takes its language's messages, as `vi-VN` takes `vi`'s. The Forge is a Hanoi newsroom: each staff member's language, or else the browser's.
 
 The labels that you set, such as a field's `label` or a resource's `model_label`, are your application's to translate.
+
+## Time zones
+
+The panel shows and reads dates in one time zone, whatever the browser's: its date and time columns and entries, its pickers of instants, the days of its date filters and the timestamps of its exports. `timezone("Asia/Ho_Chi_Minh")` sets it, as an IANA name, and a name that the zone database doesn't know fails the boot; it is UTC unless set, the zone of laravel-rust's clock. `timezone_using(|user| ..)` picks a logged-in user's zone, such as from their settings, and a user whose zone is `None`, or a name that the database doesn't know, keeps the panel's, as a guest does. The Forge is a Hanoi newsroom whose staff away from it read their times in their own zone, which an admin sets on the Staff form.
+
+A picker of an instant reads what the user types in the zone, names the zone beside its input and sends the instant in UTC, and its `min_date` and `max_date` are days of the zone. `DateTimePicker::timezone` gives one picker a zone of its own, as The Forge's meetups run on Hanoi time for every organiser (see [Date and time pickers](fields.md#date-and-time-pickers)). A date without a time, a `civil::Date` column's, and a wall time, a `civil::DateTime` column's, have no zone and read the same everywhere. An export writes each instant in ISO 8601 with the zone's offset, as `2026-03-05T03:00:00+07:00`, and a queued export keeps the zone of the request that started it.
+
+The application's own code reads the request's zone with `halogen::i18n::timezone()`, as The Forge's Calendar sorts the month's posts and meetups into the user's days, and its components with `useTimeZone()`, whose zone `formatDate` takes, so that they show a moment as the panel's columns do (see [Asset modules](plugins.md#asset-modules)).
 
 ## Authentication pages
 
@@ -531,6 +542,7 @@ A notification sent inside a write's transaction is stored only when the write c
 | `navigation_groups`, `navigation_item`, `sidebar`, `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Navigation](#navigation). |
 | `max_content_width`, `simple_page_max_content_width` | The [layout](#layout). |
 | `translations`, `locale`, `locale_using` | [Languages](#languages). |
+| `timezone`, `timezone_using` | [Time zones](#time-zones). |
 | `without_login`, `login_rate_limit`, `password_reset`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
 | `database_transactions`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
 | `error_notification`, `without_error_notifications`, `without_breadcrumbs` | [Errors and breadcrumbs](#errors-and-breadcrumbs). |

@@ -20,7 +20,7 @@ pub mod events;
 pub mod export;
 pub mod form;
 mod http;
-mod i18n;
+pub mod i18n;
 pub mod import;
 pub mod macro_support;
 mod model_column;

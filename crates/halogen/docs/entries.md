@@ -16,7 +16,7 @@ An entry shows a value of a record and writes nothing. A resource's `infolist` l
 
 ## The infolist
 
-A resource's [View page](resources.md#the-view-page) shows its form read-only, or the entries of its `infolist` when it has one, and receives only the values that the infolist shows. The Forge's colleagues read a published post this way, with its author and tags through their relations, its stage as a badge and its dates in the reader's time zone:
+A resource's [View page](resources.md#the-view-page) shows its form read-only, or the entries of its `infolist` when it has one, and receives only the values that the infolist shows. The Forge's colleagues read a published post this way, with its author and tags through their relations, its stage as a badge and its dates in the panel's time zone:
 
 ```rust
 # use app::*;
@@ -107,7 +107,7 @@ Every entry has `label`, which defaults to its name in sentence case, `hidden_la
 
 ## Text entries
 
-`TextEntry` formats a value as a [text column](columns.md#text-columns) does, in the viewer's locale and time zone, with the same `badge`, `colors` and `labels`. `TextEntry::state` shows what a closure computes from the record, under a name of its own, such as a post's word count, and `list()` with `bulleted()` shows a list one item per line, as a subscriber's editions:
+`TextEntry` formats a value as a [text column](columns.md#text-columns) does, in the viewer's locale and the panel's time zone, with the same `badge`, `colors` and `labels`. `TextEntry::state` shows what a closure computes from the record, under a name of its own, such as a post's word count, and `list()` with `bulleted()` shows a list one item per line, as a subscriber's editions:
 
 ```rust
 # use app::*;

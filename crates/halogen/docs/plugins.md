@@ -26,7 +26,7 @@ registerHalogenPage('Calendar', () => import('./halogen/calendar.js'));
 
 The page maps `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@halogenhq/react/registry` to the panel's own copies with an import map, so build your module with those left external: its components then share the panel's React, Inertia router and form state. The panel's strict Content Security Policy lets the module run through `'strict-dynamic'`, so it needs no source of its own. An application with a frontend build writes the module in TypeScript, typed by the `.gen.ts` files that `cargo test` exports; The Forge writes its module by hand as a plain ES module, so it runs without Node.
 
-`@halogenhq/react` also exports the panel's UI primitives, such as `Button`, `Card` and `Badge`, and its formatter, so a component looks like the panel's own and shows a date or an amount as the panel's columns and entries do. `formatDate('dateTime', meetup.startsAt)` returns the moment's `text` in the viewer's language and time zone, its `machine` form for `<time dateTime>` and its `full` form for a tooltip; `formatNumber(fee, { currency: 'VND' })` returns the amount as money. The Tailwind utilities that your components use beyond Halogen's own come from a [custom theme](panel.md#custom-theme), which compiles them against the panel's tokens.
+`@halogenhq/react` also exports the panel's UI primitives, such as `Button`, `Card` and `Badge`, and its formatter, so a component looks like the panel's own and shows a date or an amount as the panel's columns and entries do. `formatDate('dateTime', meetup.startsAt, { timeZone: useTimeZone() })` returns the moment's `text` in the viewer's language and the [panel's time zone](panel.md#time-zones), its `machine` form for `<time dateTime>` and its `full` form for a tooltip; `formatNumber(fee, { currency: 'VND' })` returns the amount as money. The Tailwind utilities that your components use beyond Halogen's own come from a [custom theme](panel.md#custom-theme), which compiles them against the panel's tokens.
 
 The module is a file of your `public` directory, and the panel refuses to start when the file isn't there. The page loads it at its version, as `/build/halogen-extensions.js?id=…`: a hash of the module, of every file it imports by a relative path, such as `./halogen/calendar.js`, and of the files that those import in turn. The panel reads them once, or on each request while `APP_DEBUG` is on. The import map loads each imported file at its own content hash, and the versions of every module, with the hashes of Halogen's own bundle, make the panel's Inertia version. A deploy that changes the module, or only a file it imports, therefore reloads the pages that browsers have open, which never run a stale file. Build the module under a fixed name, since the panel names its URL; its chunks may carry hashes in their names, as Vite's do, or not.
 
@@ -113,9 +113,10 @@ A custom page is a page of the panel that a component of your asset module rende
 use std::future::Future;
 
 use halogen::custom::CustomPage;
+use halogen::i18n::timezone;
 use halogen::{HasLabel, Icon, Width};
 use laravel::auth::{Ability, Access};
-use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
+use laravel::time::{Dates, Timestamp, ToSpan, civil};
 use serde::Serialize;
 
 use crate::admin::navigation::Desk;
@@ -151,11 +152,13 @@ impl CustomPage for CalendarPage {
         Ability::check(AdminPolicy::view_panel, Some(user), ())
     }
 
-    /// The posts are those the user reaches on the posts list, so a writer sees only their own.
+    /// The posts are those the user reaches on the posts list, so a writer sees only their own, and
+    /// the month is the one of the panel's time zone.
     async fn props(user: &User) -> laravel::Result<CalendarProps> {
-        let first = today().first_of_month();
+        let zone = timezone();
+        let first = laravel::now().timestamp().to_zoned_datetime(zone.clone()).date().first_of_month();
         let start = |day: civil::Date| -> laravel::Result<Timestamp> {
-            Ok(day.at(0, 0, 0, 0).in_tz("UTC")?.timestamp())
+            Ok(day.to_zoned_datetime(zone.clone())?.start_of_day()?.timestamp())
         };
         let (from, to) = (start(first)?, start(first.plus(1.month()))?);
         let posts = PostResource::query(Post::query(), user)

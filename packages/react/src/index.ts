@@ -132,7 +132,7 @@ export { useRouteFocus } from '@/hooks/use-route-focus';
 export { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 export { default as AppLayout } from '@/layouts/app-layout';
 export { useFormStore, type FormEndpoint, type FormStore, type FormStoreValues } from '@/lib/form-store';
-export { formatDate, formatNumber, type FormattedDate } from '@/lib/format';
+export { formatDate, formatNumber, useTimeZone, type DateOptions, type FormattedDate } from '@/lib/format';
 export { translator, useTranslator, type MessageKey, type Replacements, type Translator } from '@/lib/i18n';
 export type {
     CustomColumnProps,

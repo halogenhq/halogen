@@ -2,11 +2,14 @@ use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use laravel::time::Timestamp;
+use laravel::time::tz::TimeZone;
 use serde_json::{Number, Value};
 
 use super::csv;
 use super::queued::QueuedColumn;
 use crate::ModelColumn;
+use crate::i18n;
 use crate::model_column::label_for;
 use crate::schema::{self, BuiltinColumn};
 use crate::table::{Table, TableColumn};
@@ -137,12 +140,13 @@ impl<M: 'static> Sheet<M> {
     /// a number that its column writes as it is stays a number, which a workbook keeps as one, and
     /// any other cell is its text.
     pub(crate) fn cells(&self, model: &M, record: &Value) -> Vec<Value> {
+        let zone = i18n::timezone();
         self.columns
             .iter()
             .map(|column| {
                 let computed = column.computed.as_ref().and_then(|computed| computed.state(model));
                 let value = computed.as_ref().unwrap_or(&record[column.name]);
-                let text = column.format.text(value);
+                let text = column.format.text(value, &zone);
                 match value {
                     Value::Number(number) if number.to_string() == text => Value::Number(number.clone()),
                     _ => Value::String(text),
@@ -174,10 +178,11 @@ pub(crate) fn cell_text(cell: &Value) -> String {
 }
 
 /// How a column writes its values: as its table column shows them, without what only a screen
-/// shows, such as colors, icons, cut text and the viewer's locale and time zone.
+/// shows, such as colors, icons, cut text and the viewer's locale.
 enum Format {
     /// A text column's labels, default, prefix, suffix and decimal places. A date stays in ISO 8601,
-    /// which spreadsheets read as a date, since the viewer's time zone is the browser's.
+    /// which spreadsheets read as a date, and an instant is written in the panel's time zone, with
+    /// its offset.
     Text(Box<schema::TextColumn>),
     /// The value as it is, as an icon column's or a host's own column's.
     Raw,
@@ -206,7 +211,7 @@ impl Format {
         }
     }
 
-    fn text(&self, value: &Value) -> String {
+    fn text(&self, value: &Value, zone: &TimeZone) -> String {
         let Self::Text(column) = self else {
             return raw(value);
         };
@@ -217,14 +222,18 @@ impl Format {
         match value {
             Value::Null => String::new(),
             Value::Array(items) => {
-                let items: Vec<String> = items.iter().map(|item| Self::item(column, item)).collect();
+                let items: Vec<String> = items.iter().map(|item| Self::item(column, item, zone)).collect();
                 items.join(", ")
             }
-            value => Self::item(column, value),
+            value => Self::item(column, value, zone),
         }
     }
 
-    fn item(column: &schema::TextColumn, value: &Value) -> String {
+    fn item(column: &schema::TextColumn, value: &Value, zone: &TimeZone) -> String {
+        let instant = || match value {
+            Value::String(text) if column.format.is_some() => text.parse::<Timestamp>().ok(),
+            _ => None,
+        };
         let text = match column.labels.iter().find(|label| label.value == *value) {
             Some(label) => label.label.clone(),
             None => match (
@@ -232,7 +241,10 @@ impl Format {
                 column.numeric.as_ref().and_then(|numeric| numeric.decimal_places),
             ) {
                 (Value::Number(number), Some(places)) => fixed(number, places),
-                (value, _) => raw(value),
+                (value, _) => match instant() {
+                    Some(at) => at.display_with_offset(zone.to_offset(at)).to_string(),
+                    None => raw(value),
+                },
             },
         };
         let (prefix, suffix) = (column.prefix.as_deref(), column.suffix.as_deref());
@@ -312,10 +324,31 @@ mod tests {
         });
         assert_eq!(
             sheet.row(&Post, &record),
-            "Draft,~1234.00 views,0.5,\"rust, web\",2026-12-04T10:00:00Z\r\n"
+            "Draft,~1234.00 views,0.5,\"rust, web\",2026-12-04T10:00:00+00:00\r\n"
         );
         let record = json!({ "title": "gone", "views": 2.5, "rating": 1500, "tags": [], "created_at": null });
         assert_eq!(sheet.row(&Post, &record), "gone,~2.50 views,1500,,\r\n");
+    }
+
+    #[test]
+    fn a_date_column_writes_its_instants_in_the_zone_and_its_dates_as_they_are() {
+        let table = Table::<Post>::new().columns((
+            TextColumn::new(Post::CREATED_AT).date_time(),
+            TextColumn::new(Post::EXPIRES_ON).date(),
+        ));
+        let sheet = sheet(table, &[]);
+        let hanoi = TimeZone::get("Asia/Ho_Chi_Minh").unwrap();
+        let cells = |record: Value| -> Vec<String> {
+            sheet
+                .columns
+                .iter()
+                .map(|column| column.format.text(&record[column.name], &hanoi))
+                .collect()
+        };
+        assert_eq!(
+            cells(json!({ "created_at": "2026-12-04T20:00:00.5Z", "expires_on": "2026-12-04" })),
+            ["2026-12-05T03:00:00.5+07:00", "2026-12-04"]
+        );
     }
 
     #[test]

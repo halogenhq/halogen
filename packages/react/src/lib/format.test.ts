@@ -50,8 +50,19 @@ describe('formatDate', () => {
 
     it('shows how long ago a moment was', () => {
         const now = Date.parse('2026-03-04T12:00:00Z');
-        expect(formatDate('since', '2026-03-01T12:00:00Z', now)?.text).toBe(
+        expect(formatDate('since', '2026-03-01T12:00:00Z', { now })?.text).toBe(
             new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-3, 'day'),
+        );
+    });
+
+    it('shows a moment in the time zone it is given, whatever the browser’s', () => {
+        const options = { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' } as const;
+        const date = formatDate('dateTime', '2026-03-04T20:00:00Z', { timeZone: 'Asia/Ho_Chi_Minh' });
+        expect(date?.text).toBe(new Date('2026-03-04T20:00:00Z').toLocaleString(undefined, options));
+        expect(date?.machine).toBe('2026-03-04T20:00:00.000Z');
+        const day = formatDate('date', '2026-03-04', { timeZone: 'America/Los_Angeles' });
+        expect(day?.text, 'a calendar date keeps its day in any zone').toBe(
+            new Date('2026-03-04').toLocaleString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }),
         );
     });
 

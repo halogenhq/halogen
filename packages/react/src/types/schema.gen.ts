@@ -39,6 +39,11 @@ loginField: string,
  */
 locale: string,
 /**
+ * The IANA name of the time zone that the page shows dates in and its pickers read them in,
+ * such as `Asia/Ho_Chi_Minh`, whatever the browser's.
+ */
+timezone: string,
+/**
  * The sidebar: the links to the resources the current user can view, in groups.
  */
 navigation: Array<NavigationGroup>,

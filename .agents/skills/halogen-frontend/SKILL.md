@@ -56,7 +56,7 @@ What `src/index.ts` and `src/registry.ts` export is stable API, which a host's a
 - Show a toast with `toast()` from `lib/toast`, never through Base UI's toast manager directly. The manager and the `Toaster` (`components/toaster.tsx`) load with the first toast, outside the first load, and `toast()` waits for the `Toaster` to mount, because the manager drops a toast that nothing subscribes to yet.
 - Page titles are `` `${title} · ${panel.brandName}` ``, matching the server's head template.
 - The panel's Content Security Policy refuses a `<style>` element without the request's nonce (`style-src-elem`). Give one `nonce={cspNonce}` (`lib/csp.ts`), pass `cspNonce` to a library that injects its CSS, or import the library's stylesheet into `app.css`; `style` props need nothing. Base UI's own style elements take the nonce from the `CSPProvider` in `app.tsx`. `examples/demo/e2e/csp.spec.ts` fails on any violation.
-- Format a date or a number with `formatDate` and `formatNumber` (`lib/format.ts`), which the library exports to host components too, so they show values as the columns and entries do.
+- Format a date or a number with `formatDate` and `formatNumber` (`lib/format.ts`), which the library exports to host components too, so they show values as the columns and entries do. A moment shows in the panel's time zone, `panel.timezone`, which `useTimeZone()` reads and `formatDate` takes as `timeZone`; never in the browser's.
 
 ## Icons and code splitting
 
