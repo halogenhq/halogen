@@ -41,7 +41,7 @@ pub use fields::time_picker::TimePicker;
 pub use fields::toggle::Toggle;
 pub use fields::toggle_buttons::ToggleButtons;
 pub use input::{FormData, FormValue, List};
-pub(crate) use input::{FormInput, to_wire};
+pub(crate) use input::{FormInput, save_alone, to_wire};
 pub use layouts::callout::Callout;
 pub use layouts::fieldset::Fieldset;
 pub use layouts::grid::Grid;
@@ -319,6 +319,16 @@ impl FieldAccess {
             .iter()
             .map(|(field, value)| ((*field).to_owned(), value.clone()))
             .collect()
+    }
+
+    /// Keeps the user from writing any field of `form` other than `fields`, as a section's save
+    /// writes its own alone.
+    pub(crate) fn lock_others<M: 'static>(&mut self, form: &Form<M>, fields: &[String]) {
+        for field in form.fields() {
+            if !fields.iter().any(|name| name == field.name()) && !self.read_only.contains(&field.name()) {
+                self.read_only.push(field.name());
+            }
+        }
     }
 
     /// Removes the hidden fields' values from `record`, such as the record of an edit page.

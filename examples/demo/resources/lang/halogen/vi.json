@@ -153,6 +153,7 @@
     "imports.dialog.submit": "Nhập",
 
     "forms.unsettled": "Điều kiện của trường này không bao giờ ổn định.",
+    "forms.layouts.section.save": "Lưu",
     "forms.layouts.errors.other": ":count lỗi",
     "forms.layouts.tab_errors.other": ":label, :count lỗi",
     "forms.wizard.steps": "Các bước",

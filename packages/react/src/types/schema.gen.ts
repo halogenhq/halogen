@@ -2534,9 +2534,18 @@ columnStart?: Breakpoints<number>,
  */
 lazy?: string | null,
 /**
+ * The actions under a form section's components, which its edit page shows.
+ */
+footerActions?: Array<SectionAction>,
+/**
  * The fields, entries and layouts inside the section.
  */
 children: Array<Component>, };
+
+/**
+ * An action in a form section's footer.
+ */
+export type SectionAction = "saveSection";
 
 /**
  * Lays out components in as many columns as `columns` sets for the width of the screen, and in one

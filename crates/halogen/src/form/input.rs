@@ -531,7 +531,10 @@ impl FormInput {
         imported: &[&str],
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Self> {
-        let access = form.access(user).await?;
+        let mut access = form.access(user).await?;
+        if let Some(saved) = saved_alone().filter(|_| operation == Operation::Edit) {
+            access.lock_others(form, &saved);
+        }
         let (states, mut input) = form.resolve(operation, input, record, &access, imported)?;
         let rules = form
             .fields()
@@ -709,6 +712,22 @@ impl FormInput {
             Err(self.errors.into())
         }
     }
+}
+
+/// The key of the request's context that names the fields that an update writes alone, which a
+/// section's [`SaveSectionAction`](crate::action::SaveSectionAction) sends.
+const SAVED_ALONE: &str = "halogen.saved_alone";
+
+/// Has the current request's update validate and write the fields `fields` alone, and none of the
+/// form's others, which keep their values.
+pub(crate) fn save_alone(fields: Vec<String>) {
+    laravel::context::add_hidden(SAVED_ALONE, fields);
+}
+
+/// The fields that the current request's update writes alone, if [`save_alone`] names them.
+fn saved_alone() -> Option<Vec<String>> {
+    laravel::context::Context::current()?;
+    laravel::context::get_hidden(SAVED_ALONE)
 }
 
 /// The values of a form, typed by its model `M`: what a create or an update writes once its input is

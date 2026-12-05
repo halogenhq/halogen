@@ -180,6 +180,7 @@
 
     "forms.unsettled": "This field's conditions never settle.",
     "forms.unknown_component": "Unknown component",
+    "forms.layouts.section.save": "Save",
     "forms.layouts.errors.one": ":count error",
     "forms.layouts.errors.other": ":count errors",
     "forms.layouts.tab_errors.one": ":label, :count error",

@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use super::relation_managers::manager_props;
 use crate::errors::debug_detail;
-use crate::form::{FieldAccess, file_urls};
+use crate::form::{FieldAccess, file_urls, save_alone};
 use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
@@ -452,16 +452,30 @@ pub(super) async fn default_labels<U: PanelUser>(
     option_labels(panel, user, resource, schema, &defaults, Operation::Create).await
 }
 
+/// The query string of an update: `_section=1` saves a section alone, as its
+/// [`SaveSectionAction`](crate::action::SaveSectionAction) asks, which stays on the edit page.
+#[laravel::query]
+pub struct UpdateQuery {
+    #[serde(rename = "_section")]
+    #[default]
+    section: bool,
+}
+
 /// Updates a record, or answers a Precognition request, which validates the update's input and
-/// writes nothing (D29).
+/// writes nothing (D29). A section's save validates and writes the fields of its input alone, and
+/// leaves the others as they are.
 pub async fn update<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
+    Query(query): Query<UpdateQuery>,
     Json(mut input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let related = panel.related_resources(&**resource);
+    if query.section {
+        save_alone(input.keys().cloned().collect());
+    }
     if Precognition::current().is_some() {
         // Validating isn't saving, so a save since the page opened is no conflict yet.
         input.remove("version");
@@ -486,12 +500,11 @@ pub async fn update<U: PanelUser>(
     };
     let toast = |saved: &SavedRecord| saved_toast(&panel, &**resource, saved, "resources.notifications.saved");
     respond_with(&panel, saved, toast, |saved| {
-        Redirect::to(
-            saved
-                .redirect
-                .clone()
-                .unwrap_or_else(|| saved_url(&panel, &slug, &saved, panel.edit_page_redirect)),
-        )
+        Redirect::to(match (query.section, saved.redirect.clone()) {
+            (true, _) => saved_url(&panel, &slug, &saved, RedirectPage::Edit),
+            (false, Some(redirect)) => redirect,
+            (false, None) => saved_url(&panel, &slug, &saved, panel.edit_page_redirect),
+        })
     })
 }
 

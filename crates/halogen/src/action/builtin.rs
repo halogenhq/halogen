@@ -27,6 +27,14 @@ pub struct DeleteAction;
 /// named `delete` among the bulk actions.
 pub struct DeleteBulkAction;
 
+/// The action of a form [`Section`](crate::form::Section)'s footer that saves the section's fields alone, as in
+/// `Section::new("Password").footer_actions([SaveSectionAction])`. The edit page shows it: it sends
+/// the section's fields with the version that the page opened at, through the update that the
+/// page's own save makes, under the same policy, validation, hooks and version check, and stays on
+/// the edit page. The user's changes to the other fields stay in the form, unsaved.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SaveSectionAction;
+
 impl ActionName for EditAction {
     const NAME: &'static str = BuiltinActionName::Edit.as_str();
 }

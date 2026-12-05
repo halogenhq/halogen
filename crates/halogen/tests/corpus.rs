@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, DetachAction, DissociateAction,
-    EditAction, UrlAction, ViewAction,
+    EditAction, SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::entries::{EntryRelation, IconEntry, ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::FormState;
@@ -1093,6 +1093,18 @@ fn builder() -> Vec<Value> {
         ),
     ]
 }
+fn section_actions() -> Vec<Value> {
+    vec![form(
+        "a section that saves alone on the edit page",
+        Operation::Edit,
+        Form::<Post>::new().components((Section::new("Search")
+            .footer_actions([SaveSectionAction])
+            .schema((TextInput::new(Post::keywords),)),)),
+        json!({ "keywords": "rust, wasm" }),
+        vec![role("heading", "Search"), role("textbox", "Keywords")],
+    )]
+}
+
 fn layouts() -> Vec<Value> {
     vec![
         form(
@@ -1959,6 +1971,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "form-layouts",
             "A form's Section, Grid, Group, Fieldset, Callout, Tabs and Tab, Wizard and Step, and an entry in a form.",
             layouts(),
+        ),
+        (
+            "section-actions",
+            "A form Section's footer actions, which its edit page shows.",
+            section_actions(),
         ),
         ("text-entry", "TextEntry.", text_entry()),
         ("icon-entry", "IconEntry.", icon_entry()),

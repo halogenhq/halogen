@@ -43,15 +43,15 @@ export function ResourceForm({ resource, record, optionLabels, fileUrls, entryUr
     const { panel } = usePage().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
+    const invalidateCacheTags = resourceCacheTag(resource.slug);
     const endpoint: FormEndpoint = record
-        ? { method: 'patch', url: recordUrl(base, resource, record) }
+        ? { method: 'patch', url: recordUrl(base, resource, record), options: { invalidateCacheTags } }
         : { method: 'post', url: base };
     const live: LiveEndpoint = record
         ? { url: `${base}/form-state`, action: 'update', key: recordKey(resource, record) }
         : { url: `${base}/form-state`, action: 'create' };
     const store = useFormStore(resource.form.components, record ? 'edit' : 'create', record, endpoint, live);
     useUnsavedChanges(store.isDirty);
-    const invalidateCacheTags = resourceCacheTag(resource.slug);
 
     const submit = (
         <>

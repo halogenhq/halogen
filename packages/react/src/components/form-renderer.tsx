@@ -268,12 +268,20 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
     const invalidFields = (children: AnyComponent[]) =>
         shownFields(children, operation).filter(({ name }) => hasError(errors, name)).length;
     switch (component.component) {
-        case 'Section':
+        case 'Section': {
+            const { saveAlone, processing, uploading } = context.store;
+            const fields = shownFields(component.children, operation).map(({ name }) => name);
             return (
-                <section.SectionLayout component={component} invalid={invalidFields(component.children) > 0}>
+                <section.SectionLayout
+                    component={component}
+                    invalid={invalidFields(component.children) > 0}
+                    onSave={saveAlone && (() => saveAlone(fields))}
+                    saving={processing || uploading}
+                >
                     {formColumns(component.children)}
                 </section.SectionLayout>
             );
+        }
         case 'Grid':
         case 'Group': {
             const columns = grid.gridColumns(component.columns ?? {});
