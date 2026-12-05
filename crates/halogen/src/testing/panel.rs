@@ -263,7 +263,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     }
 
     /// Runs the form action `A` of the create form, whose state is `input`:
-    /// `call_form_action::<UserResource, RegenerateApiToken>(FormData::new())`, then
+    /// `call_form_action::<StaffResource, RegenerateApiToken>(FormData::new())`, then
     /// [`record`](TestFormAction::record) for the edit form of a record.
     #[track_caller]
     pub fn call_form_action<R, A>(&self, input: FormData<R::Model>) -> TestFormAction<R::Model>
@@ -401,7 +401,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     }
 
     /// Runs the action `A` in the header of the schema page `P`, with the `input` its modal collects:
-    /// `call_page_action::<ProfilePage, RegenerateApiToken>(())`.
+    /// `call_page_action::<SettingsPage, PurgeCache>(())`.
     #[track_caller]
     pub fn call_page_action<P, A>(&self, input: A::Input) -> TestRequest
     where

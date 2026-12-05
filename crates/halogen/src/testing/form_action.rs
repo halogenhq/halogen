@@ -13,7 +13,7 @@ use super::{FormData, FormStateResponse};
 ///
 /// ```ignore
 /// app.halogen()
-///     .call_form_action::<UserResource, RegenerateApiToken>(FormData::new())
+///     .call_form_action::<StaffResource, RegenerateApiToken>(FormData::new())
 ///     .record(member.id)
 ///     .acting_as(&admin)
 ///     .await
@@ -24,7 +24,7 @@ use super::{FormData, FormStateResponse};
 /// the edit page's of a record. Awaiting it sends the request, which an error answers as any other,
 /// such as `403`. Its [`FormStateResponse`] reads what the action set in the form, and the
 /// framework's `TestResponse` assertions read its toast, as
-/// `assert_json_path("notification.title", "Test email sent")`.
+/// `assert_json_path("notification.status", "warning")`.
 pub struct TestFormAction<M> {
     request: TestRequest,
     key: Option<String>,

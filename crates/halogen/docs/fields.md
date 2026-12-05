@@ -66,6 +66,7 @@ Every field takes these options:
 - `label` sets the words above the field, or a key of the application's [catalog](panel.md#languages), which shows in the request's locale. Without one, the field reads its column's name in sentence case, so `published_at` reads "Published at".
 - `placeholder` shows text in the empty input, `helper_text` shows a hint below the field, and `hint` a short note beside its label, after the icon of `hint_icon`.
 - `hidden_label()` hides the label from sight, while screen readers still read it.
+- `hint_action::<A>()` shows a [form action](actions.md#form-actions) beside the hint, such as "Send a test email" beside an address, and `hint_client_action` one that the browser runs alone, such as "Generate from name" beside a slug. A `TextInput` also shows them before or after its input, inside its box, with `prefix_action`, `suffix_action`, `prefix_client_action` and `suffix_client_action`.
 - `autofocus()` focuses the field when the page opens. The first such field of the page takes the focus.
 - `column_span(2)`, `column_span_full()` and `column_start(2)` place the field in the form's grid (see [Layouts](#layouts)).
 
@@ -778,6 +779,7 @@ A layout arranges the components it holds and writes nothing itself: its fields 
 | `Fieldset::new("Address")` | In a bordered group with a legend, in two columns from `sm` up unless `columns` says otherwise, or without the border with `without_border()`. |
 | `Group::new()` | In one column, or `columns(2)`, without a frame, often to show or hide several components with one condition. |
 | `Callout::new("..")` | A notice among the fields, with `description`, and a `status` that gives its color and icon, or a `color` and an `icon` of its own. |
+| `Actions::new().add::<LocateOnMap>()` | A row of [form actions](actions.md#form-actions) among the fields, for an action that no one field owns, such as "Locate on map" under a venue's address, with `add_client` for one that the browser runs alone. |
 | `Tabs::new().tab(Tab::new("Profile").icon(..).schema(..))` | One tab at a time, kept in the `?tab=` query string, with the list of tabs beside them with `vertical()`. A tab whose fields fail to save shows how many errors it holds, which screen readers read with its label, as "Profile, 1 error". |
 | `Wizard::new().step(Step::new("Compose").description(..).schema(..))` | One step at a time, kept in `?step=`, submitting on the last. A save whose errors are on an earlier step goes back to that step. |
 
