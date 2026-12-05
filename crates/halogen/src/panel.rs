@@ -14,7 +14,7 @@ use laravel::routing::Router;
 use serde::Serialize;
 
 use crate::boot::{BootChecks, short_name};
-use crate::branding::{Branding, Colors};
+use crate::branding::{Branding, Colors, HostTheme};
 use crate::console::doctor::is_any_user;
 use crate::console::{PanelDoctor, PanelFiles};
 use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
@@ -216,11 +216,21 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Adds the stylesheet at `url`, such as `/css/admin.css`, after Halogen's own, so that it can
-    /// override any of the theme's CSS variables under `:root` and `.dark`, such as `--radius` or
-    /// `--card`. The [`colors`](Self::colors) and the [`font`](Self::font)s apply after it.
-    pub fn theme_stylesheet(mut self, url: impl Into<Cow<'static, str>>) -> Self {
-        self.branding.theme_stylesheet = Some(url.into());
+    /// Adds the host's theme, the stylesheet at `url` that `make:halogen-theme`'s entry compiles into the
+    /// public directory, such as `/build/halogen/theme.css`, after Halogen's own. Tailwind compiles it
+    /// against Halogen's tokens (`@halogenhq/react/tailwind-preset.css`), so it holds the utilities of
+    /// the host's components, and it may override any of the tokens under `:root` and `.dark`, such as
+    /// `--radius`. The [`colors`](Self::colors) and the [`font`](Self::font)s apply after it.
+    ///
+    /// The page loads the file at its content hash, which joins the panel's Inertia version, as an
+    /// [`asset_module`](Self::asset_module)'s does. The panel fails to boot when `url` isn't a path of
+    /// the public directory, or its file isn't there.
+    pub fn theme(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        let theme = HostTheme::new(url.into());
+        if let Some(problem) = theme.problem() {
+            self.checks.problem(problem);
+        }
+        self.branding.host_theme = Some(theme);
         self
     }
 

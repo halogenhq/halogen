@@ -6,6 +6,7 @@ use laravel::inertia::{self, Config, IntoProps, Props, RootPage, props};
 use laravel::view::Html;
 use serde_json::{Value, json};
 
+use crate::branding::HostTheme;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::http::middleware::{appearance, is_dark, panel_access};
@@ -26,16 +27,17 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             .render()
     }
 
-    /// The content hashes of Halogen's script and stylesheet and of the asset modules, folded into
-    /// one: a deploy that changes any of them reloads the pages that browsers have open. It holds no
-    /// origin, so that every host name of the application agrees on it.
+    /// The content hashes of Halogen's script and stylesheet, of the asset modules and of the host's
+    /// theme, folded into one: a deploy that changes any of them reloads the pages that browsers have
+    /// open. It holds no origin, so that every host name of the application agrees on it.
     fn version(&self) -> Option<String> {
         let halogen = ["app.js", "app.css"].map(|file| {
             let url = laravel::url::vendor_asset("halogen", file);
             url.split_once("?id=").map(|(_, hash)| hash.to_owned())
         });
         let modules = self.0.asset_modules.iter().map(|module| module.versioned().version);
-        Some(version(halogen.into_iter().chain(modules)))
+        let theme = self.0.branding.host_theme.as_ref().map(HostTheme::version);
+        Some(version(halogen.into_iter().chain(modules).chain(theme)))
     }
 
     /// The props of every page. Each prop that reads more than the panel and the user is a closure,
