@@ -44,6 +44,10 @@ tracing = "0.1.44"
 tower-http = { version = "0.7", default-features = false, features = ["compression-br", "compression-gzip"] }
 # Types the bundle's files by their extensions, as laravel-rust's asset route does.
 mime_guess = "2"
+# Derives the brand colors' shades: OKLCH, sRGB and WCAG contrast, without the named colors that csscolorparser reads.
+palette = { version = "0.7.7", default-features = false, features = ["std"] }
+# Reads a brand color in any CSS form, named colors included.
+csscolorparser = "0.9.2"
 
 [dev-dependencies]
 trybuild = "1"

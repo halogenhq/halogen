@@ -8,7 +8,7 @@ use laravel::config::app::App;
 use laravel::view::Html;
 use serde_json::{Value, json};
 
-use self::palette::{Oklch, Palette, Shades};
+use self::palette::{Palette, Shades};
 use crate::Panel;
 use crate::http::PanelUser;
 use crate::schema::ThemeMode;
@@ -293,17 +293,20 @@ impl Colors {
     }
 
     /// The panel's brand color, of buttons, links, selections, focus rings and the sidebar's active
-    /// items, from `color`: `#rgb`, `#rrggbb` or `oklch(L C H)`.
+    /// items, from `color`, any opaque CSS color: a hex such as `#1447e6`, a name such as `royalblue`,
+    /// or a function such as `rgb(20 71 230)`, `hsl(225 84% 49%)` or `oklch(0.505 0.2 268)`. A color
+    /// outside sRGB, such as one of `color(display-p3 …)`, keeps its lightness and hue and loses chroma
+    /// until it fits.
     ///
     /// # Panics
     ///
-    /// When `color` is none of these, so that a typo fails at boot.
+    /// When `color` isn't a CSS color, or isn't opaque, so that a typo fails at boot.
     #[track_caller]
     pub fn primary(self, color: &str) -> Self {
         self.color("primary", color)
     }
 
-    /// The color of what went well, from `color`, as [`primary`](Self::primary) takes it.
+    /// The color of what went well, from `color`, a CSS color as [`primary`](Self::primary) takes it.
     ///
     /// # Panics
     ///
@@ -313,7 +316,7 @@ impl Colors {
         self.color("success", color)
     }
 
-    /// The color of what needs care, from `color`, as [`primary`](Self::primary) takes it.
+    /// The color of what needs care, from `color`, a CSS color as [`primary`](Self::primary) takes it.
     ///
     /// # Panics
     ///
@@ -323,7 +326,7 @@ impl Colors {
         self.color("warning", color)
     }
 
-    /// The color of what informs, from `color`, as [`primary`](Self::primary) takes it.
+    /// The color of what informs, from `color`, a CSS color as [`primary`](Self::primary) takes it.
     ///
     /// # Panics
     ///
@@ -333,7 +336,8 @@ impl Colors {
         self.color("info", color)
     }
 
-    /// The color of what failed or destroys, from `color`, as [`primary`](Self::primary) takes it.
+    /// The color of what failed or destroys, from `color`, a CSS color as [`primary`](Self::primary)
+    /// takes it.
     ///
     /// # Panics
     ///
@@ -344,8 +348,8 @@ impl Colors {
     }
 
     /// The neutral color of badges, switches and buttons that [`Color::Gray`](crate::Color::Gray)
-    /// names, from `color`, as [`primary`](Self::primary) takes it. The page's surfaces and text keep
-    /// Precision's graphite.
+    /// names, from `color`, a CSS color as [`primary`](Self::primary) takes it. The page's surfaces
+    /// and text keep Precision's graphite.
     ///
     /// # Panics
     ///
@@ -357,8 +361,11 @@ impl Colors {
 
     #[track_caller]
     fn color(mut self, name: &'static str, color: &str) -> Self {
-        let Some(brand) = Oklch::parse(color) else {
-            panic!("`{color}` isn't a brand color: give one such as `#1447e6` or `oklch(0.505 0.2 268)`");
+        let Some(brand) = palette::parse(color) else {
+            panic!(
+                "`{color}` isn't a brand color: give an opaque CSS color, such as `#1447e6`, `royalblue`, \
+                 `rgb(20 71 230)` or `oklch(0.505 0.2 268)`"
+            );
         };
         self.palettes.retain(|(other, _)| *other != name);
         self.palettes.push((name, Palette::derive(brand)));
@@ -371,14 +378,17 @@ impl Colors {
         for (name, palette) in &self.palettes {
             let shades = theme(palette);
             declarations.extend([
-                format!("--{name}:{}", shades.solid),
-                format!("--{name}-foreground:{}", shades.foreground),
-                format!("--{name}-hover:{}", shades.hover),
-                format!("--{name}-subtle:{}", shades.subtle),
-                format!("--{name}-text:{}", shades.text),
+                format!("--{name}:#{:x}", shades.solid),
+                format!("--{name}-foreground:#{:x}", shades.foreground),
+                format!("--{name}-hover:#{:x}", shades.hover),
+                format!("--{name}-subtle:#{:x}", shades.subtle),
+                format!("--{name}-text:#{:x}", shades.text),
             ]);
             if *name == "primary" {
-                declarations.extend([format!("--ring:{}", shades.ring), format!("--chart-1:{}", shades.chart)]);
+                declarations.extend([
+                    format!("--ring:#{:x}", shades.ring),
+                    format!("--chart-1:#{:x}", shades.chart),
+                ]);
             }
         }
         declarations
@@ -592,9 +602,24 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "`red` isn't a brand color")]
-    fn a_brand_color_is_hex_or_oklch() {
-        let _ = Colors::new().primary("red");
+    fn a_brand_color_is_any_css_color() {
+        let colors = Colors::new()
+            .primary("royalblue")
+            .success("rgb(22 163 74)")
+            .info("hsl(192 91% 36%)");
+        assert_eq!(colors.declarations(|palette| &palette.light).len(), 17);
+    }
+
+    #[test]
+    #[should_panic(expected = "`cobalt` isn't a brand color: give an opaque CSS color")]
+    fn a_brand_color_is_a_css_color() {
+        let _ = Colors::new().primary("cobalt");
+    }
+
+    #[test]
+    #[should_panic(expected = "`rgb(54 84 213 / 50%)` isn't a brand color: give an opaque CSS color")]
+    fn a_brand_color_is_opaque() {
+        let _ = Colors::new().primary("rgb(54 84 213 / 50%)");
     }
 
     #[test]
