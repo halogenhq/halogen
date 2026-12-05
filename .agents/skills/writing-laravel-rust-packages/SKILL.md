@@ -37,7 +37,7 @@ fn register(&self, app: &mut Registrar) {
 ```
 
 - The host adds it with `.with_providers(|providers| { providers.add(panel()); })`. The application's own callbacks run after the providers', so the application can override what a provider registers.
-- `boot(&self, &Container)` may return an error, which stops startup. The panel's boot check runs there and reports every problem at once; a panel that fails it registers no routes.
+- `boot(&self, &Container)` may return an error, which stops startup. The panel's boot check runs there and reports every problem at once, those that need the final configuration included, such as a files disk or a host theme missing from the public directory; a panel that fails it registers no routes.
 - `HalogenServiceProvider` registers only the commands, so an application can run `halogen:install` before it has a panel.
 - **A package can't register auth guards or mark auth pages:** the `Registrar`'s auth configuration is crate-private. Halogen uses the host's session guard through `Auth<U>`, `Authenticated<U>` and `request.user::<U>()`, and the session and guard are global, so logging in to the panel also logs in to the host.
 
@@ -50,7 +50,8 @@ MiddlewareGroup::new()
     .with(compression())                    // tower-http's CompressionLayer through `layer`, without CSV
     .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE])) // the browser writes these in plain text
     .with(StartSession)                     // before Inertia, which reads the session
-    .with(SetLocale(panel.clone()))         // after the session, which holds the user; before anything that shows text
+    .with(SetLocale(panel.clone()))         // the locale and the time zone, after the session, which holds the user,
+                                            // and before anything that shows text or a date
     .with(HandleAppearance(panel.branding.theme)) // the first page's theme, from the cookies (D30)
     .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
     .with(PageExpired(panel.clone()))       // wraps `PreventRequestForgery`; inside Inertia, which flashes its toast
@@ -58,7 +59,8 @@ MiddlewareGroup::new()
 ```
 
 - Apply it with `route.prefix(panel.path).middleware(web).with_head(head).group(..)`. Nested groups add `RedirectIfAuthenticated` for guests, and `Authenticate` with the host's `Panel::auth_middleware`, then `RequireVerifiedEmail` for the panel's pages.
-- The saves that validate as the user types, a resource's `store` and `update` and a relation manager's `store`, add `HandlePrecognitiveRequests` (`http/precognition.rs`), which marks a Precognition request and throttles it.
+- `SetLocale` keeps the request's locale and time zone (`Panel::timezone`, `timezone_using`) in the request's context, through `i18n::set_locale` and `i18n::set_timezone`, where handlers, builders and the jobs the request dispatches read them.
+- The saves that validate as the user types, a resource's `store` and `update` and a relation manager's `store`, add `HandlePrecognitiveRequests` (`http/precognition.rs`), which marks a Precognition request and throttles it. A live field's `POST {resource}/form-state` (`http/handlers/form_states.rs`) takes the same throttle, `precognition::throttle()`, and authorizes the request as the page's save, writing nothing.
 - Two routes sit outside the stack, with only a throttle: `POST {panel}/csp-reports`, when the policy reports to the panel, with a body limit too, since browsers send reports without the page's cookies or CSRF token; and `GET {panel}/ready` with `Panel::readiness_route()`, which answers a deploy's probe with the doctor's checks.
 - `route.fallback(..)` inside the prefix group keeps unknown `/admin/*` paths out of the host's fallback.
 - Register handlers as named fn items, not closures, so that they show in `route:list` and work with `route!()` and `Redirect::intended(handler, ())`. Generic handlers work: `resources::index::<U>`.
@@ -68,9 +70,9 @@ MiddlewareGroup::new()
 
 `HandleInertiaRequests` (`crates/halogen/src/http/middleware/handle_inertia_requests.rs`) implements `inertia::Middleware`:
 
-- `root_view` renders `halogen::app` with the theme's class, the branding and the asset modules' import map.
-- `version` hashes the content hashes of the bundle's `app.js` and `app.css`, which `laravel::url::vendor_asset` puts in their URLs, with the version of each asset module, so a deploy that changes any of them reloads open pages. Never leave it `None`: the default is the host's Vite hash.
-- `share` runs on every request, partial reloads and polls included, before the handler and before `Authenticate`. It gives `panel`, the typed `schema::Panel` as nested props; `translations`, a `once` prop per locale and catalog; `auth.user`, the typed `schema::PanelUser`, never the serialized model; and the badges and the database notifications when the panel has them. The panel's access rule runs once per request through `panel_access` (`http/middleware/authenticate.rs`), which `share` asks first and `Authenticate` reuses.
+- `root_view` renders `halogen::app` with the theme's class, the page's stylesheet (`Branding::stylesheet`), the branding's head and the asset modules' import map. The view links Halogen's `fonts.css`, then the stylesheet, which is Halogen's `app.css` or, with `Panel::theme`, the host's theme in its place, then the branding's nonced `<style>` with the colors and fonts that override the tokens.
+- `version` folds the content hashes of `app.js`, `fonts.css` and the page's stylesheet, `app.css` or the host's theme, with the version of each asset module. `laravel::url::vendor_asset` puts the bundle's hashes in its URLs; the host's theme and a host's asset module are files of the public directory, which Halogen hashes itself and links at `?id=<hash>`. A deploy that changes any of them reloads open pages. Never leave the version `None`: the default is the host's Vite hash.
+- `share` runs on every request, partial reloads and polls included, before the handler and before `Authenticate`. It gives `panel`, the typed `schema::Panel` as nested props, its `locale` and `timezone` among them; `translations`, a `once` prop per locale and catalog; `auth.user`, the typed `schema::PanelUser`, never the serialized model; and the badges and the database notifications when the panel has them. The panel's access rule runs once per request through `panel_access` (`http/middleware/authenticate.rs`), which `share` asks first and `Authenticate` reuses.
 - `configure` encrypts history unless `Panel::without_history_encryption()`; `auth::logout` calls `inertia::clear_history()`.
 - `error_page` is `Some("Halogen/Error")`.
 
@@ -78,7 +80,7 @@ A request computes only the props that its visit asks for (D33), so a partial re
 
 - **Closures:** every prop that reads more than the panel and the user is `inertia::lazy`, `optional` or `defer`, in `share` and in the pages' handlers alike. What authorizes the page, such as the record of an edit page or the list's `view_any`, still runs in the handler, so that a partial reload of a page the user may not see fails too.
 - **One value for several props:** props that read one value, such as the list's `records`, `can` and `recordUrls`, share it through `http::memo::once`, over the framework's `laravel::once_for`, which a request computes once even when the props resolve together.
-- **`once` props:** the browser keeps the sidebar's `panel.navigation` and `panel.userMenu` under `navigation::key`, a hash of the user's attributes, the locale, the catalog and the application's run. It keeps a resource's schema under a hash of `resources::visible_schema`, what the user may see without the relationship filters' options, which the list, the create and the record pages share. Never put records in a `once` prop: they change between visits. The list sends its relationship filters' options in a `filters` prop of its own, which each full visit reads again and the records' partial reloads leave out.
+- **`once` props:** the browser keeps the sidebar's `panel.navigation` and `panel.userMenu` under `navigation::key`, a hash of the user's attributes, the locale, the catalog and the application's run. It keeps a resource's schema under a hash of `resources::visible_schema`, what the user may see without the relationship filters' options, which the list, the create and the record pages share. Never put records in a `once` prop: they change between visits. The list sends its relationship filters' options in a `filters` prop of their own, which each full visit reads again and the records' partial reloads leave out.
 
 Call `.without_ssr()` on every `inertia::render`: SSR belongs to the host. Flash a toast with `inertia::flash("toast", ..)`, then redirect. A validation error from `?` redirects an Inertia visit back with the error bag, and answers a request that accepts JSON with 422 `{ message, errors }`.
 
@@ -86,6 +88,7 @@ Call `.without_ssr()` on every `inertia::render`: SSR belongs to the host. Flash
 
 - `embed!` reads files at compile time and skips dotfiles. With `APP_DEBUG` on, it reads them from disk while the directory exists, so `vite build --watch` needs no Rust rebuild. A missing directory is a compile error, which is one reason `dist/` is committed.
 - `vendor_asset(namespace, path)` appends `?id=<hash>`, and the framework's asset route sends a file `immutable` only at that hash. The bundle's chunks import each other by hashed names without it, so the panel serves `/vendor/halogen/*` through a route of its own (`routes::assets`, `http/handlers/assets.rs`), which answers before the framework's asset route: every file of `assets/` is `immutable`, the others only at their `?id=`, and all of it is compressed. The `halogen` namespace stays registered for `vendor_asset`, and the route reads `dist` from disk as `embed!` does. A host file at `public/vendor/halogen/*` doesn't replace the embedded one.
+- A host's theme (`Panel::theme`, `branding.rs`'s `HostTheme`) is a path of the public directory. The builder refuses a URL that isn't one, the boot refuses a file that isn't there, and the hash is read once, or on each request in a debug build, so a rebuilt theme reloads open pages during development too.
 - Wrap a tower layer as middleware with `laravel::http::layer`, as `compression()` (`http/middleware/mod.rs`) does with tower-http's `CompressionLayer`. Its predicate excludes `text/csv`, so a streamed export goes out as it comes.
 - The head is `Head::new().exact_title(brand).title_template("%s · Brand").robots([Robots::NoIndex, Robots::NoFollow])`, set with `RouteGroup::with_head`.
 
@@ -102,6 +105,6 @@ Call `.without_ssr()` on every `inertia::render`: SSR belongs to the host. Flash
 ## Config, commands and migrations
 
 - **Config:** a section is a struct that derives `laravel::config::Section`, with `#[env("…", default = …)]` fields, loaded with `config.discover(env!("CARGO_CRATE_NAME"), env)`. A plugin's `Config` is one (`crates/halogen/docs/plugins.md`).
-- **Commands:** `#[laravel::console::command("make:halogen-resource")]` functions, found by `app.discover(env!("CARGO_CRATE_NAME"))`. `halogen:doctor` and `halogen:prune` need the panel; `halogen:install`, `halogen:stubs` and the `make:halogen-*` generators sit behind the `generators` feature.
-- **Generated files:** laravel-rust has no stub API, so the generators keep their templates in `console/stubs/*.stub` (`console/stubs.rs`), with `{{ key }}` values that they fill in. A generator prefers the application's copy in `stubs/halogen/`, which `halogen:stubs` writes. Files are written through `console/project.rs` with `std::fs`, never over an existing file without `--force`, and generated Rust is formatted with rustfmt and the application's `rustfmt.toml`.
+- **Commands:** `#[laravel::console::command("make:halogen-resource")]` functions, found by `app.discover(env!("CARGO_CRATE_NAME"))`. `halogen:doctor` and `halogen:prune` need the panel; `halogen:install`, `halogen:stubs` and the `make:halogen-*` generators, `make:halogen-theme` among them, sit behind the `generators` feature.
+- **Generated files:** laravel-rust has no stub API, so the generators keep their templates in `console/stubs/*.stub` (`console/stubs.rs`), with `{{ key }}` values that they fill in. A generator prefers the application's copy in `stubs/halogen/`, which `halogen:stubs` writes. Files are written through `console/project.rs` with `std::fs`, never over an existing file without `--force`, and generated Rust is formatted with rustfmt and the application's `rustfmt.toml`. A generator that registers what it wrote edits the panel through `console/edit.rs`, as `make:halogen-theme` adds `.theme("/build/halogen/theme.css")`, and prints the line to add instead when it can't.
 - **Migrations:** `laravel::db::migrations!` needs the `database` feature, so `halogen` registers none. A table the panel needs is written into the host as a migration of its own, as `halogen:install --notifications` does for the notifications table.
