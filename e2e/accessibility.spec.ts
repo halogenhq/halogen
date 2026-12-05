@@ -2,8 +2,9 @@
 // the login page; the posts' list, create, edit and View pages; the Comments queue; the Venue and Subscriber View
 // pages; the Settings page; the Calendar; and each step of the Issue wizard. Then the skip link; the focus and the
 // announcement after a visit; the focus on the first invalid field after a failed save; `aria-sort`; the focus
-// returning to a dialog's trigger; and the focus after a delete. It creates three categories named for the run, and
-// deletes them.
+// returning to a dialog's trigger; and the focus after a delete. Every control is a target of at least 24 px, and of
+// 44 px on a phone's coarse pointer (WCAG 2.5.8, DS-10), and under reduced motion popups neither slide nor zoom and
+// nothing moves on the dashboard. It creates three categories named for the run, and deletes them.
 import type { Page } from '@playwright/test';
 
 import { audit, expect, logIn, test } from './support';
@@ -165,4 +166,176 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, run 
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await page.getByText('No categories match').waitFor();
     await expect(page.locator('caption'), 'a delete that leaves no row focuses the caption').toBeFocused();
+});
+
+/**
+ * The controls that a pointer aims at. A link in running text is exempt from WCAG 2.5.8, and so is the sidebar's
+ * rail, which the top bar's toggle duplicates.
+ */
+const CONTROLS = [
+    'button:not([data-sidebar="rail"])',
+    'input:not([type="hidden"])',
+    'select',
+    'textarea',
+    '[role="checkbox"]',
+    '[role="radio"]',
+    '[role="switch"]',
+    '[role="tab"]',
+    '[role="combobox"]',
+    '[role="menuitem"]',
+    '[role="menuitemcheckbox"]',
+    '[role="menuitemradio"]',
+    '[role="option"]',
+    '[data-sidebar="menu-button"]',
+].join(', ');
+
+/**
+ * The visible controls whose target is under `min` px either way, each named with its size, once the popups have
+ * settled. A control's target is its box together with its `hit-area`, an absolutely positioned `::after` around it.
+ * An input in an input group or among a combobox's chips takes the whole box, which hands it a press anywhere in it.
+ */
+function smallTargets(page: Page, min: number) {
+    return page.evaluate(
+        async ([selector, min]) => {
+            await Promise.all(
+                document
+                    .getAnimations()
+                    .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+                    .map((animation) => animation.finished.catch(() => {})),
+            );
+            return [...document.querySelectorAll<HTMLElement>(selector)]
+                .filter((element) => !element.closest('[aria-hidden="true"], [inert]') && element.checkVisibility())
+                .flatMap((element) => {
+                    // A visually hidden input stands in for the control that Base UI draws beside it.
+                    const own = element.getBoundingClientRect();
+                    if (own.width <= 1 || own.height <= 1) return [];
+                    const group = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]');
+                    const box = group?.getBoundingClientRect() ?? own;
+                    const after = getComputedStyle(element, '::after');
+                    const px = (value: string) => Number.parseFloat(value) || 0;
+                    const hit = after.content !== 'none' && after.position === 'absolute';
+                    const width = Math.max(box.width, hit ? own.width - px(after.left) - px(after.right) : 0);
+                    const height = Math.max(box.height, hit ? own.height - px(after.top) - px(after.bottom) : 0);
+                    if (width >= min - 0.5 && height >= min - 0.5) return [];
+                    const name = element.getAttribute('aria-label') || element.textContent?.trim() || element.id;
+                    const role = element.getAttribute('role') ?? element.tagName.toLowerCase();
+                    return [`${role} "${name}" ${Math.round(width)}x${Math.round(height)}`];
+                });
+        },
+        [CONTROLS, min] as const,
+    );
+}
+
+/**
+ * Walks the views that hold every kind of control: the dashboard, the posts' list with its pagination, a row's
+ * actions menu and the Publish dialog, the post form with its toggle, radios and toggle buttons, the Staff form's tabs and
+ * its Role select's options, and the Settings page. `check` measures each view.
+ */
+async function walkControls(page: Page, check: (view: string) => Promise<void>) {
+    await page.goto('/admin');
+    await check('the dashboard');
+    await page.goto('/admin/posts');
+    await page.locator('tbody tr').first().waitFor();
+    await check("the posts' list");
+    const draft = page
+        .locator('tbody tr[data-record-row]')
+        .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
+        .first();
+    await draft.getByRole('button', { name: 'Open actions' }).click();
+    await page.getByRole('menu').waitFor();
+    await check("a row's actions menu");
+    await page.keyboard.press('Escape');
+    await page.getByRole('menu').waitFor({ state: 'detached' });
+    await draft.getByRole('button', { name: 'Publish', exact: true }).click();
+    await page.getByRole('dialog').waitFor();
+    await check('the Publish dialog');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.goto('/admin/posts/create');
+    await check('the post form');
+    await page.goto('/admin/staff/create');
+    await check('the Staff form');
+    await page.getByRole('combobox', { name: 'Role', exact: true }).click();
+    await page.getByRole('listbox').waitFor();
+    await check("the Role select's options");
+    await page.keyboard.press('Escape');
+    await page.goto('/admin/settings');
+    await check('the Settings page');
+}
+
+test('no control is under 24 px', async ({ page }) => {
+    await logIn(page);
+    await walkControls(page, async (view) =>
+        expect.soft(await smallTargets(page, 24), `no control on ${view} is under 24 px`).toEqual([]),
+    );
+});
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test('every control is a 44 px target', async ({ page }) => {
+        await logIn(page);
+        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'the pointer is coarse').toBe(true);
+        await walkControls(page, async (view) =>
+            expect.soft(await smallTargets(page, 44), `every control on ${view} is 44 px`).toEqual([]),
+        );
+        await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+        await page.locator('[data-slot="sidebar"][data-mobile="true"]').waitFor();
+        expect.soft(await smallTargets(page, 44), 'every control in the sidebar is 44 px').toEqual([]);
+    });
+});
+
+test.describe('with reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' });
+
+    /** What moves `locator` as it opens: its slide, its zoom and how long it takes. */
+    const motion = (locator: ReturnType<Page['locator']>) =>
+        locator.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return {
+                slide: [
+                    style.getPropertyValue('--tw-enter-translate-x'),
+                    style.getPropertyValue('--tw-enter-translate-y'),
+                ],
+                zoom: style.getPropertyValue('--tw-enter-scale'),
+                transition: style.transitionProperty,
+                durations: element.getAnimations().map((animation) => animation.effect!.getComputedTiming().duration),
+            };
+        });
+
+    test('dialogs, menus and sheets neither slide nor zoom', async ({ page }) => {
+        await logIn(page);
+        await page.goto('/admin/posts');
+        await page.locator('tbody tr').first().waitFor();
+        const draft = page
+            .locator('tbody tr[data-record-row]')
+            .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
+            .first();
+        await draft.getByRole('button', { name: 'Open actions' }).click();
+        const menu = await motion(page.getByRole('menu'));
+        expect(menu.slide, 'the menu does not slide').toEqual(['0', '0']);
+        expect(menu.zoom, 'the menu does not zoom').toBe('1');
+        expect(Math.max(0, ...menu.durations.map(Number)), 'the menu fades within 100 ms').toBeLessThanOrEqual(100);
+        await page.getByRole('menuitem', { name: 'Delete' }).click();
+        const dialog = await motion(page.getByRole('alertdialog'));
+        expect(dialog.slide, 'the dialog does not slide').toEqual(['0', '0']);
+        expect(dialog.zoom, 'the dialog does not zoom').toBe('1');
+        await page.keyboard.press('Escape');
+        await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+
+        await page.goto('/admin/settings');
+        await page.getByRole('button', { name: 'Invite staff' }).click();
+        const sheet = await motion(page.getByRole('dialog'));
+        expect(sheet.transition, 'the sheet only fades').toBe('opacity');
+
+        // The charts draw at once: no animation runs on the dashboard once it has loaded.
+        await page.goto('/admin');
+        await page.locator('.recharts-surface').first().waitFor();
+        expect(
+            await page.evaluate(() =>
+                document.getAnimations().filter((animation) => animation.playState === 'running'),
+            ),
+            'nothing moves on the dashboard',
+        ).toEqual([]);
+    });
 });
