@@ -115,7 +115,7 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
         .await
         .assert_halogen()
         .resource::<PostResource>()
-        .assert_notified(Status::Success, "Created.")
+        .assert_notified(Status::Success, "Post created")
         .assert_has_no_form_errors();
 
     let post = Post::first_where(Post::title.eq("Hello World"))
@@ -190,7 +190,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Post saved");
     let updated = Post::find_or_fail(post.id).await?;
     assert_eq!(updated.slug, "new-title", "the updating hook rewrites the slug");
     assert_eq!(
@@ -401,7 +401,7 @@ async fn create_another_returns_to_a_blank_create_form(app: Application) -> lara
         .await
         .assert_halogen()
         .component("Halogen/Resources/Create")
-        .assert_notified(Status::Success, "Created.");
+        .assert_notified(Status::Success, "Post created");
     app.assert_database_has("posts", json!({ "title": "One of many" }))
         .await;
     Ok(())

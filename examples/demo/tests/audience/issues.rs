@@ -411,7 +411,7 @@ async fn a_create_lands_on_the_issues_edit_page_and_a_save_stays_there(app: Appl
     page.assert_halogen()
         .component("Halogen/Resources/Edit")
         .equals("record.id", second.id)
-        .assert_notified(Status::Success, "Created.");
+        .assert_notified(Status::Success, "Issue created");
 
     app.halogen()
         .update::<IssueResource>(
@@ -427,7 +427,7 @@ async fn a_create_lands_on_the_issues_edit_page_and_a_save_stays_there(app: Appl
         .assert_halogen()
         .component("Halogen/Resources/Edit")
         .equals("record.subject", "Rust again")
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Issue saved");
     Ok(())
 }
 

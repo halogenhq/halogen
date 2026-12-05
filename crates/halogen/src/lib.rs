@@ -66,7 +66,7 @@ pub use plugin::{AssetModule, Plugin};
 pub use render_hook::HookComponent;
 pub use render_hook::RenderHook;
 pub use resource::{ModelResource, RecordAbility, Resource};
-pub use resource_url::ResourcePage;
+pub use resource_url::{RedirectPage, ResourcePage};
 #[cfg(feature = "custom-components")]
 pub use ts_rs::{self, TS};
 

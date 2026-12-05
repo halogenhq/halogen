@@ -147,7 +147,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     await visit(page, '/admin/categories/create');
     await page.getByLabel('Name').fill(`CSP ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(page.getByText('Created.')).toBeVisible();
+    await expect(page.getByText('Category created')).toBeVisible();
     // The dashboard in dark mode, from the cookie.
     await context.addCookies([{ name: 'appearance', value: 'dark', url: page.url() }]);
     await visit(page, '/admin');

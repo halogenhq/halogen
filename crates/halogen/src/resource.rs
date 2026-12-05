@@ -13,6 +13,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::Notification;
 use crate::action::{ActionResult, BulkOutcome};
 use crate::console::doctor::Inspection;
 use crate::export::{Export, QueuedExport};
@@ -645,6 +646,14 @@ pub struct SavedRecord {
     pub key: String,
     /// What the user may now do to the record.
     pub can: Abilities,
+    /// The value of the record's title attribute, which the toast names.
+    pub title: Option<String>,
+    /// The URL of the page that the resource's `create_page_redirect` or `edit_page_redirect` hook
+    /// chooses, if it has one.
+    pub redirect: Option<String>,
+    /// The toast that the resource's `created_notification` or `saved_notification` hook gives, if it
+    /// has one: `Some(None)` sends none.
+    pub notification: Option<Option<Notification>>,
 }
 
 /// What [`Resource::update`] did.

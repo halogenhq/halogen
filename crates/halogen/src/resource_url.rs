@@ -37,3 +37,15 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
         }
     }
 }
+
+/// Where a resource's create or edit page goes once it saves, for every resource of a panel (see
+/// [`Panel::resource_create_page_redirect`](crate::Panel::resource_create_page_redirect)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RedirectPage {
+    /// The list.
+    Index,
+    /// The saved record's edit page.
+    Edit,
+    /// The saved record's View page.
+    View,
+}

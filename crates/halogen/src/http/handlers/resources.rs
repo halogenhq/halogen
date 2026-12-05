@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use laravel::inertia::{self, Page, Prop, Props, props};
 use laravel::prelude::*;
+use laravel::str::Str;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -17,7 +18,7 @@ use crate::resource::{FormRecord, IndexRecords, RecordPage, SavedRecord, TableQu
 use crate::schema::{self, Operation, Status};
 use crate::table::{FilterValue, TAB};
 use crate::widgets::{Location, resource_props};
-use crate::{Notification, Panel, Resource};
+use crate::{Notification, NotificationAction, Panel, RedirectPage, Resource};
 
 /// The list: the resource's schema, its filters with their related records, a page of its records
 /// with what the user may do to each, its widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
@@ -163,10 +164,12 @@ pub async fn store<U: PanelUser>(
     if Precognition::current().is_some() {
         return precognition::respond(stored);
     }
-    respond(&panel, stored, panel.trans("resources.created", &[]), |saved| {
-        Redirect::to(match query.another {
-            true => panel.url(&format!("/{slug}/create")),
-            false => saved_url(&panel, &slug, &saved),
+    let toast = |saved: &SavedRecord| saved_toast(&panel, &**resource, saved, "resources.notifications.created");
+    respond_with(&panel, stored, toast, |saved| {
+        Redirect::to(match (query.another, saved.redirect.clone()) {
+            (true, _) => panel.url(&format!("/{slug}/create")),
+            (false, Some(redirect)) => redirect,
+            (false, None) => saved_url(&panel, &slug, &saved, panel.create_page_redirect),
         })
     })
 }
@@ -460,23 +463,54 @@ pub async fn update<U: PanelUser>(
         }
         Err(error) => Err(error),
     };
-    respond(&panel, saved, panel.trans("resources.saved", &[]), |saved| {
-        Redirect::to(saved_url(&panel, &slug, &saved))
+    let toast = |saved: &SavedRecord| saved_toast(&panel, &**resource, saved, "resources.notifications.saved");
+    respond_with(&panel, saved, toast, |saved| {
+        Redirect::to(
+            saved
+                .redirect
+                .clone()
+                .unwrap_or_else(|| saved_url(&panel, &slug, &saved, panel.edit_page_redirect)),
+        )
     })
 }
 
-/// Where a saved record's page goes, as Filament's create and edit pages do: to the record's edit
-/// page, at its key as saved, or to its View page when the user may no longer edit it but may view
-/// it, or else to the list.
-fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord) -> String {
+/// Where a saved record's page goes when its resource has no hook that chooses: the panel's `page`,
+/// at the record's key as saved. A record page that the user may not open falls back to the edit
+/// page, then the View page, then the list.
+fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
     let key = key_segment(&saved.key);
-    if saved.can.contains(&"update") {
-        panel.url(&format!("/{slug}/{key}/edit"))
-    } else if saved.can.contains(&"view") {
-        panel.url(&format!("/{slug}/{key}"))
-    } else {
-        panel.url(&format!("/{slug}"))
+    let (update, view) = (saved.can.contains(&"update"), saved.can.contains(&"view"));
+    match page {
+        RedirectPage::Index => panel.url(&format!("/{slug}")),
+        RedirectPage::View if view => panel.url(&format!("/{slug}/{key}")),
+        _ if update => panel.url(&format!("/{slug}/{key}/edit")),
+        _ if view => panel.url(&format!("/{slug}/{key}")),
+        _ => panel.url(&format!("/{slug}")),
     }
+}
+
+/// The toast of a saved record: the one that the resource's hook gives, or else `message`, which
+/// names the model, with the record's title and a link to its View page when the user may view it.
+fn saved_toast<U: PanelUser>(
+    panel: &Panel<U>,
+    resource: &dyn Resource<U>,
+    saved: &SavedRecord,
+    message: &str,
+) -> Option<Notification> {
+    if let Some(notification) = &saved.notification {
+        return notification.clone();
+    }
+    let schema = resource.schema();
+    let label = panel.trans(message, &[("label", &schema.model_label)]).upper_first();
+    let mut toast = Notification::new(label).status(Status::Success);
+    if let Some(title) = &saved.title {
+        toast = toast.body(title);
+    }
+    if saved.can.contains(&"view") {
+        let url = panel.url(&format!("/{}/{}", schema.slug, key_segment(&saved.key)));
+        toast = toast.actions([NotificationAction::new(panel.trans("actions.view", &[])).url(url)]);
+    }
+    Some(toast)
 }
 
 /// A write redirects to the URL that `to` gives its result, with `message` as a toast. A write that
@@ -494,9 +528,26 @@ pub(super) fn respond<U: PanelUser, T>(
     message: String,
     to: impl FnOnce(T) -> Redirect,
 ) -> laravel::Result<Response> {
+    respond_with(
+        panel,
+        result,
+        |_| Some(Notification::new(message).status(Status::Success)),
+        to,
+    )
+}
+
+/// A write responds as [`respond`] does, with the toast that `toast` gives its result, if any.
+pub(super) fn respond_with<U: PanelUser, T>(
+    panel: &Panel<U>,
+    result: laravel::Result<T>,
+    toast: impl FnOnce(&T) -> Option<Notification>,
+    to: impl FnOnce(T) -> Redirect,
+) -> laravel::Result<Response> {
     let error = match result {
         Ok(value) => {
-            Notification::new(message).status(Status::Success).send()?;
+            if let Some(toast) = toast(&value) {
+                toast.send()?;
+            }
             return Ok(to(value).into_response());
         }
         Err(error) if error.status() == StatusCode::UNPROCESSABLE_ENTITY => return Err(error),

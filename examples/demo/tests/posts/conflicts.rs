@@ -96,7 +96,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Post saved");
     let reloaded = Post::find_or_fail(post.id).await?;
     assert_eq!(
         (
@@ -127,7 +127,7 @@ async fn saves_in_the_same_second_still_conflict(app: Application) -> laravel::R
     save("Theirs")
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Post saved");
     save("Mine")
         .await
         .assert_halogen()
@@ -218,7 +218,7 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Post saved");
     let tags: Vec<String> = post
         .tags()
         .query()
@@ -258,7 +258,7 @@ async fn two_saves_side_by_side_end_in_one_save_and_one_conflict(app: Applicatio
             match page.page().flash.get("conflict") {
                 Some(_) => (saved, conflicted + 1),
                 None => {
-                    page.assert_notified(Status::Success, "Saved.");
+                    page.assert_notified(Status::Success, "Post saved");
                     (saved + 1, conflicted)
                 }
             }

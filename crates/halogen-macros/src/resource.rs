@@ -625,6 +625,30 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => labels(&args, &model_name.to_string()),
         Some(_) => crate::relation_manager::labels(&args, &model_name.to_string()),
     };
+    // What the page does once it saves: where it goes, which a relation manager's modal doesn't
+    // choose, and the toast.
+    let redirect = |name: &str| match function(name) {
+        Some(hook) if manager.is_some() => Err(syn::Error::new_spanned(
+            &hook.sig.ident,
+            format!("a relation manager saves in a modal that stays on its page, so it has no `{name}`"),
+        )),
+        Some(hook) => {
+            let name = &hook.sig.ident;
+            Ok(quote!(::core::option::Option::Some(#resource::#name(record).url::<#user>(&#labels.slug)?)))
+        }
+        None => Ok(quote!(::core::option::Option::None)),
+    };
+    let create_page_redirect = redirect("create_page_redirect")?;
+    let edit_page_redirect = redirect("edit_page_redirect")?;
+    let notification = |name: &str| match function(name) {
+        Some(hook) => {
+            let name = &hook.sig.ident;
+            quote!(::core::option::Option::Some(#resource::#name(record)))
+        }
+        None => quote!(::core::option::Option::None),
+    };
+    let created_notification = notification("created_notification");
+    let saved_notification = notification("saved_notification");
     let navigation_icon = match &args.navigation_icon {
         Some(icon) => quote_spanned!(icon.span()=> ::core::option::Option::Some::<::halogen::Icon>(#icon)),
         None => quote!(::core::option::Option::None),
@@ -1401,7 +1425,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         })
                         .await?;
                         #after_create
-                        saved(user, &record, scope).await
+                        saved(user, &record, scope, true).await
                     })
                     .await;
                     settle(files, saved.is_ok()).await?;
@@ -1469,7 +1493,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             .await?;
                         }
                         #after_save
-                        ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(saved(user, &record, scope).await?))
+                        ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(saved(user, &record, scope, false).await?))
                     })
                     .await;
                     settle(files, updated.is_ok()).await?;
@@ -2001,16 +2025,27 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ::core::result::Result::Ok(can)
             }
 
-            /// The record that a create or an update saved: its route key, which the page redirects
-            /// to, and what the user may now do to it.
+            /// The record that a create, when `created`, or an update saved: its route key, which the
+            /// page redirects to, what the user may now do to it, its title, and the page and the
+            /// toast that the resource's hooks choose.
             async fn saved(
                 user: &#user,
                 record: &ResourceModel,
                 scope: Scope<'_>,
+                created: bool,
             ) -> ::laravel::Result<::halogen::macro_support::SavedRecord> {
+                let attributes = to_json(record)?;
+                let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
+                let (redirect, notification) = match created {
+                    true => (#create_page_redirect, #created_notification),
+                    false => (#edit_page_redirect, #saved_notification),
+                };
                 ::core::result::Result::Ok(::halogen::macro_support::SavedRecord {
-                    key: route_key(&to_json(record)?)?,
+                    key: route_key(&attributes)?,
                     can: abilities(user, record, scope).await?,
+                    title: title.and_then(|title| ::halogen::macro_support::option_text(&attributes[title.as_str()])),
+                    redirect,
+                    notification,
                 })
             }
 
@@ -4609,7 +4644,7 @@ fn filter_ident(name: &LitStr) -> String {
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-const HOOKS: [&str; 23] = [
+const HOOKS: [&str; 27] = [
     "form",
     "table",
     "infolist",
@@ -4633,6 +4668,10 @@ const HOOKS: [&str; 23] = [
     "mutate_before_fill",
     "mutate_before_create",
     "mutate_before_save",
+    "create_page_redirect",
+    "edit_page_redirect",
+    "created_notification",
+    "saved_notification",
 ];
 
 /// Rejects a function whose name is a typo of a hook's, such as `fn rule`, which the macro would
