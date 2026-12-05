@@ -258,10 +258,22 @@ describe('keepEdits', () => {
         const mine = { name: 'Tessa', bio: 'Writes', password: 'correct horse' };
         const saved = { id: 1, name: 'Tess', bio: 'Writes about Rust', version: 2 };
         const values = initialValues(fields, saved);
-        expect(keepEdits(fields, base, mine, saved, values, ['password'])).toEqual({
+        expect(keepEdits(fields, base, mine, mine, saved, values, ['password'])).toEqual({
             name: 'Tessa',
             bio: 'Writes about Rust',
             password: '',
+        });
+    });
+
+    it('keeps what the user typed in any field while the save ran', () => {
+        const mine = { name: 'Tess', bio: 'Writes', password: 'correct horse' };
+        const latest = { name: 'Tessa', bio: 'Writes', password: 'correct horse battery' };
+        const saved = { id: 1, name: 'Tess', bio: 'Writes', version: 2 };
+        const values = initialValues(fields, saved);
+        expect(keepEdits(fields, base, mine, latest, saved, values, ['password'])).toEqual({
+            name: 'Tessa',
+            bio: 'Writes',
+            password: 'correct horse battery',
         });
     });
 });

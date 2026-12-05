@@ -432,7 +432,7 @@ export function useFormStore(
                     startFrom(
                         values,
                         only
-                            ? keepEdits(fields, base.current, mine, saved, values, only)
+                            ? keepEdits(fields, base.current, mine, current.current, saved, values, only)
                             : keep
                               ? keepLater(fields, mine, current.current, values)
                               : values,
@@ -567,21 +567,23 @@ export function mergeConflict(
 }
 
 /**
- * The values that a form starts from once it saved the fields `only` alone: theirs as `saved` holds them, a password's
- * blank again, and the other fields merged as a save that overtook the form would be, so that the user's changes to
- * them stay.
+ * The values that a form starts from once its save of the fields `only` alone, sent as `mine`, lands as `saved`: theirs
+ * as `saved` holds them, a password's blank again, and the other fields merged as a save that overtook the form would
+ * be, so that the user's changes to them stay. A change the user made to any field while the save ran, the `latest`
+ * values, stays too, unsaved.
  */
 export function keepEdits(
     fields: FormField[],
     base: FormStoreValues,
     mine: FormStoreValues,
+    latest: FormStoreValues,
     saved: Record<string, unknown>,
     values: FormStoreValues,
     only: string[],
 ): FormStoreValues {
-    const merged = mergeConflict(fields, base, mine, saved).values;
+    const merged = mergeConflict(fields, base, latest, saved).values;
     for (const name of only) {
-        if (name in values) merged[name] = values[name];
+        if (name in values && same(latest[name], mine[name])) merged[name] = values[name];
     }
     return merged;
 }
