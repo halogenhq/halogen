@@ -49,7 +49,8 @@ type Options = {
  * and ↓ move it along the rows, Home and End to the first and the last. On the row itself, Enter follows its link and
  * Space selects it; `x` selects it from anywhere in the row. The keys run only while the focus is in the rows, so they
  * stay on with single-key shortcuts off (WCAG 2.1.4 exempts a key that only a focused component takes), and they leave
- * a field, which types them, alone. UI SDK's `matchesShortcut` matches them, as its shortcuts do the panel's.
+ * a field, which types them, and an open popup, which moves along its own items, alone. UI SDK's `matchesShortcut`
+ * matches them, as its shortcuts do the panel's.
  */
 export function useRowNavigation({ count, onToggle }: Options) {
     const [active, setActive] = useState(0);
@@ -70,7 +71,10 @@ export function useRowNavigation({ count, onToggle }: Options) {
     const onKeyDown = (event: KeyboardEvent<HTMLTableSectionElement>) => {
         const target = event.target as Element;
         const row = target.closest<HTMLElement>('tr[data-row-index]');
-        if (!row || target.closest('input, textarea, select, [contenteditable]')) return;
+        // UI SDK renders a row's popups, such as its action menu, in place, so their keys bubble up through the row.
+        if (!row || event.defaultPrevented || target.closest('input, textarea, select, [contenteditable], [popover]')) {
+            return;
+        }
         const index = Number(row.dataset.rowIndex);
         const onRow = target === row;
         const move = (to: number) => {
