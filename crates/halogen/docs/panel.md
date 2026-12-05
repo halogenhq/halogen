@@ -177,7 +177,7 @@ Halogen's stylesheet holds the Tailwind utilities of Halogen's own components an
 @source '../../js/halogen';
 ```
 
-`@halogenhq/react/app.css` is the whole of Halogen's stylesheet: Tailwind, the Precision tokens, the preset that maps them to utilities, and Halogen's components as a source, which Tailwind finds wherever npm installs the package. The `@source` line adds the application's components, under `resources/js/halogen` where the generators write them. Install the package and Tailwind's CLI, then build the theme into the public directory, once per deploy, or with `--watch` while you work:
+`@halogenhq/react/app.css` is the whole of Halogen's stylesheet: the cascade layer of its components' own CSS, Tailwind, the Precision tokens, the preset that maps them to utilities, and Halogen's components as a source, which Tailwind finds wherever npm installs the package. Its first line declares the `ui-sdk` layer, where UI SDK, the library under the panel's components, adds the little CSS they need, such as keeping a closed popup hidden. Declared before every other layer, it sits under them, so every class of Halogen's and of the application wins over it; that is why the import stays the entry's first rule. The `@source` line adds the application's components, under `resources/js/halogen` where the generators write them. Install the package and Tailwind's CLI, then build the theme into the public directory, once per deploy, or with `--watch` while you work:
 
 ```sh
 npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
@@ -194,7 +194,11 @@ The Forge's theme compiles the utilities of its Calendar page and its next-meetu
 
 ### UI primitives
 
-`@halogenhq/react` exports the components the panel itself draws with, shadcn/ui's on Base UI in the Precision tokens, with their parts: `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox`, `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup`, `Tooltip` and `Icon`. The page's import map hands an asset module the panel's own copy of the package, so the application's components match the panel in both modes and in its accent, with no copy of shadcn/ui of their own. Their classes are Halogen's, so they render styled with or without a custom theme. The Forge's Calendar sits on a `Card` and marks each event's kind with a `Badge`.
+`@halogenhq/react` exports the components the panel itself draws with: shadcn/ui's, on its UI SDK base (`@ui-sdk/react`), in the Precision tokens, under their shadcn names and with their parts. They are `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox` (with its chips and `useComboboxAnchor`), `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup`, `Tooltip` and `Icon`.
+
+They take UI SDK's API, which its docs describe, in `node_modules/@ui-sdk/react/docs` or at [ui-sdk.dev](https://ui-sdk.dev). Each composes with `render`, as `<Button render={<a href="/calendar" />}>`, and needs no provider. Popovers, menus, selects, tooltips and dialogs open in the browser's top layer, in place, with no portal, so an ancestor's `overflow-hidden` doesn't clip them and no `z-index` is needed to raise them.
+
+The page's import map hands an asset module the panel's own copy of the package, so the application's components match the panel in both modes and in its accent, with no copy of shadcn/ui of their own. Their classes are Halogen's, so they render styled with or without a custom theme. [Asset modules](plugins.md#asset-modules) says how a module uses UI SDK beyond these components. The Forge's Calendar sits on a `Card` and marks each event's kind with a `Badge`.
 
 ### CSS hooks
 
@@ -276,7 +280,7 @@ The layout adapts from a desktop down to a phone:
 - Below the `lg` breakpoint (1024 px), the sidebar leaves the page and opens over it from its toggle, with a close button, so a tablet held upright gives the page its full width. `sidebar(Sidebar::new().breakpoint(Breakpoint::Md))` moves that point, with a `halogen::table::Breakpoint`, whether or not the sidebar collapses.
 - The bar above the page stays at the top as the page scrolls, and a table wider than the window scrolls sideways within its own box.
 - A heading too long for its line wraps, and the header actions drop below it when they don't fit beside it. The [breadcrumbs](#errors-and-breadcrumbs) end in an ellipsis rather than wrap.
-- Below `sm` (640 px), the breadcrumbs give way to a single link back to the first crumb that leads somewhere, such as "Back to Posts". A page header with three or more actions keeps the first as a button and gathers the rest in a menu, and dialogs rise from the bottom of the screen as sheets.
+- Below `sm` (640 px), the breadcrumbs give way to a single link back to the first crumb that leads somewhere, such as "Back to Posts". A page header with three or more actions keeps the first as a button and gathers the rest in a menu, and dialogs rise from the bottom of the screen as sheets, whether the window belongs to a phone or is a narrow window on a desktop.
 
 ### First paint and visits
 
@@ -293,19 +297,19 @@ Once the script runs, each visit loads only the next page's props. The sidebar's
 - **Pages**: the dashboard and the sidebar's items, under their group's label. The server leaves out what the user may not open before the page renders, so the palette never offers a resource that the user can't list. An item that opens in a new tab does so from the palette too.
 - **Help**: the keyboard shortcuts, which open the [shortcut sheet](#keyboard-shortcuts).
 
-An action that the palette runs opens its modal, if it has one, once the palette has closed, and the focus moves on to that modal. The palette doesn't search the records themselves: typing filters only what it lists.
+Typing matches loosely, letters in order rather than a whole word, against each item's label, and against a record's model and a page's group too, so "post" finds the recent posts by their model. An action that the palette runs opens its modal, if it has one, once the palette has closed, and the focus moves on to that modal. The palette doesn't search the records themselves: typing filters only what it lists.
 
 ## Keyboard shortcuts
 
-`?` opens the sheet of the keyboard shortcuts, which lists them in sections, each with its keys as the user's keyboard labels them, such as The Forge's Publish as `⌥ ⇧ P` on a Mac and `Alt Shift P` elsewhere:
+`?` opens the sheet of the keyboard shortcuts, which lists the shortcuts that can run as it opens, in sections, each with its keys as the user's platform writes them, such as The Forge's Publish as `⌥⇧P` on a Mac and `Alt+Shift+P` elsewhere, and named in full to screen readers:
 
 - **Panel**: the command palette and the sheet itself.
-- **This page**: the page's own shortcuts. These are the actions that declare [key bindings](actions.md#key-bindings), in the page's header and on its table's rows, the latter marked as running on the row that has the focus, and on the create and edit pages, `⌘S` or `Ctrl+S`, which [saves the form](resources.md#saving-the-form).
+- **This page**: the page's own shortcuts. These are the actions that declare [key bindings](actions.md#key-bindings) in the page's header, and on the create and edit pages, `⌘S` or `Ctrl+S`, which [saves the form](resources.md#saving-the-form). The actions on a table's rows run on the row that has the focus, so they are listed, marked as such, when a row has the focus as the sheet opens.
 - **Rows of the table**: on a page with a table, the keys that move along its rows, open the focused row's record and select it (see [Rows and selection](columns.md#rows-and-selection)).
 
-A shortcut doesn't run while a dialog or a menu has the focus, as those take their own keys. A shortcut of a single character key, without `⌘`, `Ctrl` or `Alt`, such as The Forge's `a` that approves the focused comment, doesn't run while the user types in a field either. The sheet's switch turns single-key shortcuts off altogether, for a user who dictates to the browser or presses keys by accident (WCAG 2.1.4), and `?` is one of them: with them off, the palette's Help item opens the sheet. The browser keeps that choice across logins. The keys of a table's rows stay on, as they act only while a row has the focus.
+A shortcut with `⌘`, `Ctrl` or `Alt` runs even while the focus is in a field. A shortcut of a single character key, without them, such as The Forge's `a` that approves the focused comment, doesn't run while the user types in a field. The page's shortcuts wait while a dialog is open, and a key that the focused control handles itself, such as Escape or an arrow key in an open menu, stays with that control. The sheet's switch turns single-key shortcuts off altogether, for a user who dictates to the browser or presses keys by accident (WCAG 2.1.4), and `?` is one of them: with them off, the palette's Help item opens the sheet. An action bound to both a single key and a combination keeps its combination. The browser keeps that choice across logins. The keys of a table's rows stay on, as they act only while a row has the focus.
 
-The panel checks the bindings as it boots: two actions of one page that share a binding fail the boot, naming both, and so does an action that takes `⌘K`, `?`, or on a create or edit page, `⌘S`. The palette and the sheet load the first time the user opens them, so a page that never shows them doesn't download them.
+The panel checks the bindings as it boots: two actions of one page that share a binding fail the boot, naming both, and so does an action that takes `⌘K`, `?`, or on a create or edit page, `⌘S`, and a binding that the browser can't match on every keyboard (see [Key bindings](actions.md#key-bindings)). The palette and the sheet load the first time the user opens them, so a page that never shows them doesn't download them.
 
 ## Drafts and network failures
 
@@ -393,7 +397,7 @@ The panel's requests and writes take these options:
 
 When a page fails for a user whom the panel admits, such as a record that doesn't exist (`404`) or an edit page that the policy refuses (`403`), the error renders inside the panel's layout. The sidebar stays, the breadcrumbs lead to the sidebar item that the URL belongs to, and the page shows a message for the status, or the policy's own message for a `403`, with links back and to the dashboard. Anyone else sees a standalone error page, which offers a guest the login.
 
-Writes report their outcome in toasts, which stack at the foot of the window, at its right edge from `sm` up. A toast shows its status's icon, a title, a body, its actions and a close button. A save that fails stays on its form, with a toast instead of an error page, and so does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog of its own: a method that the route doesn't take (`405`), a body over the limit (`413`) or a timeout (`503`). The toasts of the network's own failures are those of [Drafts and network failures](#drafts-and-network-failures).
+Writes report their outcome in toasts, which stack at the foot of the window, at its right edge from `sm` up, in a region that screen readers know as Notifications. A toast shows its status's icon, a title, a body, its actions and a close button, and a danger toast is announced at once, interrupting what the screen reader was saying. A save that fails stays on its form, with a toast instead of an error page, and so does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog of its own: a method that the route doesn't take (`405`), a body over the limit (`413`) or a timeout (`503`). The toasts of the network's own failures are those of [Drafts and network failures](#drafts-and-network-failures).
 
 `error_notification(StatusCode::PAYLOAD_TOO_LARGE, "Too large to save", "..")` puts the application's own words in a status's toast, as The Forge tells its writers how large a photo may be. An error that carries a message for the user, such as a policy's refusal, keeps that message. A server error's toast says only that the save failed, unless `APP_DEBUG` is on, when it adds the error's message and the file, line and column it came from, so a developer finds it without reading a log. `without_error_notifications()` turns the toasts off, and the failures render as they would without them: a failed save as the error page, an expired page as the framework's `419`, and a refused request in Inertia's dialog.
 
