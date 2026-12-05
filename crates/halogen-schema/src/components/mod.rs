@@ -66,7 +66,7 @@ mod icon_column;
 mod icon_entry;
 mod image_column;
 mod image_entry;
-mod key_binding;
+pub(crate) mod key_binding;
 mod key_value;
 mod key_value_entry;
 mod markdown_editor;

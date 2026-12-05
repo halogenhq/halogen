@@ -1,13 +1,6 @@
 use std::fmt;
 use std::str::FromStr;
 
-use serde::de::{self, Deserializer};
-use serde::ser::Serializer;
-use serde::{Deserialize, Serialize};
-
-#[cfg(test)]
-use ts_rs::TS;
-
 /// A key that a [`KeyBinding`] presses: a letter, a digit, or one of the few other keys whose press
 /// means the same on every keyboard layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -103,8 +96,8 @@ impl Key {
         Self::Slash,
     ];
 
-    /// The key's name in a binding, as Mousetrap and Filament's key bindings name it: `s`, `1`,
-    /// `enter`, `backspace`, `del`, `,`, `.` or `/`.
+    /// The key's name in a binding, as UI SDK's shortcuts name it: `s`, `1`, `enter`, `backspace`,
+    /// `delete`, `,`, `.` or `/`.
     pub const fn name(self) -> &'static str {
         match self {
             Self::A => "a",
@@ -145,7 +138,7 @@ impl Key {
             Self::Digit9 => "9",
             Self::Enter => "enter",
             Self::Backspace => "backspace",
-            Self::Delete => "del",
+            Self::Delete => "delete",
             Self::Comma => ",",
             Self::Period => ".",
             Self::Slash => "/",
@@ -156,14 +149,18 @@ impl Key {
     pub const fn is_character(self) -> bool {
         !matches!(self, Self::Enter | Self::Backspace | Self::Delete)
     }
+
+    /// Whether the key types a punctuation mark: `,`, `.` or `/`.
+    pub const fn is_punctuation(self) -> bool {
+        matches!(self, Self::Comma | Self::Period | Self::Slash)
+    }
 }
 
-/// A keyboard shortcut: a [`Key`] with the modifiers held while it is pressed. In the schema it is
-/// the string Filament's key bindings use, with Mousetrap's names: the modifiers in the order `mod`,
-/// `alt`, `shift`, then the key, joined by `+`, as `mod+shift+p`. `mod` is ⌘ on Apple devices and
-/// Ctrl elsewhere.
+/// A keyboard shortcut: a [`Key`] with the modifiers held while it is pressed. In the schema it is a
+/// shortcut in UI SDK's syntax: the modifiers in the order `mod`, `alt`, `shift`, then the key, joined
+/// by `+`, as `mod+shift+p`. `mod` is ⌘ on Apple devices and Ctrl elsewhere. Shift with `/` is `?`,
+/// the character it types, which UI SDK matches however the keyboard's layout types it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(test, derive(TS), ts(type = "string"))]
 pub struct KeyBinding {
     primary: bool,
     alt: bool,
@@ -177,6 +174,7 @@ pub struct KeyBinding {
 /// assert_eq!(KeyBinding::primary(Key::S).to_string(), "mod+s");
 /// assert_eq!(KeyBinding::primary(Key::P).shift().to_string(), "mod+shift+p");
 /// assert_eq!(KeyBinding::new(Key::A).to_string(), "a");
+/// assert_eq!(KeyBinding::new(Key::Slash).shift().to_string(), "?");
 /// ```
 impl KeyBinding {
     /// `key` alone, such as `a`. A shortcut of a character key alone is a single-key shortcut,
@@ -224,16 +222,36 @@ impl KeyBinding {
     pub const fn has_modifier(self) -> bool {
         self.primary || self.alt
     }
+
+    /// Whether the shortcut holds Alt.
+    pub const fn has_alt(self) -> bool {
+        self.alt
+    }
+
+    /// Whether the shortcut holds Shift.
+    pub const fn has_shift(self) -> bool {
+        self.shift
+    }
+
+    /// Whether the shortcut is Shift with `/`, which the schema writes as `?`.
+    const fn is_question_mark(self) -> bool {
+        self.shift && matches!(self.key, Key::Slash)
+    }
 }
 
 impl fmt::Display for KeyBinding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (held, name) in [(self.primary, "mod+"), (self.alt, "alt+"), (self.shift, "shift+")] {
+        let question = self.is_question_mark();
+        for (held, name) in [
+            (self.primary, "mod+"),
+            (self.alt, "alt+"),
+            (self.shift && !question, "shift+"),
+        ] {
             if held {
                 f.write_str(name)?;
             }
         }
-        f.write_str(self.key.name())
+        f.write_str(if question { "?" } else { self.key.name() })
     }
 }
 
@@ -256,51 +274,87 @@ impl FromStr for KeyBinding {
         let error = || KeyBindingError(binding.to_owned());
         let mut parts = binding.split('+');
         let name = parts.next_back().ok_or_else(error)?;
-        let key = Key::ALL.into_iter().find(|key| key.name() == name).ok_or_else(error)?;
-        let mut modifiers = parts.peekable();
-        let parsed = Self {
-            primary: modifiers.next_if_eq(&"mod").is_some(),
-            alt: modifiers.next_if_eq(&"alt").is_some(),
-            shift: modifiers.next_if_eq(&"shift").is_some(),
-            key,
+        let (key, question) = match name {
+            "?" => (Key::Slash, true),
+            _ => (
+                Key::ALL.into_iter().find(|key| key.name() == name).ok_or_else(error)?,
+                false,
+            ),
         };
-        match modifiers.next() {
-            Some(_) => Err(error()),
-            None => Ok(parsed),
+        let mut modifiers = parts.peekable();
+        let primary = modifiers.next_if_eq(&"mod").is_some();
+        let alt = modifiers.next_if_eq(&"alt").is_some();
+        let shift = modifiers.next_if_eq(&"shift").is_some();
+        // Shift with `/` is written `?` alone.
+        if modifiers.next().is_some() || (shift && key == Key::Slash) {
+            return Err(error());
         }
+        Ok(Self {
+            primary,
+            alt,
+            shift: shift || question,
+            key,
+        })
     }
 }
 
-impl Serialize for KeyBinding {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(self)
-    }
-}
+/// The wire form of an action's bindings: one string, each binding apart by a space, as UI SDK
+/// takes the keys of one action, such as `p mod+shift+p`.
+pub(crate) mod spaced {
+    use serde::{Deserialize, Deserializer, Serializer, de};
 
-impl<'de> Deserialize<'de> for KeyBinding {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        String::deserialize(deserializer)?.parse().map_err(de::Error::custom)
+    use super::KeyBinding;
+
+    pub(crate) fn serialize<S: Serializer>(bindings: &[KeyBinding], serializer: S) -> Result<S::Ok, S::Error> {
+        let bindings: Vec<String> = bindings.iter().map(KeyBinding::to_string).collect();
+        serializer.serialize_str(&bindings.join(" "))
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<KeyBinding>, D::Error> {
+        String::deserialize(deserializer)?
+            .split_whitespace()
+            .map(str::parse)
+            .collect::<Result<_, _>>()
+            .map_err(de::Error::custom)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use serde::{Deserialize, Serialize};
     use serde_json::json;
 
     use super::*;
     use crate::tests::round_trip;
 
+    /// An action's bindings, as the schema carries them.
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Bindings(#[serde(with = "spaced")] Vec<KeyBinding>);
+
     #[test]
-    fn a_binding_is_its_mousetrap_string() {
-        assert_eq!(round_trip(KeyBinding::primary(Key::S)), json!("mod+s"));
-        assert_eq!(round_trip(KeyBinding::primary(Key::P).shift()), json!("mod+shift+p"));
-        assert_eq!(
-            round_trip(KeyBinding::new(Key::Digit1).shift().alt()),
-            json!("alt+shift+1")
-        );
-        assert_eq!(round_trip(KeyBinding::new(Key::A)), json!("a"));
-        assert_eq!(round_trip(KeyBinding::primary(Key::Enter)), json!("mod+enter"));
-        assert_eq!(round_trip(KeyBinding::new(Key::Slash).shift()), json!("shift+/"));
+    fn a_binding_is_its_ui_sdk_string() {
+        for (binding, written) in [
+            (KeyBinding::primary(Key::S), "mod+s"),
+            (KeyBinding::primary(Key::P).shift(), "mod+shift+p"),
+            (KeyBinding::new(Key::Digit1).shift().alt(), "alt+shift+1"),
+            (KeyBinding::new(Key::A), "a"),
+            (KeyBinding::primary(Key::Enter), "mod+enter"),
+            (KeyBinding::new(Key::Delete), "delete"),
+            (KeyBinding::new(Key::Slash), "/"),
+            (KeyBinding::new(Key::Slash).shift(), "?"),
+            (KeyBinding::primary(Key::Slash).shift(), "mod+?"),
+        ] {
+            assert_eq!(binding.to_string(), written);
+            assert_eq!(written.parse(), Ok(binding), "{written}");
+        }
+    }
+
+    #[test]
+    fn an_actions_bindings_are_one_string_apart_by_spaces() {
+        let bindings = Bindings(vec![KeyBinding::new(Key::P), KeyBinding::primary(Key::P).shift()]);
+        assert_eq!(round_trip(bindings), json!("p mod+shift+p"));
+        assert_eq!(round_trip(Bindings(vec![])), json!(""));
+        assert!(serde_json::from_value::<Bindings>(json!("p command+s")).is_err());
     }
 
     #[test]
@@ -323,6 +377,9 @@ mod tests {
             "S",
             "mod+",
             "+s",
+            "del",
+            "shift+/",
+            "shift+?",
         ] {
             assert_eq!(
                 binding.parse::<KeyBinding>(),
@@ -330,13 +387,13 @@ mod tests {
                 "{binding}"
             );
         }
-        assert!(serde_json::from_value::<KeyBinding>(json!("command+s")).is_err());
     }
 
     #[test]
     fn a_character_key_without_mod_or_alt_is_a_single_key_shortcut() {
         assert!(KeyBinding::new(Key::A).is_single_key());
         assert!(KeyBinding::new(Key::A).shift().is_single_key());
+        assert!(KeyBinding::new(Key::Slash).shift().is_single_key());
         assert!(!KeyBinding::primary(Key::A).is_single_key());
         assert!(!KeyBinding::new(Key::A).alt().is_single_key());
         assert!(!KeyBinding::new(Key::Enter).is_single_key());
