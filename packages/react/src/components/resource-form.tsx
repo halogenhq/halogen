@@ -137,7 +137,7 @@ function DraftedForm({
                   {
                       id: 'halogen:save',
                       label: t(record ? 'resources.form.save' : 'resources.form.create'),
-                      keys: ['mod+s'],
+                      keys: 'mod+s',
                       isEnabled: () => !store.processing && !store.uploading,
                       run: () => form.current?.requestSubmit(save.current),
                   },

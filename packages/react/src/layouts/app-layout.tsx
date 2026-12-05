@@ -7,7 +7,7 @@ import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { NetworkStatus } from '@/components/network-status';
 import { RenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
-import { useKeyBindingListener, useKeyBindings } from '@/hooks/use-key-bindings';
+import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
 import { useRouteFocus } from '@/hooks/use-route-focus';
 import { useTranslator } from '@/lib/i18n';
@@ -119,8 +119,8 @@ export default function AppLayout({
 }
 
 /**
- * The panel's keyboard: the listener of the page's shortcuts, ⌘K or Ctrl+K, which opens the command palette, and `?`,
- * which opens the sheet of the shortcuts. A component of its own, so that the shortcuts that the page's rows declare as
+ * The panel's own shortcuts: ⌘K or Ctrl+K, which opens the command palette, and `?`, which opens the sheet of the
+ * shortcuts. A component of its own, so that the shortcuts that the page's rows declare as
  * they mount don't render the layout again.
  */
 function KeyboardShortcuts() {
@@ -133,19 +133,18 @@ function KeyboardShortcuts() {
         {
             id: 'halogen:command-palette',
             label: t('shortcuts.open_palette'),
-            keys: ['mod+k'],
+            keys: 'mod+k',
             isPanel: true,
             run: () => openPalette(true),
         },
         {
             id: 'halogen:shortcuts',
             label: t('shortcuts.open_sheet'),
-            keys: ['shift+/'],
+            keys: '?',
             isPanel: true,
             run: () => openSheet(true),
         },
     ]);
-    useKeyBindingListener();
 
     return (
         <>

@@ -40,13 +40,6 @@
     "shortcuts.open_sheet": "Show the keyboard shortcuts",
     "shortcuts.single_key.label": "Single-key shortcuts",
     "shortcuts.single_key.description": "Shortcuts of one key, such as ? or A. Turn them off if you use speech input or press keys by accident.",
-    "shortcuts.keys.ctrl": "Ctrl",
-    "shortcuts.keys.alt": "Alt",
-    "shortcuts.keys.shift": "Shift",
-    "shortcuts.keys.enter": "Enter",
-    "shortcuts.keys.backspace": "Backspace",
-    "shortcuts.keys.delete": "Delete",
-    "shortcuts.keys.space": "Space",
 
     "command_palette.title": "Command palette",
     "command_palette.description": "Go to a page, create a record, run an action of this page or open a record you visited.",
