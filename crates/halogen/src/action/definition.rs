@@ -1,13 +1,34 @@
+use std::any::{Any, TypeId};
+
 use laravel::rate_limit::Limit;
 
-use super::modal::Modal;
+use super::modal::{Modal, RecordModal};
 use super::trigger::{Trigger, trigger_methods};
 use super::url::UrlFn;
-use crate::form::{Form, FormComponent, IntoComponents};
+use super::{Action, Footer, FooterAction, RecordAction};
+use crate::ModelResource;
+use crate::form::{Form, FormComponent, IntoComponents, Step, Wizard};
 use crate::schema;
 
 /// A closure that decides something about a record, such as whether it shows the action.
 pub(super) type RecordFn<M> = dyn Fn(&M) -> bool + Send + Sync;
+
+/// The input for a record and a user, `None` for a user of another type than the fill's.
+pub(super) type AnyUserFill<M, I> = dyn Fn(&M, &dyn Any) -> Option<I> + Send + Sync;
+
+/// The input that an action's modal opens with on a record, for a user of the type that `user` names.
+pub(super) struct Fill<M, I> {
+    pub(super) user: TypeId,
+    pub(super) user_type: &'static str,
+    pub(super) fill: Box<AnyUserFill<M, I>>,
+}
+
+/// An action of [`extra_footer_action`](ActionDefinition::extra_footer_action), as the [`Footer`]
+/// of its resource, which the parent's resource takes back by type.
+pub(super) struct FooterEntry {
+    pub(super) name: &'static str,
+    pub(super) footer: Box<dyn Any + Send + Sync>,
+}
 
 /// How an action shows, and on which records of the model `M`. `I` is the action's input, whose
 /// fields [`schema`](Self::schema) lays out in the action's modal.
@@ -24,7 +45,11 @@ pub struct ActionDefinition<M, I = ()> {
     trigger: Trigger,
     requires_confirmation: bool,
     pub(super) modal: Modal,
+    pub(super) record_modal: RecordModal<M>,
     pub(super) form: Option<Form<I>>,
+    has_steps: bool,
+    pub(super) fill: Option<Fill<M, I>>,
+    pub(super) footers: Vec<FooterEntry>,
     pub(super) visible: Option<Box<RecordFn<M>>>,
     pub(super) disabled: Option<Box<RecordFn<M>>>,
     pub(super) authorization_tooltip: bool,
@@ -35,14 +60,18 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) url: Option<Box<UrlFn<M>>>,
 }
 
-impl<M, I: 'static> ActionDefinition<M, I> {
+impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// The definition that an action's `definition` builds on.
     pub(super) fn new() -> Self {
         Self {
             trigger: Trigger::default(),
             requires_confirmation: false,
             modal: Modal::default(),
+            record_modal: RecordModal::default(),
             form: None,
+            has_steps: false,
+            fill: None,
+            footers: Vec::new(),
             visible: None,
             disabled: None,
             authorization_tooltip: false,
@@ -69,8 +98,93 @@ impl<M, I: 'static> ActionDefinition<M, I> {
     /// chooses among the records that the resource's form offers on the column of the same name and
     /// title, so that the related resource's query scope and policy bound both alike. The panel
     /// fails to boot when the form has no such select.
+    ///
+    /// # Panics
+    ///
+    /// When the modal is a wizard of [`steps`](Self::steps).
     pub fn schema(mut self, components: impl IntoComponents<dyn FormComponent<I>>) -> Self {
+        assert!(!self.has_steps, "an action's modal takes either `schema` or `steps`");
         self.form = Some(self.form.take().unwrap_or_default().components(components));
+        self
+    }
+
+    /// Lays the modal's fields out in `steps`, a wizard that the user goes through one step at a
+    /// time: "Next" opens the next step once the server finds the step's fields valid, over the
+    /// Precognition protocol on the action's own endpoint, which runs nothing, and the last step
+    /// runs the action. The modal keeps the open step to itself, out of the page's URL.
+    ///
+    /// ```ignore
+    /// definition.steps([
+    ///     Step::new("Event").schema((TextInput::new(ScheduleMeetupInput::title).required(),)),
+    ///     Step::new("Time").schema((DateTimePicker::new(ScheduleMeetupInput::starts_at).required(),)),
+    /// ])
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// When the modal already has fields of [`schema`](Self::schema), or steps.
+    pub fn steps(mut self, steps: impl IntoIterator<Item = Step<dyn FormComponent<I>>>) -> Self {
+        assert!(
+            self.form.is_none(),
+            "an action's modal takes either `schema` or `steps`"
+        );
+        let wizard = steps.into_iter().fold(Wizard::new(), Wizard::step);
+        self.form = Some(Form::new().components((wizard,)));
+        self.has_steps = true;
+        self
+    }
+
+    /// Opens the modal of a record action with the input that `fill` gives for the record and the
+    /// user, such as the post's current author, in place of its fields' defaults. The page loads it
+    /// when the modal opens, under the run's authorization, without the fields that the user may not
+    /// see.
+    ///
+    /// ```ignore
+    /// definition.fill(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
+    /// ```
+    ///
+    /// The panel fails to boot when `U` isn't the resource's user, or when the action isn't a record
+    /// action, since a bulk action has no one record to fill from.
+    pub fn fill<U: 'static>(mut self, fill: impl Fn(&M, &U) -> I + Send + Sync + 'static) -> Self {
+        self.fill = Some(Fill {
+            user: TypeId::of::<U>(),
+            user_type: std::any::type_name::<U>(),
+            fill: Box::new(move |record, user| user.downcast_ref::<U>().map(|user| fill(record, user))),
+        });
+        self
+    }
+
+    /// Offers the action `A` beside the modal's submit button, such as "Schedule instead" in
+    /// Publish's modal. It validates this modal's input first, as a run would, then opens `A`'s
+    /// modal over this one, filled from that input by [`FooterAction::fill`]. When `A` runs, both
+    /// modals close, since it ran instead; when its modal closes, this one is as the user left it,
+    /// with the focus back on `A`'s button.
+    ///
+    /// `A` runs at its parent's endpoint, as `{action}.{footer}`, under its own `authorize`, and may
+    /// offer footer actions of its own.
+    ///
+    /// # Panics
+    ///
+    /// When the modal offers an action of the same name already.
+    pub fn extra_footer_action<A>(mut self) -> Self
+    where
+        A: FooterAction<I> + Action<A::Resource>,
+        A::Resource: ModelResource<Model = M>,
+    {
+        assert!(
+            self.footers.iter().all(|footer| footer.name != A::NAME),
+            "the footer action `{}` is added twice",
+            A::NAME,
+        );
+        let mut action = RecordAction::<A::Resource>::new::<A>(|definition| definition);
+        action.schema.has_record_modal = true;
+        self.footers.push(FooterEntry {
+            name: A::NAME,
+            footer: Box::new(Footer::<A::Resource, I> {
+                action,
+                fill: |record, user, parent| Ok(serde_json::to_value(A::fill(record, user, parent))?),
+            }),
+        });
         self
     }
 
@@ -129,8 +243,18 @@ impl<M, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// The action's schema, named `name`.
+    /// The action's schema, named `name`, as every record shows it.
+    ///
+    /// # Panics
+    ///
+    /// When the definition fills its modal from a record, words it or shows content per record, or
+    /// offers footer actions, which only a record action has: a record action takes them out first.
     pub(super) fn to_schema(&self, name: &str) -> schema::Action {
+        assert!(
+            self.fill.is_none() && !self.record_modal.is_set() && self.footers.is_empty(),
+            "the action `{name}` has no one record for `fill`, `content`, `modal_heading_with`, \
+             `modal_description_with` or `extra_footer_action`: only a record action has one",
+        );
         let mut action = schema::Action {
             name: name.to_owned(),
             label: self

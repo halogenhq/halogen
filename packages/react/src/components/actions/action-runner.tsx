@@ -31,8 +31,8 @@ export type RunOptions = {
 /** Runs the actions of a page's records, and holds the one modal that they open. */
 export type ActionRunner = {
     /**
-     * Runs `action` at its endpoint `url`, or opens its modal first when it asks for confirmation or has fields, from
-     * the `trigger` that the focus returns to. An action that shows its page in a modal, such as `ViewAction`, opens
+     * Runs `action` at its endpoint `url`, or opens its modal first when it has one (see `opensModal`), from the
+     * `trigger` that the focus returns to. An action that shows its page in a modal, such as `ViewAction`, opens
      * the page at `url` there.
      */
     run: (action: Action, url: string, trigger: HTMLElement | null, options?: RunOptions) => void;
@@ -79,7 +79,7 @@ export function useActionRunner(slug: string, resourceUrl: string): ActionRunner
     });
 
     const run: ActionRunner['run'] = (action, url, trigger, options = {}) => {
-        if (action.inModal || action.requiresConfirmation || action.schema?.length) {
+        if (opensModal(action)) {
             const scope = trigger?.closest<HTMLElement>('tr[data-record-row]') ?? null;
             const rows = scope?.closest('table')?.querySelectorAll('tr[data-record-row]');
             const index = rows ? Array.prototype.indexOf.call(rows, scope) : -1;
@@ -113,6 +113,21 @@ export function useActionRunner(slug: string, resourceUrl: string): ActionRunner
         </Suspense>
     );
     return { run, running, modal };
+}
+
+/**
+ * Whether `action` opens a modal before it runs: it asks for confirmation, or its modal has fields, content, footer
+ * actions or anything else that it shows of the record. An action that shows its page in a modal opens that instead.
+ */
+function opensModal(action: Action) {
+    return Boolean(
+        action.inModal ||
+        action.requiresConfirmation ||
+        action.schema?.length ||
+        action.modalContent ||
+        action.extraFooterActions?.length ||
+        action.hasRecordModal,
+    );
 }
 
 /** The JSON that a run posts: a record action's input, or a bulk action's selection with its input. */

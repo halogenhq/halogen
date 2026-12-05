@@ -839,6 +839,28 @@
             "required": false,
             "helperText": "Leave it empty to publish now."
           }
+        ],
+        "hasRecordModal": true,
+        "extraFooterActions": [
+          {
+            "name": "schedule-post",
+            "label": "Schedule instead",
+            "icon": "calendar-clock",
+            "requiresConfirmation": false,
+            "schema": [
+              {
+                "component": "DateTimePicker",
+                "helperText": "The post waits in the editorial calendar until then.",
+                "name": "publish_on",
+                "label": "Publish on",
+                "required": true
+              }
+            ],
+            "modalHeading": "Schedule the post",
+            "modalSubmitActionLabel": "Schedule",
+            "modalIcon": "calendar-clock",
+            "hasRecordModal": true
+          }
         ]
       },
       {
@@ -863,7 +885,8 @@
             "modalDescription": "The new author can edit, publish and delete it.",
             "modalSubmitActionLabel": "Change author",
             "modalIcon": "user-pen",
-            "modalWidth": "md"
+            "modalWidth": "md",
+            "hasRecordModal": true
           },
           {
             "name": "open-original",

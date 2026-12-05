@@ -763,6 +763,29 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn footer_widgets(&self) -> &[::halogen::widgets::WidgetConfiguration<#user>] {
                 &self.footer_widgets
             }
+
+            fn action_modal<'a>(
+                &'a self,
+                user: &'a #user,
+                key: &'a str,
+                action: &'a str,
+                input: ::core::option::Option<Map<String, Value>>,
+                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::ActionModal> {
+                ::std::boxed::Box::pin(async move {
+                    let scope = self.current_scope();
+                    // The rows' actions, or else the edit or View page's header actions.
+                    let first = action.split('.').next().unwrap_or_default();
+                    let actions = [&self.record_actions, &self.edit_actions, &self.view_actions]
+                        .into_iter()
+                        .find(|actions| actions.find(first).is_ok())
+                        .ok_or_else(|| ::laravel::abort(404))?;
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), first);
+                    let record = trace.query(find(user, key, scope)).await?;
+                    let relationships = ::halogen::action::Relationships::new(self, related);
+                    actions.modal(user, &record, &to_json(&record)?, action, input, &relationships).await
+                })
+            }
         },
         Some(_) => quote!(),
     };

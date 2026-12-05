@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::action::BulkOutcome;
 use crate::http::PanelUser;
+use crate::http::precognition::{self, Precognition};
 use crate::resource::TableQuery;
 use crate::schema::{ActionItem, BuiltinActionName, Status};
 use crate::{Notification, Panel};
@@ -31,16 +32,26 @@ pub struct BulkActionRun {
 /// than failing the whole selection. A selection of more records than the table's
 /// `max_selectable_records` runs on none, and goes back with a danger toast (D12). An unknown
 /// action is a `404`, and invalid input a `422` with the fields' errors.
+///
+/// A Precognition request (D29), from a wizard's "Next", validates the input once, whatever the
+/// selection, and runs nothing: it answers `204` when the input is valid.
 pub async fn store<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, action)): Params<(String, String)>,
     input: ValidRequest<BulkActionRun>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let table = resource.schema().table;
     let max = table.max_selectable_records;
     let (run, request) = input.into_parts();
+    let related = panel.related_resources(&**resource);
+    if Precognition::current().is_some() {
+        let validated = resource
+            .run_bulk_action(&user, &action, &[], run.input, &related, panel.database_transactions)
+            .await;
+        return precognition::respond(validated);
+    }
     let keys: Vec<String> = if run.all {
         let query = TableQuery::parse(request.uri().query().unwrap_or_default());
         resource.matching_keys(&user, query, max.saturating_add(1)).await?
@@ -51,9 +62,8 @@ pub async fn store<U: PanelUser>(
         Notification::new(panel.trans("bulk_actions.too_many", &[("max", &max)]))
             .status(Status::Danger)
             .send()?;
-        return Ok(Redirect::back());
+        return Ok(Redirect::back().into_response());
     }
-    let related = panel.related_resources(&**resource);
     let outcome = resource
         .run_bulk_action(&user, &action, &keys, run.input, &related, panel.database_transactions)
         .await?;
@@ -67,7 +77,7 @@ pub async fn store<U: PanelUser>(
         .find_map(|candidate| (candidate.name == action).then_some(candidate.label))
         .unwrap_or_default();
     summary(&panel, &action, &label, outcome).send()?;
-    Ok(Redirect::back())
+    Ok(Redirect::back().into_response())
 }
 
 /// The toast of a run of the bulk action named `action`: how many records it ran on, and how many

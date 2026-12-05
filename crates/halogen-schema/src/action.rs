@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 #[cfg(test)]
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Color, Component, Icon, Width};
+use crate::{Alignment, Color, Component, EntryStates, Icon, Infolist, Width};
 
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
 /// ID, which the server derives from the action's type, such as `publish-selected` for
@@ -63,9 +64,40 @@ pub struct Action {
     /// fields.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_width: Option<Width>,
+    /// The color of the icon beside the heading, which defaults to the action's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modal_icon_color: Option<Color>,
+    /// How the modal aligns its heading, description and content: at the start, or for a modal of
+    /// `sm` width or less, in its center.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modal_alignment: Option<Alignment>,
+    /// Whether the modal's heading stays in view while its content scrolls, as a slide-over's does.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sticky_modal_header: bool,
+    /// Whether the modal's buttons stay in view while its content scrolls, as a slide-over's do.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sticky_modal_footer: bool,
+    /// Whether a click outside the modal leaves it open, rather than closing it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub without_closing_by_clicking_away: bool,
     /// Whether the modal slides over from the side of the page, rather than opening in its middle.
     #[serde(default, skip_serializing_if = "is_false")]
     pub slide_over: bool,
+    /// The side of the page that a slide-over enters from, which defaults to its end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slide_over_position: Option<SlideOverPosition>,
+    /// The entries that the modal shows of the record, above its fields, with their states in the
+    /// record's [`ActionModal`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modal_content: Option<Infolist>,
+    /// Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
+    /// input it starts from, its heading and description, or its content's entries.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub has_record_modal: bool,
+    /// The actions beside the modal's submit button, each of which opens its own modal over this one,
+    /// starting from this modal's validated input, and runs instead of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_footer_actions: Vec<Action>,
     /// Whether the action shows its page, such as the record's View page, in a modal over the current
     /// page instead of going to it.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -80,6 +112,41 @@ pub struct Action {
     /// The keyboard shortcuts that run the action, such as `mod+s`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub key_bindings: Vec<String>,
+}
+
+/// The side of the page that a slide-over enters from: its start, the left in a left-to-right
+/// language, or its end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum SlideOverPosition {
+    /// The start of the page.
+    Start,
+    /// The end of the page.
+    End,
+}
+
+/// What an action's modal shows of one record, which the page loads as its `actionModal` prop when
+/// the modal opens, under the run's authorization.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ActionModal {
+    /// The input that the modal's fields start from, by field, in place of their defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<Map<String, Value>>,
+    /// The labels of the related records that the fill's relationship selects choose, by field.
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub option_labels: Map<String, Value>,
+    /// The heading, in place of the action's `modalHeading`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<String>,
+    /// The description, in place of the action's `modalDescription`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The states of the entries of the action's `modalContent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<EntryStates>,
 }
 
 /// The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
@@ -267,6 +334,53 @@ mod tests {
         assert_eq!(action["deselectRecordsAfterCompletion"], json!(true));
         assert_eq!(action["queued"], json!(true));
         assert_eq!(action["keyBindings"], json!(["mod+p"]));
+    }
+
+    #[test]
+    fn an_action_carries_how_its_modal_shows_and_what_it_loads() {
+        let action = round_trip(ActionItem::from(Action {
+            modal_icon_color: Some(Color::Warning),
+            modal_alignment: Some(Alignment::Center),
+            sticky_modal_header: true,
+            sticky_modal_footer: true,
+            without_closing_by_clicking_away: true,
+            slide_over_position: Some(SlideOverPosition::Start),
+            modal_content: Some(Infolist::default()),
+            has_record_modal: true,
+            extra_footer_actions: vec![publish()],
+            ..publish()
+        }));
+        assert_eq!(action["modalIconColor"], json!("warning"));
+        assert_eq!(action["modalAlignment"], json!("center"));
+        assert_eq!(action["stickyModalHeader"], json!(true));
+        assert_eq!(action["stickyModalFooter"], json!(true));
+        assert_eq!(action["withoutClosingByClickingAway"], json!(true));
+        assert_eq!(action["slideOverPosition"], json!("start"));
+        assert_eq!(action["modalContent"], json!({ "columns": {}, "components": [] }));
+        assert_eq!(action["hasRecordModal"], json!(true));
+        assert_eq!(action["extraFooterActions"][0]["name"], json!("publish"));
+    }
+
+    #[test]
+    fn a_record_modal_leaves_out_what_it_does_not_set() {
+        assert_eq!(round_trip(ActionModal::default()), json!({}));
+        let modal = round_trip(ActionModal {
+            fill: Some(Map::from_iter([("user_id".to_owned(), json!(3))])),
+            option_labels: Map::from_iter([("user_id".to_owned(), json!("Ada"))]),
+            heading: Some("Approve Ada's comment?".into()),
+            description: Some("Readers see it at once.".into()),
+            content: Some(EntryStates::default()),
+        });
+        assert_eq!(
+            modal,
+            json!({
+                "fill": { "user_id": 3 },
+                "optionLabels": { "user_id": "Ada" },
+                "heading": "Approve Ada's comment?",
+                "description": "Readers see it at once.",
+                "content": { "values": {}, "urls": {} },
+            })
+        );
     }
 
     #[test]

@@ -107,6 +107,11 @@
     "actions.confirm": "Confirm",
     "actions.submit": "Submit",
     "actions.modal.confirmation": "Are you sure you would like to do this?",
+    "actions.modal.loading": "Loading :label…",
+    "actions.modal.unsaved.heading": "Discard your changes?",
+    "actions.modal.unsaved.description": "The changes you made in this form aren't saved.",
+    "actions.modal.unsaved.keep": "Keep editing",
+    "actions.modal.unsaved.discard": "Discard",
     "actions.throttled.title": "Too many attempts",
     "actions.throttled.body": "Please try again in :seconds seconds.",
 

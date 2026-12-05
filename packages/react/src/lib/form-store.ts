@@ -107,10 +107,15 @@ export type FormStore = {
 };
 
 /**
- * The route that a form store's save goes to, which `validate` asks too, and the options of the visit that
- * `saveAlone` makes.
+ * The route that a form store's save goes to, which `validate` asks too, with the values in the body that `wrap` places
+ * them in, such as a bulk action's beside its selection, and the options of the visit that `saveAlone` makes.
  */
-export type FormEndpoint = { method: 'post' | 'patch'; url: string; options?: UseFormSubmitOptions };
+export type FormEndpoint = {
+    method: 'post' | 'patch';
+    url: string;
+    options?: UseFormSubmitOptions;
+    wrap?: (values: FormStoreValues) => object;
+};
 
 /**
  * The route that a form's live fields send its state to, with the save that it is authorized as: the create, or the
@@ -364,7 +369,10 @@ export function useFormStore(
         validate:
             precognitive &&
             ((only, onValid) => {
-                transform((values: FormStoreValues) => resolveForm(fields, values, operation, patches).values);
+                transform((values: FormStoreValues) => {
+                    const resolved = resolveForm(fields, values, operation, patches).values;
+                    return endpoint?.wrap?.(resolved) ?? resolved;
+                });
                 precognitive.validate({
                     only,
                     onPrecognitionSuccess: () => onValid(),

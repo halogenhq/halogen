@@ -337,6 +337,23 @@ pub trait Resource<U>: Send + Sync {
         database_transactions: bool,
     ) -> BoxFuture<'a, ActionResult>;
 
+    /// What the modal of the record action named `action` shows of the record whose route key is
+    /// `key`, which the pages load as their `actionModal` prop when it opens (see
+    /// [`Actions::modal`](crate::action::Actions::modal)): a footer action's reads `input`, its
+    /// parent's input. The record and the action are found and authorized as for
+    /// [`run_action`](Self::run_action). None by default, which is a `404`.
+    fn action_modal<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        action: &'a str,
+        input: Option<Map<String, Value>>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, schema::ActionModal> {
+        let _ = (user, key, action, input, related);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
     /// modal's `input`, loading them [`BULK_CHUNK`](crate::macro_support::BULK_CHUNK) at a time. Each record
     /// gets its own transaction, in which it is read again, locked, and checked again against the

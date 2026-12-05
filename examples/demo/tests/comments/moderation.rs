@@ -1,5 +1,5 @@
-//! `Approve` and `MarkAsSpam`, one click per comment, and their bulk group: moderators, editors and
-//! admins run them, and the others see why they can't.
+//! `Approve`, whose modal shows the comment whole, `MarkAsSpam`, one click per comment, and their
+//! bulk group: moderators, editors and admins run them, and the others see why they can't.
 
 use app::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use app::admin::resources::CommentResource;
@@ -12,7 +12,7 @@ use laravel::testing::prelude::*;
 use crate::support::{draft, pending_comment, staff};
 
 #[laravel::test]
-async fn a_moderator_approves_or_marks_a_comment_in_one_click(app: Application) -> laravel::Result<()> {
+async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let kind = pending_comment(&post).await?;
@@ -23,13 +23,14 @@ async fn a_moderator_approves_or_marks_a_comment_in_one_click(app: Application) 
         .acting_as(&moderator)
         .await
         .assert_halogen()
-        .equals(
-            "resource.table.recordActions.0",
-            json!({
-                "name": "approve", "label": "Approve", "icon": "check", "color": "success",
-                "view": "iconButton", "tooltip": "Show on the website", "requiresConfirmation": false,
-            }),
-        )
+        .equals("resource.table.recordActions.0.name", "approve")
+        .equals("resource.table.recordActions.0.view", "iconButton")
+        .equals("resource.table.recordActions.0.tooltip", "Show on the website")
+        .equals("resource.table.recordActions.0.requiresConfirmation", false)
+        .equals("resource.table.recordActions.0.modalSubmitActionLabel", "Approve")
+        .equals("resource.table.recordActions.0.modalIconColor", "success")
+        .equals("resource.table.recordActions.0.hasRecordModal", true)
+        .equals("resource.table.recordActions.0.modalContent.components.0.name", "body")
         .assert_action_has_label::<MarkAsSpam>("Mark as spam")
         .assert_action_has_color::<MarkAsSpam>(Color::Danger)
         .equals("resource.table.recordActions.1.view", "iconButton")
@@ -41,6 +42,19 @@ async fn a_moderator_approves_or_marks_a_comment_in_one_click(app: Application) 
         .equals("resource.table.recordActions.2.group.1.name", "delete")
         .assert_record_action_visible::<Approve>(kind.id)
         .assert_record_action_visible::<MarkAsSpam>(kind.id);
+
+    // The modal shows the comment that the list's row cuts short, under the run's authorization.
+    app.get(format!("/admin/comments?action=approve&record={}", kind.id))
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .reload_only(&["actionModal"])
+        .await
+        .equals(
+            "actionModal.heading",
+            format!("Approve {}'s comment?", kind.author_name),
+        )
+        .equals("actionModal.content.values.body", kind.body.clone());
 
     app.halogen()
         .call_action::<CommentResource, Approve>(kind.id, ())
