@@ -36,7 +36,7 @@ Follow AGENTS.md. In particular:
 - Standard over custom (AGENTS.md): use documented framework and library APIs and established tooling; no hand-rolled build plugins, generated maps, homegrown scripts or other custom machinery, even to save bytes. Optimize only through standard mechanisms.
 - When a change touches a user docs page or a skill (AGENTS.md, User docs and skills), rewrite that whole page as one coherent text for the current state. Never append or patch.
 - If packages/react changes, run npm ci when node_modules is missing, npm run build, and commit crates/halogen/dist.
-- Finish with \`git switch --detach\` so the branch is free for the next agent.${args && args.notes ? `\n- ${args.notes}` : ''}`
+- Finish with \`git switch --detach\` so the branch is free for the next agent, then delete your worktree's \`target/\` (\`rm -rf target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
 
 const LANE_PLAN = {
   type: 'object',
