@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { BellIcon } from 'lucide-react';
 import { useState } from 'react';
 import { DatabaseNotifications } from '@/components/database-notifications';
+import { AliasedIcon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useUnreadDatabaseNotificationsCount } from '@/hooks/use-database-notifications';
@@ -32,7 +33,7 @@ function Bell({ settings }: { settings: Settings }) {
                     />
                 }
             >
-                <BellIcon />
+                <AliasedIcon alias="topbarOpenDatabaseNotificationsButton" fallback={BellIcon} />
                 {count > 0 && (
                     <span
                         aria-hidden="true"

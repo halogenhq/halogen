@@ -323,7 +323,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 
     /// Checks that the panel can boot, as [`check`](Self::check) does, and with the application's
     /// final `config`, that the disks of its files are configured and private, and that the files of
-    /// its asset modules are in the public directory.
+    /// its asset modules and its theme are in the public directory.
     pub(crate) fn check_with(&self, config: Option<&Config>) -> Result<(), BootError> {
         let mut problems = self.checks.problems.clone();
         if let Some(config) = config {
@@ -332,6 +332,12 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                 self.asset_modules
                     .iter()
                     .filter_map(|module| module.file_problem(&config.app)),
+            );
+            problems.extend(
+                self.branding
+                    .host_theme
+                    .as_ref()
+                    .and_then(|theme| theme.file_problem(&config.app)),
             );
         }
         problems.extend(self.checks.slug_problems());

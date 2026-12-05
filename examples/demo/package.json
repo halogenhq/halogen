@@ -1,0 +1,16 @@
+{
+    "name": "halogen-demo",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build:theme": "tailwindcss -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify"
+    },
+    "devDependencies": {
+        "@halogenhq/react": "file:../../packages/react",
+        "@tailwindcss/cli": "^4.3.5",
+        "tailwindcss": "^4.3.5"
+    },
+    "engines": {
+        "node": ">=24"
+    }
+}

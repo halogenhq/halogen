@@ -53,7 +53,7 @@ pub use components::*;
 pub use expr::Expr;
 pub use flash::{Conflict, Flash};
 pub use form_state::{FieldPatch, FormStatePatch};
-pub use icon::Icon;
+pub use icon::{Icon, IconAlias};
 pub use navigation::{
     MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible, ThemeMode, UserMenu,
     UserMenuPosition,
@@ -137,6 +137,9 @@ pub struct Panel {
     /// renderer loads before the first page of the panel's layout.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_modules: Vec<String>,
+    /// The icons that replace the panel's own, by the place they show in.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub icons: BTreeMap<IconAlias, Icon>,
     /// The components of the asset modules that render in the layout's [`RenderHook`]s, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub render_hooks: Vec<RenderHookComponent>,

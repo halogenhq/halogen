@@ -69,6 +69,7 @@ fn generate() -> String {
         RenderHook,
         RenderHookComponent,
         Icon,
+        IconAlias,
         Color,
         PanelUser,
         Notification,

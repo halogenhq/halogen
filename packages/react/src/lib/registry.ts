@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, SVGProps } from 'react';
 import {
     isBuiltin,
     type CustomColumn,
@@ -70,8 +70,12 @@ export type CustomComponent =
 /** Loads a host's page component, as in `() => import('./reports')`, so that it loads on its first visit. */
 export type CustomPageLoader = () => Promise<{ default: CustomPage<never> }>;
 
+/** A host's icon, an SVG component that takes the props of an `<svg>`, as lucide's icons do, such as its `className`. */
+export type CustomIcon = ComponentType<SVGProps<SVGSVGElement>>;
+
 const components = new Map<string, CustomComponent>();
 const pages = new Map<string, CustomPageLoader>();
+const icons = new Map<string, CustomIcon>();
 
 /**
  * Registers the component that renders the server's custom field, column, entry, widget or render hook whose `COMPONENT`
@@ -98,6 +102,17 @@ export function registerHalogenPage<P>(name: string, load: () => Promise<{ defau
     pages.set(name, load as CustomPageLoader);
 }
 
+/**
+ * Registers the icon that the server's `Icon::custom(name)` names, which goes wherever a lucide icon goes: a navigation
+ * item, an action, a column, or a place of the panel's own that `Panel::icons` gives it.
+ *
+ * @throws when `name` is registered already.
+ */
+export function registerHalogenIcon(name: string, icon: CustomIcon): void {
+    if (icons.has(name)) throw new Error(`The Halogen icon ${name} is registered already`);
+    icons.set(name, icon);
+}
+
 /** The host's component registered as `name`. */
 export function registeredComponent(name: string): CustomComponent | undefined {
     return components.get(name);
@@ -106,6 +121,11 @@ export function registeredComponent(name: string): CustomComponent | undefined {
 /** The loader of the host's page registered as `name`. */
 export function registeredPage(name: string): CustomPageLoader | undefined {
     return pages.get(name);
+}
+
+/** The host's icon registered as `name`. */
+export function registeredIcon(name: string): CustomIcon | undefined {
+    return icons.get(name);
 }
 
 const loaded = new Map<string, Promise<void>>();

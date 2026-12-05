@@ -14,7 +14,7 @@ Halogen renders its built-in fields, columns, entries, widgets and pages with th
 
 ## Asset modules
 
-`Panel::asset_module("/build/halogen-extensions.js")` loads your ES module before the first page of the panel's layout. The module registers the components of your custom fields, columns, entries, widgets and render hooks with `registerHalogenComponent`, and the components of your custom pages with `registerHalogenPage`:
+`Panel::asset_module("/build/halogen-extensions.js")` loads your ES module before the first page of the panel's layout. The module registers the components of your custom fields, columns, entries, widgets and render hooks with `registerHalogenComponent`, the components of your custom pages with `registerHalogenPage`, and the icons that `Icon::custom` names with `registerHalogenIcon` (see [Icons](panel.md#icons)):
 
 ```js
 import { lazy } from 'react';
@@ -26,7 +26,7 @@ registerHalogenPage('Calendar', () => import('./halogen/calendar.js'));
 
 The page maps `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@halogenhq/react/registry` to the panel's own copies with an import map, so build your module with those left external: its components then share the panel's React, Inertia router and form state. The panel's strict Content Security Policy lets the module run through `'strict-dynamic'`, so it needs no source of its own. An application with a frontend build writes the module in TypeScript, typed by the `.gen.ts` files that `cargo test` exports; The Forge writes its module by hand as a plain ES module, so it runs without Node.
 
-`@halogenhq/react` also exports the panel's formatter, so a component shows a date or an amount as the panel's columns and entries do. `formatDate('dateTime', meetup.startsAt)` returns the moment's `text` in the viewer's language and time zone, its `machine` form for `<time dateTime>` and its `full` form for a tooltip; `formatNumber(fee, { currency: 'VND' })` returns the amount as money.
+`@halogenhq/react` also exports the panel's UI primitives, such as `Button`, `Card` and `Badge`, and its formatter, so a component looks like the panel's own and shows a date or an amount as the panel's columns and entries do. `formatDate('dateTime', meetup.startsAt)` returns the moment's `text` in the viewer's language and time zone, its `machine` form for `<time dateTime>` and its `full` form for a tooltip; `formatNumber(fee, { currency: 'VND' })` returns the amount as money. The Tailwind utilities that your components use beyond Halogen's own come from a [custom theme](panel.md#custom-theme), which compiles them against the panel's tokens.
 
 The module is a file of your `public` directory, and the panel refuses to start when the file isn't there. The page loads it at its version, as `/build/halogen-extensions.js?id=…`: a hash of the module, of every file it imports by a relative path, such as `./halogen/calendar.js`, and of the files that those import in turn. The panel reads them once, or on each request while `APP_DEBUG` is on. The import map loads each imported file at its own content hash, and the versions of every module, with the hashes of Halogen's own bundle, make the panel's Inertia version. A deploy that changes the module, or only a file it imports, therefore reloads the pages that browsers have open, which never run a stale file. Build the module under a fixed name, since the panel names its URL; its chunks may carry hashes in their names, as Vite's do, or not.
 

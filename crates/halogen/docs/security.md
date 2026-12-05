@@ -57,7 +57,7 @@ Every write is validated on the server, with Laravel for Rust's validator and th
 
 The URLs that the panel links to from your data pass a scheme allow-list, in Rust and again in the browser: a URL action's, a record URL, an entry's, a notification action's, and the rich editor's links and images. Relative URLs, `http`, `https`, `mailto` and `tel` pass, as a browser parses them, so a `javascript:` URL hidden behind spaces, tabs or capitals is refused. The allow-list stops script and nothing else: it doesn't check that a host is yours, so build links that must stay in your application from your routes.
 
-`Panel::colors`, `theme_stylesheet` and the props of a custom component or a render hook are configuration. A render hook of the document or of the login form renders for guests too, so its props are public; the others reach only the users that the panel lets in. A color refuses `;`, `{`, `}`, `<` and `>`, which would break out of its declaration, so validate a user's colors against what you support before they reach a builder.
+`Panel::colors`, `Panel::theme`, `Panel::icons` and the props of a custom component or a render hook are configuration. A render hook of the document or of the login form renders for guests too, so its props are public; the others reach only the users that the panel lets in. A color refuses `;`, `{`, `}`, `<` and `>`, which would break out of its declaration, so validate a user's colors against what you support before they reach a builder.
 
 ## HTML sanitization
 

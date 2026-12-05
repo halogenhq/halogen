@@ -36,6 +36,7 @@ import {
 } from '@/components/data-table-pagination';
 import { DataTableTabs } from '@/components/data-table-tabs';
 import { FilterIndicators } from '@/components/filters/filter-indicators';
+import { AliasedIcon } from '@/components/icon';
 import { ImportDialog } from '@/components/import-dialog';
 import { announce } from '@/components/live-region';
 import { TableFilters } from '@/components/filters/table-filters';
@@ -450,7 +451,7 @@ export function DataTable({
     const [importing, setImporting] = useState(false);
 
     return (
-        <div className="flex flex-col gap-4">
+        <div data-halogen-table="" className="flex flex-col gap-4">
             {tabs.length > 0 && tab !== undefined && (
                 <DataTableTabs
                     tabs={tabs}
@@ -463,7 +464,11 @@ export function DataTable({
             <div className="flex flex-wrap items-center gap-2">
                 {resource.table.searchable && (
                     <div className="relative w-full max-w-sm">
-                        <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <AliasedIcon
+                            alias="tablesSearchField"
+                            fallback={SearchIcon}
+                            className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                        />
                         <Input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}

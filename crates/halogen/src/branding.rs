@@ -2,7 +2,9 @@ mod palette;
 
 use std::borrow::Cow;
 use std::fmt::Write;
+use std::sync::{Arc, OnceLock};
 
+use laravel::config::app::App;
 use laravel::view::Html;
 use serde_json::{Value, json};
 
@@ -11,7 +13,7 @@ use crate::Panel;
 use crate::http::PanelUser;
 use crate::schema::ThemeMode;
 
-/// How a panel looks besides its name: its logos, icons, theme, colors, fonts and stylesheet.
+/// How a panel looks besides its name: its logos, icons, theme, colors, fonts and the host's theme.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Branding {
     pub(crate) logo: Option<Cow<'static, str>>,
@@ -24,7 +26,73 @@ pub(crate) struct Branding {
     pub(crate) theme: Theme,
     pub(crate) colors: Colors,
     pub(crate) fonts: Fonts,
-    pub(crate) theme_stylesheet: Option<Cow<'static, str>>,
+    pub(crate) host_theme: Option<HostTheme>,
+}
+
+/// The host's theme ([`Panel::theme`](crate::Panel::theme)): the stylesheet that `make:halogen-theme`'s
+/// entry compiles into the application's `public` directory, which the page loads at its content
+/// hash, as `?id=`, and whose hash joins the panel's Inertia version, so that a deploy that changes it
+/// reloads the pages that browsers have open.
+#[derive(Debug, Clone)]
+pub(crate) struct HostTheme {
+    url: Cow<'static, str>,
+    /// The hash of the file, once read.
+    hash: Arc<OnceLock<Option<String>>>,
+}
+
+impl HostTheme {
+    pub(crate) fn new(url: Cow<'static, str>) -> Self {
+        Self {
+            url,
+            hash: Arc::default(),
+        }
+    }
+
+    /// What keeps the theme from loading, which the panel's builder notes: a URL that isn't a path of
+    /// the public directory.
+    pub(crate) fn problem(&self) -> Option<String> {
+        let url = &self.url;
+        (!url.starts_with('/') || url.starts_with("//") || url.contains(['?', '#'])).then(|| {
+            format!(
+                "the theme `{url}` isn't a path of the public directory, such as `/build/halogen/theme.css`, whose \
+                 file the panel hashes: compile it there"
+            )
+        })
+    }
+
+    /// The problem of a theme that `app`'s public directory doesn't have, which the boot reports.
+    pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
+        let path = app.public_path(self.url.trim_start_matches('/'));
+        (!path.is_file()).then(|| {
+            format!(
+                "the theme `{}` isn't in the public directory, at `{}`: compile it before the server starts",
+                self.url,
+                path.display(),
+            )
+        })
+    }
+
+    /// The hash of the file, read once, or on each request while the application runs in debug mode,
+    /// or none when it can't be read.
+    pub(crate) fn version(&self) -> Option<String> {
+        let read = || {
+            let config = laravel::config();
+            std::fs::read(config.app.public_path(self.url.trim_start_matches('/')))
+                .ok()
+                .map(|contents| crate::plugin::content_hash(&contents))
+        };
+        if laravel::config().app.debug {
+            return read();
+        }
+        self.hash.get_or_init(read).clone()
+    }
+
+    fn versioned_url(&self) -> String {
+        match self.version() {
+            Some(version) => format!("{}?id={version}", self.url),
+            None => self.url.to_string(),
+        }
+    }
 }
 
 /// The panel's theme: the mode of a user who hasn't chosen one, whether the user menu lets them
@@ -137,7 +205,7 @@ impl<U: PanelUser> Panel<U> {
 
 impl Branding {
     /// The tags that the first page's `<head>` adds after Halogen's stylesheet, so that the fonts, the
-    /// theme stylesheet and the colors override its tokens, and the page's icons and theme color in the
+    /// host's theme and the colors override its tokens, and the page's icons and theme color in the
     /// mode it paints in, `dark` or not. They stay outside Inertia's head, whose client-side updates
     /// would remove them.
     pub(crate) fn head(&self, path: &str, dark: bool) -> Html {
@@ -168,8 +236,12 @@ impl Branding {
         for url in self.fonts.urls() {
             let _ = write!(head, r#"<link rel="stylesheet" href="{}">"#, attribute(url));
         }
-        if let Some(stylesheet) = &self.theme_stylesheet {
-            let _ = write!(head, r#"<link rel="stylesheet" href="{}">"#, attribute(stylesheet));
+        if let Some(theme) = &self.host_theme {
+            let _ = write!(
+                head,
+                r#"<link rel="stylesheet" href="{}">"#,
+                attribute(&theme.versioned_url())
+            );
         }
         if let Some(css) = self.css() {
             let nonce = laravel::view::csp_nonce()
@@ -316,8 +388,8 @@ impl Colors {
 /// A font family that replaces one of Halogen's, with the URL of the stylesheet of its
 /// `@font-face` rules: `Font::new("Lexend").url("/fonts/lexend.css")`. The panel's Content Security
 /// Policy loads styles and fonts from its own origin, so the host serves both, such as from a
-/// Fontsource package's CSS and `woff2` files; a font that the system has, or that a
-/// [`theme_stylesheet`](crate::Panel::theme_stylesheet) loads, needs no URL.
+/// Fontsource package's CSS and `woff2` files; a font that the system has, or that the
+/// host's [`theme`](crate::Panel::theme) loads, needs no URL.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Font {
     family: Cow<'static, str>,
@@ -341,8 +413,8 @@ impl Font {
         Self { family, url: None }
     }
 
-    /// The stylesheet of the font's `@font-face` rules, which the panel adds before its theme
-    /// stylesheet, such as `/fonts/lexend.css`.
+    /// The stylesheet of the font's `@font-face` rules, which the panel adds before the host's
+    /// theme, such as `/fonts/lexend.css`.
     pub fn url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         self.url = Some(url.into());
         self
@@ -552,6 +624,26 @@ mod tests {
     #[should_panic(expected = "`red;} body{display:none` isn't a CSS color")]
     fn a_theme_color_cannot_end_the_tag() {
         let _ = ThemeColor::new("red").dark("red;} body{display:none");
+    }
+
+    #[test]
+    fn a_theme_is_a_file_of_the_public_directory() {
+        let theme = |url: &'static str| HostTheme::new(url.into());
+        assert_eq!(theme("/build/halogen/theme.css").problem(), None);
+        for url in [
+            "build/halogen/theme.css",
+            "https://cdn.example.com/theme.css",
+            "//cdn.example.com/theme.css",
+            "/build/halogen/theme.css?v=2",
+        ] {
+            let problem = theme(url).problem();
+            assert!(
+                problem.is_some_and(|problem| problem.contains("isn't a path of the public directory")),
+                "{url}"
+            );
+        }
+        let problem = theme("/build/missing-theme.css").file_problem(&App::default());
+        assert!(problem.is_some_and(|problem| problem.contains("isn't in the public directory")));
     }
 
     #[test]

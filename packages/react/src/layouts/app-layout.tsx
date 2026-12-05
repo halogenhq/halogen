@@ -39,6 +39,7 @@ export default function AppLayout({
 
     return (
         <SidebarProvider
+            data-halogen-layout=""
             // As the user left it on their last visit, which its cookie tells the server.
             defaultOpen={!panel.sidebar?.isCollapsed}
             breakpoint={panel.sidebar?.breakpoint ?? undefined}
@@ -72,7 +73,7 @@ export default function AppLayout({
                     )}
                 >
                     <RenderHook hook="contentBefore" />
-                    <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div data-halogen-page-header="" className="flex flex-wrap items-center justify-between gap-4">
                         <h1
                             id={CONTENT_ID}
                             ref={heading}

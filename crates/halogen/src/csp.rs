@@ -26,12 +26,12 @@ pub enum Directive {
     /// `script-src`. Browsers that know `'strict-dynamic'` ignore host sources here, and load only the
     /// scripts that the panel's own load, so an asset module needs no source.
     ScriptSrc,
-    /// `style-src` and `style-src-elem`: stylesheets, such as a
-    /// [`theme_stylesheet`](crate::Panel::theme_stylesheet) on another origin.
+    /// `style-src` and `style-src-elem`: stylesheets on another origin, such as a map's that a host's
+    /// component loads.
     StyleSrc,
     /// `img-src`: images, such as avatars or uploads served from a CDN.
     ImgSrc,
-    /// `font-src`: fonts that a theme stylesheet loads from another origin.
+    /// `font-src`: fonts that a stylesheet loads from another origin.
     FontSrc,
     /// `connect-src`: the origins that the page's scripts may fetch from, such as an API that a
     /// custom component calls.

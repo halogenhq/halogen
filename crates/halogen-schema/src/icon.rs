@@ -1,47 +1,127 @@
-//! The lucide icons: the keys of lucide-react 1.85.0's `dynamicIconImports`, without its aliases. The
-//! renderer resolves them with `DynamicIcon`, so the list follows the lucide-react that
-//! `packages/react` depends on.
+//! The panel's icons: the lucide icons, the keys of lucide-react 1.85.0's `dynamicIconImports`
+//! without its aliases, which the renderer resolves with `DynamicIcon`, so the list follows the
+//! lucide-react that `packages/react` depends on; the icons that the host's asset module registers;
+//! and the places where the panel shows icons of its own, which a panel may give other icons.
 
+use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::{Mutex, PoisonError};
 
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
+#[cfg(test)]
+use ts_rs::TS;
 
 /// A [lucide](https://lucide.dev/icons) icon, such as `Icon::Users`, which serializes as its name,
-/// `users`.
+/// `users`, or an icon that the host's asset module registers, such as `Icon::custom("forge-anvil")`,
+/// which serializes as `custom:forge-anvil`.
 ///
 /// The icons are associated constants rather than enum variants. Variants such as `Option`, `Box`
 /// and `User` would be importable items, and compiler errors would then spell `Option<bool>` as
 /// `std::option::Option<bool>` and a host's `User` by its full path.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Icon(&'static str);
+pub struct Icon {
+    name: &'static str,
+    is_custom: bool,
+}
+
+/// What a custom icon's name starts with in the schema.
+const CUSTOM: &str = "custom:";
 
 impl Icon {
-    /// The icon's kebab-case name, such as `users`.
-    pub fn name(self) -> &'static str {
-        self.0
+    const fn lucide(name: &'static str) -> Self {
+        Self { name, is_custom: false }
     }
+
+    /// The icon that the host's asset module registers as `name`, as in
+    /// `registerHalogenIcon('forge-anvil', ForgeAnvil)`, such as the mark of the host's logo. It goes
+    /// wherever a lucide icon goes, in a `const` too. An icon that no asset module registers leaves an
+    /// empty space of an icon's size.
+    ///
+    /// # Panics
+    ///
+    /// When `name` isn't kebab-case, as `forge-anvil` is: lowercase letters and digits, in words
+    /// joined by single hyphens. In a `const`, it fails to compile.
+    pub const fn custom(name: &'static str) -> Self {
+        assert!(
+            is_kebab_case(name),
+            "a custom icon's name is kebab-case, such as `forge-anvil`"
+        );
+        Self { name, is_custom: true }
+    }
+
+    /// The icon's kebab-case name, such as `users`, or a custom icon's registered name.
+    pub fn name(self) -> &'static str {
+        self.name
+    }
+
+    /// Whether the host's asset module registers the icon, rather than lucide drawing it.
+    pub fn is_custom(self) -> bool {
+        self.is_custom
+    }
+}
+
+/// Whether `name` is kebab-case: lowercase ASCII letters and digits, in words joined by single hyphens.
+const fn is_kebab_case(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    if bytes.is_empty() || bytes[0] == b'-' || bytes[bytes.len() - 1] == b'-' {
+        return false;
+    }
+    let mut at = 0;
+    while at < bytes.len() {
+        let byte = bytes[at];
+        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || (byte == b'-' && bytes[at - 1] != b'-')) {
+            return false;
+        }
+        at += 1;
+    }
+    true
+}
+
+/// `name` for the life of the program, as a custom icon read from JSON keeps it: each name is kept
+/// once, however often it is read.
+fn interned(name: &str) -> &'static str {
+    static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let mut names = NAMES.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(name) = names.get(name) {
+        return name;
+    }
+    let name: &'static str = Box::leak(name.into());
+    names.insert(name);
+    name
 }
 
 impl fmt::Debug for Icon {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Icon({:?})", self.0)
+        match self.is_custom {
+            true => write!(f, "Icon::custom({:?})", self.name),
+            false => write!(f, "Icon({:?})", self.name),
+        }
     }
 }
 
 impl Serialize for Icon {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.0)
+        match self.is_custom {
+            true => serializer.serialize_str(&format!("{CUSTOM}{}", self.name)),
+            false => serializer.serialize_str(self.name),
+        }
     }
 }
 
 impl<'de> Deserialize<'de> for Icon {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let name = String::deserialize(deserializer)?;
+        if let Some(custom) = name.strip_prefix(CUSTOM).filter(|custom| is_kebab_case(custom)) {
+            return Ok(Icon {
+                name: interned(custom),
+                is_custom: true,
+            });
+        }
         NAMES
             .binary_search(&name.as_str())
-            .map(|index| Icon(NAMES[index]))
+            .map(|index| Icon::lucide(NAMES[index]))
             .map_err(|_| de::Error::custom(format_args!("unknown icon `{name}`")))
     }
 }
@@ -52,7 +132,10 @@ impl ts_rs::TS for Icon {
     type OptionInnerType = Self;
 
     fn docs() -> Option<String> {
-        Some("/**\n * A lucide icon, by its kebab-case name.\n */\n".into())
+        Some(
+            "/**\n * A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>`.\n */\n"
+                .into(),
+        )
     }
 
     fn name(_: &ts_rs::Config) -> String {
@@ -63,6 +146,7 @@ impl ts_rs::TS for Icon {
         NAMES
             .iter()
             .map(|name| format!("{name:?}"))
+            .chain([format!("`{CUSTOM}${{string}}`")])
             .collect::<Vec<_>>()
             .join(" | ")
     }
@@ -80,13 +164,55 @@ impl ts_rs::TS for Icon {
     }
 }
 
+/// A place where the panel shows an icon of its own, which a panel's `icons` replaces, named as
+/// Filament's icon aliases are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum IconAlias {
+    /// The dashboard's item in the sidebar.
+    DashboardNavigationItem,
+    /// The chevron of a collapsible group of the sidebar.
+    SidebarGroupCollapseButton,
+    /// The bell in the header that opens the database notifications.
+    TopbarOpenDatabaseNotificationsButton,
+    /// The user menu's light theme.
+    ThemeSwitcherLightButton,
+    /// The user menu's dark theme.
+    ThemeSwitcherDarkButton,
+    /// The user menu's system theme.
+    ThemeSwitcherSystemButton,
+    /// The user menu's logout.
+    UserMenuLogoutButton,
+    /// A table's search field.
+    TablesSearchField,
+    /// The button that opens a table's filters.
+    TablesFiltersTriggerButton,
+    /// The create action.
+    CreateAction,
+    /// The view action.
+    ViewAction,
+    /// The edit action.
+    EditAction,
+    /// The delete action, of a record and of the selected records.
+    DeleteAction,
+    /// A relation manager's attach action.
+    AttachAction,
+    /// A relation manager's detach action.
+    DetachAction,
+    /// A relation manager's associate action.
+    AssociateAction,
+    /// A relation manager's dissociate action.
+    DissociateAction,
+}
+
 macro_rules! icons {
     ($($icon:ident = $name:literal,)*) => {
         #[allow(non_upper_case_globals)]
         impl Icon {
             $(
                 #[doc = concat!("Lucide's `", $name, "` icon.")]
-                pub const $icon: Icon = Icon($name);
+                pub const $icon: Icon = Icon::lucide($name);
             )*
         }
 
@@ -2286,5 +2412,31 @@ mod tests {
         assert_eq!(Icon::AArrowDown.name(), "a-arrow-down");
         let error = serde_json::from_value::<Icon>(json!("nope")).unwrap_err();
         assert_eq!(error.to_string(), "unknown icon `nope`");
+    }
+
+    #[test]
+    fn a_custom_icon_serializes_under_its_prefix() {
+        const ANVIL: Icon = Icon::custom("forge-anvil");
+        assert_eq!(round_trip(ANVIL), json!("custom:forge-anvil"));
+        assert_eq!((ANVIL.name(), ANVIL.is_custom()), ("forge-anvil", true));
+        assert!(!Icon::Anvil.is_custom());
+        assert_ne!(Icon::custom("anvil"), Icon::Anvil);
+        for name in ["custom:", "custom:Forge", "custom:forge--anvil", "custom:-forge"] {
+            assert!(serde_json::from_value::<Icon>(json!(name)).is_err(), "{name}");
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "a custom icon's name is kebab-case")]
+    fn a_custom_icons_name_is_kebab_case() {
+        let _ = Icon::custom("Forge anvil");
+    }
+
+    #[test]
+    fn an_alias_serializes_in_camel_case() {
+        assert_eq!(
+            round_trip(IconAlias::TopbarOpenDatabaseNotificationsButton),
+            json!("topbarOpenDatabaseNotificationsButton")
+        );
     }
 }

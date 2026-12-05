@@ -137,7 +137,7 @@ export function FormRenderer({
     useFocusFirstError(root, store.processing, store.errors);
     useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
     return (
-        <grid.GridLayout ref={root} columns={context.columns}>
+        <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
             <Items components={store.components} columns={context.columns} fallback="full" context={context} />
         </grid.GridLayout>
     );
