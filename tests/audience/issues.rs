@@ -527,10 +527,10 @@ async fn the_issues_that_no_one_scheduled_come_first_either_way(app: Application
     create!(Issue::factory() { subject: "Later", status: IssueStatus::Scheduled, send_at: now + 48.hours() }).await?;
     create!(Issue::factory() { subject: "Unscheduled" }).await?;
 
-    let subjects = async |sort: &str| -> Vec<String> {
+    let subjects = async |direction| -> Vec<String> {
         let page = app
             .halogen()
-            .sort(sort)
+            .sort(Issue::send_at, direction)
             .index::<IssueResource>()
             .acting_as(&editor)
             .await
@@ -542,7 +542,7 @@ async fn the_issues_that_no_one_scheduled_come_first_either_way(app: Application
             .map(|issue| issue["subject"].as_str().expect("a subject").to_owned())
             .collect()
     };
-    assert_eq!(subjects("send_at").await, ["Unscheduled", "Sooner", "Later"]);
-    assert_eq!(subjects("-send_at").await, ["Unscheduled", "Later", "Sooner"]);
+    assert_eq!(subjects(SortDirection::Asc).await, ["Unscheduled", "Sooner", "Later"]);
+    assert_eq!(subjects(SortDirection::Desc).await, ["Unscheduled", "Later", "Sooner"]);
     Ok(())
 }

@@ -22,14 +22,14 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
 
     app.halogen()
         .search("rust")
-        .sort("-title")
+        .sort(Post::title, SortDirection::Desc)
         .index::<PostResource>()
         .acting_as(&editor)
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
-        .resource("posts")
-        .assert_table_column_exists("title")
+        .resource::<PostResource>()
+        .assert_table_column_exists(Post::title)
         .assert_table_filter_exists("stage")
         .assert_form_field_exists("user_id")
         .equals("resource.modelLabel", "post")
@@ -43,7 +43,7 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .equals("records.data.1.title", "Rust tips");
 
     app.halogen()
-        .filter("published", 1)
+        .filter(Post::published, true)
         .index::<PostResource>()
         .acting_as(&editor)
         .await
@@ -52,8 +52,8 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .assert_can_see_table_records([tips.id]);
 
     app.halogen()
-        .filter("stage", "draft")
-        .sort("title")
+        .filter(Post::stage, Stage::Draft)
+        .sort(Post::title, SortDirection::Asc)
         .index::<PostResource>()
         .acting_as(&editor)
         .await
@@ -114,7 +114,7 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
         .follow_redirects()
         .await
         .assert_halogen()
-        .resource("posts")
+        .resource::<PostResource>()
         .assert_notified(Status::Success, "Created.")
         .assert_has_no_form_errors();
 
@@ -358,7 +358,7 @@ async fn the_create_form_carries_its_defaults_and_client_hints(app: Application)
         .acting_as(&editor)
         .await
         .assert_halogen();
-    page.component("Halogen/Resources/Create").resource("posts");
+    page.component("Halogen/Resources/Create").resource::<PostResource>();
     assert_eq!(page.form_field("user_id")["hiddenOn"], json!(["edit"]));
     assert_eq!(page.form_field("title")["maxLength"], 255);
     assert_eq!(page.form_field("title")["autofocus"], true);
@@ -498,7 +498,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
     Post::factory().for_(Post::user, &bob).count(2).create().await?;
 
     app.halogen()
-        .filter("user", bob.id)
+        .filter_relationship(Post::user, bob.id)
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
         .acting_as(&bob)
         .from("/admin/posts")
@@ -647,7 +647,7 @@ async fn posts_that_sort_alike_appear_on_exactly_one_page(app: Application) -> l
     for page in 1..=3 {
         let page = app
             .halogen()
-            .sort("published_at")
+            .sort(Post::published_at, SortDirection::Asc)
             .query([("page", page)])
             .index::<PostResource>()
             .acting_as(&editor)

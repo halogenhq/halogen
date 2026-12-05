@@ -2,7 +2,7 @@
 //! original", their rate limits, and runs that race another write. The fixtures below are a hostile
 //! modal select and a race harness.
 
-use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput, PublishSelected};
+use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput, PublishSelected, open_original};
 use app::admin::resources::{PostResource, StaffResource};
 use app::models::{Post, PostPolicy, Stage, User};
 use halogen::action::{Actions, BulkActions};
@@ -158,7 +158,7 @@ async fn the_row_menu_groups_change_author_and_open_original(app: Application) -
         .assert_halogen()
         .equals("resource.table.recordActions.0.name", "publish")
         .equals(&format!("{change_author}.name"), "change-author")
-        .equals(&format!("{change_author}.label"), "Change author")
+        .assert_action_has_label::<ChangeAuthor>("Change author")
         .equals(&format!("{change_author}.modalHeading"), "Hand the post over")
         .equals(
             &format!("{change_author}.modalDescription"),
@@ -191,12 +191,9 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
         .acting_as(&editor)
         .await
         .assert_halogen()
-        .equals(&format!("recordActions.{}.publish", syndicated.id), json!({}))
+        .assert_record_action_enabled::<Publish>(syndicated.id)
         .assert_record_action_visible::<ChangeAuthor>(syndicated.id)
-        .equals(
-            &format!("recordActions.{}.open-original.url", syndicated.id),
-            "https://example.com/hello",
-        )
+        .assert_record_action_has_url(&open_original(), syndicated.id, "https://example.com/hello")
         .assert_record_action_visible::<Publish>(pitched.id)
         .assert_record_action_visible::<ChangeAuthor>(pitched.id)
         .missing(&format!("recordActions.{}.open-original", pitched.id));
@@ -245,6 +242,26 @@ async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Applicatio
                     new: json!(author.id),
                 })
     });
+    Ok(())
+}
+
+#[laravel::test]
+async fn handing_a_post_to_the_writer_who_has_it_halts(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let author = create!(User::factory().author() { name: "An Pham" }).await?;
+    let post = create!(Post::factory() { user: &author }).await?;
+    let events = event::fake();
+
+    app.halogen()
+        .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
+        .acting_as(&editor)
+        .from("/admin/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_action_halted()
+        .assert_notified(Status::Danger, "An Pham already writes this post.");
+    events.assert_not_dispatched::<ActionRan>();
     Ok(())
 }
 
@@ -338,8 +355,8 @@ fn assert_throttled(response: &TestResponse) {
         .assert_header_present("retry-after")
         .assert_error::<TooManyAttempts>();
     let page = response.assert_halogen();
+    page.assert_action_halted();
     let toast = &page.page().flash["toast"];
-    assert_eq!(toast["status"], "danger");
     assert_eq!(toast["title"], "Too many attempts");
     assert!(
         toast["body"]
@@ -365,17 +382,17 @@ async fn a_record_action_over_its_rate_limit_is_a_429_with_a_toast(app: Applicat
         )
     };
 
-    for _ in 0..5 {
-        change_author(&post, &editor).await.assert_redirect();
+    for to in [&author, &editor, &author, &editor, &author] {
+        change_author(&post, to).await.assert_redirect();
     }
-    assert_throttled(&change_author(&post, &author).await);
-    assert_eq!(Post::find_or_fail(post.id).await?.user_id, editor.id);
+    assert_throttled(&change_author(&post, &editor).await);
+    assert_eq!(Post::find_or_fail(post.id).await?.user_id, author.id);
 
     // The limit counts each post on its own, and gives the runs back over the minute.
     change_author(&other, &author).await.assert_redirect();
     app.travel(1.minutes());
-    change_author(&post, &author).await.assert_redirect();
-    assert_eq!(Post::find_or_fail(post.id).await?.user_id, author.id);
+    change_author(&post, &editor).await.assert_redirect();
+    assert_eq!(Post::find_or_fail(post.id).await?.user_id, editor.id);
     Ok(())
 }
 

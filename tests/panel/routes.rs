@@ -156,7 +156,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     visit.assert_ok();
     let page = visit.assert_halogen();
     page.component("Halogen/Resources/Index")
-        .resource("staff")
+        .resource::<StaffResource>()
         .equals("panel.navigation.0.items.0.url", "/admin/posts")
         .equals("panel.loginField", "email")
         .equals("resource.v", 1)
@@ -281,7 +281,7 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
         .header("x-inertia-except-once-props", "halogen.schema.categories.stale")
         .await
         .assert_halogen()
-        .resource("categories");
+        .resource::<CategoryResource>();
     Ok(())
 }
 
